@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>숙의 C2 합성</title>
+<style>html,body{margin:0;background:#888}canvas{display:block}</style></head>
+<body><canvas id="c"></canvas>
+<script>
+// 숙의 C2 합성 시안 (탐색 전용). 재료: c-converge/gen(사물·꿈, gemini-nano-banana-2.1) + c2/gen(애도 꿈 바탕·종이·생성 이레 그림 목표).
+// 몽망이 = 앱 규칙 수치(packages/core)로 캔버스에 그림. 폭:높이 1.25, 바닥 현 0.7W, 눈 지름 0.16W·간격 0.42W·높이 38%, 빗 세 가닥, 팔·다리·입·눈동자 없음.
+// 이레 그림 = 생성하지 않음. 그 주 사물 알파를 '서툰 붓' 필터(축소→흐림→잡음 문턱→세 가닥 겹침)로 앱이 그리는 것을 흉내 낸다(ireShader).
+// ?v=V1|V2|V3 &sc=dream|strip|n7|n28|share|grief|griefhome|ire &day=1..7 &wk=1..4 &ire=shader|gen|grid
+const P = new URLSearchParams(location.search);
+const v = P.get('v') || 'V1', sc = P.get('sc') || 'n28', day = +(P.get('day') || 7);
+const CFG = {
+  V1: { mong: 'gloss', light: 'paper', share: 'paperPoster' },
+  V2: { mong: 'gloss', light: 'indigo', share: 'indigoPoster' },
+  V3: { mong: 'ink', light: 'paper', share: 'macro' },
+}[v];
+const SIZE = { dream: [540, 675], ire: [400, 500], mongs: [540, 260] };
+const [W, H] = SIZE[sc] || [540, 960];
+const cv = document.getElementById('c'); cv.width = W; cv.height = H;
+const x = cv.getContext('2d');
+const load = (s) => new Promise((r, j) => { const i = new Image(); i.onload = () => r(i); i.onerror = () => j(new Error(s)); i.src = s; });
+const cache = {}; const img = async (s) => cache[s] ||= await load(s);
+const CG = '/cgen/', A = '/a/gen/';
+let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+const JU = '#D4502C'; // 주홍 한 점(공유 카드만)
+
+// 날 → 사물. tag: s=하늘, g=땅. 20밤 '할머니' = 사람 말 → 사물 없음(빛). 16밤 초(애도 소품 금지 목록) → 소라로 바꿈.
+const DAYS = [null,
+  ['compare/c1-umbrella.21.png', , 'g', 1.15], ['compare/c2-letter.21.png', , 's'], ['compare/c4-teacup.21.png', , 'g'], ['compare/c3-boat.21.png', , 'g'],
+  ['objects/o05-pinwheel.png', , 'g'], ['objects/o06-bell.png', , 's'], ['objects/o07-kite.png', , 's', 1.1],
+  ['objects/s1.png', 0, 'g'], ['objects/s1.png', 1, 'g'], ['objects/s1.png', 2, 'g'], ['objects/s1.png', 3, 'g'],
+  ['objects/s2.png', 0, 'g'], ['objects/s2.png', 1, 'g'], ['objects/s2.png', 2, 'g'], ['objects/s2.png', 3, 'g', 1.1],
+  ['objects/s1.png', 3, 'g'], ['objects/s3.png', 1, 'g'], ['objects/s3.png', 2, 's'], ['objects/s3.png', 3, 'g'],
+  'LIGHT', ['objects/o05-pinwheel.png', , 'g'],
+  ['objects/o22-persimmon.png', , 'g'], ['objects/o23-book.png', , 'g'], ['objects/o24-flute.png', , 'g'], ['objects/o25-plant.png', , 'g'],
+  ['objects/o26-lantern.png', , 's'], ['objects/o27-feather.png', , 's'], ['objects/o28-moonjar.png', , 'g', 1.2],
+];
+
+// 사물 알파(c-converge 와 같은 식): 종이색으로 나눠 흰 바탕화 → 먹 영역 자르기
+const objCache = {};
+async function obj(d) {
+  if (objCache[d]) return objCache[d];
+  const [src, q] = DAYS[d]; const im = await img(CG + src);
+  let sx = 0, sy = 0, sw = im.width, sh = im.height;
+  if (q !== undefined) { sw = im.width / 2; sh = im.height / 2; sx = (q % 2) * sw; sy = Math.floor(q / 2) * sh; }
+  const pad = Math.round(sw * 0.04); sx += pad; sy += pad; sw -= pad * 2; sh -= pad * 2;
+  const t = document.createElement('canvas'); t.width = sw; t.height = sh;
+  const g = t.getContext('2d'); g.drawImage(im, sx, sy, sw, sh, 0, 0, sw, sh);
+  const id = g.getImageData(0, 0, sw, sh), dd = id.data;
+  const pc = [0, 0, 0]; let n = 0;
+  for (let i = 0; i < sw; i += 4) for (const j of [0, sh - 1]) { const o = (j * sw + i) * 4; pc[0] += dd[o]; pc[1] += dd[o + 1]; pc[2] += dd[o + 2]; n++; }
+  pc.forEach((vv, i) => pc[i] = vv / n);
+  let x0 = sw, y0 = sh, x1 = 0, y1 = 0;
+  for (let i = 0; i < dd.length; i += 4) {
+    let l = 0; for (let k = 0; k < 3; k++) { dd[i + k] = Math.min(255, dd[i + k] / pc[k] * 255 * 1.04); l += dd[i + k]; }
+    l /= 3; // 알파 = 어두운 만큼
+    dd[i + 3] = Math.max(0, Math.min(255, (240 - l) * 1.4)); dd[i] = dd[i + 1] = dd[i + 2] = Math.min(l, 200) * .25;
+    if (l < 228) { const px = (i / 4) % sw, py = Math.floor(i / 4 / sw); if (px < x0) x0 = px; if (px > x1) x1 = px; if (py < y0) y0 = py; if (py > y1) y1 = py; }
+  }
+  g.putImageData(id, 0, 0);
+  const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+  const o = document.createElement('canvas'); o.width = bw; o.height = bh;
+  o.getContext('2d').drawImage(t, x0, y0, bw, bh, 0, 0, bw, bh);
+  return objCache[d] = o;
+}
+// 젖은 먹(오늘 것): 알파 사물을 그대로 + 둘레 젖은 자국
+async function placeWet(d, cx, by, size, ctx = x) {
+  const o = await obj(d); const k = size / Math.max(o.width, o.height); const w = o.width * k, h = o.height * k;
+  ctx.save();
+  const r = ctx.createRadialGradient(cx, by - h * .4, 2, cx, by - h * .4, size * .7);
+  r.addColorStop(0, 'rgba(70,60,48,.16)'); r.addColorStop(1, 'rgba(70,60,48,0)');
+  ctx.fillStyle = r; ctx.fillRect(cx - size, by - h - size * .3, size * 2, h + size * .6);
+  ctx.globalAlpha = 1; ctx.drawImage(o, cx - w / 2, by - h, w, h); ctx.globalAlpha = .45; ctx.drawImage(o, cx - w / 2, by - h, w, h);
+  ctx.restore();
+}
+
+// ── 국소 등빛: 오늘 것 후광 두 단(안쪽 따뜻한 흰빛, 바깥 호박빛). 화면에서 가장 밝은 곳은 여기 하나 ──
+function halo(cx, cy, r, k = 1, ctx = x, tint = CFG && CFG.light !== 'indigo') {
+  ctx.save(); ctx.globalCompositeOperation = tint ? 'source-over' : 'screen';
+  if (tint) { const t = ctx.createRadialGradient(cx, cy, 0, cx, cy, r); t.addColorStop(0, `rgba(250,196,128,${.42 * k})`); t.addColorStop(.6, `rgba(250,200,140,${.14 * k})`); t.addColorStop(1, 'rgba(250,200,140,0)'); ctx.fillStyle = t; ctx.fillRect(cx - r, cy - r, r * 2, r * 2); ctx.restore(); return; }
+  let g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+  g.addColorStop(0, `rgba(255,214,150,${.55 * k})`); g.addColorStop(.5, `rgba(255,190,120,${.22 * k})`); g.addColorStop(1, 'rgba(255,190,120,0)');
+  ctx.fillStyle = g; ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+  g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r * .45);
+  g.addColorStop(0, `rgba(255,245,225,${.5 * k})`); g.addColorStop(1, 'rgba(255,245,225,0)');
+  ctx.fillStyle = g; ctx.fillRect(cx - r, cy - r, r * 2, r * 2); ctx.restore();
+}
+// 바탕: 낮 = 밝은 종이. 밤 = 종이를 한 단 낮춤 + (V2만) 가장자리 쪽빛 얇게. 전면 그라데이션 없음.
+async function paper(nightFlag) {
+  const tex = await img(A + 'paper/warm.png');
+  x.drawImage(tex, 0, 0, W, H); x.fillStyle = 'rgba(247,242,232,.62)'; x.fillRect(0, 0, W, H);
+  if (!nightFlag) return;
+  x.fillStyle = CFG.light === 'indigo' ? 'rgba(222,220,216,.7)' : 'rgba(236,230,220,.5)'; x.globalCompositeOperation = 'multiply'; x.fillRect(0, 0, W, H); x.globalCompositeOperation = 'source-over';
+  const g = x.createRadialGradient(W / 2, H * .55, Math.min(W, H) * .62, W / 2, H * .55, Math.hypot(W, H) * .6);
+  if (CFG.light === 'indigo') { g.addColorStop(0, 'rgba(36,56,110,0)'); g.addColorStop(.6, 'rgba(36,56,110,.18)'); g.addColorStop(1, 'rgba(36,56,110,.62)'); }
+  else { g.addColorStop(0, 'rgba(70,58,44,0)'); g.addColorStop(1, 'rgba(70,58,44,.16)'); }
+  x.fillStyle = g; x.fillRect(0, 0, W, H);
+}
+
+// ── 몽망이 렌더 셋. 모양 수치(경로)는 같고 칠만 다르다 ──
+const BODY = 'M -35 40 A 50 46.7 0 1 1 35 40 Q 0 42.5 -35 40 Z';
+function mong(cx, by, w, { mode = CFG.mong, eyes = 'open', look = 0, lookX = 0, tilt = 0, warmSide = 0, ctx = x } = {}) {
+  const k = w / 100; const p = new Path2D(BODY);
+  ctx.save(); ctx.translate(cx, by - 40 * k); ctx.scale(k, k); ctx.rotate(tilt);
+  // 그림자
+  if (mode === 'flat') { ctx.fillStyle = 'rgba(0,0,0,.16)'; ctx.beginPath(); ctx.ellipse(2, 42, 44, 5, 0, 0, Math.PI * 2); ctx.fill(); }
+  else { ctx.save(); ctx.filter = `blur(${3}px)`; ctx.fillStyle = mode === 'ink' ? 'rgba(60,54,48,.30)' : 'rgba(20,16,12,.42)'; ctx.beginPath(); ctx.ellipse(0, 41, 40, 4.5, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(20,16,12,.25)'; ctx.beginPath(); ctx.ellipse(0, 41, 48, 8, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore(); }
+  if (mode === 'ink') { // 먹 번짐 테: 종이에 스민 바깥 번짐 + 안쪽 젖은 테
+    ctx.save(); ctx.filter = 'blur(2.5px)'; ctx.strokeStyle = 'rgba(40,36,32,.35)'; ctx.lineWidth = 5; ctx.stroke(p); ctx.restore();
+  }
+  // 몸
+  if (mode === 'flat') { ctx.shadowColor = 'rgba(0,0,0,.25)'; ctx.shadowBlur = 2; ctx.fillStyle = '#1B1A18'; ctx.fill(p); ctx.shadowBlur = 0; }
+  else if (mode === 'gloss') {
+    const g = ctx.createRadialGradient(-16, -18, 4, -4, 0, 62);
+    g.addColorStop(0, '#5a524a'); g.addColorStop(.35, '#26221e'); g.addColorStop(.8, '#0e0c0b'); g.addColorStop(1, '#060505');
+    ctx.fillStyle = g; ctx.fill(p);
+    ctx.save(); ctx.clip(p);
+    if (warmSide) { const r = ctx.createRadialGradient(60 * warmSide, 30, 4, 60 * warmSide, 30, 50); r.addColorStop(0, 'rgba(255,190,120,.42)'); r.addColorStop(1, 'rgba(255,190,120,0)'); ctx.fillStyle = r; ctx.fillRect(-60, -60, 120, 110); }
+    // 바닥 반사(종이빛)
+    const b = ctx.createLinearGradient(0, 26, 0, 41); b.addColorStop(0, 'rgba(230,220,200,0)'); b.addColorStop(1, 'rgba(230,220,200,.16)'); ctx.fillStyle = b; ctx.fillRect(-50, 20, 100, 25);
+    // 윤기(먹 방울 표면 반사)
+    ctx.filter = 'blur(1.6px)'; ctx.fillStyle = 'rgba(255,250,240,.62)'; ctx.beginPath(); ctx.ellipse(-22, -24, 11, 5.5, -.55, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = 'rgba(255,250,240,.5)'; ctx.beginPath(); ctx.arc(-9, -33, 2.4, 0, Math.PI * 2); ctx.fill();
+    ctx.filter = 'none'; ctx.restore();
+  } else { // ink: 무광 먹, 종이결 반점 + 안쪽 젖은 테
+    ctx.fillStyle = '#211e1b'; ctx.fill(p);
+    ctx.save(); ctx.clip(p);
+    for (let i = 0; i < 260; i++) { ctx.fillStyle = `rgba(${rnd() < .5 ? '255,250,240' : '0,0,0'},${rnd() * .07})`; ctx.fillRect(-50 + rnd() * 100, -50 + rnd() * 92, 1.4, 1.4); }
+    const g = ctx.createRadialGradient(-8, -6, 10, 0, 0, 56); g.addColorStop(0, 'rgba(70,64,58,.35)'); g.addColorStop(.75, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.55)'); ctx.fillStyle = g; ctx.fillRect(-60, -60, 120, 110);
+    ctx.restore();
+  }
+  // 빗 세 가닥
+  ctx.strokeStyle = mode === 'gloss' ? '#141210' : mode === 'ink' ? '#211e1b' : '#1B1A18'; ctx.lineCap = 'round';
+  [[22, -36, 39, -44, 4.2], [28, -31, 46, -36, 3.8], [32, -25, 49, -28, 3.4]].forEach(([a, b, c, d, lw]) => { ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(a, b); ctx.quadraticCurveTo((a + c) / 2, (b + d) / 2 - 2, c, d); ctx.stroke(); });
+  // 눈(흰 원 둘, 눈동자 없음)
+  ctx.fillStyle = '#EFE8DA'; ctx.strokeStyle = '#EFE8DA';
+  [-21, 21].forEach((ex) => { if (eyes === 'sleep') { ctx.lineWidth = 2.6; ctx.beginPath(); ctx.arc(ex, 8, 6.5, .15 * Math.PI, .85 * Math.PI); ctx.stroke(); } else { ctx.beginPath(); ctx.arc(ex + lookX, 9.6 - look, 8, 0, Math.PI * 2); ctx.fill(); } });
+  ctx.restore();
+}
+function grain(a = 7) { const im = x.getImageData(0, 0, W, H), d = im.data; for (let i = 0; i < d.length; i += 4) { const n = (Math.random() - .5) * a; d[i] += n; d[i + 1] += n; d[i + 2] += n; } x.putImageData(im, 0, 0); }
+function cover(im, ox = .5, oy = .5, zoom = 1, ax = 0, ay = 0, aw = W, ah = H, ctx = x) {
+  const s = Math.max(aw / im.width, ah / im.height) * zoom; const w = im.width * s, h = im.height * s; ctx.drawImage(im, ax + (aw - w) * ox, ay + (ah - h) * oy, w, h);
+}
+
+// ── 이레 그림 (앱 셰이더 흉내): 종이 한 장 + 땅선 + 해/달 + 사물을 '서툰 붓'으로 한 장면에 ──
+function wobblyPath(ctx, pts, j) { ctx.beginPath(); pts.forEach(([px, py], i) => { const q = [px + (rnd() - .5) * j, py + (rnd() - .5) * j]; i ? ctx.lineTo(...q) : ctx.moveTo(...q); }); }
+function bristle(ctx, pts, lw, col, j = 2.2) { // 빗 세 가닥 = 같은 획 셋이 조금씩 어긋남
+  ctx.save(); ctx.strokeStyle = col; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  [-1, 0, 1].forEach((o) => { ctx.lineWidth = lw * (o ? .55 : 1); ctx.globalAlpha = o ? .55 : .85; wobblyPath(ctx, pts.map(([px, py]) => [px + o * lw * .9, py + o * lw * .6]), j); ctx.stroke(); });
+  ctx.restore();
+}
+function clumsy(o, longSide) { // 사물 알파 → 서툰 붓: 축소·흐림 → 잡음 문턱 세 톤(짙은 먹·중묵·담묵) → 가로 줄 흔들림
+  const small = 70; const k = small / Math.max(o.width, o.height);
+  const a = document.createElement('canvas'); a.width = Math.ceil(o.width * k) + 6; a.height = Math.ceil(o.height * k) + 6;
+  a.getContext('2d').drawImage(o, 3, 3, o.width * k, o.height * k);
+  const K = longSide / small; const big = document.createElement('canvas'); big.width = Math.ceil(a.width * K); big.height = Math.ceil(a.height * K);
+  const g = big.getContext('2d'); g.imageSmoothingQuality = 'high'; g.filter = `blur(${K * .45}px)`; g.drawImage(a, 0, 0, big.width, big.height); g.filter = 'none';
+  const id = g.getImageData(0, 0, big.width, big.height), d = id.data;
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i + 3] < 10) { d[i + 3] = 0; continue; }
+    const al = d[i + 3] + (rnd() - .5) * 46;
+    if (al > 120) { d[i] = 24; d[i + 1] = 22; d[i + 2] = 20; d[i + 3] = 235; }
+    else if (al > 52) { d[i] = 52; d[i + 1] = 49; d[i + 2] = 45; d[i + 3] = 150; }
+    else if (al > 16) { d[i] = 80; d[i + 1] = 76; d[i + 2] = 70; d[i + 3] = 70; }
+    else d[i + 3] = 0;
+  }
+  g.putImageData(id, 0, 0);
+  const out = document.createElement('canvas'); out.width = big.width + 8; out.height = big.height; const og = out.getContext('2d');
+  const ph = rnd() * 6;
+  for (let y = 0; y < big.height; y += 3) og.drawImage(big, 0, y, big.width, 3, 4 + Math.sin(y * .045 + ph) * 2.6, y, big.width, 3);
+  return out;
+}
+async function ireShader(wk, { sun = '#2a2724', share = false } = {}) {
+  seed = 100 + wk * 13;
+  const S = document.createElement('canvas'); const sw = 400, shh = 500; S.width = sw; S.height = shh; const c = S.getContext('2d');
+  // 찢은 종이
+  c.fillStyle = '#F8F2E4'; c.beginPath();
+  const edge = []; for (let i = 0; i <= 40; i++) edge.push([8 + i * (sw - 16) / 40, 8 + rnd() * 5]);
+  for (let i = 0; i <= 50; i++) edge.push([sw - 8 - rnd() * 5, 8 + i * (shh - 16) / 50]);
+  for (let i = 40; i >= 0; i--) edge.push([8 + i * (sw - 16) / 40, shh - 8 - rnd() * 5]);
+  for (let i = 50; i >= 0; i--) edge.push([8 + rnd() * 5, 8 + i * (shh - 16) / 50]);
+  edge.forEach(([px, py], i) => i ? c.lineTo(px, py) : c.moveTo(px, py)); c.closePath(); c.fill();
+  // 해(또는 달) — 크고 비뚤어진 동그라미
+  const sx = sw * (.28 + rnd() * .44), sy = shh * .17; const sr = sw * .085;
+  if (sun !== '#2a2724') { c.save(); c.fillStyle = sun; c.globalAlpha = .85; c.beginPath(); c.arc(sx, sy, sr * .92, 0, Math.PI * 2); c.fill(); c.restore(); }
+  bristle(c, Array.from({ length: 23 }, (_, i) => [sx + Math.cos(i / 22 * Math.PI * 2.05) * sr, sy + Math.sin(i / 22 * Math.PI * 2.05) * sr]), 3.2, sun === '#2a2724' ? '#2a2724' : sun);
+  // 땅선 — 한 획
+  const gy = shh * .8; bristle(c, Array.from({ length: 12 }, (_, i) => [20 + i * (sw - 40) / 11, gy + Math.sin(i * .9 + wk) * 7]), 3.4, '#2a2724', 3);
+  c.save(); c.globalAlpha = .16; c.fillStyle = '#4a453f'; c.beginPath(); c.moveTo(24, gy + 6); for (let i = 0; i <= 10; i++) c.lineTo(24 + i * (sw - 48) / 10, gy + 6 + Math.sin(i * .9 + wk) * 6 + rnd() * 4); for (let i = 10; i >= 0; i--) c.lineTo(24 + i * (sw - 48) / 10, gy + 40 + rnd() * 26); c.closePath(); c.fill(); c.restore();
+  // 사물 배치(ireSketchLayout 흉내): 땅 것은 땅선 위에 크기를 섞어, 하늘 것은 해 둘레에
+  const days = []; for (let d = (wk - 1) * 7 + 1; d <= wk * 7; d++) days.push(d);
+  const ground = days.filter((d) => DAYS[d] === 'LIGHT' || DAYS[d][2] === 'g'), sky = days.filter((d) => DAYS[d] !== 'LIGHT' && DAYS[d][2] === 's');
+  // 앞줄(짝수)·뒷줄(홀수) 두 겹. 뒷줄은 작고 위에, 먼저 그린다
+  const rows = ground.map((d, i) => ({ d, back: i % 2 === 1 }));
+  const nf = rows.filter((r) => !r.back).length, nb = rows.length - nf; let fi = 0, bi = 0;
+  rows.forEach((r) => { if (r.back) { r.x = 60 + (bi++ + .5) * (sw - 120) / Math.max(1, nb); r.y = gy - 78; r.s = .8; } else { r.x = 44 + (fi++ + .5) * (sw - 88) / nf; r.y = gy + 4; r.s = 1; } });
+  rows.sort((p, q) => (q.back - p.back));
+  for (const { d, x: cx0, y: by0, s: sc0 } of rows) {
+    if (DAYS[d] === 'LIGHT') { // 사람 말 날: 사물 없음. 사적인 그림에만 빛 한 점(공유 카드에서는 빠짐)
+      if (share) continue;
+      const r = c.createRadialGradient(cx0, by0 - 26, 0, cx0, by0 - 26, 34); r.addColorStop(0, 'rgba(236,170,90,.6)'); r.addColorStop(1, 'rgba(236,170,90,0)'); c.fillStyle = r; c.fillRect(cx0 - 34, by0 - 60, 68, 68); continue;
+    }
+    const o = await obj(d); const sz = Math.min(150, (sw - 88) / nf * 1.3) * sc0 * (.88 + rnd() * .22) * (DAYS[d][3] || 1); const cl = clumsy(o, sz);
+    const cx = cx0 + (rnd() - .5) * 14; const by = by0 + (rnd() - .5) * 8;
+    c.save(); c.translate(cx, by); c.rotate((rnd() - .5) * .2);
+    [[-2.4, 1.2], [2.4, -1], [0, 0]].forEach(([ox, oy], i) => { c.globalAlpha = i < 2 ? .32 : 1; c.drawImage(cl, -cl.width / 2 + ox, -cl.height + oy); });
+    if (rnd() < .4) { c.fillStyle = 'rgba(30,28,25,.7)'; const dx = (rnd() - .5) * cl.width * .4; c.fillRect(dx, -3, 2, 8 + rnd() * 10); c.beginPath(); c.arc(dx + 1, 6 + rnd() * 10, 2.4, 0, 7); c.fill(); }
+    c.restore();
+  }
+  for (let i = 0; i < sky.length; i++) {
+    const d = sky[i]; const o = await obj(d); const sz = (100 + rnd() * 24) * (DAYS[d][3] || 1); const cl = clumsy(o, sz);
+    const cx = Math.max(70, Math.min(sw - 70, (sx < sw / 2 ? sw * .66 : sw * .32) + (i - (sky.length - 1) / 2) * sw * .34 + (rnd() - .5) * 16)); const cy = shh * (.4 + rnd() * .08) + (i % 2) * 30;
+    c.save(); c.translate(cx, cy); c.rotate((rnd() - .5) * .5);
+    [[-2, 1], [2, -1], [0, 0]].forEach(([ox, oy], j) => { c.globalAlpha = j < 2 ? .4 : 1; c.drawImage(cl, -cl.width / 2 + ox, -cl.height / 2 + oy); }); c.restore();
+  }
+  // 획 끝 몇 점(서툰 붓의 튄 먹)
+  for (let i = 0; i < 9; i++) { c.fillStyle = `rgba(30,28,25,${.25 + rnd() * .4})`; c.beginPath(); c.arc(30 + rnd() * (sw - 60), 40 + rnd() * (shh - 80), 1 + rnd() * 2.6, 0, 7); c.fill(); }
+  return S;
+}
+async function ireGen(wk) { return img(A + `ire/${wk === 1 ? 'w1-c' : 'w4-c'}.pro.png`); }
+async function ireGrid(wk) { return img(CG + `paintings/p${wk}b.png`); }
+async function drawSheet(S, cx, cy, w, rot = 0, { alpha = 1, glow = 0, shadow = true, ctx = x } = {}) {
+  const h = w * S.height / S.width;
+  ctx.save(); ctx.translate(cx, cy); ctx.rotate(rot);
+  if (glow) { ctx.save(); ctx.shadowColor = `rgba(255,200,130,${glow})`; ctx.shadowBlur = 40; ctx.fillStyle = '#FFF4DE'; ctx.fillRect(-w / 2 + 10, -h / 2 + 10, w - 20, h - 20); ctx.restore(); }
+  else if (shadow) { ctx.save(); ctx.filter = 'blur(5px)'; ctx.fillStyle = 'rgba(60,50,40,.18)'; ctx.fillRect(-w / 2 + 8, -h / 2 + 12, w - 12, h - 12); ctx.restore(); }
+  ctx.globalAlpha = alpha; ctx.drawImage(S, -w / 2, -h / 2, w, h);
+  if (glow) { ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = 'rgba(255,226,180,.55)'; ctx.fillRect(-w / 2 + 6, -h / 2 + 6, w - 12, h - 12); }
+  ctx.restore();
+}
+
+// ── 장면 ──
+const DREAM = { 1: ['d1-rain', .47, .82], 2: ['d2-letter', .58, .82], 3: ['d3-tea', .62, .84], 4: ['d4-sea', .66, .78], 5: ['d5-wind', .40, .82], 6: ['d6-song', .5, .86], 7: ['d7-sky2', .44, .86] };
+const HALO = { 1: [.5, .62], 2: [.62, .62], 3: [.5, .78], 4: [.55, .7], 5: [.6, .45], 6: [.52, .3], 7: [.7, .3] }; // 꿈 속 오늘 사물 자리(어림)
+async function dreamCard(dn) {
+  const [f, mx, my] = DREAM[dn]; cover(await img(CG + `dreams/${f}.png`));
+  const [hx, hy] = HALO[dn]; halo(W * hx, H * hy, W * .32, .7, x, true); // 오늘 사물에만 얕은 빛
+  if (dn === 7) { x.strokeStyle = 'rgba(40,38,34,.55)'; x.lineWidth = 1; x.beginPath(); x.moveTo(W * .78, H * .12); x.quadraticCurveTo(W * .5, H * .5, W * (mx + .08), H * (my - .01)); x.stroke(); }
+  mong(W * mx, H * my, W * .16, { look: [2, 6, 7].includes(dn) ? 3 : 0, lookX: 2, warmSide: hx > mx ? .6 : -.6 });
+}
+async function nightN7() {
+  await paper(true);
+  const S = await ireShader(1);
+  await drawSheet(S, W * .46, H * .44, W * .62, -.035);
+  // 오늘 것(7밤 연)은 몽망이 곁에 젖은 먹 + 국소 등빛
+  halo(W * .3, H * .84, W * .3, 1);
+  await placeWet(7, W * .3, H * .9, 128);
+  x.strokeStyle = 'rgba(27,26,24,.75)'; x.lineCap = 'round';
+  mong(W * .68, H * .905, W * .2, { look: 2, lookX: -3, tilt: -.05, warmSide: -1 });
+  grain(5);
+}
+async function nightN28() {
+  await paper(true);
+  x.strokeStyle = 'rgba(60,52,44,.55)'; x.lineWidth = 1.4; x.beginPath(); x.moveTo(-10, H * .18); x.quadraticCurveTo(W * .5, H * .25, W + 10, H * .18); x.stroke();
+  const pos = [[.14, .3, -.06], [.38, .325, .03], [.62, .325, -.02], [.86, .3, .05]];
+  for (let i = 0; i < 4; i++) { const S = await ireShader(i + 1); await drawSheet(S, W * pos[i][0], H * pos[i][1], W * .235, pos[i][2], { alpha: i === 3 ? 1 : .82 }); }
+  // 집게
+  pos.forEach(([px]) => { x.fillStyle = '#6b5a48'; x.fillRect(W * px - 3, H * .2 + (px - .5) ** 2 * -20, 6, 12); });
+  halo(W * .66, H * .8, W * .34, 1.05);
+  await placeWet(28, W * .66, H * .875, 140);
+  mong(W * .38, H * .875, W * .2, { look: 1, lookX: 3, warmSide: 1 });
+  grain(5);
+}
+async function share() {
+  if (CFG.share === 'paperPoster') { // 밝은 종이 위 한 장면 포스터, 주홍 해 한 점, 몽망이 크게
+    await paper(false);
+    for (const [wk, cx, cy, w, r] of [[1, .26, .3, .4, -.12], [2, .76, .27, .38, .1], [3, .5, .2, .36, .03]]) await drawSheet(await ireShader(wk, { share: true }), W * cx, H * cy, W * w, r, { alpha: .9 });
+    await drawSheet(await ireShader(4, { sun: JU, share: true }), W * .5, H * .5, W * .74, -.03);
+    halo(W * .63, H * .82, W * .36, 1.1);
+    await placeWet(28, W * .66, H * .875, 108);
+    mong(W * .37, H * .885, W * .27, { look: 1, lookX: 3, warmSide: 1 });
+    grain(5);
+  } else if (CFG.share === 'indigoPoster') { // 쪽빛 종이 + 뒤에서 비친 한지 넷(등빛) + 주홍 해
+    cover(await img(A + 'paper/indigo.png'));
+    const pos = [[1, .29, .25, .44, -.09], [2, .73, .27, .44, .08], [3, .3, .55, .44, .05], [4, .7, .56, .48, -.04]];
+    for (const [wk, cx, cy, w, r] of pos) await drawSheet(await ireShader(wk, { sun: wk === 4 ? JU : '#2a2724', share: true }), W * cx, H * cy, W * w, r, { glow: wk === 4 ? .9 : .55 });
+    halo(W * .62, H * .86, W * .3, .9);
+    await placeWet(28, W * .64, H * .915, 100);
+    mong(W * .38, H * .92, W * .26, { look: 2, lookX: 3, warmSide: 1 });
+  } else { // macro: 크게 당긴 크롭. 몽망이를 화면 폭 절반 가까이, 뒤 그림은 살짝 흐림(얕은 심도)
+    await paper(false);
+    x.save(); x.filter = 'blur(1.6px)'; await drawSheet(await ireShader(4, { sun: JU, share: true }), W * .54, H * .36, W * 1.08, -.05); x.restore();
+    x.save(); x.filter = 'blur(3px)'; await drawSheet(await ireShader(3, { share: true }), W * .02, H * .08, W * .6, .15); x.restore();
+    const fade = x.createLinearGradient(0, H * .55, 0, H * .72); fade.addColorStop(0, 'rgba(244,238,226,0)'); fade.addColorStop(1, 'rgba(244,238,226,.9)'); x.fillStyle = fade; x.fillRect(0, H * .55, W, H * .45);
+    halo(W * .78, H * .86, W * .32, 1.1);
+    await placeWet(28, W * .8, H * .93, 120);
+    mong(W * .4, H * .95, W * .5, { look: 2, lookX: 3, warmSide: 1 });
+    grain(5);
+  }
+}
+async function grief() { // 20밤 '할머니': 사물 없음. 꿈 속 고요한 땅에 빛 한 자리, 몽망이는 그 곁에 있다. 묻지 않음·공유 권함 없음.
+  cover(await img(A + `grief/${P.get('g') || 'g5-tree.pro'}.png`));
+  halo(W * .62, H * .8, W * .34, 1.4, x, true);
+  mong(W * .4, H * .84, W * .16, { lookX: 3, look: 0, warmSide: 1 });
+}
+async function griefHome() { // 그날 밤 홈: 곁 자리에 사물 대신 빛 한 점(다음 날 젖은 먹처럼 마르듯 옅어짐)
+  await paper(true);
+  halo(W * .64, H * .84, W * .3, 1.15);
+  mong(W * .38, H * .875, W * .2, { look: 1, lookX: 3, warmSide: 1, eyes: 'open' });
+  grain(5);
+}
+async function ireOnly() { // 이레 그림 비교용 낱장
+  const kind = P.get('ire') || 'shader', wk = +(P.get('wk') || 1);
+  x.fillStyle = '#EFEAE0'; x.fillRect(0, 0, W, H);
+  const S = kind === 'shader' ? await ireShader(wk) : kind === 'gen' ? await ireGen(wk) : await ireGrid(wk);
+  const s = Math.min(W / S.width, H / S.height) * .96; x.globalCompositeOperation = kind === 'shader' ? 'source-over' : 'multiply';
+  x.drawImage(S, (W - S.width * s) / 2, (H - S.height * s) / 2, S.width * s, S.height * s);
+}
+async function run() {
+  if (sc === 'dream') return dreamCard(1);
+  if (sc === 'strip') { if (day === 7) return nightN7(); return dreamStrip(day); }
+  if (sc === 'n7') return nightN7();
+  if (sc === 'n28') return nightN28();
+  if (sc === 'share') return share();
+  if (sc === 'grief') return grief();
+  if (sc === 'griefhome') return griefHome();
+  if (sc === 'ire') return ireOnly();
+  if (sc === 'mongs') { x.fillStyle = '#F3EEE4'; x.fillRect(0, 0, W, H); ['flat', 'gloss', 'ink'].forEach((m, i) => mong(W * (.2 + i * .3), H * .62, W * .22, { mode: m, lookX: 2 })); grain(5); return; }
+}
+async function dreamStrip(dn) { // 스트립 칸은 9:16. 꿈 카드를 위에, 아래는 종이(C단계 스트립과 같은 틀)
+  const HH = 960; const [f, mx, my] = DREAM[dn]; const im = await img(CG + `dreams/${f}.png`);
+  await paper(false);
+  const ch = W * 1.25; const top = (HH - ch) / 2; cover(im, .5, .5, 1, 0, top, W, ch);
+  const [hx, hy] = HALO[dn]; halo(W * hx, top + ch * hy, W * .32, .7, x, true);
+  mong(W * mx, top + ch * my, W * .16, { look: [2, 6].includes(dn) ? 3 : 0, lookX: 2, warmSide: hx > mx ? .6 : -.6 });
+}
+run().then(() => { window.__ready = true; }).catch((e) => { console.error(e.message); window.__ready = true; });
+</script></body></html>

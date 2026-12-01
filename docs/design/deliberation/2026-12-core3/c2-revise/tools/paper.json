@@ -1,0 +1,10 @@
+{
+ "dir": "paper",
+ "ar": "9:16",
+ "prefix": "A flat, evenly lit full-frame scan of handmade paper texture only.",
+ "suffixText": "Nothing drawn on it. No objects, no creature, no text, no letters, no seal stamp, no watermark, no frame border, no vignette, no photo shadows.",
+ "jobs": [
+  {"name": "indigo", "t": "Hand-dyed deep indigo (jjok) hanji paper, rich dark blue-indigo with subtle uneven dye mottling and visible long mulberry fibers, not black, not purple, not faded, fresh and clean."},
+  {"name": "warm", "t": "Warm light cream hanji paper with visible long mulberry fibers and very subtle unevenness, bright and clean, not aged, not yellowed, no stains."}
+ ]
+}

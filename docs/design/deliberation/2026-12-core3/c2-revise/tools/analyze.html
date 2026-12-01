@@ -1,0 +1,29 @@
+<!doctype html><meta charset="utf-8"><title>피드 지표</title><canvas id="c"></canvas><script>
+// 피드 카드 지표: 색채도(Hasler–Süsstrunk), 평균 채도, 밝기 대비(RMS), 먹 덩어리 비율(L<45), 가운데 60% 대비, 64px 축소 대비.
+const L = JSON.parse(decodeURIComponent(location.hash.slice(1)));
+const load = (s) => new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.onerror = () => r(null); i.src = s; });
+(async () => {
+  const res = {};
+  for (const [name, src] of L) {
+    const im = await load(src); if (!im) { res[name] = 'missing'; continue; }
+    const W = 270, H = 480; const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+    const s = Math.max(W / im.width, H / im.height); g.drawImage(im, (W - im.width * s) / 2, (H - im.height * s) / 2, im.width * s, im.height * s);
+    const d = g.getImageData(0, 0, W, H).data; let n = 0, sl = 0, sl2 = 0, rg = [], yb = [], sat = 0, dark = 0, cl = 0, cl2 = 0, cn = 0;
+    for (let i = 0; i < d.length; i += 4) {
+      const r = d[i], gg = d[i + 1], b = d[i + 2]; const l = .2126 * r + .7152 * gg + .0722 * b; n++; sl += l; sl2 += l * l;
+      rg.push(r - gg); yb.push(.5 * (r + gg) - b); const mx = Math.max(r, gg, b), mn = Math.min(r, gg, b); sat += mx ? (mx - mn) / mx : 0; if (l < 45) dark++;
+      const px = (i / 4) % W, py = Math.floor(i / 4 / W); if (px > W * .2 && px < W * .8 && py > H * .2 && py < H * .8) { cl += l; cl2 += l * l; cn++; }
+    }
+    const st = (a) => { const m = a.reduce((p, q) => p + q, 0) / a.length; return [m, Math.sqrt(a.reduce((p, q) => p + (q - m) ** 2, 0) / a.length)]; };
+    const [mrg, srg] = st(rg), [myb, syb] = st(yb);
+    const colorful = Math.sqrt(srg ** 2 + syb ** 2) + .3 * Math.sqrt(mrg ** 2 + myb ** 2);
+    const mean = sl / n, rms = Math.sqrt(sl2 / n - mean ** 2), cm = cl / cn, crms = Math.sqrt(cl2 / cn - cm ** 2);
+    // 64px 축소 대비
+    const t = document.createElement('canvas'); t.width = 36; t.height = 64; const tg = t.getContext('2d'); tg.drawImage(c, 0, 0, 36, 64); const td = tg.getImageData(0, 0, 36, 64).data; let ts = 0, ts2 = 0, tn = 0;
+    for (let i = 0; i < td.length; i += 4) { const l = .2126 * td[i] + .7152 * td[i + 1] + .0722 * td[i + 2]; ts += l; ts2 += l * l; tn++; }
+    const tm = ts / tn;
+    res[name] = { 색채도: +colorful.toFixed(1), 채도: +(sat / n * 100).toFixed(1), 밝기: +mean.toFixed(0), 대비RMS: +rms.toFixed(1), 가운데대비: +crms.toFixed(1), 썸네일대비: +Math.sqrt(ts2 / tn - tm * tm).toFixed(1), 먹덩어리비율: +(dark / n * 100).toFixed(1) };
+  }
+  console.log(JSON.stringify(res)); window.__ready = true;
+})();
+</script>

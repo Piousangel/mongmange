@@ -1,0 +1,10 @@
+{
+ "dir": "grief",
+ "ar": "4:5",
+ "prefix": "Art style: traditional East Asian sumi ink wash (damuk bleeding ink) on warm off-white hanji paper. Broad soft wet ink-wash planes with crisp darker wet rims, granulation, dry-brush streaks at stroke ends. No outlines, no vector lines. Greyscale ink only. Clean even paper, not aged, no yellowed or stained edges. Calm, gentle, open, comforting, morning-like, not sad, not dark.",
+ "suffixText": "There is NO object of any kind on the ground: no shoes, no clothes, no chair, no cushion, no flowers, no candle, no grave, no stone marker, no gate, no bridge, no boat, no lantern, no bird. NO sun, NO moon, NO glowing orb, NO light source drawn. There is NO creature, NO animal, NO person, NO face and NO black round blob anywhere. No text, no letters, no seal stamp, no watermark, no frame border.",
+ "jobs": [
+  {"name": "g5-tree", "t": "Scene: a 'last night's dream' picture, portrait 4:5. The soft shade under one big gentle tree canopy reaching in from the top right, loose leaf washes, a low soft grassy ground across the bottom third. The ground between 25% and 75% across at about 82% down is open, smooth and plain (no white gap, just continuous soft ground wash) because a small character and a soft light will be added there later. Lots of calm empty paper in the middle."},
+  {"name": "g6-hill", "t": "Scene: a 'last night's dream' picture, portrait 4:5. A gentle low hill line with soft morning mist, a few loose grass strokes at the far left and far right edges. The ground between 25% and 75% across at about 82% down is open, smooth and plain (no white gap, just continuous soft ground wash) because a small character and a soft light will be added there later. Upper half is calm empty paper."}
+ ]
+}

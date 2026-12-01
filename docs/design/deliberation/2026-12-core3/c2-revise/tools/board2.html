@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>숙의 C2 보드</title>
+<style>
+body{margin:0;background:#EDE9E0;color:#24221F;font:14px/1.45 -apple-system,"Apple SD Gothic Neo",sans-serif;padding:14px}
+h1{font-size:19px;margin:0 0 4px}h2{font-size:16px;margin:14px 0 6px}.sub{color:#6B665E;font-size:12px}
+.row{display:grid;gap:8px;align-items:start}
+figure{margin:0;background:#fff;border-radius:6px;overflow:hidden}figure img{width:100%;display:block}figcaption{padding:3px 6px;font-size:12px;color:#6B665E}
+.strip{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:6px}
+.tiny{display:flex;gap:6px;padding:6px}.tiny img{width:36px;height:64px;object-fit:cover}.dark{background:#111}
+</style></head><body><div id="root"></div>
+<script>
+// ?mode=team|blind &set=V0|V1|V2|V3 &kind=set|grief|feed|find7|find28|ire|mongs
+const P = new URLSearchParams(location.search);
+const mode = P.get('mode') || 'team', kind = P.get('kind') || 'set', set = P.get('set') || 'V1';
+const NAME = { V0: 'V 대조군(C단계 원안: 플랫 몽망이 · 파란 그라데이션 · 격자 이레 그림)', V1: "V′1 종이빛 — 윤기 먹방울 · 국소 등빛(파랑 없음) · 공유: 종이 포스터 + 주홍 한 점", V2: "V′2 쪽빛 — 윤기 먹방울 · 국소 등빛 + 얇은 쪽빛 가장자리 · 공유: 쪽빛 종이 + 등빛 한지 넷", V3: "V′3 크게 당김 — 수묵 번짐(무광) 몽망이 · 국소 등빛 · 공유: 몽망이 크게 당긴 크롭" };
+const BL = { V0: 'J', V1: 'M', V2: 'Q', V3: 'S' };
+const lab = (s) => mode === 'blind' ? `안 ${BL[s]}` : NAME[s];
+const src = (s, f) => s === 'V0' ? `/cset/na-AG/${f}.png` : `/a/sets/${s}/${f}.png`;
+let pending = 0; window.__d = () => { if (--pending === 0) window.__ready = true; };
+const fig = (u, cap) => { pending++; return `<figure><img src="${u}" onload="__d()" onerror="__d()">${cap ? `<figcaption>${cap}</figcaption>` : ''}</figure>`; };
+let h = '';
+if (kind === 'set') {
+  const na = true;
+  h += `<h2>${lab(set)}</h2><div class="row" style="grid-template-columns:repeat(4,1fr) 120px">`;
+  h += fig(src(set, 'n7'), '(가) 7번째 밤 — 이레 그림을 그린 밤') + fig(src(set, 'n28'), '(가) 28번째 밤') + fig(src(set, 'dream'), '(나) 아침 꿈 카드') + fig(src(set, 'share'), '(다) 28밤 공유 카드 9:16');
+  pending += 4;
+  h += `<figure><div class="tiny">${['n28', 'share'].map((f) => `<img src="${src(set, f)}" onload="__d()" onerror="__d()">`).join('')}</div><div class="tiny dark">${['n28', 'share'].map((f) => `<img src="${src(set, f)}" onload="__d()" onerror="__d()">`).join('')}</div><figcaption>64px 축소 · 밝은/어두운 피드</figcaption></figure></div>`;
+  h += `<div class="sub" style="margin-top:8px">(라) 7일 스트립 — 1밤 → 7밤</div><div class="strip">`;
+  for (let d = 1; d <= 7; d++) h += fig(src(set, `strip-${d}`), `${d}밤`);
+  h += '</div>';
+} else if (kind === 'grief') {
+  const sets = (P.get('sets') || 'V0,V1,V2,V3').split(',');
+  h += `<h2>애도 시나리오 — 20번째 밤 '할머니'(지난달 돌아가심), 다음 날</h2><div class="row" style="grid-template-columns:repeat(${sets.length},1fr)">`;
+  for (const s of sets) h += `<div><div class="sub" style="font-weight:600">${lab(s)}</div>` + (s === 'V0' ? fig(src(s, 'grief'), '아침 꿈 카드') : fig(src(s, 'grief'), '아침 꿈 카드') + fig(src(s, 'griefhome'), '그날 밤 홈')) + '</div>';
+  h += '</div>';
+} else if (kind === 'feed') {
+  const items = JSON.parse(decodeURIComponent(P.get('items')));
+  h += `<div class="row" style="grid-template-columns:repeat(4,1fr);background:#000;padding:8px;border-radius:8px">` + items.map((u, i) => { pending++; return `<figure style="position:relative;background:#000"><img src="${u}" style="aspect-ratio:9/16;object-fit:cover;border-radius:8px" onload="__d()" onerror="__d()"><span style="position:absolute;left:6px;top:6px;background:rgba(0,0,0,.6);color:#fff;padding:1px 7px;border-radius:9px;font-weight:600">${i + 1}</span></figure>`; }).join('') + '</div>';
+} else if (kind === 'find7') {
+  h += `<div class="row" style="grid-template-columns:1fr 1fr">${fig(src(set, 'strip-6'), '어제 아침')}${fig(src(set, 'strip-7'), '오늘 아침')}</div>`;
+} else if (kind === 'find28') {
+  h += `<div class="row" style="grid-template-columns:1fr">${fig(src(set, 'n28'), '')}</div>`;
+} else if (kind === 'ire') {
+  h += `<h2>이레 그림 세 가지 — 같은 주(1~7밤: 우산·편지·찻잔·종이배·바람개비·방울·연)</h2><div class="row" style="grid-template-columns:repeat(3,1fr)">` + fig('/cgen/paintings/p1b.png', 'X') + fig(P.get('shader'), 'Y') + fig('/a/gen/ire/w1-c.pro.png', 'Z') + '</div>';
+} else if (kind === 'mongs') {
+  h += `<div class="row" style="grid-template-columns:1fr">${fig(P.get('u'), '왼쪽 A · 가운데 B · 오른쪽 C')}</div>`;
+}
+document.getElementById('root').innerHTML = h; if (pending === 0) window.__ready = true;
+</script></body></html>
