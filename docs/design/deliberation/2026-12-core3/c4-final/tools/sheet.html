@@ -1,0 +1,7 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>C4 낱장 보기</title>
+<style>body{margin:0;background:#ddd;font:12px sans-serif;display:flex;flex-wrap:wrap;gap:6px;padding:6px;width:1400px}figure{margin:0;width:340px}img{width:100%;display:block}</style></head><body>
+<script>
+// ?f=a/gen/f1/f1-scroll.png,… 로 낱장을 나란히 본다(검수용)
+const fs = new URLSearchParams(location.search).get('f').split(','); let n = fs.length;
+document.body.innerHTML = fs.map((f) => `<figure><img src="/${f}" onload="--window.n||(window.__ready=true)" onerror="--window.n||(window.__ready=true)"><figcaption>${f.split('/').pop()}</figcaption></figure>`).join(''); window.n = n;
+</script></body></html>

@@ -1,0 +1,22 @@
+{
+ "dir": "f2",
+ "prefix": "Art style: a soft sumi ink-wash (damuk) painting on fresh, clean, bright handmade hanji paper, built as 2 or 3 shallow layers of cut hanji sheets (near ground, middle hills, far sky) where each layer casts a soft real paper shadow on the layer behind it, photographed straight on in soft bright daylight. Visible long mulberry fibers, ink pooled at slightly darker wet rims, granulation, dry-brush stroke ends; no outlines, no pen lines, no vector lines. Clean fresh paper: NO curled corners, NO folds, NO creases, NO tears, NO stains, NO yellowing, NOT aged, NOT antique, NOT a scroll object. Not clay, not plastic, not 3D render, not cartoon.\nColor: light, clear, transparent spring color washes (damchae) laid over the grey ink in exactly THREE colors: a soft clear indigo blue (jjok), a pale warm pine-pollen yellow (songhwa) and a fresh light spring green (yeondu). Airy, fresh spring morning. The paper stays bright warm white. No red, no other colors, no muddy grey areas.",
+ "suffixText": "There is NO creature, NO animal, NO person, NO face and NO black round blob anywhere in the image. No white jar, no vase, no urn, no pot anywhere. No text, no letters, no numbers, no calligraphy, no signature, no seal stamp, no watermark, no frame border.",
+ "jobs": [
+  {
+   "name": "f2-scroll",
+   "ar": "9:16",
+   "t": "Scene: ONE single tall vertical picture, portrait 9:16: a journey of 28 nights seen as one bright landscape. A wide winding path starts big and close in the near foreground at the bottom and winds up in gentle S-curves into the distance, ending at a warm low morning sun near the top (the path ends at the sun). Along the path exactly SEVEN things are painted clearly, larger, with color, spread from near to far: an open oil-paper umbrella, a kite with a long tail, a teacup, a little paper boat on a puddle, a pinwheel, a small lit paper lantern glowing warm, a ripe persimmon. About fifteen more small things are painted VERY faintly in pale washed-out grey, small and far away along the path, like faded memories: a bell, a folding fan, a key, a spinning top, a seashell, a smooth stone, a pine cone, a straw hat, a small ball, a ribbon, a book, a bamboo flute, a potted plant, a feather, a folded letter. In the bottom center foreground the path is wide and EMPTY: a clear plain patch of path from 22% to 78% across and from 66% to 94% down, with nothing on it, because a large character will be added there later. Bright, airy, cheerful morning, lots of light and breathing space."
+  },
+  {
+   "name": "f2-dream",
+   "ar": "4:5",
+   "t": "Scene: a 'last night's dream' picture, portrait 4:5, in bright early dawn light: a pale clear dawn sky glowing softly warm near the horizon, gentle low layered hills. One kite with a long wavy tail flies high in the upper left sky. Bright, fresh, hopeful, airy, no grey gloom, no rain, no clouds of darkness. Leave the near ground at the bottom center open and plain from 25% to 75% across and from 62% to 94% down, because a large character will be added there later."
+  },
+  {
+   "name": "f2-grief",
+   "ar": "4:5",
+   "t": "Scene: a 'last night's dream' picture, portrait 4:5, calm gentle bright morning: the soft shade of one big gentle tree canopy reaching in from the top right edge, loose leaf washes, a low soft grassy meadow ground across the bottom third, pale bright sky. Calm, gentle, open, comforting, morning-like, not sad, not dark. The ground between 20% and 80% across at about 70% to 94% down is open, smooth and plain (continuous soft ground wash, no white gap) because a character and a soft light will be added there later. There is NO object of any kind on the ground: no shoes, no clothes, no chair, no cushion, no flowers, no candle, no grave, no stone marker, no gate, no bridge, no boat, no lantern. NO water, NO river, NO pond, NO shore, NO mist over water. NO sun, NO moon, NO glowing orb, NO light source drawn."
+  }
+ ]
+}

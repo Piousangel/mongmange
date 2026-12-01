@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>숙의 C4 합성</title>
+<style>html,body{margin:0;background:#888}canvas{display:block}</style></head>
+<body><canvas id="c"></canvas>
+<script>
+// 숙의 C4 최종 후보 합성 (탐색 전용). 바탕 = c4/gen 생성(사물·장면만, 생물 0). 몽망이 = 앱 규칙 수치로 캔버스에 그림.
+// 모양: 폭:높이 = 100:80(+빗 4), 눈 지름 0.16W·간격 0.42W, 빗 세 가닥, 팔·다리·입·눈동자 없음.
+// 칠 final: 평칠 #1F1C19 + 확산광 명도 차 ≤ 8%(흰빛 α 0.08) + 정반사 0 + 젖은 먹 테 + M1 띄운 종이 그림자 + 접지 번짐.
+// 크기: 몽망이 높이(빗 끝~바닥 = 0.84 × 폭)를 카드 높이 비율 hr 로 준다. ?k=<키>
+const P = new URLSearchParams(location.search);
+// 키: [바탕, W, H, cx, 바닥 y, 높이비 hr, 종류]
+const G = (f) => `/a/gen/${f}.png`;
+const SC = {
+  'f1-share': [G('f1/f1-scroll'), 540, 960, .35, .935, .24, 'scene'],
+  'f2-share': [G('f2/f2-scroll'), 540, 960, .50, .935, .24, 'scene'],
+  'f3-share': [G('f3/f3-scroll'), 540, 960, .47, .95, .24, 'scene'],
+  'f4-share': [G('f1/f4-scroll'), 540, 960, .52, .94, .28, 'scene'],
+  'f1-dream': [G('f1/f1-dream'), 540, 675, .5, .9, .24, 'scene'],
+  'f2-dream': [G('f2/f2-dream'), 540, 675, .5, .9, .24, 'scene'],
+  'f3-dream': [G('f3/f3-dream'), 540, 675, .5, .9, .24, 'scene'],
+  'f4-dream': [G('f1/f1-dream'), 540, 675, .5, .92, .28, 'scene'],
+  'f1-grief': [G('f1/f1-grief-r3'), 540, 675, .42, .9, .24, 'grief'],
+  'f2-grief': [G('f2/f2-grief'), 540, 675, .4, .9, .24, 'grief'],
+  'f3-grief': [G('f3/f3-grief-r2'), 540, 675, .44, .9, .24, 'grief'],
+  'f4-grief': [G('f1/f1-grief-r3'), 540, 675, .42, .92, .28, 'grief'],
+  'f1-ire': [G('f1/f1-ire'), 540, 760, .16, .965, .16, 'ire'],
+  'f2-ire': [G('f2/f2-ire'), 540, 760, .16, .965, .16, 'ire'],
+  'f3-ire': [G('f3/f3-ire'), 540, 760, .16, .965, .16, 'ire'],
+  'f4-ire': [G('f1/f1-ire'), 540, 760, .16, .965, .19, 'ire'],
+};
+const key = P.get('k') || 'f1-share';
+let [bg, W, H, mx, my, hr, kind] = SC[key] || [null, 600, 260, 0, 0, 0, 'mongs'];
+if (P.get('bg')) bg = '/a/gen/' + P.get('bg') + '.png'; // 일관성 시험·Pro본 바꿔 끼우기
+const MX = +(P.get('mx') || mx), MY = +(P.get('my') || my), HR = +(P.get('hr') || hr);
+const cv = document.getElementById('c'); cv.width = W; cv.height = H;
+const x = cv.getContext('2d');
+const load = (s) => new Promise((r, j) => { const i = new Image(); i.onload = () => r(i); i.onerror = () => j(new Error(s)); i.src = s; });
+let seed = 7; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+function cover(im, X = 0, Y = 0, w = W, h = H) { const s = Math.max(w / im.width, h / im.height); const iw = im.width * s, ih = im.height * s; x.save(); x.beginPath(); x.rect(X, Y, w, h); x.clip(); x.drawImage(im, X + (w - iw) / 2, Y + (h - ih) / 2, iw, ih); x.restore(); }
+
+const BODY = 'M -35 40 A 50 46.7 0 1 1 35 40 Q 0 42.5 -35 40 Z';
+function comb(ctx, col) {
+  ctx.strokeStyle = col; ctx.lineCap = 'round';
+  [[22, -36, 39, -44, 4.2], [28, -31, 46, -36, 3.8], [32, -25, 49, -28, 3.4]].forEach(([a, b, c, d, lw]) => { ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(a, b); ctx.quadraticCurveTo((a + c) / 2, (b + d) / 2 - 2, c, d); ctx.stroke(); });
+}
+function eyes(ctx, col = '#F2ECE0', lookX = 2) { ctx.fillStyle = col; [-21, 21].forEach((ex) => { ctx.beginPath(); ctx.arc(ex + lookX, 9.6, 8, 0, Math.PI * 2); ctx.fill(); }); }
+function mong(cx, by, w, mode = 'final') {
+  const k = w / 100; const p = new Path2D(BODY);
+  x.save(); x.translate(cx, by - 40 * k); x.scale(k, k);
+  if (mode === 'flat') { // 앱 기준(평칠)
+    x.fillStyle = 'rgba(0,0,0,.16)'; x.beginPath(); x.ellipse(2, 42, 44, 5, 0, 0, Math.PI * 2); x.fill();
+    x.fillStyle = '#1B1A18'; x.fill(p); comb(x, '#1B1A18'); eyes(x); x.restore(); return;
+  }
+  // 접지 번짐(수묵): 바닥에 스민 먹 그림자
+  x.save(); x.filter = 'blur(4px)'; x.fillStyle = 'rgba(40,34,28,.30)'; x.beginPath(); x.ellipse(6, 41, 50, 6, 0, 0, Math.PI * 2); x.fill(); x.restore();
+  // M1 띄운 종이 그림자: 뒤 판에 떨어진 부드러운 그림자(빛 왼쪽 위)
+  x.save(); x.filter = 'blur(5px)'; x.fillStyle = 'rgba(46,38,30,.26)'; x.translate(6, 4); x.fill(p); x.restore();
+  // 몸: 평칠
+  x.fillStyle = '#1F1C19'; x.fill(p);
+  x.save(); x.clip(p);
+  // 확산광 ≤ 8%: 왼쪽 위에서 흰빛 α 0.08 이 0 으로(정반사 없음)
+  const g = x.createRadialGradient(-18, -20, 2, -10, -8, 62); g.addColorStop(0, 'rgba(255,248,236,.08)'); g.addColorStop(1, 'rgba(255,248,236,0)'); x.fillStyle = g; x.fillRect(-60, -60, 120, 110);
+  // 먹 결: 아주 옅은 섬유 잡음(명도 차 ±3%)
+  for (let i = 0; i < 260; i++) { x.fillStyle = `rgba(${rnd() < .5 ? '255,250,240' : '0,0,0'},${rnd() * .03})`; x.fillRect(-50 + rnd() * 100, -50 + rnd() * 92, 1.6, 1.2); }
+  // 젖은 먹 테: 가장자리 안쪽이 살짝 더 짙다
+  x.filter = 'blur(1.5px)'; x.strokeStyle = 'rgba(8,6,5,.55)'; x.lineWidth = 4; x.stroke(p); x.filter = 'none';
+  x.restore();
+  comb(x, '#1F1C19'); eyes(x);
+  x.restore();
+}
+function amberPool(cx, cy, r) { // grief G2: 땅에 고인 호박빛 — 흰 코어 없음, 바닥에 붙은 납작한 얼룩
+  x.save(); x.translate(cx, cy); x.scale(1, .32);
+  const g = x.createRadialGradient(0, 0, 0, 0, 0, r); g.addColorStop(0, 'rgba(234,160,66,.72)'); g.addColorStop(.55, 'rgba(240,182,98,.38)'); g.addColorStop(1, 'rgba(244,200,130,0)');
+  x.fillStyle = g; x.beginPath(); x.arc(0, 0, r, 0, Math.PI * 2); x.fill(); x.restore();
+  x.save(); x.translate(cx, cy - r * .12); x.scale(1, .5); const h = x.createRadialGradient(0, 0, 0, 0, 0, r * 1.25); h.addColorStop(0, 'rgba(250,206,140,.16)'); h.addColorStop(1, 'rgba(250,206,140,0)'); x.fillStyle = h; x.beginPath(); x.arc(0, 0, r * 1.25, 0, Math.PI * 2); x.fill(); x.restore();
+}
+const wOf = (hr) => (hr * H) / 0.84;
+async function run() {
+  if (kind === 'mongs') {
+    x.fillStyle = '#F4F0E8'; x.fillRect(0, 0, W, H);
+    mong(W * .28, H * .8, W * .26, 'flat'); mong(W * .72, H * .8, W * .26, 'final');
+    return;
+  }
+  const im = await load(bg);
+  if (kind === 'ire') { // 이레 그림: 종이 판 위 그림 한 장 + 그린 몽망이(왼쪽 아래)
+    x.fillStyle = '#F4F0E8'; x.fillRect(0, 0, W, H);
+    const pw = W * .8, ph = pw * 1.25, px = (W - pw) / 2, py = H * .03;
+    x.save(); x.filter = 'blur(8px)'; x.fillStyle = 'rgba(60,50,40,.22)'; x.fillRect(px + 6, py + 8, pw, ph); x.restore();
+    cover(im, px, py, pw, ph);
+    // 빗 끝에 묻은 젖은 먹(그렸다는 표시)
+    mong(W * MX, H * MY, wOf(HR));
+    const k = wOf(HR) / 100, bx = W * MX, by = H * MY - 40 * k;
+    x.fillStyle = 'rgba(20,18,16,.85)'; x.beginPath(); x.arc(bx + 50 * k, by - 25 * k, 2.2 * k, 0, Math.PI * 2); x.fill();
+    return;
+  }
+  cover(im);
+  const w = wOf(HR);
+  if (kind === 'grief') amberPool(W * MX + w * .95, H * MY - 2, w * .55);
+  mong(W * MX, H * MY, w);
+}
+run().then(() => { window.__ready = true; }).catch((e) => { console.error(e.message); window.__ready = true; });
+</script></body></html>
