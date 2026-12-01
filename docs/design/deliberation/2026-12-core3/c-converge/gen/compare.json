@@ -1,0 +1,12 @@
+{
+  "dir": "compare",
+  "prefix": "Art style: traditional East Asian sumi ink wash (damuk bleeding ink) on warm off-white hanji paper. Soft ink-wash planes with crisp darker wet rims where the ink pooled while drying, granulation, dry-brush streaks at stroke ends. No outlines, no vector lines. Greyscale ink only. One shared paper grain. Lots of empty plain paper around the subject.",
+  "suffixText": "No text, no letters, no numbers, no calligraphy, no signature, no seal stamp, no watermark, no frame border.",
+  "jobs": [
+    { "name": "c1-umbrella", "t": "Subject: one closed traditional Korean oil-paper umbrella lying on the ground at a slight angle, alone, centered, small (about 45% of the image width), resting naturally with a faint ink ground shadow. No creature, no person, no animal anywhere. Plain paper background." },
+    { "name": "c2-letter", "t": "Subject: one folded paper letter in a plain envelope, resting flat on the ground, alone, centered, small (about 40% of the image width). The envelope is blank: no writing, no lines of script. No creature, no person, no animal anywhere. Plain paper background." },
+    { "name": "c3-boat", "t": "Subject: one small folded paper boat resting on the ground, alone, centered, small (about 40% of the image width), with a faint ink ground shadow. No creature, no person, no animal anywhere. Plain paper background." },
+    { "name": "c4-teacup", "t": "Subject: one small celadon-shaped teacup with a thin wisp of steam, resting on the ground, alone, centered, small (about 35% of the image width), rendered in grey ink tones only. No face on the cup. No creature, no person, no animal anywhere. Plain paper background." },
+    { "name": "c5-creature", "ref": true, "t": "Subject: the small black ink-drop creature from the attached image (use it for SHAPE only — re-render in this ink style): a soft rounded bean or mochi dome, wider than tall, flat bottom; two plain round white dots for eyes with NO pupils and NO highlights; NO mouth, NO arms, NO legs, NO hands, NO feet; three short horizontal brush strokes stick out from the top-right of its head like a little comb. It sits beside one closed paper umbrella lying on the ground. Creature is small (about one fifth of the image width). Exactly one creature." }
+  ]
+}

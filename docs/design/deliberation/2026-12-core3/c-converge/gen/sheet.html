@@ -1,0 +1,8 @@
+<!doctype html><meta charset="utf-8"><title>sheet</title>
+<style>body{margin:0;background:#ddd;font:13px sans-serif}.g{display:grid;gap:6px;padding:6px}figure{margin:0;background:#fff}img{width:100%;display:block}figcaption{padding:2px 4px}</style>
+<div class="g" id="g"></div>
+<script>
+const P=new URLSearchParams(location.search);const imgs=P.get('i').split(',');const cols=+P.get('c')||5;const base=P.get('b')||'';
+const g=document.getElementById('g');g.style.gridTemplateColumns=`repeat(${cols},1fr)`;
+let n=0;imgs.forEach(s=>{const f=document.createElement('figure');const i=new Image();i.onload=i.onerror=()=>{if(++n===imgs.length)window.__ready=true};i.src=base+s;f.append(i);const c=document.createElement('figcaption');c.textContent=s;f.append(c);g.append(f)});
+</script>

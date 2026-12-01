@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>숙의 C 보드</title>
+<style>
+:root{--bg:#EDE9E0;--ink:#24221F;--sub:#6B665E;--card:#fff}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 -apple-system,"Apple SD Gothic Neo",sans-serif;padding:16px}
+h1{font-size:20px;margin:0 0 4px}h2{font-size:16px;margin:20px 0 8px}.sub{color:var(--sub);font-size:12px}
+.row{display:grid;gap:10px;align-items:start}
+figure{margin:0;background:var(--card);border-radius:6px;overflow:hidden}
+figure img{width:100%;display:block}figcaption{padding:4px 6px;font-size:12px;color:var(--sub)}
+.tiny{display:flex;gap:6px;align-items:flex-end;padding:6px}.tiny img{width:36px;height:64px;object-fit:cover}
+.dark{background:#1d2230}
+.strip{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+@media (max-width:700px){.row{grid-template-columns:1fr 1fr!important}.strip{grid-template-columns:repeat(4,1fr)}}
+</style></head><body>
+<div id="root"></div>
+<script>
+// ?mode=team|blind &set=ga-A (한 묶음) | 없음(넷 다)
+const P = new URLSearchParams(location.search);
+const mode = P.get('mode') || 'team';
+const NAME = { 'ga-A': '가 방 + 곁 · 담묵', 'ga-AG': '가 방 + 곁 · 담묵 + 등빛', 'na-A': '나 꿈 + 이레 그림 · 담묵', 'na-AG': '나 꿈 + 이레 그림 · 담묵 + 등빛' };
+const BLIND = { 'ga-A': 'R', 'ga-AG': 'T', 'na-A': 'L', 'na-AG': 'V' };
+const order = mode === 'blind' ? ['na-AG', 'ga-A', 'na-A', 'ga-AG'] : ['ga-A', 'ga-AG', 'na-A', 'na-AG'];
+const only = P.get('set'); const sets = only ? [only] : order;
+const lab = (s) => mode === 'blind' ? `안 ${BLIND[s]}` : NAME[s];
+const src = (s, f) => `../sets/${s}/${f}.png`;
+const root = document.getElementById('root');
+let pending = 0; const done = () => { if (--pending === 0) window.__ready = true; };
+function fig(s, f, cap) { pending++; return `<figure><img src="${src(s, f)}" onload="__d()" onerror="__d()"><figcaption>${cap}</figcaption></figure>`; }
+window.__d = done;
+let h = `<h1>${mode === 'blind' ? '네 안 비교' : '숙의 C · 4묶음 시안'}</h1><div class="sub">${mode === 'blind' ? '캐릭터는 네 안 모두 같은 모양이다. 화면 안 글자는 없다.' : 'Q1(가·나) × Q2(담묵·담묵 + 등빛). 사물·방·꿈·이레 그림 = gemini-nano-banana-2.1 생성, 몽망이 = 앱 규칙 캔버스. 탐색 전용.'}</div>`;
+for (const s of sets) {
+  const na = s.startsWith('na');
+  h += `<h2>${lab(s)}</h2><div class="row" style="grid-template-columns:repeat(4,1fr) 140px">`;
+  h += fig(s, 'n7', na ? '(가) 7번째 밤 — 이레 그림을 그린 밤' : '(가) 7번째 밤의 방');
+  h += fig(s, 'n28', na ? '(가) 28번째 밤 — 이레 그림 넷' : '(가) 28번째 밤의 방');
+  h += fig(s, 'dream', '(나) 아침 꿈 카드');
+  h += fig(s, 'share', '(다) 28밤 공유 카드 9:16');
+  pending += 4;
+  h += `<figure><div class="tiny">${['n28', 'share'].map((f) => `<img src="${src(s, f)}" onload="__d()" onerror="__d()">`).join('')}</div><div class="tiny dark">${['n28', 'share'].map((f) => `<img src="${src(s, f)}" onload="__d()" onerror="__d()">`).join('')}</div><figcaption>64px 축소 · 밝은/어두운 피드</figcaption></figure></div>`;
+  h += `<div class="sub" style="margin:8px 0 4px">(라) 7일 스트립 — 1밤 → 7밤 아침</div><div class="strip">`;
+  for (let d = 1; d <= 7; d++) h += fig(s, `strip-${d}`, `${d}밤`);
+  h += `</div>`;
+}
+root.innerHTML = h;
+if (pending === 0) window.__ready = true;
+</script></body></html>

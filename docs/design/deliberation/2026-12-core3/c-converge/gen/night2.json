@@ -1,0 +1,13 @@
+{
+ "dir": "rooms",
+ "prefix": "Art style: traditional East Asian sumi ink wash (damuk bleeding ink) on warm off-white hanji paper. Broad soft wet ink-wash planes with crisp darker wet rims where the ink pooled while drying, granulation, dry-brush streaks at stroke ends. Minimal fine pen lines, no outlines, no vector lines. Greyscale ink only. Clean even paper, not aged, no yellowed or stained edges.",
+ "suffixText": "There is NO creature, NO animal, NO person, NO face and NO black round blob anywhere in the image. No text, no letters, no numbers, no calligraphy, no signature, no seal stamp, no watermark, no frame border.",
+ "ar": "9:16",
+ "jobs": [
+  {
+   "name": "room-night2",
+   "refFile": "rooms/room-day2.png",
+   "t": "Re-draw the attached EMPTY room EXACTLY with the same layout, window, shelf and floor line, in the EVENING with one paper lamp lit. Light: warm backlit Korean hanji lantern glow — about 60% of the image, the whole middle and lower room, is a soft luminous warm cream-apricot paper glow, brightest around the lower middle; the window glows warm. Only the outer corners shift gently into a calm, clear indigo-blue dusk (not grey, not black). Cozy and inviting, NOT gloomy, NO dark vignette, NOT sepia, NOT brown. Still empty: nothing on the shelf or floor."
+  }
+ ]
+}

@@ -1,0 +1,11 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>가짜 피드</title>
+<style>body{margin:0;background:#000;font:12px -apple-system,sans-serif;color:#eee}.g{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:8px}
+figure{margin:0;position:relative}img{width:100%;aspect-ratio:9/16;object-fit:cover;display:block;border-radius:8px}
+figcaption{position:absolute;left:6px;top:6px;background:rgba(0,0,0,.55);padding:1px 6px;border-radius:9px;font-weight:600}</style></head><body>
+<div class="g" id="g"></div>
+<script>
+// 가짜 인스타 스토리 피드: 네 안의 공유 카드 + 미끼 4장(다른 앱풍 그림). 번호만 보인다.
+const items = ['../../a-style/gen/E-c-r1.jpg','blind/V-share.png','../../a-style/gen/B-c-r1.jpg','blind/R-share.png','blind/L-share.png','../../a-style/gen/F-c-r1.jpg','blind/T-share.png','../../a-style/gen/D-c-r1.jpg'];
+let n = 0; const g = document.getElementById('g');
+items.forEach((s, i) => { const f = document.createElement('figure'); const im = new Image(); im.onload = im.onerror = () => { if (++n === items.length) window.__ready = true; }; im.src = s; f.append(im); const c = document.createElement('figcaption'); c.textContent = i + 1; f.append(c); g.append(f); });
+</script></body></html>
