@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>숙의 C3 합성</title>
+<style>html,body{margin:0;background:#888}canvas{display:block}</style></head>
+<body><canvas id="c"></canvas>
+<script>
+// 숙의 C3 물성 화풍 합성 (탐색 전용). 바탕 = c3/gen 생성(사물·장면만, 생물 0). 몽망이 = 앱 규칙 수치로 캔버스에 그림.
+// 폭:높이 1.25, 바닥 현 0.7W, 눈 지름 0.16W·간격 0.42W·높이 38%, 빗 세 가닥, 팔·다리·입·눈동자 없음.
+// 칠: paper(M1 먹물 들인 한지 오림 — 두께 테 + 띄운 그림자) · gloss(M2·V′1 — V12a 윤기 먹 방울) · ink(M3 — 무광 수묵 + 비스듬한 빛 그림자) · flat(일반 앱 미끼)
+// ?k=<키>  (아래 SC 표)
+const P = new URLSearchParams(location.search);
+const SC = {
+  // 키: [바탕, 캔버스 W, H, 몽망이 cx, 바닥 y, 폭비, 칠, 그림자 방향(+1 오른쪽), 오늘 것 후광 [x,y,r] | null]
+  'm1-dream':  ['m1/m1-dream.png', 540, 675, .50, .885, .15, 'paper', 1, null],
+  'm1-share':  ['m1/m1-scroll.pro.png', 540, 960, .30, .955, .2, 'paper', 1, null],
+  'm1-home':   ['m1/m1-home.png', 540, 960, .38, .885, .2, 'paper', 1, null],
+  'm2-dream':  ['m2/m2-dream-r2.png', 540, 675, .27, .80, .16, 'gloss', 1, null],
+  'm2-share':  ['m2/m2-scroll.png', 540, 960, .27, .93, .2, 'gloss', 1, null],
+  'm2-home':   ['m2/m2-home.png', 540, 960, .36, .80, .22, 'gloss', 1, null],
+  'm3-dream':  ['m3/m3-dream.png', 540, 675, .62, .80, .15, 'ink', 1, null],
+  'm3-share':  ['m3/m3-scroll-r2.pro.png', 540, 960, .3, .925, .19, 'ink', 1, null],
+  'm3-home':   ['m3/m3-home.png', 540, 960, .38, .765, .19, 'ink', 1, null],
+  'v1-scroll': ['fmt/v1-scroll.pro.png', 540, 960, .28, .9, .21, 'gloss', 1, null],
+  'generic':   ['decoy/generic-app.png', 540, 960, .5, .895, .24, 'flat', 1, null],
+};
+const key = P.get('k') || 'm1-share';
+const [bg, W, H, mx, my, mw, mode, sdir] = SC[key] ? SC[key] : [null, 540, 260];
+// 미세 조정(쿼리로 덮어쓰기)
+const MX = +(P.get('mx') || mx), MY = +(P.get('my') || my), MW = +(P.get('mw') || mw);
+const cv = document.getElementById('c'); cv.width = W; cv.height = H;
+const x = cv.getContext('2d');
+const load = (s) => new Promise((r, j) => { const i = new Image(); i.onload = () => r(i); i.onerror = () => j(new Error(s)); i.src = s; });
+let seed = 11; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+function cover(im) { const s = Math.max(W / im.width, H / im.height); const w = im.width * s, h = im.height * s; x.drawImage(im, (W - w) / 2, (H - h) / 2, w, h); }
+
+const BODY = 'M -35 40 A 50 46.7 0 1 1 35 40 Q 0 42.5 -35 40 Z';
+function comb(ctx, col) {
+  ctx.strokeStyle = col; ctx.lineCap = 'round';
+  [[22, -36, 39, -44, 4.2], [28, -31, 46, -36, 3.8], [32, -25, 49, -28, 3.4]].forEach(([a, b, c, d, lw]) => { ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(a, b); ctx.quadraticCurveTo((a + c) / 2, (b + d) / 2 - 2, c, d); ctx.stroke(); });
+}
+function eyes(ctx, col = '#EFE8DA', lookX = 2) { ctx.fillStyle = col; [-21, 21].forEach((ex) => { ctx.beginPath(); ctx.arc(ex + lookX, 9.6, 8, 0, Math.PI * 2); ctx.fill(); }); }
+function mong(cx, by, w, m = mode, sd = sdir) {
+  const k = w / 100; const p = new Path2D(BODY);
+  x.save(); x.translate(cx, by - 40 * k); x.scale(k, k);
+  if (m === 'paper') {
+    // 띄운 오림: 뒤 판에 떨어진 그림자(빛 왼쪽 위 → 그림자 오른쪽 아래), 접지 그림자 약하게
+    x.save(); x.filter = 'blur(5px)'; x.fillStyle = 'rgba(40,32,24,.38)'; x.translate(7 * sd, 6); x.fill(p); x.restore();
+    x.save(); x.filter = 'blur(2px)'; x.fillStyle = 'rgba(30,24,18,.35)'; x.beginPath(); x.ellipse(2, 41.5, 38, 2.6, 0, 0, Math.PI * 2); x.fill(); x.restore();
+    // 몸: 먹물 들인 한지 — 미세한 얼룩 + 섬유
+    x.fillStyle = '#211e1b'; x.fill(p);
+    x.save(); x.clip(p);
+    for (let i = 0; i < 380; i++) { x.fillStyle = `rgba(${rnd() < .55 ? '120,112,102' : '0,0,0'},${rnd() * .12})`; x.fillRect(-52 + rnd() * 104, -52 + rnd() * 96, 1.2 + rnd() * 2.4, 1); }
+    x.strokeStyle = 'rgba(150,140,126,.22)'; x.lineWidth = .5; for (let i = 0; i < 26; i++) { const a = -50 + rnd() * 100, b = -50 + rnd() * 90; x.beginPath(); x.moveTo(a, b); x.quadraticCurveTo(a + 6, b + rnd() * 4, a + 10 + rnd() * 8, b + (rnd() - .5) * 6); x.stroke(); }
+    const g = x.createLinearGradient(-40, -40, 40, 40); g.addColorStop(0, 'rgba(255,240,220,.10)'); g.addColorStop(1, 'rgba(0,0,0,.25)'); x.fillStyle = g; x.fillRect(-60, -60, 120, 110);
+    x.restore();
+    // 종이 두께 테: 빛 받는 왼쪽 위 가장자리만 밝게, 찢긴 섬유 끝
+    x.save(); x.clip(p); x.strokeStyle = 'rgba(210,198,180,.55)'; x.lineWidth = 2.2; x.translate(1.2, 1.4); x.stroke(p); x.restore();
+    // (바깥 섬유 끝 획은 '털·검댕'으로 읽혀 뺐다)
+    comb(x, '#211e1b');
+    // 눈 = 흰 한지 오림, 얇은 그림자
+    x.save(); x.fillStyle = 'rgba(0,0,0,.45)'; [-21, 21].forEach((ex) => { x.beginPath(); x.arc(ex + 2.8, 10.6, 8, 0, Math.PI * 2); x.fill(); }); x.restore();
+    eyes(x, '#F1EBDF');
+  } else if (m === 'gloss') {
+    x.save(); x.filter = 'blur(3px)'; x.fillStyle = 'rgba(20,16,12,.42)'; x.beginPath(); x.ellipse(4 * sd, 41, 40, 4.5, 0, 0, Math.PI * 2); x.fill();
+    x.fillStyle = 'rgba(20,16,12,.22)'; x.beginPath(); x.ellipse(10 * sd, 41, 52, 8, 0, 0, Math.PI * 2); x.fill(); x.restore();
+    const g = x.createRadialGradient(-16, -18, 4, -4, 0, 62);
+    g.addColorStop(0, '#5a524a'); g.addColorStop(.35, '#26221e'); g.addColorStop(.8, '#0e0c0b'); g.addColorStop(1, '#060505');
+    x.fillStyle = g; x.fill(p);
+    x.save(); x.clip(p);
+    const b = x.createLinearGradient(0, 26, 0, 41); b.addColorStop(0, 'rgba(230,220,200,0)'); b.addColorStop(1, 'rgba(230,220,200,.18)'); x.fillStyle = b; x.fillRect(-50, 20, 100, 25);
+    x.filter = 'blur(1.6px)'; x.fillStyle = 'rgba(255,250,240,.6)'; x.beginPath(); x.ellipse(-22, -24, 11, 5.5, -.55, 0, Math.PI * 2); x.fill();
+    x.fillStyle = 'rgba(255,250,240,.48)'; x.beginPath(); x.arc(-9, -33, 2.4, 0, Math.PI * 2); x.fill();
+    x.filter = 'none'; x.restore();
+    comb(x, '#141210'); eyes(x);
+  } else if (m === 'ink') {
+    // 비스듬한 빛(왼쪽)에서 오른쪽으로 길게 눕는 부드러운 그림자 — M3 사진 빛과 맞춤
+    x.save(); x.filter = 'blur(6px)'; x.fillStyle = 'rgba(60,52,44,.28)'; x.beginPath(); x.ellipse(18 * sd, 40, 56, 7, 0, 0, Math.PI * 2); x.fill(); x.restore();
+    x.save(); x.filter = 'blur(2.5px)'; x.strokeStyle = 'rgba(40,36,32,.32)'; x.lineWidth = 5; x.stroke(p); x.restore();
+    x.fillStyle = '#211e1b'; x.fill(p);
+    x.save(); x.clip(p);
+    for (let i = 0; i < 300; i++) { x.fillStyle = `rgba(${rnd() < .5 ? '255,250,240' : '0,0,0'},${rnd() * .07})`; x.fillRect(-50 + rnd() * 100, -50 + rnd() * 92, 1.4, 1.4); }
+    const g = x.createRadialGradient(-10, -10, 8, 0, 0, 58); g.addColorStop(0, 'rgba(90,82,72,.42)'); g.addColorStop(.72, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.55)'); x.fillStyle = g; x.fillRect(-60, -60, 120, 110);
+    // 마른 먹이 살짝 솟은 결(물성): 왼쪽 위 가장자리에 아주 옅은 반사
+    x.save(); x.translate(1.6, 1.6); x.strokeStyle = 'rgba(255,248,236,.16)'; x.lineWidth = 2; x.stroke(p); x.restore();
+    x.restore();
+    comb(x, '#211e1b'); eyes(x);
+  } else { // flat
+    x.fillStyle = 'rgba(0,0,0,.16)'; x.beginPath(); x.ellipse(2, 42, 44, 5, 0, 0, Math.PI * 2); x.fill();
+    x.fillStyle = '#1B1A18'; x.fill(p); comb(x, '#1B1A18'); eyes(x);
+  }
+  x.restore();
+}
+async function run() {
+  if (key === 'mongs') { // 정체성 기준판: 앱 규칙(평칠) · M1 · M2 · M3
+    x.fillStyle = '#F3EEE4'; x.fillRect(0, 0, W, H);
+    ['flat', 'paper', 'gloss', 'ink'].forEach((m, i) => mong(W * (.13 + i * .25), H * .7, W * .17, m, 1));
+    return;
+  }
+  cover(await load('/a/gen/' + bg));
+  if (key === 'generic') { // 생성이 흰 타원으로 비운 자리를 풀밭 색으로 덮는다
+    x.save(); x.filter = 'blur(6px)'; x.fillStyle = '#E6CFEA'; x.beginPath(); x.ellipse(W * .5, H * .865, W * .37, H * .09, 0, 0, Math.PI * 2); x.fill(); x.fill(); x.restore();
+  }
+  mong(W * MX, H * MY, W * MW);
+}
+run().then(() => { window.__ready = true; }).catch((e) => { console.error(e.message); window.__ready = true; });
+</script></body></html>

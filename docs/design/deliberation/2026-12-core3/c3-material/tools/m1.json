@@ -1,0 +1,22 @@
+{
+ "dir": "m1",
+ "prefix": "Art style: a handmade layered hanji paper-cut diorama in a shallow shadow box, photographed straight on. Several stacked layers of torn and cut Korean mulberry paper (hanji) in warm cream, pale grey and soft ink-dyed greys at different depths; every layer shows real paper thickness, fibrous torn edges and a soft real cast shadow on the layer behind it. All objects are small paper cutouts painted with sumi ink wash (soft grey damuk ink, darker wet rims) on hanji, standing slightly forward on tiny tabs with their own small soft shadows. Soft warm daylight from the upper left, gentle depth. Restrained palette: cream paper, ink greys, one faint warm amber glow only. Clean fresh paper, not aged, not yellowed. Not clay, not plastic, not felt, not cartoon.",
+ "suffixText": "There is NO creature, NO animal, NO person, NO face and NO black round blob anywhere in the image. No text, no letters, no numbers, no calligraphy, no signature, no seal stamp, no watermark, no frame border.",
+ "jobs": [
+  {
+   "name": "m1-dream",
+   "ar": "4:5",
+   "t": "Scene: a 'last night's dream' picture, portrait 4:5. Gentle rain falls in long soft lines; one open oil-paper umbrella stands tilted on the ground, sheltering a dry patch beneath it; soft low hills behind, lots of calm empty space. Leave an EMPTY clear patch of plain ground under the umbrella (about 45% across, 80% down, about one fifth of the image width) because a small character will be added there later."
+  },
+  {
+   "name": "m1-scroll",
+   "ar": "9:16",
+   "t": "Scene: ONE single tall vertical picture, portrait 9:16. One long winding river-path meanders in big S-curves from a pale round moon at the top all the way down to the bottom, like a journey of 28 nights. Along this one path, about two dozen small different things each sit or float in their own place along the way, small (each about 7-9% of the width), evenly spread along the whole length, not in rows, not a grid: an open oil-paper umbrella with a little rain, a folded letter, a teacup, a paper boat on the water, a pinwheel, a small bell, a kite, a closed folding fan, an old key, a spinning top, a seashell, a smooth river stone, a pine cone, a small carved wooden bird figure, a straw hat, a small ball, a loose ribbon, a small round jar, a persimmon, a book, a bamboo flute, a small potted plant, a paper lantern, a feather. Near the bottom on the path sits one larger round white moon jar (about 16% of the width) with a faint warm amber glow around it. Leave an EMPTY clear patch of plain path at the bottom left of center (about 38% across, 88% down, about one quarter of the image width) because a small character will be added there later. Calm, lots of breathing space at the edges."
+  },
+  {
+   "name": "m1-home",
+   "ar": "9:16",
+   "t": "Scene: a calm bright daytime 'home' backdrop for a mobile app, portrait 9:16. A low gentle ground across the lower third with one small pine tree at the far right and soft distant layered hills, a big calm empty sky in the upper half (UI will go there). On the ground at about 66% across, 86% down stands one small teacup with a faint warm amber glow on the ground around it. Leave an EMPTY clear patch of plain ground at about 38% across, 87% down (about one quarter of the image width) because a small character will be added there later."
+  }
+ ]
+}

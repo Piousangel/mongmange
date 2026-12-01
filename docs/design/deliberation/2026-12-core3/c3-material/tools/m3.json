@@ -1,0 +1,27 @@
+{
+ "dir": "m3",
+ "prefix": "Art style: a sumi ink wash (damuk) painting on one thick handmade hanji sheet, photographed as a real physical object under soft raking daylight: visible long mulberry fibers and paper relief, soft deckle edges, ink pooled thick and slightly raised at the wet dark rims, granulation, one soft fold crease across the sheet, a slight curl at one corner, and the sheet casting a soft real shadow onto a plain warm light-grey linen surface around it. The painting itself: broad soft grey ink-wash planes, crisp darker wet rims, dry-brush stroke ends, no outlines, no vector lines. Greyscale ink with one small warm amber wash only. Clean fresh paper, not aged, not yellowed, no stains.",
+ "suffixText": "There is NO creature, NO animal, NO person, NO face and NO black round blob anywhere in the image. No text, no letters, no numbers, no calligraphy, no signature, no seal stamp, no watermark, no frame border.",
+ "jobs": [
+  {
+   "name": "m3-dream",
+   "ar": "4:5",
+   "t": "Scene: a 'last night's dream' picture, portrait 4:5. Gentle rain falls in long soft lines; one open oil-paper umbrella stands tilted on the ground, sheltering a dry patch beneath it; soft low hills behind, lots of calm empty space. Leave an EMPTY clear patch of plain ground under the umbrella (about 45% across, 80% down, about one fifth of the image width) because a small character will be added there later."
+  },
+  {
+   "name": "m3-scroll",
+   "ar": "9:16",
+   "t": "Scene: ONE single tall vertical picture, portrait 9:16. One long winding river-path meanders in big S-curves from a pale round moon at the top all the way down to the bottom, like a journey of 28 nights. Along this one path, about two dozen small different things each sit or float in their own place along the way, small (each about 7-9% of the width), evenly spread along the whole length, not in rows, not a grid: an open oil-paper umbrella with a little rain, a folded letter, a teacup, a paper boat on the water, a pinwheel, a small bell, a kite, a closed folding fan, an old key, a spinning top, a seashell, a smooth river stone, a pine cone, a small carved wooden bird figure, a straw hat, a small ball, a loose ribbon, a small round jar, a persimmon, a book, a bamboo flute, a small potted plant, a paper lantern, a feather. Near the bottom on the path sits one larger round white moon jar (about 16% of the width) with a faint warm amber glow around it. Leave an EMPTY clear patch of plain path at the bottom left of center (about 38% across, 88% down, about one quarter of the image width) because a small character will be added there later. Calm, lots of breathing space at the edges."
+  },
+  {
+   "name": "m3-home",
+   "ar": "9:16",
+   "t": "Scene: a calm bright daytime 'home' backdrop for a mobile app, portrait 9:16. A low gentle ground across the lower third with one small pine tree at the far right and soft distant layered hills, a big calm empty sky in the upper half (UI will go there). On the ground at about 66% across, 86% down stands one small teacup with a faint warm amber glow on the ground around it. Leave an EMPTY clear patch of plain ground at about 38% across, 87% down (about one quarter of the image width) because a small character will be added there later."
+  },
+  {
+   "name": "m3-scroll-r2",
+   "ar": "9:16",
+   "t": "Scene: ONE single tall vertical picture, portrait 9:16. One long winding river-path meanders in big S-curves from a pale round moon at the top all the way down to the bottom, like a journey of 28 nights. Along this one path, about two dozen small different things each sit or float in their own place along the way, small (each about 7-9% of the width), evenly spread along the whole length, not in rows, not a grid: an open oil-paper umbrella with a little rain, a folded letter, a teacup, a paper boat on the water, a pinwheel, a small bell, a kite, a closed folding fan, an old key, a spinning top, a seashell, a smooth river stone, a pine cone, a small carved wooden bird figure, a straw hat, a small ball, a loose ribbon, a small round jar, a persimmon, a book, a bamboo flute, a small potted plant, a paper lantern, a feather. Near the bottom on the path sits one larger round white moon jar (about 16% of the width) with a faint warm amber glow around it. Leave an EMPTY clear patch of plain path at the bottom left of center (about 38% across, 88% down, about one quarter of the image width) because a small character will be added there later. Calm, lots of breathing space at the edges. Every thing and the river-path are painted with soft wet grey ink-wash blobs with darker pooled wet rims and dry-brush ends, like real damuk brush painting — NOT pen line drawings, NOT outlines, NOT icons. The ink of the path is thick and slightly glossy where it pooled."
+  }
+ ]
+}

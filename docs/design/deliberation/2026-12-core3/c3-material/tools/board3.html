@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>숙의 C3 보드</title>
+<style>
+body{margin:0;background:#EDE9E0;color:#24221F;font:14px/1.45 -apple-system,"Apple SD Gothic Neo",sans-serif;padding:14px}
+h2{font-size:16px;margin:4px 0 8px}.sub{color:#6B665E;font-size:12px}
+.row{display:grid;gap:8px;align-items:start}
+figure{margin:0;background:#fff;border-radius:6px;overflow:hidden}figure img{width:100%;display:block}figcaption{padding:3px 6px;font-size:12px;color:#6B665E}
+.tiny{display:flex;gap:6px;padding:6px}.tiny img{width:36px;height:64px;object-fit:cover}.dark{background:#111}
+</style></head><body><div id="root"></div>
+<script>
+// ?mode=team|blind &kind=set|feed|fmt|mongs|all &set=m1|m2|m3
+const P = new URLSearchParams(location.search);
+const mode = P.get('mode') || 'team', kind = P.get('kind') || 'set', set = P.get('set') || 'm1';
+const NAME = { m1: 'M1 한지 디오라마(2.5D) — 겹친 한지 판의 두께·그림자, 사물은 먹 그림 종이 오림, 몽망이는 먹물 들인 한지 오림', m2: 'M2 먹 공예 — 사물은 먹·옻칠로 빚은 작은 입체, 몽망이는 윤기 먹 방울(V12a)', m3: 'M3 담묵 + 종이 물성 — 평면 담묵 그림을 한지 결·번짐 두께·접힌 자국·얹힌 그림자로 물건처럼' };
+const BL = { m1: 'K', m2: 'N', m3: 'R' };
+const lab = (s) => mode === 'blind' ? `안 ${BL[s]}` : NAME[s];
+const S = (f) => `/a/sets/${f}.png`;
+let pending = 0; window.__d = () => { if (--pending === 0) window.__ready = true; };
+const im = (u, st = '') => { pending++; return `<img src="${u}" style="${st}" onload="__d()" onerror="__d()">`; };
+const fig = (u, cap) => `<figure>${im(u)}${cap ? `<figcaption>${cap}</figcaption>` : ''}</figure>`;
+let h = '';
+if (kind === 'set') {
+  h += `<h2>${lab(set)}</h2><div class="row" style="grid-template-columns:1.25fr 1fr 1fr 110px">`;
+  h += fig(S(`${set}-dream`), '(가) 아침 꿈 카드 — 첫 밤 말 "비"') + fig(S(`${set}-share`), '(나) 28밤 공유 카드 9:16') + fig(S(`${set}-home`), '(다) 낮 홈 — 오늘 말 "찻잔"');
+  h += `<figure><div class="tiny">${im(S(`${set}-share`), 'width:36px;height:64px;object-fit:cover')}</div><div class="tiny dark">${im(S(`${set}-share`), 'width:36px;height:64px;object-fit:cover')}</div><figcaption>공유 카드 64px · 밝은/어두운 피드</figcaption></figure></div>`;
+} else if (kind === 'feed') {
+  const items = JSON.parse(decodeURIComponent(P.get('items')));
+  h += `<div class="row" style="grid-template-columns:repeat(4,1fr);background:#000;padding:8px;border-radius:8px">` + items.map((u, i) => `<figure style="position:relative;background:#000">${im(u, 'aspect-ratio:9/16;object-fit:cover;border-radius:8px')}<span style="position:absolute;left:6px;top:6px;background:rgba(0,0,0,.6);color:#fff;padding:1px 7px;border-radius:9px;font-weight:600">${i + 1}</span></figure>`).join('') + '</div>';
+} else if (kind === 'fmt') { // 같은 화풍(V′1 종이빛) · 형식만 다름
+  const [a, b] = P.get('order') === 'ba' ? [['scroll', '/a/sets/v1-scroll.png'], ['board', '/c2/sets/V1/share.png']] : [['board', '/c2/sets/V1/share.png'], ['scroll', '/a/sets/v1-scroll.png']];
+  const cap = (k, L) => mode === 'blind' ? L : (k === 'board' ? `${L} · 카드 붙인 판(C2 V′1 원본)` : `${L} · 한 장면 두루마리(V′1 화풍 생성 + 몽망이 합성)`);
+  h += `<h2>${mode === 'blind' ? '같은 앱의 28밤 공유 카드 두 가지 형식' : '형식 비교 — 같은 화풍(V′1 종이빛)'}</h2><div class="row" style="grid-template-columns:1fr 1fr 110px">` + fig(a[1], cap(a[0], 'X')) + fig(b[1], cap(b[0], 'Y'));
+  h += `<figure><div class="tiny">${im(a[1], 'width:36px;height:64px;object-fit:cover')}${im(b[1], 'width:36px;height:64px;object-fit:cover')}</div><div class="tiny dark">${im(a[1], 'width:36px;height:64px;object-fit:cover')}${im(b[1], 'width:36px;height:64px;object-fit:cover')}</div><figcaption>64px X · Y</figcaption></figure></div>`;
+} else if (kind === 'mongs') {
+  h += `<h2>몽망이 칠 비교 — 모양 수치는 같음</h2><div class="row" style="grid-template-columns:1fr">${fig(S('mongs'), mode === 'blind' ? '맨 왼쪽 = 앱의 기준 몽망이 · 그다음 K · N · R 안의 몽망이' : '왼쪽부터 앱 기준(평칠) · M1 한지 오림 · M2 윤기 먹 방울 · M3 무광 수묵')}</div>`;
+} else if (kind === 'all') {
+  h += `<div class="row" style="grid-template-columns:repeat(4,1fr)">` + ['m1-share', 'm2-share', 'm3-share', 'v1-scroll', 'm1-dream', 'm2-dream', 'm3-dream', 'generic', 'm1-home', 'm2-home', 'm3-home', 'mongs'].map((k) => fig(S(k), k)).join('') + '</div>';
+}
+document.getElementById('root').innerHTML = h; if (pending === 0) window.__ready = true;
+</script></body></html>

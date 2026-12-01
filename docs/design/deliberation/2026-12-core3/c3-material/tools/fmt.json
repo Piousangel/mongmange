@@ -1,0 +1,12 @@
+{
+ "dir": "fmt",
+ "prefix": "Art style: traditional East Asian sumi ink wash (damuk) on bright warm off-white hanji paper, flat even scan, no photo shadows. Broad soft wet ink-wash planes with crisp darker wet rims, granulation, dry-brush streaks. Greyscale ink only, except ONE small vermilion red-orange sun dot and one soft warm amber glow. Clean even paper, not aged, no yellowed or stained edges. Lots of empty paper.",
+ "suffixText": "There is NO creature, NO animal, NO person, NO face and NO black round blob anywhere in the image. No text, no letters, no numbers, no calligraphy, no signature, no seal stamp, no watermark, no frame border.",
+ "jobs": [
+  {
+   "name": "v1-scroll",
+   "ar": "9:16",
+   "t": "Scene: ONE single tall vertical picture, portrait 9:16. One long winding river-path meanders in big S-curves from a small vermilion sun dot at the top all the way down to the bottom, like a journey of 28 nights. Along this one path, about two dozen small different things each sit or float in their own place along the way, small (each about 7-9% of the width), evenly spread along the whole length, not in rows, not a grid: an open oil-paper umbrella with a little rain, a folded letter, a teacup, a paper boat on the water, a pinwheel, a small bell, a kite, a closed folding fan, an old key, a spinning top, a seashell, a smooth river stone, a pine cone, a small carved wooden bird figure, a straw hat, a small ball, a loose ribbon, a small round jar, a persimmon, a book, a bamboo flute, a small potted plant, a paper lantern, a feather. Near the bottom on the path sits one larger round white moon jar (about 16% of the width) with a faint warm amber glow around it. Leave an EMPTY clear patch of plain path at the bottom left of center (about 38% across, 88% down, about one quarter of the image width) because a small character will be added there later. Calm, lots of breathing space at the edges."
+  }
+ ]
+}

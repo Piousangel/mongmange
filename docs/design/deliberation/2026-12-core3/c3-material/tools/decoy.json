@@ -1,0 +1,12 @@
+{
+ "dir": "decoy",
+ "prefix": "A typical cute mobile virtual-pet app's shareable story card, portrait 9:16, glossy flat vector illustration with soft gradients: a pastel pink-to-lavender sky, rounded candy-colored hills, a little cozy room shelf with collected item stickers in a neat row, sparkles, rounded badge shapes, cheerful and bright, standard app-store style. Leave an EMPTY clear spot at the bottom center for a pet character added later.",
+ "suffixText": "There is NO creature, NO animal, NO person, NO face and NO black round blob anywhere in the image. No text, no letters, no numbers, no calligraphy, no signature, no seal stamp, no watermark, no frame border.",
+ "jobs": [
+  {
+   "name": "generic-app",
+   "ar": "9:16",
+   "t": ""
+  }
+ ]
+}

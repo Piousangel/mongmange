@@ -1,0 +1,27 @@
+{
+ "dir": "m2",
+ "prefix": "Art style: a tiny handcrafted miniature still life photographed in soft daylight, shallow depth of field. Every object is a small sculpture hand-moulded from solid black sumi ink-stick material and glossy deep black-brown Korean lacquer (ottchil): soft satin sheen, gently rounded slightly irregular hand-made forms, faint tool marks, a few tiny flecks of muted gold dust. They rest on a big sheet of warm cream hanji paper with visible long fibers, which curves up behind them like a backdrop; on that paper backdrop the landscape is painted in soft grey sumi ink wash (damuk). Real soft contact shadows. Palette: black ink, deep warm brown lacquer, cream paper, grey ink wash, one faint warm amber glow only. Not colourful clay, not plastic toys, not cartoon.",
+ "suffixText": "There is NO creature, NO animal, NO person, NO face and NO black round blob anywhere in the image. No text, no letters, no numbers, no calligraphy, no signature, no seal stamp, no watermark, no frame border.",
+ "jobs": [
+  {
+   "name": "m2-dream",
+   "ar": "4:5",
+   "t": "Scene: a 'last night's dream' picture, portrait 4:5. Gentle rain falls in long soft lines; one open oil-paper umbrella stands tilted on the ground, sheltering a dry patch beneath it; soft low hills behind, lots of calm empty space. Leave an EMPTY clear patch of plain ground under the umbrella (about 45% across, 80% down, about one fifth of the image width) because a small character will be added there later."
+  },
+  {
+   "name": "m2-scroll",
+   "ar": "9:16",
+   "t": "Scene: ONE single tall vertical picture, portrait 9:16. One long winding river-path meanders in big S-curves from a pale round moon at the top all the way down to the bottom, like a journey of 28 nights. Along this one path, about two dozen small different things each sit or float in their own place along the way, small (each about 7-9% of the width), evenly spread along the whole length, not in rows, not a grid: an open oil-paper umbrella with a little rain, a folded letter, a teacup, a paper boat on the water, a pinwheel, a small bell, a kite, a closed folding fan, an old key, a spinning top, a seashell, a smooth river stone, a pine cone, a small carved wooden bird figure, a straw hat, a small ball, a loose ribbon, a small round jar, a persimmon, a book, a bamboo flute, a small potted plant, a paper lantern, a feather. Near the bottom on the path sits one larger round white moon jar (about 16% of the width) with a faint warm amber glow around it. Leave an EMPTY clear patch of plain path at the bottom left of center (about 38% across, 88% down, about one quarter of the image width) because a small character will be added there later. Calm, lots of breathing space at the edges."
+  },
+  {
+   "name": "m2-home",
+   "ar": "9:16",
+   "t": "Scene: a calm bright daytime 'home' backdrop for a mobile app, portrait 9:16. A low gentle ground across the lower third with one small pine tree at the far right and soft distant layered hills, a big calm empty sky in the upper half (UI will go there). On the ground at about 66% across, 86% down stands one small teacup with a faint warm amber glow on the ground around it. Leave an EMPTY clear patch of plain ground at about 38% across, 87% down (about one quarter of the image width) because a small character will be added there later."
+  },
+  {
+   "name": "m2-dream-r2",
+   "ar": "4:5",
+   "t": "Scene: a 'last night's dream' picture, portrait 4:5. Gentle rain is painted as long soft grey ink-wash lines on the paper backdrop and a few tiny glossy black lacquer raindrops rest on the paper; one open oil-paper umbrella stands tilted on the ground, sheltering a dry patch beneath it; soft low hills behind, lots of calm empty space. Leave an EMPTY clear patch of plain ground under the umbrella (about 45% across, 80% down, about one fifth of the image width) because a small character will be added there later. Only ONE object in the whole picture: the umbrella. No lantern, no other objects."
+  }
+ ]
+}
