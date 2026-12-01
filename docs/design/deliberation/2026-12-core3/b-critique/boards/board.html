@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>합성 비교 보드</title>
+<style>
+  :root { --bg:#EFE8DA; --ink:#2A2622; --sub:#6B625A; --night:#141A2C; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--bg); color:var(--ink); font:14px/1.5 -apple-system, "Apple SD Gothic Neo", sans-serif; padding:16px; }
+  h1 { font-size:18px; margin-bottom:4px; }
+  .note { color:var(--sub); font-size:12px; margin-bottom:14px; max-width:900px; }
+  section { margin-bottom:28px; }
+  h2 { font-size:16px; margin-bottom:6px; }
+  .row { display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; align-items:start; }
+  .cell img.main { width:100%; display:block; border-radius:6px; box-shadow:0 1px 4px rgba(0,0,0,.15); }
+  .cap { font-size:12px; color:var(--sub); margin-top:4px; }
+  .checks { display:flex; gap:8px; align-items:flex-end; margin-top:6px; }
+  .t64 { width:64px; border-radius:2px; display:block; }
+  .lbl { font-size:10px; color:var(--sub); }
+  .dark { background:var(--night); padding:4px; border-radius:4px; }
+  .dark img { width:48px; display:block; }
+  @media (max-width:420px) { .row { grid-template-columns:1fr; } }
+</style></head><body><div id="root"></div>
+<script>
+const P = new URLSearchParams(location.search);
+const blind = (P.get('mode') || 'team') === 'blind';
+// 블라인드 문자 배정(고정, 패널에게는 숨김): AG→Q, A→K, C→W, B→M
+const ST = [['AG', 'Q', 'A+G 먹·한지 + 빛 3단(낮 반사·아침 새벽빛·밤 등빛)'], ['A', 'K', 'A 담묵 단독'], ['C', 'W', 'C 목판(3도)'], ['B', 'M', 'B 맑은 수채']];
+const order = blind ? [ST[2], ST[0], ST[3], ST[1]] : ST; // 블라인드는 순서도 섞음
+const SC = [['room', '(가) 28번째 밤의 방 — 매일 꿈에서 가져온 말의 사물이 쌓임'], ['dream', '(나) 아침 꿈 카드'], ['share', '(다) 공유 카드 9:16 — 28밤']];
+const cell = (src, cap) => `<div class="cell"><img class="main" src="${src}"><div class="checks">
+  <div><img class="t64" src="${src}"><div class="lbl">64px</div></div>
+  <div class="dark"><img src="${src}"><div class="lbl" style="color:#A8A196">밤 바탕 곁</div></div></div><div class="cap">${cap}</div></div>`;
+document.getElementById('root').innerHTML =
+  (blind
+    ? `<h1>몽망이 화풍 안 비교 — 안 W · Q · M · K</h1><div class="note">같은 세 장면을 네 화풍으로 만든 시안입니다. 검은 먹 방울 캐릭터(몽망이)는 모든 안에서 같은 모양입니다. 64px 칸은 썸네일 크기 판독용, '밤 바탕 곁'은 어두운 화면 옆에 놓였을 때입니다.</div>`
+    : `<h1>숙의 B 합성 비교 보드 (팀용)</h1><div class="note">생성 0장 — 12-01 Gemini 402. A단계 화풍 시안의 사물 조각을 종이색 걷어 내기로 떼어 내 다시 배치하고, 몽망이는 앱 규칙(packages/core 수치)대로 캔버스에 그림. 방은 비평 합의 규칙(낱개 사물 7 = 오늘 1 + 이레 6, 지난 21개는 바래 접힘, 화면 위 40% 비움)을 따름. 사물 종류는 화풍당 8~13개라 일부 반복. 탐색 전용.</div>`) +
+  order.map(([k, b, name]) => `<section><h2>${blind ? '안 ' + b : name}</h2><div class="row">${
+    SC.map(([s, cap]) => cell(`../composite/${k}-${s}.png`, cap)).join('')}</div></section>`).join('');
+const imgs = [...document.images];
+Promise.all(imgs.map((i) => i.complete ? 0 : new Promise((r) => { i.onload = i.onerror = r; }))).then(() => { window.__ready = true; });
+</script></body></html>

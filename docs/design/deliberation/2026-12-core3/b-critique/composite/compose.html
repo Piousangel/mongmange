@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>합성 시안</title>
+<style>html,body{margin:0;background:#888}canvas{display:block}</style></head>
+<body><canvas id="c"></canvas>
+<script>
+// 숙의 B 합성 시안 (탐색 전용). 생성 0장 — 12-01 Gemini 402로 새 생성 불가.
+// 재료: A단계 화풍 시안(a-style/gen)의 사물 조각 + 앱 규칙 몽망이(packages/core 수치: 폭:높이 1.25, 바닥 현 0.7W,
+// 눈 지름 0.16W·간격 0.42W·높이 38%, 빗 세 가닥, 팔·다리·입 없음)를 캔버스에 직접 그림.
+// ?st=AG|A|C|B &sc=room|dream|share
+const P = new URLSearchParams(location.search);
+const st = P.get('st') || 'A', sc = P.get('sc') || 'room';
+const G = '../../a-style/gen/';
+const SIZE = { room: [540, 960], dream: [540, 675], share: [540, 960] };
+const [W, H] = SIZE[sc];
+const cv = document.getElementById('c'); cv.width = W; cv.height = H;
+const x = cv.getContext('2d');
+const load = (s) => new Promise((r) => { const i = new Image(); i.onload = () => r(i); i.src = s; });
+
+// 사물 조각(원본 px: x,y,w,h) — 각 화풍 28밤 시안(c)에서
+const OBJ = {
+  A: { src: 'A-c-r1.jpg', o: [[398,118,92,92],[430,228,265,95],[378,350,110,80],[498,438,112,62],[505,558,155,135],[195,545,95,135],[75,695,175,190],[298,710,200,85],[505,815,100,72],[505,1098,90,55]] },
+  C: { src: 'C-c-r1.jpg', o: [[410,310,65,35],[210,360,90,90],[320,385,75,45],[480,345,45,65],[135,395,60,75],[215,450,190,130],[300,625,110,75],[410,645,70,60],[365,715,105,55],[255,735,90,45],[110,740,135,85],[525,595,105,90],[230,865,50,50]] },
+  G: { src: 'G-c-r1.jpg', o: [[390,140,170,145],[305,260,315,100],[380,365,120,75],[100,455,195,110],[470,565,130,200],[370,660,130,80],[100,740,195,200],[285,845,95,60]] },
+  B: { src: 'B-c-r1.jpg', o: [[415,90,140,110],[245,185,390,105],[430,365,160,130],[240,505,135,85],[525,560,100,165],[265,625,170,85],[420,690,95,105],[105,760,190,110],[140,860,170,110],[455,815,185,80]] },
+};
+OBJ.AG = OBJ.G;
+
+function sample(img, fx, fy) {
+  const t = document.createElement('canvas'); t.width = img.width; t.height = img.height;
+  const g = t.getContext('2d'); g.drawImage(img, 0, 0);
+  const d = g.getImageData(Math.floor(img.width * fx), Math.floor(img.height * fy), 6, 6).data;
+  let r = 0, gg = 0, b = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; gg += d[i + 1]; b += d[i + 2]; }
+  const n = d.length / 4; return [r / n | 0, gg / n | 0, b / n | 0];
+}
+const rgb = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+
+// 조각: 종이색을 걷어 낸다. light = 종이로 나눠 흰 바탕화(곱하기 합성용), sil = 어두운 만큼 불투명(등빛 실루엣용)
+function piece(img, [sx, sy, sw, sh], flip, mode, paper) {
+  const t = document.createElement('canvas'); t.width = sw; t.height = sh;
+  const g = t.getContext('2d');
+  if (flip) { g.translate(sw, 0); g.scale(-1, 1); }
+  g.drawImage(img, sx, sy, sw, sh, 0, 0, sw, sh);
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  const id = g.getImageData(0, 0, sw, sh), d = id.data;
+  // 조각마다 네 귀퉁이 평균을 그 조각의 종이색으로 쓴다
+  const cs = [[0, 0], [sw - 5, 0], [0, sh - 5], [sw - 5, sh - 5]].map(([a, b]) => g.getImageData(a, b, 5, 5).data);
+  paper = [0, 1, 2].map((k) => { let t = 0, m = 0; cs.forEach((q) => { for (let i = k; i < q.length; i += 4) { t += q[i]; m++; } }); return t / m; });
+  const pl = (paper[0] + paper[1] + paper[2]) / 3;
+  for (let i = 0; i < d.length; i += 4) {
+    const px = (i / 4) % sw, py = Math.floor(i / 4 / sw);
+    const ex = Math.min(px, sw - px, py, sh - py) / (Math.min(sw, sh) * 0.18); const edge = Math.min(1, ex);
+    if (mode === 'sil') {
+      const l = (d[i] + d[i + 1] + d[i + 2]) / 3; const a = Math.max(0, Math.min(1, (pl - l - 18) / (pl * 0.45)));
+      d[i] = d[i] * .35; d[i + 1] = d[i + 1] * .3; d[i + 2] = d[i + 2] * .28; d[i + 3] = 255 * a * edge;
+    } else {
+      for (let k = 0; k < 3; k++) d[i + k] = Math.min(255, d[i + k] / paper[k] * 255 * 1.02);
+      d[i + 3] = 255 * edge;
+    }
+  }
+  g.putImageData(id, 0, 0);
+  return t;
+}
+
+// 앱 규칙 몽망이 (cx, 바닥 y, 폭 w)
+function mong(cx, by, w, { eyes = 'open', look = 0, body = '#1B1A18', eye = '#EFE8DA', rim = null, shadow = 'rgba(0,0,0,.16)' } = {}) {
+  const k = w / 100; // 단위: 폭 100
+  x.save(); x.translate(cx, by - 40 * k); x.scale(k, k);
+  // 바닥 그림자
+  x.fillStyle = shadow; x.beginPath(); x.ellipse(2, 42, 44, 5, 0, 0, Math.PI * 2); x.fill();
+  const p = new Path2D('M -35 40 A 50 46.7 0 1 1 35 40 Q 0 42.5 -35 40 Z');
+  x.shadowColor = 'rgba(0,0,0,.25)'; x.shadowBlur = 2 * k;
+  x.fillStyle = body; x.fill(p); x.shadowBlur = 0;
+  if (rim) { x.strokeStyle = rim; x.lineWidth = 1.6; x.stroke(p); }
+  // 빗 세 가닥(머리 오른쪽 위)
+  x.strokeStyle = body; x.lineCap = 'round';
+  [[22, -36, 39, -44, 4.2], [28, -31, 46, -36, 3.8], [32, -25, 49, -28, 3.4]].forEach(([a, b, c, d, lw]) => {
+    x.lineWidth = lw; x.beginPath(); x.moveTo(a, b); x.quadraticCurveTo((a + c) / 2, (b + d) / 2 - 2, c, d); x.stroke();
+  });
+  // 눈 둘 — 동자·반사 없음
+  x.fillStyle = eye; x.strokeStyle = eye;
+  [-21, 21].forEach((ex) => {
+    if (eyes === 'sleep') { x.lineWidth = 2.6; x.beginPath(); x.arc(ex, 8, 6.5, 0.15 * Math.PI, 0.85 * Math.PI); x.stroke(); }
+    else { x.beginPath(); x.arc(ex, 9.6 - look, 8, 0, Math.PI * 2); x.fill(); }
+  });
+  x.restore();
+}
+
+// 아래를 바탕색으로 덮음(생성된 몽망이 가림)
+function coverBottom(from, to, col) {
+  const g = x.createLinearGradient(0, H * from, 0, H * to);
+  g.addColorStop(0, rgb(col, 0)); g.addColorStop(1, rgb(col, 1));
+  x.fillStyle = g; x.fillRect(0, H * from, W, H * (to - from));
+  x.fillStyle = rgb(col); x.fillRect(0, H * to, W, H);
+}
+function grain(alpha) {
+  const img = x.getImageData(0, 0, W, H), d = img.data;
+  for (let i = 0; i < d.length; i += 4) { const n = (Math.random() - .5) * alpha; d[i] += n; d[i + 1] += n; d[i + 2] += n; }
+  x.putImageData(img, 0, 0);
+}
+
+async function room() {
+  const set = OBJ[st]; const img = await load(G + set.src);
+  const night = st === 'AG';
+  const paper = night ? sample(img, .5, .62) : sample(img, .06, .55);
+  const srcPaper = night ? sample(img, .62, .5) : paper;
+  // 바탕
+  if (night) {
+    const g = x.createRadialGradient(W * .5, H * .62, 40, W * .5, H * .6, H * .62);
+    g.addColorStop(0, rgb(paper.map((v) => Math.min(255, v * 1.25)))); g.addColorStop(.55, rgb(paper.map((v) => v * .75)));
+    g.addColorStop(.85, '#2a1a0c'); g.addColorStop(1, '#0d0805'); x.fillStyle = g; x.fillRect(0, 0, W, H);
+  } else { x.fillStyle = rgb(paper); x.fillRect(0, 0, W, H); }
+  const lineC = night ? 'rgba(20,12,6,.85)' : st === 'C' ? 'rgba(70,78,120,.75)' : st === 'B' ? 'rgba(110,120,140,.45)' : 'rgba(40,36,32,.45)';
+  // 방 뼈대(고정): 창호 왼쪽 위 작게, 선반, 바닥선
+  x.strokeStyle = lineC; x.lineWidth = 1.2; x.globalAlpha = .6;
+  const wx = W * .1, wy = H * .3, ww = W * .2, wh = H * .14;
+  x.fillStyle = night ? 'rgba(255,220,160,.35)' : 'rgba(255,255,255,.35)'; x.fillRect(wx, wy, ww, wh);
+  x.strokeRect(wx, wy, ww, wh);
+  x.lineWidth = 1;
+  for (let i = 1; i < 3; i++) { x.beginPath(); x.moveTo(wx + ww * i / 3, wy); x.lineTo(wx + ww * i / 3, wy + wh); x.stroke(); }
+  for (let i = 1; i < 4; i++) { x.beginPath(); x.moveTo(wx, wy + wh * i / 4); x.lineTo(wx + ww, wy + wh * i / 4); x.stroke(); }
+  x.globalAlpha = 1;
+  x.lineWidth = 3; x.beginPath(); x.moveTo(W * .44, H * .56); x.lineTo(W * .92, H * .56); x.stroke();
+  x.lineWidth = 1.5; x.beginPath(); x.moveTo(0, H * .74); x.lineTo(W, H * .74); x.stroke();
+  const n = set.o.length;
+  const draw = (i, cx, by, w, a, flip) => {
+    const c = set.o[i % n]; const pc = piece(img, c, flip, night ? 'sil' : 'light', srcPaper); const h = w * c[3] / c[2];
+    x.globalAlpha = a; x.globalCompositeOperation = night ? 'source-over' : 'multiply';
+    x.drawImage(pc, cx - w / 2, by - h, w, h); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over';
+  };
+  // 지난 이레들(21개) — 바래고 작게, 선반 뒤 벽·창턱에 한 줄로 접힘
+  for (let k = 0; k < 21; k++) {
+    const row = k < 11 ? 0 : 1; const j = row ? k - 11 : k;
+    draw(k + 3, W * (.42 + j * .052) + (row ? W * .025 : 0), H * (row ? .5 : .445), W * .06, row ? .2 : .3, k % 2);
+  }
+  // 이번 이레 6개(마른 먹) + 오늘 1개(젖은 먹)
+  const week = [[0, .52, .555, .13], [1, .72, .555, .22], [2, .9, .555, .11], [4, .16, .74, .17], [6, .86, .74, .2], [5, .64, .74, .12]];
+  week.forEach(([i, cx, by, w], k) => draw(i, W * cx, H * by, W * w, .78, k % 2 === 1));
+  draw(3, W * .72, H * .875, W * .22, 1, false); // 오늘
+  if (!night) grain(10);
+  mong(W * .44, H * .86, W * .2, night ? { shadow: 'rgba(0,0,0,.35)' } : {});
+}
+
+async function dream() {
+  const base = st === 'AG' ? 'A' : st;
+  const img = await load(G + `${base}-b-r1.jpg`);
+  x.drawImage(img, 0, 0, W, H);
+  const cut = { A: .5, AG: .5, C: .5, B: .55 }[st];
+  const paper = sample(img, .04, .96);
+  coverBottom(cut, cut + .1, paper);
+  if (st === 'AG') { // 새벽빛: 창호지 너머 왼쪽 위에서 — 호박빛·검은 비네트 없음
+    const g = x.createRadialGradient(0, 0, 10, 0, 0, W * 1.1);
+    g.addColorStop(0, 'rgba(255,196,150,.30)'); g.addColorStop(.55, 'rgba(255,222,190,.12)'); g.addColorStop(1, 'rgba(255,240,225,0)');
+    x.globalCompositeOperation = 'source-over'; x.fillStyle = g; x.fillRect(0, 0, W, H);
+    x.globalCompositeOperation = 'source-over';
+    // 창살 그림자 아주 옅게
+    x.fillStyle = 'rgba(120,90,60,.05)';
+    for (let i = 0; i < 4; i++) x.fillRect(W * (.08 + i * .1), 0, 3, H * .35);
+  }
+  mong(W * .5, H * .86, W * .22, { eyes: 'sleep' });
+}
+
+async function share() {
+  const base = st === 'AG' ? 'G' : st;
+  const img = await load(G + `${base}-c-r1.jpg`);
+  x.drawImage(img, 0, 0, W, H);
+  const cut = { A: .72, AG: .74, C: .68, B: .76 }[st];
+  const paper = st === 'AG' ? sample(img, .5, .985) : sample(img, .05, .97);
+  if (st === 'AG') {
+    const g = x.createLinearGradient(0, H * cut, 0, H);
+    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(.25, 'rgba(46,30,16,1)'); g.addColorStop(1, 'rgba(22,14,8,1)');
+    x.fillStyle = g; x.fillRect(0, H * cut, W, H);
+    // 등불 고임
+    const r = x.createRadialGradient(W * .5, H * .9, 5, W * .5, H * .9, W * .34);
+    r.addColorStop(0, 'rgba(255,205,140,.55)'); r.addColorStop(1, 'rgba(255,205,140,0)');
+    x.fillStyle = r; x.fillRect(0, H * .7, W, H * .3);
+    mong(W * .5, H * .935, W * .18, { look: 2.5, shadow: 'rgba(0,0,0,.4)' });
+  } else {
+    coverBottom(cut, cut + .08, paper);
+    mong(W * .5, H * .93, W * .18, { look: 2.5 });
+  }
+}
+
+({ room, dream, share })[sc]().then(() => { window.__ready = true; });
+</script></body></html>

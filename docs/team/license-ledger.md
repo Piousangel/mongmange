@@ -32,6 +32,7 @@
 | `docs/design/dream/2026-11-25-dream-compose-v2/prototype/pieces/x.path.webp`·`x.dewdrop.webp` 2장 | 새 생성 아님 — 위 1절 원본 `c14b-ref/path-f3.jpg`(gemini-3.1-flash-image)·`meal-ref/dewdrop-p1.jpg`(gemini-3-pro-image)을 팀 코드(`prototype/tools/pieces.mjs`, motif-raster ①~④ 같은 식)로 알파 손질 | — | 11-25 | 꿈 조합 v2 시제품 조각(설계 탐색) | **탐색** — 블라인드·1-1 절차 전 앱 사용 금지 |
 | `docs/design/dream/2026-11-25-dream-compose-v2/captures/*.png`·`feedback/blind/*.png` | 팀 작성 코드 렌더(시제품 `index.html` 캔버스) — 위 조각을 포함한 합성 캡처 | — | 11-25 | 꿈 조합 v2 판정·블라인드 시트 | **탐색** |
 | `docs/design/deliberation/2026-12-core3/a-style/gen/{A..G}-{a,b,c}-r1.jpg` 21장 + `{C,G}-{a,b}-r2·r3.jpg` 8장 = 29장(1K 출력을 1280px JPG q85로 줄인 사본) | Gemini API 직접(`a-style/gen/gen.mjs`, 키 = `.env.local` `GEMINI_API_KEY`) · gemini-3-pro-image · 몽망이 형태 참조로 `docs/creative/v1/img/06c` 낮 부분 잘라 입력 | — (프롬프트 원문 = gen.mjs, 기록 `gen/log.jsonl`) | 12-01 | 숙의 A Q2 화풍 방향 7개 시안 + 일관성 시험 | **탐색** |
+| `docs/design/deliberation/2026-12-core3/b-critique/composite/{AG,A,C,B}-{room,dream,share}.png` 12장 (+ 블라인드 사본 `panel/blind/`) | 새 생성 0장 — `composite/gen.mjs`(gemini-3-pro-image) 첫 호출 3건이 **402**(선불 크레딧 소진)로 멈춤. A단계 `a-style/gen/*-{b,c}-r1.jpg` 생성물을 잘라 종이색을 걷어 내고 재배치 + 몽망이는 앱 규칙대로 캔버스에 직접 그림(`composite/compose.html`) | — | 12-01 | 숙의 B 합성 시안(28밤 방·아침 꿈·공유 카드) · 패널 판정용 | **탐색** |
 
 - 확인 필요: rival 문서 머리말은 "9장 중 8장 gpt, 1장 gemini"라고 적었는데 파일은 10장·노드 10개다. `A4-in-engine`·`B4-in-engine`이 생성 이미지인지 코드 렌더인지 작성자(경쟁 디렉터)가 이 표를 고친다. 그전까지는 생성 이미지로 취급한다.
 - Figma 에셋 URL은 7일 뒤 만료된다. 로컬 사본이 원본이다. 프롬프트 원문은 각 Figma 노드 생성 기록에 있다.
