@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>화풍 비교 보드</title>
+<style>
+  :root { --bg:#EFE8DA; --ink:#2A2622; --sub:#6B625A; --night:#141A2C; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--bg); color:var(--ink); font:14px/1.5 -apple-system, "Apple SD Gothic Neo", sans-serif; padding:16px; }
+  h1 { font-size:18px; margin-bottom:4px; }
+  .note { color:var(--sub); font-size:12px; margin-bottom:12px; }
+  .dir { margin-bottom:28px; }
+  .dir h2 { font-size:16px; margin-bottom:2px; }
+  .dir p { color:var(--sub); font-size:12px; margin-bottom:8px; }
+  .row { display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; align-items:start; }
+  .cell { display:flex; flex-direction:column; gap:4px; }
+  .cell img.main { width:100%; border-radius:4px; display:block; }
+  .cap { font-size:11px; color:var(--sub); }
+  .checks { display:flex; gap:6px; align-items:flex-end; }
+  .t64 { width:64px; border-radius:2px; image-rendering:auto; }
+  .dark { background:var(--night); padding:4px; border-radius:4px; }
+  .dark img { width:56px; display:block; filter:brightness(.62) contrast(1.05); border-radius:2px; }
+  .lbl { font-size:10px; color:var(--sub); }
+  @media (max-width:420px) {
+    .row { grid-template-columns:1fr; }
+  }
+  .cons .row { grid-template-columns:repeat(3,1fr); }
+</style></head>
+<body>
+<div id="root"></div>
+<script>
+const P = new URLSearchParams(location.search);
+const D = {
+  A: ['A 담묵 번짐', '회의 2차 안 · 한지 + 먹 다섯 단 · 외곽선 0 · 금은 실만'],
+  B: ['B 맑은 수채', '흰 종이 + 4색 제한 번짐 · 몽망이만 순흑'],
+  C: ['C 목판화', '먹·쪽·주사 3도 · 나뭇결 · 판 어긋남'],
+  D: ['D 한지 오림', '찢은 한지 겹 · 얕은 그림자'],
+  E: ['E 클레이 3D', '무광 점토 · 틸트시프트'],
+  F: ['F 채색 민화', '석채 녹·청·주 · 선묘 + 평칠'],
+  G: ['G 한지 등빛(제안)', '뒤에서 비친 한지 · 먹 실루엣 · 호박빛'],
+};
+const S = { a: '(a) 낮 홈', b: '(b) 아침 꿈 3밤', c: '(c) 28밤 공유' };
+const mode = P.get('mode') || 'dir';
+const root = document.getElementById('root');
+const cell = (src, cap) => `<div class="cell"><img class="main" src="${src}" onerror="this.closest('.cell').style.opacity=.25">
+  <div class="checks"><div><img class="t64" src="${src}"><div class="lbl">64px</div></div>
+  <div class="dark"><img src="${src}"><div class="lbl" style="color:#A8A196">밤 바탕</div></div></div>
+  <div class="cap">${cap}</div></div>`;
+if (mode === 'dir') {
+  const list = (P.get('d') || Object.keys(D).join('')).split('');
+  root.innerHTML = `<h1>화풍 비교 보드 — 같은 세 장면</h1><div class="note">gemini-3-pro-image 1K · 손질 0 · 탐색 전용. 64px = 카드 폭 64px 판독, 밤 바탕 = 다크 모드 곁에 놓았을 때(밝기 0.62 근사).</div>` +
+    list.map((d) => `<section class="dir"><h2>${D[d][0]}</h2><p>${D[d][1]}</p><div class="row">${
+      ['a','b','c'].map((s) => cell(`../gen/${d}-${s}-r1.jpg`, S[s])).join('')}</div></section>`).join('');
+} else {
+  const list = (P.get('d') || 'AC').split('');
+  const scenes = (P.get('s') || 'ab').split('');
+  root.innerHTML = `<h1>일관성 시험 — 같은 프롬프트 3회</h1><div class="note">같은 모델·같은 문구·같은 참조 그림으로 3번. 세트로 섞어 '어느 것이 다른 손인지' 보이는지 본다.</div>` +
+    list.map((d) => scenes.map((s) => `<section class="dir cons"><h2>${D[d][0]} · ${S[s]}</h2><div class="row">${
+      [1,2,3].map((r) => cell(`../gen/${d}-${s}-r${r}.jpg`, `시행 ${r}`)).join('')}</div></section>`).join('')).join('');
+}
+const imgs = [...document.images];
+Promise.all(imgs.map((i) => i.complete ? 0 : new Promise((r) => { i.onload = i.onerror = r; }))).then(() => { window.__ready = true; });
+</script>
+</body></html>

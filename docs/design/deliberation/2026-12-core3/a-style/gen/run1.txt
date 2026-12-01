@@ -1,0 +1,22 @@
+skip A-a-r1
+saved B-a-r1 gemini-3-pro-image 16804 ms
+saved A-b-r1 gemini-3-pro-image 17643 ms
+saved A-c-r1 gemini-3-pro-image 19109 ms
+saved B-b-r1 gemini-3-pro-image 16628 ms
+saved C-a-r1 gemini-3-pro-image 20067 ms
+saved B-c-r1 gemini-3-pro-image 29086 ms
+saved C-b-r1 gemini-3-pro-image 16991 ms
+saved C-c-r1 gemini-3-pro-image 16456 ms
+saved D-a-r1 gemini-3-pro-image 16629 ms
+saved D-b-r1 gemini-3-pro-image 16341 ms
+saved D-c-r1 gemini-3-pro-image 16637 ms
+saved E-a-r1 gemini-3-pro-image 16160 ms
+saved E-b-r1 gemini-3-pro-image 16503 ms
+saved E-c-r1 gemini-3-pro-image 16033 ms
+saved F-a-r1 gemini-3-pro-image 16491 ms
+saved F-b-r1 gemini-3-pro-image 16986 ms
+saved F-c-r1 gemini-3-pro-image 17223 ms
+saved G-a-r1 gemini-3-pro-image 16823 ms
+saved G-b-r1 gemini-3-pro-image 16800 ms
+saved G-c-r1 gemini-3-pro-image 16347 ms
+done made=20 stopped=false

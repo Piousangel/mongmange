@@ -1,0 +1,10 @@
+saved C-a-r2 gemini-3-pro-image 19497 ms
+saved G-a-r2 gemini-3-pro-image 19429 ms
+saved C-b-r2 gemini-3-pro-image 19495 ms
+saved G-b-r2 gemini-3-pro-image 15672 ms
+done made=4 stopped=false
+saved C-b-r3 gemini-3-pro-image 15625 ms
+saved C-a-r3 gemini-3-pro-image 16309 ms
+saved G-a-r3 gemini-3-pro-image 16989 ms
+saved G-b-r3 gemini-3-pro-image 18343 ms
+done made=4 stopped=false
