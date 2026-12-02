@@ -643,6 +643,7 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
     body = (
       <IntroScreen
         captions={__DEV__ && meta.devCaptions}
+        shapeLock={isOn('conceptV3')}
         hooks={{
           onBeat: (b) => sound.play(INTRO_BEAT_SOUND[b]),
           onFirstTap: (x, y) => {

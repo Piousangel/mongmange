@@ -5,6 +5,7 @@ import { AccessibilityInfo, Pressable, StyleSheet, View, useWindowDimensions } f
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { gazeOffset, type Gaze } from '../render/gaze';
 import { blinkAt, breathAt } from '../render/idle';
+import { lockShape } from '../render/shapeLock';
 import { Mongmangi, REST_FRAME, type BodyFrame } from '../render/Mongmangi';
 import { KText, track, useFontScale } from '../ui/type';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
@@ -22,9 +23,9 @@ import { cardLabels, cardA11y, ShareBar } from './cardText';
 
 const RM = PARAMS.rm;
 /** 물 빠짐 1600ms + 카드 800ms(아트 5·8절). Reduce Motion은 페이드 300ms */
+const LIFT_PX = 120;
 const DRAIN_MS = RM ? 300 : 1600;
 const CARD_MS = RM ? 0 : 800;
-const LIFT_PX = 120;
 
 /**
  * 아침 현상: 수면 위에 한지 한 장이 떠 있다 → 위로 끌어 건져 올림(버튼 대체 "꿈 꺼내기", D-08) → sim developCard
@@ -100,6 +101,8 @@ export function MorningScreen({
   });
 
   const insets = useSafeAreaInsets();
+  // v3(conceptV3 — GameApp이 volume = v3On으로 넘김): 몸 모양 변형 0
+  const shapeLock = !!volume;
   const L = layout(width, height);
   const sheetW = Math.min(width * 0.5, 240, height * 0.24);
   const sheetH = sheetW * 1.25;
@@ -170,8 +173,8 @@ export function MorningScreen({
       s,
       combN: state.strokes.length,
       comb: { ...COMB_REST, wobble0: b * 1.2, wobble1: b, wobble2: b * 0.8 },
-      sx: 1 - 0.01 * b,
-      sy: 1 + 0.02 * b,
+      // v3(volume = conceptV3): 숨 부풂도 몸 모양 변형이라 0(12-02 '말랑 변형 0', render/shapeLock)
+      ...lockShape(shapeLock, 1 - 0.01 * b, 1 + 0.02 * b),
       tilt: g.tilt,
       gx: g.gx,
       gy: g.gy,
