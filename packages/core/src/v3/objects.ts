@@ -76,16 +76,19 @@ export const SENSE_OBJECTS: Readonly<Record<string, readonly string[]>> = (() =>
 })();
 
 /**
- * 고요 전용 중립 풀(최종 48종 안, '가만히 있음'을 닮은 생활 소품 4종). 이별·밤·물 계열(초승달·별·비구름·우산·조개·눈 결정 등)은 넣지 않는다.
+ * 고요 전용 중립 풀(최종 48종 안, '가만히 있음'을 닮은 밝은 쪽 4종 — 판정단이 '수의·병상'으로 읽은 이불은 위기 날에도 나오므로 뺐다). 이별·밤·물 계열(초승달·별·비구름·우산·조개·눈 결정 등)은 넣지 않는다.
  * 말결 이음 표와 별개로 고요에서만 쓴다(이음 표에서 고요에 이어진 사물은 그대로 있다)
  */
-export const STILL_POOL_IDS: readonly string[] = ['teacup', 'quilt', 'leaf', 'hanok-house'];
+export const STILL_POOL_IDS: readonly string[] = ['teacup', 'sprout', 'leaf', 'hanok-house'];
 
 /** 둥근 과일·견과 계열(판정단 '제사 과일' L): 한 화면에 최대 OBJECT_MAX_FRUIT개 */
 export const ROUND_FRUIT_IDS: readonly string[] = ['persimmon', 'tangerine', 'roast-chestnuts', 'acorn', 'watermelon', 'sweet-potato', 'pumpkin'];
 export const isRoundFruit = (id: string): boolean => ROUND_FRUIT_IDS.includes(id);
 
 export const OBJECT_MAX_SAME = 2;
+/** 고요 풀 사물은 '같은 사물 최대 2번' 대신: 이레 창 안 같은 풀 사물 ≤ 2(4종 × 2 ≥ 7밤), 두루마리(28밤) 안 ≤ 8(4종 × 8 ≥ 28밤, 고루 돌아 실제로는 7 안팎) — 고요만 쓰는 달도 사물 0이 없다 */
+export const STILL_MAX_PER_IRE = 2;
+export const STILL_MAX_PER_SCROLL = 8;
 export const OBJECT_MAX_FRUIT = 2;
 /** 이레 그림 한 장 = 7밤. 두루마리 = 28밤(카드 전체) */
 export const OBJECT_IRE_NIGHTS = 7;
@@ -159,15 +162,34 @@ export interface ObjectDay {
 export function objectAssigner(): (d: ObjectDay) => string | null {
   const scrollSame = new Map<string, number>();
   let scrollFruit = 0;
-  const ire = new Map<number, { same: Map<string, number>; fruit: number }>();
+  const stillScroll = new Map<string, number>();
+  let lastStill: string | null = null;
+  const ire = new Map<number, { same: Map<string, number>; fruit: number; still: Map<string, number> }>();
   return (d) => {
     const w = Math.floor((Math.max(1, d.night) - 1) / OBJECT_IRE_NIGHTS);
     let win = ire.get(w);
-    if (!win) ire.set(w, (win = { same: new Map(), fruit: 0 }));
+    if (!win) ire.set(w, (win = { same: new Map(), fruit: 0, still: new Map() }));
     const blocked = (id: string): boolean =>
       (scrollSame.get(id) ?? 0) >= OBJECT_MAX_SAME ||
       (win!.same.get(id) ?? 0) >= OBJECT_MAX_SAME ||
       (isRoundFruit(id) && (scrollFruit >= OBJECT_MAX_FRUIT || win!.fruit >= OBJECT_MAX_FRUIT));
+    if (!d.grief && d.sense === STILL_SENSE) {
+      // 고요 풀: 직전 고요 날과 다른 것 → (막히면) 직전과 같아도 → 한도(이레 2·두루마리 7) 안에서만. 일반 횟수(같은 사물 2번)에는 세지 않는다
+      const capped = (id: string): boolean => (stillScroll.get(id) ?? 0) >= STILL_MAX_PER_SCROLL || (win!.still.get(id) ?? 0) >= STILL_MAX_PER_IRE;
+      // 한도 안 후보 중 이레 창 사용이 가장 적은 것(같으면 두루마리 사용이 적은 것, 또 같으면 시드 순서)만 남겨 고루 돌린다 — 막다른 길이 없다
+      const open = STILL_POOL_IDS.filter((id) => !capped(id));
+      const fresh = open.filter((id) => id !== lastStill);
+      const from = fresh.length > 0 ? fresh : open;
+      const key = (id: string): number => (win!.still.get(id) ?? 0) * 100 + (stillScroll.get(id) ?? 0);
+      const best = Math.min(...from.map(key));
+      const pick = from.length === 0 ? null : pickObject(d.sense, d.seed, (id) => !from.includes(id) || key(id) !== best);
+      if (pick) {
+        stillScroll.set(pick, (stillScroll.get(pick) ?? 0) + 1);
+        win.still.set(pick, (win.still.get(pick) ?? 0) + 1);
+        lastStill = pick;
+      }
+      return pick;
+    }
     const id = d.grief ? null : pickObject(d.sense, d.seed, blocked);
     if (id) {
       scrollSame.set(id, (scrollSame.get(id) ?? 0) + 1);

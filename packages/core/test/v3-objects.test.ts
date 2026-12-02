@@ -5,7 +5,7 @@ import { cardMongSpec as cardMongSpecOf, v3 } from '../src/index';
 
 const {
   OBJECT_IDS, OBJECT_SENSES, SENSE_OBJECTS, SENSE_IDS, ROUND_FRUIT_IDS, FORBIDDEN_OBJECT_IDS, FORBIDDEN_OBJECT_WORDS, OBJECT_MAX_SAME, OBJECT_MAX_FRUIT,
-  STILL_POOL_IDS, objectCandidates, pickObject, assignObjects, isRoundFruit,
+  STILL_POOL_IDS, STILL_MAX_PER_IRE, STILL_MAX_PER_SCROLL, objectCandidates, pickObject, assignObjects, isRoundFruit,
 } = { ...v3 };
 
 describe('사물 48종 이음 표', () => {
@@ -59,7 +59,7 @@ describe('말결 → 사물 후보·결정론 선택', () => {
     expect(pool.length).toBeLessThanOrEqual(4);
     for (const id of pool) {
       expect(OBJECT_IDS).toContain(id);
-      expect(['crescent', 'star', 'raincloud', 'umbrella', 'shell', 'hand-fan', 'snowflake', 'letter-plain', 'bell', 'kite', 'watering-can']).not.toContain(id);
+      expect(['quilt', 'crescent', 'star', 'raincloud', 'umbrella', 'shell', 'hand-fan', 'snowflake', 'letter-plain', 'bell', 'kite', 'watering-can']).not.toContain(id);
     }
   });
   it('위기 날과 평범한 고요 날은 같은 경로: 입력이 말결(고요)·시드뿐이라 위기 정보가 사물 고르기에 들어갈 자리가 없다 — 같은 시드 = 같은 사물, 시드만 사물을 가른다', () => {
@@ -68,8 +68,10 @@ describe('말결 → 사물 후보·결정론 선택', () => {
     const seen = new Set(Array.from({ length: 200 }, (_, i) => pickObject(v3.STILL_SENSE, i * 2654435761)));
     expect([...seen].sort()).toEqual([...STILL_POOL_IDS].sort());
     const m = assignObjects([{ night: 1, sense: v3.STILL_SENSE, seed: 9 }, { night: 2, sense: v3.STILL_SENSE, seed: 9 }]);
-    expect(m.get(1)).toBe(m.get(2));
-    expect(m.get(1)).not.toBeNull();
+    // 같은 시드여도 직전 고요 날과 다른 풀 사물(순환) — 둘 다 풀 안, 사물 있음
+    expect(STILL_POOL_IDS).toContain(m.get(1));
+    expect(STILL_POOL_IDS).toContain(m.get(2));
+    expect(m.get(2)).not.toBe(m.get(1));
     // 함수 모양: 말결 하나와 시드만 받는다 — 위기 신호를 실을 인자가 없다
     expect(pickObject.length).toBeLessThanOrEqual(3);
   });
@@ -139,6 +141,36 @@ describe('배치 규칙(assignObjects)', () => {
     expect(STILL_POOL_IDS).toContain(m.get(2));
     expect(m.get(3)).toBeNull();
     expect(m.get(4)).not.toBeNull();
+  });
+  it('고요만 쓰는 달(28밤): 사물 0 밤 없음, 직전과 다른 풀 사물(순환), 이레 창당 같은 사물 ≤ 2, 두루마리 ≤ 8, 결정론', () => {
+    const days = Array.from({ length: 28 }, (_, i) => day(i + 1, v3.STILL_SENSE, (i + 1) * 104729));
+    const m = assignObjects(days);
+    expect(STILL_MAX_PER_IRE).toBe(2);
+    expect(STILL_MAX_PER_SCROLL).toBe(8);
+    const seq = days.map((d) => m.get(d.night)!);
+    for (const o of seq) expect(STILL_POOL_IDS).toContain(o);
+    for (let i = 1; i < seq.length; i++) expect(seq[i], `night ${i + 1}`).not.toBe(seq[i - 1]);
+    for (let w = 0; w < 4; w++) {
+      const c = new Map<string, number>();
+      for (const o of seq.slice(w * 7, w * 7 + 7)) c.set(o, (c.get(o) ?? 0) + 1);
+      expect(Math.max(...c.values())).toBeLessThanOrEqual(2);
+    }
+    const all = new Map<string, number>();
+    for (const o of seq) all.set(o, (all.get(o) ?? 0) + 1);
+    expect(Math.max(...all.values())).toBeLessThanOrEqual(8);
+    expect([...assignObjects(days)]).toEqual([...m]);
+  });
+  it('고요 시드가 어떻게 와도(200가지 달) 28밤 모두 사물이 있고 한도를 지킨다', () => {
+    for (let k = 0; k < 200; k++) {
+      const m = assignObjects(Array.from({ length: 28 }, (_, i) => day(i + 1, v3.STILL_SENSE, (k * 31 + i) * 2654435761)));
+      const seq = [...m.values()];
+      expect(seq.every(Boolean), `달 ${k}`).toBe(true);
+      for (let w = 0; w < 4; w++) {
+        const c = new Map<string, number>();
+        for (const o of seq.slice(w * 7, w * 7 + 7)) c.set(o!, (c.get(o!) ?? 0) + 1);
+        expect(Math.max(...c.values())).toBeLessThanOrEqual(2);
+      }
+    }
   });
   it('애도 날 표시(grief)가 켜져 있으면 말결과 상관없이 0', () => {
     const m = assignObjects([{ ...day(1, 'nature.in.rain'), grief: true }]);
