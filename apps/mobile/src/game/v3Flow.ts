@@ -6,6 +6,24 @@ import { CUE, type CueValue } from '../render/answer';
 export type V3Cue = Omit<CueValue, 'at'> & { key: number };
 
 /**
+ * '몽망이에게 건네기'(12-02 팀 결정 1): 한 마디를 고르면 긋기 단계 없이 바로 이 write 이벤트를 보낸다.
+ * 획 필드는 비운다(raw: [] — 화면에 획 자국 0, 점열 저장 0). jeong은 플래그가 켜졌을 때만 싣는다(리뷰 M2: 꺼짐 = M4 이전 모양)
+ */
+export function handoverEvent(
+  pick: { interpretation: v3.Interpretation; chars: number },
+  flags: { birthShape: boolean; jeong: boolean },
+): { type: 'write'; word: v3.WordInput; chars: number; raw: []; birthShape: boolean; jeong?: true } {
+  return {
+    type: 'write',
+    word: { ...v3.storedWordOf(pick.interpretation), lexVer: v3.LEX_VER, source: 'keyboard' },
+    chars: pick.chars,
+    raw: [],
+    birthShape: flags.birthShape,
+    ...(flags.jeong ? { jeong: true as const } : {}),
+  };
+}
+
+/**
  * 판정 → 대답 신호(V7 최소판).
  * - 곁 대답(위기)은 넓은 그물 가라앉음 대답과 **같은 모양**(가라앉음 몸짓 + 곁으로 와서 붙어 앉기, 강도 1)이다. 위기만의 몸짓·숨·알림이 없다(리뷰 M2, heart-grain 8-0 E3).
  * - 배고픔 낱말(사전 표지 hunger: 배고파·꼬르륵·hungry…)은 기쁨 호 없이 제자리에서 유저를 본다(QA-3 R4-3, 리뷰 M1).

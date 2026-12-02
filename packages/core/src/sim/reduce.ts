@@ -339,14 +339,16 @@ function applyStroke(s: State, e: Extract<Event, { type: 'stroke' }>, at: Millis
     effects.push({ type: 'strokeRejected', reason: block });
     return s;
   }
-  if (e.raw.length < 2 || polylineLength(e.raw) < LEDGER.minStrokeLenW) {
+  const handover = e.handover === true;
+  if (!handover && (e.raw.length < 2 || polylineLength(e.raw) < LEDGER.minStrokeLenW)) {
     effects.push({ type: 'strokeRejected', reason: 'tooShort' });
     return s;
   }
   const n = s.strokesTotal;
   const shape = e.birthShape ? shapeOf(traitsOf(s.birth.seed, s.birth.traitVersion)) : undefined;
-  const rec = makeRecord(e.raw, n, e.level ?? 2, shape);
-  const measure = measureStroke(rec.raw, rec.attach, coreScale(n), s.strokes, shape);
+  // 건네기: 점열 0개(그어진 것 없음). 부착은 기본값(attachStroke의 빈 점열 결과), 측정 없음
+  const rec = makeRecord(handover ? [] : e.raw, n, e.level ?? 2, shape);
+  const measure = handover ? null : measureStroke(rec.raw, rec.attach, coreScale(n), s.strokes, shape);
   const id = `s${s.dayIndex}-${at}`;
   const stroke = {
     ...rec,
