@@ -1325,7 +1325,7 @@ export function DreamCard({
 }) {
   const lod = useFeature('thumbLod');
   const rasters = useMotifRasters();
-  const bgRasters = useCardBgRasters(cardBgWant(mong));
+  const bgRasters = useCardBgRasters(cardBgWant(mong, theme));
   // eslint-disable-next-line react-hooks/exhaustive-deps -- rasters는 래스터 사물을 불러온 뒤 다시 그리라는 신호(makeDreamArt가 캐시를 읽는다)
   const art = useMemo(() => makeDreamArt({ card, strokes, look, sealSeed }, aspect, width, 2, { lod, devicePerUnit: PixelRatio.get(), theme, mong }), [card, strokes, aspect, width, look, lod, sealSeed, rasters, bgRasters, theme, mong]);
   const lb = labels ?? defaultLabels(card);
