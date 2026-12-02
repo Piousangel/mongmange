@@ -11,7 +11,7 @@
 | A 발산 | [a-diverge.md](a-diverge.md) | 6역할 18안 |
 | B 교차 비평 | [b-critique.md](b-critique.md) | 8안(① 三 획 빗 · ② 반달 눈 · ③ 먹 고임 받침 · ④ 몸 낙관 · ⑤ 조합 · ⑥ 획순 대답 · ⑦ 감은 눈 대표 컷 · ⑧ 연적 실루엣[1.0 밖]) |
 | C 시안 | [c-mockups.md](c-mockups.md) · [boards/blind-small.jpg](boards/blind-small.jpg) | ①~⑤ + 기준 6종 블라인드 보드 → 독립 판정 7명: 현재안 연상 4.1 · 고유함 2.1(최하), 1위 ⑤ 조합 |
-| D 결론 | [d-decision.md](d-decision.md) · [boards/blind-v2-small.jpg](boards/blind-v2-small.jpg) | [잠정] ⑤ 계열(반달 눈 + 회색 얇은 웅덩이 + 몸 근처 붉은색 0), 가닥은 블라인드 v2(三 획 대 휜 가닥)로 결정 |
+| D 결론 | [d-decision.md](d-decision.md) · [boards/blind-v2-small.jpg](boards/blind-v2-small.jpg) · [boards/v3-small.jpg](boards/v3-small.jpg) | [잠정] 반달 눈 + 진한 먹 고임(둥근 가장자리 · 1.3W 고정) + 붓끝 볏 + 물결 고리, 몸 근처 붉은색 0 — v3 블라인드 뒤 확정 |
 
 - 생성 원본 · 정답표: 저장소 밖 `mongmange-assets/deliberation/character/`(정답표 `key.md`).
 - 앱 코드는 고치지 않았다(블라인드 v2 뒤 착수). DECISIONS.md '2026-12-03 몽망이 고유 표지' 항목 [잠정].
