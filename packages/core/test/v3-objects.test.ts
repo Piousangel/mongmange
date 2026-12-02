@@ -5,7 +5,7 @@ import { cardMongSpec as cardMongSpecOf, v3 } from '../src/index';
 
 const {
   OBJECT_IDS, OBJECT_SENSES, SENSE_OBJECTS, SENSE_IDS, ROUND_FRUIT_IDS, FORBIDDEN_OBJECT_IDS, FORBIDDEN_OBJECT_WORDS, OBJECT_MAX_SAME, OBJECT_MAX_FRUIT,
-  objectCandidates, pickObject, assignObjects, isRoundFruit,
+  STILL_POOL_IDS, objectCandidates, pickObject, assignObjects, isRoundFruit,
 } = { ...v3 };
 
 describe('사물 48종 이음 표', () => {
@@ -49,11 +49,29 @@ describe('금지 소재(README 8절)', () => {
 });
 
 describe('말결 → 사물 후보·결정론 선택', () => {
-  it('애도 말결(사람·관계·반려·아기)·고요(위기·곁 대답 저장값)·부르기·모르는 말·말 없음 = 후보 0', () => {
-    for (const s of ['kin.in.family', 'kin.in.friend', 'kin.in.beloved', 'kin.out.furry', 'kin.out.baby', 'warm.in.still', 'x.call', 'x.unknown', null]) expect(objectCandidates(s), String(s)).toEqual([]);
+  it('애도 말결(사람·관계·반려·아기)·부르기·모르는 말·말 없음 = 후보 0', () => {
+    for (const s of ['kin.in.family', 'kin.in.friend', 'kin.in.beloved', 'kin.out.furry', 'kin.out.baby', 'x.call', 'x.unknown', null]) expect(objectCandidates(s), String(s)).toEqual([]);
   });
-  it('위기 날은 저장값이 고요라 사물 0이다(말결 단위로 막는다 — grief.ts 5절 2 L1)', () => {
-    expect(objectCandidates(v3.STILL_SENSE)).toEqual([]);
+  it('고요(위기 날 저장값·곁 대답·평범한 고요 날)는 말과 무관한 중립 풀 — 3~4종, 48종 안, 이별·밤·물 계열 없음, 이음 표 후보와 별개', () => {
+    const pool = objectCandidates(v3.STILL_SENSE);
+    expect(pool).toEqual(STILL_POOL_IDS);
+    expect(pool.length).toBeGreaterThanOrEqual(3);
+    expect(pool.length).toBeLessThanOrEqual(4);
+    for (const id of pool) {
+      expect(OBJECT_IDS).toContain(id);
+      expect(['crescent', 'star', 'raincloud', 'umbrella', 'shell', 'hand-fan', 'snowflake', 'letter-plain', 'bell', 'kite', 'watering-can']).not.toContain(id);
+    }
+  });
+  it('위기 날과 평범한 고요 날은 같은 경로: 입력이 말결(고요)·시드뿐이라 위기 정보가 사물 고르기에 들어갈 자리가 없다 — 같은 시드 = 같은 사물, 시드만 사물을 가른다', () => {
+    // 위기 판정은 저장하지 않는다(Word에 플래그 없음 — grief.ts R2). 두 날 모두 sense = STILL_SENSE로 들어와 같은 함수를 지난다
+    expect(pickObject(v3.STILL_SENSE, 4242)).toBe(pickObject(v3.STILL_SENSE, 4242));
+    const seen = new Set(Array.from({ length: 200 }, (_, i) => pickObject(v3.STILL_SENSE, i * 2654435761)));
+    expect([...seen].sort()).toEqual([...STILL_POOL_IDS].sort());
+    const m = assignObjects([{ night: 1, sense: v3.STILL_SENSE, seed: 9 }, { night: 2, sense: v3.STILL_SENSE, seed: 9 }]);
+    expect(m.get(1)).toBe(m.get(2));
+    expect(m.get(1)).not.toBeNull();
+    // 함수 모양: 말결 하나와 시드만 받는다 — 위기 신호를 실을 인자가 없다
+    expect(pickObject.length).toBeLessThanOrEqual(3);
   });
   it('후보 = 이음 표 순서 그대로, 그 밖 말결은 표에서 나온다', () => {
     expect(objectCandidates('home.in.sweet')).toEqual(SENSE_OBJECTS['home.in.sweet']);
@@ -97,75 +115,6 @@ describe('배치 규칙(assignObjects)', () => {
     expect(placed).toBeGreaterThan(0);
     expect(placed).toBeLessThanOrEqual(objectCandidates('bright.in.joy').length * 2);
   });
-  it('둥근 과일·견과 계열은 감·귤·군밤·도토리·수박·군고구마·호박이고 모두 48종 안', () => {
-    expect([...ROUND_FRUIT_IDS].sort()).toEqual(['acorn', 'persimmon', 'pumpkin', 'roast-chestnuts', 'sweet-potato', 'tangerine', 'watermelon']);
-    for (const id of ROUND_FRUIT_IDS) expect(OBJECT_IDS).toContain(id);
-    expect(isRoundFruit('persimmon')).toBe(true);
-    expect(isRoundFruit('kite')).toBe(false);
-  });
-});
-
-describe('금지 소재(README 8절)', () => {
-  it('이음 표에 금지 사물이 없다(id 대조 + 낱말 대조)', () => {
-    for (const id of OBJECT_IDS) {
-      expect(FORBIDDEN_OBJECT_IDS, id).not.toContain(id);
-      for (const w of FORBIDDEN_OBJECT_WORDS) expect(id.includes(w), `${id} ⊃ ${w}`).toBe(false);
-    }
-  });
-  it('금지 목록은 v2·v3에서 뺀 사물과 8절 소재를 모두 담는다', () => {
-    for (const id of ['rope-knot', 'single-shoe', 'gomusin-pair', 'jegi', 'sunflower', 'drum', 'rattle', 'star-mobile', 'teacup-two', 'thread-needle', 'tangled-thread', 'hourglass', 'chrysanthemum', 'pebble', 'candle', 'paper-boat']) expect(FORBIDDEN_OBJECT_IDS).toContain(id);
-  });
-});
-
-describe('말결 → 사물 후보·결정론 선택', () => {
-  it('애도 말결(사람·관계·반려·아기)·고요(위기·곁 대답 저장값)·부르기·모르는 말·말 없음 = 후보 0', () => {
-    for (const s of ['kin.in.family', 'kin.in.friend', 'kin.in.beloved', 'kin.out.furry', 'kin.out.baby', 'warm.in.still', 'x.call', 'x.unknown', null]) expect(objectCandidates(s), String(s)).toEqual([]);
-  });
-  it('위기 날은 저장값이 고요라 사물 0이다(말결 단위로 막는다 — grief.ts 5절 2 L1)', () => {
-    expect(objectCandidates(v3.STILL_SENSE)).toEqual([]);
-  });
-  it('후보 = 이음 표 순서 그대로, 그 밖 말결은 표에서 나온다', () => {
-    expect(objectCandidates('home.in.sweet')).toEqual(SENSE_OBJECTS['home.in.sweet']);
-    expect(objectCandidates('home.in.sweet').length).toBeGreaterThan(3);
-  });
-  it('같은 말결 여러 사물: 같은 시드 = 같은 사물(결정론), 시드가 다르면 후보 안에서 고루 나뉜다', () => {
-    const c = objectCandidates('home.in.sweet');
-    expect(pickObject('home.in.sweet', 123)).toBe(pickObject('home.in.sweet', 123));
-    const seen = new Set(Array.from({ length: 200 }, (_, i) => pickObject('home.in.sweet', i * 2654435761)));
-    expect(seen.size).toBe(c.length);
-    for (const o of seen) expect(c).toContain(o);
-  });
-  it('후보가 막히면(blocked) 다음 후보로 돌고, 모두 막히면 null', () => {
-    const c = objectCandidates('bright.in.joy');
-    const first = pickObject('bright.in.joy', 7)!;
-    const next = pickObject('bright.in.joy', 7, (o) => o === first)!;
-    expect(next).not.toBe(first);
-    expect(c).toContain(next);
-    expect(pickObject('bright.in.joy', 7, () => true)).toBeNull();
-  });
-});
-
-describe('배치 규칙(assignObjects)', () => {
-  const day = (night: number, sense: string | null, seed = night * 7919) => ({ night, sense, seed });
-
-  it('같은 입력 = 같은 결과, 입력 순서와 무관(night 순으로 센다)', () => {
-    const days = Array.from({ length: 28 }, (_, i) => day(i + 1, SENSE_IDS[(i * 5) % 48]!));
-    const a = assignObjects(days);
-    const b = assignObjects([...days].reverse());
-    expect([...a]).toEqual([...b]);
-  });
-  it('한 두루마리(28밤)에 같은 사물은 최대 2번 — 늘 같은 말결(기쁨)만 써도', () => {
-    const days = Array.from({ length: 28 }, (_, i) => day(i + 1, 'bright.in.joy'));
-    const m = assignObjects(days);
-    const cnt = new Map<string, number>();
-    for (const o of m.values()) if (o) cnt.set(o, (cnt.get(o) ?? 0) + 1);
-    expect(Math.max(...cnt.values())).toBeLessThanOrEqual(OBJECT_MAX_SAME);
-    expect(OBJECT_MAX_SAME).toBe(2);
-    // 후보가 모자라면 사물을 거른다(null) — 후보 수 × 2를 넘는 밤은 사물 0
-    const placed = [...m.values()].filter(Boolean).length;
-    expect(placed).toBeGreaterThan(0);
-    expect(placed).toBeLessThanOrEqual(objectCandidates('bright.in.joy').length * 2);
-  });
   it('둥근 과일·견과 계열은 이레 그림(7밤)·두루마리(28밤) 한 화면에 최대 2개 — 단것만 써도', () => {
     const days = Array.from({ length: 28 }, (_, i) => day(i + 1, 'home.in.sweet', (i + 3) * 40503));
     const m = assignObjects(days);
@@ -183,11 +132,11 @@ describe('배치 규칙(assignObjects)', () => {
     const f = [...m.values()].filter((o) => o && isRoundFruit(o));
     expect(f.length).toBeLessThanOrEqual(2);
   });
-  it('애도·고요·말 없음인 밤은 사물 0이고 그 밤은 횟수를 쓰지 않는다', () => {
+  it('애도·말 없음인 밤은 사물 0이고 그 밤은 횟수를 쓰지 않는다. 고요 날은 중립 풀에서 받는다', () => {
     const days = [day(1, 'kin.in.family'), day(2, 'warm.in.still'), day(3, null), day(4, 'nature.in.rain')];
     const m = assignObjects(days);
     expect(m.get(1)).toBeNull();
-    expect(m.get(2)).toBeNull();
+    expect(STILL_POOL_IDS).toContain(m.get(2));
     expect(m.get(3)).toBeNull();
     expect(m.get(4)).not.toBeNull();
   });

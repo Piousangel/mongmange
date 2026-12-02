@@ -1,7 +1,9 @@
 // 사물 48종 이음·배치·금지 소재(DS-1 objects48 README 7·8절, 블라인드 3차 통과 — 위험 H·M 0).
 // 말결 → 사물 이음 표는 **사물 → 말결**(README 7절 '현재 48종 (v3)')을 원본 데이터로 두고, 말결 → 사물은 거기서 센다(한쪽만 고칠 수 없게).
 // 오늘의 사물 = 그날 쓴 한 마디의 말결에서 고른다(저장된 말결·카드 시드뿐 — 세이브 칸 0, 같은 입력 = 같은 사물).
-// 사물 0인 날: 애도 말결(GRIEF_SENSES — 사람·관계·반려·아기), 고요(warm.in.still = 위기 날 저장값·곁 대답, grief.ts 5절 2 L1), 부르기·모르는 말, 말 없음.
+// 사물 0인 날: 애도 말결(GRIEF_SENSES — 사람·관계·반려·아기), 부르기·모르는 말, 말 없음.
+// 고요(warm.in.still = 위기 날 저장값·곁 대답·평범한 고요 날, 슬랙 #mongmange 1796226484.906359): 사물 0이 아니라 **고요 전용 중립 풀**(STILL_POOL_IDS)에서
+// 말과 무관하게 카드 시드로 고른다. 위기 날도 같은 경로라 평범한 고요 날과 구분되지 않는다(위기 정보는 이 모듈에 들어오지 않는다).
 // 배치 규칙(d-decision README 102행 + 판정단 '제사 과일' L 모니터링 권고): 한 두루마리(28밤)·이레 그림(7밤) 한 화면에 같은 사물 최대 2번,
 // 둥근 과일·견과 계열은 최대 2개. 규칙이 막으면 그 밤은 사물 0(억지로 채우지 않는다).
 import { isGriefSense } from './grief';
@@ -73,6 +75,12 @@ export const SENSE_OBJECTS: Readonly<Record<string, readonly string[]>> = (() =>
   return m;
 })();
 
+/**
+ * 고요 전용 중립 풀(최종 48종 안, '가만히 있음'을 닮은 생활 소품 4종). 이별·밤·물 계열(초승달·별·비구름·우산·조개·눈 결정 등)은 넣지 않는다.
+ * 말결 이음 표와 별개로 고요에서만 쓴다(이음 표에서 고요에 이어진 사물은 그대로 있다)
+ */
+export const STILL_POOL_IDS: readonly string[] = ['teacup', 'quilt', 'leaf', 'hanok-house'];
+
 /** 둥근 과일·견과 계열(판정단 '제사 과일' L): 한 화면에 최대 OBJECT_MAX_FRUIT개 */
 export const ROUND_FRUIT_IDS: readonly string[] = ['persimmon', 'tangerine', 'roast-chestnuts', 'acorn', 'watermelon', 'sweet-potato', 'pumpkin'];
 export const isRoundFruit = (id: string): boolean => ROUND_FRUIT_IDS.includes(id);
@@ -89,7 +97,7 @@ export const OBJECT_IRE_NIGHTS = 7;
 export const FORBIDDEN_OBJECT_IDS: readonly string[] = [
   // 1차(v2로 교체): 제사 술잔·영아 상실·굿·상여·자해·모래시계 연상
   'teacup-two', 'rattle', 'star-mobile', 'drum', 'thread-needle', 'hourglass',
-  // 2차(v3로 교체): 끈·매듭·밧줄·실 감김, 신발 한 짝·한 쌍, 제기·엽전, 해바라기·국화
+  // 2차(v3로 교체): 끈·매듭·밧줄·'끈·실이 길게 늘어지거나 감긴 모양'(둥근 털실뭉치는 해당 없음 — 12-02 팀 결정), 신발 한 짝·한 쌍, 제기·엽전, 해바라기·국화
   'rope-knot', 'tangled-thread', 'single-shoe', 'gomusin-pair', 'jegi', 'yeopjeon', 'kite-reel', 'sunflower', 'chrysanthemum', 'yellow-big-flower',
   // 앞서 금지: 흰 항아리·흰 종이 등·유등·불꽃·물가·봉분·돌 무더기·쌓은 것·조약돌
   'white-jar', 'white-paper-lantern', 'lantern', 'candle', 'flame', 'boat', 'paper-boat', 'sea-scene', 'shore', 'grave-mound', 'stone-pile', 'stepping-stones', 'pebble', 'snowman', 'stone-tower',
@@ -100,11 +108,12 @@ export const FORBIDDEN_OBJECT_IDS: readonly string[] = [
 export const FORBIDDEN_OBJECT_WORDS: readonly string[] = ['rope', 'knot', 'shoe', 'lantern', 'candle', 'flame', 'boat', 'grave', 'pebble', 'bouquet', 'hourglass', 'chrysanthemum', 'sunflower', 'jegi', 'coin', 'tray', 'offering', 'pincushion', 'needle', 'rattle', 'mobile', 'stone-pile'];
 
 /**
- * 말결 → 사물 후보. 사물 0인 말결은 빈 배열: 애도(사람·관계·반려·아기), 고요(위기 날 저장값 — 위기 날 사물 0), 부르기·모르는 말, 말 없음.
+ * 말결 → 사물 후보. 사물 0인 말결은 빈 배열: 애도(사람·관계·반려·아기), 부르기·모르는 말, 말 없음. 고요 = 중립 풀(위기 날과 같은 경로).
  * 애매한 말결(이 빌드가 모르는 kin 하위 결)도 애도 쪽으로 기울여 0이다
  */
 export function objectCandidates(sense: string | null): readonly string[] {
-  if (sense === null || sense === STILL_SENSE || isGriefSense(sense)) return [];
+  if (sense === STILL_SENSE) return STILL_POOL_IDS;
+  if (sense === null || isGriefSense(sense)) return [];
   return SENSE_OBJECTS[sense] ?? [];
 }
 
