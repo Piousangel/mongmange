@@ -160,7 +160,7 @@ export interface DreamArt {
   dots: { x: number; y: number; r: number; kind: 'past' | 'now' | 'future' }[];
   /** 점 줄이 한지 밖(남색 여백)에 있나 — 그러면 밝은 토큰으로 칠한다 */
   dotsOnMargin: boolean;
-  /** 한지 밖 점 줄의 칠(core CARD_MARGIN_DOTS — 한지색·날별 α·앞날 고리 굵기 px). 바탕 없는 카드 = null(옛 칠) */
+  /** 한지 밖 점 줄의 칠(core CARD_MARGIN_DOTS — 한지색·날별 알파·앞날 고리 굵기 px). 바탕 없는 카드 = null(옛 칠) */
   dotsStyle: { color: string; alpha: { past: number; now: number; future: number }; ringW: number } | null;
   /** v3 카드 몽망이(opts.mong): 몸·빗 먹, 향한 쪽 뒤집기, 몸 바닥 y·몸 실제 폭(px), 무광. null = 지금 카드 */
   mong: { color: string; flip: boolean; bottom: number; bodyW: number; matte: boolean } | null;
@@ -629,7 +629,7 @@ export function makeDreamArt(input: DreamCardInput, aspect: DreamAspect, widthPx
     W,
     H,
     scene,
-    // v3 바탕 카드: 아침 문장·보조 줄(옛 0.98 W ≈ 0.78 H)이 몸·땅 무대 한가운데에 놓인다 → 그리지 않는다(이름 세로줄만 — 위 오른쪽 하늘).
+    // v3 바탕 카드: 아침 문장·보조 줄(옛 0.98 W, 약 0.78 H)이 몸·땅 무대 한가운데에 놓인다 → 그리지 않는다(이름 세로줄만 — 위 오른쪽 하늘).
     // 아침 화면은 카드 아래에 같은 문장을 크게 보이고, 크게 보기(CardViewer)도 아래에 문장을 단다. 스크린리더는 카드 설명(a11yLabel)에서 읽는다
     layout: bgSpec ? { ...layout, text: layout.text.filter((t) => t.key === 'name') } : layout,
     c0,
@@ -1181,7 +1181,7 @@ export function DreamCardArt({ art }: { art: DreamArt }) {
         )}
       </Group>
       {/* 한지 밖 남색 여백의 점 줄(v3 바탕): 한지 오림 밖이라 여기서 그린다(오림 안에 두면 잘려 보이지 않았다 — 12-02 PM 렌더).
-          한지색 α — 앞날 = 고리, 지난 날·오늘 = 찬 점(오늘이 가장 짙고 크다) */}
+          한지색 알파 — 앞날 = 고리, 지난 날·오늘 = 찬 점(오늘이 가장 짙고 크다) */}
       {art.dotsStyle &&
         art.dots.map((d, i) =>
           d.kind === 'future' ? (
