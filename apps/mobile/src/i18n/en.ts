@@ -586,6 +586,7 @@ export const en: Messages = {
   'v3.answer.a11y': `${M} drinks today’s word and answers with its body`,
   'v3.inkstone.sheet': 'Open the inkstone sheet, a spoonful and a little something',
   'v3.night': 'Night {n}',
+  'v3.day': 'Day {n}',
   'v3.morning': 'Morning after night {n}',
   'v3.ire': 'Seventh night {n}',
   'v3.complete': `${M}, fully grown`,

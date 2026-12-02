@@ -227,3 +227,15 @@ export function queueGreet<F>(q: GreetQueue<F>, greet: F): GreetQueue<F> {
 export function queueCaption<F>(q: GreetQueue<F>, signal: v3.JeongSignal): GreetQueue<F> {
   return q.captions.includes(signal) ? q : { ...q, captions: [...q.captions, signal] };
 }
+
+/** 밤 팔레트 문턱(12-02 팀 결정 6): 홈 밤 보간이 이 값 이상이면 제목도 밤으로 바뀐다 */
+export const NIGHT_TITLE_K = 0.5;
+
+/**
+ * v3 홈 제목(12-02 팀 결정 6): 낮 '{n}번째 날', 밤 '{n}번째 밤'. n은 같은 값(함께 잔 밤 + 1, M6) — '{n}번째 밤을 맞는 날'.
+ * 전환은 밤 팔레트 문턱(nightK ≥ 0.5)에 묶는다. 완성('다 여문 몽망이')은 낮·밤 그대로
+ */
+export function v3HomeTitle(h: { night: number; complete: boolean }, nightK: number): { key: 'v3.day' | 'v3.night' | 'v3.complete'; n: number } {
+  if (h.complete) return { key: 'v3.complete', n: h.night };
+  return { key: nightK >= NIGHT_TITLE_K ? 'v3.night' : 'v3.day', n: h.night };
+}

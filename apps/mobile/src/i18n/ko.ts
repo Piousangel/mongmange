@@ -584,6 +584,7 @@ export const ko = {
   'v3.answer.a11y': '몽망이가 오늘의 한 마디를 마시고 몸으로 대답해요',
   'v3.inkstone.sheet': '벼루 시트 열기, 한 숟갈과 작은 것',
   'v3.night': '{n}번째 밤',
+  'v3.day': '{n}번째 날',
   'v3.morning': '{n}번째 밤 뒤 아침',
   'v3.ire': '{n}번째 이레',
   'v3.complete': '다 여문 몽망이',
