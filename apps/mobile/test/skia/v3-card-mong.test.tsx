@@ -23,23 +23,23 @@ beforeAll(async () => {
   Sk = await import('@shopify/react-native-skia');
 }, 120000);
 
-const W = 320;
-const card = (motifId: string): import('@mong/core').sim.DreamCard => ({ night: 5, motifId, composition: 0, inkTone: 0.5, flow: 0, flowSeed: 4242, strokeRef: null, nightsMerged: 1, artRev: 1 });
+const W = Number(process.env.V3CARD_W ?? 320);
+const card = (motifId: string, composition: 0 | 1 | 2 = 0): import('@mong/core').sim.DreamCard => ({ night: 5, motifId, composition, inkTone: 0.5, flow: 0, flowSeed: 4242, strokeRef: null, nightsMerged: 1, artRev: 1 });
 
-async function shoot(motifId: string, mong?: import('@mong/core').CardMongSpec) {
+async function shoot(motifId: string, mong?: import('@mong/core').CardMongSpec, composition: 0 | 1 | 2 = 0) {
   const h = Sk as unknown as {
     makeOffscreenSurface(w: number, h: number): import('@shopify/react-native-skia').SkSurface;
     drawOffscreen(s: import('@shopify/react-native-skia').SkSurface, el: React.ReactElement): Promise<import('@shopify/react-native-skia').SkImage>;
   };
   const { createElement } = await import('react');
-  const art = DC.makeDreamArt({ card: card(motifId), strokes: [] }, '4:5', W, 1, { devicePerUnit: 1, mong });
+  const art = DC.makeDreamArt({ card: card(motifId, composition), strokes: [] }, '4:5', W, 1, { devicePerUnit: 1, mong });
   const surf = h.makeOffscreenSurface(W, Math.round(art.H));
   const img = await h.drawOffscreen(surf, createElement(DC.DreamCardArt, { art }));
   const rgba = img.readPixels(0, 0, { width: W, height: Math.round(art.H), colorType: 4, alphaType: 3 }) as Uint8Array;
   const dump = process.env.V3CARD_DUMP;
   if (dump) {
     const { writeFileSync } = await import('node:fs');
-    writeFileSync(`${dump}/${motifId}-${mong?.sunFollows ? 'grief' : mong ? 'dream' : 'old'}.png`, img.encodeToBytes());
+    writeFileSync(`${dump}/${motifId}-${mong?.sunFollows ? 'grief-v2' : mong ? 'dream' : 'old'}-c${composition}.png`, img.encodeToBytes());
   }
   const px = (x: number, y: number) => {
     const i = (Math.round(y) * W + Math.round(x)) * 4;
@@ -72,13 +72,29 @@ describe('v3 꿈 카드 몽망이 렌더', () => {
     // 몸 가운데(눈 아래) = 한 단계 엷은 먹
     const [r, g, b] = px(art.c0.x, art.c0.y + 0.05 * art.scene.body.w * W);
     expect(Math.max(Math.abs(r - 0x35), Math.abs(g - 0x31), Math.abs(b - 0x2d))).toBeLessThanOrEqual(6);
-    // 볕: 향한 쪽(오른쪽) 고인 볕 가운데는 따뜻하다(R > B), 흰빛이 아니다
-    const pool = art.mong!.sun.reduce((a, p) => (p.alpha > a.alpha ? p : a));
-    expect(pool.cx).toBeGreaterThan(art.c0.x);
-    const [sr, , sb] = px(pool.cx, pool.cy);
-    expect(sr - sb).toBeGreaterThan(25);
-    expect(Math.min(...px(pool.cx, pool.cy))).toBeLessThan(235);
+    // 볕: 향한 쪽(오른쪽) 땅에 흩어진 둥근 조각들 — 조각 가운데는 따뜻한 노랑(R > B), 흰빛·주황이 아니다
+    const spots = art.mong!.sun.filter((p) => p.color === core.GRIEF_SUN.color);
+    expect(spots.length).toBeGreaterThanOrEqual(6);
+    let warm = 0;
+    for (const p of spots) {
+      expect(p.cx).toBeGreaterThan(art.c0.x - 0.3 * art.scene.body.w * W);
+      const [sr, sg, sb] = px(p.cx, p.cy);
+      if (sr - sb > 15) warm++;
+      expect(Math.min(sr, sg, sb)).toBeLessThan(235);
+      expect(sr - sg).toBeLessThan(40); // 주황(불씨) 아님
+    }
+    expect(warm).toBeGreaterThanOrEqual(spots.length - 2);
   }, 60000);
+
+  it('애도 날 구도 0·1·2: 몸은 가장자리에 붙지 않고(몸 왼끝 > 한지 왼끝 + 2%), 볕은 한지 안', async () => {
+    const spec = core.cardMongSpec('dream', { grief: true });
+    for (const c of [0, 1, 2] as const) {
+      const { art } = await shoot('far-alone.mountain', spec, c);
+      const half = 0.5 * art.scene.body.w * art.scene.body.s * W;
+      expect(art.c0.x - half).toBeGreaterThan((art.layout.sheet.x + 0.02) * W);
+      for (const p of art.mong!.sun) expect(p.cx + p.rx).toBeLessThan((art.layout.sheet.x + art.layout.sheet.w) * W);
+    }
+  }, 120000);
 
   it('공유 이미지는 몽망이 값을 받지 않는다(G4): renderDreamCardImage 소스에 mong 전달 0', async () => {
     const { readFileSync } = await import('node:fs');

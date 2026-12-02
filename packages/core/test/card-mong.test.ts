@@ -92,29 +92,52 @@ describe('카드 몽망이 자리 → 장면', () => {
   });
 });
 
-describe('애도 날 볕 한 자리(송화빛 엷은 둥근 번짐, 앱이 그림)', () => {
+describe('애도 날 볕 한 자리(나뭇잎 사이로 드는 볕 — 땅에 흩어진 둥근 조각, 앱이 그림)', () => {
   const g = cardMongSpec('dream', { grief: true });
-  it('볕은 몽망이가 향한 쪽 땅 위에 고인다(떠 있지 않음), 발밑 한 조각', () => {
-    const spots = griefSunSpots(g);
-    expect(spots.length).toBeGreaterThanOrEqual(2);
+  const sun = () => griefSunSpots(g).filter((p) => p.color === GRIEF_SUN.color);
+  it('볕 조각 여러 개(≥ 6)가 발밑에서 향한 쪽으로 땅 위에 흩어진다(떠 있지 않음), 둥글되 원근으로 살짝 납작', () => {
+    const spots = sun();
+    expect(spots.length).toBeGreaterThanOrEqual(6);
     expect(spots.some((p) => Math.abs(p.x) < 0.3)).toBe(true); // 발밑
     for (const p of spots) {
-      expect(Math.sign(p.x) === g.facing || Math.abs(p.x) < 0.3).toBe(true);
-      expect(p.y).toBeGreaterThanOrEqual(-0.06); // 바닥선 위로 뜨지 않음(W)
-      expect(p.y).toBeLessThanOrEqual(0.12);
-      expect(p.ry).toBeLessThan(p.rx * 0.4); // 땅에 납작
+      expect(Math.sign(p.x)).toBe(g.facing);
+      expect(p.y).toBeGreaterThanOrEqual(-0.06);
+      expect(p.y).toBeLessThanOrEqual(0.15);
+      expect(p.ry / p.rx).toBeGreaterThan(0.4); // 가는 가로줄이 아니라 둥근 조각
+      expect(p.ry / p.rx).toBeLessThan(0.75);
+      expect(p.rx).toBeLessThanOrEqual(0.26); // 한 점 큰 원(불씨·향불) 금지 — 조각 하나가 장면을 차지하지 않는다
     }
+    // 크기·간격이 고르지 않다(일정 격자 금지)
+    expect(new Set(spots.map((p) => p.rx)).size).toBeGreaterThanOrEqual(4);
   });
-  it('엷다(α ≤ 0.45)·흰 코어 없음·따뜻한 송화빛(쪽빛·무채 아님)', () => {
-    for (const p of griefSunSpots(g)) expect(p.alpha).toBeLessThanOrEqual(0.45);
+  it('엷다(α ≤ 0.5)·흰 코어 없음·연한 송화 노랑(주황·쪽빛·무채 아님), 아래에 엷은 회록 그늘 한 겹', () => {
+    for (const p of griefSunSpots(g)) expect(p.alpha).toBeLessThanOrEqual(0.5);
     const [r, gg, b] = hexRgb(GRIEF_SUN.color);
     expect(r).toBeGreaterThan(b + 60);
-    expect(gg).toBeGreaterThan(b + 30);
-    expect(Math.min(r, gg, b)).toBeLessThan(200); // 흰색 아님
+    expect(r - gg).toBeLessThan(40); // 노랑(주황이면 R−G가 크다 — 불씨 읽힘)
+    expect(Math.min(r, gg, b)).toBeLessThan(200);
     expect(GRIEF_SUN.core).toBe(false);
+    const shade = griefSunSpots(g)[0]!;
+    expect(shade.color).toBe(GRIEF_SUN.shade.color);
+    expect(shade.alpha).toBeLessThanOrEqual(0.2);
+    // 조각들이 한 자리로 모인다(가로 띠 ≤ 몸 폭 2배)
+    const xs = sun().map((p) => p.x);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeLessThanOrEqual(2);
   });
   it('평소 카드에는 볕이 없다', () => {
     expect(griefSunSpots(cardMongSpec('dream', { grief: false }))).toEqual([]);
     expect(griefSunSpots(cardMongSpec('share', { grief: true }))).toEqual([]);
+  });
+});
+
+describe('애도 날 비킴 뒤 고리(리뷰 L3)', () => {
+  it('고리 중심은 인화 가운데 — 몸 기준으로 장면째 밀려 인화 가장자리에서 잘리지 않는다(구도 0·1·2)', () => {
+    const m = cardMongScene(cardMongSpec('dream', { grief: true }), '4:5', 0, BASE_LOOK.shape);
+    const lay = dreamCardLayout('4:5');
+    for (const composition of [0, 1, 2] as const) {
+      const sc = buildDreamScene({ card: { ...baseCard('far-alone.mountain'), composition }, strokes: [], mong: m });
+      expect(lay.print.x + sc.anchor.x + sc.ringC.x).toBeCloseTo(lay.print.x, 9);
+      expect(Math.abs(sc.ringC.x)).toBeGreaterThan(0.1); // 몸은 고리 한가운데가 아니다
+    }
   });
 });

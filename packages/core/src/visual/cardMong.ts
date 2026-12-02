@@ -42,13 +42,15 @@ export interface CardMongSpec {
  * 판정이 카드 생성 뒤 바뀌어도 다시 그리지 않는다(다음 날부터) — 호출하는 쪽이 카드 만들 때 한 번만 부른다
  */
 export function cardMongSpec(kind: CardMongKind, day: { grief: boolean }): CardMongSpec {
-  if (kind === 'dream' && day.grief) {
-    const g = CARD_MONG.grief;
-    // 왼쪽 자리로 비키고 안쪽(오른쪽) 볕을 향한다
-    return { size: g.size, x: g.x, facing: 1, ink: g.ink, diffuse: 0, sunFollows: true };
-  }
-  return { size: CARD_MONG[kind].size, x: null, facing: 0, ink: null, diffuse: 1, sunFollows: false };
+  // 같은 입력 = 같은 객체(화면이 카드 그림을 다시 만들지 않게 — 메모 의존값으로 쓴다)
+  if (kind === 'dream' && day.grief) return SPEC_GRIEF;
+  return kind === 'dream' ? SPEC_DREAM : SPEC_SHARE;
 }
+const plainSpec = (k: CardMongKind): CardMongSpec => Object.freeze({ size: CARD_MONG[k].size, x: null, facing: 0, ink: null, diffuse: 1, sunFollows: false });
+// 왼쪽 자리로 비키고 안쪽(오른쪽) 볕을 향한다
+const SPEC_GRIEF: CardMongSpec = Object.freeze({ size: CARD_MONG.grief.size, x: CARD_MONG.grief.x, facing: 1, ink: CARD_MONG.grief.ink, diffuse: 0, sunFollows: true });
+const SPEC_DREAM = plainSpec('dream');
+const SPEC_SHARE = plainSpec('share');
 
 /** 애도 판정이 애매하면 애도 쪽으로 기울인다(12-02 결정) */
 export function griefLean(judged: 'yes' | 'no' | 'unsure'): boolean {
@@ -89,28 +91,39 @@ export function cardMongScene(spec: CardMongSpec, aspect: DreamAspect, n: number
 }
 
 /**
- * 애도 날 볕 한 자리(grief-design G2 '땅에 고인 햇살' + d-volume v3 '발밑 볕 한 조각'). 송화빛 엷은 둥근 번짐 — 흰 코어·광원·빛줄기 0.
- * 좌표 = 몸 W 단위, 원점 = 몸 바닥 가운데(y 아래), x는 몽망이가 향한 쪽(+). 색·알파 는 [추정 — 아트 확인 전, 12-27 사람 시험 대상]
+ * 애도 날 볕 한 자리(grief-design G2 '땅에 고인 햇살' + d-volume v4.1 final 4-grief '나뭇잎 사이로 드는 볕'): 발밑에서 향한 쪽으로
+ * 엷은 회록 그늘 한 겹 위에 둥근 볕 조각 여러 개가 겹쳐 얼룩진다. 흰 코어·광원·빛줄기 0, 한 점 둥근 주황(불씨·향불 — v1 블라인드 5/6) 0.
+ * 좌표 = 몸 W 단위, 원점 = 몸 바닥 가운데(y 아래), x는 몽망이가 향한 쪽(+). 색·자리는 [추정 — 아트 확인 전, 12-27 사람 시험 대상]
  */
 export const GRIEF_SUN = {
-  /** 송화(소나무 꽃가루) 빛 — 쪽빛·무채 금지(c4-final 고칠 셋 2) */
-  color: '#E6C66E',
-  /** 가운데를 밝게 하는 흰 코어 없음(혼불 읽힘 금지, grief-design 7절 1) — 가운데 알파  → 가장자리 0의 한 색 번짐 */
+  /** 연한 송화(소나무 꽃가루) 노랑 — 주황 쪽으로 가지 않는다. 쪽빛·무채 금지(c4-final 고칠 셋 2) */
+  color: '#EBD27E',
+  /** 가운데를 밝게 하는 흰 코어 없음(혼불 읽힘 금지, grief-design 7절 1) — 조각마다 한 색이 가장자리로 스러진다 */
   core: false,
+  /** 볕 아래 엷은 회록 그늘(나뭇잎 그늘) — 조각들을 한 자리로 묶는다 */
+  shade: { color: '#A9AE92', x: 0.95, y: 0.07, rx: 1.3, ry: 0.32, alpha: 0.18 },
+  /** 둥근 볕 조각(크기·간격이 고르지 않게, 서로 겹침). 원근으로 살짝 납작(ry = rx의 0.55~0.65배) */
   spots: [
-    /** 발밑 한 조각 */
-    { x: 0.15, y: 0.02, rx: 0.55, ry: 0.11, alpha: 0.38 },
-    /** 곁(향한 쪽) 고인 볕 */
-    { x: 1.0, y: 0.04, rx: 0.72, ry: 0.17, alpha: 0.45 },
-    /** 흩어진 볕 조각 둘 */
-    { x: 1.75, y: 0.07, rx: 0.24, ry: 0.07, alpha: 0.4 },
-    { x: 1.4, y: -0.03, rx: 0.18, ry: 0.05, alpha: 0.36 },
+    { x: 0.2, y: 0.02, rx: 0.2, ry: 0.12, alpha: 0.5 },
+    { x: 0.45, y: 0.09, rx: 0.24, ry: 0.14, alpha: 0.5 },
+    { x: 0.62, y: -0.02, rx: 0.17, ry: 0.1, alpha: 0.46 },
+    { x: 0.82, y: 0.07, rx: 0.25, ry: 0.15, alpha: 0.5 },
+    { x: 1.02, y: 0.0, rx: 0.18, ry: 0.11, alpha: 0.45 },
+    { x: 1.18, y: 0.11, rx: 0.21, ry: 0.12, alpha: 0.44 },
+    { x: 1.36, y: 0.03, rx: 0.15, ry: 0.09, alpha: 0.4 },
+    { x: 1.55, y: 0.09, rx: 0.19, ry: 0.11, alpha: 0.36 },
+    { x: 1.75, y: 0.04, rx: 0.12, ry: 0.07, alpha: 0.3 },
   ],
 } as const;
 
-/** spec의 볕 조각(애도 날 꿈 카드만 — 평소·공유 카드는 빈 배열). x는 향한 쪽으로 뒤집는다 */
-export function griefSunSpots(spec: CardMongSpec): { x: number; y: number; rx: number; ry: number; alpha: number }[] {
+/** spec의 볕(애도 날 꿈 카드만 — 평소·공유 카드는 빈 배열): 첫 칸 = 회록 그늘, 나머지 = 볕 조각. x는 향한 쪽으로 뒤집는다 */
+export function griefSunSpots(spec: CardMongSpec): { x: number; y: number; rx: number; ry: number; alpha: number; color: string }[] {
   if (!spec.sunFollows) return [];
   const f = spec.facing === 0 ? 1 : spec.facing;
-  return GRIEF_SUN.spots.map((p) => ({ ...p, x: p.x * f }));
+  const sh = GRIEF_SUN.shade;
+  // 그늘 먼저(아래 겹), 그 위에 볕 조각
+  return [
+    { x: sh.x * f, y: sh.y, rx: sh.rx, ry: sh.ry, alpha: sh.alpha, color: sh.color },
+    ...GRIEF_SUN.spots.map((p) => ({ ...p, x: p.x * f, color: GRIEF_SUN.color })),
+  ];
 }

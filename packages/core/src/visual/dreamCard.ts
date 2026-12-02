@@ -307,6 +307,9 @@ export function buildDreamScene({ card, strokes, aspect = '4:5', limits = DREAM_
   let ringCount = (8 + 1.1 * Math.min(n, 8)) * (1.25 - 0.4 * B);
   // 고리 중심은 몽망이에서 비켜 둔다(몽망이를 정중앙에 감싸면 눈동자·과녁)
   const ringC = { x: side * 0.13, y: -0.11 };
+  // v3 애도 날(몸을 가로 자리로 비킴): 고리 중심을 인화 가운데(= 몸의 볕 쪽)에 둔다 — 몸 기준 그대로면 장면째 왼쪽으로 밀려
+  // 고리 호가 인화 가장자리에서 잘린다(리뷰 L3). 몸은 고리 한가운데가 아니다(과녁 금지 그대로)
+  if (mong && mong.x !== null) ringC.x = lay.print.x - mong.x;
   const anchor = { x: 0, y: 0 };
   let calm = 1;
   let curlK = 1;

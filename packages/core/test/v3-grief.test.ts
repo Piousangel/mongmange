@@ -36,13 +36,18 @@ function morning(s: S, d: number, text: string | null, raw = true): { state: S; 
 }
 
 describe('말결 → 애도 판정', () => {
-  it('사람·관계 범주(kin) 여섯 결은 모두 애도', () => {
-    for (const s of ['kin.in.family', 'kin.in.friend', 'kin.in.beloved', 'kin.out.furry', 'kin.out.wing', 'kin.out.baby']) expect(v3.griefJudge(s), s).toBe('yes');
+  it('사람·관계(kin.in 셋)·반려(kin.out.furry)·아기(kin.out.baby) = 애도, 야생 동물(kin.out.wing) = 아님(리뷰 H1)', () => {
+    for (const s of ['kin.in.family', 'kin.in.friend', 'kin.in.beloved', 'kin.out.furry', 'kin.out.baby']) expect(v3.griefJudge(s), s).toBe('yes');
+    expect(v3.griefJudge('kin.out.wing')).toBe('no');
   });
-  it('사전 낱말: 할머니·친구·강아지·grandma = 애도, 비·행복해·밥 = 아님', () => {
-    for (const w of ['할머니', '친구', '강아지', '엄마']) expect(v3.griefJudge(v3.storedWordOf(v3.interpretWord(w, 'ko')).sense), w).toBe('yes');
+  it('사전 낱말: 할머니·친구·강아지·아기·grandma = 애도, 비·행복해·밥 = 아님', () => {
+    for (const w of ['할머니', '친구', '강아지', '엄마', '아기']) expect(v3.griefJudge(v3.storedWordOf(v3.interpretWord(w, 'ko')).sense), w).toBe('yes');
     expect(v3.griefJudge(v3.storedWordOf(v3.interpretWord('grandma', 'en')).sense)).toBe('yes');
     for (const w of ['비', '행복해', '밥']) expect(v3.griefJudge(v3.storedWordOf(v3.interpretWord(w, 'ko')).sense), w).toBe('no');
+  });
+  it('고래·나비·펭귄·whale을 쓴 날은 애도가 아니다(사물 그대로)', () => {
+    for (const w of ['고래', '나비', '펭귄']) expect(v3.griefJudge(v3.storedWordOf(v3.interpretWord(w, 'ko')).sense), w).toBe('no');
+    expect(v3.griefJudge(v3.storedWordOf(v3.interpretWord('whale', 'en')).sense)).toBe('no');
   });
   it('말 없음·부르기 = 아님. 모르는 말은 아님(사람 이름 꼴은 글자가 없어 판정 불가 — grief-design 남은 질문 1)', () => {
     expect(v3.griefJudge(null)).toBe('no');
@@ -55,7 +60,9 @@ describe('말결 → 애도 판정', () => {
     expect(v3.griefJudge(v3.storedWordOf(a).sense)).toBe('no');
   });
   it('이 빌드가 모르는 말결(새 사전 판의 결) = 애매 → 애도 쪽으로 기울임', () => {
-    expect(v3.griefJudge('kin.out.newthing')).toBe('yes');
+    expect(v3.griefJudge('kin.out.newthing')).toBe('unsure');
+    expect(v3.isGriefSense('kin.out.newthing')).toBe(true);
+    expect(v3.griefJudge('nature.out.newthing')).toBe('no');
     expect(v3.griefJudge('zzz.in.newfamily')).toBe('unsure');
     expect(v3.isGriefSense('zzz.in.newfamily')).toBe(true);
     expect(v3.isGriefSense('nature.in.rain')).toBe(false);
@@ -71,6 +78,10 @@ describe('아침 카드 → 그 카드의 말(전날 밤) → 애도', () => {
     expect(v3.isGriefCard(b.state, b.card)).toBe(false);
     // 지난 카드는 지난 밤의 말로 판정(카드 생성 뒤 판정이 바뀌지 않는다 — 다시 그리지 않음)
     expect(v3.isGriefCard(b.state, a.card)).toBe(true);
+  });
+  it('고래를 쓴 밤 뒤 아침 카드는 애도 아님 → 평소 꿈 카드(사물 그대로)', () => {
+    const a = morning(fresh(), 0, '고래');
+    expect(v3.isGriefCard(a.state, a.card)).toBe(false);
   });
   it('건네기(점열 0개 획)로 쓴 말도 같다', () => {
     const a = morning(fresh(), 0, '친구', false);

@@ -53,7 +53,6 @@ import {
   WASH_FACE,
   hexRgb,
   type MotifInkLayer,
-  GRIEF_SUN,
   cardMongScene,
   griefSunSpots,
   mongExtentW,
@@ -155,7 +154,7 @@ export interface DreamArt {
   showSeal: boolean;
   dots: { x: number; y: number; r: number; kind: 'past' | 'now' | 'future' }[];
   /** v3 카드 몽망이(opts.mong): 몸·빗 먹, 향한 쪽 뒤집기, 볕 조각(px, 애도 날만). null = 지금 카드 */
-  mong: { color: string; flip: boolean; sun: { cx: number; cy: number; rx: number; ry: number; alpha: number }[] } | null;
+  mong: { color: string; flip: boolean; sun: { cx: number; cy: number; rx: number; ry: number; alpha: number; color: string }[] } | null;
   /** 장치 px 하한을 건 블러(그림 단위): 그림자·이불 접힘 그늘 */
   blur: { shadow: number; fold: number };
   /** C14b 붓 형상(경로가 있는 모티프만). 그림 좌표 0..100 리본 → transform으로 카드에 놓고, 인화 번짐과 같은 원으로 흐리게 지운다 */
@@ -636,17 +635,17 @@ function cardMongArt(spec: CardMongSpec, c0: { x: number; y: number }, wpx: numb
   return {
     color: spec.ink ?? PALETTE.day.body,
     flip: spec.facing === -1,
-    sun: griefSunSpots(spec).map((p) => ({ cx: c0.x + p.x * unit, cy: bottom + p.y * unit, rx: p.rx * unit, ry: p.ry * unit, alpha: p.alpha })),
+    sun: griefSunSpots(spec).map((p) => ({ cx: c0.x + p.x * unit, cy: bottom + p.y * unit, rx: p.rx * unit, ry: p.ry * unit, alpha: p.alpha, color: p.color })),
   };
 }
 
-/** 애도 날 볕 한 조각: 송화빛 한 색이 가운데 알파 에서 가장자리 0으로(흰 코어 없음), 땅에 납작한 타원 */
+/** 애도 날 볕 한 겹(회록 그늘 또는 둥근 볕 조각): 한 색이 가운데 알파에서 가장자리 0으로(흰 코어 없음), 땅에 살짝 납작한 타원 */
 function SunSpot({ p }: { p: NonNullable<DreamArt['mong']>['sun'][number] }) {
   return (
     <Group transform={[{ translateX: p.cx }, { translateY: p.cy }, { scaleY: p.ry / p.rx }]} opacity={p.alpha}>
       <Circle cx={0} cy={0} r={p.rx}>
-        {/* 가운데 절반은 한 농도로 고이고 가장자리로 스러진다(흰 코어 없음) */}
-        <RadialGradient c={vec(0, 0)} r={p.rx} colors={[GRIEF_SUN.color, GRIEF_SUN.color, `${GRIEF_SUN.color}00`]} positions={[0, 0.45, 1]} />
+        {/* 가운데 7할은 한 농도로 고이고 가장자리로 스러진다 — 겹친 조각이 얼룩처럼 보이게 */}
+        <RadialGradient c={vec(0, 0)} r={p.rx} colors={[p.color, p.color, `${p.color}00`]} positions={[0, 0.72, 1]} />
       </Circle>
     </Group>
   );

@@ -1,4 +1,4 @@
-import { PALETTE, sim, type MongLook } from '@mong/core';
+import { PALETTE, sim, type CardMongSpec, type MongLook } from '@mong/core';
 import { inkChangeAvailable, useMongLook, useStrokeInks } from '../game/look';
 import { displayName } from '../game/naming';
 import { NameTag } from './NameTag';
@@ -37,7 +37,13 @@ export function NoteSheet({
   onName,
   cloud,
   metrics,
+  cardMongOf,
 }: {
+  /**
+   * v3 지난 꿈 카드의 몽망이(아침과 같은 차림 — 애도 날이면 사물 0·볕, 리뷰 M1). 카드마다 그 카드의 말로 판정한다(GameApp, core isGriefCard).
+   * 없으면(v2) 지금 카드 그대로. 공유 줄(ShareBar)에는 넘기지 않는다(G4)
+   */
+  cardMongOf?: (card: sim.DreamCard) => CardMongSpec | undefined;
   visible: boolean;
   onClose: () => void;
   state: sim.State;
@@ -71,7 +77,7 @@ export function NoteSheet({
     }
   }, [visible]);
   const myName = displayName(state);
-  const viewer = viewing !== null && state.cards[viewing] ? <CardViewer card={state.cards[viewing]!} strokes={state.strokes} look={look} owner={state} onClose={() => setViewing(null)} /> : null;
+  const viewer = viewing !== null && state.cards[viewing] ? <CardViewer card={state.cards[viewing]!} strokes={state.strokes} look={look} owner={state} mong={cardMongOf?.(state.cards[viewing]!)} onClose={() => setViewing(null)} /> : null;
   const s = meta.sound;
   const dry = sim.dryness(state, now);
   const status = [
@@ -212,7 +218,7 @@ function Album({ cards, strokes, width, onOpen, look, sealSeed }: { cards: sim.D
 }
 
 /** 지난 카드 크게 다시 보기(앨범 위에 겹침). 카드 그림은 아침 화면과 같은 DreamCard */
-function CardViewer({ card, strokes, onClose, look, owner }: { card: sim.DreamCard; strokes: sim.Stroke[]; onClose: () => void; look: MongLook; owner: sim.State }) {
+function CardViewer({ card, strokes, onClose, look, owner, mong }: { card: sim.DreamCard; strokes: sim.Stroke[]; onClose: () => void; look: MongLook; owner: sim.State; mong?: CardMongSpec }) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const w = Math.max(160, Math.min(width - 40, 380, (height - insets.top - insets.bottom - 150) / 1.25));
@@ -228,7 +234,7 @@ function CardViewer({ card, strokes, onClose, look, owner }: { card: sim.DreamCa
   const sealSeed = namingOn ? owner.birth.sealSeed : undefined;
   return (
     <View style={[StyleSheet.absoluteFill, styles.viewer, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 12 }]} accessibilityViewIsModal testID="card-viewer">
-      <DreamCard card={card} strokes={st} labels={labels} width={w} a11yLabel={cardA11y(card, line, [caption])} look={look} sealSeed={sealSeed} />
+      <DreamCard card={card} strokes={st} labels={labels} width={w} a11yLabel={cardA11y(card, line, [caption])} look={look} sealSeed={sealSeed} mong={mong} />
       {caption && (
         <KText style={[styles.viewerCaption, { maxWidth: w }]} maxFontSizeMultiplier={1.5} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden testID="viewer-caption">
           {caption}

@@ -594,13 +594,15 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
 
   const full = state && snap.v3 ? { sim: state, v3: snap.v3 } : null;
   // v3 아침 꿈 카드 몽망이(12-02 결정): 그 카드의 말(전날 밤)이 사람·관계면 애도 날 값(15%·비킴·엷은 먹·볕 한 자리).
-  // 카드가 나올 때 한 번 정한다(카드 뒤 판정이 바뀌어도 다시 그리지 않음). 판정은 화면 카드에만 — 공유·핑·세이브에 싣지 않는다
+  // 카드가 나올 때 한 번 정한다(카드 뒤 판정이 바뀌어도 다시 그리지 않음). 판정은 화면 카드에만 — 공유·핑·세이브에 싣지 않는다.
+  // 전제(리뷰 L4): developed는 v3 dispatch의 cardDeveloped 효과로만 세팅되어 같은 렌더에서 fullRef가 최신이다. v3가 늦게 들어오는
+  // 경로(세이브에서 developed 복원 등)가 생겨도 한 번은 다시 정하게 v3 유무를 의존값에 둔다(말결은 안 바뀌므로 결과는 흔들리지 않음)
   const fullRef = useRef(full);
   fullRef.current = full;
   const cardMong = useMemo(() => {
     const f = fullRef.current;
     return developed && f ? cardMongSpec('dream', { grief: v3.isGriefCard(f, developed.card) }) : undefined;
-  }, [developed]);
+  }, [developed, v3On]); // eslint-disable-line react-hooks/exhaustive-deps -- v3On은 fullRef 안의 v3 유무 신호(리뷰 L4)
   /** 스크린리더·목록 보기·스크린리더가 켜진 벼루 시트의 먹 갈기: 한 번에 6칸(H1) */
   const grindForA11y = () => {
     sound.play('inkGrind');
@@ -870,6 +872,7 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
           visible={noteOpen}
           onClose={() => setNoteOpen(false)}
           state={state}
+          cardMongOf={full ? (c) => cardMongSpec('dream', { grief: v3.isGriefCard(full, c) }) : undefined}
           meta={meta}
           now={nowT}
           saveError={snap.saveError}
