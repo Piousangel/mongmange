@@ -1032,3 +1032,9 @@
   - M1 성향: 건네기는 측정이 없어 획 4축(speed·len·dist·novel)에 신호 0 — 같은 날 건네기를 안 한 경우와 성향·습관이 같다(시험 고정). 그 결과 v3에서 호기심은 탭 분산만 움직여 탭이 없으면 0에 머문다. **호기심의 다른 입력(말결·고른 시각 등)은 기획·아트가 정할 열린 질문**으로 남긴다(이번에 새 입력을 만들지 않음).
   - L2 재운 순간부터 밤 머리글은 '밤'(깨어 있는 동안만 nightK 문턱), L3 v3 꺼짐·처음 값이면 제목 알림 없음(옛 홈 렌더 횟수 그대로), L1 v3 건네기에서 획 붙는 소리 없음(무음 — '붓이 스스로 닿는' 전용 연출·소리는 남은 일), L5 빈 리본 번짐 0 나눗셈 방어.
   - L4(꿈 카드 시드가 빈 획 기록에서 개체 사이 덜 갈림) [추정]: 동의하나 이번엔 고치지 않음 — 시드에는 flowSeed·카드 필드가 남고, v3 꿈 카드(F1)는 획을 쓰지 않는 새 장면이라 그 판에서 시드 입력을 다시 정한다.
+
+## 2026-12-02 Supabase 프로젝트 생성·design-archive 버킷 (안건2 실행)
+- 오너와 함께 Claude in Chrome으로 생성: 조직 `mongmang`(Free), 프로젝트 `mongmang` **서울 ap-northeast-2**(지역 '자동'으로 도쿄·시드니에 잘못 생긴 빈 프로젝트 2개는 오너 동의 뒤 삭제). 새 테이블 자동 API 공개 끔·RLS 자동 켬.
+- 버킷 `design-archive` 비공개, 정책 0(서비스 키로만 접근). `mongmange-assets/deliberation`·`marketing` 555개 311MB를 같은 경로로 올림(`scripts/archive-upload.mjs`, 이미 있으면 건너뜀). 무료 한도 1GB 중 약 31%.
+- 키: `.env.local`에 `SUPABASE_URL`·`EXPO_PUBLIC_SUPABASE_URL`·`EXPO_PUBLIC_SUPABASE_KEY`(publishable)·`SUPABASE_SERVICE_ROLE_KEY`. 서비스 키는 **새 형식 `sb_secret_`**이며 Storage REST(apikey·Bearer 둘 다)로 200 확인. 오너가 `scripts/env-set-from-clipboard.sh`로 클립보드에서 직접 넣음(값은 대화·로그에 나오지 않음).
+- 남은 것(DV-3): 서버의 Supabase Auth(JWKS)·Admin API 호출이 새 키 형식에서 되는지 확인 — 안 되면 옛 service_role JWT(2027 초 폐지 예정) 임시 사용 또는 코드 맞춤. 앱 버킷 4개는 아직 만들지 않음(deploy/README 10절 순서대로).
