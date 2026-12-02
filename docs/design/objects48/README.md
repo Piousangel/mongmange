@@ -81,3 +81,16 @@
 - `board-48.jpg`(이 폴더, 라벨 포함 압축본). 원본 보드 `board-48.jpg`(2048px)·`board-64.png`, 자른 사물 `cut/r1/`, 블라인드 `blind/`(번호만 보드 2장, 정답표 `key.md` 분리), 도구 `tools/`(`pick.py`·`pool.py`·`batch.mjs`·`cut.py`·`board.py`), 호출 기록 `gen/log.jsonl`.
 
 ![사물 48](board-48.jpg)
+
+
+## 7. 블라인드 1차 뒤 교체 (v2, 12-02, 판정 안 함)
+- 1차 판정 원문 `mongmange-assets/deliberation/objects48/judge-answers.md`: 알아봄 6/6 24·5/6 11·4/6 11·3/6 2. 위험 H 1(바늘꽂이=자해), M 4(찻잔 둘=제사 술잔, 딸랑이·별 모빌=영아 상실, 장구=굿·상여·모래시계), 현대 소품 5(폰·책가방·자전거·풍선·필통), 매끈한 선 6, 중복 8쌍(새싹-화분 등), 64px 불가 1(벼루+붓).
+- 팀 결정(슬랙 #mongmange 스레드 `1796218209.028189`): **H·M 5종은 뺀다**(제사·영아 상실·자해 연상은 원칙적으로 제외). 현대 소품·중복·매끈한 선도 같이 교체. 벼루는 붓·먹 없이 한 덩이로 단순화.
+- 뺀 19종: balloon, bicycle, branch, calendar, cushion, drum, fish-windsock, gift-bundle, inkstone, peach, pencil-case, phone, pot-plant, rattle, school-bag, star-mobile, tangled-thread, teacup-two, thread-needle. 새 19종(전통·자연 소재, 서툰 붓 '거칠고 마른 붓·선 굵기 출렁'으로 강화): basket, book, broom, flute, gomusin-pair, inkstone-simple, jegi, kite-reel, pumpkin, rope-knot, single-shoe, snowflake, star, stool, straw-hat, sunflower, sweet-potato, watering-can, watermelon.
+- 덮음률(같은 방식): 말결 48개 전부 ≥ 1 = **100%**, ≥ 2 = **93.4%**(1개뿐: 고마움·슬픔·털 동물). 대체 사물의 말결 이음은 DS-1이 정했고 PL-2 확인은 아직 슬랙 정리만 있다.
+- 호출: Batch 1건 5시트(2×2, 20칸 = 새 19 + 예비 1(베개, 미채택)), 버린 칸 0. 누적 Batch 3건·19장, 비용 약 $0.33 [추정](상한 $1.0 추가분은 약 $0.085).
+- 관찰(판정 아님): 새 칸은 1차보다 거칠어졌지만 여전히 선이 또렷한 편. 빗자루(마녀 연상)·매듭 줄(실타래와 비슷)·외짝 고무신은 블라인드 2차에서 볼 것.
+- 보드: 라벨 보드 `board-48-v2.jpg`(이 폴더, 압축본), 원본은 `mongmange-assets/.../objects48/board-48-v2.jpg`·`board-64-v2.png`, 블라인드 v2 `blind-v2/`(교체 19 + 대조 9, 정답표 `key.md` 분리, 시드 1203).
+- 마당 흙 손질 완료(`v3-card-art/bg/tools/retouch-yard2.json`, 출력 `bg/out-yard2/`): `yard2-b.jpg`를 v3 규격(900×1125, 검정+알파 ≤ 0.72, 무대 비움, 땅 평균 알파 0.10, 앞 풀 레이어, 몸 아래 풀 터치, 땅 선 JSON)으로 마무리. 땅 선 9점 y 0.570~0.672: 8점 0.628~0.672(규칙 0.62~0.68 안), **x=0 한 점만 0.570**(왼쪽 끝 갈대 발치). 번들 약 120KB. 돌·쌓은 것·둔덕 없음.
+
+![사물 48 v2](board-48-v2.jpg)

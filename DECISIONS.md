@@ -1167,3 +1167,8 @@
 - 앱 버킷 4개를 deploy/README 10-2 표 그대로 Storage REST(서비스 키, 값 출력 없음)로 생성·대조: page-staging(비공개, 614400, jpeg·mp4·json) · public-pages(공개) · quarantine(비공개) · ota-assets(비공개). design-archive와 합쳐 5개.
 - 끝까지 시험: publishable 키로 익명 가입 200 → 토큰 ES256·role authenticated·is_anonymous true·aud authenticated(B2 검사 조건과 맞음) → 시험 사용자 Admin DELETE 200(남은 사용자 0).
 - 남은 것: 서비스 YAML `STORAGE_DRIVER=supabase` 전환과 `deploy.sh check` 기대값(첫 배포 때), B6 첫날 실측 ①~⑤, 옛 anon·service_role 키 끄기(운영 서버가 새 키로 배포된 뒤).
+
+## 2026-12-02 사물 48종 교체 (블라인드 1차 뒤, DS-1)
+- 맥락: 사물 48 블라인드 1차에서 위험 H 1(바늘꽂이=자해)·M 4(찻잔 둘=제사, 딸랑이·별 모빌=영아 상실, 장구=굿·상여)와 현대 소품·중복·매끈한 선·벼루 64px 불가가 나옴(`docs/design/objects48/README.md` 7절).
+- 선택: 위험 H·M 5종 제거 + 현대 소품·중복 포함 19종을 전통·자연 소재로 교체(슬랙 #mongmange `1796218209.028189` 팀 결정) / 버린 안: L 연상(편지·종이학·깃털·이불·감)까지 전부 제거(알아봄 6/6이라 유지, 블라인드 2차에서 재확인).
+- 결과: 말결 덮음 ≥1 100%·≥2 93.4%, 비용 누적 약 $0.33 [추정]. 새 사물은 블라인드 v2 통과 전 앱 반입 금지.
