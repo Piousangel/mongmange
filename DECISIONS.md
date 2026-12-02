@@ -999,3 +999,19 @@
   - 화면 v2의 02·03을 확정안으로 다시 캡처했다(`docs/design/screens-v2/`).
 - **남은 사람 시험(12-27~01-02 테스터 6~8명)**: 밤 화면 '유령·무서움' 지목 0, 64pt 몽망이 찾기 ≥ 80%, 실기기 밤 밝기(화면 밝기 낮춤)·3배 기기에서 테 판독. 실패하면 테 굵기·남색 밝힘 α만 조정하고 회색 몸으로는 돌아가지 않는다.
 - 버린 안: 현행 회색(유령 4/6), B(눈만 빛남 3건·64pt 8/12), B'의 눈 둘레 먹 번짐('퀭한 눈구멍').
+
+## 2026-12-02 팀 결정 — 공유 채널: 인스타 스토리·카카오톡·스레드 버튼 줄은 01-26 OTA, 네이티브는 빌드 2에 꺼진 채, X는 줄에서 뺌
+- 오너 지시(12-02, 원문): "공유하기는 인스타, 스레드, 페이스북, 카카오톡 정도는 있어야 할 듯. 페이스북 빼고 X 정도는 흠" → 인스타그램·스레드·카카오톡 필수, 페이스북 뺌, X는 팀 판단.
+- 방식: 슬랙 #mongmange 스레드 `1796170363.281519`(mong.PM 안건 → DV-4·DV-1·M-LEAD·CH-1·QA-3 반박 → mong.PM 결론, 모두 AI 역할).
+- 근거(공식 문서, 12-02 확인): 인스타 스토리 — iOS `instagram-stories://share?source_application=<App ID>` + 대지 키 `com.instagram.sharedSticker.backgroundImage`, Info.plist `LSApplicationQueriesSchemes`에 `instagram-stories`; Android 인텐트 `com.instagram.share.ADD_TO_STORY` + `source_application`; **Facebook App ID 필수(2023-01부터)**; 배경 최소 720×1280·9:16, 영상 H.264 20초 이하. 피드·릴스 직접 공유는 이 문서 범위 밖(developers.facebook.com/documentation/instagram-platform/sharing-to-stories). 스레드 웹 인텐트 `threads.com/intent/post` = `text`·`url`(+ tag 등), 이미지 첨부 없음, 앱이 있으면 앱으로 열림(…/threads/threads-web-intents). 카카오톡 공유 = Kakao SDK(JS·Android·iOS·Flutter)만, REST 불가, 월·일 쿼터, 스크랩·기본·사용자 정의 템플릿(developers.kakao.com/docs/ko/kakaotalk-share/common). 기본 템플릿 업로드 이미지 100일 보관은 데브톡 답변(devtalk.kakao.com/t/cdn/149320) — [확인 필요: 공식 정책]. X 인텐트 `x.com/intent/tweet` = `text`·`url`, 이미지 없음(docs.x.com …/post-button/guides/web-intent). `@react-native-kakao` Expo 플러그인의 키 칸 이름은 [확인 필요].
+- 우리 상태: 공유 = `apps/mobile/src/share/native.ts`(expo-sharing OS 시트, PNG·MP4). `runtimeVersion.policy = fingerprint` → 네이티브 추가는 OTA로 못 보냄. 빌드 2 12-19 네이티브 동결, RC 창 앱 12.5~18 대 가용 15~18(Q3 결정).
+- **결정**
+  1. **1.0(01-12)**: 보내는 길은 OS 공유 시트 그대로(인스타·스레드·카톡은 시트에서 고름). 다만 **빌드 2(12-19)에 로컬 Expo 모듈 `share-target`을 플래그 `shareDirect` 꺼진 채 싣는다** — 제3자 SDK 0. iOS = 대지 + `instagram-stories` 열기, Android = `ADD_TO_STORY`·패키지 지정 `ACTION_SEND`(Instagram·Threads·KakaoTalk, expo-sharing FileProvider 재사용), Info.plist `instagram-stories`, Android `<queries>` 3패키지. DV-4 1.5일 [추정], 12-12 리허설 전. **12-08 처리량 점검에서 빌드 2 창이 넘치면 이 모듈부터 뺀다**(그러면 버튼 줄은 다음 바이너리로).
+  2. **01-26 OTA**(V46 두루마리와 한 묶음, 앱 0.75일 [추정]): 미리보기 시트(가리기·쓴 말 끔, 건너뛰기 없음) → 그 아래 **버튼 줄 [인스타 스토리 · 카카오톡 · 스레드 · 사진 저장 · 더 보기]**. 인스타 스토리 = iOS·Android 직접(9:16 1080×1920을 배경으로 통째, 스티커 안 씀, 위아래 14% 띠 규칙 유지, 8초판은 인코더 관문 통과분만). 카카오톡·스레드 = Android는 패키지 지정 직접(4:5), **iOS는 그 버튼이 OS 시트를 열고 '시트에서 ○○을 골라 주세요' 한 줄**(iOS엔 SDK 없이 집어 보낼 공개 길이 없음). 스레드 웹 인텐트는 쓰지 않는다(글만 가 공유물이 빠짐). 첫 코호트 첫 이레(01-19)는 OS 시트로, 주 무대 28번째 아침(02-08)부터 버튼 줄.
+  3. **1.x**: 카카오 SDK — **링크(스크랩)형만**, '나도 키우기' 버튼, 카카오 로그인(1.x)과 같은 앱·같은 묶음. 그림을 카카오 서버에 올리는 이미지 업로드형은 금지(QA-3: 제3자 보관·처리방침). 인스타 피드·릴스 직접은 공개 API 없음 → 계속 OS 시트. 틱톡은 공유 루프 v1대로 1.x 검토.
+  4. **페이스북**: 버튼 없음(오너 지시). 공유 루프 v1의 Facebook 관련 언급 없음 유지.
+  5. **X**: **버튼 줄에 넣지 않음.** 인텐트가 그림을 못 싣고 링크가 기본 꺼짐이라 X 버튼은 대개 글만 나간다 = 공유물(그림)이 빠진 공유(M-LEAD). 타깃(한국 20~30대)에서 비중 낮음 [추정]. '더 보기'(OS 시트)로는 X에 그림째 보낼 수 있다. 02-11 판정에서 en 코호트 링크 유입을 보고 다시 본다.
+- **안전 조건(QA-3)**: 모든 버튼은 미리보기 다음에만(오너 11-25 미리보기 필수). 글자 기본 숨김(P5)·물안개 가리기 그대로. 애도 날 권함 0, 버튼은 같은 자리·같은 모양(12-02 결정 5). `share_*` 핑에 보낸 곳 이름을 싣지 않는다(채널별 집계 안 함). 처리방침은 '사용자가 고른 앱에 파일을 넘김, 그 앱의 처리방침을 따름' 한 줄 확인(로컬 모듈은 수집 0).
+- **오너 몫**: ① Meta 개발자 앱 생성 → **Facebook App ID**(공개 값, JS에서 넘기므로 OTA로 넣을 수 있음) **01-16까지**(01-19 내부 확인 전). ② 카카오 디벨로퍼스 앱·네이티브 앱 키·플랫폼 등록·키 해시 2개(EAS 업로드 키 + Play 앱 서명 키) — **1.x 착수 전**, 카카오 로그인과 같은 앱.
+- 일정 영향: 1.0 RC 창 +0(UI는 OTA로). 빌드 2 창 DV-4 +1.5일, OTA 01-26 창 앱 +0.75일 [추정] — 12-08 점검 대상.
+- 버린 안: 카카오 SDK를 빌드 2에(키가 빌드에 박히고 12-12 전 오너 작업, 소셜 로그인 모듈과 같은 창 — DV-4), 1.0 RC에 버튼 줄(RC 창 넘침 — DV-1), 스레드·X 웹 인텐트 버튼(글만 감 — CH-1·M-LEAD).
