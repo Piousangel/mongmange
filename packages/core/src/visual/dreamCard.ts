@@ -232,6 +232,11 @@ export interface DreamSceneInput {
    * 없으면 제품 빌드로 본다(안전한 쪽).
    */
   dev?: boolean;
+  /**
+   * v3 아침 꿈 카드의 몽망이(cardMong `cardMongScene`): 몸 폭 W(카드 폭 단위)·가로 자리·사물 0. 없으면 지금 장면 그대로(바이트 동일).
+   * plain = 형상 없는 카드(애도 날 — 사물 대신 앱이 볕 한 자리를 그림). x = 몸 중심 가로 자리(카드 폭 단위, null = 장면 규칙)
+   */
+  mong?: { w: number; x: number | null; plain: boolean };
 }
 
 /** 개발 빌드에서 형상 없는 모티프를 대신 그릴 같은 구역의 기존 형상(확인용 — 제품에는 나가지 않는다) */
@@ -271,11 +276,11 @@ export const RING_OFF = 1;
 /** 뒤 조작 우선순위: 낮은 것부터 뺀다(빈 자리·달·창 같은 형상은 끝까지 남김) */
 type Prio = 0 | 1 | 2 | 3 | 4;
 
-export function buildDreamScene({ card, strokes, aspect = '4:5', limits = DREAM_LIMITS, ink: inkIn, dev }: DreamSceneInput): DreamScene {
+export function buildDreamScene({ card, strokes, aspect = '4:5', limits = DREAM_LIMITS, ink: inkIn, dev, mong }: DreamSceneInput): DreamScene {
   const seed = dreamCardSeed(card, strokes);
   const rnd = makeRng(seed ^ 0x9e3779b9);
   const lay = dreamCardLayout(aspect);
-  const motif = dreamMotifShape(card.motifId, dev === true);
+  const motif = mong?.plain ? 'plain' : dreamMotifShape(card.motifId, dev === true);
   // 그림 판(코드 리뷰 H1·M-2): 판 0 = 빌드 1 그림(꿈 콘텐츠가 꺼진 카드 — 판 번호 없음), 판 1 = C14b 그림. 빌드 1 모티프의 바뀐 그림(창가 손·
   // 찻잔 둘·바다 손·곁 방울 규칙)은 판 1 카드(꿈 콘텐츠가 켜진 밤에 받은 카드)에만 쓴다
   const rev = dreamArtRevOf(card);
@@ -286,7 +291,7 @@ export function buildDreamScene({ card, strokes, aspect = '4:5', limits = DREAM_
   const T = clamp(card.flow, -1, 1);
   const n = strokes.length;
   const s = coreScale(n);
-  const W = 0.128;
+  const W = mong ? mong.w : 0.128;
   // 몽망이 자리 = 몸보다 조금 큰 맑은 물 두 방울(몸 + 빗 끝). 몸보다 훨씬 큰 흰 원은 '홍채'가 된다
   const pool = 0.6 * s * W;
   const side = card.composition === 1 ? -1 : 1;
@@ -302,6 +307,9 @@ export function buildDreamScene({ card, strokes, aspect = '4:5', limits = DREAM_
   let ringCount = (8 + 1.1 * Math.min(n, 8)) * (1.25 - 0.4 * B);
   // 고리 중심은 몽망이에서 비켜 둔다(몽망이를 정중앙에 감싸면 눈동자·과녁)
   const ringC = { x: side * 0.13, y: -0.11 };
+  // v3 애도 날(몸을 가로 자리로 비킴): 고리 중심을 인화 가운데(= 몸의 볕 쪽)에 둔다 — 몸 기준 그대로면 장면째 왼쪽으로 밀려
+  // 고리 호가 인화 가장자리에서 잘린다(리뷰 L3). 몸은 고리 한가운데가 아니다(과녁 금지 그대로)
+  if (mong && mong.x !== null) ringC.x = lay.print.x - mong.x;
   const anchor = { x: 0, y: 0 };
   let calm = 1;
   let curlK = 1;
@@ -664,6 +672,8 @@ export function buildDreamScene({ card, strokes, aspect = '4:5', limits = DREAM_
     post.push({ op: { k: 'tine', x: ringC.x, y: ringC.y, dx: Math.cos(a) * 0.05, dy: Math.sin(a) * 0.02, lambda: 0.2, len: 0, gauss: true }, p: 0 });
   }
   for (const op of late) post.push({ op, p: 3 });
+  // v3 애도 날: 몸 중심을 정한 가로 자리로 비킨다(장면 전체가 몸 기준이라 마블링·빈 자리도 함께 옮는다)
+  if (mong && mong.x !== null) anchor.x = mong.x - lay.print.x;
   // 5) 몽망이 자리: 몸 + 빗 끝 두 방울(완전한 원이 아니게)
   post.push({ op: { k: 'drop', x: 0, y: 0.008, r: pool, ink: 0, seat: true }, p: 4 });
   for (const op of final) post.push({ op, p: 3 });

@@ -1,5 +1,5 @@
 import { BlurMask, Canvas, Oval, RoundedRect } from '@shopify/react-native-skia';
-import { COMB_REST, PALETTE, grammarOf, selectVisual, sim, type MongLook } from '@mong/core';
+import { COMB_REST, PALETTE, grammarOf, selectVisual, sim, type CardMongSpec, type MongLook } from '@mong/core';
 import { useEffect, useMemo, useState } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -38,8 +38,14 @@ export function MorningScreen({
   look,
   strokeInks,
   title,
+  cardMong,
+  volume,
 }: {
+  /** v3 몸 양감 v4.1 + 확정 밤 몸(Mongmangi volume). 없으면 지금 몸 그대로 */
+  volume?: boolean;
   state: sim.State;
+  /** v3 아침 꿈 카드 몽망이(core cardMongSpec — 크기·자리·먹, 애도 날 볕). 없으면 지금 카드 그대로 */
+  cardMong?: CardMongSpec;
   /** 제목을 바꿔 쓸 때(새 컨셉 v3: 'n번째 밤 뒤 아침'). 없으면 '{날} 아침' */
   title?: string;
   /** M1 그 아이(없으면 기본형) */
@@ -186,7 +192,7 @@ export function MorningScreen({
         <NightWater width={width} height={height} cx={width / 2} cy={mongY} />
       </Animated.View>
       <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
-        <Mongmangi frame={frame} records={state.strokes} mode={PARAMS.body} grammar={grammar} look={look} strokeInks={strokeInks} />
+        <Mongmangi frame={frame} records={state.strokes} mode={PARAMS.body} grammar={grammar} look={look} strokeInks={strokeInks} volume={volume} />
       </Canvas>
 
       {!developed && (
@@ -223,7 +229,7 @@ export function MorningScreen({
 
       {developed && (
         <Animated.View style={[styles.card, { top: cardTop, left: (width - cardW) / 2, width: cardW, height: cardH }, cardSt]} testID="dream-card">
-          {cardLive && <DreamCard card={developed.card} strokes={cardStrokes} labels={labels} width={cardW} a11yLabel={a11y} look={look} sealSeed={sealSeed} />}
+          {cardLive && <DreamCard card={developed.card} strokes={cardStrokes} labels={labels} width={cardW} a11yLabel={a11y} look={look} sealSeed={sealSeed} mong={cardMong} />}
         </Animated.View>
       )}
       {developed && (

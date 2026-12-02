@@ -243,10 +243,12 @@ export function v3HomeTitle(h: { night: number; complete: boolean }, at: { aslee
 
 /**
  * 밤 보간 문턱 넘김 → JS 제목 상태로 알릴 값(null = 알리지 않음). useAnimatedReaction 안에서 부른다.
- * 처음 값(prev null)·같은 값·v3 꺼짐(옛 홈)이면 알리지 않는다 — 옛 홈 렌더 횟수를 늘리지 않게(리뷰 L3)
+ * 같은 값·v3 꺼짐(옛 홈)이면 알리지 않는다 — 옛 홈 렌더 횟수를 늘리지 않게(리뷰 L3).
+ * 처음 값(prev null)은 v3에서 **지금 문턱 상태를 그대로 알린다**(리뷰 R2): reaction이 같은 마운트 안에서 다시 등록되면(v3On이 바뀜 등)
+ * 그 순간 이미 문턱을 넘어 있던 상태를 놓치지 않게. 같은 값을 다시 넣는 setState는 React가 렌더 없이 넘긴다
  */
 export function nightTitleChange(now: boolean, prev: boolean | null, v3On: boolean): boolean | null {
   'worklet';
-  if (!v3On || prev === null || now === prev) return null;
+  if (!v3On || now === prev) return null;
   return now;
 }

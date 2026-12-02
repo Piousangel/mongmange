@@ -32,6 +32,10 @@ export interface MongShot {
   tilt?: number;
   /** 바탕색(기본 = night > 0.5면 밤 바탕, 아니면 낮 바탕) — 밤 전환 연속성 시험이 바탕을 고정할 때 */
   bg?: string;
+  /** 양감 v4.1 + 확정 밤 몸(Mongmangi volume, v3 홈). 없으면 prop을 넘기지 않음 */
+  volume?: boolean;
+  /** 번짐 고리 농도(기본 1 − night) — 바닥 그림자만 재는 시험이 0으로 끈다 */
+  ringAlpha?: number;
 }
 
 export interface Shot {
@@ -66,7 +70,7 @@ export async function shootMong(o: MongShot): Promise<Shot> {
       eyeMix: night,
       eyeB: 'closed',
       night,
-      ringAlpha: 1 - night,
+      ringAlpha: o.ringAlpha ?? 1 - night,
       attachK: o.records.map(() => 1),
       fresh: o.records.map(() => 0),
       ink: o.ink ?? 1,
@@ -80,7 +84,7 @@ export async function shootMong(o: MongShot): Promise<Shot> {
   const el = createElement(
     Group,
     { transform: [{ scale: o.dpr }] },
-    createElement(Mongmangi, { frame: frame as never, records: o.records, mode: 'A', grammar: GRAMMARS.C, look, lod: o.lod ?? false, pixelRatio: o.dpr, ...(o.light === 'flag' ? {} : { light: o.light ?? 0 }) }),
+    createElement(Mongmangi, { frame: frame as never, records: o.records, mode: 'A', grammar: GRAMMARS.C, look, lod: o.lod ?? false, pixelRatio: o.dpr, ...(o.light === 'flag' ? {} : { light: o.light ?? 0 }), ...(o.volume === undefined ? {} : { volume: o.volume }) }),
   );
   const img = await drawOffscreen(surf, el);
   const rgba = img.readPixels(0, 0, { width: px, height: px, colorType: 4, alphaType: 3 }) as Uint8Array;

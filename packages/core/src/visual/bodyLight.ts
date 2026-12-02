@@ -107,3 +107,74 @@ export const BODY_VOLUME = {
 export function volumeLift(k: 'day' | 'night'): number {
   return BODY_LIGHT.lift[k] * BODY_VOLUME.liftScale;
 }
+
+/** 양감 v4.1 '단위' = d-volume 합성 단위 = 몸 폭의 1/100(12-03 밤 몸 '1.6 W/100 단위') */
+export const VOLUME_UNIT_W = 0.01;
+
+/**
+ * 12-03 밤 몸 스파이크 확정안(DECISIONS 2026-12-03). v3 밤 홈(플래그 conceptV3)에서만 쓴다 — 옛 PALETTE.night(회색 몸 #7E7973)은
+ * v2 화면 그대로(운영). 확산광 #2A2825→#1A1917(몸 안 명도 차 ≤ 8%, 정반사 0), 떠 있는 흰 빛·흰 구슬 0
+ */
+export const NIGHT_BODY_V3 = {
+  body: '#211F1D',
+  diffuseHi: '#2A2825',
+  diffuseLo: '#1A1917',
+  /** 따뜻한 미색 얇은 테 알파  .75 · 1.6 단위(64pt 몸에서 약 1pt) */
+  rim: '#E6D3AE',
+  rimAlpha: 0.75,
+  rimW: 1.6 * VOLUME_UNIT_W,
+  /** 눈(모양·크기·자리 규칙 그대로, 밝기만 낮춘 미색) */
+  eye: '#C9B999',
+  /** 몸 뒤 바탕 남색 밝힘: 가운데 알파  .6 → 가장자리 0. r = 몸 실제 폭 대비 반경 [추정 — 스파이크 합성 값 미기록] */
+  glow: '#2C3859',
+  glowAlpha: 0.6,
+  glowR: 0.95,
+} as const;
+
+/**
+ * 갈필 윤곽 근사(앱 렌더 — 셰이더 대신 '윤곽 두께 변화 + 엷은 바깥 번짐', 실루엣 경로 그대로). 핵 윤곽을 안쪽으로만 칠하는 선 셋:
+ * thin(0.5단위, 붓 뗀 끊김 2~3곳 = 둘레의 3.5%) · mid · thick(2.2단위) — mid·thick은 고르지 않은 대시(on/off, 일정 간격 금지 — 솔기로 읽힘)라
+ * 겹친 두께가 둘레를 따라 0.5~2.2로 출렁인다. 길이 단위 = W(핵 크기 1 경로), 합 = 둘레. seed는 몸마다 고정(깜빡임 0)
+ */
+export function volumeOutline(seed: number, perimeter: number): {
+  widths: [number, number, number];
+  thin: number[];
+  mid: number[];
+  thick: number[];
+  bleedSigma: number;
+  bleedAlpha: number;
+} {
+  let st = (seed | 0) ^ 0x2c1b3c6d;
+  const rnd = () => {
+    // mulberry32 — 결정적, 플랫폼 무관
+    st = (st + 0x6d2b79f5) | 0;
+    let t = Math.imul(st ^ (st >>> 15), 1 | st);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+  const dash = (pairs: number, onK: number) => {
+    const raw: number[] = [];
+    for (let i = 0; i < pairs; i++) raw.push(onK * (0.4 + 1.2 * rnd()), 0.4 + 1.2 * rnd());
+    const sum = raw.reduce((a, b) => a + b, 0);
+    return raw.map((x) => (x * perimeter) / sum);
+  };
+  const O = BODY_VOLUME.outline;
+  const k = rnd() < 0.5 ? 2 : 3;
+  const gapW: number[] = [];
+  for (let i = 0; i < k; i++) gapW.push(0.6 + 0.8 * rnd());
+  const gapSum = gapW.reduce((a, b) => a + b, 0);
+  const onW: number[] = [];
+  for (let i = 0; i < k; i++) onW.push(0.6 + 0.8 * rnd());
+  const onSum = onW.reduce((a, b) => a + b, 0);
+  const thin: number[] = [];
+  for (let i = 0; i < k; i++) thin.push((onW[i]! / onSum) * perimeter * (1 - O.breakFrac), (gapW[i]! / gapSum) * perimeter * O.breakFrac);
+  const B = BODY_VOLUME.bleed;
+  return {
+    widths: [O.widthMin * VOLUME_UNIT_W, ((O.widthMin + O.widthMax) / 2) * VOLUME_UNIT_W, O.widthMax * VOLUME_UNIT_W],
+    thin,
+    mid: dash(7, 1.4),
+    thick: dash(5, 0.7),
+    bleedSigma: ((B.min + B.max) / 2) * VOLUME_UNIT_W,
+    bleedAlpha: (B.alphaMin + B.alphaMax) / 2,
+  };
+}
