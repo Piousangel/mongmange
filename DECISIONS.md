@@ -1076,5 +1076,8 @@
 
 ## 2026-12-02 feat/v3-card-render 병합 — conceptV3 켜기 전 남은 조건
 - QA-1 확인 리뷰 '병합 가능'(docs/team/reviews/2026-12-02-v3-card-render.md). 플래그를 켜기 전 막는 조건: ① 꿈 공책 앨범 썸네일(NoteSheet Album → DreamCardThumb)에 mong 전달 + 캐시 키에 sunFollows(지금은 애도 날 카드가 썸네일에서 옛 모티프, 열면 볕 카드 — G1·G5 어긋남) ② 이레 영상 thumbImage 같은 경로 ③ 12-02 리뷰 R1 롤백 금지 → V3_VERSION 또는 최소 빌드 게이트.
-- 낮음: cardMongSpec 객체 동일성·CardViewer mong 전달을 지키는 시험 없음.
+  - **① 해결**(DV-1, 브랜치 fix/v3-thumb-mong): Album이 `cardMongOf`를 받아 썸네일마다 `mong`을 넘기고, `thumbImage`가 그림 옵션에 `mong`을 싣는다. 캐시 키에 차림(크기·자리·향함·먹·무광·`sunFollows`)을 넣어 없음(v2)·평소·애도 썸네일이 서로 섞이지 않는다. 값이 고정 객체라 렌더마다 불러도 다시 찍지 않는다.
+  - **② 해결(넘기지 않음으로 확정)**: 이레 영상 카드 줄(`ireVideo/prepare.ts`)은 `kind === 'share'`일 때만 그려 OS 공유 영상에 실리는 공유물이다 → G4대로 `mong`을 넘기지 않는다(애도 분기가 남에게 가는 그림으로 새지 않게). 같은 `thumbImage` 캐시를 쓰지만 키가 차림을 가르고 `noseal`이라 앨범의 애도 썸네일과 섞이지 않는다. 애도 날 카드를 공유물에서 빼는 일(G4 '그날 빠짐')은 이레 그림 작업 몫으로 남는다. 시험이 호출에 mong 인자가 없음을 지킨다.
+  - ③은 이 브랜치 범위 밖 — 남음.
+- 낮음: cardMongSpec 객체 동일성·CardViewer mong 전달을 지키는 시험 없음. → **해결**: core `card-mong` 동일성·freeze 시험, 앱 `v3-thumb-mong`(썸네일 옵션·캐시 키 동작 + 앨범·CardViewer mong 전달 정적 검사). 변이(`{ ...SPEC_GRIEF }` 반환, CardViewer `mong` 빼기) 둘 다 잡힘.
 - 아트 몫: 애도 볕 9조각이 320 크기에서 한 띠로 뭉쳐 보임(PM 화면 확인) — 조각 크기·간격·위치 재조정과 블라인드. 꿈 카드 바탕이 아직 옛 마블링이라 몽망이가 땅 없이 뜸 → v3 바탕 그림 에셋 필요.
