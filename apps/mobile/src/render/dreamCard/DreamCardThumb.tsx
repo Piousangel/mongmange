@@ -6,7 +6,7 @@ import { dreamCardSeed, type CardMongSpec, type MongLook, type StrokeRecord, typ
 import { useEffect, useState } from 'react';
 import { PixelRatio, View } from 'react-native';
 import { DreamCardArt, makeDreamArt } from './DreamCard';
-import { cardBgRaster, useCardBgRasters } from './cardBgRasters';
+import { cardBgRaster, cardBgWant, useCardBgRasters } from './cardBgRasters';
 import { useFeature } from '../../features';
 
 const CACHE_MAX = 48;
@@ -69,7 +69,7 @@ export function DreamCardThumb({ card, strokes, width, look, sealSeed, mong }: {
   const lod = useFeature('thumbLod');
   const ptPerPx = width / px;
   // v3 바탕이 들어오면 다시 찍는다(키가 'off' → 'on'으로 바뀜)
-  const bgRasters = useCardBgRasters();
+  const bgRasters = useCardBgRasters(cardBgWant(mong));
   const [img, setImg] = useState<SkImage | null>(() => cache.get(thumbKeyOf(card, strokes, px, look, ptPerPx, lod, true, sealSeed, mong)) ?? null);
   useEffect(() => {
     let alive = true;

@@ -70,7 +70,7 @@ import { sealPath } from '../sealPath';
 import { dayName, getLocale, t } from '../../i18n';
 import { EN_SERIF_SCALE } from '../../ui/type';
 import { getMarbleFx, marbleUniforms } from './marble';
-import { cardBgRaster, useCardBgRasters } from './cardBgRasters';
+import { cardBgRaster, cardBgWant, useCardBgRasters } from './cardBgRasters';
 import { fitRect, motifRaster, useMotifRasters } from './motifRasters';
 import { NIGHT_SUB_TEXT, cardTextColor } from './renderImage.types';
 
@@ -157,6 +157,8 @@ export interface DreamArt {
   /** 낙관을 그리나(이레 영상 카드 줄은 끔 — 주사는 한 화면 한 곳) */
   showSeal: boolean;
   dots: { x: number; y: number; r: number; kind: 'past' | 'now' | 'future' }[];
+  /** 점 줄이 한지 밖(남색 여백)에 있나 — 그러면 밝은 토큰으로 칠한다 */
+  dotsOnMargin: boolean;
   /** v3 카드 몽망이(opts.mong): 몸·빗 먹, 향한 쪽 뒤집기, 몸 바닥 y·몸 실제 폭(px), 무광. null = 지금 카드 */
   mong: { color: string; flip: boolean; bottom: number; bodyW: number; matte: boolean } | null;
   /**
@@ -610,9 +612,11 @@ export function makeDreamArt(input: DreamCardInput, aspect: DreamAspect, widthPx
   const night = Math.max(1, input.card.night);
   const idx = (night - 1) % 7;
   const d = layout.dots;
+  // v3 바탕 카드: 점 줄을 한지 밖 아래 여백 가운데로(몸 발치·그림자·앞 풀과 겹침 — PM 결정, QA-1 리뷰 M2)
+  const dotsY = bgSpec ? sh.y + sh.h + (layout.height - sh.y - sh.h) / 2 : d.y;
   const dots = Array.from({ length: 7 }, (_, i) => ({
     x: u(d.x + (i - 3) * d.gap),
-    y: u(d.y),
+    y: u(dotsY),
     r: u(d.r) * (i === idx ? 1.25 : 1),
     kind: (i < idx ? 'past' : i === idx ? 'now' : 'future') as 'past' | 'now' | 'future',
   }));
@@ -636,6 +640,7 @@ export function makeDreamArt(input: DreamCardInput, aspect: DreamAspect, widthPx
     halo: (v1 || opts.theme === 'night') && !bgSpec && !opts.mong?.grief,
     titleSafe: v1 ? titleSafeArea(layout, input.labels ?? defaultLabels(input.card), W) : null,
     dots,
+    dotsOnMargin: bgSpec !== null,
     // 블러 마스크 장치 0.5px 하한(눈 소실 결함과 같은 GPU 문턱). 큰 카드는 입력 그대로
     blur: { shadow: blurFloorPt(W * 0.012, opts.devicePerUnit ?? 1), fold: blurFloorPt(W * 0.003, opts.devicePerUnit ?? 1) },
     motifInk,
@@ -1147,10 +1152,10 @@ export function DreamCardArt({ art }: { art: DreamArt }) {
         {/* 일곱 날 점 줄(05b에서 가져온 장치) */}
         {art.dots.map((d, i) =>
           d.kind === 'future' ? (
-            <Circle key={i} cx={d.x} cy={d.y} r={d.r} style="stroke" strokeWidth={W * 0.0012} color={nightArt ? NIGHT_SUB_TEXT : PALETTE.day.inkFaded} />
+            <Circle key={i} cx={d.x} cy={d.y} r={d.r} style="stroke" strokeWidth={W * 0.0012} color={nightArt || art.dotsOnMargin ? NIGHT_SUB_TEXT : PALETTE.day.inkFaded} />
           ) : (
-            // 밤 판(8차): 날 점도 보조 줄과 같은 밝은 토큰(지난 날 = 보조 줄 색, 오늘 = 본문 밤 글 색)
-            <Circle key={i} cx={d.x} cy={d.y} r={d.r} color={nightArt ? (d.kind === 'now' ? PALETTE.night.text : NIGHT_SUB_TEXT) : d.kind === 'now' ? PALETTE.day.body : PALETTE.day.inkFaded} />
+            // 밤 판(8차)·한지 밖 남색 여백(v3 바탕): 날 점도 보조 줄과 같은 밝은 토큰(지난 날 = 보조 줄 색, 오늘 = 본문 밤 글 색)
+            <Circle key={i} cx={d.x} cy={d.y} r={d.r} color={nightArt || art.dotsOnMargin ? (d.kind === 'now' ? PALETTE.night.text : NIGHT_SUB_TEXT) : d.kind === 'now' ? PALETTE.day.body : PALETTE.day.inkFaded} />
           ),
         )}
         {/* 낙관(주사, 한 화면 한 곳) */}
@@ -1300,7 +1305,7 @@ export function DreamCard({
 }) {
   const lod = useFeature('thumbLod');
   const rasters = useMotifRasters();
-  const bgRasters = useCardBgRasters();
+  const bgRasters = useCardBgRasters(cardBgWant(mong));
   // eslint-disable-next-line react-hooks/exhaustive-deps -- rasters는 래스터 사물을 불러온 뒤 다시 그리라는 신호(makeDreamArt가 캐시를 읽는다)
   const art = useMemo(() => makeDreamArt({ card, strokes, look, sealSeed }, aspect, width, 2, { lod, devicePerUnit: PixelRatio.get(), theme, mong }), [card, strokes, aspect, width, look, lod, sealSeed, rasters, bgRasters, theme, mong]);
   const lb = labels ?? defaultLabels(card);

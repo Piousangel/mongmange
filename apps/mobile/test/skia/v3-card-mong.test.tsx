@@ -49,11 +49,11 @@ async function shoot(motifId: string, mong?: import('@mong/core').CardMongSpec, 
 }
 
 describe('v3 꿈 카드 몽망이 렌더', () => {
-  it('평소 꿈 카드: 몸 높이(빗 끝~바닥) 19%, 몸은 지금 먹(#1B1A18), 볕 없음', async () => {
+  it('평소 꿈 카드: 몸 높이(빗 끝~바닥) = 보이는 한지 높이의 19%, 몸은 지금 먹(#1B1A18), 볕 없음', async () => {
     const spec = core.cardMongSpec('dream', { grief: false });
     const { art, px } = await shoot('center.rain', spec);
     const e = core.mongExtentW(art.scene.body.s, 0);
-    expect(((e.bottom - e.top) * art.scene.body.w * W) / art.H).toBeCloseTo(0.19, 3);
+    expect(((e.bottom - e.top) * art.scene.body.w * W) / (art.layout.sheet.h * W)).toBeCloseTo(0.19, 3); // 보이는 한지 기준
     expect(art.mong!.color).toBe(core.PALETTE.day.body);
     const [r, g, b] = px(art.c0.x, art.c0.y + 0.05 * art.scene.body.w * W);
     expect(Math.max(Math.abs(r - 0x1b), Math.abs(g - 0x1a), Math.abs(b - 0x18))).toBeLessThanOrEqual(6);
@@ -63,7 +63,7 @@ describe('v3 꿈 카드 몽망이 렌더', () => {
     const spec = core.cardMongSpec('dream', { grief: true });
     const { art, px } = await shoot('near-alone.quilt', spec);
     const e = core.mongExtentW(art.scene.body.s, 0);
-    expect(((e.bottom - e.top) * art.scene.body.w * W) / art.H).toBeCloseTo(0.16, 3);
+    expect(((e.bottom - e.top) * art.scene.body.w * W) / (art.layout.sheet.h * W)).toBeCloseTo(0.16, 3);
     expect(art.c0.x / W).toBeCloseTo(0.24, 6);
     expect(art.vessels).toEqual([]);
     expect(art.motifInk).toBeNull();

@@ -70,6 +70,30 @@ describe('v3 꿈 바탕 렌더', () => {
     }
   }, 600000); // 720 덤프(V3CARD_W) 때 몇 분
 
+  it('7점 줄은 한지 밖 아래 여백 — 몸 바닥·발치 그림자·앞 풀(한지 안)과 겹치지 않는다(꿈 3장 × 시드 · 애도 3변주, QA-1 리뷰 M2)', () => {
+    const specs = [
+      ...core.DREAM_BG_IDS.flatMap((id) => [1, 77, 0x1234567, 0xdeadbeef].map((h) => core.cardMongSpec('dream', { grief: false, bg: core.dreamBgSpec(id, h) }))),
+      ...([0, 1, 2] as const).map((w) => core.cardMongSpec('dream', { grief: true, wash: w, bg: core.griefBgSpec(w) })),
+    ];
+    for (const mong of specs) {
+      const art = DC.makeDreamArt({ card: card('center.rain'), strokes: [] }, '4:5', W, 1, { devicePerUnit: 1, mong });
+      const sheetBottom = (art.layout.sheet.y + art.layout.sheet.h) * W;
+      expect(art.dotsOnMargin).toBe(true);
+      for (const d of art.dots) {
+        expect(d.y - d.r).toBeGreaterThan(sheetBottom);
+        expect(d.y + d.r).toBeLessThan(art.H);
+      }
+      const sh = core.BODY_INK_EDGE.shadow;
+      const shadowBottom = art.mong!.bottom + (sh.dy + sh.h / 2) * art.mong!.bodyW;
+      expect(shadowBottom).toBeLessThan(sheetBottom);
+      expect(art.mong!.bottom).toBeLessThan(Math.min(...art.dots.map((d) => d.y - d.r)));
+    }
+    // 바탕 없는 카드는 점 자리 그대로
+    const old = DC.makeDreamArt({ card: card('center.rain'), strokes: [] }, '4:5', W, 1, { devicePerUnit: 1 });
+    expect(old.dotsOnMargin).toBe(false);
+    expect(old.dots[0]!.y).toBeCloseTo(old.layout.dots.y * W, 9);
+  });
+
   it('몸 먹 질감(가장자리 농담): 몸 안 가장자리 띠가 몸 가운데보다 짙다(젖은 테), 아래가 위보다 살짝 짙다(고인 먹)', async () => {
     const bg = core.dreamBgSpec('field', 99);
     const { art, px } = await shoot(core.cardMongSpec('dream', { grief: false, bg }));
@@ -94,7 +118,7 @@ describe('v3 꿈 바탕 렌더', () => {
       expect(r.art.c0.x / W).toBeCloseTo(0.24, 6);
       expect(r.art.mong!.bottom / r.art.H).toBeCloseTo(0.86, 6);
       const e = core.mongExtentW(r.art.scene.body.s, 0);
-      expect(((e.bottom - e.top) * r.art.scene.body.w * W) / r.art.H).toBeCloseTo(0.16, 3);
+      expect(((e.bottom - e.top) * r.art.scene.body.w * W) / (r.art.layout.sheet.h * W)).toBeCloseTo(0.16, 3); // 보이는 한지 기준
       shots.push(r);
     }
     const diff = (a: Uint8Array, b: Uint8Array) => {
