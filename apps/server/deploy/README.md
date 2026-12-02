@@ -146,6 +146,7 @@ gcloud logging read 'log_id("run.googleapis.com/requests")' --freshness=1d --lim
 
 ### 10-2. Storage(`STORAGE_DRIVER=supabase`)
 - 서버가 쓰는 비밀은 이미 있는 `SUPABASE_SERVICE_ROLE_KEY`(이름만, 새 비밀 없음). 주소는 `SUPABASE_URL`.
+- 키 형식(2026-12-02 실측, DECISIONS '새 키 형식 서버 호환'): 이 비밀에는 **새 secret 키 `sb_secret_…`**를 넣는다(옛 `service_role` JWT는 2027 초 폐지). 서버는 apikey + 같은 값 Bearer로 보내며 Storage `GET /bucket` 200·Auth Admin 200/404로 동작 확인. publishable 키를 넣으면 Admin이 401 → bootstrap·recover 503이니 바꿔 넣지 않는다.
 - 버킷 4개는 **오너가 먼저** 만든다(정본 `BUCKET_POLICY`, `src/storage/object-store.ts`). 서버는 기동 때 설정을 대조해 다르면 error 로그 `storage_bucket_mismatch`(부팅은 막지 않음):
 
 | 버킷 | public | file_size_limit | allowed_mime_types |
