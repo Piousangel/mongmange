@@ -1,6 +1,7 @@
 import {
   BlendColor,
   BlendMode,
+  Blur,
   BlurMask,
   Canvas,
   FractalNoise,
@@ -10,6 +11,7 @@ import {
   Group,
   LinearGradient,
   Oval,
+  Paint,
   Path,
   RadialGradient,
   Rect,
@@ -72,6 +74,7 @@ import { EN_SERIF_SCALE } from '../../ui/type';
 import { getMarbleFx, marbleUniforms } from './marble';
 import { cardBgRaster, cardBgWant, useCardBgRasters } from './cardBgRasters';
 import { fitRect, motifRaster, useMotifRasters } from './motifRasters';
+import { objectRaster, objectWant, useObjectRaster } from './objectRasters';
 import { NIGHT_SUB_TEXT, cardTextColor } from './renderImage.types';
 
 /** 카드 위 글(문장은 앱이 언어별로 만들어 넘긴다 — 시스템 2.6) */
@@ -170,6 +173,21 @@ export interface DreamArt {
   blur: { shadow: number; fold: number };
   /** C14b 붓 형상(경로가 있는 모티프만). 그림 좌표 0..100 리본 → transform으로 카드에 놓고, 인화 번짐과 같은 원으로 흐리게 지운다 */
   motifInk: MotifInkArt | null;
+  /** v3 오늘의 사물(opts.mong.object, 낮 v3 바탕 카드만): 젖은 먹으로 몽망이 곁에. 불러오기 전·없음 = null */
+  objectInk: ObjectInkArt | null;
+}
+
+/** 오늘의 사물 한 장(px). rect = 카드 위 그림 사각형, flip = 좌우 뒤집기 */
+export interface ObjectInkArt {
+  id: string;
+  ink: SkImage;
+  mask: SkImage | null;
+  rect: { x: number; y: number; width: number; height: number };
+  /** 번짐 블러 시그마(px) */
+  bleed: number;
+  seed: number;
+  /** 발치 그림자 중심·크기(px) */
+  foot: { cx: number; y: number; w: number };
 }
 
 /** 담묵 면 한 덩이(같은 경로의 닫힌 모양들을 합친 하나) — 그림 좌표 */
@@ -644,9 +662,32 @@ export function makeDreamArt(input: DreamCardInput, aspect: DreamAspect, widthPx
     // 블러 마스크 장치 0.5px 하한(눈 소실 결함과 같은 GPU 문턱). 큰 카드는 입력 그대로
     blur: { shadow: blurFloorPt(W * 0.012, opts.devicePerUnit ?? 1), fold: blurFloorPt(W * 0.003, opts.devicePerUnit ?? 1) },
     motifInk,
+    objectInk: bgSpec && opts.mong?.object && !opts.mong.grief ? objectInkArt(opts.mong.object, c0, wpx, scene.body.s, mongExtentW(scene.body.s, input.strokes.length, shape), W, scene.seed) : null,
     mong: opts.mong ? cardMongArt(opts.mong, c0, wpx, scene.body.s, input.strokes.length, shape) : null,
     bg: bgSpec ? cardBgArt(bgSpec, W, H) : null,
   };
+}
+
+/** 오늘의 사물 자리(몸 높이 비율·간격 비율 — 몸이 이기고 사물은 곁에 앉는다) */
+export const OBJECT_SEAT = { height: 0.78, gap: 0.12, maxW: 0.3, sink: 0.01 } as const;
+
+/**
+ * 오늘의 사물을 몽망이 곁에 앉힌다: 몸 바닥에 맞추고, 몸이 쏠린 반대쪽(자리가 넓은 쪽)에 둔다. 래스터를 아직 못 불렀으면 null(불러온 뒤 다시 그림)
+ */
+function objectInkArt(id: string, c0: { x: number; y: number }, wpx: number, s: number, ext: { top: number; bottom: number }, W: number, seed: number): ObjectInkArt | null {
+  const r = objectRaster(id);
+  if (!r) return null;
+  const bodyH = (ext.bottom - ext.top) * wpx;
+  const bodyW = wpx * s;
+  const bottom = c0.y + ext.bottom * wpx + bodyH * OBJECT_SEAT.sink;
+  const a = r.ink.width() / r.ink.height();
+  const h0 = bodyH * OBJECT_SEAT.height;
+  const w = Math.min(h0 * a, W * OBJECT_SEAT.maxW);
+  const h = w / a;
+  const gap = bodyW * OBJECT_SEAT.gap;
+  const right = c0.x < W / 2;
+  const x = right ? c0.x + bodyW / 2 + gap : c0.x - bodyW / 2 - gap - w;
+  return { id, ink: r.ink, mask: r.mask, rect: { x, y: bottom - h, width: w, height: h }, bleed: Math.max(0.6, W * 0.0045), seed: seed % 997, foot: { cx: x + w / 2, y: bottom, w: w * 0.9 } };
 }
 
 /** v3 카드 몽망이 칠(px). 몸 바닥 = 핵 바닥, 몸 실제 폭 = W × 핵 크기 */
@@ -715,6 +756,40 @@ function CardBgFront({ bg, W }: { bg: NonNullable<DreamArt['bg']>; W: number }) 
         <SkImageNode image={bg.front} rect={bg.rect} fit="fill">
           <BlendColor color={PALETTE.day.body} mode="srcIn" />
         </SkImageNode>
+      </Group>
+    </Group>
+  );
+}
+
+/** 오늘의 사물 '젖은 먹': 가림(종이색, 바탕이 비치지 않게) → 번진 먹(블러) → 먹 한 겹(몸보다 한 단계 옅은 색 + 종이 결) → 발치 번짐 */
+export const OBJECT_WET = { cover: 0.82, bleedAlpha: 0.4, ink: '#34312D', inkAlpha: 0.92, grain: 0.22, footAlpha: 0.12 } as const;
+function ObjectInk({ o }: { o: ObjectInkArt }) {
+  const w = OBJECT_WET;
+  const tinted = (color: string, img: SkImage) => (
+    <Group layer>
+      <SkImageNode image={img} rect={o.rect} fit="fill">
+        <BlendColor color={color} mode="srcIn" />
+      </SkImageNode>
+    </Group>
+  );
+  return (
+    <Group>
+      <Group transform={[{ translateX: o.foot.cx }, { translateY: o.foot.y }, { scaleY: 0.18 }]} opacity={w.footAlpha}>
+        <Circle cx={0} cy={0} r={o.foot.w / 2} color={w.ink} />
+      </Group>
+      {o.mask && <Group opacity={w.cover}>{tinted(COVER_PAPER, o.mask)}</Group>}
+      <Group layer={<Paint><Blur blur={o.bleed} mode="decal" /></Paint>} opacity={w.bleedAlpha}>
+        {tinted(w.ink, o.ink)}
+      </Group>
+      <Group opacity={w.inkAlpha}>
+        <Group layer>
+          <SkImageNode image={o.ink} rect={o.rect} fit="fill">
+            <BlendColor color={w.ink} mode="srcIn" />
+          </SkImageNode>
+          <Fill blendMode="srcATop" opacity={w.grain}>
+            <FractalNoise freqX={0.9} freqY={0.6} octaves={2} seed={o.seed} />
+          </Fill>
+        </Group>
       </Group>
     </Group>
   );
@@ -1078,6 +1153,7 @@ export function DreamCardArt({ art }: { art: DreamArt }) {
           <>
             {/* v3 바탕: 발치 그림자 → 먹 질감 몸 → 앞 풀(몸 위) */}
             <FootShadow cx={c0.x} bottom={art.mong.bottom} bodyW={art.mong.bodyW} />
+            {art.objectInk && <ObjectInk o={art.objectInk} />}
             <InkBody t={bodyT} geo={art.body} color={art.mong.color} s={art.scene.body.s} matte={art.mong.matte} />
             <CardBgFront bg={art.bg} W={W} />
           </>
@@ -1306,8 +1382,9 @@ export function DreamCard({
   const lod = useFeature('thumbLod');
   const rasters = useMotifRasters();
   const bgRasters = useCardBgRasters(cardBgWant(mong));
+  const objRaster = useObjectRaster(objectWant(mong));
   // eslint-disable-next-line react-hooks/exhaustive-deps -- rasters는 래스터 사물을 불러온 뒤 다시 그리라는 신호(makeDreamArt가 캐시를 읽는다)
-  const art = useMemo(() => makeDreamArt({ card, strokes, look, sealSeed }, aspect, width, 2, { lod, devicePerUnit: PixelRatio.get(), theme, mong }), [card, strokes, aspect, width, look, lod, sealSeed, rasters, bgRasters, theme, mong]);
+  const art = useMemo(() => makeDreamArt({ card, strokes, look, sealSeed }, aspect, width, 2, { lod, devicePerUnit: PixelRatio.get(), theme, mong }), [card, strokes, aspect, width, look, lod, sealSeed, rasters, bgRasters, objRaster, theme, mong]);
   const lb = labels ?? defaultLabels(card);
   const H = art.H;
   return (

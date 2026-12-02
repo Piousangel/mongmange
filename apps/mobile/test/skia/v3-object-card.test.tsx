@@ -1,0 +1,123 @@
+// 사물 48종 — v3 아침 꿈 카드에서 오늘 사물이 몽망이 곁에 '젖은 먹'으로 앉고, 애도 날은 사물 0(기존 판정 그대로).
+// 실제 카드 렌더(DreamCardArt)를 헤드리스 CanvasKit(CPU)에 그려 수치로 본다. OBJ48_DUMP=<폴더>면 obj48-dream.png · obj48-grief.png를 남긴다.
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+
+vi.mock('react-native-reanimated', async () => (await import('./mocks')).reanimatedMock());
+vi.mock('@shopify/react-native-skia', async () => ({ ...(await (await import('./mocks')).skiaMock()), vec: (x = 0, y?: number) => ({ x, y: y ?? x }) }));
+vi.mock('react-native', async () => ({
+  ...(await import('./mocks')).reactNativeMock(),
+  StyleSheet: { create: <T,>(x: T) => x },
+  Text: () => null,
+  View: () => null,
+  Image: { resolveAssetSource: () => null },
+}));
+vi.mock('../../src/ui/type', () => ({ EN_SERIF_SCALE: 1.16 }));
+
+type Core = typeof import('@mong/core');
+let core: Core;
+let DC: typeof import('../../src/render/dreamCard/DreamCard');
+let BR: typeof import('../../src/render/dreamCard/cardBgRasters');
+let OR: typeof import('../../src/render/dreamCard/objectRasters');
+let Sk: typeof import('@shopify/react-native-skia');
+const BG = path.join(__dirname, '../../assets/cardbg');
+const OBJ = path.join(__dirname, '../../assets/motifs/r2');
+const dec = (dir: string, f: string) => Sk.Skia.Image.MakeImageFromEncoded(Sk.Skia.Data.fromBytes(new Uint8Array(readFileSync(path.join(dir, f)))));
+
+beforeAll(async () => {
+  core = await import('@mong/core');
+  DC = await import('../../src/render/dreamCard/DreamCard');
+  BR = await import('../../src/render/dreamCard/cardBgRasters');
+  OR = await import('../../src/render/dreamCard/objectRasters');
+  Sk = await import('@shopify/react-native-skia');
+  for (const id of ['field', 'shore', 'path'] as const) BR.setCardBgRaster(id, { ink: dec(BG, `${id}.webp`)!, front: dec(BG, `${id}.front.webp`) });
+  BR.setCardBgRaster('grief', { ink: dec(BG, 'grief.webp')!, front: null });
+}, 120000);
+
+const W = Number(process.env.V3CARD_W ?? 360);
+const card = (night = 5): import('@mong/core').sim.DreamCard => ({ night, motifId: 'center.rain', composition: 0, inkTone: 0.5, flow: 0, flowSeed: 4242, strokeRef: null, nightsMerged: 1, artRev: 1 });
+
+async function shoot(mong: import('@mong/core').CardMongSpec, name?: string) {
+  const h = Sk as unknown as {
+    makeOffscreenSurface(w: number, h: number): import('@shopify/react-native-skia').SkSurface;
+    drawOffscreen(s: import('@shopify/react-native-skia').SkSurface, el: React.ReactElement): Promise<import('@shopify/react-native-skia').SkImage>;
+  };
+  const { createElement } = await import('react');
+  const art = DC.makeDreamArt({ card: card(), strokes: [] }, '4:5', W, 1, { devicePerUnit: 1, mong });
+  const Hp = Math.round(art.H);
+  const img = await h.drawOffscreen(h.makeOffscreenSurface(W, Hp), createElement(DC.DreamCardArt, { art }));
+  if (process.env.OBJ48_DUMP && name) writeFileSync(path.join(process.env.OBJ48_DUMP, `${name}.png`), img.encodeToBytes());
+  return { art, img };
+}
+
+/** 그날 말결 → 카드 차림(실제 경로: cardScenesFrom → cardMongSpec) */
+const specFor = (sense: string, grief: boolean) => {
+  const c = card();
+  const sc = core.v3.cardScenesFrom([c], () => grief, () => sense).get(c.night)!;
+  return { sc, mong: core.cardMongSpec('dream', sc) };
+};
+
+describe('사물 48종 에셋(r2) 픽셀 규격', () => {
+  it('먹 알파 최대 0.72(≤ 184/255), 긴 변 448px — 48종 전부', async () => {
+    const files = readdirSync(OBJ).filter((f) => f.endsWith('.webp') && !f.endsWith('.mask.webp') && !f.endsWith('.red.webp'));
+    expect(files).toHaveLength(48);
+    for (const f of files) {
+      const img = dec(OBJ, f)!;
+      expect(Math.max(img.width(), img.height()), f).toBe(448);
+      const px = img.readPixels(0, 0, { width: img.width(), height: img.height(), colorType: 4, alphaType: 3 }) as Uint8Array;
+      let a = 0;
+      for (let i = 3; i < px.length; i += 4) a = Math.max(a, px[i]!);
+      expect(a, f).toBeLessThanOrEqual(184);
+      expect(a, `${f} 빈 그림`).toBeGreaterThan(40);
+    }
+  }, 120000);
+});
+
+describe('v3 아침 꿈 카드의 오늘 사물(젖은 먹)', () => {
+  it('평소 카드: 비 말결 → 사물이 몽망이 곁(몸 폭 밖)에 몸 바닥에 맞춰 앉고, 몸보다 작다', async () => {
+    const { sc, mong } = specFor('nature.in.rain', false);
+    expect(sc.object).not.toBeNull();
+    expect(mong.object).toBe(sc.object);
+    OR.setObjectRaster(sc.object!, { ink: dec(OBJ, `${sc.object}.webp`)!, mask: dec(OBJ, `${sc.object}.mask.webp`) });
+    const { art } = await shoot(mong, 'obj48-dream');
+    const o = art.objectInk!;
+    expect(o).not.toBeNull();
+    expect(o.id).toBe(sc.object);
+    const body = art.mong!;
+    // 몸과 가로로 겹치지 않는다(곁)
+    const bodyL = art.c0.x - body.bodyW / 2;
+    const bodyR = art.c0.x + body.bodyW / 2;
+    expect(o.rect.x >= bodyR - 1e-6 || o.rect.x + o.rect.width <= bodyL + 1e-6).toBe(true);
+    // 바닥이 몸 바닥 근처, 카드 안에 완전히 든다
+    expect(Math.abs(o.rect.y + o.rect.height - body.bottom)).toBeLessThan(0.02 * art.H);
+    expect(o.rect.x).toBeGreaterThanOrEqual(0);
+    expect(o.rect.x + o.rect.width).toBeLessThanOrEqual(W);
+    expect(o.rect.height).toBeLessThan((body.bottom - (art.c0.y - 0)) * 4);
+  }, 180000);
+
+  it('사물 래스터를 아직 못 불렀으면 사물 없이 그린다(불러온 뒤 다시 그림)', async () => {
+    const { mong } = specFor('nature.in.rain', false);
+    OR.setObjectLoader(null);
+    const { art } = await shoot(mong);
+    expect(art.objectInk).toBeNull();
+  }, 60000);
+
+  it('애도 날: 사물 0 — 사람·관계 말결도, 평소 차림에 사물이 실려 있어도 애도 카드는 objectInk null', async () => {
+    const { sc, mong } = specFor('kin.in.family', true);
+    expect(sc.object).toBeNull();
+    expect(mong.object).toBeNull();
+    const { art } = await shoot(mong, 'obj48-grief');
+    expect(art.objectInk).toBeNull();
+    // 억지로 사물을 실어도(애도 차림에 object를 넘겨도) 값이 걸러진다
+    const forced = core.cardMongSpec('dream', { grief: true, wash: 0, bg: core.griefBgSpec(0), object: 'persimmon' });
+    expect(forced.object).toBeNull();
+  }, 120000);
+
+  it('공유 카드·옛 v2 카드(바탕 없음)는 사물을 그리지 않는다(G4)', () => {
+    const share = DC.makeDreamArt({ card: card(), strokes: [] }, '4:5', W, 1, { devicePerUnit: 1, mong: core.cardMongSpec('share', { grief: false, object: 'persimmon' }) });
+    expect(share.objectInk).toBeNull();
+    const old = DC.makeDreamArt({ card: card(), strokes: [] }, '4:5', W, 1, { devicePerUnit: 1 });
+    expect(old.objectInk).toBeNull();
+  });
+});
