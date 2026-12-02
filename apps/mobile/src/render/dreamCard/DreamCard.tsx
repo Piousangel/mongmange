@@ -54,8 +54,11 @@ import {
   hexRgb,
   type MotifInkLayer,
   cardMongScene,
-  griefSunSpots,
+  BODY_INK_EDGE,
+  GRIEF_BG_ASSET,
+  JJOK_TINT,
   mongExtentW,
+  type CardBgSpec,
   type CardMongSpec,
 } from '@mong/core';
 import { Image as SkImageNode } from '@shopify/react-native-skia';
@@ -67,6 +70,7 @@ import { sealPath } from '../sealPath';
 import { dayName, getLocale, t } from '../../i18n';
 import { EN_SERIF_SCALE } from '../../ui/type';
 import { getMarbleFx, marbleUniforms } from './marble';
+import { cardBgRaster, useCardBgRasters } from './cardBgRasters';
 import { fitRect, motifRaster, useMotifRasters } from './motifRasters';
 import { NIGHT_SUB_TEXT, cardTextColor } from './renderImage.types';
 
@@ -153,8 +157,13 @@ export interface DreamArt {
   /** 낙관을 그리나(이레 영상 카드 줄은 끔 — 주사는 한 화면 한 곳) */
   showSeal: boolean;
   dots: { x: number; y: number; r: number; kind: 'past' | 'now' | 'future' }[];
-  /** v3 카드 몽망이(opts.mong): 몸·빗 먹, 향한 쪽 뒤집기, 볕 조각(px, 애도 날만). null = 지금 카드 */
-  mong: { color: string; flip: boolean; sun: { cx: number; cy: number; rx: number; ry: number; alpha: number; color: string }[] } | null;
+  /** v3 카드 몽망이(opts.mong): 몸·빗 먹, 향한 쪽 뒤집기, 몸 바닥 y·몸 실제 폭(px), 무광. null = 지금 카드 */
+  mong: { color: string; flip: boolean; bottom: number; bodyW: number; matte: boolean } | null;
+  /**
+   * v3 꿈 바탕(opts.mong.bg, 낮 판만): 바탕 래스터(없으면 null — 불러온 뒤 다시 그림)·앞 풀·그림 사각형(px, 자르기·반전 반영).
+   * 있으면 마블링·고리·후광을 그리지 않는다. null = 옛 마블링 카드
+   */
+  bg: { spec: CardBgSpec; image: SkImage | null; front: SkImage | null; rect: { x: number; y: number; width: number; height: number }; flip: boolean } | null;
   /** 장치 px 하한을 건 블러(그림 단위): 그림자·이불 접힘 그늘 */
   blur: { shadow: number; fold: number };
   /** C14b 붓 형상(경로가 있는 모티프만). 그림 좌표 0..100 리본 → transform으로 카드에 놓고, 인화 번짐과 같은 원으로 흐리게 지운다 */
@@ -545,7 +554,12 @@ export function makeDreamArt(input: DreamCardInput, aspect: DreamAspect, widthPx
   const H = widthPx * layout.height;
   const u = (v: number) => v * W;
   const sh = layout.sheet;
-  const c0 = { x: u(layout.print.x + scene.anchor.x), y: u(layout.print.y + scene.anchor.y) };
+  // v3 바탕(낮 판만 — 애도 카드는 아침 화면·꿈 공책의 낮 카드뿐): 몸을 바탕 차림의 자리(땅 선 규칙)에 앉힌다. 사물은 몸을 따라간다
+  const bgSpec = opts.theme !== 'night' ? (opts.mong?.bg ?? null) : null;
+  const bodyBottomW = bgSpec ? mongExtentW(scene.body.s, input.strokes.length, shape).bottom : 0;
+  const c0 = bgSpec
+    ? { x: u(bgSpec.body.x), y: u(bgSpec.body.bottom * layout.height) - bodyBottomW * scene.body.w * W }
+    : { x: u(layout.print.x + scene.anchor.x), y: u(layout.print.y + scene.anchor.y) };
   const sheetPath = deckleRect(u(sh.x), u(sh.y), u(sh.w), u(sh.h), u(0.0035), u(0.0045), scene.seed & 0xffff);
   const pr = layout.print;
   // 인화 번짐 반경: 1.18R이면 바깥 감쇠가 한지 옆 가장자리(0.955)에 닿아 마블링이 네모로 잘려 보였다(블라인드 판정 '사각 페더') — 1.04R
@@ -618,36 +632,133 @@ export function makeDreamArt(input: DreamCardInput, aspect: DreamAspect, widthPx
     seal: { plate, figure: fig.core, combs: fig.combs, eyes: fig.eyes },
     showSeal: opts.seal ?? true,
     theme: opts.theme ?? 'day',
-    // 애도 날(볕이 따라오는 카드)은 후광 0 — 발밑 볕 + 한지색 후광 = '촛불 받침' 읽힘(12-02 애도 볕 결정 QA-3 조건)
-    halo: (v1 || opts.theme === 'night') && !opts.mong?.sunFollows,
+    // v3 바탕 위·애도 날은 후광 0 — 풍경 위 둥근 오림(스티커) 자국, 애도 발치 + 한지색 후광 = '촛불 받침'(README 2-3 5, QA-3)
+    halo: (v1 || opts.theme === 'night') && !bgSpec && !opts.mong?.grief,
     titleSafe: v1 ? titleSafeArea(layout, input.labels ?? defaultLabels(input.card), W) : null,
     dots,
     // 블러 마스크 장치 0.5px 하한(눈 소실 결함과 같은 GPU 문턱). 큰 카드는 입력 그대로
     blur: { shadow: blurFloorPt(W * 0.012, opts.devicePerUnit ?? 1), fold: blurFloorPt(W * 0.003, opts.devicePerUnit ?? 1) },
     motifInk,
     mong: opts.mong ? cardMongArt(opts.mong, c0, wpx, scene.body.s, input.strokes.length, shape) : null,
+    bg: bgSpec ? cardBgArt(bgSpec, W, H) : null,
   };
 }
 
-/** v3 카드 몽망이 칠·볕(px). 볕 원점 = 몸 바닥 가운데, 단위 = 몸 실제 폭(W × 핵 크기) */
+/** v3 카드 몽망이 칠(px). 몸 바닥 = 핵 바닥, 몸 실제 폭 = W × 핵 크기 */
 function cardMongArt(spec: CardMongSpec, c0: { x: number; y: number }, wpx: number, s: number, n: number, shape: BodyShape | undefined): NonNullable<DreamArt['mong']> {
-  const bottom = c0.y + mongExtentW(s, n, shape).bottom * wpx;
-  const unit = wpx * s;
-  return {
-    color: spec.ink ?? PALETTE.day.body,
-    flip: spec.facing === -1,
-    sun: griefSunSpots(spec).map((p) => ({ cx: c0.x + p.x * unit, cy: bottom + p.y * unit, rx: p.rx * unit, ry: p.ry * unit, alpha: p.alpha, color: p.color })),
-  };
+  return { color: spec.ink ?? PALETTE.day.body, flip: spec.facing === -1, bottom: c0.y + mongExtentW(s, n, shape).bottom * wpx, bodyW: wpx * s, matte: spec.diffuse === 0 };
 }
 
-/** 애도 날 볕 한 겹(회록 그늘 또는 둥근 볕 조각): 한 색이 가운데 알파에서 가장자리 0으로(흰 코어 없음), 땅에 살짝 납작한 타원 */
-function SunSpot({ p }: { p: NonNullable<DreamArt['mong']>['sun'][number] }) {
+/**
+ * v3 바탕 그림 사각형: 꿈 바탕 = 카드 전체(900×1125 = 4:5), 애도 = 972 폭 에셋의 가운데 900 창이 카드 폭(±36 px = 자르기 변주).
+ * 반전은 카드 가운데를 축으로, 자르기(cropDx)는 반전 뒤 카드 위에서 민다(core groundYAt과 같은 순서)
+ */
+function cardBgArt(spec: CardBgSpec, W: number, H: number): NonNullable<DreamArt['bg']> {
+  const r = cardBgRaster(spec.id);
+  const grief = spec.id === 'grief';
+  const k = grief ? W / GRIEF_BG_ASSET.window.w : W / 900;
+  const x0 = grief ? -GRIEF_BG_ASSET.window.x0 * k : 0;
+  const width = grief ? GRIEF_BG_ASSET.size[0] * k : W;
+  return { spec, image: r?.ink ?? null, front: r?.front ?? null, rect: { x: x0, y: 0, width, height: H }, flip: spec.flip };
+}
+
+/** 바탕 층 변환(반전 → 자르기 이동) */
+function bgTransform(bg: NonNullable<DreamArt['bg']>, W: number): object[] {
+  return [{ translateX: bg.spec.cropDx * W }, ...(bg.flip ? [{ translateX: W }, { scaleX: -1 }] : [])];
+}
+
+/**
+ * v3 꿈 바탕 층(몸·사물 뒤): 꿈 = 먹 한 색(검정 + 알파에 몸 먹 색을 입힘) + 쪽 띠(곱하기, 2차 (다) 자리),
+ * 애도 = 색이 구워진 바탕 그대로 + 명도 변주(±2%). 애도 날 앱 칠(송화·빛·볕 점)은 0(4차)
+ */
+function CardBgBack({ bg, W, H }: { bg: NonNullable<DreamArt['bg']>; W: number; H: number }) {
+  const grief = bg.spec.id === 'grief';
+  const v = bg.spec.value;
+  const t = bg.spec.tint;
   return (
-    <Group transform={[{ translateX: p.cx }, { translateY: p.cy }, { scaleY: p.ry / p.rx }]} opacity={p.alpha}>
-      <Circle cx={0} cy={0} r={p.rx}>
-        {/* 가운데 7할은 한 농도로 고이고 가장자리로 스러진다 — 겹친 조각이 얼룩처럼 보이게 */}
-        <RadialGradient c={vec(0, 0)} r={p.rx} colors={[p.color, p.color, `${p.color}00`]} positions={[0, 0.72, 1]} />
+    <Group>
+      {bg.image && (
+        <Group transform={bgTransform(bg, W) as never}>
+          {grief ? (
+            <SkImageNode image={bg.image} rect={bg.rect} fit="fill" />
+          ) : (
+            <Group layer>
+              <SkImageNode image={bg.image} rect={bg.rect} fit="fill">
+                <BlendColor color={PALETTE.day.body} mode="srcIn" />
+              </SkImageNode>
+            </Group>
+          )}
+        </Group>
+      )}
+      {v < 1 && <Rect x={0} y={0} width={W} height={H} color="#000000" opacity={1 - v} blendMode="multiply" />}
+      {v > 1 && <Rect x={0} y={0} width={W} height={H} color="#FFFFFF" opacity={v - 1} blendMode="screen" />}
+      {t && (
+        <Rect x={0} y={t.y[0] * H} width={W} height={(t.y[1] - t.y[0]) * H} blendMode="multiply">
+          <LinearGradient start={vec(0, t.y[0] * H)} end={vec(0, t.y[1] * H)} colors={[`${JJOK_TINT.color}00`, rgba(JJOK_TINT.color, JJOK_TINT.peak), `${JJOK_TINT.color}00`]} positions={[0, JJOK_TINT.at, 1]} />
+        </Rect>
+      )}
+    </Group>
+  );
+}
+
+/** 앞 풀 층(몸 위 — 밑동을 가리면 땅에 붙어 보인다, 3차 블라인드). 먹 한 색 */
+function CardBgFront({ bg, W }: { bg: NonNullable<DreamArt['bg']>; W: number }) {
+  if (!bg.front) return null;
+  return (
+    <Group transform={bgTransform(bg, W) as never}>
+      <Group layer>
+        <SkImageNode image={bg.front} rect={bg.rect} fit="fill">
+          <BlendColor color={PALETTE.day.body} mode="srcIn" />
+        </SkImageNode>
+      </Group>
+    </Group>
+  );
+}
+
+const rgba = (hex: string, a: number) => {
+  const [r, g, b] = hexRgb(hex);
+  return `rgba(${r},${g},${b},${a})`;
+};
+
+/** 발치 그림자(README 2-3 2): 몸 바닥 아래 0.02 W, 폭 1.15 W · 높이 0.14 W 납작 타원, 최고 알파 0.18, 담묵 갈색 곱하기 */
+function FootShadow({ cx, bottom, bodyW }: { cx: number; bottom: number; bodyW: number }) {
+  const sh = BODY_INK_EDGE.shadow;
+  const rx = (sh.w * bodyW) / 2;
+  const ry = (sh.h * bodyW) / 2;
+  return (
+    <Group transform={[{ translateX: cx }, { translateY: bottom + sh.dy * bodyW }, { scaleY: ry / rx }]} blendMode="multiply">
+      <Circle cx={0} cy={0} r={rx}>
+        <RadialGradient c={vec(0, 0)} r={rx} colors={[rgba(sh.color, sh.alpha), rgba(sh.color, sh.alpha * 0.6), rgba(sh.color, 0)]} positions={[0, 0.45, 1]} />
       </Circle>
+    </Group>
+  );
+}
+
+/**
+ * 몸 먹 질감 — 가장자리 농담(3차 결정, 네 장 공통): 바깥 물듦(흐린 몸 한 겹) → 몸 → 안쪽 젖은 테(가장자리 띠가 짙다) + 아래 고인 먹.
+ * 단위 = 몸 폭의 1/100(합성기 v4.1). 몸 기하 좌표(몸 폭 = s) 안에서 그린다
+ */
+function InkBody({ t, geo, color, s, matte }: { t: object[]; geo: BodyGeo; color: string; s: number; matte: boolean }) {
+  const e = BODY_INK_EDGE;
+  const unit = s / 100;
+  const b = geo.core.getBounds();
+  const y0 = b.y + b.height * e.pool.from;
+  return (
+    <Group transform={t as never}>
+      <Path path={geo.core} color={color} opacity={e.bleed.alpha}>
+        <BlurMask blur={e.bleed.blur * unit} style="normal" />
+      </Path>
+      <Path path={geo.core} color={color} />
+      <Group clip={geo.core}>
+        <Path path={geo.core} style="stroke" strokeWidth={e.rim.width * unit} color={e.rim.color} opacity={matte ? e.rim.alphaMatte : e.rim.alpha}>
+          <BlurMask blur={e.rim.blur * unit} style="normal" />
+        </Path>
+        <Rect x={b.x} y={y0} width={b.width} height={b.y + b.height - y0}>
+          <LinearGradient start={vec(0, y0)} end={vec(0, b.y + b.height)} colors={['rgba(0,0,0,0)', `rgba(0,0,0,${e.pool.alpha})`]} />
+        </Rect>
+      </Group>
+      <Vertices vertices={geo.combs.vertices} indices={geo.combs.indices} mode="triangles" color={color} />
+      <Path path={geo.eyes} color={PALETTE.day.bg} />
     </Group>
   );
 }
@@ -907,7 +1018,9 @@ export function DreamCardArt({ art }: { art: DreamArt }) {
         <Fill>
           <Shader source={paperFx} uniforms={paperU} />
         </Fill>
-        {fx ? (
+        {art.bg ? (
+          <CardBgBack bg={art.bg} W={W} H={H} />
+        ) : fx ? (
           <Fill>
             <Shader source={fx} uniforms={art.uniforms} />
           </Fill>
@@ -956,9 +1069,16 @@ export function DreamCardArt({ art }: { art: DreamArt }) {
             <RadialGradient c={vec(c0.x, c0.y)} r={wpx * BODY_HALO.r} colors={nightArt ? [MOTIF_NIGHT_INK, MOTIF_NIGHT_INK, `${MOTIF_NIGHT_INK}00`] : [PALETTE.day.bg, PALETTE.day.bg, `${PALETTE.day.bg}00`]} positions={[0, BODY_HALO.inner / BODY_HALO.r, 1]} />
           </Circle>
         )}
-        {/* 애도 날 볕 한 자리(땅에 고인 송화빛, 몸 아래) */}
-        {art.mong?.sun.map((p, i) => <SunSpot key={`sun${i}`} p={p} />)}
-        <Drop t={bodyT} geo={art.body} night={nightArt} color={art.mong?.color} />
+        {art.bg && art.mong ? (
+          <>
+            {/* v3 바탕: 발치 그림자 → 먹 질감 몸 → 앞 풀(몸 위) */}
+            <FootShadow cx={c0.x} bottom={art.mong.bottom} bodyW={art.mong.bodyW} />
+            <InkBody t={bodyT} geo={art.body} color={art.mong.color} s={art.scene.body.s} matte={art.mong.matte} />
+            <CardBgFront bg={art.bg} W={W} />
+          </>
+        ) : (
+          <Drop t={bodyT} geo={art.body} night={nightArt} color={art.mong?.color} />
+        )}
         {/* 그릇 앞쪽(사발·이불) — 몸 아래를 덮는다 */}
         {/* 래스터 그릇(8차): 입술 아래는 몸 앞 — 입술 아래만 종이 토큰으로 가리고 먹 한 겹을 얹는다(입술 위 김은 몸 뒤에 먼저 그렸다) */}
         {art.vessels.map((v, i) => (v.kind === 'rvessel' && v.raster ? <RasterVessel key={`r${i}`} r={v.raster} part="front" night={nightArt} W={W} H={H} seed={art.scene.seed} /> : null))}
@@ -1180,8 +1300,9 @@ export function DreamCard({
 }) {
   const lod = useFeature('thumbLod');
   const rasters = useMotifRasters();
+  const bgRasters = useCardBgRasters();
   // eslint-disable-next-line react-hooks/exhaustive-deps -- rasters는 래스터 사물을 불러온 뒤 다시 그리라는 신호(makeDreamArt가 캐시를 읽는다)
-  const art = useMemo(() => makeDreamArt({ card, strokes, look, sealSeed }, aspect, width, 2, { lod, devicePerUnit: PixelRatio.get(), theme, mong }), [card, strokes, aspect, width, look, lod, sealSeed, rasters, theme, mong]);
+  const art = useMemo(() => makeDreamArt({ card, strokes, look, sealSeed }, aspect, width, 2, { lod, devicePerUnit: PixelRatio.get(), theme, mong }), [card, strokes, aspect, width, look, lod, sealSeed, rasters, bgRasters, theme, mong]);
   const lb = labels ?? defaultLabels(card);
   const H = art.H;
   return (
