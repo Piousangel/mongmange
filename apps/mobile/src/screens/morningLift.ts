@@ -11,3 +11,9 @@ export function sheetRelease(dy: number, rm: boolean): 'lift' | 'spring' | 'snap
   if (dy < -LIFT_PX) return 'lift';
   return rm || dy === 0 ? 'snap' : 'spring';
 }
+
+/** 끄는 동안 한지 자리: 잡은 순간의 자리(base — 스프링 중이면 그 중간 자리) + 이동, 아래로는 0까지만(리뷰 L3 — 다시 잡을 때 튐 0) */
+export function sheetDrag(base: number, ty: number): number {
+  'worklet';
+  return Math.min(0, base + ty);
+}

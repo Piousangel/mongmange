@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { LIFT_PX, SHEET_RETURN, sheetRelease } from '../src/screens/morningLift';
+import { LIFT_PX, SHEET_RETURN, sheetDrag, sheetRelease } from '../src/screens/morningLift';
 
 describe('한지 놓기', () => {
   it('문턱을 넘으면 건져 올림, 못 넘으면 스프링 복귀, 모션 줄이기면 바로 제자리', () => {
@@ -24,5 +24,16 @@ describe('한지 놓기', () => {
     expect(fin).toMatch(/sheetRelease\(drag\.value, RM\)/);
     expect(fin).toMatch(/withSpring\(0, SHEET_RETURN\)/);
     expect(fin).not.toMatch(/else drag\.value = 0;/);
+  });
+  it('스프링 중 다시 잡으면 지금 자리에서 이어받는다(리뷰 L3 — 첫 프레임 제자리 튐 0)', () => {
+    // 되돌아오던 한지가 -60에 있을 때 다시 잡음 → 이동 0이면 -60 그대로, 위로 끌면 그만큼 더, 아래로는 0까지만
+    expect(sheetDrag(-60, 0)).toBe(-60);
+    expect(sheetDrag(-60, -30)).toBe(-90);
+    expect(sheetDrag(-60, 100)).toBe(0);
+    expect(sheetDrag(0, -10)).toBe(-10);
+    const src = readFileSync(path.join(__dirname, '../src/screens/MorningScreen.tsx'), 'utf8');
+    const pan = src.slice(src.indexOf('usePanGesture('), src.indexOf('onFinalize'));
+    expect(pan).toMatch(/onBegin: \(\) => \{[^}]*cancelAnimation\(drag\);[^}]*dragBase\.value = drag\.value;/);
+    expect(pan).toMatch(/drag\.value = sheetDrag\(dragBase\.value, e\.translationY\);/);
   });
 });

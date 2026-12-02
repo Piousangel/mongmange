@@ -9,8 +9,8 @@ import { lockShape } from '../render/shapeLock';
 import { Mongmangi, REST_FRAME, type BodyFrame } from '../render/Mongmangi';
 import { KText, track, useFontScale } from '../ui/type';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
-import Animated, { runOnJS, useAnimatedStyle, useDerivedValue, useSharedValue, withSpring } from 'react-native-reanimated';
-import { SHEET_RETURN, sheetRelease } from './morningLift';
+import Animated, { runOnJS, useAnimatedStyle, useDerivedValue, useSharedValue, withSpring, cancelAnimation } from 'react-native-reanimated';
+import { SHEET_RETURN, sheetDrag, sheetRelease } from './morningLift';
 import { firstDreamText, morningLine, visibleCaption } from '../game/text';
 import { useFeature } from '../features';
 import { displayName } from '../game/naming';
@@ -60,6 +60,7 @@ export function MorningScreen({
 }) {
   const { width, height } = useWindowDimensions();
   const drag = useSharedValue(0);
+  const dragBase = useSharedValue(0);
   const liftAt = useSharedValue(developed ? -1e9 : 1e12);
   const [lifted, setLifted] = useState(!!developed);
   // 라이브 카드(마블링 셰이더 2~3개 + makeDreamArt)는 물 빠짐 연출이 끝난 뒤에 마운트한다 — 셰이더 컴파일이 물 빠짐 프레임을 잡지 않게(v1.2 리뷰 ①)
@@ -78,10 +79,16 @@ export function MorningScreen({
   };
 
   const pan = usePanGesture({
+    // 스프링으로 돌아오는 중 다시 잡으면 그 자리에서 이어받는다(리뷰 L3)
+    onBegin: () => {
+      'worklet';
+      cancelAnimation(drag);
+      dragBase.value = drag.value;
+    },
     onUpdate: (e) => {
       'worklet';
       if (liftAt.value < 1e11) return;
-      drag.value = Math.min(0, e.translationY);
+      drag.value = sheetDrag(dragBase.value, e.translationY);
     },
     onFinalize: () => {
       'worklet';
