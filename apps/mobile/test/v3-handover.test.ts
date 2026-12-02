@@ -52,6 +52,11 @@ describe('화면: 긋기 단계 없음', () => {
     expect(app).not.toContain("t('v3.word.strokePrompt')");
     expect(app).toMatch(/onPick=\{\(p\) => \{[\s\S]*?dispatch\(handoverEvent\(p,/);
   });
+  it('v3에서는 획 붙는 소리를 내지 않는다(건네기 = 화면에 획 0, 리뷰 L1)', () => {
+    const v3Branch = app.slice(app.indexOf("case 'strokeAccepted':"), app.indexOf("case 'strokeRejected':"));
+    const inV3 = v3Branch.slice(v3Branch.indexOf('if (isV3Mode())'), v3Branch.indexOf('break;'));
+    expect(inV3).not.toContain("sound.play('strokeAttach')");
+  });
   it('문구: 버튼 = 몽망이에게 건네기, 안내 교체, strokePrompt 삭제(ko·en)', () => {
     const ko = messages('ko') as Record<string, string>;
     const en = messages('en') as Record<string, string>;

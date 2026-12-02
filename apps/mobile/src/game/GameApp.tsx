@@ -337,8 +337,7 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
               break;
             case 'strokeAccepted':
               if (isV3Mode()) {
-                // V8: 획 씻기 없음. 마시고 대답은 홈에서
-                sound.play('strokeAttach');
+                // V8: 획 씻기 없음. 마시고 대답은 홈에서. 12-02 결정 1: 건네기는 몸에 붙는 획이 없어 획 붙는 소리를 내지 않는다(리뷰 L1)
                 if (returnTimer.current) clearTimeout(returnTimer.current);
                 returnTimer.current = setTimeout(() => setMode('home'), V3_RETURN_MS);
                 break;

@@ -17,7 +17,7 @@ import { InkList, InkSticks, KeptStick } from './InkSticks';
 import { NameTitle } from './NameTitle';
 import { inkPickerOpen } from '../game/look';
 import { DRINK_MS, NO_CUE, answerPose, drinks, type CueValue } from '../render/answer';
-import { CAPTION_FADE_MS, CAPTION_HOLD_MS, NIGHT_TITLE_K, inkstoneA11yActions, v3HomeTitle } from '../game/v3Flow';
+import { CAPTION_FADE_MS, CAPTION_HOLD_MS, NIGHT_TITLE_K, inkstoneA11yActions, nightTitleChange, v3HomeTitle } from '../game/v3Flow';
 
 const RM = PARAMS.rm;
 const TIDE_MS = RM ? 400 : 2400;
@@ -172,10 +172,12 @@ export function GameHome({
   const nightK = useDerivedValue(() => (RM ? level.value : clamp01((level.value - 0.3) / 0.35)));
   // 12-02 결정 6: 제목 낮/밤은 밤 팔레트 문턱(nightK ≥ 0.5)을 넘는 순간에만 JS로 알린다(프레임마다 렌더하지 않음)
   const [nightTitle, setNightTitle] = useState(asleep);
+  const v3On = !!v3;
   useAnimatedReaction(
     () => nightK.value >= NIGHT_TITLE_K,
     (now, prev) => {
-      if (now !== prev) runOnJS(setNightTitle)(now);
+      const c = nightTitleChange(now, prev, v3On);
+      if (c !== null) runOnJS(setNightTitle)(c);
     },
   );
 
@@ -277,7 +279,7 @@ export function GameHome({
   const sleepy = !asleep && sim.canPutToSleep(state, now);
   // v3 제목은 짧게('n번째 밤', 이레 밤이면 '· 이레') — 세로 제목이 길어 안내 문장·몸에 닿지 않게
   // 이레 표기는 제목에 넣지 않고 낙관 아래 작은 표지로(세로 제목이 길어져 안내 한 줄·몸에 닿지 않게, 리뷰 M3·L6)
-  const v3Title = v3 ? v3HomeTitle(v3, nightTitle ? 1 : 0) : null;
+  const v3Title = v3 ? v3HomeTitle(v3, { asleep, nightK: nightTitle ? 1 : 0 }) : null;
   const v3Label = v3Title ? t(v3Title.key, { n: v3Title.n }) : null;
   const title = v3 ? v3Label! : (reveal === 'all' ? t('day.title', { day: dayName(state.dayIndex) }) : '');
   const bodyR = 0.75 * s * L.wpx;

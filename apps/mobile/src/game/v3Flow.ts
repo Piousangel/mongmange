@@ -233,9 +233,20 @@ export const NIGHT_TITLE_K = 0.5;
 
 /**
  * v3 홈 제목(12-02 팀 결정 6): 낮 '{n}번째 날', 밤 '{n}번째 밤'. n은 같은 값(함께 잔 밤 + 1, M6) — '{n}번째 밤을 맞는 날'.
- * 전환은 밤 팔레트 문턱(nightK ≥ 0.5)에 묶는다. 완성('다 여문 몽망이')은 낮·밤 그대로
+ * 깨어 있을 때는 밤 팔레트 문턱(nightK ≥ 0.5)에 묶는다(깸 전환 중 팔레트와 함께 바뀜). 재운 순간부터는 밤 머리글이 곧장 밤이다
+ * (문턱 전 약 1초 '날'이 보이지 않게, 리뷰 L2). 완성('다 여문 몽망이')은 낮·밤 그대로
  */
-export function v3HomeTitle(h: { night: number; complete: boolean }, nightK: number): { key: 'v3.day' | 'v3.night' | 'v3.complete'; n: number } {
+export function v3HomeTitle(h: { night: number; complete: boolean }, at: { asleep: boolean; nightK: number }): { key: 'v3.day' | 'v3.night' | 'v3.complete'; n: number } {
   if (h.complete) return { key: 'v3.complete', n: h.night };
-  return { key: nightK >= NIGHT_TITLE_K ? 'v3.night' : 'v3.day', n: h.night };
+  return { key: at.asleep || at.nightK >= NIGHT_TITLE_K ? 'v3.night' : 'v3.day', n: h.night };
+}
+
+/**
+ * 밤 보간 문턱 넘김 → JS 제목 상태로 알릴 값(null = 알리지 않음). useAnimatedReaction 안에서 부른다.
+ * 처음 값(prev null)·같은 값·v3 꺼짐(옛 홈)이면 알리지 않는다 — 옛 홈 렌더 횟수를 늘리지 않게(리뷰 L3)
+ */
+export function nightTitleChange(now: boolean, prev: boolean | null, v3On: boolean): boolean | null {
+  'worklet';
+  if (!v3On || prev === null || now === prev) return null;
+  return now;
 }

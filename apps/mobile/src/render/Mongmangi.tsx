@@ -485,6 +485,7 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
       if (fr <= 0.01 || k < 0 || !r) continue;
       // 중심에서 바깥으로 1.9배
       const c = r.positions;
+      if (c.length === 0) continue; // 건네기 획(점열 0개)은 리본이 비어 있다 — 0으로 나누지 않는다(리뷰 L5)
       let mx = 0;
       let my = 0;
       for (let j = 0; j < c.length; j += 2) {
