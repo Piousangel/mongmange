@@ -179,6 +179,7 @@ export function GameHome({
       const c = nightTitleChange(now, prev, v3On);
       if (c !== null) runOnJS(setNightTitle)(c);
     },
+    [v3On],
   );
 
   const frame = useDerivedValue<BodyFrame>(() => {

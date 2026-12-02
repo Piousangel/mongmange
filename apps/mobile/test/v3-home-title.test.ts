@@ -21,12 +21,17 @@ describe('v3 홈 제목', () => {
     expect(v3HomeTitle({ night: 28, complete: true }, { asleep: false, nightK: 0 }).key).toBe('v3.complete');
     expect(v3HomeTitle({ night: 28, complete: true }, { asleep: true, nightK: 1 }).key).toBe('v3.complete');
   });
-  it('문턱 넘김 알림: 처음 값·같은 값·플래그 꺼짐에서는 알리지 않는다(리뷰 L3)', () => {
-    expect(nightTitleChange(true, null, true)).toBeNull();
+  it('문턱 넘김 알림: 같은 값·플래그 꺼짐에서는 알리지 않는다(리뷰 L3)', () => {
     expect(nightTitleChange(true, true, true)).toBeNull();
+    expect(nightTitleChange(true, null, false)).toBeNull();
+    expect(nightTitleChange(false, null, false)).toBeNull();
     expect(nightTitleChange(true, false, false)).toBeNull();
     expect(nightTitleChange(true, false, true)).toBe(true);
     expect(nightTitleChange(false, true, true)).toBe(false);
+  });
+  it('처음 값(prev null)은 v3에서 지금 문턱 상태를 그대로 알린다 — reaction 재등록 순간을 놓치지 않게(리뷰 R2)', () => {
+    expect(nightTitleChange(true, null, true)).toBe(true);
+    expect(nightTitleChange(false, null, true)).toBe(false);
   });
   it('문구 v3.day(ko·en) — 달력처럼 읽히는 day.name을 쓰지 않는다', () => {
     expect((messages('ko') as Record<string, string>)['v3.day']).toBe('{n}번째 날');
@@ -35,6 +40,6 @@ describe('v3 홈 제목', () => {
     expect(home).not.toMatch(/t\('v3\.night', \{ n: v3\.night \}\)/);
     // 홈이 실제 상태를 넘긴다: 잠 여부 + 문턱을 넘긴 보간(고정값을 넘기면 실패 — 리뷰 M2 변이 B)
     expect(home).toMatch(/v3HomeTitle\(v3, \{ asleep, nightK: nightTitle \? 1 : 0 \}\)/);
-    expect(home).toMatch(/useAnimatedReaction\(\s*\(\) => nightK\.value >= NIGHT_TITLE_K,\s*\(now, prev\) => \{\s*const c = nightTitleChange\(now, prev, v3On\);\s*if \(c !== null\) runOnJS\(setNightTitle\)\(c\);/);
+    expect(home).toMatch(/useAnimatedReaction\(\s*\(\) => nightK\.value >= NIGHT_TITLE_K,\s*\(now, prev\) => \{\s*const c = nightTitleChange\(now, prev, v3On\);\s*if \(c !== null\) runOnJS\(setNightTitle\)\(c\);\s*\},\s*\[v3On\],/);
   });
 });
