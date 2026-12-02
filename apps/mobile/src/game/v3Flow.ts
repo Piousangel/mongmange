@@ -6,6 +6,24 @@ import { CUE, type CueValue } from '../render/answer';
 export type V3Cue = Omit<CueValue, 'at'> & { key: number };
 
 /**
+ * '몽망이에게 건네기'(12-02 팀 결정 1): 한 마디를 고르면 긋기 단계 없이 바로 이 write 이벤트를 보낸다.
+ * 획 필드는 비운다(raw: [] — 화면에 획 자국 0, 점열 저장 0). jeong은 플래그가 켜졌을 때만 싣는다(리뷰 M2: 꺼짐 = M4 이전 모양)
+ */
+export function handoverEvent(
+  pick: { interpretation: v3.Interpretation; chars: number },
+  flags: { birthShape: boolean; jeong: boolean },
+): { type: 'write'; word: v3.WordInput; chars: number; raw: []; birthShape: boolean; jeong?: true } {
+  return {
+    type: 'write',
+    word: { ...v3.storedWordOf(pick.interpretation), lexVer: v3.LEX_VER, source: 'keyboard' },
+    chars: pick.chars,
+    raw: [],
+    birthShape: flags.birthShape,
+    ...(flags.jeong ? { jeong: true as const } : {}),
+  };
+}
+
+/**
  * 판정 → 대답 신호(V7 최소판).
  * - 곁 대답(위기)은 넓은 그물 가라앉음 대답과 **같은 모양**(가라앉음 몸짓 + 곁으로 와서 붙어 앉기, 강도 1)이다. 위기만의 몸짓·숨·알림이 없다(리뷰 M2, heart-grain 8-0 E3).
  * - 배고픔 낱말(사전 표지 hunger: 배고파·꼬르륵·hungry…)은 기쁨 호 없이 제자리에서 유저를 본다(QA-3 R4-3, 리뷰 M1).
@@ -208,4 +226,27 @@ export function queueGreet<F>(q: GreetQueue<F>, greet: F): GreetQueue<F> {
 }
 export function queueCaption<F>(q: GreetQueue<F>, signal: v3.JeongSignal): GreetQueue<F> {
   return q.captions.includes(signal) ? q : { ...q, captions: [...q.captions, signal] };
+}
+
+/** 밤 팔레트 문턱(12-02 팀 결정 6): 홈 밤 보간이 이 값 이상이면 제목도 밤으로 바뀐다 */
+export const NIGHT_TITLE_K = 0.5;
+
+/**
+ * v3 홈 제목(12-02 팀 결정 6): 낮 '{n}번째 날', 밤 '{n}번째 밤'. n은 같은 값(함께 잔 밤 + 1, M6) — '{n}번째 밤을 맞는 날'.
+ * 깨어 있을 때는 밤 팔레트 문턱(nightK ≥ 0.5)에 묶는다(깸 전환 중 팔레트와 함께 바뀜). 재운 순간부터는 밤 머리글이 곧장 밤이다
+ * (문턱 전 약 1초 '날'이 보이지 않게, 리뷰 L2). 완성('다 여문 몽망이')은 낮·밤 그대로
+ */
+export function v3HomeTitle(h: { night: number; complete: boolean }, at: { asleep: boolean; nightK: number }): { key: 'v3.day' | 'v3.night' | 'v3.complete'; n: number } {
+  if (h.complete) return { key: 'v3.complete', n: h.night };
+  return { key: at.asleep || at.nightK >= NIGHT_TITLE_K ? 'v3.night' : 'v3.day', n: h.night };
+}
+
+/**
+ * 밤 보간 문턱 넘김 → JS 제목 상태로 알릴 값(null = 알리지 않음). useAnimatedReaction 안에서 부른다.
+ * 처음 값(prev null)·같은 값·v3 꺼짐(옛 홈)이면 알리지 않는다 — 옛 홈 렌더 횟수를 늘리지 않게(리뷰 L3)
+ */
+export function nightTitleChange(now: boolean, prev: boolean | null, v3On: boolean): boolean | null {
+  'worklet';
+  if (!v3On || prev === null || now === prev) return null;
+  return now;
 }

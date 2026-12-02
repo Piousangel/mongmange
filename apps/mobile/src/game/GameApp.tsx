@@ -50,7 +50,7 @@ import {
   type GreetQueue,
 } from './v3Flow';
 import { GREET_MS } from '../render/answer';
-import { A11Y_GRIND_MS, WORD_SHEET_INITIAL, cueOf, sheetGrindMode, sheetGrindOn, sheetGrindStep, wordSheetClose, wordSheetOnAppState, type SheetGrindEvent, type V3Cue } from './v3Flow';
+import { A11Y_GRIND_MS, WORD_SHEET_INITIAL, cueOf, handoverEvent, sheetGrindMode, sheetGrindOn, sheetGrindStep, wordSheetClose, wordSheetOnAppState, type SheetGrindEvent, type V3Cue } from './v3Flow';
 import { rejectText } from './text';
 import { requestReview } from './review';
 import { createReviewAsker } from './reviewPolicy';
@@ -337,8 +337,7 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
               break;
             case 'strokeAccepted':
               if (isV3Mode()) {
-                // V8: 획 씻기 없음. 마시고 대답은 홈에서
-                sound.play('strokeAttach');
+                // V8: 획 씻기 없음. 마시고 대답은 홈에서. 12-02 결정 1: 건네기는 몸에 붙는 획이 없어 획 붙는 소리를 내지 않는다(리뷰 L1)
                 if (returnTimer.current) clearTimeout(returnTimer.current);
                 returnTimer.current = setTimeout(() => setMode('home'), V3_RETURN_MS);
                 break;
@@ -807,10 +806,10 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
             names={state?.name?.text ? [state.name.text] : []}
             onClose={() => setWordSheet(wordSheetClose)}
             onPick={(p) => {
+              // 12-02 결정 1: 긋기 단계 없음 — 시트를 닫고 바로 건넨다. 붓이 스스로 몽망이에게 닿는 연출은 wordAccepted의 대답 신호(붓 칸에서)
               pendingWord.current = p;
               setWordSheet(wordSheetClose);
-              setMode('stroke');
-              later(() => flash(t('v3.word.strokePrompt'), 3600), 300);
+              dispatch(handoverEvent(p, { birthShape: isOn('birthTraits'), jeong: isOn('jeong') }));
             }}
           />
           <InkstoneSheet

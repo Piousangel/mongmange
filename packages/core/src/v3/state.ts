@@ -109,7 +109,10 @@ export interface WordInput {
 
 export type V3Event =
   | SimEvent
-  /** 한 마디 + 붓 한 획. 판정(사전·위기 대조)은 앱이 끝낸 뒤 말결만 싣는다 — 쓴 글자는 이벤트에도 없다(R1·R8) */
+  /**
+   * 한 마디 + 붓 한 획. 판정(사전·위기 대조)은 앱이 끝낸 뒤 말결만 싣는다 — 쓴 글자는 이벤트에도 없다(R1·R8).
+   * 12-02 결정 1('몽망이에게 건네기'): 앱은 raw를 비워 보낸다(획 자국·점열 저장 0). 손 획 raw는 옛 이벤트 재생용으로 남는다
+   */
   | {
       type: 'write';
       at: Millis;
@@ -383,7 +386,9 @@ export function reduceV3(s: V3State, e: V3Event): V3Step {
         return { state: st, effects: out };
       }
       const night = nightOf(st);
-      const r = simReduce(st.sim, { type: 'stroke', at: e.at, raw: e.raw, level: e.level, birthShape: e.birthShape });
+      // 12-02 결정 1: raw가 비면 '건네기'(긋지 않음) — 점열 0개 기록으로 말 ↔ 붙은 획 1:1을 지킨다
+      const handover = e.raw.length === 0;
+      const r = simReduce(st.sim, { type: 'stroke', at: e.at, raw: e.raw, level: e.level, birthShape: e.birthShape, ...(handover ? { handover: true } : {}) });
       const acc = r.effects.find((x) => x.type === 'strokeAccepted');
       if (!acc || acc.type !== 'strokeAccepted') {
         out.push(...r.effects.filter((x) => x.type !== 'strokeRejected'));

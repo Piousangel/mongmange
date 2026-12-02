@@ -206,7 +206,11 @@ export interface NightContext {
 
 export type Event =
   /** birthShape = M1 타고남 플래그가 켜진 앱: 그 개체의 체형으로 부착(D-12 개정 ①). 없으면 기본형 — 빌드 1과 같다 */
-  | { type: 'stroke'; at: Millis; raw: RawPoint[]; level?: AttachLevel; birthShape?: boolean }
+  /**
+   * handover = v3 '몽망이에게 건네기'(12-02 팀 결정 1): 유저가 긋지 않는다. raw는 비어 있고, 점열 0개 기록이 붙어 그 날의 획 자리만 채운다
+   * (말 ↔ 붙은 획 1:1·세이브 모양 그대로, 화면에 획 자국 0). 측정(ledger.stroke)도 없다
+   */
+  | { type: 'stroke'; at: Millis; raw: RawPoint[]; level?: AttachLevel; birthShape?: boolean; handover?: boolean }
   | { type: 'washStroke'; at: Millis }
   | { type: 'grind'; at: Millis; durationMs: number }
   /** 몽망이 탭 = 쓰다듬기, holdMs ≥ 500 = 문지르기(길게 누르기). 종이 탭 = 그쪽을 봄 */
