@@ -19,7 +19,8 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient } from '../generated/prisma/client';
 import { LocalObjectStore } from '../storage/local-store';
 import type { ObjectStore } from '../storage/object-store';
-import { SAVE_SCHEMA, SIM_SCHEMA } from '../version';
+import { SAVE_SCHEMA, SAVE_V3, SIM_SCHEMA } from '../version';
+import { schemaGap, type ServerSchemas } from './schema-guard';
 import { PLATFORMS, type OtaPlatform } from './protocol';
 import { insideRepo, publishRollback, publishUpdate, republish, type Signer } from './publish';
 
@@ -85,15 +86,12 @@ function resolveRuntime(platform: OtaPlatform, channel: string): string {
   return rv;
 }
 
-/** architecture 3-11 '세이브 형식을 바꾸는 OTA는 서버를 먼저': 운영 /healthz의 형식 버전이 이 번들(core)보다 낮으면 중단 */
+/** architecture 3-11 '세이브 형식을 바꾸는 OTA는 서버를 먼저': 운영 /healthz의 형식 판(v3 포함)이 이 번들(core)보다 낮으면 중단 */
 async function schemaGuard(serverUrl: string): Promise<void> {
   const r = await fetch(`${serverUrl.replace(/\/+$/, '')}/healthz`);
   if (!r.ok) fail(`/healthz ${r.status}`);
-  const h = (await r.json()) as { saveSchema?: number; simSchema?: number };
-  if (typeof h.saveSchema !== 'number' || typeof h.simSchema !== 'number') fail('/healthz에 saveSchema·simSchema가 없다');
-  if (h.saveSchema < SAVE_SCHEMA || h.simSchema < SIM_SCHEMA) {
-    fail(`서버가 이 번들의 세이브 형식을 모른다(서버 save ${h.saveSchema}·sim ${h.simSchema} < 번들 save ${SAVE_SCHEMA}·sim ${SIM_SCHEMA}) — 서버를 먼저 배포`);
-  }
+  const gap = schemaGap((await r.json()) as ServerSchemas, { saveSchema: SAVE_SCHEMA, simSchema: SIM_SCHEMA, saveV3: SAVE_V3 });
+  if (gap) fail(gap);
 }
 
 async function main(): Promise<void> {

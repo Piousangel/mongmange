@@ -26,6 +26,8 @@ apps/server/deploy/deploy.sh --apply k6                                 # 처리
 
 `--apply` 안전장치: ① 모든 단계 전에 `check` ② 자리표시자 거부(`PROJECT_NUMBER` 0만·`REPLACE`·Supabase 주소 꼴) + `gcloud projects describe` 번호 대조 ③ `build`는 HEAD에 B7a(`DB_QUERY_TIMEOUT_MS`·`RATE_LIMIT_MAX_KEYS`)가 없거나 apps/server·packages가 더러우면 멈춤 ④ `deploy`는 비밀마다 enabled 판이 없으면 멈춤 ⑤ `smoke`는 하나라도 틀리면 까닭을 찍고 실패 ⑥ `budget`·로그 제외·리소스 생성은 이미 있으면 건너뜀(다시 돌려도 안전).
 
+**세이브 판을 올린 릴리스(봉투·sim·v3 판 — 예: 12-02 v3 판 4 롤백 게이트)는 서버를 먼저 배포하고, 앱 빌드·OTA는 서버 `smoke` 통과 뒤에 낸다.** `check`가 계약 `SAVE_V3_BLOCK_VERSION` ≥ core `V3_VERSION`(같은 소스 정적 대조), `smoke`가 운영 `/healthz`의 `saveV3` ≥ 이 소스의 `V3_VERSION`, OTA 게시(`ota-cli publish --server-url`)가 `/healthz`의 형식 판(saveSchema·simSchema·saveV3) ≥ 번들 판을 확인한다. 옛 서버가 받은 새 판 본은 `validated=false`로 원문만 보관되고, 서버를 올려도 **다시 검증하지 않는다**(그 기기가 다음에 올릴 때 새 본이 validated로 덮는다).
+
 ## 2. 설정값과 근거
 
 | 설정 | 값 | 근거 |
