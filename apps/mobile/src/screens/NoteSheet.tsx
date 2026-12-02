@@ -235,6 +235,12 @@ function CardViewer({ card, strokes, onClose, look, owner, mong }: { card: sim.D
   return (
     <View style={[StyleSheet.absoluteFill, styles.viewer, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 12 }]} accessibilityViewIsModal testID="card-viewer">
       <DreamCard card={card} strokes={st} labels={labels} width={w} a11yLabel={cardA11y(card, line, [caption])} look={look} sealSeed={sealSeed} mong={mong} />
+      {/* v3 바탕 카드는 카드 위 문장을 그리지 않는다(몸·땅 무대와 겹침) → 아침 화면처럼 카드 아래에 단다. 스크린리더는 카드 설명에서 읽는다 */}
+      {mong?.bg && (
+        <KText style={[styles.viewerLine, { maxWidth: w }]} maxFontSizeMultiplier={1.5} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden testID="viewer-line">
+          {line}
+        </KText>
+      )}
       {caption && (
         <KText style={[styles.viewerCaption, { maxWidth: w }]} maxFontSizeMultiplier={1.5} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden testID="viewer-caption">
           {caption}
@@ -340,6 +346,7 @@ const styles = StyleSheet.create({
   thumbText: { marginTop: 6, fontFamily: SANS, fontSize: 12, lineHeight: 16, color: PALETTE.day.textSub },
   viewer: { backgroundColor: 'rgba(12,16,29,0.96)', alignItems: 'center', justifyContent: 'center' },
   viewerActions: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 8 },
+  viewerLine: { marginTop: 12, textAlign: 'center', fontFamily: SERIF, fontSize: 15, lineHeight: 23, color: PALETTE.night.text, letterSpacing: track.serif(15) },
   viewerCaption: { marginTop: 12, textAlign: 'center', fontFamily: SERIF, fontSize: 14, lineHeight: 22, color: PALETTE.night.textSub, letterSpacing: track.serif(14) },
   viewerClose: { minHeight: 44, minWidth: 88, justifyContent: 'center', alignItems: 'center', marginTop: 10 },
   toggle: { width: 46, height: 26, borderRadius: 13, borderWidth: 1, borderColor: PALETTE.day.textSub, justifyContent: 'center' },

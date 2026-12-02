@@ -55,6 +55,7 @@ import {
   type MotifInkLayer,
   cardMongScene,
   BODY_INK_EDGE,
+  CARD_MARGIN_DOTS,
   GRIEF_BG_ASSET,
   JJOK_TINT,
   mongExtentW,
@@ -159,6 +160,8 @@ export interface DreamArt {
   dots: { x: number; y: number; r: number; kind: 'past' | 'now' | 'future' }[];
   /** 점 줄이 한지 밖(남색 여백)에 있나 — 그러면 밝은 토큰으로 칠한다 */
   dotsOnMargin: boolean;
+  /** 한지 밖 점 줄의 칠(core CARD_MARGIN_DOTS — 한지색·날별 α·앞날 고리 굵기 px). 바탕 없는 카드 = null(옛 칠) */
+  dotsStyle: { color: string; alpha: { past: number; now: number; future: number }; ringW: number } | null;
   /** v3 카드 몽망이(opts.mong): 몸·빗 먹, 향한 쪽 뒤집기, 몸 바닥 y·몸 실제 폭(px), 무광. null = 지금 카드 */
   mong: { color: string; flip: boolean; bottom: number; bodyW: number; matte: boolean } | null;
   /**
@@ -614,17 +617,21 @@ export function makeDreamArt(input: DreamCardInput, aspect: DreamAspect, widthPx
   const d = layout.dots;
   // v3 바탕 카드: 점 줄을 한지 밖 아래 여백 가운데로(몸 발치·그림자·앞 풀과 겹침 — PM 결정, QA-1 리뷰 M2)
   const dotsY = bgSpec ? sh.y + sh.h + (layout.height - sh.y - sh.h) / 2 : d.y;
+  // 한지 밖 점은 지름을 키운다(12-02 PM 렌더: 남색 여백에서 너무 작음 — CARD_MARGIN_DOTS)
+  const dotR = bgSpec ? CARD_MARGIN_DOTS.r : d.r;
   const dots = Array.from({ length: 7 }, (_, i) => ({
     x: u(d.x + (i - 3) * d.gap),
     y: u(dotsY),
-    r: u(d.r) * (i === idx ? 1.25 : 1),
+    r: u(dotR) * (i === idx ? 1.25 : 1),
     kind: (i < idx ? 'past' : i === idx ? 'now' : 'future') as 'past' | 'now' | 'future',
   }));
   return {
     W,
     H,
     scene,
-    layout,
+    // v3 바탕 카드: 아침 문장·보조 줄(옛 0.98 W ≈ 0.78 H)이 몸·땅 무대 한가운데에 놓인다 → 그리지 않는다(이름 세로줄만 — 위 오른쪽 하늘).
+    // 아침 화면은 카드 아래에 같은 문장을 크게 보이고, 크게 보기(CardViewer)도 아래에 문장을 단다. 스크린리더는 카드 설명(a11yLabel)에서 읽는다
+    layout: bgSpec ? { ...layout, text: layout.text.filter((t) => t.key === 'name') } : layout,
     c0,
     sheetPath,
     shadowRect: { x: u(sh.x) + u(0.004), y: u(sh.y) + u(0.012), width: u(sh.w), height: u(sh.h) },
@@ -641,6 +648,7 @@ export function makeDreamArt(input: DreamCardInput, aspect: DreamAspect, widthPx
     titleSafe: v1 ? titleSafeArea(layout, input.labels ?? defaultLabels(input.card), W) : null,
     dots,
     dotsOnMargin: bgSpec !== null,
+    dotsStyle: bgSpec ? { color: CARD_MARGIN_DOTS.color, alpha: CARD_MARGIN_DOTS.alpha, ringW: u(CARD_MARGIN_DOTS.ringW) } : null,
     // 블러 마스크 장치 0.5px 하한(눈 소실 결함과 같은 GPU 문턱). 큰 카드는 입력 그대로
     blur: { shadow: blurFloorPt(W * 0.012, opts.devicePerUnit ?? 1), fold: blurFloorPt(W * 0.003, opts.devicePerUnit ?? 1) },
     motifInk,
@@ -1150,7 +1158,9 @@ export function DreamCardArt({ art }: { art: DreamArt }) {
         </Group>
         )}
         {/* 일곱 날 점 줄(05b에서 가져온 장치) */}
-        {art.dots.map((d, i) =>
+        {/* 한지 밖 점 줄(v3 바탕)은 아래 — 한지 오림(clip) 밖에 그린다 */}
+        {!art.dotsStyle &&
+          art.dots.map((d, i) =>
           d.kind === 'future' ? (
             <Circle key={i} cx={d.x} cy={d.y} r={d.r} style="stroke" strokeWidth={W * 0.0012} color={nightArt || art.dotsOnMargin ? NIGHT_SUB_TEXT : PALETTE.day.inkFaded} />
           ) : (
@@ -1170,6 +1180,16 @@ export function DreamCardArt({ art }: { art: DreamArt }) {
           </Group>
         )}
       </Group>
+      {/* 한지 밖 남색 여백의 점 줄(v3 바탕): 한지 오림 밖이라 여기서 그린다(오림 안에 두면 잘려 보이지 않았다 — 12-02 PM 렌더).
+          한지색 α — 앞날 = 고리, 지난 날·오늘 = 찬 점(오늘이 가장 짙고 크다) */}
+      {art.dotsStyle &&
+        art.dots.map((d, i) =>
+          d.kind === 'future' ? (
+            <Circle key={i} cx={d.x} cy={d.y} r={d.r} style="stroke" strokeWidth={art.dotsStyle!.ringW} color={art.dotsStyle!.color} opacity={art.dotsStyle!.alpha.future} />
+          ) : (
+            <Circle key={i} cx={d.x} cy={d.y} r={d.r} color={art.dotsStyle!.color} opacity={art.dotsStyle!.alpha[d.kind]} />
+          ),
+        )}
     </Group>
   );
 }

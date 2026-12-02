@@ -145,6 +145,84 @@ describe('v3 꿈 바탕 렌더', () => {
     expect(n.bg).toBeNull();
   });
 
+  // WCAG 상대 휘도·대비(비텍스트 3:1 근사)
+  const relLum = (c: readonly number[]) => {
+    const f = (v: number) => {
+      const x = v / 255;
+      return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+    };
+    return 0.2126 * f(c[0]!) + 0.7152 * f(c[1]!) + 0.0722 * f(c[2]!);
+  };
+  const contrast = (a: readonly number[], b: readonly number[]) => {
+    const [x, y] = [relLum(a), relLum(b)].sort((p, q) => q - p) as [number, number];
+    return (x + 0.05) / (y + 0.05);
+  };
+  const hexRgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const over = (fg: readonly number[], a: number, bg: readonly number[]) => fg.map((c, i) => c * a + bg[i]! * (1 - a));
+
+  it('7점 줄(한지 밖 여백) 가독성: 한지색 α 0.55~0.7, 지름 소폭 확대(오늘 ×1.25 비율 그대로, 여백 안), 남색 여백과 대비 ≥ 3:1', async () => {
+    const D = core.CARD_MARGIN_DOTS;
+    expect(D.color).toBe(core.PALETTE.day.bg);
+    for (const k of ['past', 'now', 'future'] as const) {
+      expect(D.alpha[k]).toBeGreaterThanOrEqual(0.55);
+      expect(D.alpha[k]).toBeLessThanOrEqual(0.7);
+    }
+    const base = DC.makeDreamArt({ card: card('center.rain'), strokes: [] }, '4:5', W, 1, { devicePerUnit: 1 });
+    const bg = core.dreamBgSpec('field', 0x1234567);
+    const { art, px } = await shoot(core.cardMongSpec('dream', { grief: false, bg }));
+    const lay = art.layout;
+    const sheetBottom = lay.sheet.y + lay.sheet.h;
+    const margin = lay.height - sheetBottom;
+    // 지름: 옛 점(0.0055 W)보다 크고, 오늘 점 = 1.25배, 여백 반(점 줄 가운데에서 한지·카드 끝까지) 안
+    const r = art.dots.find((d) => d.kind === 'past')!.r / W;
+    const rNow = art.dots.find((d) => d.kind === 'now')!.r / W;
+    expect(r).toBeGreaterThan(base.layout.dots.r * 1.15);
+    expect(rNow / r).toBeCloseTo(1.25, 6);
+    expect(rNow + D.ringW / 2).toBeLessThan(margin / 2 - 0.006);
+    expect(art.dotsStyle).toEqual({ color: D.color, alpha: D.alpha, ringW: D.ringW * W });
+    // 대비: 실제 렌더에서 점 사이 여백 화소(점 줄 높이)를 재고, 토큰 색을 α로 얹은 값과 비교
+    const y = art.dots[0]!.y;
+    for (let i = 0; i < 6; i++) {
+      const x = (art.dots[i]!.x + art.dots[i + 1]!.x) / 2;
+      const back = px(x, y);
+      for (const k of ['past', 'now', 'future'] as const) expect(contrast(over(hexRgb(D.color), D.alpha[k], back), back), `${k} @${i}`).toBeGreaterThanOrEqual(3);
+    }
+    // 렌더된 오늘 점 가운데 화소도 3:1 이상(헤드리스 실제 칠)
+    const now = art.dots.find((d) => d.kind === 'now')!;
+    expect(contrast(px(now.x, now.y), px((art.dots[0]!.x + art.dots[1]!.x) / 2, y))).toBeGreaterThanOrEqual(3);
+    // 바탕 없는 카드 = 옛 점 그대로(스타일 없음)
+    expect(base.dotsStyle).toBeNull();
+    expect(base.dots.find((d) => d.kind === 'past')!.r / W).toBeCloseTo(base.layout.dots.r, 9);
+  }, 120000);
+
+  it('v3 바탕 카드: 아침 문장·보조 줄(옛 0.78 H 제목 줄)은 그리지 않는다 — 남은 이름 줄은 몸·땅 무대와 겹치지 않음, 바탕 없는 카드는 그대로', () => {
+    const labelsKo = { name: '몽망이·닷새째', line: '물 위에 작은 빛이 오래 머물렀어요', sub: '비 · 닷새째 밤' };
+    const labelsEn = { name: 'Mongmangi · Day 5', line: 'A small light stayed on the water for a long time', sub: 'Rain · Night 5' };
+    const specs = [
+      ...core.DREAM_BG_IDS.flatMap((id) => [1, 77, 0x1234567, 0xdeadbeef].map((h) => core.cardMongSpec('dream', { grief: false, bg: core.dreamBgSpec(id, h) }))),
+      ...([0, 1, 2] as const).map((w) => core.cardMongSpec('dream', { grief: true, wash: w, bg: core.griefBgSpec(w) })),
+    ];
+    for (const mong of specs) {
+      const art = DC.makeDreamArt({ card: card('center.rain'), strokes: [] }, '4:5', W, 1, { devicePerUnit: 1, mong });
+      expect(art.layout.text.map((t) => t.key)).toEqual(['name']);
+      const e = core.mongExtentW(art.scene.body.s, 0);
+      const bodyTop = (art.c0.y + e.top * art.scene.body.w * W) / W; // 폭 단위
+      const groundTop = Math.min(...core.CARD_BG[mong.bg!.id].groundLine.map(([, gy]) => gy)) * art.layout.height;
+      for (const [labels, loc] of [[labelsKo, 'ko'], [labelsEn, 'en']] as const) {
+        for (const b of DC.cardTextBoxes(art.layout.text, labels, loc)) {
+          const bottom = b.vertical ? b.ys[0]! + b.lines.length * b.size * 1.32 : b.ys[b.ys.length - 1]! + b.size * 0.4;
+          expect(bottom, `${mong.bg!.id} ${loc}`).toBeLessThan(bodyTop);
+          expect(bottom, `${mong.bg!.id} ${loc}`).toBeLessThan(groundTop);
+        }
+      }
+    }
+    const old = DC.makeDreamArt({ card: card('center.rain'), strokes: [] }, '4:5', W, 1, { devicePerUnit: 1 });
+    expect(old.layout).toEqual(core.dreamCardLayout('4:5'));
+    // 밤 테마 v3 카드(바탕 안 그림)도 옛 글 자리 그대로
+    const night = DC.makeDreamArt({ card: card('center.rain'), strokes: [] }, '4:5', W, 1, { devicePerUnit: 1, theme: 'night', mong: specs[0] });
+    expect(night.layout.text.map((t) => t.key)).toEqual(['name', 'line', 'sub']);
+  });
+
   it('G4: 공유 이미지(renderImage)에 몽망이·바탕 값 전달 0', () => {
     for (const f of ['renderImage.tsx', 'renderImage.web.tsx']) {
       const src = readFileSync(path.join(__dirname, '../../src/render/dreamCard', f), 'utf8');

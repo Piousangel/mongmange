@@ -75,6 +75,13 @@ describe('꿈 공책: 썸네일·크게 보기가 같은 차림(정적 검사)',
   });
 });
 
+describe('크게 보기: v3 바탕 카드는 카드 위 문장을 그리지 않으므로 카드 아래에 문장을 단다(정적 검사)', () => {
+  const viewer = src('screens/NoteSheet.tsx').slice(src('screens/NoteSheet.tsx').indexOf('function CardViewer('));
+  it('mong.bg가 있을 때만 문장 줄(viewer-line), 스크린리더에서는 숨김(카드 설명이 읽음)', () => {
+    expect(viewer).toMatch(/\{mong\?\.bg && \(\s*<KText\b[^>]*importantForAccessibility="no-hide-descendants"[^>]*accessibilityElementsHidden[^>]*testID="viewer-line"[^>]*>\s*\{line\}/);
+  });
+});
+
 describe('이레 영상 카드 줄은 공유물이라 mong을 넘기지 않는다(G4)', () => {
   it('prepare.ts의 thumbImage 호출에 mong 인자가 없다', () => {
     const prep = src('render/ireVideo/prepare.ts');
