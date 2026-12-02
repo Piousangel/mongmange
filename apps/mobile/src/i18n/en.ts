@@ -139,6 +139,11 @@ export const en: Messages = {
   'card.a11y': 'Dream card, {night}, {motif}. {scene}.{merged} {line}',
   'card.a11y.merged': ' {n} nights gathered on one card.',
   'card.a11y.fallback': 'Dream card. {name}. {line}',
+  'card.v3.motif': 'Mongmangi in a dream',
+  'card.v3.scene.field': 'Sitting in a field',
+  'card.v3.scene.shore': 'Sitting by the water',
+  'card.v3.scene.path': 'Sitting on a hill path',
+  'card.v3.scene.grief': 'Sitting on the grass in the shade of a tree',
   'card.defaultLine': 'Last night’s dream, pressed onto paper',
   // sharing (build 1): no seal code on the image, only the app name and stores
   'share.card': 'Share card',

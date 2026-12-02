@@ -125,7 +125,7 @@ export function MorningScreen({
   const moonOn = useFeature('moonNight');
   const caption = developed ? visibleCaption(developed.card, { dream: dreamOn, moon: moonOn }) : null;
   const firstDream = developed && dreamOn ? firstDreamText(state.cards, developed.card) : null;
-  const a11y = developed ? cardA11y(developed.card, text, [caption, firstDream]) : '';
+  const a11y = developed ? cardA11y(developed.card, text, [caption, firstDream], cardMong) : '';
   const cardStrokes = useMemo(() => (developed ? strokesForCard(state.strokes, developed.card) : []), [developed, state.strokes]);
   // M2: 앱 안 카드의 이름 줄은 이름(공개 설정과 무관), 낙관은 그 아이의 인장. 공유는 ShareBar(owner)가 공유 이름으로 다시 쓴다
   const namingOn = useFeature('naming');
