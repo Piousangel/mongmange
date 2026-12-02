@@ -1,0 +1,79 @@
+// 그날 아침 카드 차림(12-02 팀 결정 2차·3차·4차): 애도 여부·애도 변주·v3 꿈 바탕을 저장된 카드·말결로 다시 센다(세이브 칸 0).
+// 판정(grief.ts)과 나눠 둔다 — 애도 판정 모듈은 순수 대조만 import한다(v3-grief-share 시험).
+import type { DreamCard } from '../sim/types';
+import { DREAM_BG_IDS, dreamBgSpec, griefBgSpec, type CardBgId, type CardBgSpec, type GriefWashId } from '../visual/dreamBg';
+import { griefWashPick, griefWashSeed, isGriefCard } from './grief';
+import type { V3State } from './state';
+
+/** 바탕 고르기 시드(애도 변주 시드와 다른 소금) */
+export function cardBgSeed(card: Pick<DreamCard, 'night' | 'flowSeed'>): number {
+  return griefWashSeed({ night: card.night, flowSeed: (card.flowSeed ^ 0x62670000) >>> 0 });
+}
+
+/** 그날 카드 차림: 애도 여부·담채 변주·바탕(세이브에 없다 — 저장된 카드·말결로 첫 카드부터 다시 센다) */
+export interface CardScene {
+  grief: boolean;
+  wash: GriefWashId | null;
+  bg: CardBgSpec;
+}
+
+/** 애도 카드 뒤 물가를 뽑지 않는 날 수(애도 날 다음 아침부터 이틀 — 2차 (가), QA-3 '물 건너편 = 저승') */
+export const SHORE_REST_AFTER_GRIEF = 2;
+
+/**
+ * 카드를 night 순으로 지나며 차림을 정한다(결정론):
+ * - 애도: 바로 앞 카드도 애도면 그 변주를 피한다(잇따른 애도 날 같은 변주 금지, 사이에 평소 카드가 끼면 잇따름 아님)
+ * - 꿈 바탕: 바로 앞 카드의 바탕을 피한다(같은 바탕 이틀 잇따름 금지 — 반전 쌍은 같은 바탕으로 센다).
+ *   마지막 애도 카드 뒤 1~2밤(night 차) 안이면 물가를 뺀다
+ */
+function walk(cards: readonly Pick<DreamCard, 'night' | 'flowSeed'>[], griefOf: (c: Pick<DreamCard, 'night' | 'flowSeed'>) => boolean, out: (c: Pick<DreamCard, 'night'>, sc: CardScene) => void): void {
+  let prevWash: GriefWashId | null = null;
+  let prevBg: CardBgId | null = null;
+  let lastGrief: number | null = null;
+  for (const c of [...cards].sort((a, b) => a.night - b.night)) {
+    let sc: CardScene;
+    if (griefOf(c)) {
+      const wash = griefWashPick(griefWashSeed(c), prevWash);
+      sc = { grief: true, wash, bg: griefBgSpec(wash) };
+      lastGrief = c.night;
+    } else {
+      const rest = lastGrief !== null && c.night - lastGrief >= 1 && c.night - lastGrief <= SHORE_REST_AFTER_GRIEF;
+      const can = DREAM_BG_IDS.filter((id) => id !== prevBg && !(rest && id === 'shore'));
+      const h = cardBgSeed(c);
+      sc = { grief: false, wash: null, bg: dreamBgSpec(can[h % can.length]!, h) };
+    }
+    prevWash = sc.wash;
+    prevBg = sc.bg.id;
+    out(c, sc);
+  }
+}
+
+/** 꿈 공책 전체(카드 night → 차림). 앨범처럼 카드가 많을 때 한 번에 센다 */
+export function cardScenes(s: V3State): Map<number, CardScene> {
+  const m = new Map<number, CardScene>();
+  walk(s.sim.cards, (c) => isGriefCard(s, c), (c, sc) => m.set(c.night, sc));
+  return m;
+}
+
+/** 이 아침 카드의 차림(아직 꿈 공책에 없는 카드도 — 앞 카드들 뒤에 놓고 센다) */
+export function cardSceneOf(s: V3State, card: Pick<DreamCard, 'night' | 'flowSeed'>): CardScene {
+  let r: CardScene | null = null;
+  const before = s.sim.cards.filter((c) => c.night < card.night);
+  walk([...before, card], (c) => isGriefCard(s, c), (c, sc) => {
+    if (c === card) r = sc;
+  });
+  return r!;
+}
+
+/** 이 아침 카드의 애도 여부 + 담채 변주(cardSceneOf의 앞 두 칸) */
+export function cardGriefOf(s: V3State, card: Pick<DreamCard, 'night' | 'flowSeed'>): { grief: boolean; wash: GriefWashId | null } {
+  const sc = cardSceneOf(s, card);
+  return { grief: sc.grief, wash: sc.wash };
+}
+
+/** 꿈 공책 전체의 애도 여부 + 담채 변주 */
+export function cardGriefNights(s: V3State): Map<number, { grief: boolean; wash: GriefWashId | null }> {
+  const m = new Map<number, { grief: boolean; wash: GriefWashId | null }>();
+  for (const [n, sc] of cardScenes(s)) m.set(n, { grief: sc.grief, wash: sc.wash });
+  return m;
+}

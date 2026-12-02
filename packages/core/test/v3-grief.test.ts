@@ -1,7 +1,7 @@
 // 애도 판정(12-02 팀 결정 '애도 날 꿈 카드 15%', c2-revise/grief-design.md 2절): 그날 쓴 말이 '사람·관계'(사전 범주 kin)인가.
 // 저장된 말결만 본다(쓴 글자는 판정 직후 버림 — R8). 애매하면 애도 쪽(griefLean). 판정은 세이브·업로드·핑에 남지 않는다.
 import { describe, expect, it } from 'vitest';
-import { sim, v3 } from '../src/index';
+import { DREAM_BG_IDS, griefBgSpec, sim, v3 } from '../src/index';
 import { H, KST, handStroke, kst } from './sim-helpers';
 
 type S = v3.V3State;
@@ -152,5 +152,64 @@ describe('애도 담채 변주 고르기', () => {
     const j = v3.serializeV3(b.state, 1);
     expect(j).not.toMatch(/"(wash|variant)"|grief|담채/i);
     expect(JSON.stringify(v3.uploadV3(b.state))).not.toMatch(/"(wash|variant)"|grief|담채/i);
+  });
+});
+
+// 12-02 2차 (가)·3차 (가): 꿈 바탕 3장 고르기 — 같은 바탕 이틀 잇따름 금지(반전 쌍 = 같은 바탕), 애도 다음 이틀 물가 제외, 애도 날 = 애도 바탕(변주).
+describe('카드 바탕 고르기(cardScenes)', () => {
+  const words = ['비', '고래', '밥', '할머니', '비', '나무', '바람', '엄마', '친구', '비', '밥', '고래', '나무', '바람', '비', '강아지', '밥', '비', '나무', '고래'];
+  const play20 = () => {
+    let s = fresh();
+    const cards: sim.DreamCard[] = [];
+    for (let d = 0; d < words.length; d++) {
+      const r = morning(s, d, words[d]!);
+      s = r.state;
+      cards.push(r.card);
+    }
+    return { s, cards };
+  };
+  it('애도 카드 = 애도 바탕(그 변주), 평소 카드 = 꿈 바탕 셋 중 하나', () => {
+    const { s, cards } = play20();
+    const m = v3.cardScenes(s);
+    for (const c of cards) {
+      const sc = m.get(c.night)!;
+      expect(sc.grief).toBe(v3.isGriefCard(s, c));
+      if (sc.grief) expect(sc.bg).toBe(griefBgSpec(sc.wash!));
+      else expect(DREAM_BG_IDS).toContain(sc.bg.id);
+    }
+    expect(new Set(cards.map((c) => m.get(c.night)!.bg.id)).size).toBeGreaterThanOrEqual(3);
+  });
+  it('같은 꿈 바탕이 이틀 잇따르지 않는다(반전 쌍도 같은 바탕으로 센다). 애도 바탕은 한 장이라 잇따르면 변주가 갈린다', () => {
+    const { s, cards } = play20();
+    const m = v3.cardScenes(s);
+    for (let i = 1; i < cards.length; i++) {
+      const a = m.get(cards[i - 1]!.night)!;
+      const b = m.get(cards[i]!.night)!;
+      if (a.grief && b.grief) expect(b.wash, `${i}`).not.toBe(a.wash);
+      else expect(b.bg.id, `${i}`).not.toBe(a.bg.id);
+    }
+  });
+  it('애도 카드 다음 아침부터 이틀은 물가가 없다', () => {
+    const { s, cards } = play20();
+    const m = v3.cardScenes(s);
+    const griefNights = cards.filter((c) => m.get(c.night)!.grief).map((c) => c.night);
+    expect(griefNights.length).toBeGreaterThanOrEqual(3);
+    for (const c of cards) if (griefNights.some((g) => c.night - g >= 1 && c.night - g <= v3.SHORE_REST_AFTER_GRIEF)) expect(m.get(c.night)!.bg.id).not.toBe('shore');
+  });
+  it('결정론: 다시 세도 같고, 지난 카드는 뒤 카드가 생겨도 바뀌지 않는다. cardSceneOf = cardScenes', () => {
+    const { s, cards } = play20();
+    const all = v3.cardScenes(s);
+    expect(v3.cardScenes(s)).toEqual(all);
+    for (let i = 0; i < cards.length; i++) {
+      const partial = { ...s, sim: { ...s.sim, cards: s.sim.cards.filter((c) => c.night < cards[i]!.night) } };
+      expect(v3.cardSceneOf(partial, cards[i]!)).toEqual(all.get(cards[i]!.night));
+      expect(v3.cardSceneOf(s, cards[i]!)).toEqual(all.get(cards[i]!.night));
+    }
+  });
+  it('세이브·업로드에 바탕 칸 없음(새 필드 0)', () => {
+    const { s } = play20();
+    const j = v3.serializeV3(s, 1);
+    expect(j).not.toMatch(/"(bg|wash|variant|flip|cropDx)"|field|shore|grief|담채/i);
+    expect(JSON.stringify(v3.uploadV3(s))).not.toMatch(/"(bg|wash|variant|flip|cropDx)"|field|shore|grief|담채/i);
   });
 });

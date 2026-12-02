@@ -1,7 +1,8 @@
 // 12-02 팀 결정: 카드 몽망이 크기·자리·먹(피드 결정 + 애도 날 꿈 카드 예외).
 // 꿈 카드 18~20%, 공유 카드 14~18%. 애도 날 꿈 카드만 15%(값 하나), 가로 22~28% 자리로 비킴·볕 쪽(안쪽)을 향함, 몸·빗 #35312D, 무광.
 import { describe, expect, it } from 'vitest';
-import { BASE_LOOK, CARD_MONG, GRIEF_SUN, GRIEF_WASH, buildDreamScene, cardMongScene, cardMongSpec, coreScale, dreamCardLayout, griefLean, griefSunSpots, hexRgb, mongExtentW } from '../src/index';
+import * as core from '../src/index';
+import { BASE_LOOK, BODY_INK_EDGE, CARD_BG, CARD_BODY, CARD_MONG, DREAM_BG_IDS, GRIEF_BG_ASSET, GRIEF_WASH, buildDreamScene, cardMongScene, cardMongSpec, coreScale, dreamBgSpec, dreamCardLayout, griefBgSpec, griefLean, groundYAt, mongExtentW } from '../src/index';
 import type { sim as Sim } from '../src/index';
 
 describe('카드 몽망이 크기', () => {
@@ -15,10 +16,10 @@ describe('카드 몽망이 크기', () => {
     expect(d.diffuse).toBe(1);
     expect(d.ink).toBeNull();
   });
-  it('애도 날 꿈 카드: 15% 한 값, 가로 22~28% 자리, 볕 쪽(안쪽)을 향함, #35312D, 무광', () => {
+  it('애도 날 꿈 카드: 16% 한 값(12-02 3차), 가로 22~28% 자리, 안쪽을 향함, #35312D, 무광', () => {
     const g = cardMongSpec('dream', { grief: true });
-    expect(g.size).toBe(0.15);
-    expect(CARD_MONG.grief.size).toBe(0.15);
+    expect(g.size).toBe(0.16);
+    expect(CARD_MONG.grief.size).toBe(0.16);
     const x = g.x!;
     expect(x).toBeGreaterThanOrEqual(0.22);
     expect(x).toBeLessThanOrEqual(0.28);
@@ -27,7 +28,7 @@ describe('카드 몽망이 크기', () => {
     expect(g.facing).toBe(1); // 왼쪽 자리 → 안쪽(오른쪽) 볕을 본다
     expect(g.ink).toBe('#35312D');
     expect(g.diffuse).toBe(0);
-    expect(g.sunFollows).toBe(true);
+    expect(g.grief).toBe(true);
   });
   it('15 미만 금지·더 엷게 가지 않음(토큰 고정)', () => {
     expect(CARD_MONG.grief.size).toBeGreaterThanOrEqual(0.15);
@@ -100,131 +101,122 @@ describe('카드 몽망이 자리 → 장면', () => {
   });
 });
 
-// 12-02 팀 결정 '애도 볕 = 안2 최종'(DECISIONS 같은 날, 원본 grief-sun/final/final.json): 엷은 먹 그늘 4덩이 + 송화 볕 조각 13.
-// 단위 = 몸 실제 폭, 원점 = 몸 바닥 가운데, y 아래, x = 향한 쪽. DV-1 시험 고정 5개 + 땅 영역·주황 금지·앱 담채 3변주.
-const FINAL_SHADE = [
-  [0.35, 0.14, 0.55, 0.2, 0.11],
-  [0.95, 0.06, 0.6, 0.13, 0.11],
-  [0.8, 0.25, 0.42, 0.1, 0.09],
-  [1.25, 0.17, 0.33, 0.12, 0.08],
-];
-const FINAL_SPOTS = [
-  [-0.04, 0.05, 0.07, 0.035, 0.4],
-  [0.1, 0, 0.055, 0.026, 0.38],
-  [0.19, 0.08, 0.06, 0.031, 0.36],
-  [0.688, 0.149, 0.116, 0.062, 0.49],
-  [0.827, -0.031, 0.082, 0.039, 0.48],
-  [1.33, 0.26, 0.12, 0.07, 0.48],
-  [0.96, 0.005, 0.084, 0.041, 0.47],
-  [0.318, 0.224, 0.061, 0.034, 0.46],
-  [0.322, 0.123, 0.054, 0.028, 0.45],
-  [1.188, -0.031, 0.069, 0.033, 0.44],
-  [0.967, 0.089, 0.09, 0.046, 0.44],
-  [0.6, 0.29, 0.1, 0.058, 0.43],
-  [1.47, 0.14, 0.075, 0.04, 0.42],
-];
-const row = (p: { x: number; y: number; rx: number; ry: number; alpha: number }) => [p.x, p.y, p.rx, p.ry, p.alpha];
-const WASHES = [0, 1, 2] as const;
+// 12-02 3차·4차 팀 결정: 앱 볕 점(1차 안2 최종·2차 v2b)과 빛 마스크 임시판을 접고, 애도 바탕 = 4-grief 손질본(색 구워짐 — 앱 송화·빛 마스크·볕 점 모두 끔).
+// 애도 몸 16%·가로 0.24·바닥 0.86, 3변주 = 자르기 ±0.04 W(±36 px) · 좌우 반전 · 명도 ±2%. 꿈 바탕 3장 1.0(들·물가·언덕 길, 먹만 + 쪽 띠).
+// 앱 에셋 땅 선 JSON·core 소스(정적 glob — core 시험은 Node 타입 없이 돈다)
+const GROUND = import.meta.glob<string>('../../../apps/mobile/assets/cardbg/*.ground.json', { query: '?raw', import: 'default', eager: true });
+const SRC = import.meta.glob<string>('../src/visual/{cardMong,dreamBg}.ts', { query: '?raw', import: 'default', eager: true });
 
-describe('애도 볕 = 안2 최종(12-02 팀 결정 값 그대로)', () => {
-  it('그늘 = 배열 4덩이, 엷은 먹 #8E8A82, α 0.08~0.11 — 결정문 숫자와 같다', () => {
-    expect(Array.isArray(GRIEF_SUN.shade)).toBe(true);
-    expect(GRIEF_SUN.shadeColor).toBe('#8E8A82');
-    expect(GRIEF_SUN.shade.map(row)).toEqual(FINAL_SHADE);
-    for (const p of GRIEF_SUN.shade) {
-      expect(p.alpha).toBeGreaterThanOrEqual(0.08);
-      expect(p.alpha).toBeLessThanOrEqual(0.11);
-    }
+describe('애도 날 앱 칠 끔(3차·4차)', () => {
+  it('core에 앱 볕 점·송화 칠·빛 마스크 토큰이 없다', () => {
+    const src = Object.values(SRC).join('\n');
+    expect(Object.keys(SRC)).toHaveLength(2);
+    expect(src).not.toMatch(/GRIEF_SUN\b|griefSunSpots|sunFollows|GRIEF_LIGHT|SONGHWA/);
+    for (const k of ['GRIEF_SUN', 'griefSunSpots', 'GRIEF_LIGHT', 'SONGHWA_TINT']) expect(Object.keys(core)).not.toContain(k);
   });
-  it('볕 조각 13개, 송화 #EBD27E — 결정문 숫자와 같다(발밑 세 조각 포함)', () => {
-    expect(GRIEF_SUN.color).toBe('#EBD27E');
-    expect(GRIEF_SUN.spots.map(row)).toEqual(FINAL_SPOTS);
-    expect(GRIEF_SUN.core).toBe(false);
-  });
-  it('기본 변주(0) 렌더 값 = 결정문 값(그늘 먼저, 그 위 볕), 향한 쪽 +', () => {
-    const g = cardMongSpec('dream', { grief: true, wash: 0 });
-    const all = griefSunSpots(g);
-    expect(all.slice(0, 4).map(row)).toEqual(FINAL_SHADE);
-    expect(all.slice(0, 4).every((p) => p.color === '#8E8A82')).toBe(true);
-    expect(all.slice(4).map(row)).toEqual(FINAL_SPOTS);
-    expect(all.slice(4).every((p) => p.color === '#EBD27E')).toBe(true);
+  it('애도 바탕 차림에 담채 없음(tint null) — 꿈 바탕만 쪽 띠', () => {
+    for (const w of [0, 1, 2] as const) expect(griefBgSpec(w).tint).toBeNull();
+    for (const id of DREAM_BG_IDS) expect(dreamBgSpec(id, 7).tint).not.toBeNull();
   });
 });
 
-describe('DV-1 시험 고정 5개(모든 변주)', () => {
-  for (const wash of WASHES) {
-    const g = cardMongSpec('dream', { grief: true, wash });
-    const all = griefSunSpots(g);
-    const sun = all.filter((p) => p.color === GRIEF_SUN.color);
-    const shade = all.filter((p) => p.color === GRIEF_SUN.shadeColor);
-    it(`변주 ${wash}: ① 조각 ≥ 10`, () => expect(sun.length).toBeGreaterThanOrEqual(10));
-    it(`변주 ${wash}: ② 세로 퍼짐 ≥ 0.3(조각 가운데 y 최대 − 최소 — 한 띠로 뭉치지 않게)`, () => {
-      const ys = sun.map((p) => p.y);
-      expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThanOrEqual(0.3);
-    });
-    it(`변주 ${wash}: ③ 모든 타원(그늘·조각)이 끝까지 땅 영역 x −0.25~1.6 · y −0.08~0.36 안`, () => {
-      const G = GRIEF_SUN.ground;
-      expect([G.x0, G.x1, G.y0, G.y1]).toEqual([-0.25, 1.6, -0.08, 0.36]);
-      for (const p of all) {
-        const x = p.x * g.facing; // 향한 쪽 좌표로 되돌려 본다
-        expect(x - p.rx).toBeGreaterThanOrEqual(G.x0 - 1e-9);
-        expect(x + p.rx).toBeLessThanOrEqual(G.x1 + 1e-9);
-        expect(p.y - p.ry).toBeGreaterThanOrEqual(G.y0 - 1e-9);
-        expect(p.y + p.ry).toBeLessThanOrEqual(G.y1 + 1e-9);
-      }
-    });
-    it(`변주 ${wash}: ④ 최대 rx ≤ 0.12(조각)`, () => expect(Math.max(...sun.map((p) => p.rx))).toBeLessThanOrEqual(0.12));
-    it(`변주 ${wash}: ⑤ 그늘에 초록 기운 0(G ≤ R, G ≤ (R+B)/2 + 2)`, () => {
-      expect(shade.length).toBe(4);
-      for (const p of shade) {
-        const [r, gg, b] = hexRgb(p.color);
-        expect(gg).toBeLessThanOrEqual(r);
-        expect(gg).toBeLessThanOrEqual((r + b) / 2 + 2);
-      }
-    });
-    it(`변주 ${wash}: 엷다(α ≤ 0.5)·주황 금지(R−G < 40)·흰빛 아님`, () => {
-      for (const p of all) expect(p.alpha).toBeLessThanOrEqual(0.5);
-      const [r, gg, b] = hexRgb(GRIEF_SUN.color);
-      expect(r).toBeGreaterThan(b + 60);
-      expect(r - gg).toBeLessThan(40);
-      expect(Math.min(r, gg, b)).toBeLessThan(200);
-    });
-  }
-  it('평소 카드에는 볕이 없다', () => {
-    expect(griefSunSpots(cardMongSpec('dream', { grief: false }))).toEqual([]);
-    expect(griefSunSpots(cardMongSpec('share', { grief: true }))).toEqual([]);
-  });
-});
-
-describe('앱 담채 3변주(볕 기울기·그늘 자리·송화 농도)', () => {
-  it('토큰 3벌, 기본(0) = 결정문 그대로(기울기 0·그늘 그대로·농도 1)', () => {
+describe('애도 바탕 3변주(자르기 ±0.04 W · 좌우 반전 · 명도 ±2%)', () => {
+  it('토큰 3벌: 0 = 가운데 900 창(자르기 0·반전 없음·명도 1), 자르기 ±0.04 = ±36 px, 하나는 반전, 명도 0.98~1.02', () => {
     expect(GRIEF_WASH).toHaveLength(3);
-    expect(GRIEF_WASH[0]).toMatchObject({ tilt: 0, shade: 'base', songhwa: 1 });
+    expect(GRIEF_WASH[0]).toMatchObject({ cropDx: 0, flip: false, value: 1 });
+    expect(GRIEF_WASH.map((w) => w.cropDx).sort()).toEqual([-0.04, 0, 0.04]);
+    expect(GRIEF_BG_ASSET.window).toEqual({ w: 900, x0: 36, shift: 36 });
+    expect(GRIEF_BG_ASSET.window.shift / GRIEF_BG_ASSET.window.w).toBeCloseTo(0.04, 12);
+    expect(GRIEF_WASH.some((w) => w.flip)).toBe(true);
     for (const w of GRIEF_WASH) {
-      expect(w.songhwa).toBeGreaterThan(0.5);
-      expect(w.songhwa).toBeLessThanOrEqual(1);
+      expect(w.value).toBeGreaterThanOrEqual(0.98);
+      expect(w.value).toBeLessThanOrEqual(1.02);
+    }
+    expect(new Set(GRIEF_WASH.map((w) => JSON.stringify(w))).size).toBe(3);
+  });
+  it('변주와 무관하게 몸 자리 = 가로 0.24 · 바닥 0.86, 접지 규칙(땅 선 + 0.15 < 몸 바닥 ≤ 0.92)', () => {
+    for (const w of [0, 1, 2] as const) {
+      const bg = griefBgSpec(w);
+      expect(bg.id).toBe('grief');
+      expect(bg.body).toEqual({ x: 0.24, bottom: 0.86 });
+      expect([bg.cropDx, bg.flip, bg.value]).toEqual([GRIEF_WASH[w].cropDx, GRIEF_WASH[w].flip, GRIEF_WASH[w].value]);
+      expect(bg.body.bottom).toBeGreaterThan(groundYAt('grief', bg.body.x, bg.flip, bg.cropDx) + 0.15);
+      expect(bg.body.bottom).toBeLessThanOrEqual(0.92);
     }
   });
-  it('셋이 서로 다르다: 하나 이상은 그늘 자리가 눈에 띄게 다르다(PL-1 — 그늘 덩이 평균 이동 ≥ 0.3 몸 폭)', () => {
-    const shadeOf = (wash: 0 | 1 | 2) => griefSunSpots(cardMongSpec('dream', { grief: true, wash })).filter((p) => p.color === GRIEF_SUN.shadeColor);
-    const moved = (wash: 0 | 1 | 2) => {
-      const a = shadeOf(0);
-      return shadeOf(wash).reduce((m, p, i) => m + Math.hypot(p.x - a[i]!.x, p.y - a[i]!.y), 0) / a.length;
-    };
-    expect(Math.max(...WASHES.map(moved))).toBeGreaterThanOrEqual(0.3);
-    const sig = (wash: 0 | 1 | 2) => JSON.stringify(griefSunSpots(cardMongSpec('dream', { grief: true, wash })));
-    expect(new Set(WASHES.map(sig)).size).toBe(3);
-  });
-  it('변주는 애도 날 꿈 카드에만 — 같은 입력 = 같은 객체, 평소·공유 카드는 변주를 받아도 같은 값(G4)', () => {
-    for (const wash of WASHES) {
-      const a = cardMongSpec('dream', { grief: true, wash });
-      expect(a.wash).toBe(wash);
-      expect(cardMongSpec('dream', { grief: true, wash })).toBe(a);
-      expect(Object.isFrozen(a)).toBe(true);
-      expect(cardMongSpec('dream', { grief: false, wash })).toBe(cardMongSpec('dream', { grief: false }));
-      expect(cardMongSpec('share', { grief: true, wash })).toBe(cardMongSpec('share', { grief: false }));
+  it('애도 날 꿈 카드 차림: 16%(3차)·가로 0.24·#35312D·무광, 변주·바탕을 싣는다', () => {
+    for (const wash of [0, 1, 2] as const) {
+      const g = cardMongSpec('dream', { grief: true, wash, bg: griefBgSpec(wash) });
+      expect([g.size, g.x, g.ink, g.diffuse, g.grief, g.wash]).toEqual([0.16, 0.24, '#35312D', 0, true, wash]);
+      expect(g.bg).toBe(griefBgSpec(wash));
+      expect(cardMongSpec('dream', { grief: true, wash, bg: griefBgSpec(wash) })).toBe(g);
+      expect(Object.isFrozen(g)).toBe(true);
     }
-    expect(cardMongSpec('dream', { grief: true })).toBe(cardMongSpec('dream', { grief: true, wash: 0 }));
+  });
+  it('G4: 공유 카드는 애도·변주·바탕을 받아도 같은 값(bg null)', () => {
+    const s = cardMongSpec('share', { grief: true, wash: 2, bg: griefBgSpec(2) });
+    expect(s).toBe(cardMongSpec('share', { grief: false }));
+    expect(s.bg).toBeNull();
+    expect(s.grief).toBe(false);
+  });
+});
+
+describe('v3 꿈 바탕(들·물가·언덕 길) — 땅 선·접지·담채', () => {
+  it('땅 선 JSON(앱 에셋)과 core 값이 같다(groundLine·stage·쪽 자리 / 애도: 창·몸·색 구워짐)', () => {
+    type J = { id: string; size: number[]; groundLine: number[][]; stage: { x: number[]; y: number[] }; tintBand?: { color: string; y: number[] }; window?: { w: number; x0Default: number; shift: number[] }; body?: { x: number; yBottom: number; size: number }; appTint?: string };
+    const read = (id: string) => JSON.parse(GROUND[`../../../apps/mobile/assets/cardbg/${id}.ground.json`]!) as J;
+    expect(Object.keys(GROUND)).toHaveLength(4);
+    for (const id of DREAM_BG_IDS) {
+      const j = read(id);
+      expect([j.id, j.size]).toEqual([id, [900, 1125]]);
+      expect(CARD_BG[id].groundLine).toEqual(j.groundLine);
+      expect(CARD_BG[id].stage).toEqual(j.stage);
+      expect(j.tintBand!.color).toBe('jjok');
+      expect(CARD_BG[id].tint).toEqual({ y: j.tintBand!.y });
+    }
+    const g = read('grief');
+    expect([g.id, g.size]).toEqual(['grief', [...GRIEF_BG_ASSET.size]]);
+    expect(CARD_BG.grief.groundLine).toEqual(g.groundLine);
+    expect(CARD_BG.grief.stage).toEqual(g.stage);
+    expect(g.window).toEqual({ w: GRIEF_BG_ASSET.window.w, x0Default: GRIEF_BG_ASSET.window.x0, shift: [-36, 36] });
+    expect(g.body).toEqual({ x: CARD_BODY.grief.x, yBottom: CARD_BODY.grief.bottom, size: CARD_MONG.grief.size });
+    expect(g.appTint).toBe('off');
+    expect(CARD_BG.grief.tint).toBeNull();
+  });
+  it('땅 선 범위 0.62~0.68: 꿈 바탕 3장은 지킨다. 애도 바탕만 예외(4차 — 비탈 들 구도, 접지 규칙은 위 시험이 지킴)', () => {
+    for (const id of DREAM_BG_IDS)
+      for (const [, y] of CARD_BG[id].groundLine) {
+        expect(y).toBeGreaterThanOrEqual(0.62);
+        expect(y).toBeLessThanOrEqual(0.68);
+      }
+    expect(Math.max(...CARD_BG.grief.groundLine.map(([, y]) => y))).toBeGreaterThan(0.68);
+  });
+  it('쪽 자리(2차 (다)): 들 먼 산 0.30~0.50 · 물가 물 띠 0.44~0.64 · 언덕 길 하늘가 0~0.20', () => {
+    expect(dreamBgSpec('field', 1).tint).toEqual({ y: [0.3, 0.5] });
+    expect(dreamBgSpec('shore', 1).tint!.y).toEqual([0.44, 0.64]);
+    expect(dreamBgSpec('path', 1).tint!.y).toEqual([0, 0.2]);
+  });
+  it('접지 규칙: 몸 가로 0.36~0.40, 바닥 0.83~0.86 · 땅 선 + 0.15 H 아래 · 0.92 H 위(반전 포함, 시드 500개)', () => {
+    for (const id of DREAM_BG_IDS)
+      for (let h = 0; h < 500; h++) {
+        const bg = dreamBgSpec(id, Math.imul(h, 2654435761));
+        expect(bg.body.x).toBeGreaterThanOrEqual(0.36);
+        expect(bg.body.x).toBeLessThanOrEqual(0.4);
+        expect(bg.body.bottom).toBeGreaterThanOrEqual(0.83);
+        expect(bg.body.bottom).toBeLessThanOrEqual(0.86);
+        expect(bg.body.bottom).toBeGreaterThanOrEqual(groundYAt(id, bg.body.x, bg.flip) + 0.15);
+        expect(bg.cropDx).toBe(0);
+      }
+  });
+  it('땅 선 보간: 9점 위는 그 값, 반전은 1 − x, 자르기 이동은 바탕을 민 만큼', () => {
+    expect(groundYAt('field', 0.125)).toBeCloseTo(0.6649, 9);
+    expect(groundYAt('field', 0.875, true)).toBeCloseTo(0.6649, 9);
+    expect(groundYAt('field', 0.165, false, 0.04)).toBeCloseTo(0.6649, 9);
+  });
+  it('몸 먹 질감(가장자리 농담) 토큰: 바깥 물듦·안쪽 젖은 테(무광은 엷게)·아래 고인 먹, 발치 그림자 알파 ≤ 0.18', () => {
+    expect(BODY_INK_EDGE.rim.alphaMatte).toBeLessThan(BODY_INK_EDGE.rim.alpha);
+    expect(BODY_INK_EDGE.shadow.alpha).toBeLessThanOrEqual(0.18);
+    expect(BODY_INK_EDGE.pool.alpha).toBeLessThanOrEqual(0.12);
   });
 });
 
