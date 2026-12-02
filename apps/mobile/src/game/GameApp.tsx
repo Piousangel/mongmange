@@ -1,7 +1,7 @@
 // 하루를 플레이하는 앱 흐름(MVP): 첫 실행 인트로 → 낮 홈(붓·벼루·연적) → 한 획 → 재우기 → 밤 → 아침 현상.
 // 화면은 sim 상태에서 고르고, 손이 한 일은 모두 sim 이벤트로 보낸다. 효과(effects)는 소리·햅틱·한 줄 문구·알림으로 나눈다.
-import { PALETTE, coreScale, sim, v3, type AttachLevel, type RawPoint, type StrokeRecord } from '@mong/core';
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { PALETTE, cardMongSpec, coreScale, sim, v3, type AttachLevel, type RawPoint, type StrokeRecord } from '@mong/core';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, AppState, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { sound, useSoundSettings } from '../audio/sound';
@@ -593,6 +593,14 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
   const toW = (x: number, y: number) => ({ x: (x - L.cx) / L.wpx, y: (y - L.oyFor(coreScale(state?.strokesTotal ?? 0), look.shape.core.h)) / L.wpx });
 
   const full = state && snap.v3 ? { sim: state, v3: snap.v3 } : null;
+  // v3 아침 꿈 카드 몽망이(12-02 결정): 그 카드의 말(전날 밤)이 사람·관계면 애도 날 값(15%·비킴·엷은 먹·볕 한 자리).
+  // 카드가 나올 때 한 번 정한다(카드 뒤 판정이 바뀌어도 다시 그리지 않음). 판정은 화면 카드에만 — 공유·핑·세이브에 싣지 않는다
+  const fullRef = useRef(full);
+  fullRef.current = full;
+  const cardMong = useMemo(() => {
+    const f = fullRef.current;
+    return developed && f ? cardMongSpec('dream', { grief: v3.isGriefCard(f, developed.card) }) : undefined;
+  }, [developed]);
   /** 스크린리더·목록 보기·스크린리더가 켜진 벼루 시트의 먹 갈기: 한 번에 6칸(H1) */
   const grindForA11y = () => {
     sound.play('inkGrind');
@@ -657,6 +665,7 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
       <MorningScreen
         state={state}
         developed={developed}
+        cardMong={cardMong}
         look={look}
         strokeInks={strokeInks}
         title={full ? (v3.isComplete(full) ? t('v3.complete') : t('v3.morning', { n: Math.max(1, full.v3.life.slept) })) : undefined}
