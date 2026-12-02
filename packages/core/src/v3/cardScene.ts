@@ -21,7 +21,10 @@ export interface CardScene {
 export const SHORE_REST_AFTER_GRIEF = 2;
 
 /**
- * 카드를 night 순으로 지나며 차림을 정한다(결정론):
+ * 카드를 night 순으로 지나며 차림을 정한다(결정론).
+ * 사슬이다(QA-1 리뷰 L1): 직전 카드의 실제 바탕·변주를 피하므로, 다음 빌드에서 판정 규칙(GRIEF_SENSES·사전 판)이 바뀌어 지난 카드 하나의
+ * 애도 여부가 뒤집히면 그 뒤 카드 몇 장의 바탕이 이어서 바뀔 수 있다(시드 흉내 27장 중 1장). '시드만으로 고른 값'을 피하면 사슬은 끊기지만
+ * 실제로 같은 바탕이 이틀 잇따를 수 있어 규칙을 어긴다 — 사슬을 두고 판정 규칙을 바꿀 때 꿈 공책 그림이 바뀔 수 있음을 DECISIONS 위험에 적는다.
  * - 애도: 바로 앞 카드도 애도면 그 변주를 피한다(잇따른 애도 날 같은 변주 금지, 사이에 평소 카드가 끼면 잇따름 아님)
  * - 꿈 바탕: 바로 앞 카드의 바탕을 피한다(같은 바탕 이틀 잇따름 금지 — 반전 쌍은 같은 바탕으로 센다).
  *   마지막 애도 카드 뒤 1~2밤(night 차) 안이면 물가를 뺀다
@@ -48,11 +51,16 @@ function walk(cards: readonly Pick<DreamCard, 'night' | 'flowSeed'>[], griefOf: 
   }
 }
 
+/** 카드 목록 + 애도 판정 → 차림(순수 — 시험이 판정을 직접 넣어 규칙을 본다) */
+export function cardScenesFrom(cards: readonly Pick<DreamCard, 'night' | 'flowSeed'>[], griefOf: (c: Pick<DreamCard, 'night' | 'flowSeed'>) => boolean): Map<number, CardScene> {
+  const m = new Map<number, CardScene>();
+  walk(cards, griefOf, (c, sc) => m.set(c.night, sc));
+  return m;
+}
+
 /** 꿈 공책 전체(카드 night → 차림). 앨범처럼 카드가 많을 때 한 번에 센다 */
 export function cardScenes(s: V3State): Map<number, CardScene> {
-  const m = new Map<number, CardScene>();
-  walk(s.sim.cards, (c) => isGriefCard(s, c), (c, sc) => m.set(c.night, sc));
-  return m;
+  return cardScenesFrom(s.sim.cards, (c) => isGriefCard(s, c));
 }
 
 /** 이 아침 카드의 차림(아직 꿈 공책에 없는 카드도 — 앞 카드들 뒤에 놓고 센다) */

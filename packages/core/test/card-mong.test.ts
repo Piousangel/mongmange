@@ -57,8 +57,9 @@ describe('카드 몽망이 크기', () => {
 const baseCard = (motifId: string): Sim.DreamCard => ({ night: 3, motifId, composition: 0, inkTone: 0.5, flow: 0, flowSeed: 7, strokeRef: null, nightsMerged: 1 });
 
 describe('카드 몽망이 자리 → 장면', () => {
-  const H = dreamCardLayout('4:5').height;
-  it('몸 높이(빗 끝~바닥) = 크기 × 카드 높이 — 꿈 19%·애도 15%(획 0·7)', () => {
+  // 기준 = 보이는 한지 높이(sheet.h) — PM 결정(QA-1 리뷰 M2·M4: 블라인드는 보이는 카드로 판정)
+  const H = dreamCardLayout('4:5').sheet.h;
+  it('몸 높이(빗 끝~바닥) = 크기 × 보이는 한지 높이 — 꿈 19%·애도 16%(획 0·7)', () => {
     for (const grief of [false, true])
       for (const n of [0, 7]) {
         const spec = cardMongSpec('dream', { grief });

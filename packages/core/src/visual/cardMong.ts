@@ -62,11 +62,15 @@ export function cardMongSpec(kind: CardMongKind, day: { grief: boolean; wash?: G
     ? // 왼쪽 자리로 비키고 안쪽(오른쪽)을 향한다
       Object.freeze({ size: CARD_MONG.grief.size, x: CARD_MONG.grief.x, facing: 1, ink: CARD_MONG.grief.ink, diffuse: 0, grief: true, wash, bg })
     : Object.freeze({ size: CARD_MONG.dream.size, x: null, facing: 0, ink: null, diffuse: 1, grief: false, wash: null, bg });
+  // 상한(QA-1 리뷰 L3): 꿈 바탕 몸 자리가 카드 시드의 연속 값이라 카드마다 새 키다. 넘치면 비운다 — 같은 객체 보장은
+  // 화면 메모 최적화일 뿐이라 비운 직후 한 번 다시 그려지는 것 말고 영향 없음
+  if (SPECS.size >= SPECS_MAX) SPECS.clear();
   SPECS.set(k, spec);
   return spec;
 }
 const SPEC_SHARE: CardMongSpec = Object.freeze({ size: CARD_MONG.share.size, x: null, facing: 0, ink: null, diffuse: 1, grief: false, wash: null, bg: null });
 const SPECS = new Map<string, CardMongSpec>();
+const SPECS_MAX = 512;
 
 /** 애도 판정이 애매하면 애도 쪽으로 기울인다(12-02 결정) */
 export function griefLean(judged: 'yes' | 'no' | 'unsure'): boolean {
@@ -98,10 +102,11 @@ export interface CardMongScene {
 }
 
 /**
- * spec → 장면 값. 핵 크기 coreScale(n)까지 든 몸 높이(빗 끝~바닥) × W가 카드 높이 × size가 되게 W를 정한다.
+ * spec → 장면 값. 핵 크기 coreScale(n)까지 든 몸 높이(빗 끝~바닥) × W가 보이는 한지 높이 × size가 되게 W를 정한다.
  * 애도 날은 형상 없는 카드(plain)로 그린다(G1 — 사람·관계 말은 사물로 옮기지 않는다). v3 바탕이면 몸 가로 자리 = 바탕 차림의 자리
  */
 export function cardMongScene(spec: CardMongSpec, aspect: DreamAspect, n: number, shape?: BodyShape): CardMongScene {
   const e = mongExtentW(coreScale(n), n, shape);
-  return { w: (spec.size * dreamCardLayout(aspect).height) / (e.bottom - e.top), x: spec.bg ? spec.bg.body.x : spec.x, plain: spec.grief };
+  // 기준 = 보이는 한지 높이(sheet.h, 캔버스의 남색 테 제외) — PM 결정(QA-1 리뷰 M2·M4, 블라인드는 보이는 카드로 판정)
+  return { w: (spec.size * dreamCardLayout(aspect).sheet.h) / (e.bottom - e.top), x: spec.bg ? spec.bg.body.x : spec.x, plain: spec.grief };
 }
