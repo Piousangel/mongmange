@@ -39,7 +39,7 @@ async function shoot(motifId: string, mong?: import('@mong/core').CardMongSpec, 
   const dump = process.env.V3CARD_DUMP;
   if (dump) {
     const { writeFileSync } = await import('node:fs');
-    writeFileSync(`${dump}/${motifId}-${mong?.sunFollows ? 'grief-v2' : mong ? 'dream' : 'old'}-c${composition}.png`, img.encodeToBytes());
+    writeFileSync(`${dump}/${motifId}-${mong?.grief ? 'grief' : mong ? 'dream' : 'old'}-c${composition}.png`, img.encodeToBytes());
   }
   const px = (x: number, y: number) => {
     const i = (Math.round(y) * W + Math.round(x)) * 4;
@@ -49,52 +49,46 @@ async function shoot(motifId: string, mong?: import('@mong/core').CardMongSpec, 
 }
 
 describe('v3 꿈 카드 몽망이 렌더', () => {
-  it('평소 꿈 카드: 몸 높이(빗 끝~바닥) 19%, 몸은 지금 먹(#1B1A18), 볕 없음', async () => {
+  it('평소 꿈 카드: 몸 높이(빗 끝~바닥) = 보이는 한지 높이의 19%, 몸은 지금 먹(#1B1A18), 볕 없음', async () => {
     const spec = core.cardMongSpec('dream', { grief: false });
     const { art, px } = await shoot('center.rain', spec);
     const e = core.mongExtentW(art.scene.body.s, 0);
-    expect(((e.bottom - e.top) * art.scene.body.w * W) / art.H).toBeCloseTo(0.19, 3);
-    expect(art.mong!.sun).toEqual([]);
+    expect(((e.bottom - e.top) * art.scene.body.w * W) / (art.layout.sheet.h * W)).toBeCloseTo(0.19, 3); // 보이는 한지 기준
     expect(art.mong!.color).toBe(core.PALETTE.day.body);
     const [r, g, b] = px(art.c0.x, art.c0.y + 0.05 * art.scene.body.w * W);
     expect(Math.max(Math.abs(r - 0x1b), Math.abs(g - 0x1a), Math.abs(b - 0x18))).toBeLessThanOrEqual(6);
-  }, 60000);
+  }, 180000); // 첫 렌더가 CanvasKit 데우기를 떠안고, verify 병렬 부하에서 60초를 넘긴 적이 있다
 
-  it('애도 날: 15%·가로 24% 자리·몸 #35312D·사물 0·몸 곁(향한 쪽) 땅에 송화빛 볕', async () => {
+  it('애도 날(바탕 없는 판): 16%·가로 24% 자리·몸 #35312D·사물 0·후광 0, 앱 볕 점 없음(3차 — 접음)', async () => {
     const spec = core.cardMongSpec('dream', { grief: true });
     const { art, px } = await shoot('near-alone.quilt', spec);
     const e = core.mongExtentW(art.scene.body.s, 0);
-    expect(((e.bottom - e.top) * art.scene.body.w * W) / art.H).toBeCloseTo(0.15, 3);
+    expect(((e.bottom - e.top) * art.scene.body.w * W) / (art.layout.sheet.h * W)).toBeCloseTo(0.16, 3);
     expect(art.c0.x / W).toBeCloseTo(0.24, 6);
     expect(art.vessels).toEqual([]);
     expect(art.motifInk).toBeNull();
     expect(art.friend).toBeNull();
+    expect(art.halo).toBe(false);
+    expect(art.bg).toBeNull();
+    expect(Object.keys(art.mong!)).not.toContain('sun');
     // 몸 가운데(눈 아래) = 한 단계 엷은 먹
     const [r, g, b] = px(art.c0.x, art.c0.y + 0.05 * art.scene.body.w * W);
     expect(Math.max(Math.abs(r - 0x35), Math.abs(g - 0x31), Math.abs(b - 0x2d))).toBeLessThanOrEqual(6);
-    // 볕: 향한 쪽(오른쪽) 땅에 흩어진 둥근 조각들 — 조각 가운데는 따뜻한 노랑(R > B), 흰빛·주황이 아니다
-    const spots = art.mong!.sun.filter((p) => p.color === core.GRIEF_SUN.color);
-    expect(spots.length).toBeGreaterThanOrEqual(6);
-    let warm = 0;
-    for (const p of spots) {
-      expect(p.cx).toBeGreaterThan(art.c0.x - 0.3 * art.scene.body.w * W);
-      const [sr, sg, sb] = px(p.cx, p.cy);
-      if (sr - sb > 15) warm++;
-      expect(Math.min(sr, sg, sb)).toBeLessThan(235);
-      expect(sr - sg).toBeLessThan(40); // 주황(불씨) 아님
-    }
-    expect(warm).toBeGreaterThanOrEqual(spots.length - 2);
   }, 60000);
 
-  it('애도 날 구도 0·1·2: 몸은 가장자리에 붙지 않고(몸 왼끝 > 한지 왼끝 + 2%), 볕은 한지 안', async () => {
+  it('애도 날 구도 0·1·2: 몸은 가장자리에 붙지 않는다(몸 왼끝 > 한지 왼끝 + 2%)', async () => {
     const spec = core.cardMongSpec('dream', { grief: true });
     for (const c of [0, 1, 2] as const) {
       const { art } = await shoot('far-alone.mountain', spec, c);
       const half = 0.5 * art.scene.body.w * art.scene.body.s * W;
       expect(art.c0.x - half).toBeGreaterThan((art.layout.sheet.x + 0.02) * W);
-      for (const p of art.mong!.sun) expect(p.cx + p.rx).toBeLessThan((art.layout.sheet.x + art.layout.sheet.w) * W);
     }
   }, 120000);
+
+  it('평소 판 1 카드(바탕 없음)는 후광 그대로', async () => {
+    const { art } = await shoot('near-alone.quilt', core.cardMongSpec('dream', { grief: false }));
+    expect(art.halo).toBe(true);
+  }, 60000);
 
   it('공유 이미지는 몽망이 값을 받지 않는다(G4): renderDreamCardImage 소스에 mong 전달 0', async () => {
     const { readFileSync } = await import('node:fs');

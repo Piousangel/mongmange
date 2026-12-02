@@ -1,23 +1,29 @@
 // 앨범 썸네일: 셰이더 카드를 화면마다 다시 그리지 않고, 저해상도 오프스크린으로 한 번 찍어 SkImage로 캐시한다.
 // 카드 하나 = 마블링 셰이더 2~3개라 앨범에서 살아 있는 Canvas를 여러 장 띄우면 스크롤이 무겁다(카드 REPORT 4절 'Picture 캐시').
-// 캐시 키 = 카드 시드(카드 필드 + 획 점열, dreamCardSeed) + 픽셀 폭 + v3 카드 몽망이 차림(없음·평소·애도 sunFollows). 찍기는 한 번에 하나씩(줄 세우기) — 앨범을 열 때 프레임이 밀리지 않게.
+// 캐시 키 = 카드 시드(카드 필드 + 획 점열, dreamCardSeed) + 픽셀 폭 + v3 카드 몽망이 차림(없음·평소·애도·변주·바탕·바탕 불러옴 여부·몸 먹 질감 판). 찍기는 한 번에 하나씩(줄 세우기) — 앨범을 열 때 프레임이 밀리지 않게.
 import { Canvas, Image as SkiaImage, drawAsImage, type SkImage } from '@shopify/react-native-skia';
 import { dreamCardSeed, type CardMongSpec, type MongLook, type StrokeRecord, type sim } from '@mong/core';
 import { useEffect, useState } from 'react';
 import { PixelRatio, View } from 'react-native';
 import { DreamCardArt, makeDreamArt } from './DreamCard';
+import { cardBgRaster, cardBgWant, useCardBgRasters } from './cardBgRasters';
 import { useFeature } from '../../features';
 
 const CACHE_MAX = 48;
 const cache = new Map<string, SkImage>();
 let queue: Promise<unknown> = Promise.resolve();
 
-function keyOf(card: sim.DreamCard, strokes: readonly StrokeRecord[], px: number, look?: MongLook, ptPerPx = 1, lod = false, seal = true, sealSeed?: number, mong?: CardMongSpec): string {
+/** 몸 먹 질감 판(썸네일 캐시 키) */
+export const INK_EDGE_REV = 'e1';
+
+export function thumbKeyOf(card: sim.DreamCard, strokes: readonly StrokeRecord[], px: number, look?: MongLook, ptPerPx = 1, lod = false, seal = true, sealSeed?: number, mong?: CardMongSpec): string {
   // 그 아이(체형·빗 모양·몸의 먹)가 다르면 다른 그림
   const lk = look ? `${look.shape.aspect}|${look.shape.combRatios.join(',')}|${look.ink.id ?? '-'}` : 'base';
   // M2 인장(그 아이의 이 빠짐 무늬)이 있으면 다른 그림 — 썸네일 크기에서는 LOD로 사각이지만 종이 귀와 모양이 다르다
-  // v3 카드 몽망이 차림(크기·자리·향함·먹·볕) — 애도 날(sunFollows)은 사물 0·볕 카드라 평소 카드와 다른 그림(확인 리뷰 중간 1)
-  const mk = mong ? `:m${mong.size}|${mong.x ?? '-'}|${mong.facing}|${mong.ink ?? '-'}|${mong.diffuse}|${mong.sunFollows ? 'sun' : '-'}` : '';
+  // v3 카드 몽망이 차림(크기·자리·향함·먹·애도·변주) + 바탕 차림 + 바탕 래스터가 들어왔나(들어오기 전 찍은 종이판을 다시 쓰지 않게)
+  // + 몸 먹 질감 판(INK_EDGE_REV — 가장자리 농담을 바꾸면 올린다)
+  const bk = mong?.bg ? `|bg${JSON.stringify(mong.bg)}|${cardBgRaster(mong.bg.id) ? 'on' : 'off'}|${INK_EDGE_REV}` : '';
+  const mk = mong ? `:m${mong.size}|${mong.x ?? '-'}|${mong.facing}|${mong.ink ?? '-'}|${mong.diffuse}|${mong.grief ? 'grief' : '-'}|${mong.wash ?? '-'}${bk}` : '';
   return `${dreamCardSeed(card, strokes)}:${card.motifId}:${px}:${lk}:${lod ? `lod${ptPerPx.toFixed(3)}` : '-'}${seal ? '' : ':noseal'}${sealSeed === undefined ? '' : `:seal${sealSeed}`}${mk}`;
 }
 
@@ -28,7 +34,7 @@ function keyOf(card: sim.DreamCard, strokes: readonly StrokeRecord[], px: number
  * mong = v3 꿈 공책 카드의 몽망이 차림(아침·크게 보기와 같은 값, GameApp cardMongOf). 공유물(이레 영상 카드 줄)은 넘기지 않는다(G4)
  */
 export function thumbImage(card: sim.DreamCard, strokes: readonly StrokeRecord[], px: number, look?: MongLook, ptPerPx = 1, lod = false, seal = true, sealSeed?: number, mong?: CardMongSpec): Promise<SkImage | null> {
-  const key = keyOf(card, strokes, px, look, ptPerPx, lod, seal, sealSeed, mong);
+  const key = thumbKeyOf(card, strokes, px, look, ptPerPx, lod, seal, sealSeed, mong);
   const hit = cache.get(key);
   if (hit) return Promise.resolve(hit);
   const job = queue.then(async () => {
@@ -62,7 +68,9 @@ export function DreamCardThumb({ card, strokes, width, look, sealSeed, mong }: {
   const px = Math.round(width * Math.min(PixelRatio.get(), 2));
   const lod = useFeature('thumbLod');
   const ptPerPx = width / px;
-  const [img, setImg] = useState<SkImage | null>(() => cache.get(keyOf(card, strokes, px, look, ptPerPx, lod, true, sealSeed, mong)) ?? null);
+  // v3 바탕이 들어오면 다시 찍는다(키가 'off' → 'on'으로 바뀜)
+  const bgRasters = useCardBgRasters(cardBgWant(mong));
+  const [img, setImg] = useState<SkImage | null>(() => cache.get(thumbKeyOf(card, strokes, px, look, ptPerPx, lod, true, sealSeed, mong)) ?? null);
   useEffect(() => {
     let alive = true;
     void thumbImage(card, strokes, px, look, ptPerPx, lod, true, sealSeed, mong).then((i) => {
@@ -71,7 +79,7 @@ export function DreamCardThumb({ card, strokes, width, look, sealSeed, mong }: {
     return () => {
       alive = false;
     };
-  }, [card, strokes, px, look, ptPerPx, lod, sealSeed, mong]);
+  }, [card, strokes, px, look, ptPerPx, lod, sealSeed, mong, bgRasters]);
   return (
     <View style={{ width, height, borderRadius: 3, overflow: 'hidden', backgroundColor: '#141A2C' }}>
       {img && (

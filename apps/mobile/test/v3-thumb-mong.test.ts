@@ -39,7 +39,24 @@ describe('앨범 썸네일 차림(thumbImage)', () => {
     await thumbImage(c, [], 120, undefined, 1, false, true, undefined, cardMongSpec('dream', { grief: false }));
     await thumbImage(c, [], 120, undefined, 1, false, true, undefined, cardMongSpec('dream', { grief: true }));
     await thumbImage(c, [], 120, undefined, 1, false, true, undefined, cardMongSpec('dream', { grief: true }));
-    expect(drawn.map((o) => (o.mong as { sunFollows?: boolean } | undefined)?.sunFollows ?? 'none')).toEqual(['none', false, true]);
+    expect(drawn.map((o) => (o.mong as { grief?: boolean } | undefined)?.grief ?? 'none')).toEqual(['none', false, true]);
+  });
+  it('애도 담채 변주도 캐시 키를 가른다(변주 0·1·2 썸네일이 서로 섞이지 않음 — G5 64px 구분)', async () => {
+    const { thumbImage } = await import('../src/render/dreamCard/DreamCardThumb');
+    const c = card(13);
+    for (const wash of [0, 1, 2, 1] as const) await thumbImage(c, [], 120, undefined, 1, false, true, undefined, cardMongSpec('dream', { grief: true, wash }));
+    expect(drawn.map((o) => (o.mong as { wash?: number }).wash)).toEqual([0, 1, 2]);
+  });
+  it('v3 바탕 차림·바탕 래스터 불러옴 여부·몸 먹 질감 판이 캐시 키를 가른다', async () => {
+    const { thumbKeyOf, INK_EDGE_REV } = await import('../src/render/dreamCard/DreamCardThumb');
+    const { dreamBgSpec, griefBgSpec } = await import('@mong/core');
+    const k = (m: ReturnType<typeof cardMongSpec>) => thumbKeyOf(card(15), [], 120, undefined, 1, false, true, undefined, m);
+    const a = k(cardMongSpec('dream', { grief: false, bg: dreamBgSpec('field', 1) }));
+    expect(a).toContain(INK_EDGE_REV);
+    expect(a).toContain('|off|'); // 시험에선 바탕 래스터를 넣지 않았다 → 불러온 뒤 키가 바뀐다
+    expect(k(cardMongSpec('dream', { grief: false, bg: dreamBgSpec('shore', 1) }))).not.toBe(a);
+    expect(k(cardMongSpec('dream', { grief: true, wash: 1, bg: griefBgSpec(1) }))).not.toBe(k(cardMongSpec('dream', { grief: true, wash: 2, bg: griefBgSpec(2) })));
+    expect(k(cardMongSpec('dream', { grief: false }))).not.toContain(INK_EDGE_REV);
   });
 });
 
@@ -66,5 +83,14 @@ describe('이레 영상 카드 줄은 공유물이라 mong을 넘기지 않는�
     expect(calls[0]).not.toMatch(/mong|cardMong/i);
     // 위치 인자 7개(seal false까지) — 9번째 mong 자리를 채우지 않는다
     expect(calls[0]!.replace(/\([^()]*\)/g, '()').split(',').length).toBeLessThanOrEqual(7);
+  });
+});
+
+describe('GameApp: 아침 카드·꿈 공책이 같은 차림 규칙(core cardSceneOf·cardScenes — 변주·바탕)을 쓴다(정적 검사)', () => {
+  const app = src('game/GameApp.tsx');
+  it('아침 카드는 cardSceneOf, 앨범·크게 보기는 cardScenes 결과로 cardMongSpec을 만든다', () => {
+    expect(app).toMatch(/cardMongSpec\('dream', v3\.cardSceneOf\(/);
+    expect(app).toMatch(/v3\.cardScenes\(/);
+    expect(app).not.toMatch(/isGriefCard\(/);
   });
 });

@@ -1,7 +1,7 @@
 // 애도 판정(12-02 팀 결정 '애도 날 꿈 카드 15%', c2-revise/grief-design.md 2절): 그날 쓴 말이 '사람·관계'(사전 범주 kin)인가.
 // 저장된 말결만 본다(쓴 글자는 판정 직후 버림 — R8). 애매하면 애도 쪽(griefLean). 판정은 세이브·업로드·핑에 남지 않는다.
 import { describe, expect, it } from 'vitest';
-import { sim, v3 } from '../src/index';
+import { DREAM_BG_IDS, griefBgSpec, sim, v3 } from '../src/index';
 import { H, KST, handStroke, kst } from './sim-helpers';
 
 type S = v3.V3State;
@@ -105,3 +105,143 @@ describe('판정은 남지 않는다', () => {
     expect(ja.replace(/"sense":"[^"]+"/g, '').length).toBe(v3.serializeV3(b.state, 1).replace(/"sense":"[^"]+"/g, '').length);
   });
 });
+
+// 12-02 팀 결정 '애도 바탕 = 1장 + 앱 담채 3변주': 잇따른 애도 날에는 같은 변주를 쓰지 않는다(카드 시드 + 전날 변주 제외).
+// 변주는 저장된 카드·말결에서 다시 계산한다 — 세이브·업로드·핑에 새 칸 0.
+describe('애도 담채 변주 고르기', () => {
+  it('고르기 규칙: 결정론적(같은 시드 = 같은 변주), 피할 변주는 절대 나오지 않는다, 시드에 따라 셋 다 나온다', () => {
+    const seen = new Set<number>();
+    for (let seed = 0; seed < 200; seed++) {
+      const w = v3.griefWashPick(seed, null);
+      expect(v3.griefWashPick(seed, null)).toBe(w);
+      seen.add(w);
+      for (const avoid of [0, 1, 2] as const) expect(v3.griefWashPick(seed, avoid)).not.toBe(avoid);
+    }
+    expect([...seen].sort()).toEqual([0, 1, 2]);
+  });
+  it('애도 날이 잇따르면(앞 카드도 애도) 같은 변주가 이어지지 않는다 — 7일 내리 애도', () => {
+    let s = fresh();
+    const cards: sim.DreamCard[] = [];
+    for (let d = 0; d < 7; d++) {
+      const r = morning(s, d, ['할머니', '엄마', '친구', '강아지', '아기', '할머니', '엄마'][d]!);
+      s = r.state;
+      cards.push(r.card);
+    }
+    const washes = cards.map((c) => v3.cardGriefOf(s, c));
+    for (const w of washes) expect(w.grief).toBe(true);
+    for (let i = 1; i < washes.length; i++) expect(washes[i]!.wash, `${i}번째 아침`).not.toBe(washes[i - 1]!.wash);
+    const all = v3.cardGriefNights(s);
+    for (const c of cards) expect(all.get(c.night)).toEqual(v3.cardGriefOf(s, c));
+    // 다시 계산해도 같다(지난 카드는 뒤 카드가 생겨도 바뀌지 않음 — 다시 그리지 않음)
+    for (let i = 0; i < cards.length; i++) {
+      const partial = { ...s, sim: { ...s.sim, cards: s.sim.cards.filter((c) => c.night <= cards[i]!.night) } };
+      expect(v3.cardGriefOf(partial, cards[i]!)).toEqual(washes[i]);
+    }
+  });
+  it('평소 날 = { grief: false, wash: null }, 사이에 평소 날이 끼면 앞 애도 변주를 피하지 않아도 된다(잇따름 아님)', () => {
+    const a = morning(fresh(), 0, '비');
+    expect(v3.cardGriefOf(a.state, a.card)).toEqual({ grief: false, wash: null });
+    const b = morning(a.state, 1, '할머니');
+    const g = v3.cardGriefOf(b.state, b.card);
+    expect(g.grief).toBe(true);
+    expect(g.wash).toBe(v3.griefWashPick(v3.griefWashSeed(b.card), null));
+  });
+  it('세이브·업로드에 변주 칸 없음(새 필드 0)', () => {
+    const a = morning(fresh(), 0, '할머니');
+    const b = morning(a.state, 1, '엄마');
+    const j = v3.serializeV3(b.state, 1);
+    expect(j).not.toMatch(/"(wash|variant)"|grief|담채/i);
+    expect(JSON.stringify(v3.uploadV3(b.state))).not.toMatch(/"(wash|variant)"|grief|담채/i);
+  });
+});
+
+// 12-02 2차 (가)·3차 (가): 꿈 바탕 3장 고르기 — 같은 바탕 이틀 잇따름 금지(반전 쌍 = 같은 바탕), 애도 다음 이틀 물가 제외, 애도 날 = 애도 바탕(변주).
+describe('카드 바탕 고르기(cardScenes)', () => {
+  const words = ['비', '고래', '밥', '할머니', '비', '나무', '바람', '엄마', '친구', '비', '밥', '고래', '나무', '바람', '비', '강아지', '밥', '비', '나무', '고래'];
+  const play20 = () => {
+    let s = fresh();
+    const cards: sim.DreamCard[] = [];
+    for (let d = 0; d < words.length; d++) {
+      const r = morning(s, d, words[d]!);
+      s = r.state;
+      cards.push(r.card);
+    }
+    return { s, cards };
+  };
+  it('애도 카드 = 애도 바탕(그 변주), 평소 카드 = 꿈 바탕 셋 중 하나', () => {
+    const { s, cards } = play20();
+    const m = v3.cardScenes(s);
+    for (const c of cards) {
+      const sc = m.get(c.night)!;
+      expect(sc.grief).toBe(v3.isGriefCard(s, c));
+      if (sc.grief) expect(sc.bg).toBe(griefBgSpec(sc.wash!));
+      else expect(DREAM_BG_IDS).toContain(sc.bg.id);
+    }
+    expect(new Set(cards.map((c) => m.get(c.night)!.bg.id)).size).toBeGreaterThanOrEqual(3);
+  });
+  it('같은 꿈 바탕이 이틀 잇따르지 않는다(반전 쌍도 같은 바탕으로 센다). 애도 바탕은 한 장이라 잇따르면 변주가 갈린다', () => {
+    const { s, cards } = play20();
+    const m = v3.cardScenes(s);
+    for (let i = 1; i < cards.length; i++) {
+      const a = m.get(cards[i - 1]!.night)!;
+      const b = m.get(cards[i]!.night)!;
+      if (a.grief && b.grief) expect(b.wash, `${i}`).not.toBe(a.wash);
+      else expect(b.bg.id, `${i}`).not.toBe(a.bg.id);
+    }
+  });
+  it('애도 카드 다음 아침부터 이틀은 물가가 없다', () => {
+    const { s, cards } = play20();
+    const m = v3.cardScenes(s);
+    const griefNights = cards.filter((c) => m.get(c.night)!.grief).map((c) => c.night);
+    expect(griefNights.length).toBeGreaterThanOrEqual(3);
+    for (const c of cards) if (griefNights.some((g) => c.night - g >= 1 && c.night - g <= v3.SHORE_REST_AFTER_GRIEF)) expect(m.get(c.night)!.bg.id).not.toBe('shore');
+  });
+  it('결정론: 다시 세도 같고, 지난 카드는 뒤 카드가 생겨도 바뀌지 않는다. cardSceneOf = cardScenes', () => {
+    const { s, cards } = play20();
+    const all = v3.cardScenes(s);
+    expect(v3.cardScenes(s)).toEqual(all);
+    for (let i = 0; i < cards.length; i++) {
+      const partial = { ...s, sim: { ...s.sim, cards: s.sim.cards.filter((c) => c.night < cards[i]!.night) } };
+      expect(v3.cardSceneOf(partial, cards[i]!)).toEqual(all.get(cards[i]!.night));
+      expect(v3.cardSceneOf(s, cards[i]!)).toEqual(all.get(cards[i]!.night));
+    }
+  });
+  it('세이브·업로드에 바탕 칸 없음(새 필드 0)', () => {
+    const { s } = play20();
+    const j = v3.serializeV3(s, 1);
+    expect(j).not.toMatch(/"(bg|wash|variant|flip|cropDx)"|field|shore|grief|담채/i);
+    expect(JSON.stringify(v3.uploadV3(s))).not.toMatch(/"(bg|wash|variant|flip|cropDx)"|field|shore|grief|담채/i);
+  });
+});
+
+// QA-1 리뷰 M3: 규칙이 없으면 물가가 뽑힐 시드를 일부러 만들어 '애도 다음 이틀 물가 제외'가 실제로 걸리는지 본다(제외를 끄는 변이가 잡혀야 함).
+describe('애도 다음 이틀 물가 제외 — 강제 사례', () => {
+  /** 애도 카드 직후(앞 바탕 = 애도라 꿈 바탕 셋 모두 후보)에 시드만으로는 물가를 고르는 flowSeed들 */
+  const shoreSeeds = (night: number) => {
+    const out: number[] = [];
+    for (let fs = 1; out.length < 20 && fs < 5000; fs++) if (DREAM_BG_IDS[v3.cardBgSeed({ night, flowSeed: fs }) % 3] === 'shore') out.push(fs);
+    return out;
+  };
+  it('애도 다음 아침(1밤 뒤): 규칙이 없으면 물가였을 시드 20개 모두 물가가 아니다', () => {
+    const seeds = shoreSeeds(2);
+    expect(seeds).toHaveLength(20);
+    for (const fs of seeds) {
+      const m = v3.cardScenesFrom([{ night: 1, flowSeed: 9 }, { night: 2, flowSeed: fs }], (c) => c.night === 1);
+      expect(m.get(1)!.bg.id).toBe('grief');
+      expect(m.get(2)!.bg.id, `flowSeed ${fs}`).not.toBe('shore');
+    }
+  });
+  it('2밤 뒤도 제외, 3밤 뒤에는 다시 물가가 나올 수 있다', () => {
+    let twoNightsShore = 0;
+    let threeNightsShore = 0;
+    for (let fs = 1; fs < 400; fs++) {
+      const two = v3.cardScenesFrom([{ night: 1, flowSeed: 9 }, { night: 3, flowSeed: fs }], (c) => c.night === 1);
+      if (two.get(3)!.bg.id === 'shore') twoNightsShore++;
+      const three = v3.cardScenesFrom([{ night: 1, flowSeed: 9 }, { night: 4, flowSeed: fs }], (c) => c.night === 1);
+      if (three.get(4)!.bg.id === 'shore') threeNightsShore++;
+    }
+    expect(twoNightsShore).toBe(0);
+    expect(threeNightsShore).toBeGreaterThan(50);
+  });
+});
+

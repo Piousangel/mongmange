@@ -25,6 +25,7 @@ export * from './visual/look';
 export * from './visual/lod';
 export * from './visual/bodyLight';
 export * from './visual/cardMong';
+export * from './visual/dreamBg';
 export * from './visual/ireScroll';
 export * from './visual/seal';
 export * from './geometry/types';
