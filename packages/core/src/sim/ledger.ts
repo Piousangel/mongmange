@@ -43,7 +43,9 @@ function angDiff(a: number, b: number): number {
   return d > Math.PI ? 2 * Math.PI - d : d;
 }
 
+/** 획 방향(첫 점 → 끝 점). 점이 2개 미만(건네기 획, 12-02 결정 1)이면 방향이 없어 0 — 새로움 계산은 그런 획을 아예 뺀다 */
 function heading(raw: readonly RawPoint[]): number {
+  if (raw.length < 2) return 0;
   const a = raw[0]!;
   const b = raw[raw.length - 1]!;
   return Math.atan2(b.y - a.y, b.x - a.x);
@@ -60,7 +62,8 @@ export function measureStroke(raw: readonly RawPoint[], attach: Attach, coreScal
   const meanD = sumD / raw.length;
   // 새로움 = 최근 획 몇 개와의 차이 '평균'. 전체 최솟값은 획이 쌓일수록 0으로 흘러 curiosity가 음으로 쏠린다(리뷰 1-5)
   let novel = 0.5;
-  const recent = prev.slice(-LEDGER.novelRecent);
+  // 건네기 획(점열 0개)은 그은 방향·붙은 자리가 없어 비교 대상에서 뺀다(리뷰 H1). 손 획은 늘 2점 이상이라 옛 기록 결과는 같다
+  const recent = prev.filter((x) => x.raw.length >= 2).slice(-LEDGER.novelRecent);
   if (recent.length > 0) {
     const h = heading(raw);
     let sum = 0;
