@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@shopify/react-native-skia', () => ({ Skia: { Image: { MakeImageFromEncoded: () => null }, Data: { fromURI: async () => null } } }));
 vi.mock('react-native', () => ({ Image: { resolveAssetSource: () => null } }));
-vi.mock('react', () => ({ useEffect: () => undefined, useState: <T,>(v: T) => [v, () => undefined] }));
+vi.mock('react', () => ({ useEffect: (f: () => unknown) => void f(), useState: <T,>(v: T) => [v, () => undefined] })); // 효과를 바로 돌려 훅의 불러오기를 관측한다
 
 const DIR = path.join(__dirname, '../assets/motifs/r2');
 const files = readdirSync(DIR).sort();
@@ -75,7 +75,29 @@ describe('운영(conceptV3 꺼짐)·공유·애도 = 사물 불러오기 0', () 
     expect(OR.objectWant(cardMongSpec('dream', { grief: true, object: 'persimmon' }))).toBeNull();
     expect(OR.objectWant(cardMongSpec('dream', { grief: false }))).toBeNull();
     expect(OR.objectWant(cardMongSpec('dream', { grief: false, object: 'persimmon' }))).toBe('persimmon');
-    OR.setObjectLoader(null);
+  });
+  it('objectWant 자체의 애도 거름(안쪽 방어 겹): 앞 겹(cardMongSpec)을 지나지 않은 가짜 spec {grief:true, object}도 null — 거름을 지우면 실패', async () => {
+    const OR = await import('../src/render/dreamCard/objectRasters');
+    const fake = { ...cardMongSpec('dream', { grief: false, object: 'persimmon' }), grief: true };
+    expect(fake.object).toBe('persimmon');
+    expect(OR.objectWant(fake)).toBeNull();
+  });
+  it('꺼짐 = 로드 0: 훅이 mong 없음·애도·공유 차림에서 로더를 한 번도 부르지 않고, 평소 차림에서만 그 사물 하나를 부른다(로더 호출 감시)', async () => {
+    const OR = await import('../src/render/dreamCard/objectRasters');
+    const calls: string[] = [];
+    OR.setObjectLoader(async (id) => {
+      calls.push(id);
+      return null;
+    });
+    OR.useObjectRaster(OR.objectWant(undefined));
+    OR.useObjectRaster(OR.objectWant(cardMongSpec('dream', { grief: true, object: 'persimmon' })));
+    OR.useObjectRaster(OR.objectWant(cardMongSpec('share', { grief: false, object: 'persimmon' })));
+    OR.useObjectRaster(OR.objectWant({ ...cardMongSpec('dream', { grief: false, object: 'persimmon' }), grief: true }));
+    expect(calls).toEqual([]);
     expect(OR.objectLoadCalls()).toBe(0);
+    OR.useObjectRaster(OR.objectWant(cardMongSpec('dream', { grief: false, object: 'persimmon' })));
+    await Promise.resolve();
+    expect(calls).toEqual(['persimmon']);
+    OR.setObjectLoader(null);
   });
 });

@@ -106,10 +106,10 @@ export interface CardMongScene {
 
 /**
  * spec → 장면 값. 핵 크기 coreScale(n)까지 든 몸 높이(빗 끝~바닥) × W가 보이는 한지 높이 × size가 되게 W를 정한다.
- * 애도 날은 형상 없는 카드(plain)로 그린다(G1 — 사람·관계 말은 사물로 옮기지 않는다). v3 바탕이면 몸 가로 자리 = 바탕 차림의 자리
+ * 애도 날은 형상 없는 카드(plain)로 그린다(G1 — 사람·관계 말은 사물로 옮기지 않는다). v3 바탕 카드도 plain이다 — 옛 꿈 모티프(그릇·창가 손·곁 방울)를 그리지 않고 오늘 사물 하나만 둔다(QA-1 M-3). v3 바탕이면 몸 가로 자리 = 바탕 차림의 자리
  */
 export function cardMongScene(spec: CardMongSpec, aspect: DreamAspect, n: number, shape?: BodyShape): CardMongScene {
   const e = mongExtentW(coreScale(n), n, shape);
   // 기준 = 보이는 한지 높이(sheet.h, 캔버스의 남색 테 제외) — PM 결정(QA-1 리뷰 M2·M4, 블라인드는 보이는 카드로 판정)
-  return { w: (spec.size * dreamCardLayout(aspect).sheet.h) / (e.bottom - e.top), x: spec.bg ? spec.bg.body.x : spec.x, plain: spec.grief };
+  return { w: (spec.size * dreamCardLayout(aspect).sheet.h) / (e.bottom - e.top), x: spec.bg ? spec.bg.body.x : spec.x, plain: spec.grief || spec.bg !== null };
 }

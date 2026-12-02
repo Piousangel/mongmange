@@ -114,6 +114,30 @@ describe('v3 아침 꿈 카드의 오늘 사물(젖은 먹)', () => {
     expect(forced.object).toBeNull();
   }, 120000);
 
+  it('v3 바탕 카드는 옛 꿈 모티프(그릇·창가 손·곁 방울·붓 모티프)를 그리지 않고 사물 하나만(QA-1 M-3) — 모티프 9종 모두', async () => {
+    const { sc, mong } = specFor('nature.in.rain', false);
+    OR.setObjectRaster(sc.object!, { ink: dec(OBJ, `${sc.object}.webp`)!, mask: dec(OBJ, `${sc.object}.mask.webp`) });
+    for (const id of ['near-with.window-hand', 'near-alone.teacup', 'near-with.teacup-two', 'near-with.umbrella', 'near-alone.quilt', 'far-alone.kite', 'near-with.letter', 'center.rain', 'near-alone.inkstone']) {
+      const art = DC.makeDreamArt({ card: { ...card(), motifId: id }, strokes: [] }, '4:5', W, 1, { devicePerUnit: 1, mong });
+      expect(art.vessels, id).toEqual([]);
+      expect(art.motifInk, id).toBeNull();
+      expect(art.friend, id).toBeNull();
+      expect(art.objectInk, id).not.toBeNull();
+    }
+    // 바탕 없는 옛 v2 카드는 모티프를 그대로 그린다(옛 경로 불변)
+    const old = DC.makeDreamArt({ card: { ...card(), motifId: 'near-with.teacup-two' }, strokes: [] }, '4:5', W, 1, { devicePerUnit: 1 });
+    expect(old.vessels.length + (old.motifInk ? 1 : 0) + (old.friend ? 1 : 0)).toBeGreaterThan(0);
+  }, 120000);
+
+  it('makeDreamArt 자체의 애도 거름(안쪽 방어 겹): 앞 겹을 지나지 않은 가짜 spec {grief:true, bg, object}도 objectInk null — 거름을 지우면 실패', () => {
+    const { sc, mong } = specFor('nature.in.rain', false);
+    OR.setObjectRaster(sc.object!, { ink: dec(OBJ, `${sc.object}.webp`)!, mask: dec(OBJ, `${sc.object}.mask.webp`) });
+    const fake = { ...mong, grief: true };
+    expect(fake.object).toBe(sc.object);
+    expect(DC.makeDreamArt({ card: card(), strokes: [] }, '4:5', W, 1, { devicePerUnit: 1, mong: fake }).objectInk).toBeNull();
+    expect(DC.makeDreamArt({ card: card(), strokes: [] }, '4:5', W, 1, { devicePerUnit: 1, mong }).objectInk).not.toBeNull();
+  });
+
   it('공유 카드·옛 v2 카드(바탕 없음)는 사물을 그리지 않는다(G4)', () => {
     const share = DC.makeDreamArt({ card: card(), strokes: [] }, '4:5', W, 1, { devicePerUnit: 1, mong: core.cardMongSpec('share', { grief: false, object: 'persimmon' }) });
     expect(share.objectInk).toBeNull();
