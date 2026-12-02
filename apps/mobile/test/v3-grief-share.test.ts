@@ -47,3 +47,12 @@ describe('공유 쪽 코드에 애도 분기 없음(같은 버튼·같은 미리
     expect(cardMongSpec('share', { grief: true })).toEqual(cardMongSpec('share', { grief: false }));
   });
 });
+
+describe('애도 판정 모듈(core v3/grief)은 순수 판정', () => {
+  it('상태 변경·핑·공유·네트워크를 import하지 않는다', () => {
+    const src = readFileSync(path.join(__dirname, '../../../packages/core/src/v3/grief.ts'), 'utf8');
+    const imports = [...src.matchAll(/from '([^']+)'/g)].map((m) => m[1]);
+    expect(imports.length).toBeGreaterThan(0);
+    for (const p of imports) expect(['./lexicon', './state', '../sim/types', '../visual/cardMong'], p).toContain(p);
+  });
+});
