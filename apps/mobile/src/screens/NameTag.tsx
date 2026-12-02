@@ -4,7 +4,8 @@
 // 불투명 한지로 덮어 홈의 주사 낙관이 비치지 않는다 → 이 화면의 주사는 인장 하나(아트 4절).
 // 아직 없는 칸: '좋아하는 것'(정 4, M4)·'그날 밤 달 모양'·첫 두름 금박 선(아트 판정) — 자리만 비운다.
 import { Canvas } from '@shopify/react-native-skia';
-import { COMB_REST, PALETTE, coreScale, grammarOf, sim, type MongLook } from '@mong/core';
+import { COMB_REST, PALETTE, bodyScaleOf, grammarOf, sim, type MongLook } from '@mong/core';
+import { isV3Mode } from '../game/store';
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSharedValue } from 'react-native-reanimated';
@@ -34,7 +35,7 @@ export function bornDate(at: number, tzOffsetMin: number, loc = getLocale()): st
 export function Portrait({ state, look, strokeInks, size }: { state: sim.State; look: MongLook; strokeInks?: readonly (sim.InkId | null)[]; size: number }) {
   const grammar = useMemo(() => grammarOf(PARAMS.grammar), []);
   const records = state.strokes;
-  const s = coreScale(records.length);
+  const s = bodyScaleOf(records.length, isV3Mode());
   const wpx = size * 0.34;
   const frame = useSharedValue<BodyFrame>({
     ...REST_FRAME,

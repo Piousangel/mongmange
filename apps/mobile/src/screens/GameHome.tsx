@@ -1,5 +1,5 @@
 import { Canvas, Circle, Group, Path, Rect, Shader } from '@shopify/react-native-skia';
-import { BASE_LOOK, COMB_REST, EYE, PALETTE, grammarOf, selectVisual, sim, type MongLook } from '@mong/core';
+import { BASE_LOOK, COMB_REST, EYE, PALETTE, bodyScaleOf, grammarOf, sim, type MongLook } from '@mong/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions, type GestureResponderEvent } from 'react-native';
 import Animated, { runOnJS, useAnimatedReaction, useAnimatedStyle, useDerivedValue, useSharedValue } from 'react-native-reanimated';
@@ -119,8 +119,8 @@ export function GameHome({
   const asleep = state.phase === 'asleep';
   const records = state.strokes;
   const grammar = useMemo(() => grammarOf(PARAMS.grammar), []);
-  const vis = selectVisual({ phase: state.phase, strokes: records });
-  const s = vis.coreScale;
+  // v3: 몸 핵 크기 고정(획 수 무관 — Q1 '몸 크기·모양은 바뀌지 않음'), v2: 획 수로 자람(core coreScale)
+  const s = bodyScaleOf(records.length, !!v3);
   const ox = L.cx;
   // 목록으로 보기: 버튼 목록이 길어지면(글자 200%·영어) 몽망이가 목록 위로 비켜 앉는다(리뷰 P1-3, 320×568에서 첫 버튼을 덮었음)
   const [listTop, setListTop] = useState<number | null>(null);

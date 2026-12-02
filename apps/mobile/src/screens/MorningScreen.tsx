@@ -1,5 +1,5 @@
 import { BlurMask, Canvas, Oval, RoundedRect } from '@shopify/react-native-skia';
-import { COMB_REST, PALETTE, grammarOf, selectVisual, sim, type CardMongSpec, type MongLook } from '@mong/core';
+import { COMB_REST, PALETTE, bodyScaleOf, grammarOf, sim, type CardMongSpec, type MongLook } from '@mong/core';
 import { useEffect, useMemo, useState } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -150,7 +150,8 @@ export function MorningScreen({
 
   // 몽망이: 수면 위에서 깨어나 한지를 함께 본다(리뷰 U7). 물이 빠지면 낮 먹색으로
   const grammar = useMemo(() => grammarOf(PARAMS.grammar), []);
-  const s = selectVisual({ phase: 'awake', strokes: state.strokes }).coreScale;
+  // v3: 몸 핵 크기 고정(획 수 무관), v2: 획 수로 자람
+  const s = bodyScaleOf(state.strokes.length, shapeLock);
   const textBottom = cardTop + cardH + 14 + textH;
   const free = linkTop - textBottom;
   // 현상 뒤: 글 덩이와 '낮으로' 사이 띠에 맞춘다(넉넉하면 원래 자리·크기 그대로)

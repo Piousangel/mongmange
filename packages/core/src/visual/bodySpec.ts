@@ -129,6 +129,15 @@ export function coreScale(n: number): number {
   return 1 + 0.6 * (1 - Math.exp(-k / 13));
 }
 
+/** 새 컨셉 v3 몸 핵 크기 — 획(말) 수와 무관하게 고정(Q1 '몸 크기·모양은 바뀌지 않음', 섭식 안전). 첫날 크기 그대로 */
+export const V3_CORE_SCALE = 1;
+
+/** 몸 핵 크기: v3(fixed)면 V3_CORE_SCALE, v2면 coreScale(n) */
+export function bodyScaleOf(n: number, fixed: boolean): number {
+  'worklet';
+  return fixed ? V3_CORE_SCALE : coreScale(n);
+}
+
 /** E 빗 돌출·굵기(n획) */
 export function combGrowth(n: number): { protrude: number; thick: number } {
   'worklet';

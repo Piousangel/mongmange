@@ -1,6 +1,6 @@
 // 하루를 플레이하는 앱 흐름(MVP): 첫 실행 인트로 → 낮 홈(붓·벼루·연적) → 한 획 → 재우기 → 밤 → 아침 현상.
 // 화면은 sim 상태에서 고르고, 손이 한 일은 모두 sim 이벤트로 보낸다. 효과(effects)는 소리·햅틱·한 줄 문구·알림으로 나눈다.
-import { PALETTE, cardMongSpec, coreScale, sim, v3, type AttachLevel, type RawPoint, type StrokeRecord } from '@mong/core';
+import { PALETTE, bodyScaleOf, cardMongSpec, sim, v3, type AttachLevel, type RawPoint, type StrokeRecord } from '@mong/core';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, AppState, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -590,7 +590,7 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
     if (kind === 'day' || kind === 'night') seenReveal.current = reveal;
   }, [kind, reveal]);
 
-  const toW = (x: number, y: number) => ({ x: (x - L.cx) / L.wpx, y: (y - L.oyFor(coreScale(state?.strokesTotal ?? 0), look.shape.core.h)) / L.wpx });
+  const toW = (x: number, y: number) => ({ x: (x - L.cx) / L.wpx, y: (y - L.oyFor(bodyScaleOf(state?.strokesTotal ?? 0, v3On), look.shape.core.h)) / L.wpx });
 
   const full = state && snap.v3 ? { sim: state, v3: snap.v3 } : null;
   // v3 아침 꿈 카드 몽망이(12-02 결정): 그 카드의 말(전날 밤)이 사람·관계면 애도 날 값(15%·비킴·엷은 먹·볕 한 자리).

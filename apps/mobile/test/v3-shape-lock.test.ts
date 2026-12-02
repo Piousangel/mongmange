@@ -54,4 +54,37 @@ describe('화면 연결(정적 검사 — 앱 시험에 RN 렌더러가 없다)'
   it('인트로는 v3 여부를 받는다(GameApp이 conceptV3를 넘김)', () => {
     expect(src('game/GameApp.tsx')).toMatch(/<IntroScreen\b[^>]*\bshapeLock=\{isOn\('conceptV3'\)\}/);
   });
+  // 리뷰 M2: 글자 'lockShape(shapeLock' 만 보면 `const shapeLock = false` 변이가 산다 → 플래그의 출처를 GameApp v3 상태까지 따라간다
+  it('플래그의 출처: 아침 shapeLock ← volume ← GameApp v3On(snap.v3), 홈 v3On ← v3 ← v3Home(snap.v3 있을 때만)', () => {
+    const app = src('game/GameApp.tsx');
+    expect(app).toMatch(/const v3On = !!snap\.v3;/);
+    expect(app).toMatch(/<MorningScreen\b[^>]*\bvolume=\{v3On\}/);
+    expect(src('screens/MorningScreen.tsx')).toMatch(/^\s*const shapeLock = !!volume;\s*$/m);
+    expect(app).toMatch(/const full = state && snap\.v3 \? /);
+    expect(app).toMatch(/const v3Home: V3Home \| null = full\s*\?/);
+    expect(app).toMatch(/<GameHome\b[^>]*\bv3=\{v3Home\}/);
+    expect(src('screens/GameHome.tsx')).toMatch(/^\s*const v3On = !!v3;\s*$/m);
+    // 다른 값으로 덮지 않는다(재대입 0)
+    expect(src('screens/MorningScreen.tsx').match(/\bshapeLock\s*=/g)).toHaveLength(1);
+    expect(src('screens/GameHome.tsx').match(/\bv3On\s*=/g)).toHaveLength(1);
+  });
 });
+
+// Q1 '몸 크기·모양은 바뀌지 않음' — preflag 리뷰 L4 확인 → 고침: v3 몸 핵 크기는 획 수와 무관(core bodyScaleOf / V3_CORE_SCALE)
+describe('v3 몸 크기 고정 — 화면 연결(정적 검사)', () => {
+  const src = (p: string) => readFileSync(path.join(__dirname, '../src', p), 'utf8');
+  it.each([
+    ['screens/GameHome.tsx', /const s = bodyScaleOf\(records\.length, !!v3\);/],
+    ['screens/MorningScreen.tsx', /const s = bodyScaleOf\(state\.strokes\.length, shapeLock\);/],
+    ['game/GameApp.tsx', /L\.oyFor\(bodyScaleOf\(state\?\.strokesTotal \?\? 0, v3On\)/],
+    ['screens/NameTag.tsx', /const s = bodyScaleOf\(records\.length, isV3Mode\(\)\);/],
+    ['render/ireVideo/prepare.ts', /fixedScale: isV3Mode\(\) \? V3_CORE_SCALE : undefined/],
+  ])('%s', (f, re) => {
+    expect(src(f)).toMatch(re);
+    expect(src(f)).not.toMatch(/\bcoreScale\(|vis\.coreScale|selectVisual\([^)]*\)\.coreScale/);
+  });
+  it('이레 영상 프레임이 fixedScale을 넘긴다(네이티브·웹)', () => {
+    for (const f of ['render/ireVideo/renderFrame.tsx', 'render/ireVideo/renderFrame.web.tsx']) expect(src(f), f).toMatch(/ireFrameAt\(p\.src, p\.kind, i, \{ fixedScale: p\.fixedScale \}\)/);
+  });
+});
+

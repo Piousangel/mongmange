@@ -15,7 +15,7 @@ export function rgba(hex: string, a: number): string {
 }
 
 async function drawFrame(p: IrePrepared, i: number): Promise<{ surface: SkSurface; width: number; height: number }> {
-  const frame = ireFrameAt(p.src, p.kind, i);
+  const frame = ireFrameAt(p.src, p.kind, i, { fixedScale: p.fixedScale });
   const { width, height } = ireSize(p.kind, p.input.width);
   const art = await drawAsImage(<IreFrameArt frame={frame} input={p.input} />, { width, height });
   if (!art) throw new Error('ire frame offscreen render failed');
