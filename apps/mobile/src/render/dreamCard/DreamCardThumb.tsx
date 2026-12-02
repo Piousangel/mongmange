@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { PixelRatio, View } from 'react-native';
 import { DreamCardArt, makeDreamArt } from './DreamCard';
 import { cardBgRaster, cardBgWant, useCardBgRasters } from './cardBgRasters';
+import { objectRaster, objectWant, useObjectRaster } from './objectRasters';
 import { useFeature } from '../../features';
 
 const CACHE_MAX = 48;
@@ -23,7 +24,8 @@ export function thumbKeyOf(card: sim.DreamCard, strokes: readonly StrokeRecord[]
   // v3 카드 몽망이 차림(크기·자리·향함·먹·애도·변주) + 바탕 차림 + 바탕 래스터가 들어왔나(들어오기 전 찍은 종이판을 다시 쓰지 않게)
   // + 몸 먹 질감 판(INK_EDGE_REV — 가장자리 농담을 바꾸면 올린다)
   const bk = mong?.bg ? `|bg${JSON.stringify(mong.bg)}|${cardBgRaster(mong.bg.id) ? 'on' : 'off'}|${INK_EDGE_REV}` : '';
-  const mk = mong ? `:m${mong.size}|${mong.x ?? '-'}|${mong.facing}|${mong.ink ?? '-'}|${mong.diffuse}|${mong.grief ? 'grief' : '-'}|${mong.wash ?? '-'}${bk}` : '';
+  const ok = mong && !mong.grief && mong.object ? `|obj${mong.object}|${objectRaster(mong.object) ? 'on' : 'off'}` : '';
+  const mk = mong ? `:m${mong.size}|${mong.x ?? '-'}|${mong.facing}|${mong.ink ?? '-'}|${mong.diffuse}|${mong.grief ? 'grief' : '-'}|${mong.wash ?? '-'}${bk}${ok}` : '';
   return `${dreamCardSeed(card, strokes)}:${card.motifId}:${px}:${lk}:${lod ? `lod${ptPerPx.toFixed(3)}` : '-'}${seal ? '' : ':noseal'}${sealSeed === undefined ? '' : `:seal${sealSeed}`}${mk}`;
 }
 
@@ -70,6 +72,7 @@ export function DreamCardThumb({ card, strokes, width, look, sealSeed, mong }: {
   const ptPerPx = width / px;
   // v3 바탕이 들어오면 다시 찍는다(키가 'off' → 'on'으로 바뀜)
   const bgRasters = useCardBgRasters(cardBgWant(mong));
+  const objRaster = useObjectRaster(objectWant(mong));
   const [img, setImg] = useState<SkImage | null>(() => cache.get(thumbKeyOf(card, strokes, px, look, ptPerPx, lod, true, sealSeed, mong)) ?? null);
   useEffect(() => {
     let alive = true;
@@ -79,7 +82,7 @@ export function DreamCardThumb({ card, strokes, width, look, sealSeed, mong }: {
     return () => {
       alive = false;
     };
-  }, [card, strokes, px, look, ptPerPx, lod, sealSeed, mong, bgRasters]);
+  }, [card, strokes, px, look, ptPerPx, lod, sealSeed, mong, bgRasters, objRaster]);
   return (
     <View style={{ width, height, borderRadius: 3, overflow: 'hidden', backgroundColor: '#141A2C' }}>
       {img && (

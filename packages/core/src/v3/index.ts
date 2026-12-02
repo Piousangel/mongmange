@@ -8,3 +8,4 @@ export * from './jeong';
 export * from './cloud';
 export * from './grief';
 export * from './cardScene';
+export * from './objects';

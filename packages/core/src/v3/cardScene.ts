@@ -2,7 +2,8 @@
 // 판정(grief.ts)과 나눠 둔다 — 애도 판정 모듈은 순수 대조만 import한다(v3-grief-share 시험).
 import type { DreamCard } from '../sim/types';
 import { DREAM_BG_IDS, dreamBgSpec, griefBgSpec, type CardBgId, type CardBgSpec, type GriefWashId } from '../visual/dreamBg';
-import { griefWashPick, griefWashSeed, isGriefCard } from './grief';
+import { cardWordOf, griefWashPick, griefWashSeed, isGriefCard } from './grief';
+import { objectAssigner } from './objects';
 import type { V3State } from './state';
 
 /** 바탕 고르기 시드(애도 변주 시드와 다른 소금) */
@@ -15,6 +16,13 @@ export interface CardScene {
   grief: boolean;
   wash: GriefWashId | null;
   bg: CardBgSpec;
+  /** 오늘의 사물 id(그날 말결 → 사물 이음 표, 배치 규칙 적용). 애도 날만 null(고요·말 없음·규칙이 막은 밤은 중립 풀 사물) */
+  object: string | null;
+}
+
+/** 사물 고르기 시드(바탕·애도 변주 시드와 다른 소금) */
+export function cardObjectSeed(card: Pick<DreamCard, 'night' | 'flowSeed'>): number {
+  return griefWashSeed({ night: card.night, flowSeed: (card.flowSeed ^ 0x6f626a00) >>> 0 });
 }
 
 /** 애도 카드 뒤 물가를 뽑지 않는 날 수(애도 날 다음 아침부터 이틀 — 2차 (가), QA-3 '물 건너편 = 저승') */
@@ -29,21 +37,23 @@ export const SHORE_REST_AFTER_GRIEF = 2;
  * - 꿈 바탕: 바로 앞 카드의 바탕을 피한다(같은 바탕 이틀 잇따름 금지 — 반전 쌍은 같은 바탕으로 센다).
  *   마지막 애도 카드 뒤 1~2밤(night 차) 안이면 물가를 뺀다
  */
-function walk(cards: readonly Pick<DreamCard, 'night' | 'flowSeed'>[], griefOf: (c: Pick<DreamCard, 'night' | 'flowSeed'>) => boolean, out: (c: Pick<DreamCard, 'night'>, sc: CardScene) => void): void {
+function walk(cards: readonly Pick<DreamCard, 'night' | 'flowSeed'>[], griefOf: (c: Pick<DreamCard, 'night' | 'flowSeed'>) => boolean, senseOf: (c: Pick<DreamCard, 'night' | 'flowSeed'>) => string | null, out: (c: Pick<DreamCard, 'night'>, sc: CardScene) => void): void {
   let prevWash: GriefWashId | null = null;
   let prevBg: CardBgId | null = null;
   let lastGrief: number | null = null;
+  const nextObject = objectAssigner();
   for (const c of [...cards].sort((a, b) => a.night - b.night)) {
     let sc: CardScene;
     if (griefOf(c)) {
       const wash = griefWashPick(griefWashSeed(c), prevWash);
-      sc = { grief: true, wash, bg: griefBgSpec(wash) };
+      sc = { grief: true, wash, bg: griefBgSpec(wash), object: null };
+      nextObject({ night: c.night, sense: null, seed: 0, grief: true });
       lastGrief = c.night;
     } else {
       const rest = lastGrief !== null && c.night - lastGrief >= 1 && c.night - lastGrief <= SHORE_REST_AFTER_GRIEF;
       const can = DREAM_BG_IDS.filter((id) => id !== prevBg && !(rest && id === 'shore'));
       const h = cardBgSeed(c);
-      sc = { grief: false, wash: null, bg: dreamBgSpec(can[h % can.length]!, h) };
+      sc = { grief: false, wash: null, bg: dreamBgSpec(can[h % can.length]!, h), object: nextObject({ night: c.night, sense: senseOf(c), seed: cardObjectSeed(c) }) };
     }
     prevWash = sc.wash;
     prevBg = sc.bg.id;
@@ -52,22 +62,27 @@ function walk(cards: readonly Pick<DreamCard, 'night' | 'flowSeed'>[], griefOf: 
 }
 
 /** 카드 목록 + 애도 판정 → 차림(순수 — 시험이 판정을 직접 넣어 규칙을 본다) */
-export function cardScenesFrom(cards: readonly Pick<DreamCard, 'night' | 'flowSeed'>[], griefOf: (c: Pick<DreamCard, 'night' | 'flowSeed'>) => boolean): Map<number, CardScene> {
+export function cardScenesFrom(
+  cards: readonly Pick<DreamCard, 'night' | 'flowSeed'>[],
+  griefOf: (c: Pick<DreamCard, 'night' | 'flowSeed'>) => boolean,
+  /** 카드 → 그날 말결(없으면 사물 0 — 옛 호출) */
+  senseOf: (c: Pick<DreamCard, 'night' | 'flowSeed'>) => string | null = () => null,
+): Map<number, CardScene> {
   const m = new Map<number, CardScene>();
-  walk(cards, griefOf, (c, sc) => m.set(c.night, sc));
+  walk(cards, griefOf, senseOf, (c, sc) => m.set(c.night, sc));
   return m;
 }
 
 /** 꿈 공책 전체(카드 night → 차림). 앨범처럼 카드가 많을 때 한 번에 센다 */
 export function cardScenes(s: V3State): Map<number, CardScene> {
-  return cardScenesFrom(s.sim.cards, (c) => isGriefCard(s, c));
+  return cardScenesFrom(s.sim.cards, (c) => isGriefCard(s, c), (c) => cardWordOf(s, c)?.sense ?? null);
 }
 
 /** 이 아침 카드의 차림(아직 꿈 공책에 없는 카드도 — 앞 카드들 뒤에 놓고 센다) */
 export function cardSceneOf(s: V3State, card: Pick<DreamCard, 'night' | 'flowSeed'>): CardScene {
   let r: CardScene | null = null;
   const before = s.sim.cards.filter((c) => c.night < card.night);
-  walk([...before, card], (c) => isGriefCard(s, c), (c, sc) => {
+  walk([...before, card], (c) => isGriefCard(s, c), (c) => cardWordOf(s, c)?.sense ?? null, (c, sc) => {
     if (c === card) r = sc;
   });
   return r!;
