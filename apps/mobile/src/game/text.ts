@@ -66,7 +66,7 @@ export function motifScene(id: string, rev = 0): string {
  * (preflag 리뷰 M3 — 애도 날 사물 이름이 글자로 새면 G1 위반): 모티프 자리 = 중립 문구, 장면 = 실제 바탕 장면. 애도 바탕도 그려진 것(나무 그늘 풀밭)만,
  * 애도라는 말 0. 사물 48종이 들어오면 그려진 사물 이름으로 바꾼다. 바탕 없는 카드(v2·밤 테마)는 옛 그대로.
  */
-export function cardWords(card: Pick<sim.DreamCard, 'motifId' | 'artRev'>, mong?: { bg: { id: 'field' | 'shore' | 'path' | 'grief' } | null } | null): { motif: string; scene: string } {
+export function cardWords(card: Pick<sim.DreamCard, 'motifId' | 'artRev'>, mong?: { bg: { id: 'field' | 'shore' | 'path' | 'yard' | 'grief' } | null } | null): { motif: string; scene: string } {
   const bg = mong?.bg?.id;
   if (bg) return { motif: t('card.v3.motif'), scene: t(`card.v3.scene.${bg}`) };
   const rev = sim.dreamArtRevOf(card);

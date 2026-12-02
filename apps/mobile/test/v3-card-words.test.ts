@@ -37,7 +37,7 @@ describe('카드 말(스크린리더·앨범 캡션)', () => {
       scenes.add(cardWords(card('center.rain'), mong).scene);
     }
     // 장면은 바탕마다(애도 3변주는 같은 장면)
-    expect(scenes.size).toBe(4);
+    expect(scenes.size).toBe(5); // 들·물가·언덕 길·마당 흙·애도
   });
   it('화면 연결: 아침·크게 보기의 cardA11y와 앨범 캡션·설명이 그 카드의 mong을 넘긴다(정적 검사)', () => {
     const src = (p: string) => readFileSync(path.join(__dirname, '../src', p), 'utf8');

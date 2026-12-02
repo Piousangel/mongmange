@@ -185,6 +185,8 @@ export interface ObjectInkArt {
   id: string;
   ink: SkImage;
   mask: SkImage | null;
+  /** 주홍 자리(감·연·편지, 담채 — 결정 F1). 없으면 null */
+  red: SkImage | null;
   rect: { x: number; y: number; width: number; height: number };
   /** 번짐 블러 시그마(px) */
   bleed: number;
@@ -676,8 +678,8 @@ export function makeDreamArt(input: DreamCardInput, aspect: DreamAspect, widthPx
   };
 }
 
-/** 오늘의 사물 자리(몸 높이 비율·간격 비율 — 몸이 이기고 사물은 곁에 앉는다) */
-export const OBJECT_SEAT = { height: 0.78, gap: 0.12, maxW: 0.3, sink: 0.01 } as const;
+/** 오늘의 사물 자리(몸 높이 비율·간격 비율). 12-03 판정단 6인 중 5인이 안 B(사물 키움 height 1.05·maxW 0.42)를 1위로 뽑았다 — 접지 유지·존재감. 옛 값 0.78·0.30 */
+export const OBJECT_SEAT = { height: 1.05, gap: 0.12, maxW: 0.42, sink: 0.01 } as const;
 
 /**
  * 오늘의 사물을 몽망이 곁에 앉힌다: 몸 바닥에 맞추고, 몸이 쏠린 반대쪽(자리가 넓은 쪽)에 둔다. 래스터를 아직 못 불렀으면 null(불러온 뒤 다시 그림)
@@ -695,7 +697,7 @@ function objectInkArt(id: string, c0: { x: number; y: number }, wpx: number, s: 
   const gap = bodyW * OBJECT_SEAT.gap;
   const right = c0.x < W / 2;
   const x = right ? c0.x + bodyW / 2 + gap : c0.x - bodyW / 2 - gap - w;
-  return { id, ink: r.ink, mask: r.mask, rect: { x, y: bottom - h, width: w, height: h }, bleed: Math.max(0.6, W * 0.0045), seed: seed % 997, foot: { cx: x + w / 2, y: bottom, w: w * 0.9 } };
+  return { id, ink: r.ink, mask: r.mask, red: r.red ?? null, rect: { x, y: bottom - h, width: w, height: h }, bleed: Math.max(0.6, W * 0.0045), seed: seed % 997, foot: { cx: x + w / 2, y: bottom, w: w * 0.9 } };
 }
 
 /** v3 카드 몽망이 칠(px). 몸 바닥 = 핵 바닥, 몸 실제 폭 = W × 핵 크기 */
@@ -770,6 +772,8 @@ function CardBgFront({ bg, W }: { bg: NonNullable<DreamArt['bg']>; W: number }) 
 }
 
 /** 오늘의 사물 '젖은 먹': 가림(종이색, 바탕이 비치지 않게) → 번진 먹(블러) → 먹 한 겹(몸보다 한 단계 옅은 색 + 종이 결) → 발치 번짐 */
+/** 주홍 담채(결정 F1): 기존 색 토큰 PALETTE.day.accent를 엷게, 가장자리는 번짐으로 풀어 먹선 아래에 깐다 */
+export const OBJECT_RED = { alpha: 0.5, bleedK: 1.4 } as const;
 export const OBJECT_WET = { cover: 0.82, bleedAlpha: 0.4, ink: '#34312D', inkAlpha: 0.92, grain: 0.22, footAlpha: 0.12 } as const;
 function ObjectInk({ o }: { o: ObjectInkArt }) {
   const w = OBJECT_WET;
@@ -786,6 +790,11 @@ function ObjectInk({ o }: { o: ObjectInkArt }) {
         <Circle cx={0} cy={0} r={o.foot.w / 2} color={w.ink} />
       </Group>
       {o.mask && <Group opacity={w.cover}>{tinted(COVER_PAPER, o.mask)}</Group>}
+      {o.red && (
+        <Group layer={<Paint><Blur blur={o.bleed * OBJECT_RED.bleedK} mode="decal" /></Paint>} opacity={OBJECT_RED.alpha}>
+          {tinted(PALETTE.day.accent, o.red)}
+        </Group>
+      )}
       <Group layer={<Paint><Blur blur={o.bleed} mode="decal" /></Paint>} opacity={w.bleedAlpha}>
         {tinted(w.ink, o.ink)}
       </Group>

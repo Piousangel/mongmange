@@ -162,11 +162,11 @@ describe('애도 바탕 3변주(자르기 ±0.04 W · 좌우 반전 · 명도 ±
   });
 });
 
-describe('v3 꿈 바탕(들·물가·언덕 길) — 땅 선·접지·담채', () => {
+describe('v3 꿈 바탕(들·물가·언덕 길·마당 흙) — 땅 선·접지·담채', () => {
   it('땅 선 JSON(앱 에셋)과 core 값이 같다(groundLine·stage·쪽 자리 / 애도: 창·몸·색 구워짐)', () => {
     type J = { id: string; size: number[]; groundLine: number[][]; stage: { x: number[]; y: number[] }; tintBand?: { color: string; y: number[] }; window?: { w: number; x0Default: number; shift: number[] }; body?: { x: number; yBottom: number; size: number }; appTint?: string };
     const read = (id: string) => JSON.parse(GROUND[`../../../apps/mobile/assets/cardbg/${id}.ground.json`]!) as J;
-    expect(Object.keys(GROUND)).toHaveLength(4);
+    expect(Object.keys(GROUND)).toHaveLength(5);
     for (const id of DREAM_BG_IDS) {
       const j = read(id);
       expect([j.id, j.size]).toEqual([id, [900, 1125]]);
@@ -184,18 +184,32 @@ describe('v3 꿈 바탕(들·물가·언덕 길) — 땅 선·접지·담채', (
     expect(g.appTint).toBe('off');
     expect(CARD_BG.grief.tint).toBeNull();
   });
-  it('땅 선 범위 0.62~0.68: 꿈 바탕 3장은 지킨다. 애도 바탕만 예외(4차 — 비탈 들 구도, 접지 규칙은 위 시험이 지킴)', () => {
+  it('땅 선 범위 0.62~0.68: 꿈 바탕은 지킨다(마당 흙은 x=0 한 점 0.5698만 예외 — 12-02 손질 결정). 애도 바탕만 예외(4차 — 비탈 들 구도, 접지 규칙은 위 시험이 지킴)', () => {
     for (const id of DREAM_BG_IDS)
-      for (const [, y] of CARD_BG[id].groundLine) {
-        expect(y).toBeGreaterThanOrEqual(0.62);
-        expect(y).toBeLessThanOrEqual(0.68);
+      for (const [x, y] of CARD_BG[id].groundLine) {
+        if (id === 'yard' && x === 0) {
+          expect(y).toBe(0.5698); // 유일한 예외 한 점(왼쪽 끝 갈대 발치)
+          continue;
+        }
+        expect(y, `${id} x=${x}`).toBeGreaterThanOrEqual(0.62);
+        expect(y, `${id} x=${x}`).toBeLessThanOrEqual(0.68);
       }
+    expect(CARD_BG.yard.groundLine.filter(([, y]) => y < 0.62 || y > 0.68)).toHaveLength(1);
     expect(Math.max(...CARD_BG.grief.groundLine.map(([, y]) => y))).toBeGreaterThan(0.68);
+  });
+  it('마당 흙 예외 한 점은 몸 접지에 영향이 없다: 몸 가로 0.36~0.40(반전 0.60~0.64)는 보간 구간 0~0.125 밖 — 접지 y가 예외 점과 무관', () => {
+    for (let h = 0; h < 500; h++) {
+      const bg = dreamBgSpec('yard', Math.imul(h, 2654435761));
+      const u = bg.flip ? 1 - bg.body.x : bg.body.x;
+      expect(u).toBeGreaterThan(0.125);
+      expect(groundYAt('yard', bg.body.x, bg.flip)).toBeGreaterThanOrEqual(0.62);
+    }
   });
   it('쪽 자리(2차 (다)): 들 먼 산 0.30~0.50 · 물가 물 띠 0.44~0.64 · 언덕 길 하늘가 0~0.20', () => {
     expect(dreamBgSpec('field', 1).tint).toEqual({ y: [0.3, 0.5] });
     expect(dreamBgSpec('shore', 1).tint!.y).toEqual([0.44, 0.64]);
     expect(dreamBgSpec('path', 1).tint!.y).toEqual([0, 0.2]);
+    expect(dreamBgSpec('yard', 1).tint!.y).toEqual([0.3, 0.5]); // 마당 흙 먼 산(들과 같은 띠)
   });
   it('접지 규칙: 몸 가로 0.36~0.40, 바닥 0.83~0.86 · 땅 선 + 0.15 H 아래 · 0.92 H 위(반전 포함, 시드 500개)', () => {
     for (const id of DREAM_BG_IDS)

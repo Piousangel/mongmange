@@ -1,6 +1,6 @@
 // 사물 48종 래스터(DS-1 objects48, 블라인드 3차 통과 — docs/design/objects48/README.md, license-ledger 1-1 '출시 사용: 앱').
-// 에셋 `assets/motifs/r2/`: `<id>.webp` = 먹(검정 + 알파, 최대 0.72, 긴 변 448px), `<id>.mask.webp` = 가림 실루엣. 주홍 자리(`<id>.red.webp`: 감·연·편지)는
-// 아트가 손볼 때까지 앱이 쓰지 않는다(자리 예약 — 번들에 require하지 않는다). 옛 꿈 모티프 판(motifRasters r1)과 따로 센다.
+// 에셋 `assets/motifs/r2/`: `<id>.webp` = 먹(검정 + 알파, 최대 0.72, 긴 변 448px), `<id>.mask.webp` = 가림 실루엣, 주홍 자리 `<id>.red.webp`(감·연·편지 3점만 —
+// 같은 크기 알파 마스크, 결정 F1 담채 주홍: 앱이 기존 색 토큰 PALETTE.day.accent를 엷게 입힌다. 애도·공유 카드는 사물 자체가 없어 주홍 0). 옛 꿈 모티프 판(motifRasters r1)과 따로 센다.
 // 오늘의 사물 = 그날 말결 → core `v3.OBJECT_SENSES` 이음 표(애도·고요·말 없음 = 사물 0). 카드는 v3 바탕 카드(conceptV3)에서만 쓴다 — 꺼진 운영에서는 불러오기·구독 0.
 // 불러오기 전·실패하면 사물 없이 그린다(몸만) — 불러온 뒤 다시 그리라는 신호를 낸다.
 import type { CardMongSpec } from '@mong/core';
@@ -11,7 +11,12 @@ import { Image } from 'react-native';
 export interface ObjectRaster {
   ink: SkImage;
   mask: SkImage | null;
+  /** 주홍 자리(감·연·편지만, 나머지 null) */
+  red?: SkImage | null;
 }
+
+/** 주홍 자리가 있는 사물(결정 F1 — 사물 2~3점에만) */
+export const OBJECT_RED_IDS: readonly string[] = ['persimmon', 'kite', 'letter-plain'];
 
 /** 번들 에셋(불러올 때만 require — 모듈을 불러오는 것만으로 에셋을 읽지 않게, 시험은 파일 바이트로 넣는다) */
 const sources = (): Readonly<Record<string, readonly [number | string, number | string]>> => ({
@@ -64,6 +69,12 @@ const sources = (): Readonly<Record<string, readonly [number | string, number | 
   'ball': [require('../../../assets/motifs/r2/ball.webp'), require('../../../assets/motifs/r2/ball.mask.webp')],
   'letter-plain': [require('../../../assets/motifs/r2/letter-plain.webp'), require('../../../assets/motifs/r2/letter-plain.mask.webp')],
 });
+/** 주홍 자리 번들(3장) */
+const redSources = (): Readonly<Record<string, number | string>> => ({
+  persimmon: require('../../../assets/motifs/r2/persimmon.red.webp'),
+  kite: require('../../../assets/motifs/r2/kite.red.webp'),
+  'letter-plain': require('../../../assets/motifs/r2/letter-plain.red.webp'),
+});
 
 const cache = new Map<string, ObjectRaster>();
 const loading = new Map<string, Promise<void>>();
@@ -94,7 +105,9 @@ const bundleLoader: Loader = async (id) => {
   const pair = sources()[id];
   if (!pair) return null;
   const ink = await decode(pair[0]);
-  return ink ? { ink, mask: await decode(pair[1]).catch(() => null) } : null;
+  if (!ink) return null;
+  const redSrc = redSources()[id];
+  return { ink, mask: await decode(pair[1]).catch(() => null), red: redSrc ? await decode(redSrc).catch(() => null) : null };
 };
 let loader: Loader = bundleLoader;
 let loadCalls = 0;

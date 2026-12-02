@@ -13,13 +13,14 @@ export interface CardBgRaster {
   front: SkImage | null;
 }
 
-export const CARD_BG_RASTER_IDS: readonly CardBgId[] = ['field', 'shore', 'path', 'grief'];
+export const CARD_BG_RASTER_IDS: readonly CardBgId[] = ['field', 'shore', 'path', 'yard', 'grief'];
 
 /** 번들 에셋(불러올 때만 require) */
 const sources = (): Readonly<Record<CardBgId, readonly [number | string, number | string | null]>> => ({
   field: [require('../../../assets/cardbg/field.webp'), require('../../../assets/cardbg/field.front.webp')],
   shore: [require('../../../assets/cardbg/shore.webp'), require('../../../assets/cardbg/shore.front.webp')],
   path: [require('../../../assets/cardbg/path.webp'), require('../../../assets/cardbg/path.front.webp')],
+  yard: [require('../../../assets/cardbg/yard.webp'), require('../../../assets/cardbg/yard.front.webp')],
   grief: [require('../../../assets/cardbg/grief.webp'), null],
 });
 

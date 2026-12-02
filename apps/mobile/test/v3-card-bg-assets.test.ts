@@ -18,10 +18,10 @@ function webpSize(buf: Buffer): [number, number] {
 }
 
 describe('v3 꿈 카드 바탕 에셋', () => {
-  it('파일 = 꿈 3장(바탕·앞 풀·땅 선) + 애도 1장(바탕·땅 선) — 빛 마스크·애도 앞 풀 없음(4차)', () => {
-    expect(files).toEqual(['field.front.webp', 'field.ground.json', 'field.webp', 'grief.ground.json', 'grief.webp', 'path.front.webp', 'path.ground.json', 'path.webp', 'shore.front.webp', 'shore.ground.json', 'shore.webp']);
+  it('파일 = 꿈 4장(들·물가·언덕 길·마당 흙 — 바탕·앞 풀·땅 선) + 애도 1장(바탕·땅 선) — 빛 마스크·애도 앞 풀 없음(4차)', () => {
+    expect(files).toEqual(['field.front.webp', 'field.ground.json', 'field.webp', 'grief.ground.json', 'grief.webp', 'path.front.webp', 'path.ground.json', 'path.webp', 'shore.front.webp', 'shore.ground.json', 'shore.webp', 'yard.front.webp', 'yard.ground.json', 'yard.webp']);
   });
-  it('번들 합 ≤ 0.7MB', () => {
+  it('번들 합 ≤ 0.7MB(마당 흙 반입 뒤 약 0.47MB — 마당 바탕 111KB + 앞 풀 3KB + 땅 선)', () => {
     const total = files.reduce((n, f) => n + statSync(path.join(DIR, f)).size, 0);
     expect(total).toBeLessThanOrEqual(0.7 * 1024 * 1024);
   });

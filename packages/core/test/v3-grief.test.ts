@@ -189,12 +189,12 @@ describe('카드 바탕 고르기(cardScenes)', () => {
       else expect(b.bg.id, `${i}`).not.toBe(a.bg.id);
     }
   });
-  it('애도 카드 다음 아침부터 이틀은 물가가 없다', () => {
+  it('애도 카드 다음 아침부터 이틀은 물가·마당 흙이 없다', () => {
     const { s, cards } = play20();
     const m = v3.cardScenes(s);
     const griefNights = cards.filter((c) => m.get(c.night)!.grief).map((c) => c.night);
     expect(griefNights.length).toBeGreaterThanOrEqual(3);
-    for (const c of cards) if (griefNights.some((g) => c.night - g >= 1 && c.night - g <= v3.SHORE_REST_AFTER_GRIEF)) expect(m.get(c.night)!.bg.id).not.toBe('shore');
+    for (const c of cards) if (griefNights.some((g) => c.night - g >= 1 && c.night - g <= v3.SHORE_REST_AFTER_GRIEF)) expect(v3.REST_BG_AFTER_GRIEF).not.toContain(m.get(c.night)!.bg.id);
   });
   it('결정론: 다시 세도 같고, 지난 카드는 뒤 카드가 생겨도 바뀌지 않는다. cardSceneOf = cardScenes', () => {
     const { s, cards } = play20();
@@ -214,34 +214,34 @@ describe('카드 바탕 고르기(cardScenes)', () => {
   });
 });
 
-// QA-1 리뷰 M3: 규칙이 없으면 물가가 뽑힐 시드를 일부러 만들어 '애도 다음 이틀 물가 제외'가 실제로 걸리는지 본다(제외를 끄는 변이가 잡혀야 함).
-describe('애도 다음 이틀 물가 제외 — 강제 사례', () => {
-  /** 애도 카드 직후(앞 바탕 = 애도라 꿈 바탕 셋 모두 후보)에 시드만으로는 물가를 고르는 flowSeed들 */
-  const shoreSeeds = (night: number) => {
+// QA-1 리뷰 M3: 규칙이 없으면 물가·마당 흙이 뽑힐 시드를 일부러 만들어 '애도 다음 이틀 제외'가 실제로 걸리는지 본다(제외를 끄는 변이가 잡혀야 함).
+describe.each(['shore', 'yard'] as const)('애도 다음 이틀 %s 제외 — 강제 사례', (rid) => {
+  /** 애도 카드 직후(앞 바탕 = 애도라 꿈 바탕 모두 후보)에 시드만으로는 그 바탕을 고르는 flowSeed들 */
+  const seedsFor = (night: number) => {
     const out: number[] = [];
-    for (let fs = 1; out.length < 20 && fs < 5000; fs++) if (DREAM_BG_IDS[v3.cardBgSeed({ night, flowSeed: fs }) % 3] === 'shore') out.push(fs);
+    for (let fs = 1; out.length < 20 && fs < 5000; fs++) if (DREAM_BG_IDS[v3.cardBgSeed({ night, flowSeed: fs }) % DREAM_BG_IDS.length] === rid) out.push(fs);
     return out;
   };
-  it('애도 다음 아침(1밤 뒤): 규칙이 없으면 물가였을 시드 20개 모두 물가가 아니다', () => {
-    const seeds = shoreSeeds(2);
+  it('제외 목록에 있다', () => {
+    expect(v3.REST_BG_AFTER_GRIEF).toContain(rid);
+  });
+  it(`애도 다음 아침(1밤 뒤): 규칙이 없으면 ${rid}였을 시드 20개 모두 ${rid}가 아니다`, () => {
+    const seeds = seedsFor(2);
     expect(seeds).toHaveLength(20);
     for (const fs of seeds) {
       const m = v3.cardScenesFrom([{ night: 1, flowSeed: 9 }, { night: 2, flowSeed: fs }], (c) => c.night === 1);
       expect(m.get(1)!.bg.id).toBe('grief');
-      expect(m.get(2)!.bg.id, `flowSeed ${fs}`).not.toBe('shore');
+      expect(m.get(2)!.bg.id, `flowSeed ${fs}`).not.toBe(rid);
     }
   });
-  it('2밤 뒤도 제외, 3밤 뒤에는 다시 물가가 나올 수 있다', () => {
-    let twoNightsShore = 0;
-    let threeNightsShore = 0;
+  it(`2밤 뒤도 제외, 3밤 뒤에는 다시 ${rid}가 나올 수 있다`, () => {
+    let two = 0;
+    let three = 0;
     for (let fs = 1; fs < 400; fs++) {
-      const two = v3.cardScenesFrom([{ night: 1, flowSeed: 9 }, { night: 3, flowSeed: fs }], (c) => c.night === 1);
-      if (two.get(3)!.bg.id === 'shore') twoNightsShore++;
-      const three = v3.cardScenesFrom([{ night: 1, flowSeed: 9 }, { night: 4, flowSeed: fs }], (c) => c.night === 1);
-      if (three.get(4)!.bg.id === 'shore') threeNightsShore++;
+      if (v3.cardScenesFrom([{ night: 1, flowSeed: 9 }, { night: 3, flowSeed: fs }], (c) => c.night === 1).get(3)!.bg.id === rid) two++;
+      if (v3.cardScenesFrom([{ night: 1, flowSeed: 9 }, { night: 4, flowSeed: fs }], (c) => c.night === 1).get(4)!.bg.id === rid) three++;
     }
-    expect(twoNightsShore).toBe(0);
-    expect(threeNightsShore).toBeGreaterThan(50);
+    expect(two).toBe(0);
+    expect(three).toBeGreaterThan(30);
   });
 });
-
