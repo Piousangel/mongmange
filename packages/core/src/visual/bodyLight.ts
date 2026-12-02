@@ -76,3 +76,34 @@ export function bodyLightDir(): [number, number, number] {
   const n = Math.hypot(x, y, z);
   return [x / n, y / n, z / n];
 }
+
+/**
+ * 몽망이 양감 v4.1(12-02 피드 결정 '수정된 (다)' + docs/design/deliberation/2026-12-core3/d-volume/README.md v3~v4.1).
+ * V12a 규칙(정반사 0·몸 안 명도 차 ≤ 0.08·빛 한 방향) 안에서 무광 먹 농담으로 바꾸는 파라미터다. 단위 = d-volume 합성 단위(몸 W 기준 px 비율 아님).
+ * [잠정] 렌더 반영(갈필 윤곽·먹 물듦·빗 붓선 셰이더/리본)은 남은 일 — 지금은 토큰과 시험만. '윤기·광택'으로 다시 열지 않는다(아트 조건).
+ */
+export const BODY_VOLUME = {
+  /** 정반사 항 없음(셰이더에 하이라이트 항이 없다 — body-light-src 시험) */
+  specular: 0,
+  /** 몸 안 명도 차 상한(OKLab ΔL). v4.1 측정 0.064·0.056·0.070·0.049 */
+  maxDeltaL: 0.08,
+  /** 빛 쪽 밝힘 배율(v3: 위쪽 하이라이트를 줄이고 어둡힘은 그대로) */
+  liftScale: 0.35,
+  /** 갈필 윤곽: 두께 출렁 범위, 붓을 떼는 끊김 비율, 마른 구간의 안팎 틈 폭(일정 간격 금지 — 솔기처럼 보임) */
+  outline: { widthMin: 0.5, widthMax: 2.2, breakFrac: 0.035, dryGap: 0.7 },
+  /** 종이 쪽으로 번진 짧은 먹 물듦(경로 밖 거리·α). 등방 — 실·섬유 모양 0('털' 읽힘) */
+  bleed: { min: 0.2, max: 0.7, alphaMin: 0.04, alphaMax: 0.11, fibers: 0 },
+  /** 머리 빗 세 가닥 = 붓 한 획 면 채우기: 두께 출렁 ±10%, 끝 30%에 마른 결 2줄(종이 비침 α), 끝 갈래 0(손가락·발톱 읽힘) */
+  comb: { wobble: 0.1, dryTail: 0.3, grainLines: 2, grainAlpha: 0.55, splitTips: 0 },
+  /** 접지 그림자 최고 α(종이 결에 먹임) */
+  groundShadowAlpha: 0.18,
+  /** 애도 날 카드 무광: 확산광 0(농담만) */
+  griefDiffuse: 0,
+  /** 갈필·빗 무늬 시드는 몸마다 고정(프레임마다 바꾸면 깜빡임) */
+  seedPerBody: true,
+} as const;
+
+/** 양감 v4.1의 빛 쪽 밝힘 상한(낮·밤) = V12a lift × liftScale */
+export function volumeLift(k: 'day' | 'night'): number {
+  return BODY_LIGHT.lift[k] * BODY_VOLUME.liftScale;
+}
