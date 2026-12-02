@@ -1,0 +1,16 @@
+{
+ "prefix": "Art style: a soft sumi ink-wash (damuk) painting in GREY INK ONLY on fresh, clean, bright handmade hanji paper, photographed straight on in soft even daylight. Monochrome: only grey and black ink tones on warm white paper, NO color washes at all (color will be added later). Visible long mulberry fibers, ink pooled at slightly darker wet rims, granulation, dry-brush stroke ends; no outlines, no pen lines, no vector lines. Clean fresh paper: NO curled corners, NO folds, NO creases, NO tears, NO stains, NO yellowing, NOT aged, NOT antique, NOT a scroll object, NO cut paper layers, NO paper edges inside the picture. Not clay, not plastic, not 3D render, not cartoon.",
+ "suffixText": "There is NO creature, NO animal, NO person, NO face and NO black round blob anywhere in the image. NO object of any kind on the ground: no jar, no vase, no pot, no stone marker, no boat, no lantern, no umbrella. No sun disc, no moon. No text, no letters, no numbers, no calligraphy, no signature, no seal stamp, no watermark, no frame border.",
+ "jobs": [
+  {
+   "name": "dream-field",
+   "ar": "4:5",
+   "t": "Scene: a quiet dream landscape, portrait 4:5. Far away, two or three very pale layered low hills near the top third, a wide pale sky with lots of empty paper. The NEAR GROUND is a soft, low, gently rolling earth-and-grass bank that fills the frame from about 64% down to the bottom edge, edge to edge: a clear soft ink-wash ground with a gentle darker ridge line at its top edge (the ground edge is clearly readable as the place where the ground meets the distant air), short sparse dry-brush grass strokes concentrated at the left and right edges and along the bottom. In the middle of the near ground, from 15% to 85% across and from 68% to 94% down, the ground is OPEN, smooth and plain (a continuous pale ground wash with only a few tiny grass strokes, no white gap), because two things will be placed standing on it later. Calm, airy, gentle, lots of breathing space."
+  },
+  {
+   "name": "dream-shore",
+   "ar": "4:5",
+   "t": "Scene: a quiet dream landscape, portrait 4:5. In the far distance a calm, very pale wide water surface meets a soft misty far shore of low hills at about 45% down, with lots of empty pale sky above. The NEAR GROUND is a soft, dry, sandy bank with a few pebbles only at the far left and right edges, filling the frame from about 62% down to the bottom edge, edge to edge, with a clear gentle darker ink edge where the bank meets the water behind it. In the middle of the near bank, from 15% to 85% across and from 68% to 94% down, the ground is OPEN, smooth and plain (a continuous pale ground wash, no white gap), because two things will be placed standing on it later. Calm, airy, gentle, lots of breathing space."
+  }
+ ]
+}
