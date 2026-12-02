@@ -678,8 +678,8 @@ export function makeDreamArt(input: DreamCardInput, aspect: DreamAspect, widthPx
   };
 }
 
-/** 오늘의 사물 자리(몸 높이 비율·간격 비율 — 몸이 이기고 사물은 곁에 앉는다) */
-export const OBJECT_SEAT = { height: 0.78, gap: 0.12, maxW: 0.3, sink: 0.01 } as const;
+/** 오늘의 사물 자리(몸 높이 비율·간격 비율). 12-03 판정단 6인 중 5인이 안 B(사물 키움 height 1.05·maxW 0.42)를 1위로 뽑았다 — 접지 유지·존재감. 옛 값 0.78·0.30 */
+export const OBJECT_SEAT = { height: 1.05, gap: 0.12, maxW: 0.42, sink: 0.01 } as const;
 
 /**
  * 오늘의 사물을 몽망이 곁에 앉힌다: 몸 바닥에 맞추고, 몸이 쏠린 반대쪽(자리가 넓은 쪽)에 둔다. 래스터를 아직 못 불렀으면 null(불러온 뒤 다시 그림)

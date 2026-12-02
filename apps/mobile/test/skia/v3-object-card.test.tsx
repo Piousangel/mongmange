@@ -97,6 +97,26 @@ describe('v3 아침 꿈 카드의 오늘 사물(젖은 먹)', () => {
     expect(o.rect.height).toBeLessThan((body.bottom - (art.c0.y - 0)) * 4);
   }, 180000);
 
+  it('사물 자리 확정(12-03 안 B): OBJECT_SEAT height 1.05·maxW 0.42, 몸 바닥에 접지, 카드 밖으로 나가지 않는다 — 사물 48종 전부', async () => {
+    expect(DC.OBJECT_SEAT.height).toBe(1.05);
+    expect(DC.OBJECT_SEAT.maxW).toBe(0.42);
+    const files = readdirSync(OBJ).filter((f) => f.endsWith('.webp') && !f.endsWith('.mask.webp') && !f.endsWith('.red.webp'));
+    for (const f of files) {
+      const id = f.replace('.webp', '');
+      OR.setObjectRaster(id, { ink: dec(OBJ, f)!, mask: dec(OBJ, `${id}.mask.webp`), red: loadRed(id) });
+      for (const bgId of ['field', 'yard'] as const) {
+        const mong = core.cardMongSpec('dream', { grief: false, bg: core.dreamBgSpec(bgId, 0x1234567), object: id });
+        const art = DC.makeDreamArt({ card: card(), strokes: [] }, '4:5', W, 1, { devicePerUnit: 1, mong });
+        const o = art.objectInk!;
+        expect(o.rect.width, id).toBeLessThanOrEqual(W * 0.42 + 1e-6);
+        expect(Math.abs(o.rect.y + o.rect.height - art.mong!.bottom), id).toBeLessThan(0.03 * art.H);
+        expect(o.rect.x, id).toBeGreaterThanOrEqual(0);
+        expect(o.rect.x + o.rect.width, id).toBeLessThanOrEqual(W);
+        expect(o.rect.y, id).toBeGreaterThan(0.3 * art.H); // 하늘로 뜨지 않는다(바탕 위쪽 여백은 아트 손질)
+      }
+    }
+  }, 280000);
+
   it('사물 래스터를 아직 못 불렀으면 사물 없이 그린다(불러온 뒤 다시 그림)', async () => {
     const { mong } = specFor('nature.in.rain', false);
     OR.setObjectLoader(null);

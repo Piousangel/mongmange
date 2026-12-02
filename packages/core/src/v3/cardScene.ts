@@ -25,7 +25,13 @@ export function cardObjectSeed(card: Pick<DreamCard, 'night' | 'flowSeed'>): num
   return griefWashSeed({ night: card.night, flowSeed: (card.flowSeed ^ 0x6f626a00) >>> 0 });
 }
 
-/** 애도 카드 뒤 물가를 뽑지 않는 날 수(애도 날 다음 아침부터 이틀 — 2차 (가), QA-3 '물 건너편 = 저승') */
+/**
+ * 애도 카드 뒤 이틀 동안 뽑지 않는 바탕: 물가(QA-3 '물 건너편 = 저승')와 마당 흙(판정단 6인 중 2인이 아래 가로 결을 물·'모래 공터·물가'로 읽음, 12-03 팀 결정).
+ * 같은 규칙 하나로 센다 — 바탕을 더 들일 때 물로 읽히면 여기에 더한다
+ */
+export const REST_BG_AFTER_GRIEF: readonly CardBgId[] = ['shore', 'yard'];
+
+/** 애도 카드 뒤 물가·마당 흙을 뽑지 않는 날 수(애도 날 다음 아침부터 이틀 — 2차 (가), QA-3 '물 건너편 = 저승') */
 export const SHORE_REST_AFTER_GRIEF = 2;
 
 /**
@@ -51,7 +57,7 @@ function walk(cards: readonly Pick<DreamCard, 'night' | 'flowSeed'>[], griefOf: 
       lastGrief = c.night;
     } else {
       const rest = lastGrief !== null && c.night - lastGrief >= 1 && c.night - lastGrief <= SHORE_REST_AFTER_GRIEF;
-      const can = DREAM_BG_IDS.filter((id) => id !== prevBg && !(rest && id === 'shore'));
+      const can = DREAM_BG_IDS.filter((id) => id !== prevBg && !(rest && REST_BG_AFTER_GRIEF.includes(id)));
       const h = cardBgSeed(c);
       sc = { grief: false, wash: null, bg: dreamBgSpec(can[h % can.length]!, h), object: nextObject({ night: c.night, sense: senseOf(c), seed: cardObjectSeed(c) }) };
     }
