@@ -27,7 +27,7 @@ for (const d of dirs) { const p = path.join(ASSETS, d); if (fs.existsSync(p)) wa
 
 let up = 0, skip = 0, fail = 0, bytes = 0;
 const h = { apikey: KEY, authorization: `Bearer ${KEY}` };
-const pool = 6; let i = 0;
+const pool = Number(process.env.UPLOAD_POOL || 3); let i = 0;
 async function worker() {
   while (i < files.length) {
     const f = files[i++]; const rel = path.relative(ASSETS, f).split(path.sep).join('/');
