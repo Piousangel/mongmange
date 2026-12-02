@@ -1,7 +1,7 @@
 // 12-02 팀 결정: 카드 몽망이 크기·자리·먹(피드 결정 + 애도 날 꿈 카드 예외).
 // 꿈 카드 18~20%, 공유 카드 14~18%. 애도 날 꿈 카드만 15%(값 하나), 가로 22~28% 자리로 비킴·볕 쪽(안쪽)을 향함, 몸·빗 #35312D, 무광.
 import { describe, expect, it } from 'vitest';
-import { BASE_LOOK, CARD_MONG, GRIEF_SUN, buildDreamScene, cardMongScene, cardMongSpec, coreScale, dreamCardLayout, griefLean, griefSunSpots, hexRgb, mongExtentW } from '../src/index';
+import { BASE_LOOK, CARD_MONG, GRIEF_SUN, GRIEF_WASH, buildDreamScene, cardMongScene, cardMongSpec, coreScale, dreamCardLayout, griefLean, griefSunSpots, hexRgb, mongExtentW } from '../src/index';
 import type { sim as Sim } from '../src/index';
 
 describe('카드 몽망이 크기', () => {
@@ -100,41 +100,131 @@ describe('카드 몽망이 자리 → 장면', () => {
   });
 });
 
-describe('애도 날 볕 한 자리(나뭇잎 사이로 드는 볕 — 땅에 흩어진 둥근 조각, 앱이 그림)', () => {
-  const g = cardMongSpec('dream', { grief: true });
-  const sun = () => griefSunSpots(g).filter((p) => p.color === GRIEF_SUN.color);
-  it('볕 조각 여러 개(≥ 6)가 발밑에서 향한 쪽으로 땅 위에 흩어진다(떠 있지 않음), 둥글되 원근으로 살짝 납작', () => {
-    const spots = sun();
-    expect(spots.length).toBeGreaterThanOrEqual(6);
-    expect(spots.some((p) => Math.abs(p.x) < 0.3)).toBe(true); // 발밑
-    for (const p of spots) {
-      expect(Math.sign(p.x)).toBe(g.facing);
-      expect(p.y).toBeGreaterThanOrEqual(-0.06);
-      expect(p.y).toBeLessThanOrEqual(0.15);
-      expect(p.ry / p.rx).toBeGreaterThan(0.4); // 가는 가로줄이 아니라 둥근 조각
-      expect(p.ry / p.rx).toBeLessThan(0.75);
-      expect(p.rx).toBeLessThanOrEqual(0.26); // 한 점 큰 원(불씨·향불) 금지 — 조각 하나가 장면을 차지하지 않는다
+// 12-02 팀 결정 '애도 볕 = 안2 최종'(DECISIONS 같은 날, 원본 grief-sun/final/final.json): 엷은 먹 그늘 4덩이 + 송화 볕 조각 13.
+// 단위 = 몸 실제 폭, 원점 = 몸 바닥 가운데, y 아래, x = 향한 쪽. DV-1 시험 고정 5개 + 땅 영역·주황 금지·앱 담채 3변주.
+const FINAL_SHADE = [
+  [0.35, 0.14, 0.55, 0.2, 0.11],
+  [0.95, 0.06, 0.6, 0.13, 0.11],
+  [0.8, 0.25, 0.42, 0.1, 0.09],
+  [1.25, 0.17, 0.33, 0.12, 0.08],
+];
+const FINAL_SPOTS = [
+  [-0.04, 0.05, 0.07, 0.035, 0.4],
+  [0.1, 0, 0.055, 0.026, 0.38],
+  [0.19, 0.08, 0.06, 0.031, 0.36],
+  [0.688, 0.149, 0.116, 0.062, 0.49],
+  [0.827, -0.031, 0.082, 0.039, 0.48],
+  [1.33, 0.26, 0.12, 0.07, 0.48],
+  [0.96, 0.005, 0.084, 0.041, 0.47],
+  [0.318, 0.224, 0.061, 0.034, 0.46],
+  [0.322, 0.123, 0.054, 0.028, 0.45],
+  [1.188, -0.031, 0.069, 0.033, 0.44],
+  [0.967, 0.089, 0.09, 0.046, 0.44],
+  [0.6, 0.29, 0.1, 0.058, 0.43],
+  [1.47, 0.14, 0.075, 0.04, 0.42],
+];
+const row = (p: { x: number; y: number; rx: number; ry: number; alpha: number }) => [p.x, p.y, p.rx, p.ry, p.alpha];
+const WASHES = [0, 1, 2] as const;
+
+describe('애도 볕 = 안2 최종(12-02 팀 결정 값 그대로)', () => {
+  it('그늘 = 배열 4덩이, 엷은 먹 #8E8A82, α 0.08~0.11 — 결정문 숫자와 같다', () => {
+    expect(Array.isArray(GRIEF_SUN.shade)).toBe(true);
+    expect(GRIEF_SUN.shadeColor).toBe('#8E8A82');
+    expect(GRIEF_SUN.shade.map(row)).toEqual(FINAL_SHADE);
+    for (const p of GRIEF_SUN.shade) {
+      expect(p.alpha).toBeGreaterThanOrEqual(0.08);
+      expect(p.alpha).toBeLessThanOrEqual(0.11);
     }
-    // 크기·간격이 고르지 않다(일정 격자 금지)
-    expect(new Set(spots.map((p) => p.rx)).size).toBeGreaterThanOrEqual(4);
   });
-  it('엷다(α ≤ 0.5)·흰 코어 없음·연한 송화 노랑(주황·쪽빛·무채 아님), 아래에 엷은 회록 그늘 한 겹', () => {
-    for (const p of griefSunSpots(g)) expect(p.alpha).toBeLessThanOrEqual(0.5);
-    const [r, gg, b] = hexRgb(GRIEF_SUN.color);
-    expect(r).toBeGreaterThan(b + 60);
-    expect(r - gg).toBeLessThan(40); // 노랑(주황이면 R−G가 크다 — 불씨 읽힘)
-    expect(Math.min(r, gg, b)).toBeLessThan(200);
+  it('볕 조각 13개, 송화 #EBD27E — 결정문 숫자와 같다(발밑 세 조각 포함)', () => {
+    expect(GRIEF_SUN.color).toBe('#EBD27E');
+    expect(GRIEF_SUN.spots.map(row)).toEqual(FINAL_SPOTS);
     expect(GRIEF_SUN.core).toBe(false);
-    const shade = griefSunSpots(g)[0]!;
-    expect(shade.color).toBe(GRIEF_SUN.shade.color);
-    expect(shade.alpha).toBeLessThanOrEqual(0.2);
-    // 조각들이 한 자리로 모인다(가로 띠 ≤ 몸 폭 2배)
-    const xs = sun().map((p) => p.x);
-    expect(Math.max(...xs) - Math.min(...xs)).toBeLessThanOrEqual(2);
   });
+  it('기본 변주(0) 렌더 값 = 결정문 값(그늘 먼저, 그 위 볕), 향한 쪽 +', () => {
+    const g = cardMongSpec('dream', { grief: true, wash: 0 });
+    const all = griefSunSpots(g);
+    expect(all.slice(0, 4).map(row)).toEqual(FINAL_SHADE);
+    expect(all.slice(0, 4).every((p) => p.color === '#8E8A82')).toBe(true);
+    expect(all.slice(4).map(row)).toEqual(FINAL_SPOTS);
+    expect(all.slice(4).every((p) => p.color === '#EBD27E')).toBe(true);
+  });
+});
+
+describe('DV-1 시험 고정 5개(모든 변주)', () => {
+  for (const wash of WASHES) {
+    const g = cardMongSpec('dream', { grief: true, wash });
+    const all = griefSunSpots(g);
+    const sun = all.filter((p) => p.color === GRIEF_SUN.color);
+    const shade = all.filter((p) => p.color === GRIEF_SUN.shadeColor);
+    it(`변주 ${wash}: ① 조각 ≥ 10`, () => expect(sun.length).toBeGreaterThanOrEqual(10));
+    it(`변주 ${wash}: ② 세로 퍼짐 ≥ 0.3(조각 가운데 y 최대 − 최소 — 한 띠로 뭉치지 않게)`, () => {
+      const ys = sun.map((p) => p.y);
+      expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThanOrEqual(0.3);
+    });
+    it(`변주 ${wash}: ③ 모든 타원(그늘·조각)이 끝까지 땅 영역 x −0.25~1.6 · y −0.08~0.36 안`, () => {
+      const G = GRIEF_SUN.ground;
+      expect([G.x0, G.x1, G.y0, G.y1]).toEqual([-0.25, 1.6, -0.08, 0.36]);
+      for (const p of all) {
+        const x = p.x * g.facing; // 향한 쪽 좌표로 되돌려 본다
+        expect(x - p.rx).toBeGreaterThanOrEqual(G.x0 - 1e-9);
+        expect(x + p.rx).toBeLessThanOrEqual(G.x1 + 1e-9);
+        expect(p.y - p.ry).toBeGreaterThanOrEqual(G.y0 - 1e-9);
+        expect(p.y + p.ry).toBeLessThanOrEqual(G.y1 + 1e-9);
+      }
+    });
+    it(`변주 ${wash}: ④ 최대 rx ≤ 0.12(조각)`, () => expect(Math.max(...sun.map((p) => p.rx))).toBeLessThanOrEqual(0.12));
+    it(`변주 ${wash}: ⑤ 그늘에 초록 기운 0(G ≤ R, G ≤ (R+B)/2 + 2)`, () => {
+      expect(shade.length).toBe(4);
+      for (const p of shade) {
+        const [r, gg, b] = hexRgb(p.color);
+        expect(gg).toBeLessThanOrEqual(r);
+        expect(gg).toBeLessThanOrEqual((r + b) / 2 + 2);
+      }
+    });
+    it(`변주 ${wash}: 엷다(α ≤ 0.5)·주황 금지(R−G < 40)·흰빛 아님`, () => {
+      for (const p of all) expect(p.alpha).toBeLessThanOrEqual(0.5);
+      const [r, gg, b] = hexRgb(GRIEF_SUN.color);
+      expect(r).toBeGreaterThan(b + 60);
+      expect(r - gg).toBeLessThan(40);
+      expect(Math.min(r, gg, b)).toBeLessThan(200);
+    });
+  }
   it('평소 카드에는 볕이 없다', () => {
     expect(griefSunSpots(cardMongSpec('dream', { grief: false }))).toEqual([]);
     expect(griefSunSpots(cardMongSpec('share', { grief: true }))).toEqual([]);
+  });
+});
+
+describe('앱 담채 3변주(볕 기울기·그늘 자리·송화 농도)', () => {
+  it('토큰 3벌, 기본(0) = 결정문 그대로(기울기 0·그늘 그대로·농도 1)', () => {
+    expect(GRIEF_WASH).toHaveLength(3);
+    expect(GRIEF_WASH[0]).toMatchObject({ tilt: 0, shade: 'base', songhwa: 1 });
+    for (const w of GRIEF_WASH) {
+      expect(w.songhwa).toBeGreaterThan(0.5);
+      expect(w.songhwa).toBeLessThanOrEqual(1);
+    }
+  });
+  it('셋이 서로 다르다: 하나 이상은 그늘 자리가 눈에 띄게 다르다(PL-1 — 그늘 덩이 평균 이동 ≥ 0.3 몸 폭)', () => {
+    const shadeOf = (wash: 0 | 1 | 2) => griefSunSpots(cardMongSpec('dream', { grief: true, wash })).filter((p) => p.color === GRIEF_SUN.shadeColor);
+    const moved = (wash: 0 | 1 | 2) => {
+      const a = shadeOf(0);
+      return shadeOf(wash).reduce((m, p, i) => m + Math.hypot(p.x - a[i]!.x, p.y - a[i]!.y), 0) / a.length;
+    };
+    expect(Math.max(...WASHES.map(moved))).toBeGreaterThanOrEqual(0.3);
+    const sig = (wash: 0 | 1 | 2) => JSON.stringify(griefSunSpots(cardMongSpec('dream', { grief: true, wash })));
+    expect(new Set(WASHES.map(sig)).size).toBe(3);
+  });
+  it('변주는 애도 날 꿈 카드에만 — 같은 입력 = 같은 객체, 평소·공유 카드는 변주를 받아도 같은 값(G4)', () => {
+    for (const wash of WASHES) {
+      const a = cardMongSpec('dream', { grief: true, wash });
+      expect(a.wash).toBe(wash);
+      expect(cardMongSpec('dream', { grief: true, wash })).toBe(a);
+      expect(Object.isFrozen(a)).toBe(true);
+      expect(cardMongSpec('dream', { grief: false, wash })).toBe(cardMongSpec('dream', { grief: false }));
+      expect(cardMongSpec('share', { grief: true, wash })).toBe(cardMongSpec('share', { grief: false }));
+    }
+    expect(cardMongSpec('dream', { grief: true })).toBe(cardMongSpec('dream', { grief: true, wash: 0 }));
   });
 });
 
