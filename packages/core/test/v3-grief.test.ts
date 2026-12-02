@@ -105,3 +105,52 @@ describe('판정은 남지 않는다', () => {
     expect(ja.replace(/"sense":"[^"]+"/g, '').length).toBe(v3.serializeV3(b.state, 1).replace(/"sense":"[^"]+"/g, '').length);
   });
 });
+
+// 12-02 팀 결정 '애도 바탕 = 1장 + 앱 담채 3변주': 잇따른 애도 날에는 같은 변주를 쓰지 않는다(카드 시드 + 전날 변주 제외).
+// 변주는 저장된 카드·말결에서 다시 계산한다 — 세이브·업로드·핑에 새 칸 0.
+describe('애도 담채 변주 고르기', () => {
+  it('고르기 규칙: 결정론적(같은 시드 = 같은 변주), 피할 변주는 절대 나오지 않는다, 시드에 따라 셋 다 나온다', () => {
+    const seen = new Set<number>();
+    for (let seed = 0; seed < 200; seed++) {
+      const w = v3.griefWashPick(seed, null);
+      expect(v3.griefWashPick(seed, null)).toBe(w);
+      seen.add(w);
+      for (const avoid of [0, 1, 2] as const) expect(v3.griefWashPick(seed, avoid)).not.toBe(avoid);
+    }
+    expect([...seen].sort()).toEqual([0, 1, 2]);
+  });
+  it('애도 날이 잇따르면(앞 카드도 애도) 같은 변주가 이어지지 않는다 — 7일 내리 애도', () => {
+    let s = fresh();
+    const cards: sim.DreamCard[] = [];
+    for (let d = 0; d < 7; d++) {
+      const r = morning(s, d, ['할머니', '엄마', '친구', '강아지', '아기', '할머니', '엄마'][d]!);
+      s = r.state;
+      cards.push(r.card);
+    }
+    const washes = cards.map((c) => v3.cardGriefOf(s, c));
+    for (const w of washes) expect(w.grief).toBe(true);
+    for (let i = 1; i < washes.length; i++) expect(washes[i]!.wash, `${i}번째 아침`).not.toBe(washes[i - 1]!.wash);
+    const all = v3.cardGriefNights(s);
+    for (const c of cards) expect(all.get(c.night)).toEqual(v3.cardGriefOf(s, c));
+    // 다시 계산해도 같다(지난 카드는 뒤 카드가 생겨도 바뀌지 않음 — 다시 그리지 않음)
+    for (let i = 0; i < cards.length; i++) {
+      const partial = { ...s, sim: { ...s.sim, cards: s.sim.cards.filter((c) => c.night <= cards[i]!.night) } };
+      expect(v3.cardGriefOf(partial, cards[i]!)).toEqual(washes[i]);
+    }
+  });
+  it('평소 날 = { grief: false, wash: null }, 사이에 평소 날이 끼면 앞 애도 변주를 피하지 않아도 된다(잇따름 아님)', () => {
+    const a = morning(fresh(), 0, '비');
+    expect(v3.cardGriefOf(a.state, a.card)).toEqual({ grief: false, wash: null });
+    const b = morning(a.state, 1, '할머니');
+    const g = v3.cardGriefOf(b.state, b.card);
+    expect(g.grief).toBe(true);
+    expect(g.wash).toBe(v3.griefWashPick(v3.griefWashSeed(b.card), null));
+  });
+  it('세이브·업로드에 변주 칸 없음(새 필드 0)', () => {
+    const a = morning(fresh(), 0, '할머니');
+    const b = morning(a.state, 1, '엄마');
+    const j = v3.serializeV3(b.state, 1);
+    expect(j).not.toMatch(/"(wash|variant)"|grief|담채/i);
+    expect(JSON.stringify(v3.uploadV3(b.state))).not.toMatch(/"(wash|variant)"|grief|담채/i);
+  });
+});

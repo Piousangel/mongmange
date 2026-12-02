@@ -8,7 +8,7 @@
 // - 애매하면(이 빌드가 모르는 말결 — 새 사전 판의 kin 하위 결 등) 애도 쪽으로 기울인다(griefLean).
 // - 판정은 저장·업로드·핑·공유물에 싣지 않는다. 카드를 그릴 때 그 카드의 말(전날 밤)로 계산한다 — 말결이 바뀌지 않으므로 다시 그려도 같다.
 import type { DreamCard } from '../sim/types';
-import { griefLean } from '../visual/cardMong';
+import { griefLean, type GriefWashId } from '../visual/cardMong';
 import { STORED_SENSES, familyOf } from './lexicon';
 import type { V3State, Word } from './state';
 
@@ -44,4 +44,51 @@ export function cardWordOf(s: V3State, card: Pick<DreamCard, 'night'>): Word | n
 /** 이 아침 카드가 애도 날 카드인가(꿈 카드 몽망이 값 `cardMongSpec('dream', { grief })`에만 쓴다 — 공유 카드는 받지 않음, G4) */
 export function isGriefCard(s: V3State, card: Pick<DreamCard, 'night'>): boolean {
   return isGriefSense(cardWordOf(s, card)?.sense ?? null);
+}
+
+/**
+ * 애도 담채 변주 고르기(12-02 팀 결정 '잇따른 애도 날에는 같은 변주를 쓰지 않는다 — 카드 시드 + 전날 변주 제외').
+ * 결정론적: 시드 하나로 셋 중 하나, 피할 변주가 있으면 남은 둘 중 하나.
+ */
+export function griefWashPick(seed: number, avoid: GriefWashId | null): GriefWashId {
+  const h = seed >>> 0;
+  if (avoid === null) return (h % 3) as GriefWashId;
+  const rest = ([0, 1, 2] as const).filter((w) => w !== avoid);
+  return rest[h % 2]!;
+}
+
+/** 카드 시드 = 카드가 나올 때 정해져 세이브에 이미 있는 값(night·flowSeed) — 새 칸 0 */
+export function griefWashSeed(card: Pick<DreamCard, 'night' | 'flowSeed'>): number {
+  // 32비트 섞기(murmur3 마무리) — 판정 모듈은 순수 대조만 import한다(v3-grief-share 시험)
+  let h = (Math.imul(card.night | 0, 0x9e3779b1) ^ (card.flowSeed >>> 0) ^ 0x67726566) >>> 0;
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0;
+  return (h ^ (h >>> 16)) >>> 0;
+}
+
+/**
+ * 이 아침 카드의 애도 여부 + 담채 변주. '잇따른 애도 날' = 꿈 공책에서 바로 앞 카드(night가 더 작은 카드 중 마지막)도 애도 카드인 날 —
+ * 그 카드의 변주를 피한다. 사이에 평소 카드가 끼면 잇따름이 아니다. 변주는 세이브에 두지 않고 저장된 카드·말결로 처음 카드부터 다시 센다
+ * (앞 카드의 변주가 그 앞 카드에 기대므로). 지난 카드는 뒤에 카드가 생겨도 바뀌지 않는다(다시 그리지 않음).
+ * 판정·변주는 세이브·업로드·핑·공유물에 싣지 않는다
+ */
+export function cardGriefOf(s: V3State, card: Pick<DreamCard, 'night' | 'flowSeed'>): { grief: boolean; wash: GriefWashId | null } {
+  const before = s.sim.cards.filter((c) => c.night < card.night).sort((a, b) => a.night - b.night);
+  let prev: GriefWashId | null = null; // 바로 앞 카드의 변주(평소 카드면 null)
+  for (const c of before) prev = isGriefCard(s, c) ? griefWashPick(griefWashSeed(c), prev) : null;
+  if (!isGriefCard(s, card)) return { grief: false, wash: null };
+  return { grief: true, wash: griefWashPick(griefWashSeed(card), prev) };
+}
+
+/** 꿈 공책 전체를 한 번에(카드 night → cardGriefOf 결과). 앨범처럼 카드가 많을 때 카드마다 처음부터 다시 세지 않게 */
+export function cardGriefNights(s: V3State): Map<number, { grief: boolean; wash: GriefWashId | null }> {
+  const out = new Map<number, { grief: boolean; wash: GriefWashId | null }>();
+  let prev: GriefWashId | null = null;
+  for (const c of [...s.sim.cards].sort((a, b) => a.night - b.night)) {
+    const grief = isGriefCard(s, c);
+    const wash: GriefWashId | null = grief ? griefWashPick(griefWashSeed(c), prev) : null;
+    out.set(c.night, { grief, wash });
+    prev = wash;
+  }
+  return out;
 }
