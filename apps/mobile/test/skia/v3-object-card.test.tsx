@@ -31,7 +31,7 @@ beforeAll(async () => {
   BR = await import('../../src/render/dreamCard/cardBgRasters');
   OR = await import('../../src/render/dreamCard/objectRasters');
   Sk = await import('@shopify/react-native-skia');
-  for (const id of ['field', 'shore', 'path'] as const) BR.setCardBgRaster(id, { ink: dec(BG, `${id}.webp`)!, front: dec(BG, `${id}.front.webp`) });
+  for (const id of ['field', 'shore', 'path', 'yard'] as const) BR.setCardBgRaster(id, { ink: dec(BG, `${id}.webp`)!, front: dec(BG, `${id}.front.webp`) });
   BR.setCardBgRaster('grief', { ink: dec(BG, 'grief.webp')!, front: null });
 }, 120000);
 
@@ -52,6 +52,7 @@ async function shoot(mong: import('@mong/core').CardMongSpec, name?: string) {
 }
 
 /** 그날 말결 → 카드 차림(실제 경로: cardScenesFrom → cardMongSpec) */
+const loadRed = (id: string) => (['persimmon', 'kite', 'letter-plain'].includes(id) ? dec(OBJ, `${id}.red.webp`) : null);
 const specFor = (sense: string, grief: boolean) => {
   const c = card();
   const sc = core.v3.cardScenesFrom([c], () => grief, () => sense).get(c.night)!;
@@ -79,7 +80,7 @@ describe('v3 아침 꿈 카드의 오늘 사물(젖은 먹)', () => {
     const { sc, mong } = specFor('nature.in.rain', false);
     expect(sc.object).not.toBeNull();
     expect(mong.object).toBe(sc.object);
-    OR.setObjectRaster(sc.object!, { ink: dec(OBJ, `${sc.object}.webp`)!, mask: dec(OBJ, `${sc.object}.mask.webp`) });
+    OR.setObjectRaster(sc.object!, { ink: dec(OBJ, `${sc.object}.webp`)!, mask: dec(OBJ, `${sc.object}.mask.webp`), red: loadRed(sc.object!) });
     const { art } = await shoot(mong, 'obj48-dream');
     const o = art.objectInk!;
     expect(o).not.toBeNull();
@@ -116,7 +117,7 @@ describe('v3 아침 꿈 카드의 오늘 사물(젖은 먹)', () => {
 
   it('v3 바탕 카드는 옛 꿈 모티프(그릇·창가 손·곁 방울·붓 모티프)를 그리지 않고 사물 하나만(QA-1 M-3) — 모티프 9종 모두', async () => {
     const { sc, mong } = specFor('nature.in.rain', false);
-    OR.setObjectRaster(sc.object!, { ink: dec(OBJ, `${sc.object}.webp`)!, mask: dec(OBJ, `${sc.object}.mask.webp`) });
+    OR.setObjectRaster(sc.object!, { ink: dec(OBJ, `${sc.object}.webp`)!, mask: dec(OBJ, `${sc.object}.mask.webp`), red: loadRed(sc.object!) });
     for (const id of ['near-with.window-hand', 'near-alone.teacup', 'near-with.teacup-two', 'near-with.umbrella', 'near-alone.quilt', 'far-alone.kite', 'near-with.letter', 'center.rain', 'near-alone.inkstone']) {
       const art = DC.makeDreamArt({ card: { ...card(), motifId: id }, strokes: [] }, '4:5', W, 1, { devicePerUnit: 1, mong });
       expect(art.vessels, id).toEqual([]);
@@ -131,11 +132,50 @@ describe('v3 아침 꿈 카드의 오늘 사물(젖은 먹)', () => {
 
   it('makeDreamArt 자체의 애도 거름(안쪽 방어 겹): 앞 겹을 지나지 않은 가짜 spec {grief:true, bg, object}도 objectInk null — 거름을 지우면 실패', () => {
     const { sc, mong } = specFor('nature.in.rain', false);
-    OR.setObjectRaster(sc.object!, { ink: dec(OBJ, `${sc.object}.webp`)!, mask: dec(OBJ, `${sc.object}.mask.webp`) });
+    OR.setObjectRaster(sc.object!, { ink: dec(OBJ, `${sc.object}.webp`)!, mask: dec(OBJ, `${sc.object}.mask.webp`), red: loadRed(sc.object!) });
     const fake = { ...mong, grief: true };
     expect(fake.object).toBe(sc.object);
     expect(DC.makeDreamArt({ card: card(), strokes: [] }, '4:5', W, 1, { devicePerUnit: 1, mong: fake }).objectInk).toBeNull();
     expect(DC.makeDreamArt({ card: card(), strokes: [] }, '4:5', W, 1, { devicePerUnit: 1, mong }).objectInk).not.toBeNull();
+  });
+
+  it('주홍 자리(결정 F1 담채): 감·연·편지(letter-plain) 3점만 사물 칸에 주홍이 돌고, 나머지 사물 칸에는 주홍 0', async () => {
+    const shootObj = async (id: string) => {
+      OR.setObjectRaster(id, { ink: dec(OBJ, `${id}.webp`)!, mask: dec(OBJ, `${id}.mask.webp`), red: loadRed(id) });
+      const mong = core.cardMongSpec('dream', { grief: false, bg: core.dreamBgSpec('field', 0x1234567), object: id });
+      const { art, img } = await shoot(mong);
+      const r = art.objectInk!.rect;
+      const x0 = Math.max(0, Math.floor(r.x)), y0 = Math.max(0, Math.floor(r.y)), w = Math.ceil(r.width), h = Math.ceil(r.height);
+      const px = img.readPixels(x0, y0, { width: w, height: h, colorType: 4, alphaType: 3 }) as Uint8Array;
+      let red = 0;
+      for (let i = 0; i < px.length; i += 4) if (px[i]! - px[i + 2]! > 38 && px[i]! - px[i + 1]! > 22) red++;
+      return { red, area: w * h, art };
+    };
+    for (const id of ['persimmon', 'kite', 'letter-plain']) {
+      const { red, art } = await shootObj(id);
+      expect(art.objectInk!.red, id).not.toBeNull();
+      expect(red, `${id} 주홍 화소`).toBeGreaterThan(5);
+    }
+    for (const id of ['umbrella', 'teacup', 'bell', 'paper-crane']) {
+      const { red, art } = await shootObj(id);
+      expect(art.objectInk!.red, id).toBeNull();
+      expect(red, `${id} 주홍 화소`).toBe(0);
+    }
+  }, 280000);
+
+  it('주홍 0 경로: 애도 카드·공유 카드·사물 없는 카드에는 주홍 층이 없다(objectInk null — 애도는 가짜 spec으로 안쪽 겹도 시험)', () => {
+    OR.setObjectRaster('persimmon', { ink: dec(OBJ, 'persimmon.webp')!, mask: dec(OBJ, 'persimmon.mask.webp'), red: loadRed('persimmon') });
+    const bg = core.dreamBgSpec('field', 1);
+    const fakeGrief = { ...core.cardMongSpec('dream', { grief: false, bg, object: 'persimmon' }), grief: true };
+    expect(DC.makeDreamArt({ card: card(), strokes: [] }, '4:5', W, 1, { devicePerUnit: 1, mong: fakeGrief }).objectInk).toBeNull();
+    expect(DC.makeDreamArt({ card: card(), strokes: [] }, '4:5', W, 1, { devicePerUnit: 1, mong: core.cardMongSpec('dream', { grief: true, wash: 0, bg: core.griefBgSpec(0), object: 'persimmon' }) }).objectInk).toBeNull();
+    expect(DC.makeDreamArt({ card: card(), strokes: [] }, '4:5', W, 1, { devicePerUnit: 1, mong: core.cardMongSpec('share', { grief: false, object: 'persimmon' }) }).objectInk).toBeNull();
+    expect(DC.makeDreamArt({ card: card(), strokes: [] }, '4:5', W, 1, { devicePerUnit: 1, mong: core.cardMongSpec('dream', { grief: false, bg }) }).objectInk).toBeNull();
+  });
+
+  it('주홍은 기존 색 토큰만: 담채 색 = PALETTE.day.accent(새 색 상수 0)', () => {
+    const src = readFileSync(path.join(__dirname, '../../src/render/dreamCard/DreamCard.tsx'), 'utf8');
+    expect(src).toContain('tinted(PALETTE.day.accent, o.red)');
   });
 
   it('공유 카드·옛 v2 카드(바탕 없음)는 사물을 그리지 않는다(G4)', () => {

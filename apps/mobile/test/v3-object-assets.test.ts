@@ -41,11 +41,13 @@ describe('사물 48종 에셋(assets/motifs/r2)', () => {
       expect(Math.max(w, h), f).toBe(448);
     }
   });
-  it('코드(objectRasters)가 부르는 파일 = 먹·마스크 전부(주홍 자리는 아직 번들하지 않는다), id 목록 = core 이음 표', () => {
+  it('코드(objectRasters)가 부르는 파일 = 폴더의 webp 전부(먹·마스크 + 주홍 자리 3장), id 목록 = core 이음 표', async () => {
     const src = readFileSync(path.join(__dirname, '../src/render/dreamCard/objectRasters.ts'), 'utf8');
     const req = [...src.matchAll(/assets\/motifs\/r2\/([\w.-]+\.webp)/g)].map((m) => m[1]).sort();
-    expect(req).toEqual(files.filter((f) => !f.endsWith('.red.webp')));
-    expect([...new Set(req.map((f) => f!.replace(/(\.mask)?\.webp$/, '')))].sort()).toEqual([...ids].sort());
+    expect(req).toEqual(files);
+    expect([...new Set(req.map((f) => f!.replace(/(\.mask|\.red)?\.webp$/, '')))].sort()).toEqual([...ids].sort());
+    const OR = await import('../src/render/dreamCard/objectRasters');
+    expect([...OR.OBJECT_RED_IDS].sort()).toEqual(RED); // 주홍 자리 = 감·연·편지 3점뿐
   });
 });
 

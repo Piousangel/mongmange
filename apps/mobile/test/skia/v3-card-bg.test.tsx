@@ -28,7 +28,7 @@ beforeAll(async () => {
   BR = await import('../../src/render/dreamCard/cardBgRasters');
   Sk = await import('@shopify/react-native-skia');
   const dec = (f: string) => Sk.Skia.Image.MakeImageFromEncoded(Sk.Skia.Data.fromBytes(new Uint8Array(readFileSync(path.join(ASSETS, f)))));
-  for (const id of ['field', 'shore', 'path'] as const) BR.setCardBgRaster(id, { ink: dec(`${id}.webp`)!, front: dec(`${id}.front.webp`) });
+  for (const id of ['field', 'shore', 'path', 'yard'] as const) BR.setCardBgRaster(id, { ink: dec(`${id}.webp`)!, front: dec(`${id}.front.webp`) });
   BR.setCardBgRaster('grief', { ink: dec('grief.webp')!, front: null });
 }, 120000);
 

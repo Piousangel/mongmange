@@ -57,7 +57,7 @@ describe('v3 바탕 불러오기', () => {
   it('그날 바탕이 들어왔는지(0/1)만 알린다 — 다른 장이 들어와도 값이 바뀌지 않아 카드 다시 계산 0(리뷰 남은 낮음 L-a)', async () => {
     expect(BR.useCardBgRasters('grief')).toBe(0);
     await BR.loadCardBgRasters('grief');
-    expect(order).toEqual(['grief', 'field', 'shore', 'path']);
+    expect(order).toEqual(['grief', 'field', 'shore', 'path', 'yard']);
     // 네 장이 들어오는 동안 알린 값은 모두 1(그날 바탕 도착) — 불러온 장 수(1·2·3·4)가 아니다
     expect(sets.length).toBeGreaterThan(0);
     expect(new Set(sets)).toEqual(new Set([1]));

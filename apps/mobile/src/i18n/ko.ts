@@ -140,6 +140,7 @@ export const ko = {
   'card.v3.scene.field': '들에 앉아 있어요',
   'card.v3.scene.shore': '물가에 앉아 있어요',
   'card.v3.scene.path': '언덕 길에 앉아 있어요',
+  'card.v3.scene.yard': '마당 흙 위에 앉아 있어요',
   'card.v3.scene.grief': '나무 그늘 아래 풀밭에 앉아 있어요',
   'card.defaultLine': '간밤의 꿈을 한지에 찍었어요',
   // ── 공유(빌드 1): 꿈 카드 4:5·9:16, 이레 두루마리. 이미지 아래 띠에는 앱 이름·스토어만(인장 코드 없음) ──
