@@ -449,6 +449,9 @@ describe('플래그 jeong 꺼짐 = M4 이전 v3와 바이트 동일(리뷰 M2)',
       expect(o.v3.life.slept).toBeLessThan(11);
       expect(o.v3.pantry.treat).not.toContain('dewdrop');
       if (v3.jeongOf(st) >= 4) o.v3.pantry = { ...o.v3.pantry, treat: [...o.v3.pantry.treat, 'dewdrop'] };
+      // 롤백 게이트(12-02 리뷰 R1)로 판만 3 → 4가 된 것도 의도된 변경 — 판만 되돌려 나머지 바이트를 묶는다
+      expect(o.v3.version).toBe(v3.V3_VERSION);
+      o.v3 = { ...o.v3, version: 3 };
       return JSON.stringify(o);
     };
     for (const e of preM4Events((t) => word(t))) {

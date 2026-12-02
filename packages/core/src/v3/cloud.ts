@@ -15,7 +15,7 @@ import { SIM_SCHEMA_VERSION } from '../sim/reduce';
 import type { Millis, State as SimState } from '../sim/types';
 import { STORED_SENSES } from './lexicon';
 import { MEAL_KINDS, TREAT_KINDS, isPantryItem, likedItemOf, openPantry, type Pantry } from './meal';
-import { boundaryProgress, parseV3, uploadV3, LIFE_NIGHTS, V3_UPLOAD_FIELDS, V3_VERSION, type V3Block, type V3State, type Word } from './state';
+import { boundaryProgress, parseV3, uploadV3, LIFE_NIGHTS, V3_MIN_READ_VERSION, V3_UPLOAD_FIELDS, V3_VERSION, type V3Block, type V3State, type Word } from './state';
 
 /** 올리는 v3 블록의 키 = 판 + 허용 목록. 이 밖의 키가 있으면 서버·앱 모두 받지 않는다 */
 export const V3_WIRE_KEYS: readonly string[] = ['version', ...V3_UPLOAD_FIELDS];
@@ -103,7 +103,8 @@ export function checkUploadBodyV3(json: string): UploadCheck {
   const b = o.v3;
   if (!isObj(b) || typeof b.version !== 'number') return { kind: 'invalid', reason: 'v3_version' };
   if (b.version > V3_VERSION) return { kind: 'future' };
-  if (b.version !== V3_VERSION) return { kind: 'invalid', reason: 'v3_version' };
+  // 판 3(건네기 전 빌드가 올린 본)도 받는다 — 모양이 같고, 되찾으면 판 4로 읽는다(롤백 게이트, state V3_VERSION)
+  if (!isInt(b.version, V3_MIN_READ_VERSION, V3_VERSION)) return { kind: 'invalid', reason: 'v3_version' };
   if (!sameKeys(b, V3_WIRE_KEYS)) return { kind: 'invalid', reason: 'v3_keys' };
   // 맨 위·sim 블록·sim.state(리뷰 M-3)
   if (!sameKeys(o, V3_WIRE_TOP_KEYS)) return { kind: 'invalid', reason: 'v3_top' };

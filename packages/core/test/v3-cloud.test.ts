@@ -189,9 +189,9 @@ describe('되찾은 본문 읽기 = 말 복원 규칙(결정적)', () => {
   it('v2 본문·손상 본문은 v3로 읽지 않는다, 새 판은 FutureV3Error', () => {
     expect(() => v3.parseUploadV3(sim.serializeState(fresh().sim, SAVED))).toThrow(/옛 세이브/);
     const o = JSON.parse(body(fresh())) as Record<string, any>;
-    o.v3.version = 4;
+    o.v3.version = v3.V3_VERSION + 1;
     expect(() => v3.parseUploadV3(JSON.stringify(o))).toThrow(v3.FutureV3Error);
-    o.v3.version = 3;
+    o.v3.version = v3.V3_VERSION;
     o.v3.meal.spoons = 'x';
     expect(() => v3.parseUploadV3(JSON.stringify(o))).toThrow(/손상/);
   });

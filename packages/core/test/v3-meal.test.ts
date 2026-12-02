@@ -306,7 +306,7 @@ describe('세이브 v3 이행 — 세로 조각 세이브가 유실 없이 이�
     expect(back.v3.life).toEqual(s.v3.life);
     expect(back.v3.meal).toEqual(s.v3.meal);
     expect(back.v3.tonightCounted).toBe(s.v3.tonightCounted);
-    expect(back.v3.version).toBe(3);
+    expect(back.v3.version).toBe(v3.V3_VERSION); // 판 3 → 4(롤백 게이트 — 모양 같음)
     expect(back.v3.pantry).toEqual({ meal: ['clear', 'pine'], treat: ['pattern', 'ribbon'] });
     expect(back.sim).toEqual(v3.parseV3(v3.serializeV3(s, kst(12, 4, 9))).sim);
   });
@@ -318,7 +318,7 @@ describe('세이브 v3 이행 — 세로 조각 세이브가 유실 없이 이�
     expect(twice).toBe(once);
     expect(v3.parseV3(once).v3.pantry).toEqual({ meal: ['clear', 'pine', 'dew'], treat: ['pattern', 'ribbon'] }); // 15밤: 이슬 한 방울은 18번째 아침(V9b T-2)
   });
-  it('저장 키·읽기 경로 그대로: 세로 조각 본을 readSaveV3가 main에서 읽고, 다시 써도 옛 빌드가 읽을 수 있는 같은 판(3)', () => {
+  it('저장 키·읽기 경로 그대로: 세로 조각 본(판 3)을 readSaveV3가 main에서 읽고, 다시 쓰면 판 4(롤백 게이트 — 옛 빌드는 새 판으로 보고 멈춤)', () => {
     const s = days(fresh(), 3, { touch: true }).state;
     const kv = memKV({ [v3.V3_KEYS.main]: sliceJson(s, kst(11, 29, 9)) });
     const r = v3.readSaveV3(kv);
@@ -326,7 +326,7 @@ describe('세이브 v3 이행 — 세로 조각 세이브가 유실 없이 이�
     expect(r.state!.v3.words).toEqual(s.v3.words);
     expect(v3.writeSaveV3(kv, r.state!, kst(11, 29, 10)).ok).toBe(true);
     const o = JSON.parse(kv.data[v3.V3_KEYS.main]!) as { v3: { version: number; pantry: unknown } };
-    expect(o.v3.version).toBe(3);
+    expect(o.v3.version).toBe(v3.V3_VERSION);
     expect(o.v3.pantry).toEqual({ meal: ['clear'], treat: ['pattern', 'ribbon'] });
   });
   it('열린 종류는 정해진 순서·중복 없이 저장되고, 모르는 종류는 손상으로 본다', () => {

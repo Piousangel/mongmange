@@ -57,6 +57,21 @@ describe('store v3 경로', () => {
     expect(kv.m.get(SAVE_KEYS.main)).toBe(v2);
   });
 
+  it('롤백 게이트(12-02 리뷰 R1): 앱보다 새 판 v3 세이브 = 업데이트 안내, 죽지 않고 설치·저장·덮어쓰기 0', () => {
+    // 판 4를 모르는 옛 빌드가 새 빌드 세이브를 만나는 경우와 같은 경로(판만 앱보다 크다)
+    const s = v3.createV3(KST_NOON - 1000, 540, 3, { birth: { x: 0, y: 0, ms: KST_NOON - 1000, installAt: KST_NOON - 1000, entropy: 1 } });
+    const o = JSON.parse(v3.serializeV3(s, KST_NOON - 500)) as { v3: { version: number } };
+    o.v3.version = v3.V3_VERSION + 1;
+    const future = JSON.stringify(o);
+    kv.m.set(v3.V3_KEYS.main, future);
+    expect(() => boot()).not.toThrow();
+    expect(getSnapshot()).toMatchObject({ state: null, v3: null, futureSave: true, lostSave: false });
+    install({ x: 0, y: 0 });
+    expect(getSnapshot().v3).toBeNull();
+    expect(kv.m.get(v3.V3_KEYS.main)).toBe(future);
+    expect(kv.m.has(v3.V3_KEYS.corrupt)).toBe(false);
+  });
+
   it('스크린리더 흐름: 벼루 두 번 탭(먹 갈기) → 한 마디 → 저장 → 다시 켜도 그대로', () => {
     boot();
     install({ x: 0, y: 0 });
