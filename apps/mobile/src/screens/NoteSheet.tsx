@@ -186,7 +186,7 @@ export function NoteSheet({
 
       <KText style={styles.section} serif="title">{t('note.cards', { n: state.cards.length })}</KText>
       {state.cards.length === 0 && <KText style={styles.status}>{t('note.cardsEmpty')}</KText>}
-      <Album cards={state.cards} strokes={state.strokes} width={width} onOpen={setViewing} look={look} sealSeed={namingFlag ? state.birth.sealSeed : undefined} />
+      <Album cards={state.cards} strokes={state.strokes} width={width} onOpen={setViewing} look={look} sealSeed={namingFlag ? state.birth.sealSeed : undefined} cardMongOf={cardMongOf} />
     </BottomSheet>
   );
 }
@@ -197,7 +197,7 @@ function pastLine(c: sim.DreamCard): string {
 }
 
 /** 인화 카드 앨범(도감 역할, 아트 7-2): 3열 썸네일. 썸네일은 저해상도 오프스크린 캐시(DreamCardThumb) */
-function Album({ cards, strokes, width, onOpen, look, sealSeed }: { cards: sim.DreamCard[]; strokes: sim.Stroke[]; width: number; onOpen: (i: number) => void; look: MongLook; /** M2 그 아이의 인장(naming 켬) */ sealSeed?: number }) {
+function Album({ cards, strokes, width, onOpen, look, sealSeed, cardMongOf }: { cards: sim.DreamCard[]; strokes: sim.Stroke[]; width: number; onOpen: (i: number) => void; look: MongLook; /** M2 그 아이의 인장(naming 켬) */ sealSeed?: number; /** v3 썸네일도 아침·크게 보기와 같은 차림(확인 리뷰 중간 1 — G1·G5). 값은 고정 객체라 렌더마다 불러도 다시 찍지 않는다 */ cardMongOf?: (card: sim.DreamCard) => CardMongSpec | undefined }) {
   const cols = width < 360 ? 2 : 3;
   const gap = 12;
   const tw = Math.floor((Math.min(width, 560) - 40 - gap * (cols - 1)) / cols);
@@ -207,7 +207,7 @@ function Album({ cards, strokes, width, onOpen, look, sealSeed }: { cards: sim.D
     <View style={[styles.album, { gap }]}>
       {items.map(({ c, i, strokes: st }) => (
         <Pressable key={i} onPress={() => onOpen(i)} style={{ width: tw }} accessibilityRole="button" accessibilityLabel={t('note.thumb.a11y', { card: cardA11y(c, pastLine(c)) })} testID={`album-${i}`}>
-          <DreamCardThumb card={c} strokes={st} width={tw} look={look} sealSeed={sealSeed} />
+          <DreamCardThumb card={c} strokes={st} width={tw} look={look} sealSeed={sealSeed} mong={cardMongOf?.(c)} />
           <KText style={styles.thumbText} numberOfLines={2} importantForAccessibility="no">
             {t(c.nightsMerged > 1 ? 'note.thumb.long' : 'note.thumb', { night: nightName(c), motif: motifName(c.motifId, sim.dreamArtRevOf(c)) ?? t('motif.fallback') })}
           </KText>

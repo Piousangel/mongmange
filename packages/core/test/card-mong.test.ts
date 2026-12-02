@@ -36,6 +36,14 @@ describe('카드 몽망이 크기', () => {
   it('G4: 공유 카드는 애도 여부와 무관하게 같은 값(15% 분기가 공유물로 새지 않음)', () => {
     expect(cardMongSpec('share', { grief: true })).toEqual(cardMongSpec('share', { grief: false }));
   });
+  it('같은 입력 = 같은 객체(화면 메모 의존값 — 꿈 공책·썸네일이 다시 그리지 않게, 확인 리뷰 낮음 2)', () => {
+    for (const kind of ['dream', 'share'] as const)
+      for (const grief of [false, true]) {
+        const a = cardMongSpec(kind, { grief });
+        expect(cardMongSpec(kind, { grief })).toBe(a);
+        expect(Object.isFrozen(a)).toBe(true);
+      }
+  });
   it('애도 판정이 애매하면 애도 쪽으로 기울인다', () => {
     expect(griefLean('yes')).toBe(true);
     expect(griefLean('unsure')).toBe(true);

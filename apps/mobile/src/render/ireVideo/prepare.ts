@@ -43,6 +43,8 @@ async function artInput(kind: IrePrepared['kind'], src: IreShareSource | IreLoop
       if (kind !== 'share' || sl.cardIndex === null) return null;
       const card = o.state.cards[sl.cardIndex]!;
       // 칸 폭 0.11W의 2배 해상도. 낙관은 빼고 그린다 — 주사는 꼬리표의 큰 인장 한 곳뿐(C7 리뷰 M-4)
+      // v3 카드 몽망이 차림(mong)은 넘기지 않는다: 카드 줄은 공유판(OS 공유 영상)에만 실리는 공유물이라 애도 분기가 남에게 가는 그림으로 새면 안 된다(G4).
+      // 애도 날 카드를 공유물에서 빼는 일(G4 '그날 빠짐')은 이레 그림 작업 몫(12-02 확인 리뷰). 시험 v3-thumb-mong
       return thumbImage(card, strokesForCard(strokes, card), Math.round(width * 0.22), o.look, 1, false, false);
     }),
   );
