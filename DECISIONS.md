@@ -1161,3 +1161,9 @@
 - 맥락: 11-25 결정 '생성 이미지는 스토어 스크린샷·마케팅 제외'와 license-ledger 1-1 ⑥이, 손질+블라인드 통과로 앱에 들어간 생성 에셋(꿈 바탕·사물·애도 바탕)이 찍힌 **실제 앱 화면**까지 막는지 공백(기획실 10회차 I-122 발견).
 - 오너 확인(12-02 "그래"): 11-25 규칙은 생성 이미지를 스토어 그림으로 **직접** 쓰지 말라는 뜻. 앱에 실제로 들어간 에셋이 찍힌 **실제 앱 화면 캡처는 허용**.
 - 조건: 12-05 법률 검토에서 스토어 AI 생성 콘텐츠 표시 의무(Apple·Google 정책)를 확인하고, 의무가 있으면 그대로 따른다. 마케팅 AI 영상(ip-video)은 별도 항목으로 같은 검토.
+
+## 2026-12-02 Supabase 앱 설정 완료 — 익명 로그인·앱 버킷 4개 (오너와 함께)
+- 오너 "같이하자": Claude in Chrome으로 Authentication → Allow anonymous sign-ins **켬**(새 가입 허용은 이미 켜짐). 대시보드 권고 '익명 가입 captcha'는 서버의 IP 접두 상한(B2)으로 대신하고, 남용이 보이면 다시 본다.
+- 앱 버킷 4개를 deploy/README 10-2 표 그대로 Storage REST(서비스 키, 값 출력 없음)로 생성·대조: page-staging(비공개, 614400, jpeg·mp4·json) · public-pages(공개) · quarantine(비공개) · ota-assets(비공개). design-archive와 합쳐 5개.
+- 끝까지 시험: publishable 키로 익명 가입 200 → 토큰 ES256·role authenticated·is_anonymous true·aud authenticated(B2 검사 조건과 맞음) → 시험 사용자 Admin DELETE 200(남은 사용자 0).
+- 남은 것: 서비스 YAML `STORAGE_DRIVER=supabase` 전환과 `deploy.sh check` 기대값(첫 배포 때), B6 첫날 실측 ①~⑤, 옛 anon·service_role 키 끄기(운영 서버가 새 키로 배포된 뒤).
