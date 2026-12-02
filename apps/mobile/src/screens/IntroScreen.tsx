@@ -8,6 +8,7 @@ import { PARAMS, clamp01, clock, ease, easeOut, springStep } from '../render/clo
 import { NO_GAZE, gazeOffset, type Gaze } from '../render/gaze';
 import { blinkAt, blinkShape, breathAt, wobble } from '../render/idle';
 import { Mongmangi, REST_FRAME, type BodyFrame } from '../render/Mongmangi';
+import { lockShape, petResponse } from '../render/shapeLock';
 import { Caption, Paper, SERIF, layout, styles as ui } from './ui';
 import { t } from '../i18n';
 import { KText } from '../ui/type';
@@ -35,7 +36,16 @@ export interface IntroHooks {
 }
 
 /** captions = 개발용 소리·햅틱 자막(기본 끔, 개발 메뉴 또는 ?cap=1). art-bible 11절 0~2초는 '글자 없음' */
-export function IntroScreen({ hooks, captions = PARAMS.cap }: { hooks?: IntroHooks; captions?: boolean } = {}) {
+export function IntroScreen({
+  hooks,
+  captions = PARAMS.cap,
+  shapeLock = false,
+}: {
+  hooks?: IntroHooks;
+  captions?: boolean;
+  /** 새 컨셉 v3(conceptV3): 몸 모양 변형 0 — 착지·숨·쓰다듬기·기쁨 눌림 없이 고개·번짐·빗·뜀·눈으로만(12-02 '말랑 변형 0', render/shapeLock) */
+  shapeLock?: boolean;
+} = {}) {
   const fire = (b: IntroBeat) => hooks?.onBeat?.(b);
   const first = (x: number, y: number) => hooks?.onFirstTap?.(x, y);
   const pet = (x: number, y: number) => hooks?.onPet?.(x, y);
@@ -130,13 +140,10 @@ export function IntroScreen({ hooks, captions = PARAMS.cap }: { hooks?: IntroHoo
       const w6 = wobble(t - t0.value - 6000, 9, 5) + wobble(t - t0.value - 9000, 9, 5);
       sx += 0.02 * w6;
     }
-    // 쓰다듬기 눌림 0.9 · 100ms → 복원
-    const pd = t - petAt.value;
-    if (pd >= 0 && pd < 900) {
-      const pk = pd < 100 ? pd / 100 : 1 - springStep(pd - 100);
-      sy *= 1 - (RM ? 0.06 : 0.1) * pk;
-      sx *= 1 + (RM ? 0.03 : 0.05) * pk;
-    }
+    // 쓰다듬기: v2 = 눌림 0.9 · 100ms → 복원, v3 = 몸 모양 그대로 고개·번짐·빗(shapeLock)
+    const petR = petResponse(t - petAt.value, RM, shapeLock);
+    sx *= petR.sx;
+    sy *= petR.sy;
     // 빗: 착지 0.8초 뒤 0.6초에 걸쳐 돋음
     const combStart = Math.max(land + 800, t0.value + 3200);
     const grow = RM ? (t >= combStart ? 1 : 0) : ease((t - combStart) / 600);
@@ -153,13 +160,13 @@ export function IntroScreen({ hooks, captions = PARAMS.cap }: { hooks?: IntroHoo
     let g = gaze.value;
     if (open < NEVER && g.at < open) g = { x: lastTap.value.x, y: lastTap.value.y, at: open + 1300, holdMs: 1500 };
     const go = gazeOffset(g, t, dropX.value, y, L.wpx);
-    // 기쁨: 열림 + 5초(14초 비트), 눈 ^ ^, 눌림 0.85 → 1.08 → 1.0, 0.1W 뜸, 빗 2회 튕김(+120ms)
+    // 기쁨: 열림 + 5초(14초 비트), 눈 ^ ^, 눌림 0.85 → 1.08 → 1.0, 0.1W 뜸, 빗 2회 튕김(+120ms). v3는 눌림 없이 뜸·빗·눈만(lockShape)
     const joyAt = open + 5000;
     const jd = t - joyAt;
     let eyeMix = 0;
     let hop = 0;
     let combAngle = COMB_REST.angle;
-    let w0 = b * 1.2;
+    let w0 = b * 1.2 + petR.combWobble;
     let w1 = b;
     let w2 = b * 0.8;
     if (jd >= 0 && jd < 2200) {
@@ -192,10 +199,10 @@ export function IntroScreen({ hooks, captions = PARAMS.cap }: { hooks?: IntroHoo
       s: 1,
       combN: 0,
       comb: { ...COMB_REST, grow, angle: combAngle, wobble0: w0, wobble1: w1, wobble2: w2 },
-      sx,
-      sy,
+      ...lockShape(shapeLock, sx, sy),
       hop,
-      tilt: go.tilt,
+      tilt: go.tilt + petR.tilt,
+      bleed: petR.bleed,
       gx: go.gx,
       gy: go.gy,
       blink,

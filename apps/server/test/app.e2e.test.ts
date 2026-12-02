@@ -2,7 +2,7 @@
 // (실제 Postgres 시험은 db.db.test.ts, 운영 설정은 production.e2e.test.ts, 컨테이너 시험은 docker compose).
 import 'reflect-metadata';
 import type { NestFastifyApplication } from '@nestjs/platform-fastify';
-import { sim } from '@mong/core';
+import { sim, v3 } from '@mong/core';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { PrismaService } from '../src/prisma/prisma.service';
@@ -41,7 +41,7 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 describe('헬스체크', () => {
   it('/healthz 200 + 버전·세이브 스키마 + 보안 헤더', async () => {
     const r = await http().get('/healthz').expect(200);
-    expect(r.body).toEqual({ ok: true, ver: 'e2e', saveSchema: 2, simSchema: sim.SIM_SCHEMA_VERSION });
+    expect(r.body).toEqual({ ok: true, ver: 'e2e', saveSchema: 2, simSchema: sim.SIM_SCHEMA_VERSION, saveV3: v3.V3_VERSION });
     expect(r.headers['cache-control']).toBe('no-store');
     expect(r.headers['x-content-type-options']).toBe('nosniff');
     expect(r.headers['referrer-policy']).toBe('no-referrer');

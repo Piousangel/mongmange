@@ -1,14 +1,16 @@
 import { BlurMask, Canvas, Oval, RoundedRect } from '@shopify/react-native-skia';
-import { COMB_REST, PALETTE, grammarOf, selectVisual, sim, type CardMongSpec, type MongLook } from '@mong/core';
+import { COMB_REST, PALETTE, bodyScaleOf, grammarOf, sim, type CardMongSpec, type MongLook } from '@mong/core';
 import { useEffect, useMemo, useState } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { gazeOffset, type Gaze } from '../render/gaze';
 import { blinkAt, breathAt } from '../render/idle';
+import { lockShape } from '../render/shapeLock';
 import { Mongmangi, REST_FRAME, type BodyFrame } from '../render/Mongmangi';
 import { KText, track, useFontScale } from '../ui/type';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
-import Animated, { runOnJS, useAnimatedStyle, useDerivedValue, useSharedValue } from 'react-native-reanimated';
+import Animated, { runOnJS, useAnimatedStyle, useDerivedValue, useSharedValue, withSpring, cancelAnimation } from 'react-native-reanimated';
+import { SHEET_RETURN, sheetDrag, sheetRelease } from './morningLift';
 import { firstDreamText, morningLine, visibleCaption } from '../game/text';
 import { useFeature } from '../features';
 import { displayName } from '../game/naming';
@@ -24,7 +26,6 @@ const RM = PARAMS.rm;
 /** 물 빠짐 1600ms + 카드 800ms(아트 5·8절). Reduce Motion은 페이드 300ms */
 const DRAIN_MS = RM ? 300 : 1600;
 const CARD_MS = RM ? 0 : 800;
-const LIFT_PX = 120;
 
 /**
  * 아침 현상: 수면 위에 한지 한 장이 떠 있다 → 위로 끌어 건져 올림(버튼 대체 "꿈 꺼내기", D-08) → sim developCard
@@ -59,6 +60,7 @@ export function MorningScreen({
 }) {
   const { width, height } = useWindowDimensions();
   const drag = useSharedValue(0);
+  const dragBase = useSharedValue(0);
   const liftAt = useSharedValue(developed ? -1e9 : 1e12);
   const [lifted, setLifted] = useState(!!developed);
   // 라이브 카드(마블링 셰이더 2~3개 + makeDreamArt)는 물 빠짐 연출이 끝난 뒤에 마운트한다 — 셰이더 컴파일이 물 빠짐 프레임을 잡지 않게(v1.2 리뷰 ①)
@@ -77,16 +79,24 @@ export function MorningScreen({
   };
 
   const pan = usePanGesture({
+    // 스프링으로 돌아오는 중 다시 잡으면 그 자리에서 이어받는다(리뷰 L3)
+    onBegin: () => {
+      'worklet';
+      cancelAnimation(drag);
+      dragBase.value = drag.value;
+    },
     onUpdate: (e) => {
       'worklet';
       if (liftAt.value < 1e11) return;
-      drag.value = Math.min(0, e.translationY);
+      drag.value = sheetDrag(dragBase.value, e.translationY);
     },
     onFinalize: () => {
       'worklet';
       if (liftAt.value < 1e11) return;
-      if (drag.value < -LIFT_PX) runOnJS(lift)();
-      else drag.value = 0;
+      const r = sheetRelease(drag.value, RM);
+      if (r === 'lift') runOnJS(lift)();
+      // 문턱 전에 놓음: 한 프레임에 튀지 않고 스프링으로 제자리(모션 줄이기면 바로)
+      else drag.value = r === 'spring' ? withSpring(0, SHEET_RETURN) : 0;
     },
   });
 
@@ -100,6 +110,8 @@ export function MorningScreen({
   });
 
   const insets = useSafeAreaInsets();
+  // v3(conceptV3 — GameApp이 volume = v3On으로 넘김): 몸 모양 변형 0
+  const shapeLock = !!volume;
   const L = layout(width, height);
   const sheetW = Math.min(width * 0.5, 240, height * 0.24);
   const sheetH = sheetW * 1.25;
@@ -120,7 +132,7 @@ export function MorningScreen({
   const moonOn = useFeature('moonNight');
   const caption = developed ? visibleCaption(developed.card, { dream: dreamOn, moon: moonOn }) : null;
   const firstDream = developed && dreamOn ? firstDreamText(state.cards, developed.card) : null;
-  const a11y = developed ? cardA11y(developed.card, text, [caption, firstDream]) : '';
+  const a11y = developed ? cardA11y(developed.card, text, [caption, firstDream], cardMong) : '';
   const cardStrokes = useMemo(() => (developed ? strokesForCard(state.strokes, developed.card) : []), [developed, state.strokes]);
   // M2: 앱 안 카드의 이름 줄은 이름(공개 설정과 무관), 낙관은 그 아이의 인장. 공유는 ShareBar(owner)가 공유 이름으로 다시 쓴다
   const namingOn = useFeature('naming');
@@ -145,7 +157,8 @@ export function MorningScreen({
 
   // 몽망이: 수면 위에서 깨어나 한지를 함께 본다(리뷰 U7). 물이 빠지면 낮 먹색으로
   const grammar = useMemo(() => grammarOf(PARAMS.grammar), []);
-  const s = selectVisual({ phase: 'awake', strokes: state.strokes }).coreScale;
+  // v3: 몸 핵 크기 고정(획 수 무관), v2: 획 수로 자람
+  const s = bodyScaleOf(state.strokes.length, shapeLock);
   const textBottom = cardTop + cardH + 14 + textH;
   const free = linkTop - textBottom;
   // 현상 뒤: 글 덩이와 '낮으로' 사이 띠에 맞춘다(넉넉하면 원래 자리·크기 그대로)
@@ -170,8 +183,8 @@ export function MorningScreen({
       s,
       combN: state.strokes.length,
       comb: { ...COMB_REST, wobble0: b * 1.2, wobble1: b, wobble2: b * 0.8 },
-      sx: 1 - 0.01 * b,
-      sy: 1 + 0.02 * b,
+      // v3(volume = conceptV3): 숨 부풂도 몸 모양 변형이라 0(12-02 '말랑 변형 0', render/shapeLock)
+      ...lockShape(shapeLock, 1 - 0.01 * b, 1 + 0.02 * b),
       tilt: g.tilt,
       gx: g.gx,
       gy: g.gy,

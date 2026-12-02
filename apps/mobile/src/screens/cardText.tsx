@@ -1,5 +1,5 @@
 // 인화 카드의 글(카드 위 라벨·스크린리더 설명)과 공유 버튼. 문장은 앱이 언어별로 만든다(시스템 2.6).
-import { PALETTE, sim } from '@mong/core';
+import { PALETTE, sim, type CardMongSpec } from '@mong/core';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { DreamCardInput, DreamCardLabels } from '../render/dreamCard/DreamCard';
@@ -9,7 +9,7 @@ import { cardNameLabel } from '../share/shareName';
 export { cardNameLabel };
 import { shareIre, type IreShareResult } from '../share/ireVideo';
 import { shareDreamCard, shareSupported } from '../share/shareCard';
-import { appendA11y, motifName, motifScene } from '../game/text';
+import { appendA11y, cardWords, motifName } from '../game/text';
 import { nightName as nightOf, t } from '../i18n';
 import { KText } from '../ui/type';
 import { SANS } from './ui';
@@ -32,9 +32,9 @@ export function cardLabels(card: sim.DreamCard, line: string, name: string | nul
  * 스크린리더 설명: 무엇이 그려졌나(모티프) + 아침 문장. 꿈 콘텐츠(dreamContent)가 켜져 있으면 끝에 카드 캡션과
  * '처음 꾼 꿈'을 붙인다(dreams-30days 3-2·1-7 — 시각 표시와 같은 때만).
  */
-export function cardA11y(card: sim.DreamCard, line: string, extra: readonly (string | null | undefined)[] = []): string {
-  const motif = motifName(card.motifId, sim.dreamArtRevOf(card)) ?? t('motif.fallback');
-  const scene = motifScene(card.motifId, sim.dreamArtRevOf(card));
+export function cardA11y(card: sim.DreamCard, line: string, extra: readonly (string | null | undefined)[] = [], mong?: CardMongSpec): string {
+  // v3 바탕 카드는 그려진 것(바탕 장면 + 중립 문구)만 — 옛 모티프·애도 날 사물 이름 0(preflag 리뷰 M3)
+  const { motif, scene } = cardWords(card, mong);
   const merged = card.nightsMerged > 1 ? t('card.a11y.merged', { n: card.nightsMerged }) : '';
   return appendA11y(t('card.a11y', { night: nightName(card), motif, scene, merged, line }).trim(), extra);
 }

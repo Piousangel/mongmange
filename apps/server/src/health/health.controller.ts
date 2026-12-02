@@ -11,13 +11,15 @@ import { SkipThrottle } from '@nestjs/throttler';
 import { timingSafeEqual } from 'node:crypto';
 import type { Env } from '../config/env';
 import { PrismaService } from '../prisma/prisma.service';
-import { SAVE_SCHEMA, SIM_SCHEMA } from '../version';
+import { SAVE_SCHEMA, SAVE_V3, SIM_SCHEMA } from '../version';
 
 export interface Healthz {
   ok: true;
   ver: string;
   saveSchema: number;
   simSchema: number;
+  /** 이 서버가 받는 v3 블록 판 상한(앱·OTA는 이 값 ≥ 자기 V3_VERSION일 때만 나간다 — 서버 먼저) */
+  saveV3: number;
 }
 
 function sameToken(a: string, b: string): boolean {
@@ -41,9 +43,9 @@ export class HealthController {
   @Get('healthz')
   @SkipThrottle()
   @Header('Cache-Control', 'no-store')
-  @ApiOkResponse({ description: '{ ok, ver, saveSchema, simSchema }' })
+  @ApiOkResponse({ description: '{ ok, ver, saveSchema, simSchema, saveV3 }' })
   healthz(): Healthz {
-    return { ok: true, ver: this.config.get('APP_VERSION', { infer: true }), saveSchema: SAVE_SCHEMA, simSchema: SIM_SCHEMA };
+    return { ok: true, ver: this.config.get('APP_VERSION', { infer: true }), saveSchema: SAVE_SCHEMA, simSchema: SIM_SCHEMA, saveV3: SAVE_V3 };
   }
 
   @Get('readyz')

@@ -97,20 +97,23 @@ export function loadCardBgRasters(first?: CardBgId): Promise<void> {
   return loading;
 }
 
-/** 이 카드에 v3 바탕이 필요한가(v2 카드·공유 = null — 불러오기·구독 0, QA-1 리뷰 M1) */
-export function cardBgWant(mong: CardMongSpec | undefined): CardBgId | null {
-  return mong?.bg?.id ?? null;
+/**
+ * 이 카드에 v3 바탕이 필요한가(v2 카드·공유 = null — 불러오기·구독 0, QA-1 리뷰 M1). 밤 테마도 null — 바탕은 낮 판에만 그린다
+ * (makeDreamArt `bgSpec`, 리뷰 남은 낮음 L-b)
+ */
+export function cardBgWant(mong: CardMongSpec | undefined, theme: 'day' | 'night' = 'day'): CardBgId | null {
+  return theme === 'night' ? null : (mong?.bg?.id ?? null);
 }
 
 /**
- * 화면 카드: 바탕이 들어오면 다시 그린다(값 = 불러온 수). want = null(v2 운영·바탕 없는 카드)이면 불러오지도 구독하지도 않고 0
- * — 플래그가 꺼진 운영에서 webp 디코드·카드 다시 계산이 없다
+ * 화면 카드: 그날 바탕이 들어오면 한 번 다시 그린다(값 = 그날 바탕 도착 0/1 — 다른 장이 들어와도 값이 같아 다시 계산 0, 리뷰 남은 낮음 L-a).
+ * want = null(v2 운영·바탕 없는 카드·밤 테마)이면 불러오지도 구독하지도 않고 0 — 플래그가 꺼진 운영에서 webp 디코드·카드 다시 계산이 없다
  */
 export function useCardBgRasters(want: CardBgId | null): number {
-  const [n, setN] = useState(want ? cache.size : 0);
+  const [n, setN] = useState(want && cache.has(want) ? 1 : 0);
   useEffect(() => {
     if (!want) return;
-    const f = () => setN(cache.size);
+    const f = () => setN(cache.has(want) ? 1 : 0);
     subs.add(f);
     void loadCardBgRasters(want).then(f);
     return () => {

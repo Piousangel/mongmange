@@ -2,7 +2,7 @@
 // 고정물은 core가 실제로 쓴 v1 세이브(packages/core/test/fixtures/saves) — 앱이 읽는 세이브를 서버도 읽어야 한다.
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { SAVE_V3_BLOCK_VERSION, SAVE_V3_KEYS, SAVE_V3_WORD_KEYS } from '@mong/contract';
+import { SAVE_V3_BLOCK_MIN_VERSION, SAVE_V3_BLOCK_VERSION, SAVE_V3_KEYS, SAVE_V3_WORD_KEYS } from '@mong/contract';
 import { SCHEMA_VERSION, sim, v3 } from '@mong/core';
 import { describe, expect, it } from 'vitest';
 import { inspectSave, SAVE_MAX_CHARS } from '../src/saves/inspect-save';
@@ -82,6 +82,7 @@ describe('세이브 v3 본문(V27b) — 서버 검사 = core checkUploadBodyV3, 
   }
   it('계약 상수 = core 값(블록 판·허용 목록·말 키)', () => {
     expect(SAVE_V3_BLOCK_VERSION).toBe(v3.V3_VERSION);
+    expect(SAVE_V3_BLOCK_MIN_VERSION).toBe(v3.V3_MIN_READ_VERSION);
     expect([...SAVE_V3_KEYS]).toEqual([...v3.V3_WIRE_KEYS]);
     expect([...SAVE_V3_WORD_KEYS]).toEqual([...v3.V3_WIRE_WORD_KEYS]);
   });
@@ -100,6 +101,14 @@ describe('세이브 v3 본문(V27b) — 서버 검사 = core checkUploadBodyV3, 
     ['정 부풀림(1e12)', (s: v3.V3State) => withTop(s, (o) => ((o.sim as { state: { relation: Record<string, unknown> } }).state.relation.jeongDays = 1e12)), 'v3_jeong'],
   ])('%s → invalid(422 save_invalid)', (_n, make, reason) => {
     expect(inspectSave(make(lived(2)))).toEqual({ kind: 'invalid', reason });
+  });
+  it('롤백 게이트(12-02 리뷰 R1): 판 4 본문을 받고, 판 3(건네기 전 빌드가 올린 본)도 계속 받는다, 판 2는 invalid', () => {
+    expect(v3.V3_VERSION).toBe(4);
+    expect((JSON.parse(v3.uploadBodyV3(lived(2), at)) as { v3: { version: number } }).v3.version).toBe(4);
+    const s = lived(2);
+    const ok = { kind: 'ok', envelopeVer: SCHEMA_VERSION, simVer: sim.SIM_SCHEMA_VERSION, dayIndex: s.sim.dayIndex, strokesTotal: s.sim.strokesTotal };
+    expect(inspectSave(withV3(s, (b) => (b.version = 3)))).toEqual(ok);
+    expect(inspectSave(withV3(s, (b) => (b.version = 2)))).toEqual({ kind: 'invalid', reason: 'v3_version' });
   });
   it('블록 판 +1은 future(원문 보관), +2는 future_too_far', () => {
     expect(inspectSave(withV3(lived(1), (b) => (b.version = v3.V3_VERSION + 1)))).toEqual({ kind: 'future', envelopeVer: SCHEMA_VERSION, simVer: sim.SIM_SCHEMA_VERSION });

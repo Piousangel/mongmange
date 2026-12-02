@@ -171,7 +171,8 @@ export function ireFrameCount(kind: IreOutputKind): number {
 }
 
 /** 프레임 i의 장면. 범위 밖 i는 끝으로 자른다 */
-export function ireFrameAt(src: IreShareSource | IreLoopSource, kind: IreOutputKind, i: number): IreFrame {
+/** opts.fixedScale = 몸 핵 크기를 고정(v3 — 획이 붙어도 몸이 자라지 않음, V3_CORE_SCALE). 없으면 보이는 획 수로 보간 */
+export function ireFrameAt(src: IreShareSource | IreLoopSource, kind: IreOutputKind, i: number, opts: { fixedScale?: number } = {}): IreFrame {
   const out = IRE_OUTPUTS[kind];
   const fi = Math.min(out.frames - 1, Math.max(0, Math.floor(i)));
   const t = (fi * 1000) / out.fps;
@@ -199,7 +200,7 @@ export function ireFrameAt(src: IreShareSource | IreLoopSource, kind: IreOutputK
     cards.push(slot.cardIndex === null ? 0 : easeOut(span(t, t0 + 150, t0 + 650)));
   }
   const n = Math.floor(shown);
-  const scale = coreScale(n) + (coreScale(n + 1) - coreScale(n)) * (shown - n);
+  const scale = opts.fixedScale ?? coreScale(n) + (coreScale(n + 1) - coreScale(n)) * (shown - n);
   const joy = kind === 'webLoop' ? ease(span(t, B.strokesEnd, B.strokesEnd + 300)) : ease(span(t, B.strokesEnd, B.strokesEnd + 300)) * (1 - ease(span(t, B.joyEnd + 400, B.joyEnd + 900)));
   const hk = span(t, B.strokesEnd + 100, B.strokesEnd + 600);
   const hop = hk > 0 && hk < 1 ? 0.07 * 4 * hk * (1 - hk) : 0;

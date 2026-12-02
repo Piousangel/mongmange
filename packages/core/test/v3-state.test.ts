@@ -301,7 +301,7 @@ describe('세이브 v3', () => {
   it('미래 버전은 읽지도 덮어쓰지도 않는다', () => {
     const s = fresh();
     const json = v3.serializeV3(s, kst(11, 25, 9));
-    const future = json.replace('"version":3', '"version":4');
+    const future = json.replace(`"version":${v3.V3_VERSION}`, `"version":${v3.V3_VERSION + 1}`);
     const kv = memKV({ [v3.V3_KEYS.main]: future });
     expect(v3.readSaveV3(kv).futureVersion).toBe(true);
     expect(v3.writeSaveV3(kv, s, kst(11, 25, 10)).ok).toBe(false);

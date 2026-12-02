@@ -843,7 +843,12 @@ export const isoDateTime = str(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1
  * 검사 구현은 core `v3.checkUploadBodyV3`(앱 마지막 문·서버 inspectSave·가짜 서버가 같은 코드). 어긋나면 422 save_invalid(details.reason `v3_*`).
  * 블록 판이 서버보다 1 크면 validated=false로 원문 보관, 2 이상이면 422 future_too_far(봉투·sim 판과 같은 규칙). 크기 상한은 v2와 같다.
  */
-export const SAVE_V3_BLOCK_VERSION = 3;
+export const SAVE_V3_BLOCK_VERSION = 4;
+/**
+ * 서버가 받는 가장 옛 블록 판. 판 4 = 롤백 게이트(12-02 리뷰 R1 — 건네기 획이 든 본문을 판 3 빌드가 '새 판'으로 보고 멈추게). 모양은 판 3과 같아
+ * 건네기 전 빌드가 올리는 판 3 본문도 그대로 받는다. 배포 순서: 서버(판 4를 아는 core)를 앱보다 먼저 — 옛 서버는 판 4를 +1 future로 원문 보관만 한다.
+ */
+export const SAVE_V3_BLOCK_MIN_VERSION = 3;
 export const SAVE_V3_KEYS = ['version', 'words', 'life', 'meal', 'pantry', 'tonightCounted'] as const;
 export const SAVE_V3_WORD_KEYS = ['attachStroke', 'sense'] as const;
 

@@ -6,6 +6,8 @@
 //   앱 볕 점(1차 안2 최종·2차 v2b)과 3차 빛 마스크 임시판은 접었다.
 // 좌표: 카드 폭 W = 1, 높이 H(4:5 = 1.25) 비율. 땅 선·무대 y는 카드 높이 비율.
 
+import { PALETTE } from './bodySpec';
+
 /** 꿈 바탕 1.0 */
 export const DREAM_BG_IDS = ['field', 'shore', 'path'] as const;
 export type DreamBgId = (typeof DREAM_BG_IDS)[number];
@@ -141,4 +143,16 @@ export const BODY_INK_EDGE = {
   rim: { color: '#060504', width: 4.5, blur: 1.6, alpha: 0.5, alphaMatte: 0.32 },
   pool: { from: 0.65, alpha: 0.12 },
   shadow: { dy: 0.02, w: 1.15, h: 0.14, alpha: 0.18, color: '#3A3026' },
+} as const;
+
+/**
+ * v3 바탕 카드의 7점 줄(한지 밖 아래 남색 여백 가운데, PM 결정 — grief-sun-final 리뷰 M2). 12-02 PM 렌더 확인: 밤 판 보조 글 색·옛 지름(0.0055 W)으로는
+ * 남색 여백에서 너무 작고 엷다 → 한지색(낮 바탕 #EFE8DA) 알파 0.55~0.7, 지름 +24%(오늘 = 1.25배 그대로, 여백 0.045 W 안), 앞날 고리 굵기 2배.
+ * 대비: 여백(#0C101D~#141A2C) 위 알파 0.55에서도 5:1 이상(WCAG 비텍스트 3:1 — 앱 시험이 실제 렌더 화소로 잰다). 폭 단위
+ */
+export const CARD_MARGIN_DOTS = {
+  color: PALETTE.day.bg,
+  alpha: { past: 0.6, now: 0.7, future: 0.55 },
+  r: 0.0068,
+  ringW: 0.0024,
 } as const;

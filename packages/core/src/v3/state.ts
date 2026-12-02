@@ -36,7 +36,14 @@ import type { MealNudgeInput } from './nudge';
 import { markJeong } from '../sim/pillars';
 import { CAPTION_MAX, JEONG_SIGNALS, emptyCaptionsShown, favoriteSpotOf, greetingOf, jeongStageOf, type GreetTier, type JeongSignal, type JeongStage, type Lean } from './jeong';
 
-export const V3_VERSION = 3;
+/**
+ * v3 세이브 판. 4 = 롤백 게이트(QA-1 12-02 리뷰 R1): 건네기 획(점열 0개)이 든 세이브를 건네기 전 빌드(판 3)가 읽으면 붓을 그을 때 죽는다 →
+ * 판을 올려 옛 빌드가 '새 판'(future)으로 보고 읽지도 덮어쓰지도 않게 한다(업데이트 필요 화면). 모양은 판 3과 같다 — 새 빌드는 판 3을 그대로 읽고
+ * 다음 저장에서 4로 쓴다. 업로드 본문·서버 검사도 같은 판(계약 SAVE_V3_BLOCK_VERSION).
+ */
+export const V3_VERSION = 4;
+/** 이 빌드가 읽는 가장 옛 v3 판(3 = 건네기 전 빌드 — 모양 같음) */
+export const V3_MIN_READ_VERSION = 3;
 export const LIFE_NIGHTS = 28;
 export const IRE_NIGHTS = 7;
 /** 먹 한 칸 = 이만큼 간 시간(첫 칸은 갈기 시작과 함께). 6칸에서 멈춘다 */
@@ -569,7 +576,7 @@ const isInt = (x: unknown, lo: number, hi: number) => typeof x === 'number' && N
  * **마지막 깸 경계 시점 진행(boundaryProgress)**만큼 공방을 채우고 순서·중복을 정리한다. 정식 세이브는 그 경계에서 이미 열었으므로
  * 아무것도 바뀌지 않는다(리뷰 H1 — 재시작 여부·시점과 무관하게 같은 사건열 = 같은 상태·효과, 속성 시험). 다시 적용해도 그대로(멱등).
  * 밥 목록에 간식 종류(또는 그 반대)가 섞이면 모르는 종류와 같게 손상으로 본다(리뷰 L2).
- * 판(3)·저장 키는 그대로라 세로 조각 빌드도 이 세이브를 읽는다. 말·밤·밥 칸은 건드리지 않는다.
+ * 저장 키는 그대로. 판 3(세로 조각·건네기 전 빌드)도 읽고 판 4로 올린다 — 판 4 세이브는 판 3 빌드가 future로 보고 멈춘다(롤백 게이트). 말·밤·밥 칸은 건드리지 않는다.
  */
 function validateV3(b: unknown, sim: SimState): V3Block {
   const bad = (k: string): never => {
@@ -579,7 +586,7 @@ function validateV3(b: unknown, sim: SimState): V3Block {
   const v = b as Record<string, unknown>;
   if (typeof v.version !== 'number') bad('version');
   if ((v.version as number) > V3_VERSION) throw new FutureSaveError('v3 세이브', v.version as number);
-  if (v.version !== V3_VERSION) bad(`알 수 없는 버전 ${String(v.version)}`);
+  if (!isInt(v.version, V3_MIN_READ_VERSION, V3_VERSION)) bad(`알 수 없는 버전 ${String(v.version)}`);
   const life = v.life as Record<string, unknown> | undefined;
   if (!life || !isInt(life.slept, 0, LIFE_NIGHTS) || !Array.isArray(life.snapshots) || life.snapshots.length !== 4) bad('life');
   const meal = v.meal as Record<string, unknown> | undefined;
@@ -598,7 +605,8 @@ function validateV3(b: unknown, sim: SimState): V3Block {
     if (!w || !isInt(w.night, 1, LIFE_NIGHTS) || !STORED_SENSES.includes(w.sense as string) || !isInt(w.intensity, 1, 3)) bad('word');
     if (typeof w.lexVer !== 'string' || (w.source !== 'keyboard' && w.source !== 'ink') || !ids.has(w.strokeId as string)) bad('word');
   }
-  const block = v as unknown as V3Block;
+  // 판 3(건네기 전 빌드)은 모양이 같다 — 판만 올린다(다시 적용해도 그대로)
+  const block = { ...(v as unknown as V3Block), version: V3_VERSION };
   const { pantry: opened } = openPantry(block.pantry, boundaryProgress(block, sim), likedItemOf(sim.birth.seed));
   // captionsShown: 없으면 없는 채로(M4 이전 v3 세이브와 바이트 같음), 있으면 사본
   return v.captionsShown === undefined ? { ...block, pantry: opened } : { ...block, pantry: opened, captionsShown: [...(block.captionsShown as number[])] };

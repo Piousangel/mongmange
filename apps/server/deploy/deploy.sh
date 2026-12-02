@@ -212,7 +212,15 @@ step_check() {
     }
     const pol = JSON.parse(fs.readFileSync(out + "/cleanup-policy.json", "utf8"));
     if (!pol.some((p) => p.action.type === "Keep" && p.mostRecentVersions && p.mostRecentVersions.keepCount >= 5)) fail("정리 정책에 최근 5개 보존(Keep)이 없다");
-    console.log("check 통과: 서비스 YAML 1·Scheduler 3·정리 정책 1 (동시성 40·max 3·timeout 300·1Gi·ingress all·비밀 5개는 이름 + 판 번호만)");
+    // 세이브 판(12-02 preflag 리뷰 M1): 서버가 받는 v3 판(계약 SAVE_V3_BLOCK_VERSION) ≥ 앱이 쓰는 판(core V3_VERSION) — 같은 소스의 정적 대조.
+    // 원격 서버 쪽은 smoke가 /healthz saveV3로, OTA 게시는 ota-cli 가드가 본다(README 세이브 판을 올린 릴리스 절)
+    const num = (f, re, what) => { const m = fs.readFileSync(f, "utf8").match(re); if (!m) fail(what + "를 찾지 못함: " + f); return +m[1]; };
+    const contractV3 = num("packages/contract/src/index.ts", /export const SAVE_V3_BLOCK_VERSION = (\d+);/, "SAVE_V3_BLOCK_VERSION");
+    const contractMin = num("packages/contract/src/index.ts", /export const SAVE_V3_BLOCK_MIN_VERSION = (\d+);/, "SAVE_V3_BLOCK_MIN_VERSION");
+    const coreV3 = num("packages/core/src/v3/state.ts", /export const V3_VERSION = (\d+);/, "V3_VERSION");
+    if (contractV3 < coreV3) fail(`서버가 받는 v3 판 ${contractV3} < 앱 판 ${coreV3} — 계약·서버를 먼저 올린다`);
+    if (contractMin > coreV3) fail(`서버 v3 판 하한 ${contractMin} > 앱 판 ${coreV3}`);
+    console.log(`check 통과: 서비스 YAML 1·Scheduler 3·정리 정책 1 (동시성 40·max 3·timeout 300·1Gi·ingress all·비밀 5개는 이름 + 판 번호만) · v3 판 서버 ${contractMin}~${contractV3} ≥ 앱 ${coreV3}`);
   ')
   echo "채운 사본: $OUT (스크립트가 끝나면 지워짐)"
 }
@@ -366,7 +374,12 @@ step_smoke() {
   local body code start t st i
   body="$(curl -fsS "$SERVICE_URL/healthz")" || die "smoke 실패: /healthz 응답 없음"
   grep -q '"ok":true' <<<"$body" || die "smoke 실패: /healthz 본문에 \"ok\":true 없음"
-  echo "/healthz 통과"
+  # 서버가 받는 v3 판 ≥ 이 소스의 앱 판(서버 먼저 — README '세이브 판을 올린 릴리스')
+  local srv_v3 app_v3
+  srv_v3="$(sed -n 's/.*"saveV3":\([0-9]*\).*/\1/p' <<<"$body")"
+  app_v3="$(sed -n 's/^export const V3_VERSION = \([0-9]*\);.*/\1/p' "$REPO_ROOT/packages/core/src/v3/state.ts")"
+  [[ -n "$srv_v3" && -n "$app_v3" && "$srv_v3" -ge "$app_v3" ]] || die "smoke 실패: 서버 v3 판 ${srv_v3:-없음} < 앱 판 ${app_v3:-?} — 이 이미지가 앱보다 옛 core"
+  echo "/healthz 통과(v3 판 서버 $srv_v3 ≥ 앱 $app_v3)"
   resolve_versions
   # 토큰은 Secret Manager에서 바로 헤더로(화면·셸 기록·인자에 남지 않음)
   body="$(gcloud secrets versions access "$VER_READY_TOKEN" --secret=READY_TOKEN --project="$PROJECT_ID" | sed 's/^/x-ready-token: /' | curl -sS -H @- "$SERVICE_URL/readyz")" || die "smoke 실패: /readyz 요청 실패"

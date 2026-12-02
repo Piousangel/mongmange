@@ -1,10 +1,11 @@
 import { Canvas, Circle, Group, Path, Rect, Shader } from '@shopify/react-native-skia';
-import { BASE_LOOK, COMB_REST, EYE, PALETTE, grammarOf, selectVisual, sim, type MongLook } from '@mong/core';
+import { BASE_LOOK, COMB_REST, EYE, PALETTE, bodyScaleOf, grammarOf, sim, type MongLook } from '@mong/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions, type GestureResponderEvent } from 'react-native';
 import Animated, { runOnJS, useAnimatedReaction, useAnimatedStyle, useDerivedValue, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { PARAMS, clamp01, clock, ease, easeOut, springStep } from '../render/clock';
+import { PARAMS, clamp01, clock, ease, easeOut } from '../render/clock';
+import { lockShape, petResponse } from '../render/shapeLock';
 import { NO_GAZE, gazeOffset, type Gaze } from '../render/gaze';
 import { blinkAt, breathAt, wobble } from '../render/idle';
 import { Mongmangi, REST_FRAME, type BodyFrame } from '../render/Mongmangi';
@@ -118,8 +119,8 @@ export function GameHome({
   const asleep = state.phase === 'asleep';
   const records = state.strokes;
   const grammar = useMemo(() => grammarOf(PARAMS.grammar), []);
-  const vis = selectVisual({ phase: state.phase, strokes: records });
-  const s = vis.coreScale;
+  // v3: 몸 핵 크기 고정(획 수 무관 — Q1 '몸 크기·모양은 바뀌지 않음'), v2: 획 수로 자람(core coreScale)
+  const s = bodyScaleOf(records.length, !!v3);
   const ox = L.cx;
   // 목록으로 보기: 버튼 목록이 길어지면(글자 200%·영어) 몽망이가 목록 위로 비켜 앉는다(리뷰 P1-3, 320×568에서 첫 버튼을 덮었음)
   const [listTop, setListTop] = useState<number | null>(null);
@@ -197,13 +198,10 @@ export function GameHome({
     const bob = nk * Math.sin(t / 1400) * 0.012;
     let sx = 1 - 0.01 * b + 0.04 * nk;
     let sy = 1 + 0.02 * b - 0.04 * nk;
-    // 쓰다듬기: 눌림 0.9 · 100ms → 복원(아트 8절)
-    const pd = t - petAt.value;
-    if (pd >= 0 && pd < 900) {
-      const pk = pd < 100 ? pd / 100 : 1 - springStep(pd - 100);
-      sy *= 1 - (RM ? 0.06 : 0.1) * pk;
-      sx *= 1 + (RM ? 0.03 : 0.05) * pk;
-    }
+    // 쓰다듬기: v2 = 눌림 0.9 · 100ms → 복원(아트 8절), v3 = 몸 모양 그대로 고개·번짐·빗(12-02 '말랑 변형 0' — shapeLock)
+    const pet = petResponse(t - petAt.value, RM, v3On);
+    sx *= pet.sx;
+    sy *= pet.sy;
     // 붓이 막혔을 때: 붓 쪽을 보고 작게 고개를 젓는다(700ms)
     const sd = t - shakeAt.value;
     const shake = !RM && sd >= 0 && sd < 700 ? 0.07 * wobble(sd, 3, 4) : 0;
@@ -224,14 +222,14 @@ export function GameHome({
       comb: {
         ...COMB_REST,
         angle: COMB_REST.angle - 18 * nk + 14 * Math.max(fl, 0) + ap.combAngle,
-        wobble0: b * 1.2 + 8 * fl + ap.combWobble,
+        wobble0: b * 1.2 + 8 * fl + ap.combWobble + pet.combWobble,
         wobble1: b * 0.9 + 8 * (fd >= 30 ? wobble(fd - 30, 3.2, 2.2) : 0) + ap.combWobble * 0.8,
         wobble2: b * 0.6 + 8 * (fd >= 60 ? wobble(fd - 60, 3.2, 2.2) : 0) + ap.combWobble * 0.6,
       },
-      sx,
-      sy,
+      // v3: 몸 sx·sy 변형 0(숨·밤 늘어남·쓰다듬기 눌림 모두 — 12-02 실루엣·크기 고정)
+      ...lockShape(v3On, sx, sy),
       hop: ap.hop,
-      tilt: g.tilt + shake + ap.tilt,
+      tilt: g.tilt + shake + ap.tilt + pet.tilt,
       gx: Math.max(-EYE.gazeMax, Math.min(EYE.gazeMax, g.gx + agx)) * (1 - nk),
       gy: Math.max(-EYE.gazeMax, Math.min(EYE.gazeMax, g.gy + agy)) * (1 - nk),
       blink: answering ? 0 : bl,
@@ -239,7 +237,7 @@ export function GameHome({
       eyeB: nk > 0 ? 'closed' : answering ? ap.eyeB : 'joy',
       eyeMix: nk > 0 ? nk : answering ? ap.eyeMix : rub,
       night: nk,
-      bleed: bleed * ap.bleed,
+      bleed: bleed * ap.bleed * pet.bleed,
       ringAlpha: 1 - nk,
       attachK: records.map(() => 1),
       // 첫날 먹 고르기 = 이미 그은 획이 고른 먹으로 다시 스민다: 짧은 번짐 1200ms 한 번(아트 판정 항목, 모션 줄이기면 없음)

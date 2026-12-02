@@ -1,17 +1,18 @@
 // 이레 영상 프레임 렌더 준비(플랫폼 공통): core 재료·슬롯 획·카드 그림(앨범 썸네일 캐시, 낙관 없는 판)을 한 번 모은다.
 // 프레임마다 다시 하는 일은 core ireFrameAt + 그리기뿐이다.
-import { ireLoopSourceOf, ireShareSourceOf, type IreLoopSource, type IreShareSource, type IreStrings, type MongLook, type sim } from '@mong/core';
+import { V3_CORE_SCALE, ireLoopSourceOf, ireShareSourceOf, type IreLoopSource, type IreShareSource, type IreStrings, type MongLook, type sim } from '@mong/core';
 import { strokesForCard, thumbImage } from '../dreamCard/DreamCardThumb';
 import { ireSize, type IreArtInput } from './IreFrameArt';
 import { isOn } from '../../features';
+import { isV3Mode } from '../../game/store';
 
 /**
  * 판별 유니온: 웹 루프(kind 'webLoop')의 재료는 `IreLoopSource`뿐이라 이름 칸이 타입에 없다(architecture 3-5-2, C7 리뷰 L-1).
  * `{ kind: 'webLoop', src: 이름 있는 공유 재료 }`는 타입 오류다.
  */
 export type IrePrepared =
-  | { kind: 'share'; src: IreShareSource; input: IreArtInput; strings: IreStrings }
-  | { kind: 'webLoop'; src: IreLoopSource; input: IreArtInput; strings: IreStrings };
+  | { kind: 'share'; src: IreShareSource; input: IreArtInput; strings: IreStrings; fixedScale?: number }
+  | { kind: 'webLoop'; src: IreLoopSource; input: IreArtInput; strings: IreStrings; fixedScale?: number };
 
 interface PrepareBase {
   state: sim.State;
@@ -24,13 +25,14 @@ interface PrepareBase {
 /** OS 공유 영상(이름은 nameVisible일 때만 재료에 실림) */
 export async function prepareIreShare(o: PrepareBase & { nameVisible: boolean; strings: IreStrings }): Promise<IrePrepared> {
   const src = ireShareSourceOf(o.state, { nameVisible: o.nameVisible });
-  return { kind: 'share', src, strings: o.strings, input: await artInput('share', src, o) };
+  // v3: 몸 핵 크기 고정(획이 붙어도 자라지 않음 — Q1)
+  return { kind: 'share', src, strings: o.strings, input: await artInput('share', src, o), fixedScale: isV3Mode() ? V3_CORE_SCALE : undefined };
 }
 
 /** 웹 루프·포스터 — 이름 인자가 없다 */
 export async function prepareIreLoop(o: PrepareBase): Promise<IrePrepared> {
   const src = ireLoopSourceOf(o.state);
-  return { kind: 'webLoop', src, strings: { app: '' }, input: await artInput('webLoop', src, o) };
+  return { kind: 'webLoop', src, strings: { app: '' }, input: await artInput('webLoop', src, o), fixedScale: isV3Mode() ? V3_CORE_SCALE : undefined };
 }
 
 async function artInput(kind: IrePrepared['kind'], src: IreShareSource | IreLoopSource, o: PrepareBase): Promise<IreArtInput> {
