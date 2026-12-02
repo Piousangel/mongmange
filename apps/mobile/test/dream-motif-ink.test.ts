@@ -88,7 +88,7 @@ describe('앱 에셋 등록 = 판 목록(코드 리뷰 H2·M-1)', () => {
 
   it('밤 판은 실제 렌더 경로를 탄다(코드 리뷰 2차 ②): DreamCard 컴포넌트·공유 이미지가 theme을 makeDreamArt에 넘긴다', () => {
     const dc = readFileSync(path.resolve(__dirname, '../src/render/dreamCard/DreamCard.tsx'), 'utf8');
-    expect(dc).toMatch(/makeDreamArt\(\{ card, strokes, look, sealSeed \}, aspect, width, 2, \{ lod, devicePerUnit: PixelRatio\.get\(\), theme \}\)/);
+    expect(dc).toMatch(/makeDreamArt\(\{ card, strokes, look, sealSeed \}, aspect, width, 2, \{ lod, devicePerUnit: PixelRatio\.get\(\), theme(, mong)? \}\)/);
     expect(dc).toContain('MOTIF_NIGHT_INK');
     for (const f of ['renderImage.tsx', 'renderImage.web.tsx'])
       expect(readFileSync(path.resolve(__dirname, `../src/render/dreamCard/${f}`), 'utf8'), f).toContain('{ theme: opts.theme }');

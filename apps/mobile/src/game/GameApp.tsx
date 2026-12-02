@@ -666,6 +666,7 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
         state={state}
         developed={developed}
         cardMong={cardMong}
+        volume={v3On}
         look={look}
         strokeInks={strokeInks}
         title={full ? (v3.isComplete(full) ? t('v3.complete') : t('v3.morning', { n: Math.max(1, full.v3.life.slept) })) : undefined}

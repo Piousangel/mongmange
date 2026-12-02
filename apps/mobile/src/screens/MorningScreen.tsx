@@ -39,7 +39,10 @@ export function MorningScreen({
   strokeInks,
   title,
   cardMong,
+  volume,
 }: {
+  /** v3 몸 양감 v4.1 + 확정 밤 몸(Mongmangi volume). 없으면 지금 몸 그대로 */
+  volume?: boolean;
   state: sim.State;
   /** v3 아침 꿈 카드 몽망이(core cardMongSpec — 크기·자리·먹, 애도 날 볕). 없으면 지금 카드 그대로 */
   cardMong?: CardMongSpec;
@@ -189,7 +192,7 @@ export function MorningScreen({
         <NightWater width={width} height={height} cx={width / 2} cy={mongY} />
       </Animated.View>
       <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
-        <Mongmangi frame={frame} records={state.strokes} mode={PARAMS.body} grammar={grammar} look={look} strokeInks={strokeInks} />
+        <Mongmangi frame={frame} records={state.strokes} mode={PARAMS.body} grammar={grammar} look={look} strokeInks={strokeInks} volume={volume} />
       </Canvas>
 
       {!developed && (

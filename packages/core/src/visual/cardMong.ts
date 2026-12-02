@@ -90,12 +90,12 @@ export function cardMongScene(spec: CardMongSpec, aspect: DreamAspect, n: number
 
 /**
  * 애도 날 볕 한 자리(grief-design G2 '땅에 고인 햇살' + d-volume v3 '발밑 볕 한 조각'). 송화빛 엷은 둥근 번짐 — 흰 코어·광원·빛줄기 0.
- * 좌표 = 몸 W 단위, 원점 = 몸 바닥 가운데(y 아래), x는 몽망이가 향한 쪽(+). 색·α는 [추정 — 아트 확인 전, 12-27 사람 시험 대상]
+ * 좌표 = 몸 W 단위, 원점 = 몸 바닥 가운데(y 아래), x는 몽망이가 향한 쪽(+). 색·알파 는 [추정 — 아트 확인 전, 12-27 사람 시험 대상]
  */
 export const GRIEF_SUN = {
   /** 송화(소나무 꽃가루) 빛 — 쪽빛·무채 금지(c4-final 고칠 셋 2) */
   color: '#E6C66E',
-  /** 가운데를 밝게 하는 흰 코어 없음(혼불 읽힘 금지, grief-design 7절 1) — 가운데 α → 가장자리 0의 한 색 번짐 */
+  /** 가운데를 밝게 하는 흰 코어 없음(혼불 읽힘 금지, grief-design 7절 1) — 가운데 알파  → 가장자리 0의 한 색 번짐 */
   core: false,
   spots: [
     /** 발밑 한 조각 */

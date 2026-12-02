@@ -640,7 +640,7 @@ function cardMongArt(spec: CardMongSpec, c0: { x: number; y: number }, wpx: numb
   };
 }
 
-/** 애도 날 볕 한 조각: 송화빛 한 색이 가운데 α에서 가장자리 0으로(흰 코어 없음), 땅에 납작한 타원 */
+/** 애도 날 볕 한 조각: 송화빛 한 색이 가운데 알파 에서 가장자리 0으로(흰 코어 없음), 땅에 납작한 타원 */
 function SunSpot({ p }: { p: NonNullable<DreamArt['mong']>['sun'][number] }) {
   return (
     <Group transform={[{ translateX: p.cx }, { translateY: p.cy }, { scaleY: p.ry / p.rx }]} opacity={p.alpha}>

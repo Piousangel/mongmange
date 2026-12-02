@@ -1,9 +1,12 @@
 import {
   BlendMode,
   BlurMask,
+  Circle,
+  DashPathEffect,
   Group,
   Oval,
   Path,
+  RadialGradient,
   Rect,
   Shader,
   Skia,
@@ -36,6 +39,9 @@ import {
   blurFloorPt,
   BODY_LIGHT,
   BODY_LIGHT_DEFAULT,
+  BODY_VOLUME,
+  NIGHT_BODY_V3,
+  volumeOutline,
   bodyLightLevelAt,
   bodyLightPair,
   type BodyLightPair,
@@ -142,6 +148,12 @@ interface Props {
    * night로 연속 보간). 낮밤 모두 0·꺼짐 = 빛 노드를 넣지 않음(픽셀 동일). 켜져 있어도 몸 폭 48pt 이하는 끔(core bodyLightT)
    */
   light?: BodyLightLevel | number | BodyLightPair;
+  /**
+   * 양감 v4.1 + 12-03 확정 밤 몸(v3 홈만 — 플래그 conceptV3). 켜면: 몸 빛을 기본으로 켜고 빛 쪽 밝힘 ×0.35, 바닥 그림자 알파  ≤ 0.18,
+   * 갈필 근사(낮: 안쪽 윤곽 두께 0.5~2.2단위 출렁 + 붓 뗀 끊김 + 엷은 바깥 번짐), 밤 몸 #211F1D·테 #E6D3AE 알파  .75·눈 #C9B999·몸 뒤 남색 밝힘.
+   * 없거나 false = 지금 렌더와 픽셀 동일(v2 운영)
+   */
+  volume?: boolean;
 }
 
 const LIGHT_DIR = bodyLightDir();
@@ -234,8 +246,9 @@ function eyePath(pts: number[], cxs: number[], cy: number) {
 function ramp(k: number, b: number) {
   return Skia.ColorFilter.MakeMatrix([0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, k, b]);
 }
-function tint(hex: string | number[], input: SkImageFilter) {
-  const c = typeof hex === 'string' ? Skia.Color(hex) : Float32Array.of(hex[0]!, hex[1]!, hex[2]!, 1);
+function tint(hex: string | number[], input: SkImageFilter, alpha = 1) {
+  const c0 = typeof hex === 'string' ? Skia.Color(hex) : Float32Array.of(hex[0]!, hex[1]!, hex[2]!, 1);
+  const c = alpha === 1 ? c0 : Float32Array.of(c0[0]!, c0[1]!, c0[2]!, alpha);
   return Skia.ImageFilter.MakeColorFilter(Skia.ColorFilter.MakeBlend(c, BlendMode.SrcIn), input);
 }
 
@@ -243,7 +256,7 @@ function tint(hex: string | number[], input: SkImageFilter) {
  * 칠 레이어 페인트(D-13 단일 coverage): 레이어 안의 흰 마스크(핵 + 획 + 빗, 겹치면 1에서 포화)를
  * 블러 → 알파 램프로 가장자리·안쪽 테·바깥 번짐을 **한 번만** 만든다. 웹·네이티브 공통 필터만 쓴다.
  */
-function makeBodyPaint(night: number, bleed: number, ink: number, blurPt: number, closePt: number, dayBody: string, nightBody: string, grain = 1): SkPaint {
+function makeBodyPaint(night: number, bleed: number, ink: number, blurPt: number, closePt: number, dayBody: string, nightBody: string, grain = 1, nightRim: { hex: string; alpha: number } = { hex: PALETTE.night.bodyRim, alpha: 1 }): SkPaint {
   // M1: 낮 몸은 늘 같은 검정, 밤 몸(풀린 먹)은 고른 먹의 토큰(D-20)
   const b = hexToRgb(dayBody);
   const nb = hexToRgb(nightBody);
@@ -257,8 +270,8 @@ function makeBodyPaint(night: number, bleed: number, ink: number, blurPt: number
   const fill = Skia.ImageFilter.MakeShader(inkFillFx.makeShader([...body, 0.1 * (1 - night) * grain]));
   const innerCol = Skia.ImageFilter.MakeBlend(BlendMode.SrcIn, inner, fill);
   // 낮: 바깥(테) = 더 진한 먹, 안쪽 = 질감 먹. 밤: 테 = #E9E2D2 밝은 선, 안쪽 = 풀린 먹 #7E7973
-  const rimHex = night > 0.5 ? PALETTE.night.bodyRim : body.map((v) => v * 0.5);
-  const rimCol = tint(rimHex, edge);
+  // v3 밤 몸(12-03 확정): 테 #E6D3AE 알파  .75 — nightRim으로 받는다(옛 #E9E2D2 불투명은 기본값)
+  const rimCol = night > 0.5 ? tint(nightRim.hex, edge, nightRim.alpha) : tint(body.map((v) => v * 0.5), edge);
   let col = Skia.ImageFilter.MakeBlend(BlendMode.SrcOver, rimCol, innerCol);
   if (night > 0.5) {
     const innerN = Skia.ImageFilter.MakeColorFilter(ramp(5, -2.75), m); // 테 1.5~2pt만 남김
@@ -274,7 +287,8 @@ function makeBodyPaint(night: number, bleed: number, ink: number, blurPt: number
 }
 
 /** 몽망이 = 핵 + 빗 + 획을 하나의 coverage 마스크로 합친 뒤 한 번 칠하고, 눈을 뺀다(D-13·아트 12절) */
-export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look: lookIn, strokeInks, lod: lodProp, pixelRatio, light: lightProp }: Props) {
+export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look: lookIn, strokeInks, lod: lodProp, pixelRatio, light: lightProp, volume }: Props) {
+  const volumeOn = volume === true;
   const look = lookIn ?? BASE_LOOK;
   const dpr = pixelRatio ?? PixelRatio.get();
   // 기본 = 기능 플래그(모든 화면이 같은 규칙). 캡처 보드·테스트는 직접 넘긴다
@@ -282,7 +296,8 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
   const lodOn = lodProp ?? lodFlag;
   // V12a 몸 빛: 0이면 노드를 아예 넣지 않는다(꺼짐 = 지금과 픽셀 동일)
   const lightFlag = useFeature('bodyLight');
-  const lightPair = bodyLightPair(lightProp ?? (lightFlag ? BODY_LIGHT_DEFAULT : 0));
+  // 양감 v4.1은 V12a 몸 빛 위의 값이라 v3 홈에서는 몸 빛을 기본으로 켠다(prop이 있으면 prop)
+  const lightPair = bodyLightPair(lightProp ?? (lightFlag || volumeOn ? BODY_LIGHT_DEFAULT : 0));
   const lightDayLv = lightPair.day;
   const lightNightLv = lightPair.night;
   const shape = look.shape;
@@ -324,13 +339,15 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
     return id === null || id === inkL.id ? 0 : 1 + sim.INK_IDS.indexOf(id);
   }), [records, strokeInks, inkL]);
   const useStroke = inkL.id !== null;
-  const bodyRgb = useMemo(() => ({ day: hexToRgb(inkL.dayBody), night: hexToRgb(inkL.nightBody) }), [inkL]);
+  // v3 밤 몸 = 12-03 확정 짙은 먹(고른 먹과 무관 — 회색 몸 유령 읽힘 4/6로 은퇴). v2는 고른 먹의 밤 몸 그대로
+  const nightBody = volumeOn ? NIGHT_BODY_V3.body : inkL.nightBody;
+  const bodyRgb = useMemo(() => ({ day: hexToRgb(inkL.dayBody), night: hexToRgb(nightBody) }), [inkL, nightBody]);
   const paint = useMemo(() => {
     const [n, b, i] = key.split('|').map(Number) as [number, number, number];
     // 가장자리 효과: 정본은 pt 고정, LOD에서는 W 단위(블러 0.004W·닫힘 ≤ 틈/3, 블러 장치 0.5px 하한)
     const e = bodyEdgePt(mode === 'A' ? EDGE.bleedPx * 0.4 : 0.8, grammar.closePt, bodyPt, L, dpr);
-    return makeBodyPaint(n / 20, b / 10, i / 20, e.blurPt, e.closePt, inkL.dayBody, inkL.nightBody, L.grain);
-  }, [key, mode, grammar, inkL, L, bodyPt, dpr]);
+    return makeBodyPaint(n / 20, b / 10, i / 20, e.blurPt, e.closePt, inkL.dayBody, nightBody, L.grain, volumeOn ? { hex: NIGHT_BODY_V3.rim, alpha: NIGHT_BODY_V3.rimAlpha } : undefined);
+  }, [key, mode, grammar, inkL, L, bodyPt, dpr, nightBody, volumeOn]);
 
   const base = useDerivedValue(() => {
     const f = frame.value;
@@ -610,6 +627,7 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
   // ── V12a 몸 빛(core bodyLight): 확산광 uniform·바닥 그림자 둘·눈 구멍 두께. 빛은 화면 고정 왼쪽 위 ──
   // 확산광 사각은 몸 변환(anim) 안에 그린다 — 돔(법선)은 몸과 함께 기울고, 빛 벡터는 −tilt만큼 되돌려 화면에 고정한다(리뷰 L4)
   const coreGeo = shape.core;
+  const liftK = volumeOn ? BODY_VOLUME.liftScale : 1;
   const lightU = useDerivedValue(() => {
     const f = frame.value;
     const n = f.night;
@@ -624,7 +642,8 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
       // 화면 빛 → 몸 좌표: 회전 −tilt
       L: [c * LIGHT_DIR[0] + sn * LIGHT_DIR[1], -sn * LIGHT_DIR[0] + c * LIGHT_DIR[1], LIGHT_DIR[2]],
       flatK: B.flat,
-      lift: t * (B.lift.day + (B.lift.night - B.lift.day) * n),
+      // 양감 v4.1: 빛 쪽 밝힘만 0.35배(위쪽 하이라이트를 줄이고 어둡힘은 그대로)
+      lift: t * liftK * (B.lift.day + (B.lift.night - B.lift.day) * n),
       sink: t * (B.sink.day + (B.sink.night - B.sink.day) * n),
       lightCol: [LIGHT_DAY[0] + (LIGHT_NIGHT[0] - LIGHT_DAY[0]) * n, LIGHT_DAY[1] + (LIGHT_NIGHT[1] - LIGHT_DAY[1]) * n, LIGHT_DAY[2] + (LIGHT_NIGHT[2] - LIGHT_DAY[2]) * n],
     };
@@ -680,12 +699,14 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
     const c = BODY_LIGHT.contact;
     return { x: -c.rx * w, y: -c.ry * w, width: 2 * c.rx * w, height: 2 * c.ry * w };
   });
+  // 양감 v4.1 접지 그림자 최고 알파  0.18(빛 방향·접촉 그림자 모두). 꺼짐 = 상한 없음(V12a 그대로)
+  const groundCap = volumeOn ? BODY_VOLUME.groundShadowAlpha : 1;
   const castBlur = useDerivedValue(() => blurFloorPt(BODY_LIGHT.cast.sigmaW * frame.value.wpx * frame.value.s, dpr));
   const contactBlur = useDerivedValue(() => blurFloorPt(BODY_LIGHT.contact.sigmaW * frame.value.wpx * frame.value.s, dpr));
   const castOpacity = useDerivedValue(() => {
     const f = frame.value;
     const c = BODY_LIGHT.cast;
-    return bodyLightT(f.wpx) * f.ink * (c.day + (c.night - c.day) * f.night);
+    return bodyLightT(f.wpx) * f.ink * Math.min(groundCap, c.day + (c.night - c.day) * f.night);
   });
   // 색도 night로 연속 보간(리뷰 M2: 0.5에서 갈색 → 검정으로 튀던 것)
   const castColor = useDerivedValue(() => {
@@ -695,7 +716,7 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
   const contactOpacity = useDerivedValue(() => {
     const f = frame.value;
     const c = BODY_LIGHT.contact;
-    return bodyLightT(f.wpx) * f.ink * (c.day + (c.night - c.day) * f.night);
+    return bodyLightT(f.wpx) * f.ink * Math.min(groundCap, c.day + (c.night - c.day) * f.night);
   });
   // 눈 구멍 두께: 구멍을 위로 민 사본의 아래 끝(구멍 위쪽 안)만 남긴 담묵. 밤(감은 호)에는 없음
   const eyeShadowT = useDerivedValue(() => [{ translateX: BODY_LIGHT.eye.dx }, { translateY: -BODY_LIGHT.eye.shift * 0.16 * eyeScale * frame.value.s }]);
@@ -706,8 +727,46 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
   const eyeShadowBlur = useDerivedValue(() => maskSigmaW(BODY_LIGHT.eye.sigmaW, frame.value.wpx, dpr));
   const lightOn = lightDayLv > 0 || lightNightLv > 0;
 
+  // ── 양감 v4.1 갈필 근사·확정 밤 몸(volume) ──
+  // 갈필 윤곽: 핵 윤곽 경로를 안쪽으로만 칠하는 선 셋(클립 = 핵 → 실루엣 그대로). 무늬는 몸마다 고정(체형 키 시드 — 깜빡임 0)
+  const outline = useMemo(() => {
+    if (!volumeOn) return null;
+    const o = coreOutline(1, 160, shape.core);
+    let per = 0;
+    for (let i = 2; i <= o.length; i += 2) per += Math.hypot(o[i % o.length]! - o[i - 2]!, o[(i + 1) % o.length]! - o[i - 1]!);
+    let seed = 0;
+    for (let i = 0; i < shapeKey.length; i++) seed = Math.imul(seed ^ shapeKey.charCodeAt(i), 16777619);
+    return volumeOutline(seed, per);
+  }, [volumeOn, shape, shapeKey]);
+  // 낮 테 = 몸 먹을 한 단계 짙게(젖은 먹 테 — 안쪽 띠가 살짝 짙음). 밤은 makeBodyPaint의 확정 테(1.6단위)가 맡아 갈필 선은 사라진다
+  const outlineRim = useMemo(() => {
+    const b = hexToRgb(inkL.dayBody);
+    return Float32Array.of(b[0]! * 0.55, b[1]! * 0.55, b[2]! * 0.55, 1);
+  }, [inkL]);
+  const outlineOpacity = useDerivedValue(() => frame.value.ink * (1 - Math.min(1, Math.max(0, frame.value.night))));
+  const bleedOpacity = useDerivedValue(() => (outline ? outline.bleedAlpha : 0) * frame.value.ink);
+  const bleedColor = useDerivedValue(() => {
+    const n = Math.min(1, Math.max(0, frame.value.night));
+    return Float32Array.of(bodyRgb.day[0]! + (bodyRgb.night[0]! - bodyRgb.day[0]!) * n, bodyRgb.day[1]! + (bodyRgb.night[1]! - bodyRgb.day[1]!) * n, bodyRgb.day[2]! + (bodyRgb.night[2]! - bodyRgb.day[2]!) * n, 1);
+  });
+  const bleedBlur = useDerivedValue(() => maskSigmaW(outline ? outline.bleedSigma : 0.005, frame.value.wpx, dpr));
+  // 몸 뒤 남색 밝힘(12-03): 핵 중심, 가운데 알파  .6 → 가장자리 0. 밤에만(night로 연속), 흰 빛 아님
+  const glowT = useDerivedValue(() => {
+    const f = frame.value;
+    return [{ translateX: f.ox }, { translateY: f.oy + coreGeo.c * f.s * f.wpx }, { scale: f.wpx * f.s }];
+  });
+  const glowOpacity = useDerivedValue(() => NIGHT_BODY_V3.glowAlpha * Math.min(1, Math.max(0, frame.value.night)) * frame.value.ink);
+  const eyeNightColor = volumeOn ? NIGHT_BODY_V3.eye : PALETTE.night.eye;
+
   return (
     <Group>
+      {volumeOn && (
+        <Group transform={glowT} opacity={glowOpacity}>
+          <Circle cx={0} cy={0} r={NIGHT_BODY_V3.glowR}>
+            <RadialGradient c={{ x: 0, y: 0 }} r={NIGHT_BODY_V3.glowR} colors={[NIGHT_BODY_V3.glow, `${NIGHT_BODY_V3.glow}00`]} />
+          </Circle>
+        </Group>
+      )}
       {lightOn && (
         <>
           <Group transform={castT}>
@@ -743,6 +802,18 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
           </Oval>
         </Group>
       </Group>
+      {/* 양감 v4.1 짧은 먹 물듦: 핵 경로 바깥으로만(등방, 섬유 0) 엷게 — 몸 아래 */}
+      {outline && (
+        <Group transform={base}>
+          <Group transform={anim}>
+            <Group transform={coreT}>
+              <Path path={CORE_PATH} color={bleedColor} opacity={bleedOpacity}>
+                <BlurMask blur={bleedBlur} style="outer" />
+              </Path>
+            </Group>
+          </Group>
+        </Group>
+      )}
       {/* 바깥 레이어: 눈 구멍(dstOut)을 칠한 몸에서만 빼기 위해 분리 */}
       <Group layer>
         <Group layer={paint}>
@@ -780,6 +851,24 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
             </Group>
           </Group>
         )}
+        {outline && mode === 'A' && (
+          // 갈필 근사: 안쪽 윤곽 두께가 0.5(끊김 있음)~2.2단위로 출렁(선 폭은 클립 때문에 절반만 보여 2배로 준다). srcATop = 칠한 몸 안에서만
+          <Group transform={base} opacity={outlineOpacity}>
+            <Group transform={anim}>
+              <Group transform={coreT} clip={CORE_PATH}>
+                <Path path={CORE_PATH} style="stroke" strokeWidth={outline.widths[0] * 2} color={outlineRim} blendMode="srcATop">
+                  <DashPathEffect intervals={outline.thin} />
+                </Path>
+                <Path path={CORE_PATH} style="stroke" strokeWidth={outline.widths[1] * 2} color={outlineRim} blendMode="srcATop">
+                  <DashPathEffect intervals={outline.mid} />
+                </Path>
+                <Path path={CORE_PATH} style="stroke" strokeWidth={outline.widths[2] * 2} color={outlineRim} blendMode="srcATop">
+                  <DashPathEffect intervals={outline.thick} />
+                </Path>
+              </Group>
+            </Group>
+          </Group>
+        )}
         {lightOn && (
           <Group transform={base}>
             <Group transform={anim}>
@@ -805,7 +894,7 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
                 </Group>
               </Group>
             )}
-            <Path path={eyes} color={PALETTE.night.eye} opacity={eyeNightOpacity} />
+            <Path path={eyes} color={eyeNightColor} opacity={eyeNightOpacity} />
           </Group>
         </Group>
       </Group>
