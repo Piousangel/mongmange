@@ -1,0 +1,13 @@
+// 아침 건져 올리기 — 손을 놓았을 때(기획실 11회차 급행 질문 2). 문턱 전에 놓으면 한 프레임에 튀지 않고 스프링으로 돌아간다.
+
+/** 이만큼(px) 위로 끌면 건져 올린다 */
+export const LIFT_PX = 120;
+/** 되돌아가는 스프링(감쇠비 ≈ 0.95 — 넘쳐서 물 밑으로 내려가지 않게, 약 0.35초) */
+export const SHEET_RETURN = { damping: 26, stiffness: 190, mass: 1 } as const;
+
+/** 놓은 자리(dy ≤ 0, px) → 건져 올림 / 스프링 복귀 / 바로 제자리(모션 줄이기·이미 제자리) */
+export function sheetRelease(dy: number, rm: boolean): 'lift' | 'spring' | 'snap' {
+  'worklet';
+  if (dy < -LIFT_PX) return 'lift';
+  return rm || dy === 0 ? 'snap' : 'spring';
+}

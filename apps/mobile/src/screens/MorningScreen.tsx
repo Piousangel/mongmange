@@ -9,7 +9,8 @@ import { lockShape } from '../render/shapeLock';
 import { Mongmangi, REST_FRAME, type BodyFrame } from '../render/Mongmangi';
 import { KText, track, useFontScale } from '../ui/type';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
-import Animated, { runOnJS, useAnimatedStyle, useDerivedValue, useSharedValue } from 'react-native-reanimated';
+import Animated, { runOnJS, useAnimatedStyle, useDerivedValue, useSharedValue, withSpring } from 'react-native-reanimated';
+import { SHEET_RETURN, sheetRelease } from './morningLift';
 import { firstDreamText, morningLine, visibleCaption } from '../game/text';
 import { useFeature } from '../features';
 import { displayName } from '../game/naming';
@@ -23,7 +24,6 @@ import { cardLabels, cardA11y, ShareBar } from './cardText';
 
 const RM = PARAMS.rm;
 /** 물 빠짐 1600ms + 카드 800ms(아트 5·8절). Reduce Motion은 페이드 300ms */
-const LIFT_PX = 120;
 const DRAIN_MS = RM ? 300 : 1600;
 const CARD_MS = RM ? 0 : 800;
 
@@ -86,8 +86,10 @@ export function MorningScreen({
     onFinalize: () => {
       'worklet';
       if (liftAt.value < 1e11) return;
-      if (drag.value < -LIFT_PX) runOnJS(lift)();
-      else drag.value = 0;
+      const r = sheetRelease(drag.value, RM);
+      if (r === 'lift') runOnJS(lift)();
+      // 문턱 전에 놓음: 한 프레임에 튀지 않고 스프링으로 제자리(모션 줄이기면 바로)
+      else drag.value = r === 'spring' ? withSpring(0, SHEET_RETURN) : 0;
     },
   });
 
