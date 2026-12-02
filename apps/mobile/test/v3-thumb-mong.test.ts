@@ -41,6 +41,12 @@ describe('앨범 썸네일 차림(thumbImage)', () => {
     await thumbImage(c, [], 120, undefined, 1, false, true, undefined, cardMongSpec('dream', { grief: true }));
     expect(drawn.map((o) => (o.mong as { sunFollows?: boolean } | undefined)?.sunFollows ?? 'none')).toEqual(['none', false, true]);
   });
+  it('애도 담채 변주도 캐시 키를 가른다(변주 0·1·2 썸네일이 서로 섞이지 않음 — G5 64px 구분)', async () => {
+    const { thumbImage } = await import('../src/render/dreamCard/DreamCardThumb');
+    const c = card(13);
+    for (const wash of [0, 1, 2, 1] as const) await thumbImage(c, [], 120, undefined, 1, false, true, undefined, cardMongSpec('dream', { grief: true, wash }));
+    expect(drawn.map((o) => (o.mong as { wash?: number }).wash)).toEqual([0, 1, 2]);
+  });
 });
 
 const src = (p: string) => readFileSync(path.join(__dirname, '../src', p), 'utf8');
@@ -66,5 +72,14 @@ describe('이레 영상 카드 줄은 공유물이라 mong을 넘기지 않는�
     expect(calls[0]).not.toMatch(/mong|cardMong/i);
     // 위치 인자 7개(seal false까지) — 9번째 mong 자리를 채우지 않는다
     expect(calls[0]!.replace(/\([^()]*\)/g, '()').split(',').length).toBeLessThanOrEqual(7);
+  });
+});
+
+describe('GameApp: 아침 카드·꿈 공책이 같은 변주 규칙(core cardGriefOf·cardGriefNights)을 쓴다(정적 검사)', () => {
+  const app = src('game/GameApp.tsx');
+  it('아침 카드는 cardGriefOf, 앨범·크게 보기는 cardGriefNights 결과로 cardMongSpec을 만든다', () => {
+    expect(app).toMatch(/cardMongSpec\('dream', v3\.cardGriefOf\(/);
+    expect(app).toMatch(/v3\.cardGriefNights\(/);
+    expect(app).not.toMatch(/isGriefCard\(/);
   });
 });

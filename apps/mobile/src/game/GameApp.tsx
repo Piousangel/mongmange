@@ -601,8 +601,11 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
   fullRef.current = full;
   const cardMong = useMemo(() => {
     const f = fullRef.current;
-    return developed && f ? cardMongSpec('dream', { grief: v3.isGriefCard(f, developed.card) }) : undefined;
+    // 애도 날이면 담채 변주까지(앞 카드도 애도면 그 변주를 피한다 — 저장된 카드·말결로 다시 센다, 세이브 칸 0)
+    return developed && f ? cardMongSpec('dream', v3.cardGriefOf(f, developed.card)) : undefined;
   }, [developed, v3On]); // eslint-disable-line react-hooks/exhaustive-deps -- v3On은 fullRef 안의 v3 유무 신호(리뷰 L4)
+  // 꿈 공책(앨범·크게 보기): 카드마다 처음부터 다시 세지 않게 한 번에 센다. 카드·말이 바뀔 때만 다시
+  const griefNights = useMemo(() => (state && snap.v3 ? v3.cardGriefNights({ sim: state, v3: snap.v3 }) : null), [state, snap.v3]);
   /** 스크린리더·목록 보기·스크린리더가 켜진 벼루 시트의 먹 갈기: 한 번에 6칸(H1) */
   const grindForA11y = () => {
     sound.play('inkGrind');
@@ -872,7 +875,7 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
           visible={noteOpen}
           onClose={() => setNoteOpen(false)}
           state={state}
-          cardMongOf={full ? (c) => cardMongSpec('dream', { grief: v3.isGriefCard(full, c) }) : undefined}
+          cardMongOf={griefNights && full ? (c) => cardMongSpec('dream', griefNights.get(c.night) ?? v3.cardGriefOf(full, c)) : undefined}
           meta={meta}
           now={nowT}
           saveError={snap.saveError}

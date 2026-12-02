@@ -618,7 +618,8 @@ export function makeDreamArt(input: DreamCardInput, aspect: DreamAspect, widthPx
     seal: { plate, figure: fig.core, combs: fig.combs, eyes: fig.eyes },
     showSeal: opts.seal ?? true,
     theme: opts.theme ?? 'day',
-    halo: v1 || opts.theme === 'night',
+    // 애도 날(볕이 따라오는 카드)은 후광 0 — 발밑 볕 + 한지색 후광 = '촛불 받침' 읽힘(12-02 애도 볕 결정 QA-3 조건)
+    halo: (v1 || opts.theme === 'night') && !opts.mong?.sunFollows,
     titleSafe: v1 ? titleSafeArea(layout, input.labels ?? defaultLabels(input.card), W) : null,
     dots,
     // 블러 마스크 장치 0.5px 하한(눈 소실 결함과 같은 GPU 문턱). 큰 카드는 입력 그대로

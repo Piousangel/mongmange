@@ -17,7 +17,7 @@ function keyOf(card: sim.DreamCard, strokes: readonly StrokeRecord[], px: number
   const lk = look ? `${look.shape.aspect}|${look.shape.combRatios.join(',')}|${look.ink.id ?? '-'}` : 'base';
   // M2 인장(그 아이의 이 빠짐 무늬)이 있으면 다른 그림 — 썸네일 크기에서는 LOD로 사각이지만 종이 귀와 모양이 다르다
   // v3 카드 몽망이 차림(크기·자리·향함·먹·볕) — 애도 날(sunFollows)은 사물 0·볕 카드라 평소 카드와 다른 그림(확인 리뷰 중간 1)
-  const mk = mong ? `:m${mong.size}|${mong.x ?? '-'}|${mong.facing}|${mong.ink ?? '-'}|${mong.diffuse}|${mong.sunFollows ? 'sun' : '-'}` : '';
+  const mk = mong ? `:m${mong.size}|${mong.x ?? '-'}|${mong.facing}|${mong.ink ?? '-'}|${mong.diffuse}|${mong.sunFollows ? 'sun' : '-'}|${mong.wash ?? '-'}` : '';
   return `${dreamCardSeed(card, strokes)}:${card.motifId}:${px}:${lk}:${lod ? `lod${ptPerPx.toFixed(3)}` : '-'}${seal ? '' : ':noseal'}${sealSeed === undefined ? '' : `:seal${sealSeed}`}${mk}`;
 }
 
