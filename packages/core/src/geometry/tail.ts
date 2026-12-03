@@ -10,12 +10,12 @@ export const TAIL = {
   length: 0.5,
   /** 뿌리 굵기 · 붓끝 굵기(W) */
   rootWidth: 0.1,
-  tipWidth: 0.024,
+  tipWidth: 0.03,
   /** 뿌리 = 몸 뒤 중간 높이(몸 실루엣 안 — 몸에 가려 나와 한 덩어리 먹이 된다). 핵 크기 s에 비례 */
   rootX: -0.3,
   rootY: 0.0,
   /** 쉬는 세움 정도(T2 기본) */
-  restLift: 0.3,
+  restLift: 0.2,
   /** T2 흔들림 폭(도) */
   swayDeg: 7,
   /** T1: 0.4초에 세우고 1.5초 유지, 0.4초에 내려 T2로 */
@@ -109,11 +109,12 @@ export function tailSpine(s: number, poseIn: TailPose, shape: BodyShape): { pts:
   // ① 위로 가는 꼬리(T1 · T2 · T4)
   const ux: number[] = [rx];
   const uy: number[] = [ry];
-  const phi0 = 160 - 50 * p.lift;
-  const phi1 = 100 - 18 * p.lift;
+  // 쉬면 왼쪽으로 낮게 나와 끝이 위로 말리는 J(붓털 묶음), 세우면 뿌리부터 하늘로
+  const phi0 = 168 - 62 * p.lift;
+  const phi1 = 92 - 10 * p.lift;
   for (let i = 0; i < N; i++) {
     const u = (i + 0.5) / N;
-    let phi = phi0 + (phi1 - phi0) * Math.pow(u, 0.8);
+    let phi = phi0 + (phi1 - phi0) * Math.pow(u, 1.3);
     phi += p.sway * Math.sin(2 * Math.PI * p.phase - Math.PI * u) * (0.3 + 0.7 * u);
     phi -= p.hook * 70 * smooth(0.7, 1, u);
     phi = Math.max(8, Math.min(172, phi));
@@ -124,21 +125,21 @@ export function tailSpine(s: number, poseIn: TailPose, shape: BodyShape): { pts:
   let xs = ux;
   let ys = uy;
   if (p.curl > 0) {
-    // ② 몸에 감은 꼬리(T3): 뿌리에서 왼쪽 옆으로 나와 몸 윤곽을 따라 앞 바닥으로(바닥선 위에 눕는다)
+    // ② 몸에 감은 꼬리(T3): 몸 윤곽 바로 안쪽을 따라 바닥으로 접어 넣는다(옆으로 혹처럼 튀어나오지 않게 — 바깥 가장자리만 살짝 보임)
     const cp = shape.core;
     const cx: number[] = [rx];
     const cy: number[] = [ry];
-    const floor = (cp.h / 2) * s - TAIL.rootWidth * 0.35;
+    const floor = (cp.h / 2) * s - TAIL.rootWidth * 0.5;
     // 뿌리 → 왼쪽 옆 표면까지 곧게(점을 촘촘히 — 위로 가는 꼬리와 점별로 섞을 때 꺾임이 생기지 않게)
     const th0 = -80 * (Math.PI / 180);
-    const r0 = coreRadius1(th0, cp) * s + TAIL.rootWidth * 0.3;
+    const r0 = coreRadius1(th0, cp) * s - TAIL.rootWidth * 0.35;
     for (let i = 1; i <= 8; i++) {
       cx.push(rx + (Math.sin(th0) * r0 - rx) * (i / 8));
       cy.push(ry + (-Math.cos(th0) * r0 - ry) * (i / 8));
     }
     for (let i = 1; i <= N; i++) {
       const th = (-80 - (130 * i) / N) * (Math.PI / 180);
-      const r = coreRadius1(th, cp) * s + TAIL.rootWidth * 0.3;
+      const r = coreRadius1(th, cp) * s - TAIL.rootWidth * 0.35;
       cx.push(Math.sin(th) * r);
       cy.push(Math.min(-Math.cos(th) * r, floor));
     }
@@ -151,9 +152,9 @@ export function tailSpine(s: number, poseIn: TailPose, shape: BodyShape): { pts:
       ys.push(a.y[i]! + (b.y[i]! - a.y[i]!) * p.curl);
     }
   }
-  // 다시 뽑은 꺾은선(렌더 리본)의 길이가 정확히 L이 되게 두 번 고쳐 뽑는다(굽은 곳에서 현이 호보다 짧아지는 만큼)
+  // 다시 뽑은 꺾은선(렌더 리본)의 길이가 정확히 L이 되게 네 번까지 고쳐 뽑는다(굽은 곳에서 현이 호보다 짧아지는 만큼)
   let r = resampleTo(xs, ys, L, TAIL.points);
-  for (let it = 0; it < 2; it++) {
+  for (let it = 0; it < 4; it++) {
     let got = 0;
     for (let i = 1; i < TAIL.points; i++) got += Math.hypot(r.x[i]! - r.x[i - 1]!, r.y[i]! - r.y[i - 1]!);
     if (got <= 0) break;
@@ -166,7 +167,7 @@ export function tailSpine(s: number, poseIn: TailPose, shape: BodyShape): { pts:
     const u = i / (TAIL.points - 1);
     pts.push({ x: r.x[i]!, y: r.y[i]!, t: i * 10 });
     // 붓털 묶음: 뿌리 굵고 끝으로 모인다(끝 비백은 렌더러 칠이 얹는다)
-    widths.push((TAIL.tipWidth + (TAIL.rootWidth - TAIL.tipWidth) * (1 - Math.pow(u, 1.5))) * s);
+    widths.push((TAIL.tipWidth + (TAIL.rootWidth - TAIL.tipWidth) * (1 - Math.pow(u, 2.6))) * s);
   }
   return { pts, widths };
 }

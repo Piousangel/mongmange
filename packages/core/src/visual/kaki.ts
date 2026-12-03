@@ -8,7 +8,7 @@ export const KAKI = {
   width: 0.32,
   height: 0.2,
   /** 열매 몸 높이(W) — 나머지는 꼭지 잎 */
-  fruitH: 0.135,
+  fruitH: 0.15,
   /** 정수리에 살짝 내려앉는 깊이(W) — 몸에 박히지 않고 얹힌 정도 */
   sink: 0.012,
   tones: {
@@ -49,8 +49,8 @@ export function kakiShape(): { fruit: number[]; leaves: number[][]; stem: number
     const t = (i / n) * Math.PI * 2;
     const c = Math.cos(t);
     const sn = Math.sin(t);
-    // 초타원(지수 2.6): 감처럼 어깨가 넓고 위아래가 납작
-    const e = 2 / 2.6;
+    // 초타원(지수 2.3): 감처럼 어깨가 넓고 위아래가 납작
+    const e = 2 / 2.3;
     const x = a * Math.sign(c) * Math.pow(Math.abs(c), e);
     let y = -b + b * Math.sign(sn) * Math.pow(Math.abs(sn), e);
     // 위쪽 가운데가 살짝 꺼짐(꼭지 자리)
@@ -73,7 +73,7 @@ export function kakiShape(): { fruit: number[]; leaves: number[][]; stem: number
     return out;
   };
   const D = Math.PI / 180;
-  const leaves = [leaf(180 * D + 12 * D, 0.075, 0.042), leaf(-12 * D, 0.075, 0.042), leaf(-118 * D, 0.06, 0.04), leaf(-62 * D, 0.06, 0.04)];
+  const leaves = [leaf(180 * D + 8 * D, 0.088, 0.05), leaf(-8 * D, 0.088, 0.05), leaf(-130 * D, 0.062, 0.046), leaf(-50 * D, 0.062, 0.046)];
   // 줄기 끝 = 감 전체 높이(KAKI.height) — kakiAnchor의 h와 같은 값
   const stem = [-0.009, top + 0.004, 0.009, top + 0.004, 0.007, -KAKI.height, -0.007, -KAKI.height];
   return { fruit, leaves, stem };

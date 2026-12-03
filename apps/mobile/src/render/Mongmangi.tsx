@@ -58,6 +58,15 @@ import {
   type EyeKind,
   type Ribbon,
   type StrokeRecord,
+  CHAR2,
+  TAIL_REST,
+  TAIL_T3,
+  eyeSizeK,
+  kakiAnchor,
+  kakiShape,
+  kakiTone,
+  tailSpine,
+  type TailPose,
 } from '@mong/core';
 import { useMemo, useState } from 'react';
 import { PixelRatio } from 'react-native';
@@ -101,6 +110,8 @@ export interface BodyFrame {
   attachK: number[];
   /** 기록별 갓 그은 번짐(0..1) */
   fresh: number[];
+  /** 붓 꼬리 자세(캐릭터 정본 v2 몸에만 그린다 — core tailPoseAt). 없으면 T2 쉬는 자세 */
+  tail?: TailPose;
 }
 
 export const REST_FRAME: Omit<BodyFrame, 'ox' | 'oy' | 'wpx'> = {
@@ -154,7 +165,36 @@ interface Props {
    * 없거나 false = 지금 렌더와 픽셀 동일(v2 운영)
    */
   volume?: boolean;
+  /**
+   * 애도 날(캐릭터 정본 v2 몸만): 감 = 먹색으로 엷게, 꼬리 = T3 정지, 고임 한 단계 엷게. 없거나 false = 평소.
+   * 공유 이미지 경로는 이 값을 넘기지 않는다(G4)
+   */
+  mourn?: boolean;
 }
+
+/** 감 모양(W, 감 바닥 가운데 원점) — 경로는 한 번만 만든다 */
+let KAKI_PATHS: { fruit: ReturnType<typeof polyPathOf>; leaves: ReturnType<typeof polyPathOf>; stem: ReturnType<typeof polyPathOf> } | null = null;
+function polyPathOf(flats: readonly (readonly number[])[]) {
+  const p = Skia.PathBuilder.Make();
+  for (const o of flats) {
+    p.moveTo(o[0]!, o[1]!);
+    for (let i = 2; i < o.length; i += 2) p.lineTo(o[i]!, o[i + 1]!);
+    p.close();
+  }
+  return p.build();
+}
+function kakiPaths() {
+  if (!KAKI_PATHS) {
+    const k = kakiShape();
+    KAKI_PATHS = { fruit: polyPathOf([k.fruit]), leaves: polyPathOf(k.leaves), stem: polyPathOf([k.stem]) };
+  }
+  return KAKI_PATHS;
+}
+const KAKI_DAY = kakiTone('day');
+const KAKI_NIGHT = kakiTone('night');
+const KAKI_GRIEF = kakiTone('grief');
+/** 꼬리 텍스처 번호(빗 40·41 다음 — 셰이더는 ≥ 40을 빗 칠로 본다: 몸 먹 + 끝 비백) */
+const TAIL_TEX_ID = 42;
 
 const LIGHT_DIR = bodyLightDir();
 const LIGHT_DAY = hexToRgb(BODY_LIGHT.lightDay);
@@ -287,8 +327,9 @@ function makeBodyPaint(night: number, bleed: number, ink: number, blurPt: number
 }
 
 /** 몽망이 = 핵 + 빗 + 획을 하나의 coverage 마스크로 합친 뒤 한 번 칠하고, 눈을 뺀다(D-13·아트 12절) */
-export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look: lookIn, strokeInks, lod: lodProp, pixelRatio, light: lightProp, volume }: Props) {
+export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look: lookIn, strokeInks, lod: lodProp, pixelRatio, light: lightProp, volume, mourn }: Props) {
   const volumeOn = volume === true;
+  const mournOn = mourn === true;
   const look = lookIn ?? BASE_LOOK;
   const dpr = pixelRatio ?? PixelRatio.get();
   // 기본 = 기능 플래그(모든 화면이 같은 규칙). 캡처 보드·테스트는 직접 넘긴다
@@ -307,7 +348,9 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
   const coreKU = shape.coreKU;
   const shapeKey = `${shape.aspect}|${shape.combRatios.join(',')}`;
   const CORE_PATH = useMemo(() => corePathOf(shape), [shape]);
-  const EYE_C = useMemo(() => eyeCenters(shape.core), [shape]);
+  // 캐릭터 정본 v2(shape.char2): 눈 간격 0.38 · 높이 0.44 · 지름 0.11, 두 가닥 · 감 · 붓 꼬리 · 얇은 고임. 없으면 지금 몸 그대로
+  const char2 = shape.char2;
+  const EYE_C = useMemo(() => eyeCenters(shape.core, shape.char2), [shape]);
   // 칠 페인트·LOD는 값이 바뀔 때만 다시 만든다(양자화 키, JS 스레드). 넷째 칸 = LOD용 몸 폭(0.5pt 단위, 48 초과는 48 한 키 = t 0, 꺼져 있으면 0)
   const keyOf = (f: BodyFrame) => {
     'worklet';
@@ -410,7 +453,10 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
   const combRibbons = useDerivedValue(() => {
     const f = frame.value;
     const c = f.comb;
-    const key = `${shapeKey}|${combScale}|${f.combN}|${f.s.toFixed(5)}|${f.wpx}|${c.angle.toFixed(3)}|${c.spread.toFixed(3)}|${c.grow.toFixed(4)}|${c.wobble0.toFixed(3)}|${c.wobble1.toFixed(3)}|${c.wobble2.toFixed(3)}`;
+    // 꼬리(캐릭터 정본 v2만): 애도 날은 T3 정지
+    const tp = char2 ? (mournOn ? TAIL_T3 : f.tail ?? TAIL_REST) : null;
+    const tk = tp ? `|${tp.lift.toFixed(3)}|${tp.curl.toFixed(3)}|${tp.hook.toFixed(3)}|${tp.phase.toFixed(3)}|${tp.sway.toFixed(2)}` : '';
+    const key = `${shapeKey}|${combScale}|${f.combN}|${f.s.toFixed(5)}|${f.wpx}|${c.angle.toFixed(3)}|${c.spread.toFixed(3)}|${c.grow.toFixed(4)}|${c.wobble0.toFixed(3)}|${c.wobble1.toFixed(3)}|${c.wobble2.toFixed(3)}${tk}`;
     const prev = combCache.value;
     if (prev.key === key) return prev;
     const mask: Ribbon[] = [];
@@ -427,6 +473,14 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
         for (let j = 0; j < sw.length; j++) w.push(sw[j]! + pad);
         ink.push(buildRibbon(strands[i]!.pts, { widths: w, roundStart: true, roundEnd: true }));
       }
+    }
+    if (tp) {
+      // 붓 꼬리: 몸 coverage에 합쳐 한 덩어리 먹(뿌리는 몸 뒤에 묻힘). 64pt 아래 LOD 굵기는 빗과 같은 배율
+      const t = tailSpine(f.s, tp, shape);
+      const tw = combScale === 1 ? t.widths : t.widths.map((x) => x * combScale);
+      mask.push(buildRibbon(t.pts, { widths: tw, roundStart: true, roundEnd: true }));
+      const pad = (2 * OVERLAY_PAD_PT) / f.wpx;
+      ink.push(buildRibbon(t.pts, { widths: tw.map((x) => x + pad), roundStart: true, roundEnd: true }));
     }
     const out = { key, mask, ink };
     combCache.value = out;
@@ -456,7 +510,8 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
     const ci = combRibbons.value.ink;
     for (let i = 0; i < ci.length; i++) {
       rs.push(ci[i]!);
-      ids.push(COMB_TEX_ID + i);
+      // 캐릭터 정본 v2: 마지막 리본 = 꼬리
+      ids.push(char2 && i === ci.length - 1 ? TAIL_TEX_ID : COMB_TEX_ID + i);
     }
     return ribbonsToVerts(rs, ids);
   });
@@ -540,7 +595,8 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
   const liveV = useDerivedValue(() => liveVerts.value.vertices);
   const liveI = useDerivedValue(() => liveVerts.value.indices);
 
-  const eyeScale = L.eyeScale;
+  // 눈 배율 = LOD × 캐릭터 정본 v2 지름(0.11 / 0.16)
+  const eyeScale = L.eyeScale * eyeSizeK(shape.char2);
   const eyes = useDerivedValue(() => {
     const f = frame.value;
     const sh0 = eyeMix(eyeShapeCached(f.eyeA), eyeShapeCached(f.eyeB), f.eyeMix, f.blink);
@@ -558,15 +614,20 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
   const eyeNightOpacity = useDerivedValue(() => frame.value.night);
 
   // 번짐 고리(바닥 아래 담묵 타원 1.3W × 0.18W @25%), 첫 획 안내 젖은 자국(1.6W, 12%)
+  // 캐릭터 정본 v2 = 얇은 회색 고임(1.15W · 높이 0.11W · 몸 먹 α 0.18 = 접지 그림자와 하나, 애도 날 0.12)
+  const ringH = char2 ? CHAR2.ring.height : RING.height;
+  const ringDy = char2 ? CHAR2.ring.dy : 0;
   const ringRect = useDerivedValue(() => {
     const f = frame.value;
     const w = shape.ringWidth * f.s * f.wpx * f.ringScale;
-    const h = RING.height * f.wpx * (0.6 + 0.4 * f.ringScale);
-    const gy = f.oy + (coreH / 2) * f.s * f.wpx;
+    const h = ringH * f.wpx * (0.6 + 0.4 * f.ringScale);
+    const gy = f.oy + ((coreH / 2) * f.s + ringDy) * f.wpx;
     return { x: f.ox - w / 2, y: gy - h / 2, width: w, height: h };
   });
   // 번짐 고리 = 고른 먹의 wash 토큰(아트 1-1 v1.3). 기본형은 몸 먹 25%(기존)
-  const ringOpacity = useDerivedValue(() => inkL.ringOpacity * frame.value.ringAlpha * (1 - frame.value.night));
+  const ringA = char2 ? (mournOn ? CHAR2.ring.alphaGrief : CHAR2.ring.alpha) : null;
+  const ringOpacity = useDerivedValue(() => (ringA ?? inkL.ringOpacity) * frame.value.ringAlpha * (1 - frame.value.night));
+  const ringColor = char2 ? inkL.dayBody : inkL.ring;
   const hintRect = useDerivedValue(() => {
     const f = frame.value;
     const w = RING.hintWidth * f.s * f.wpx;
@@ -574,7 +635,8 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
     return { x: f.ox - w / 2, y: f.oy - h / 2 + 0.05 * f.wpx, width: w, height: h };
   });
   const hintOpacity = useDerivedValue(() => RING.hintOpacity * frame.value.hint);
-  const blurRing = useDerivedValue(() => frame.value.wpx * 0.05);
+  const ringBlurW = char2 ? CHAR2.ring.blurW : 0.05;
+  const blurRing = useDerivedValue(() => frame.value.wpx * ringBlurW);
 
   // 후보 B: SDF 셰이더 uniforms(획·빗 스파인 → 캡슐)
   const sdfU = useDerivedValue(() => {
@@ -720,6 +782,8 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
   });
   // 눈 구멍 두께: 구멍을 위로 민 사본의 아래 끝(구멍 위쪽 안)만 남긴 담묵. 밤(감은 호)에는 없음
   const eyeShadowT = useDerivedValue(() => [{ translateX: BODY_LIGHT.eye.dx }, { translateY: -BODY_LIGHT.eye.shift * 0.16 * eyeScale * frame.value.s }]);
+  // 캐릭터 정본 v2는 고임이 곧 접지 그림자다(α 0.18 하나로) — 빛 방향·접촉 그림자 타원은 그리지 않는다
+  const groundShadows = !char2;
   const eyeShadowOpacity = useDerivedValue(() => {
     const f = frame.value;
     return bodyLightT(f.wpx) * (1 - f.night) * f.ink * BODY_LIGHT.eye.opacity;
@@ -758,6 +822,31 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
   const glowOpacity = useDerivedValue(() => NIGHT_BODY_V3.glowAlpha * Math.min(1, Math.max(0, frame.value.night)) * frame.value.ink);
   const eyeNightColor = volumeOn ? NIGHT_BODY_V3.eye : PALETTE.night.eye;
 
+  // ── 감(캐릭터 정본 v2): 정수리 가운데에 얹힘, 크기·자리 고정, 몸짓 기울기를 따름(몸 변환 안). 애도 날 먹색 엷게, 밤 낮은 채도 ──
+  const kaki = char2 ? kakiPaths() : null;
+  const kakiT = useDerivedValue(() => {
+    const f = frame.value;
+    const a = kakiAnchor(f.s, shape);
+    return [{ translateX: a.x }, { translateY: a.y }, { scale: f.s }];
+  });
+  const kakiCol = useDerivedValue(() => {
+    const n = Math.min(1, Math.max(0, frame.value.night));
+    const mix = (k: 'fruit' | 'shade' | 'leaf' | 'leafDark') => {
+      if (mournOn) return hexToRgb(KAKI_GRIEF[k]);
+      const d = hexToRgb(KAKI_DAY[k]);
+      const m = hexToRgb(KAKI_NIGHT[k]);
+      return [d[0]! + (m[0]! - d[0]!) * n, d[1]! + (m[1]! - d[1]!) * n, d[2]! + (m[2]! - d[2]!) * n];
+    };
+    const c = (v: number[]) => Float32Array.of(v[0]!, v[1]!, v[2]!, 1);
+    return { fruit: c(mix('fruit')), shade: c(mix('shade')), leaf: c(mix('leaf')), leafDark: c(mix('leafDark')) };
+  });
+  const kakiFruit = useDerivedValue(() => kakiCol.value.fruit);
+  const kakiShade = useDerivedValue(() => kakiCol.value.shade);
+  const kakiLeaf = useDerivedValue(() => kakiCol.value.leaf);
+  const kakiLeafDark = useDerivedValue(() => kakiCol.value.leafDark);
+  const kakiOpacity = useDerivedValue(() => (mournOn ? KAKI_GRIEF.alpha : 1) * frame.value.ink);
+  const kakiBlur = useDerivedValue(() => maskSigmaW(0.004, frame.value.wpx, dpr));
+
   return (
     <Group>
       {volumeOn && (
@@ -767,7 +856,7 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
           </Circle>
         </Group>
       )}
-      {lightOn && (
+      {lightOn && groundShadows && (
         <>
           <Group transform={castT}>
             <Oval rect={castRect} color={castColor} opacity={castOpacity}>
@@ -784,7 +873,7 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
       <Oval rect={hintRect} color={inkL.wash} opacity={hintOpacity}>
         <BlurMask blur={8} style="normal" />
       </Oval>
-      <Oval rect={ringRect} color={inkL.ring} opacity={ringOpacity}>
+      <Oval rect={ringRect} color={ringColor} opacity={ringOpacity}>
         <BlurMask blur={blurRing} style="normal" />
       </Oval>
       <Group transform={base} opacity={freshOpacity}>
@@ -898,6 +987,26 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
           </Group>
         </Group>
       </Group>
+      {kaki && (
+        <Group transform={base}>
+          <Group transform={anim}>
+            <Group transform={kakiT} opacity={kakiOpacity}>
+              <Path path={kaki.fruit} color={kakiFruit}>
+                <BlurMask blur={kakiBlur} style="solid" />
+              </Path>
+              {/* 수채 번짐 테: 열매 안쪽 아래로 짙은 띠(광택 0) */}
+              <Group clip={kaki.fruit}>
+                <Path path={kaki.fruit} style="stroke" strokeWidth={0.03} color={kakiShade} opacity={0.7}>
+                  <BlurMask blur={0.01} style="normal" />
+                </Path>
+              </Group>
+              <Path path={kaki.stem} color={kakiLeafDark} />
+              <Path path={kaki.leaves} color={kakiLeaf} />
+              <Path path={kaki.leaves} style="stroke" strokeWidth={0.008} color={kakiLeafDark} opacity={0.8} />
+            </Group>
+          </Group>
+        </Group>
+      )}
     </Group>
   );
 }
