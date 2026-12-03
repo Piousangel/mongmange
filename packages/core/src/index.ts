@@ -28,6 +28,8 @@ export * from './visual/cardMong';
 export * from './visual/dreamBg';
 export * from './visual/ireScroll';
 export * from './visual/seal';
+export * from './visual/charV2';
+export * from './visual/kaki';
 export * from './geometry/types';
 export * from './geometry/core';
 export * from './geometry/simplify';
@@ -37,6 +39,7 @@ export * from './geometry/ribbon';
 export * from './geometry/comb';
 export * from './geometry/eyes';
 export * from './geometry/shape';
+export * from './geometry/tail';
 export * from './save/envelope';
 export * from './save/slots';
 /** 보름밤(S6): 달 위상(현지 날짜)·보름 모티프(번들 3 + 원격 팩 자리) */

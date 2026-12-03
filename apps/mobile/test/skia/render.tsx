@@ -36,6 +36,12 @@ export interface MongShot {
   volume?: boolean;
   /** 번짐 고리 농도(기본 1 − night) — 바닥 그림자만 재는 시험이 0으로 끈다 */
   ringAlpha?: number;
+  /** 붓 꼬리 자세(캐릭터 정본 v2 몸만) */
+  tail?: import('@mong/core').TailPose;
+  /** 애도 날(캐릭터 정본 v2 몸만, Mongmangi mourn). 없으면 prop을 넘기지 않음 */
+  mourn?: boolean;
+  /** 눈(기본: night만큼 감은 눈) */
+  eyeB?: BodyFrame['eyeB'];
 }
 
 export interface Shot {
@@ -75,6 +81,8 @@ export async function shootMong(o: MongShot): Promise<Shot> {
       fresh: o.records.map(() => 0),
       ink: o.ink ?? 1,
       tilt: o.tilt ?? 0,
+      ...(o.tail ? { tail: o.tail } : {}),
+      ...(o.eyeB ? { eyeB: o.eyeB } : {}),
     } as BodyFrame,
     _isReanimatedSharedValue: true,
   };
@@ -84,7 +92,7 @@ export async function shootMong(o: MongShot): Promise<Shot> {
   const el = createElement(
     Group,
     { transform: [{ scale: o.dpr }] },
-    createElement(Mongmangi, { frame: frame as never, records: o.records, mode: 'A', grammar: GRAMMARS.C, look, lod: o.lod ?? false, pixelRatio: o.dpr, ...(o.light === 'flag' ? {} : { light: o.light ?? 0 }), ...(o.volume === undefined ? {} : { volume: o.volume }) }),
+    createElement(Mongmangi, { frame: frame as never, records: o.records, mode: 'A', grammar: GRAMMARS.C, look, lod: o.lod ?? false, pixelRatio: o.dpr, ...(o.light === 'flag' ? {} : { light: o.light ?? 0 }), ...(o.volume === undefined ? {} : { volume: o.volume }), ...(o.mourn === undefined ? {} : { mourn: o.mourn }) }),
   );
   const img = await drawOffscreen(surf, el);
   const rgba = img.readPixels(0, 0, { width: px, height: px, colorType: 4, alphaType: 3 }) as Uint8Array;

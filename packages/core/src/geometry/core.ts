@@ -10,6 +10,11 @@ export interface CoreParams {
   h: number;
   lean: number;
   round: number;
+  /**
+   * 캐릭터 정본 v2: 실측 윤곽(정수리 → 바닥, 고른 간격의 반폭 W). 있으면 타원 대신 이 윤곽으로 SDF를 푼다
+   * (a·b·c는 빛 법선·경계 상자용 근사, 꼭대기 = c − b = −h/2)
+   */
+  prof?: readonly number[];
 }
 
 /** 아트 1-1 수치(폭 1, 폭:높이, 바닥 현)에서 타원 + 평평한 바닥을 푼다 */
@@ -34,10 +39,29 @@ export function crownRadius(pIn?: CoreParams): number {
   return (p.a * p.a) / p.b;
 }
 
+/** 실측 윤곽 SDF(근사): 높이별 반폭 표 → 가로 차이를 기울기로 보정한 거리와 위·아래 평면 거리의 합 */
+function profSdf1(x: number, y: number, p: CoreParams, pr: readonly number[]): number {
+  'worklet';
+  const n = pr.length - 1;
+  const px = x - (p.lean * (p.h / 2 - y)) / p.h;
+  const ty = (y + p.h / 2) / p.h;
+  const tc = ty < 0 ? 0 : ty > 1 ? 1 : ty;
+  const fi = tc * n;
+  const i0 = Math.min(Math.floor(fi), n - 1);
+  const fr = fi - i0;
+  const hw = pr[i0]! + (pr[i0 + 1]! - pr[i0]!) * fr;
+  const slope = ((pr[i0 + 1]! - pr[i0]!) * n) / p.h;
+  const dh = (Math.abs(px) - hw) / Math.sqrt(1 + slope * slope);
+  const dv = Math.max(-(y + p.h / 2), y - p.h / 2);
+  if (dh > 0 && dv > 0) return Math.sqrt(dh * dh + dv * dv);
+  return Math.max(dh, dv);
+}
+
 /** 크기 1 핵의 부호 거리(안쪽 음수). 타원 근사 거리 + 바닥 평면을 smooth-max로 합친다 */
 export function coreSdf1(x: number, y: number, pIn?: CoreParams): number {
   'worklet';
   const p = pIn ?? CORE;
+  if (p.prof) return profSdf1(x, y, p, p.prof);
   const px = x - (p.lean * (p.h / 2 - y)) / p.h;
   const py = y - p.c;
   const k0 = Math.sqrt((px / p.a) * (px / p.a) + (py / p.b) * (py / p.b));

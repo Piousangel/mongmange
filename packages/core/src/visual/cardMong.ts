@@ -7,6 +7,7 @@ import { combStrands, COMB_REST } from '../geometry/comb';
 import { coreOutline } from '../geometry/core';
 import type { BodyShape } from '../geometry/types';
 import { coreScale } from './bodySpec';
+import { kakiAnchor } from './kaki';
 import { dreamCardLayout, type DreamAspect } from './dreamCard';
 import type { CardBgSpec, GriefWashId } from './dreamBg';
 export type { GriefWashId } from './dreamBg';
@@ -94,6 +95,11 @@ export function mongExtentW(s: number, n: number, shape?: BodyShape): { top: num
   }
   for (const st of combStrands(n, s, COMB_REST, shape))
     for (let i = 0; i < st.pts.length; i++) top = Math.min(top, st.pts[i]!.y - st.widths[i]! / 2);
+  // 캐릭터 정본 v2: 맨 위는 정수리의 감(꼭지 포함)
+  if (shape?.char2) {
+    const k = kakiAnchor(s, shape);
+    top = Math.min(top, k.y - k.h);
+  }
   return { top, bottom };
 }
 
