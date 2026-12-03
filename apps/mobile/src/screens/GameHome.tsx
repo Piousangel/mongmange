@@ -1,5 +1,5 @@
 import { Canvas, Circle, Group, Path, Rect, Shader } from '@shopify/react-native-skia';
-import { BASE_LOOK, COMB_REST, EYE, PALETTE, bodyScaleOf, grammarOf, sim, type MongLook } from '@mong/core';
+import { BASE_LOOK, COMB_REST, EYE, PALETTE, bodyScaleOf, grammarOf, sim, tailPoseAt, type MongLook } from '@mong/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions, type GestureResponderEvent } from 'react-native';
 import Animated, { runOnJS, useAnimatedReaction, useAnimatedStyle, useDerivedValue, useSharedValue } from 'react-native-reanimated';
@@ -17,7 +17,7 @@ import { ObjectIcons, Paper, SANS, SERIF, VerticalTitle, inkPool, layout, styles
 import { InkList, InkSticks, KeptStick } from './InkSticks';
 import { NameTitle } from './NameTitle';
 import { inkPickerOpen } from '../game/look';
-import { DRINK_MS, NO_CUE, answerPose, drinks, type CueValue } from '../render/answer';
+import { CUE, DRINK_MS, NO_CUE, answerPose, drinks, type CueValue } from '../render/answer';
 import { CAPTION_FADE_MS, CAPTION_HOLD_MS, NIGHT_TITLE_K, inkstoneA11yActions, nightTitleChange, v3HomeTitle } from '../game/v3Flow';
 
 const RM = PARAMS.rm;
@@ -43,6 +43,15 @@ export interface HomeActions {
 }
 
 /** 새 컨셉 v3 홈(플래그 conceptV3): 'n번째 밤' 제목, 먹 양, 마시고 대답, 벼루 탭 = 벼루 시트 */
+/** 가장 최근 T1 계기 뒤 ms(없으면 −1): 홈 들어옴 · 이름 부르기 대답(가락) · 반가운 반김(기쁨 · 큰 반김) */
+function tailT1Since(t: number, enterAt: number, flickAt: number, c: CueValue): number {
+  'worklet';
+  let at = enterAt;
+  if (flickAt > at && flickAt <= t) at = flickAt;
+  if ((c.kind === CUE.greetJoy || c.kind === CUE.greetBig) && c.at > at && c.at <= t) at = c.at;
+  return at > -1e8 && at <= t ? t - at : -1;
+}
+
 export interface V3Home {
   /** 1~28 */
   night: number;
@@ -155,6 +164,9 @@ export function GameHome({
   const soakAt = useSharedValue(-1e9);
   // M2 부르기 대답의 빗 튕김 시각(가락일 때만)
   const flickAt = useSharedValue(-1e9);
+  // 붓 꼬리 T1(반가움, 캐릭터 정본 v2 몸만): 홈에 들어올 때(앱 열기) 한 번 — 이름 부르기 대답·반가운 반김에서도 다시 세운다
+  const tailT1At = useSharedValue(clock.value);
+  const tailOn = !!mong.shape.char2;
   // v3 마시고 대답(V7 최소판): 신호가 올 때마다 시작 시각을 잡는다
   const cue = useSharedValue<CueValue>(NO_CUE);
   const cueKey = v3?.cue?.key ?? -1;
@@ -242,6 +254,8 @@ export function GameHome({
       attachK: records.map(() => 1),
       // 첫날 먹 고르기 = 이미 그은 획이 고른 먹으로 다시 스민다: 짧은 번짐 1200ms 한 번(아트 판정 항목, 모션 줄이기면 없음)
       fresh: records.map(() => soakK),
+      // 붓 꼬리(README 3절): T1 세움(앱 열기 · 이름 부르기 · 반가운 반김) → T2 천천히 흔듦(대기) → 밤 T3 감음. 위기 판정은 화면에 드러내지 않는다(answer.ts M2)
+      ...(tailOn ? { tail: tailPoseAt(t, tailT1Since(t, tailT1At.value, flickAt.value, cue.value), nk, 'normal', RM) } : {}),
     };
   });
 

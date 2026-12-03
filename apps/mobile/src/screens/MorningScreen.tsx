@@ -205,7 +205,7 @@ export function MorningScreen({
         <NightWater width={width} height={height} cx={width / 2} cy={mongY} />
       </Animated.View>
       <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
-        <Mongmangi frame={frame} records={state.strokes} mode={PARAMS.body} grammar={grammar} look={look} strokeInks={strokeInks} volume={volume} />
+        <Mongmangi frame={frame} records={state.strokes} mode={PARAMS.body} grammar={grammar} look={look} strokeInks={strokeInks} volume={volume} mourn={cardMong?.grief === true} />
       </Canvas>
 
       {!developed && (

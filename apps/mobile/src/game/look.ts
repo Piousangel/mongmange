@@ -1,17 +1,23 @@
 // M1: 세이브의 birth·ink + 기능 플래그 → 그릴 '그 아이' 값(core lookOf). 플래그가 꺼져 있으면 기본형(빌드 1 화면 그대로).
-import { BASE_LOOK, lookOf, sim as coreSim, type MongLook, type sim } from '@mong/core';
+import { BASE_LOOK, CHAR2_BASE_LOOK, lookOf, sim as coreSim, type MongLook, type sim } from '@mong/core';
 import { useMemo } from 'react';
 import { useFeature } from '../features';
+import { isV3Mode } from './store';
 
-export function useMongLook(state: sim.State | null | undefined): MongLook {
+/**
+ * 캐릭터 정본 v2(12-03 오너 확정 — 두 가닥 · 감 · 붓 꼬리 · 작은 눈 · 1.56 몸)는 새 컨셉 v3로 부팅했을 때만(플래그 conceptV3, 세션 동안 고정).
+ * v2 운영(꺼짐)은 지금 몸 그대로. char2를 넘기면 그 값을 쓴다(시험·캡처)
+ */
+export function useMongLook(state: sim.State | null | undefined, char2In?: boolean): MongLook {
   const traits = useFeature('birthTraits');
   const ink = useFeature('inkChoice');
+  const char2 = char2In ?? isV3Mode();
   const seed = state?.birth.seed;
   const ver = state?.birth.traitVersion;
   const inkId = state?.ink.id ?? null;
   return useMemo(
-    () => (seed === undefined ? BASE_LOOK : lookOf({ seed, traitVersion: ver ?? 1 }, { id: inkId }, { traits, ink })),
-    [seed, ver, inkId, traits, ink],
+    () => (seed === undefined ? (char2 ? CHAR2_BASE_LOOK : BASE_LOOK) : lookOf({ seed, traitVersion: ver ?? 1 }, { id: inkId }, { traits, ink, char2 })),
+    [seed, ver, inkId, traits, ink, char2],
   );
 }
 

@@ -1,5 +1,5 @@
 import { Canvas } from '@shopify/react-native-skia';
-import { COMB_REST, PALETTE, grammarOf } from '@mong/core';
+import { CHAR2_BASE_LOOK, COMB_REST, PALETTE, grammarOf } from '@mong/core';
 import { useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { GestureDetector, useTapGesture } from 'react-native-gesture-handler';
@@ -52,7 +52,9 @@ export function IntroScreen({
   const done = () => hooks?.onDone?.();
   const { width, height } = useWindowDimensions();
   const L = layout(width, height);
-  const oy = L.oyFor(1);
+  // 새 컨셉 v3(shapeLock)는 캐릭터 정본 v2 몸(1.56 · 두 가닥 · 감 · 붓 꼬리) — 바닥선을 그 몸 높이로 맞춘다
+  const look = shapeLock ? CHAR2_BASE_LOOK : undefined;
+  const oy = L.oyFor(1, look?.shape.core.h);
   const t0 = useSharedValue(-1);
   const dropAt = useSharedValue(NEVER);
   const dropX = useSharedValue(L.cx);
@@ -280,7 +282,7 @@ export function IntroScreen({
       >
         <Canvas style={StyleSheet.absoluteFill} opaque>
           <Paper width={width} height={height} />
-          <Mongmangi frame={frame} records={[]} mode={PARAMS.body} grammar={GRAMMAR} />
+          <Mongmangi frame={frame} records={[]} mode={PARAMS.body} grammar={GRAMMAR} look={look} />
         </Canvas>
         <Animated.View style={[styles.ask, askStyle]} pointerEvents="none">
           <KText style={[ui.line, styles.askText]}>{t('intro.ask')}</KText>
