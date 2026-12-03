@@ -55,7 +55,7 @@ describe('캐릭터 정본 v2 렌더(Mongmangi)', () => {
   it('래스터가 없으면 벡터 몸으로 그린다(폴백) — 감 주홍 · 눈 구멍', async () => {
     CR.setCharRasters(null);
     try {
-      const s = await shot({ night: 0, eyeB: 'open', light: 0 }, 'char-v2d-vector-fallback');
+      const s = await shot({ night: 0, eyeB: 'open', light: 0 }, 'char-v2e-vector-fallback');
       let n = 0;
       for (let i = 0; i < s.rgba.length; i += 4) if (orange([s.rgba[i]!, s.rgba[i + 1]!, s.rgba[i + 2]!])) n++;
       expect(n).toBeGreaterThan(200);
@@ -65,7 +65,7 @@ describe('캐릭터 정본 v2 렌더(Mongmangi)', () => {
   }, 180000);
 
   it('낮 정면: 감 주홍이 정수리 가운데 위, 몸 안 · 고임 · 가닥 · 꼬리에는 주홍 0', async () => {
-    const s = await shot({ night: 0, eyeB: 'open' }, 'char-v2d-front-day');
+    const s = await shot({ night: 0, eyeB: 'open' }, 'char-v2e-front-day');
     const p = core.CHAR2_SHAPE.core;
     const a = core.kakiAnchor(1, core.CHAR2_SHAPE);
     // 감 열매 가운데(바닥에서 열매 높이 절반 위)
@@ -122,8 +122,51 @@ describe('캐릭터 정본 v2 렌더(Mongmangi)', () => {
     }
   }, 180000);
 
+  it('M1 반가움 두 획: mark 1이면 머리 왼쪽 위 두 획 자리에 먹, 0 · 애도면 없음(G)', async () => {
+    const at = (s: Shot) => {
+      let n = 0;
+      for (const k of core.m1Strokes(core.CHAR2_SHAPE)) {
+        const mx = (k.x0 + k.x1) / 2;
+        const my = (k.y0 + k.y1) / 2;
+        if (lum(rgbAt(s, s.cx + mx * s.w, s.cy + my * s.w)) < 80) n++;
+      }
+      return n;
+    };
+    const on = await shot({ night: 0, eyeB: 'joy', tail: core.TAIL_T1, mark: 1 }, 'char-v2e-t1-m1');
+    expect(at(on)).toBe(2);
+    expect(at(await shot({ night: 0, eyeB: 'joy', tail: core.TAIL_T1, mark: 0 }))).toBe(0);
+    expect(at(await shot({ night: 0, eyeB: 'joy', tail: core.TAIL_T1, mark: 1, mourn: true }))).toBe(0);
+  }, 240000);
+
+  it('고임 = 정본 폭 · 농도: 바닥 근처 몸 밖 고임 띠의 폭 ≥ 1.18W, 농도(바탕 대비 어두움 중앙값, 바닥 줄) 0.15~0.2(정본 같은 줄 실측 0.164)', async () => {
+    const s = await shot({ night: 0, eyeB: 'open', light: 0 });
+    const bg = core.hexRgb(core.PALETTE.day.bg);
+    const bgL = lum(bg);
+    const ink = lum(core.hexRgb(core.PALETTE.day.body));
+    const y = Math.round(s.cy + (core.CHAR2_SHAPE.core.h / 2 - 0.01) * s.w);
+    const dk = (x: number) => (bgL - lum(rgbAt(s, x, y))) / (bgL - ink);
+    let x0 = s.cx;
+    let x1 = s.cx;
+    for (let x = 0; x < s.width; x++) if (dk(x) > 0.04) {
+      x0 = Math.min(x0, x);
+      x1 = Math.max(x1, x);
+    }
+    expect((x1 - x0) / s.w).toBeGreaterThanOrEqual(1.18);
+    // 몸 밖 고임 띠(몸 가장자리 0.03W 바깥 ~ 고임 끝 안쪽 0.03W)의 농도
+    const vals: number[] = [];
+    for (let x = 0; x < s.width; x++) {
+      const u = Math.abs(x - s.cx) / s.w;
+      const d = dk(x);
+      if (d > 0.02 && d < 0.5 && u > 0.5 && u < (x1 - x0) / s.w / 2 - 0.03) vals.push(d);
+    }
+    vals.sort((a, b) => a - b);
+    const med = vals[Math.floor(vals.length / 2)] ?? 0;
+    expect(med).toBeGreaterThanOrEqual(0.15);
+    expect(med).toBeLessThanOrEqual(0.2);
+  }, 180000);
+
   it('애도 날: 감 주홍 0(먹색 엷게), 꼬리 T3(위로 선 꼬리 없음)', async () => {
-    const s = await shot({ night: 0, eyeB: 'open', mourn: true }, 'char-v2d-mourn');
+    const s = await shot({ night: 0, eyeB: 'open', mourn: true }, 'char-v2e-mourn');
     let n = 0;
     for (let i = 0; i < s.rgba.length; i += 4) if (orange([s.rgba[i]!, s.rgba[i + 1]!, s.rgba[i + 2]!])) n++;
     expect(n).toBe(0);
@@ -132,13 +175,13 @@ describe('캐릭터 정본 v2 렌더(Mongmangi)', () => {
   }, 180000);
 
   it('T1 세움: 정수리 왼쪽 위에 선 붓 꼬리 — T2 · 64px · 밤 캡처', async () => {
-    const up = await shot({ night: 0, eyeB: 'joy', tail: core.TAIL_T1 }, 'char-v2d-t1');
+    const up = await shot({ night: 0, eyeB: 'joy', tail: core.TAIL_T1 }, 'char-v2e-t1');
     expect(upperLeftInk(up)).toBeGreaterThan(0.003 * up.w * up.w);
     // T2(흔듦 한가운데) 캡처
-    await shot({ night: 0, eyeB: 'open', tail: { ...core.TAIL_REST, sway: core.TAIL.swayDeg, phase: 0.25 } }, 'char-v2d-t2');
-    await shot({ night: 1, tail: core.tailPoseAt(0, -1, 1, 'normal', false) }, 'char-v2d-front-night');
+    await shot({ night: 0, eyeB: 'open', tail: { ...core.TAIL_REST, sway: core.TAIL.swayDeg, phase: 0.25 } }, 'char-v2e-t2');
+    await shot({ night: 1, tail: core.tailPoseAt(0, -1, 1, 'normal', false) }, 'char-v2e-front-night');
     // 64px 판독: 몸 폭 64 장치 px(32pt × 2) — 감 주홍 · 두 눈이 남는다
-    const sm = await shot({ wpx: 32, dpr: 2, night: 0, eyeB: 'open', lod: true }, 'char-v2d-64px');
+    const sm = await shot({ wpx: 32, dpr: 2, night: 0, eyeB: 'open', lod: true }, 'char-v2e-64px');
     let n = 0;
     for (let i = 0; i < sm.rgba.length; i += 4) if (orange([sm.rgba[i]!, sm.rgba[i + 1]!, sm.rgba[i + 2]!])) n++;
     expect(n).toBeGreaterThan(20);

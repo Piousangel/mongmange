@@ -42,6 +42,8 @@ export interface MongShot {
   mourn?: boolean;
   /** 눈(기본: night만큼 감은 눈) */
   eyeB?: BodyFrame['eyeB'];
+  /** M1 반가움 두 획 농도(캐릭터 정본 v2 몸만) */
+  mark?: number;
 }
 
 export interface Shot {
@@ -83,6 +85,7 @@ export async function shootMong(o: MongShot): Promise<Shot> {
       tilt: o.tilt ?? 0,
       ...(o.tail ? { tail: o.tail } : {}),
       ...(o.eyeB ? { eyeB: o.eyeB } : {}),
+      ...(o.mark !== undefined ? { mark: o.mark } : {}),
     } as BodyFrame,
     _isReanimatedSharedValue: true,
   };

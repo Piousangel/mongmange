@@ -18,7 +18,7 @@ import { InkList, InkSticks, KeptStick } from './InkSticks';
 import { NameTitle } from './NameTitle';
 import { inkPickerOpen } from '../game/look';
 import { DRINK_MS, NO_CUE, answerPose, drinks, type CueValue } from '../render/answer';
-import { homeBrushField } from '../render/brushMotion';
+import { homeBrushField, homeMarkAlpha } from '../render/brushMotion';
 import { CAPTION_FADE_MS, CAPTION_HOLD_MS, NIGHT_TITLE_K, inkstoneA11yActions, nightTitleChange, v3HomeTitle } from '../game/v3Flow';
 
 const RM = PARAMS.rm;
@@ -251,6 +251,8 @@ export function GameHome({
       fresh: records.map(() => soakK),
       // 붓 꼬리(README 3절): T1 세움 → T2 천천히 흔듦(대기) → 밤 T3 감음
       ...homeBrushField(brushOn, t, enterAt.value, flickAt.value, cue.value, nk, RM, mournHome),
+      // M1 반가움 두 획: 꼬리 T1과 같은 계기 · 10초 안 다시 띄우지 않음 · 애도 0
+      mark: homeMarkAlpha(brushOn, t, enterAt.value, flickAt.value, cue.value, RM, mournHome) * (1 - nk),
     };
   });
 

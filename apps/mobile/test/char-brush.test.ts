@@ -2,8 +2,8 @@
 // 홈 애도 판정 = 아침 카드와 같은 소스(그날 카드 차림 cardScenes의 grief).
 import { describe, expect, it } from 'vitest';
 import { TAIL, TAIL_T1, TAIL_T3, type TailPose } from '@mong/core';
-import { homeBrushField, rasterTailState, RASTER_TAIL_MAX_DEG } from '../src/render/brushMotion';
-import { NO_CUE } from '../src/render/answer';
+import { homeBrushField, homeMarkAlpha, rasterTailState, RASTER_TAIL_MAX_DEG } from '../src/render/brushMotion';
+import { CUE, NO_CUE } from '../src/render/answer';
 import { homeMournOf } from '../src/game/v3Flow';
 
 const poses: TailPose[] = [];
@@ -54,5 +54,24 @@ describe('홈 애도(리뷰 3)', () => {
     expect(homeMournOf([{ night: 1 }], scenes)).toBe(false);
     expect(homeMournOf([], scenes)).toBe(false);
     expect(homeMournOf([{ night: 3 }], scenes)).toBe(false);
+  });
+});
+
+describe('홈 M1 반가움 두 획(G)', () => {
+  it('꼬리 T1 계기와 짝: 홈 들어옴 뒤 0.6초 보임 · 2초 뒤 0, 애도 날 0, 모션 줄이기 0.6초 정지', () => {
+    expect(homeMarkAlpha(true, 600, 0, -1e9, NO_CUE, false, false)).toBe(1);
+    expect(homeMarkAlpha(true, 2000, 0, -1e9, NO_CUE, false, false)).toBe(0);
+    expect(homeMarkAlpha(true, 600, 0, -1e9, NO_CUE, false, true)).toBe(0);
+    expect(homeMarkAlpha(true, 300, 0, -1e9, NO_CUE, true, false)).toBe(1);
+    expect(homeMarkAlpha(true, 700, 0, -1e9, NO_CUE, true, false)).toBe(0);
+    // 꼬리 없는 몸(v2) = 0
+    expect(homeMarkAlpha(false, 600, 0, -1e9, NO_CUE, false, false)).toBe(0);
+  });
+
+  it('반가운 반김 계기도 짝이지만 앞선 표시에서 10초 안이면 다시 띄우지 않음', () => {
+    const greet = { ...NO_CUE, kind: CUE.greetJoy, at: 4000 };
+    expect(homeMarkAlpha(true, 4500, 0, -1e9, greet, false, false)).toBe(0);
+    const late = { ...NO_CUE, kind: CUE.greetJoy, at: 12000 };
+    expect(homeMarkAlpha(true, 12500, 0, -1e9, late, false, false)).toBe(1);
   });
 });

@@ -10,7 +10,7 @@ export const CHAR2_RASTER = {
   /** 원료 = v9-front-clean(오너 승인 생성 12-03, 2048px) — 정본 그림과 폭:높이 · 눈 차이 0.3% 안 */
   body: { size: [1200, 853] as const, bodyW: 984.38, cx: 510.51, top: 155.73, bottom: 830.77 },
   /** 감 래스터 상자 = 몸 폭 대비(꼭지 잎 포함), 가로 자리(몸 가운데 기준) · 상자 바닥이 정수리보다 내려앉은 양 */
-  kaki: { size: [520, 316] as const, wOfBody: 0.3629, hOfBody: 0.2205, dx: 0.0122, sink: 0.0587 },
+  kaki: { size: [520, 387] as const, wOfBody: 0.4001, hOfBody: 0.2978, dx: 0.0122, sink: 0.0773 },
   /** 실측(알파 0.5 문턱): 폭:높이 · 눈 간격 · 눈 높이 · 눈 지름 */
   aspect: 1.4582,
   eyes: { spacing: 0.3766, heightFrac: 0.4138, diameter: 0.1116 },
@@ -80,6 +80,12 @@ export const CHAR2 = {
     alpha: CHAR2_RASTER.ring.alpha,
     /** 애도 날 한 단계 엷게 */
     alphaGrief: 0.095,
+    /**
+     * 몸 바로 아래 고인 진한 가운데(수채 고임 — 정본 바닥 줄 농도 0.16~0.18): 같은 먹을 이 알파로 한 겹 더, 폭 · 세로 = 고임의 이 비율.
+     * 겹친 최고 농도 = 0.146 + 0.035 × 0.854 = 약 0.176(접지 그림자 상한 0.18 안)
+     */
+    coreAlpha: 0.035,
+    coreScale: 0.9,
     /** 번진 가장자리(W) */
     blurW: 0.02,
     /** 바닥선에서 고임 가운데까지(W, + = 아래) */

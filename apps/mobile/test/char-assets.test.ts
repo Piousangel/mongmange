@@ -23,6 +23,8 @@ describe('캐릭터 래스터 에셋', () => {
     }
     const lay = JSON.parse(readFileSync(path.join(DIR, 'layout.json'), 'utf8'));
     expect(Math.max(...lay.body.size)).toBeGreaterThanOrEqual(1024);
+    // 감 꼭지 맨 위 잎 끝이 잘리지 않음: 감 래스터 위쪽에 투명 줄이 남아 있다(cut_layers 여백)
+    expect(lay.kaki.topMargin).toBeGreaterThanOrEqual(4);
     const src = readFileSync(path.join(__dirname, '../src/render/charRasters.ts'), 'utf8');
     for (const f of ['body.webp', 'body.tex.webp', 'kaki.webp', 'tail-front.webp', 'tail-t1.webp', 'tail-t2.webp', 'tail-t3.webp']) expect(src).toContain(`assets/character/${f}`);
   });

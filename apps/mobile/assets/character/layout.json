@@ -13,12 +13,13 @@
  "kaki": {
   "size": [
    520,
-   316
+   387
   ],
-  "wOfBody": 0.3629,
-  "hOfBody": 0.2205,
+  "wOfBody": 0.4001,
+  "hOfBody": 0.2978,
   "dx": 0.0122,
-  "sink": 0.0587
+  "sink": 0.0773,
+  "topMargin": 34
  },
  "aspect": 1.4582,
  "eyes": {

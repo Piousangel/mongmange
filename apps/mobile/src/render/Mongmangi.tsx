@@ -70,6 +70,7 @@ import {
   kakiAnchor,
   kakiShape,
   kakiTone,
+  m1Strokes,
   tailBrush,
   type TailPose,
 } from '@mong/core';
@@ -120,6 +121,8 @@ export interface BodyFrame {
   fresh: number[];
   /** 붓 꼬리 자세(캐릭터 정본 v2 몸에만 그린다 — core tailPoseAt). 없으면 T2 쉬는 자세 */
   tail?: TailPose;
+  /** M1 반가움 두 획 농도 0..1(캐릭터 정본 v2 몸만 · 애도 날 0 — core m1Alpha). 없으면 0 */
+  mark?: number;
 }
 
 export const REST_FRAME: Omit<BodyFrame, 'ox' | 'oy' | 'wpx'> = {
@@ -659,6 +662,12 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
   const ringA = char2 ? (mournOn ? CHAR2.ring.alphaGrief : CHAR2.ring.alpha) : null;
   const ringOpacity = useDerivedValue(() => (ringA ?? inkL.ringOpacity) * frame.value.ringAlpha * (1 - frame.value.night));
   const ringColor = char2 ? inkL.dayBody : inkL.ring;
+  const ringCoreRect = useDerivedValue(() => {
+    const r = ringRect.value;
+    const k = CHAR2.ring.coreScale;
+    return { x: r.x + (r.width * (1 - k)) / 2, y: r.y + (r.height * (1 - k)) / 2, width: r.width * k, height: r.height * k };
+  });
+  const ringCoreOpacity = useDerivedValue(() => (char2 && !mournOn ? CHAR2.ring.coreAlpha * frame.value.ringAlpha * (1 - frame.value.night) : 0));
   const hintRect = useDerivedValue(() => {
     const f = frame.value;
     const w = RING.hintWidth * f.s * f.wpx;
@@ -912,6 +921,19 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
     return [(lr + sat) * br, lg * br, lb * br, 0, 0, lr * br, (lg + sat) * br, lb * br, 0, 0, lr * br, lg * br, (lb + sat) * br, 0, 0, 0, 0, 0, 1, 0];
   });
 
+  // ── M1 반가움 두 획(README 4절): 몸과 같은 먹, 끝이 둥근 짧은 획 둘, 머리 왼쪽 위. 애도 날 0(공유 카드는 Mongmangi를 쓰지 않음) ──
+  const m1Path = useMemo(() => {
+    if (!char2) return null;
+    const p = Skia.PathBuilder.Make();
+    for (const k of m1Strokes(shape)) {
+      p.moveTo(k.x0, k.y0);
+      p.lineTo(k.x1, k.y1);
+    }
+    return { path: p.build(), w: m1Strokes(shape)[0]!.w };
+  }, [char2, shape]);
+  const markOpacity = useDerivedValue(() => (char2 && !mournOn ? Math.min(1, Math.max(0, frame.value.mark ?? 0)) * frame.value.ink : 0));
+  const markBlur = useDerivedValue(() => (char2 ? maskSigmaW(0.006, frame.value.wpx, dpr) : 0));
+
   // ── 감(캐릭터 정본 v2): 정수리 가운데에 얹힘, 크기·자리 고정, 몸짓 기울기를 따름(몸 변환 안). 애도 날 먹색 엷게, 밤 낮은 채도 ──
   const kaki = char2 ? kakiPaths() : null;
   const kakiT = useDerivedValue(() => {
@@ -968,6 +990,12 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
       <Oval rect={ringRect} color={ringColor} opacity={ringOpacity}>
         <BlurMask blur={blurRing} style="normal" />
       </Oval>
+      {char2 && (
+        // 수채 고임의 진한 가운데(몸 바로 아래) — 정본 바닥 줄 농도
+        <Oval rect={ringCoreRect} color={ringColor} opacity={ringCoreOpacity}>
+          <BlurMask blur={blurRing} style="normal" />
+        </Oval>
+      )}
       <Group transform={base} opacity={freshOpacity}>
         <Group transform={anim}>
           <Vertices vertices={freshV} indices={freshI} mode="triangles" color={inkL.wash}>
@@ -1111,6 +1139,17 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
           </Group>
         </Group>
       </Group>
+      {m1Path && (
+        <Group transform={base}>
+          <Group transform={anim}>
+            <Group transform={coreT} opacity={markOpacity}>
+              <Path path={m1Path.path} style="stroke" strokeWidth={m1Path.w} strokeCap="round" color={bleedColor}>
+                <BlurMask blur={markBlur} style="solid" />
+              </Path>
+            </Group>
+          </Group>
+        </Group>
+      )}
       {kaki && ras?.kaki && (
         <Group transform={base}>
           <Group transform={anim}>
