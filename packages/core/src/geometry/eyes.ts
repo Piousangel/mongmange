@@ -100,11 +100,19 @@ export function eyeMix(a: readonly number[], b: readonly number[], t: number, bl
 }
 
 /** 두 눈 중심(크기 1 핵, W). 중심 높이 = 바닥에서 몸 높이의 38%, 간격 0.42W, 앞 기울기만큼 x 보정 */
-export function eyeCenters(pIn?: CoreParams): { lx: number; rx: number; y: number } {
+export function eyeCenters(pIn?: CoreParams, eIn?: { spacing: number; heightFrac: number }): { lx: number; rx: number; y: number } {
   'worklet';
   // M1 체형: 눈 높이는 그 개체의 몸 높이 38%(간격 0.42W는 타고남에 넣지 않는다 — 아트 1-1)
+  // 캐릭터 정본 v2(eIn = shape.char2): 간격 0.38W · 몸 높이의 0.44
   const p = pIn ?? CORE;
-  const y = p.h / 2 - p.h * EYE.heightFrac;
+  const spacing = eIn ? eIn.spacing : EYE.spacing;
+  const y = p.h / 2 - p.h * (eIn ? eIn.heightFrac : EYE.heightFrac);
   const leanAtY = (p.lean * (p.h / 2 - y)) / p.h;
-  return { lx: -EYE.spacing / 2 + leanAtY, rx: EYE.spacing / 2 + leanAtY, y };
+  return { lx: -spacing / 2 + leanAtY, rx: spacing / 2 + leanAtY, y };
+}
+
+/** 눈 다각형 배율: 캐릭터 정본 v2면 지름 0.11 / 0.16(기쁨·감은 눈 호 두께·길이도 지름에 비례), 없으면 1 */
+export function eyeSizeK(eIn?: { eyeD: number }): number {
+  'worklet';
+  return eIn ? eIn.eyeD / EYE.diameter : 1;
 }

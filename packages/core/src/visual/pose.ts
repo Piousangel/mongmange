@@ -93,7 +93,8 @@ export function strokeSpine(
   const pts = simplified ?? simplifyStroke(rec.raw, STROKE.simplifiedMax, rec.meshVersion);
   // 획은 부착 당시 체형의 핵 표면에 놓는다(Attach.body, 리뷰 M2). 기록이 없으면(빌드 1·플래그 꺼짐 부착) 지금 그리는 몸에
   const b = rec.attach.body;
-  const placeShape = b === 0 || b === 1 || b === 2 ? BODY_SHAPES[b] : shape;
+  // 캐릭터 정본 v2 몸에는 옛 체형 핵이 없다 — 지금 그리는 몸에 놓는다(v3는 대개 건네기 획이라 점열 0개)
+  const placeShape = shape && shape.char2 ? shape : b === 0 || b === 1 || b === 2 ? BODY_SHAPES[b] : shape;
   const placed = strokeLocal(pts, rec.attach, rec.drawnAtCoreScale, sNow, k, placeShape);
   let L = 0;
   for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i]!.x - pts[i - 1]!.x, pts[i]!.y - pts[i - 1]!.y);

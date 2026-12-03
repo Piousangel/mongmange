@@ -67,4 +67,26 @@ export interface BodyShape {
   /** 셰이더 uniform용 [a, b, c, h]·[lean, round] — 렌더마다 새 배열을 만들지 않게(리뷰 M3) */
   coreU: readonly number[];
   coreKU: readonly number[];
+  /**
+   * 캐릭터 정본 v2(12-03 오너 확정 — 두 가닥·작은 눈·감·붓 꼬리·얇은 고임). conceptV3 화면에서만 있다(geometry/shape `char2ShapeOf`).
+   * 없으면 지금 몸(v2 운영) 그대로 — 모든 기하 함수가 이 칸이 없을 때 옛 경로를 탄다(렌더 바이트 동일).
+   */
+  char2?: Char2Geo;
+}
+
+/** 캐릭터 정본 v2 기하 수치(W). 순수 숫자만 — worklet으로 그대로 넘긴다 */
+export interface Char2Geo {
+  /** 눈 지름 · 간격 · 바닥에서 높이(몸 높이 비) */
+  eyeD: number;
+  spacing: number;
+  heightFrac: number;
+  /** 가닥 굵기 · 돌출 · 끝 폭 비 · 뿌리 묻힘 */
+  combThick: number;
+  combProtrude: number;
+  combTipRatio: number;
+  combInset: number;
+  /** 가닥별 뿌리 θ(라디안) · 방향(도, 수평에서 위로) · 길이비 */
+  combRoots: readonly [number, number];
+  combAngles: readonly [number, number];
+  combLens: readonly [number, number];
 }
