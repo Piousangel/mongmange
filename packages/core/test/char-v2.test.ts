@@ -12,6 +12,9 @@ import {
   KAKI,
   TAIL,
   TAIL_T3,
+  TAIL_T1,
+  coreSdf,
+  tailBrush,
   angleOf,
   char2ShapeOf,
   clampTailPose,
@@ -55,22 +58,51 @@ function spineLen(pts: readonly { x: number; y: number }[]) {
 }
 
 describe('A 몸 비율(정본 폭:높이 1.56)', () => {
-  it('기본형 윤곽 폭:높이 1.56 ±0.02, 폭 1W, 정수리 곡률 ≥ 0.35W', () => {
-    const b = bbox(coreOutline(1, 720, CHAR2_SHAPE.core));
-    expect(Math.abs(b.w - 1)).toBeLessThan(0.03);
-    expect(b.w / b.h).toBeCloseTo(CHAR2.body.aspect, 1);
+  it('기본형 윤곽 폭:높이 1.56 ±0.02, 폭 1W, 좌우 대칭', () => {
+    const o = coreOutline(1, 720, CHAR2_SHAPE.core);
+    const b = bbox(o);
+    expect(Math.abs(b.w - 1)).toBeLessThan(0.02);
     expect(Math.abs(b.w / b.h - 1.56)).toBeLessThan(0.02);
-    expect(crownRadius(CHAR2_SHAPE.core)).toBeGreaterThanOrEqual(CHAR2.body.crownRadiusMin);
+    expect(b.x0 + b.x1).toBeCloseTo(0, 2);
   });
 
-  it('체형 3단은 정본을 가운데로, 모두 정수리 곡률 하한 이상 · 타고남 인덱스(세이브) 그대로', () => {
+  // 정본 실측(왼쪽 가장자리): 가장 넓은 높이 = 정수리에서 0.67, 바닥 평평한 현 ≈ 0.54W, 정수리 높이 0.05h 아래 반폭 ≥ 0.2W(넓고 둥근 정수리)
+  const halfWidthAt = (t: number) => {
+    const p = CHAR2_SHAPE.core;
+    const y = -p.h / 2 + t * p.h;
+    let x = 0;
+    while (x < 0.6 && coreSdf(-x, y, 1, p) < 0) x += 0.0005;
+    return x;
+  };
+  it('실루엣 = 빵 덩이 돔: 아래 1/3에서 가장 넓고 · 바닥 현 평평 · 정수리 넓고 둥금', () => {
+    let best = 0;
+    let bt = 0;
+    for (let t = 0.02; t < 0.98; t += 0.01) {
+      const w = halfWidthAt(t);
+      if (w > best) {
+        best = w;
+        bt = t;
+      }
+    }
+    expect(bt).toBeGreaterThan(0.55);
+    expect(bt).toBeLessThan(0.75);
+    expect(2 * halfWidthAt(0.995)).toBeGreaterThan(0.45);
+    expect(2 * halfWidthAt(0.995)).toBeLessThan(0.62);
+    expect(halfWidthAt(0.05)).toBeGreaterThan(0.2);
+    // 바닥 모서리는 둥글다(바닥 근처에서 반폭이 한 번에 0.5로 서지 않음)
+    expect(halfWidthAt(0.95)).toBeLessThan(0.4);
+  });
+
+  it('체형 3단은 정본을 가운데로 · 타고남 인덱스(세이브) 그대로', () => {
     expect(CHAR2_BODY_ASPECTS[BASE_TRAITS.body]).toBe(1.56);
     for (let b = 0; b < 3; b++) {
       const sh = char2ShapeOf({ body: b as 0 | 1 | 2, comb: 0, ring: 1 });
       expect(sh.body).toBe(b);
       expect(sh.aspect).toBe(CHAR2_BODY_ASPECTS[b]);
-      expect(crownRadius(sh.core)).toBeGreaterThanOrEqual(CHAR2.body.crownRadiusMin);
+      const bb = bbox(coreOutline(1, 360, sh.core));
+      expect(Math.abs(bb.w / bb.h - CHAR2_BODY_ASPECTS[b]!)).toBeLessThan(0.03);
     }
+    void crownRadius;
   });
 
   it('R8: 몸 크기·모양은 획 수(날)와 무관 — v3 몸은 같은 객체, lookOf 기본형 = 정본', () => {
@@ -105,7 +137,7 @@ describe('B 눈(지름 0.11 · 간격 0.38 · 몸 높이의 0.44)', () => {
   });
 });
 
-describe('C 두 가닥(오른쪽 · 0.125W · 위 45° 아래 15° · 끝 둥금 · 돌출 0.25W)', () => {
+describe('C 두 가닥(오른쪽 · 붓 획 · 위 42° 아래 12° · 끝 둥금 · 돌출 0.27W)', () => {
   const st = (n: number) => combStrands(n, 1, COMB_REST, CHAR2_SHAPE);
 
   it('정확히 두 가닥, 몸 오른쪽 위에서 나온다', () => {
@@ -120,34 +152,38 @@ describe('C 두 가닥(오른쪽 · 0.125W · 위 45° 아래 15° · 끝 둥금
     expect(s[0]!.pts[1]!.y).toBeLessThan(s[1]!.pts[1]!.y);
   });
 
-  it('굵기 0.125W 고정 · 끝 폭 비 1.0 — 획 수(0 · 7 · 30)로 자라지 않음', () => {
-    for (const n of [0, 7, 30]) {
-      for (const g of st(n)) {
-        const body = g.widths.slice(1);
-        for (const w of body) expect(w).toBeCloseTo(CHAR2.comb.thick, 9);
-      }
+  it('붓 획 굵기: 끝 = 위 0.135W · 아래 0.15W(아래가 굵음), 뿌리는 끝보다 굵음, 끝 폭 비 1.0 — 획 수로 자라지 않음', () => {
+    const s = st(0);
+    for (let k = 0; k < 2; k++) {
+      const w = s[k]!.widths;
+      expect(w[w.length - 1]).toBeCloseTo(CHAR2.comb.thicks[k]!, 9);
+      expect(w[1]! / w[w.length - 1]!).toBeGreaterThanOrEqual(1.1);
     }
+    expect(CHAR2.comb.thicks[1]).toBeGreaterThan(CHAR2.comb.thicks[0]);
+    expect(st(0)).toEqual(st(7));
     expect(st(0)).toEqual(st(30));
   });
 
-  it('방향: 위 45° · 아래 15°(±3°, 살짝 휨 포함 뿌리→끝)', () => {
+  it('방향: 위 42° · 아래 12°(±3°, 정본 가운데선 실측)', () => {
     const s = st(0);
     const dir = (g: (typeof s)[number]) => {
       const a = g.pts[1]!;
       const b = g.pts[g.pts.length - 1]!;
       return Math.atan2(a.y - b.y, b.x - a.x) / DEG;
     };
-    expect(Math.abs(dir(s[0]!) - 45)).toBeLessThan(3);
-    expect(Math.abs(dir(s[1]!) - 15)).toBeLessThan(3);
+    expect(Math.abs(dir(s[0]!) - CHAR2.comb.angles[0])).toBeLessThan(3);
+    expect(Math.abs(dir(s[1]!) - CHAR2.comb.angles[1])).toBeLessThan(3);
   });
 
-  it('돌출: 표면 출구에서 둥근 끝 바깥까지 0.25W(±0.01), 두 가닥 같은 길이(기본형)', () => {
-    for (const g of st(0)) {
+  it('돌출: 위 가닥 표면 출구에서 둥근 끝 바깥까지 0.27W(±0.01), 아래 가닥은 그보다 짧다', () => {
+    const reach = (g: ReturnType<typeof st>[number]) => {
       const e = g.pts[1]!;
       const t = g.pts[g.pts.length - 1]!;
-      const reach = Math.hypot(t.x - e.x, t.y - e.y) + g.widths[g.widths.length - 1]! / 2;
-      expect(Math.abs(reach - CHAR2.comb.protrude)).toBeLessThan(0.01);
-    }
+      return Math.hypot(t.x - e.x, t.y - e.y) + g.widths[g.widths.length - 1]! / 2;
+    };
+    const s = st(0);
+    expect(Math.abs(reach(s[0]!) - CHAR2.comb.protrude)).toBeLessThan(0.01);
+    expect(reach(s[1]!)).toBeLessThan(reach(s[0]!) - 0.02);
   });
 
   it('금지 자리 ①이 두 가닥 뿌리를 덮는다(획이 가닥 위에 붙지 않음)', () => {
@@ -211,6 +247,15 @@ describe('E 붓 꼬리(길이 0.5W 고정 · 처진 자세 없음 · T1 · T2 ·
     }
   });
 
+  it('붓털 갈래: 붓대 + 세 갈래, 갈래는 스파인 끝 근처에서만(뿌리에서 0.5W 안)', () => {
+    for (const p of [TAIL_T1, TAIL_T3, { lift: 0, curl: 0, hook: 0, phase: 0.3, sway: 7 }]) {
+      const b = tailBrush(1, p, CHAR2_SHAPE);
+      expect(b).toHaveLength(4);
+      const r = b[0]!.pts[0]!;
+      for (const g of b) for (const q of g.pts) expect(Math.hypot(q.x - r.x, q.y - r.y)).toBeLessThan(TAIL.length + 0.05);
+    }
+  });
+
   it('처짐 금지(P1): 감지 않은 자세(curl 0)는 어떤 점도 뿌리보다 아래로 가지 않는다', () => {
     for (const p of poses) {
       const t = tailSpine(1, p, CHAR2_SHAPE);
@@ -262,11 +307,12 @@ describe('E 붓 꼬리(길이 0.5W 고정 · 처진 자세 없음 · T1 · T2 ·
   });
 });
 
-describe('F 얇은 회색 고임(1.15W 고정 · α 0.18)', () => {
-  it('고임 폭 1.15W, 알파 = 접지 그림자 0.18, 애도 날 한 단계 엷게', () => {
+describe('F 얇은 회색 고임(1.15W 고정 · 알파 ≤ 0.18)', () => {
+  it('고임 폭 1.15W, 알파 0.14~0.18, 애도 날 한 단계 엷게', () => {
     expect(CHAR2_SHAPE.ringWidth).toBe(1.15);
     for (let b = 0; b < 3; b++) for (let c = 0; c < 4; c++) expect(char2ShapeOf({ body: b as 0, comb: c as 0, ring: 0 }).ringWidth).toBe(1.15);
-    expect(CHAR2.ring.alpha).toBe(0.18);
+    expect(CHAR2.ring.alpha).toBeLessThanOrEqual(0.18); // 접지 그림자 상한 안, 정본 실측 0.14~0.16
+    expect(CHAR2.ring.alpha).toBeGreaterThanOrEqual(0.14);
     expect(CHAR2.ring.alphaGrief).toBeLessThan(CHAR2.ring.alpha);
     expect(BASE_SHAPE.ringWidth).toBe(1.3);
   });

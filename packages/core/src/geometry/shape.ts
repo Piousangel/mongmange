@@ -4,7 +4,7 @@ import { COMB, FORBIDDEN, RING } from '../visual/bodySpec';
 import { CHAR2, CHAR2_BODY_ASPECTS, CHAR2_COMB_SHAPES } from '../visual/charV2';
 import { BASE_TRAITS, BODY_ASPECTS, COMB_SHAPES, type Traits } from '../visual/traits';
 import { deriveForbidden } from './comb';
-import { coreParams, coreRadius1 } from './core';
+import { coreParams, coreRadius1, type CoreParams } from './core';
 import type { BodyShape, Char2Geo } from './types';
 
 /** 체형별 금지 자리(빗 뿌리 파생은 bisection이 많아 한 번만) */
@@ -49,13 +49,17 @@ const DEG = Math.PI / 180;
 function build2(body: number, comb: number): BodyShape {
   const aspect = CHAR2_BODY_ASPECTS[body]!;
   const lens = CHAR2_COMB_SHAPES[comb]!;
-  const core = coreParams(aspect);
+  // 실측 윤곽 몸: 타원 매개는 빛 법선 · 경계 상자 근사(꼭대기 = −h/2), 앞 기울기 0(정본 좌우 대칭)
+  const h = 1 / aspect;
+  const core: CoreParams = { a: 0.5, b: h * 0.62, c: h * 0.62 - h / 2, h, lean: 0, round: 0.07, prof: CHAR2.body.profile };
   const c = CHAR2.comb;
   const char2: Char2Geo = {
     eyeD: CHAR2.eye.diameter,
     spacing: CHAR2.eye.spacing,
     heightFrac: CHAR2.eye.heightFrac,
     combThick: c.thick,
+    combThicks: [c.thicks[0], c.thicks[1]],
+    combRootK: c.rootK,
     combProtrude: c.protrude,
     combTipRatio: c.tipRatio,
     combInset: c.rootInset,

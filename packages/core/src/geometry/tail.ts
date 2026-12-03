@@ -11,11 +11,20 @@ export const TAIL = {
   /** 뿌리 굵기 · 붓끝 굵기(W) */
   rootWidth: 0.1,
   tipWidth: 0.03,
-  /** 뿌리 = 몸 뒤 중간 높이(몸 실루엣 안 — 몸에 가려 나와 한 덩어리 먹이 된다). 핵 크기 s에 비례 */
-  rootX: -0.3,
-  rootY: 0.0,
-  /** 쉬는 세움 정도(T2 기본) */
-  restLift: 0.2,
+  /**
+   * 뿌리 = 몸 뒤 중간 높이(몸 실루엣 안 — 몸에 가려 나와 한 덩어리 먹이 된다). 핵 크기 s에 비례.
+   * 쉬면(lift 0) 몸 뒤에서 왼쪽 어깨 너머로 비스듬히 붓끝만 살짝(정면 정본엔 꼬리가 거의 안 보임 — 곧게 세우면 귀 · 뿔로, 옆으로 뻗으면 팔로 읽힌다),
+   * 세우면(lift 1) 왼쪽 어깨 뒤에서 하늘로
+   */
+  rootX: -0.1,
+  rootY: 0.1,
+  rootXUp: -0.32,
+  rootYUp: 0.02,
+  /** 쉬는 세움 정도(T2 기본) — 정면 정본처럼 꼬리는 몸 뒤에 */
+  restLift: 0,
+  /** 붓털 갈래: 이 비율부터 세 갈래(가운데 · 양옆), 끝에서 벌어지는 폭(W) */
+  splitAt: 0.72,
+  splitSpread: 0.035,
   /** T2 흔들림 폭(도) */
   swayDeg: 7,
   /** T1: 0.4초에 세우고 1.5초 유지, 0.4초에 내려 T2로 */
@@ -102,16 +111,16 @@ export function tailSpine(s: number, poseIn: TailPose, shape: BodyShape): { pts:
   const p = clampTailPose(poseIn);
   const L0 = TAIL.length * s;
   let L = L0;
-  const rx = TAIL.rootX * s;
-  const ry = TAIL.rootY * s;
+  const rx = (TAIL.rootX + (TAIL.rootXUp - TAIL.rootX) * p.lift) * s;
+  const ry = (TAIL.rootY + (TAIL.rootYUp - TAIL.rootY) * p.lift) * s;
   const N = 40;
   const ds = L / N;
   // ① 위로 가는 꼬리(T1 · T2 · T4)
   const ux: number[] = [rx];
   const uy: number[] = [ry];
-  // 쉬면 왼쪽으로 낮게 나와 끝이 위로 말리는 J(붓털 묶음), 세우면 뿌리부터 하늘로
-  const phi0 = 168 - 62 * p.lift;
-  const phi1 = 92 - 10 * p.lift;
+  // 쉬면 몸 뒤에서 왼쪽 위로 비스듬히(약 140°), 세우면 뿌리부터 위로 · 끝이 하늘로
+  const phi0 = 148 - 28 * p.lift;
+  const phi1 = 125 - 37 * p.lift;
   for (let i = 0; i < N; i++) {
     const u = (i + 0.5) / N;
     let phi = phi0 + (phi1 - phi0) * Math.pow(u, 1.3);
@@ -166,8 +175,8 @@ export function tailSpine(s: number, poseIn: TailPose, shape: BodyShape): { pts:
   for (let i = 0; i < TAIL.points; i++) {
     const u = i / (TAIL.points - 1);
     pts.push({ x: r.x[i]!, y: r.y[i]!, t: i * 10 });
-    // 붓털 묶음: 뿌리 굵고 끝으로 모인다(끝 비백은 렌더러 칠이 얹는다)
-    widths.push((TAIL.tipWidth + (TAIL.rootWidth - TAIL.tipWidth) * (1 - Math.pow(u, 2.6))) * s);
+    // 붓대처럼 굵게 가다가 끝에서 모인다(끝 갈래는 tailBrush)
+    widths.push((TAIL.tipWidth + (TAIL.rootWidth - TAIL.tipWidth) * (1 - Math.pow(u, 4))) * s);
   }
   return { pts, widths };
 }
@@ -194,4 +203,36 @@ export function tailPoseAt(t: number, t1Since: number, night: number, mood: Tail
   const lift = TAIL.restLift + (1 - TAIL.restLift) * w1;
   const sway = rm ? 0 : TAIL.swayDeg * (1 - w1) * (1 - n);
   return { lift: lift * (1 - n), curl: n, hook: 0, phase: rm ? 0 : (t / period) % 1, sway };
+}
+
+/**
+ * 렌더용 붓 꼬리: 붓대(뿌리 → splitAt + 여유) + 끝 붓털 세 갈래(가운데는 끝까지, 양옆은 조금 짧게 벌어짐).
+ * 길이 · 굵기는 tailSpine 그대로(갈래도 그 스파인 위에서 나온다)
+ */
+export function tailBrush(s: number, pose: TailPose, shape: BodyShape): { pts: RawPoint[]; widths: number[] }[] {
+  'worklet';
+  const sp = tailSpine(s, pose, shape);
+  const n = sp.pts.length;
+  const k0 = Math.floor(TAIL.splitAt * (n - 1));
+  const out: { pts: RawPoint[]; widths: number[] }[] = [];
+  const mainEnd = Math.min(n - 1, k0 + 2);
+  out.push({ pts: sp.pts.slice(0, mainEnd + 1), widths: sp.widths.slice(0, mainEnd + 1) });
+  for (let side = -1; side <= 1; side++) {
+    const pts: RawPoint[] = [];
+    const widths: number[] = [];
+    const last = side === 0 ? n - 1 : n - 2;
+    for (let i = k0; i <= last; i++) {
+      const a = sp.pts[Math.max(0, i - 1)]!;
+      const b = sp.pts[Math.min(n - 1, i + 1)]!;
+      const dl = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+      const nx = -(b.y - a.y) / dl;
+      const ny = (b.x - a.x) / dl;
+      const u = (i - k0) / Math.max(1, n - 1 - k0);
+      const off = side * (0.022 + TAIL.splitSpread * u) * s;
+      pts.push({ x: sp.pts[i]!.x + nx * off, y: sp.pts[i]!.y + ny * off, t: i * 10 });
+      widths.push((0.05 - 0.024 * u) * s);
+    }
+    out.push({ pts, widths });
+  }
+  return out;
 }

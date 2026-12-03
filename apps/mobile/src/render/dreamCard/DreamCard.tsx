@@ -68,7 +68,7 @@ import {
   kakiAnchor,
   kakiShape,
   kakiTone,
-  tailSpine,
+  tailBrush,
   type KakiMode,
 } from '@mong/core';
 import { Image as SkImageNode } from '@shopify/react-native-skia';
@@ -340,8 +340,7 @@ function bodyGeometry(nStrokes: number, s: number, comb = true, shape?: BodyShap
   // 캐릭터 정본 v2(shape.char2): 꿈꾸는 몸 = 잠 → 붓 꼬리 T3(감음 · 움직임 0, 애도 날도 같음). 감은 정수리 가운데(그림은 몸 위에 따로)
   const c2 = comb && shape?.char2 ? shape : null;
   if (c2) {
-    const tl = tailSpine(s, TAIL_T3, c2);
-    combs.push(buildRibbon(tl.pts, { widths: combScale === 1 ? tl.widths : tl.widths.map((w) => w * combScale), roundStart: true, roundEnd: true }));
+    for (const tl of tailBrush(s, TAIL_T3, c2)) combs.push(buildRibbon(tl.pts, { widths: combScale === 1 ? tl.widths : tl.widths.map((w) => w * combScale), roundStart: true, roundEnd: true }));
   }
   const kaki = c2 ? kakiGeo(s, c2) : null;
   const eyeScale = eyeScale0 * eyeSizeK(shape?.char2);

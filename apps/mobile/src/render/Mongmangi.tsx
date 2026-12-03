@@ -65,7 +65,7 @@ import {
   kakiAnchor,
   kakiShape,
   kakiTone,
-  tailSpine,
+  tailBrush,
   type TailPose,
 } from '@mong/core';
 import { useMemo, useState } from 'react';
@@ -193,8 +193,6 @@ function kakiPaths() {
 const KAKI_DAY = kakiTone('day');
 const KAKI_NIGHT = kakiTone('night');
 const KAKI_GRIEF = kakiTone('grief');
-/** 꼬리 텍스처 번호(빗 40·41 다음 — 셰이더는 ≥ 40을 빗 칠로 본다: 몸 먹 + 끝 비백) */
-const TAIL_TEX_ID = 42;
 
 const LIGHT_DIR = bodyLightDir();
 const LIGHT_DAY = hexToRgb(BODY_LIGHT.lightDay);
@@ -388,9 +386,10 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
   const paint = useMemo(() => {
     const [n, b, i] = key.split('|').map(Number) as [number, number, number];
     // 가장자리 효과: 정본은 pt 고정, LOD에서는 W 단위(블러 0.004W·닫힘 ≤ 틈/3, 블러 장치 0.5px 하한)
-    const e = bodyEdgePt(mode === 'A' ? EDGE.bleedPx * 0.4 : 0.8, grammar.closePt, bodyPt, L, dpr);
+    // 캐릭터 정본 v2: 가장자리 수채 번짐을 조금 더(정본 쪽)
+    const e = bodyEdgePt(mode === 'A' ? EDGE.bleedPx * (char2 ? 0.75 : 0.4) : 0.8, grammar.closePt, bodyPt, L, dpr);
     return makeBodyPaint(n / 20, b / 10, i / 20, e.blurPt, e.closePt, inkL.dayBody, nightBody, L.grain, volumeOn ? { hex: NIGHT_BODY_V3.rim, alpha: NIGHT_BODY_V3.rimAlpha } : undefined);
-  }, [key, mode, grammar, inkL, L, bodyPt, dpr, nightBody, volumeOn]);
+  }, [key, mode, grammar, inkL, L, bodyPt, dpr, nightBody, volumeOn, char2]);
 
   const base = useDerivedValue(() => {
     const f = frame.value;
@@ -475,13 +474,15 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
       }
     }
     if (tp) {
-      // 붓 꼬리: 몸 coverage에 합쳐 한 덩어리 먹(뿌리는 몸 뒤에 묻힘). 64pt 아래 LOD 굵기는 빗과 같은 배율
-      const t = tailSpine(f.s, tp, shape);
-      const tw = combScale === 1 ? t.widths : t.widths.map((x) => x * combScale);
-      mask.push(buildRibbon(t.pts, { widths: tw, roundStart: true, roundEnd: true }));
-      const pad = (2 * OVERLAY_PAD_PT) / f.wpx;
-      ink.push(buildRibbon(t.pts, { widths: tw.map((x) => x + pad), roundStart: true, roundEnd: true }));
+      // 붓 꼬리: 붓대 + 끝 붓털 세 갈래를 몸 coverage에 합쳐 한 덩어리 먹(뿌리는 몸 뒤에 묻힘). 64pt 아래 LOD 굵기는 빗과 같은 배율
+      const parts = tailBrush(f.s, tp, shape);
+      for (let i = 0; i < parts.length; i++) {
+        const tw = combScale === 1 ? parts[i]!.widths : parts[i]!.widths.map((x) => x * combScale);
+        mask.push(buildRibbon(parts[i]!.pts, { widths: tw, roundStart: true, roundEnd: true }));
+      }
     }
+    // 캐릭터 정본 v2: 가닥 · 꼬리는 몸과 같은 먹 한 덩어리(덧칠 비백 줄무늬 없음 — 정본은 번진 붓 획)
+    if (char2) ink.length = 0;
     const out = { key, mask, ink };
     combCache.value = out;
     return out;
@@ -510,8 +511,7 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
     const ci = combRibbons.value.ink;
     for (let i = 0; i < ci.length; i++) {
       rs.push(ci[i]!);
-      // 캐릭터 정본 v2: 마지막 리본 = 꼬리
-      ids.push(char2 && i === ci.length - 1 ? TAIL_TEX_ID : COMB_TEX_ID + i);
+      ids.push(COMB_TEX_ID + i);
     }
     return ribbonsToVerts(rs, ids);
   });
@@ -608,7 +608,9 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
   const eyeHoleOpacity = useDerivedValue(() => 1 - frame.value.night);
   // 눈 소실 결함(D-24 조사): GPU Skia는 경로의 블러 마스크 장치 sigma가 약 0.33px 미만이면 경로를 아예 안 그린다.
   // 0.006W는 몸 폭 22pt·2x에서 0.26px → 눈이 통째로 사라졌다. W 단위 블러는 모두 장치 0.5px 하한을 건다(core maskSigmaW)
-  const eyeBlur = useDerivedValue(() => maskSigmaW(0.006, frame.value.wpx, dpr));
+  // 캐릭터 정본 v2: 테 없는 또렷한 미색 원(블러를 하한 가까이)
+  const eyeBlurW = char2 ? 0.0015 : 0.006;
+  const eyeBlur = useDerivedValue(() => maskSigmaW(eyeBlurW, frame.value.wpx, dpr));
   const freshBlur = useDerivedValue(() => maskSigmaW(0.05, frame.value.wpx, dpr));
   const groundBlur = useDerivedValue(() => maskSigmaW(0.02, frame.value.wpx, dpr));
   const eyeNightOpacity = useDerivedValue(() => frame.value.night);
@@ -972,7 +974,7 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
             <Path path={eyes} color="black" blendMode="dstOut" opacity={eyeHoleOpacity}>
               <BlurMask blur={eyeBlur} style="normal" />
             </Path>
-            {lightOn && (
+            {lightOn && !char2 && (
               // dstOver: 몸이 칠해진 곳에는 안 보이고 방금 뺀 구멍(투명)에만 깔린다 — 위로 민 사본이 구멍과 겹친 위쪽 띠만 남는다.
               // 눈 구멍 경로로 클립(리뷰 M3): 먹이 덜 찬 동안(ink < 1) 몸 전체가 반투명이라 dstOver가 구멍 밖 몸에도 비치던 것을 막는다
               <Group clip={eyes}>

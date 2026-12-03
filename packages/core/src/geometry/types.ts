@@ -82,6 +82,9 @@ export interface Char2Geo {
   heightFrac: number;
   /** 가닥 굵기 · 돌출 · 끝 폭 비 · 뿌리 묻힘 */
   combThick: number;
+  /** 가닥별 끝 굵기(위, 아래) · 뿌리 굵기 비 */
+  combThicks: readonly [number, number];
+  combRootK: number;
   combProtrude: number;
   combTipRatio: number;
   combInset: number;

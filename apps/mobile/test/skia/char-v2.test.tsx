@@ -33,7 +33,7 @@ async function shot(o: Partial<import('./render').MongShot>, name?: string) {
 
 describe('캐릭터 정본 v2 렌더(Mongmangi)', () => {
   it('낮 정면: 감 주홍이 정수리 가운데 위, 몸 안 · 고임 · 가닥 · 꼬리에는 주홍 0', async () => {
-    const s = await shot({ night: 0, eyeB: 'open' }, 'char-v2-front-day');
+    const s = await shot({ night: 0, eyeB: 'open' }, 'char-v2b-front-day');
     const p = core.CHAR2_SHAPE.core;
     const a = core.kakiAnchor(1, core.CHAR2_SHAPE);
     // 감 열매 가운데(바닥에서 열매 높이 절반 위)
@@ -71,13 +71,15 @@ describe('캐릭터 정본 v2 렌더(Mongmangi)', () => {
       expect(lum(rgbAt(s, s.cx + m.x * s.w, s.cy + m.y * s.w))).toBeLessThan(70);
       expect(m.x).toBeGreaterThan(0.3);
     }
+    // 쉬는 꼬리(정면 기본): 몸 뒤에서 왼쪽 어깨 너머로 붓끝만 살짝 — 끝 가까운 점은 몸 밖(왼쪽) 몸 먹, 몸 폭 밖으로 0.25W 넘게 나오지 않음
     const t = core.tailSpine(1, core.TAIL_REST, core.CHAR2_SHAPE).pts;
-    const tm = t[Math.floor(t.length * 0.8)]!;
-    expect(tm.x).toBeLessThan(-0.45);
-    expect(lum(rgbAt(s, s.cx + tm.x * s.w, s.cy + tm.y * s.w))).toBeLessThan(80);
+    const tm = t[t.length - 4]!;
+    expect(tm.x).toBeLessThan(-0.4);
+    for (const q of t) expect(q.x).toBeGreaterThan(-0.75);
+    expect(lum(rgbAt(s, s.cx + tm.x * s.w, s.cy + tm.y * s.w))).toBeLessThan(90);
     // 고임: 바닥 아래 0.03W 줄에서 몸 폭 밖(0.54W)은 회색(바탕보다 어둡고 몸보다 훨씬 밝음), 0.6W 밖은 바탕에 가까움
     const bg = lum(core.hexRgb(core.PALETTE.day.bg));
-    const gy = s.cy + (core.CHAR2_SHAPE.core.h / 2 + 0.03) * s.w;
+    const gy = s.cy + (core.CHAR2_SHAPE.core.h / 2 + core.CHAR2.ring.dy) * s.w;
     const g1 = lum(rgbAt(s, s.cx + 0.52 * s.w, gy));
     expect(g1).toBeLessThan(bg - 6);
     expect(g1).toBeGreaterThan(bg - 60);
@@ -85,23 +87,24 @@ describe('캐릭터 정본 v2 렌더(Mongmangi)', () => {
   }, 180000);
 
   it('애도 날: 감 주홍 0(먹색 엷게), 꼬리 T3(위로 선 꼬리 없음)', async () => {
-    const s = await shot({ night: 0, eyeB: 'open', mourn: true }, 'char-v2-mourn');
+    const s = await shot({ night: 0, eyeB: 'open', mourn: true }, 'char-v2b-mourn');
     let n = 0;
     for (let i = 0; i < s.rgba.length; i += 4) if (orange([s.rgba[i]!, s.rgba[i + 1]!, s.rgba[i + 2]!])) n++;
     expect(n).toBe(0);
-    const t = core.tailSpine(1, core.TAIL_REST, core.CHAR2_SHAPE).pts;
-    const tm = t[Math.floor(t.length * 0.8)]!;
-    expect(lum(rgbAt(s, s.cx + tm.x * s.w, s.cy + tm.y * s.w))).toBeGreaterThan(150);
+    // 꼬리 T3: 몸 왼쪽 바깥(0.56W 밖)에 꼬리 먹이 없다(감은 꼬리는 몸 윤곽 안쪽)
+    let outside = 0;
+    for (let y = 0; y < s.height; y++) for (let x = 0; x < s.cx - 0.56 * s.w; x++) if (lum(rgbAt(s, x, y)) < 80) outside++;
+    expect(outside).toBe(0);
   }, 180000);
 
   it('T1 세움: 꼬리 끝이 쉬는 자세보다 위 — 64px · 밤 캡처', async () => {
-    const up = await shot({ night: 0, eyeB: 'joy', tail: core.TAIL_T1 }, 'char-v2-t1');
+    const up = await shot({ night: 0, eyeB: 'joy', tail: core.TAIL_T1 }, 'char-v2b-t1');
     const t = core.tailSpine(1, core.TAIL_T1, core.CHAR2_SHAPE).pts;
-    const tip = t[t.length - 2]!;
+    const tip = t[t.length - 4]!;
     expect(lum(rgbAt(up, up.cx + tip.x * up.w, up.cy + tip.y * up.w))).toBeLessThan(90);
-    await shot({ night: 1, tail: core.tailPoseAt(0, -1, 1, 'normal', false) }, 'char-v2-front-night');
+    await shot({ night: 1, tail: core.tailPoseAt(0, -1, 1, 'normal', false) }, 'char-v2b-front-night');
     // 64px 판독: 몸 폭 64 장치 px(32pt × 2) — 감 주홍 · 두 눈이 남는다
-    const sm = await shot({ wpx: 32, dpr: 2, night: 0, eyeB: 'open', lod: true }, 'char-v2-64px');
+    const sm = await shot({ wpx: 32, dpr: 2, night: 0, eyeB: 'open', lod: true }, 'char-v2b-64px');
     let n = 0;
     for (let i = 0; i < sm.rgba.length; i += 4) if (orange([sm.rgba[i]!, sm.rgba[i + 1]!, sm.rgba[i + 2]!])) n++;
     expect(n).toBeGreaterThan(20);

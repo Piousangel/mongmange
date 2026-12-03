@@ -43,12 +43,13 @@ export function combStrands2(s: number, pose: CombPose, shape: BodyShape): { pts
   const g = shape.char2!;
   const cp = shape.core;
   const grow = Math.max(pose.grow, 0.001);
-  const thick = g.combThick * grow;
+  void g.combThick;
   const dA = pose.angle - COMB_REST.angle;
   const dS = pose.spread - COMB_REST.spread;
   const wob = [pose.wobble0, pose.wobble1];
   const out: { pts: RawPoint[]; widths: number[] }[] = [];
   for (let k = 0; k < 2; k++) {
+    const thick = g.combThicks[k]! * grow;
     const th = g.combRoots[k]!;
     const r = coreRadius1(th, cp) * s;
     const ex = Math.sin(th) * r;
@@ -57,20 +58,23 @@ export function combStrands2(s: number, pose: CombPose, shape: BodyShape): { pts
     const ux = Math.cos(ang0);
     const uy = -Math.sin(ang0);
     // 스파인 길이 = 돌출 − 둥근 끝 반경(끝 바깥이 표면에서 정확히 protrude)
-    const len = Math.max(0, g.combProtrude * g.combLens[k]! - g.combThick / 2) * grow;
+    const len = Math.max(0, g.combProtrude * g.combLens[k]! - g.combThicks[k]! / 2) * grow;
     const pts: RawPoint[] = [];
     const widths: number[] = [];
     pts.push({ x: ex - ux * g.combInset, y: ey - uy * g.combInset, t: 0 });
-    widths.push(thick * 1.05);
+    widths.push(thick * g.combRootK);
     const seg = 8;
+    // 정본 가닥은 거의 곧은 붓 획(휨을 주면 뿔 · 가지로 읽힌다)
     const bendR = 1.1;
-    const bendK = 0.12;
+    const bendK = 0;
     for (let i = 0; i <= seg; i++) {
       const along = (len * i) / seg;
       const a = ang0 + (along / bendR) * bendK;
       pts.push({ x: ex + Math.cos(a) * along, y: ey - Math.sin(a) * along, t: 10 + i * 10 });
       const tip = along / Math.max(len, 1e-4);
-      widths.push(thick * (1 - (1 - g.combTipRatio) * tip * tip));
+      // 붓 획: 뿌리 쪽 굵게(rootK) → 가운데부터 끝 굵기로, 끝은 둥근 끝(끝 폭 비 tipRatio)
+      const rootPart = (g.combRootK - 1) * (1 - Math.min(1, tip / 0.6)) * (1 - Math.min(1, tip / 0.6));
+      widths.push(thick * (1 + rootPart) * (1 - (1 - g.combTipRatio) * tip * tip));
     }
     out.push({ pts, widths });
   }
