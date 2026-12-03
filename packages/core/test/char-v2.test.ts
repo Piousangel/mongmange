@@ -321,15 +321,44 @@ describe('레이어 래스터 기준(layout.json 대조)', () => {
     expect(lay.eyes.heightFrac).toBeCloseTo(CHAR2_RASTER.eyes.heightFrac, 6);
     // 정본 눈 간격(0.38)과 래스터 실측이 같다
     expect(CHAR2_RASTER.eyes.spacing).toBeCloseTo(CHAR2.eye.spacing, 2);
+    expect(lay.kaki.dx).toBeCloseTo(CHAR2_RASTER.kaki.dx, 6);
+    expect(lay.kaki.sink).toBeCloseTo(CHAR2_RASTER.kaki.sink, 6);
+    for (const k of ['width', 'height', 'dy', 'alpha'] as const) expect(lay.ring[k]).toBeCloseTo(CHAR2_RASTER.ring[k], 6);
     // 래스터 긴 변 ≥ 1024
     expect(Math.max(...CHAR2_RASTER.body.size)).toBeGreaterThanOrEqual(1024);
   });
+
+  it('생성 판 몸이 정본 그림과 ±3% 안(폭:높이 · 눈 간격 · 눈 높이 · 눈 지름 — 정본 컷 실측 1.4576 · 0.3784 · 0.4126 · 0.1115)', () => {
+    const near = (v: number, ref: number) => expect(Math.abs(v / ref - 1)).toBeLessThan(0.03);
+    near(CHAR2_RASTER.aspect, 1.4576);
+    near(CHAR2_RASTER.eyes.spacing, 0.3784);
+    near(CHAR2_RASTER.eyes.heightFrac, 0.4126);
+    near(CHAR2_RASTER.eyes.diameter, 0.1115);
+  });
+
+  it('꼬리 래스터 기준 = tails.json, 뿌리는 몸 왼쪽(몸 뒤) · 래스터 안', () => {
+    const raw = Object.values(import.meta.glob<string>('../../../apps/mobile/assets/character/tails.json', { query: '?raw', import: 'default', eager: true }))[0]!;
+    const tl = JSON.parse(raw);
+    for (const id of ['front', 't1', 't2', 't3'] as const) {
+      const c = CHAR2_RASTER.tails[id];
+      expect(tl[id].size).toEqual([...c.size]);
+      expect(tl[id].root[0]).toBeCloseTo(c.root[0], 6);
+      expect(tl[id].root[1]).toBeCloseTo(c.root[1], 6);
+      expect(tl[id].rootW[0]).toBeCloseTo(c.rootW[0], 6);
+      expect(tl[id].rootW[1]).toBeCloseTo(c.rootW[1], 6);
+      expect(c.rootW[0]).toBeLessThan(-0.2);
+      expect(c.root[0]).toBeGreaterThanOrEqual(0);
+      expect(c.root[0]).toBeLessThanOrEqual(c.size[0]);
+    }
+  });
 });
 
-describe('F 얇은 회색 고임(1.15W 고정 · 알파 ≤ 0.18)', () => {
-  it('고임 폭 1.15W, 알파 0.14~0.18, 애도 날 한 단계 엷게', () => {
-    expect(CHAR2_SHAPE.ringWidth).toBe(1.15);
-    for (let b = 0; b < 3; b++) for (let c = 0; c < 4; c++) expect(char2ShapeOf({ body: b as 0, comb: c as 0, ring: 0 }).ringWidth).toBe(1.15);
+describe('F 얇은 회색 고임(정본 실측 폭 고정 · 알파 ≤ 0.18)', () => {
+  it('고임 폭 = v9 실측(1.2~1.3W), 알파 0.14~0.18, 애도 날 한 단계 엷게', () => {
+    expect(CHAR2_SHAPE.ringWidth).toBeCloseTo(CHAR2_RASTER.ring.width, 9);
+    expect(CHAR2_SHAPE.ringWidth).toBeGreaterThan(1.2);
+    expect(CHAR2_SHAPE.ringWidth).toBeLessThan(1.3);
+    for (let b = 0; b < 3; b++) for (let c = 0; c < 4; c++) expect(char2ShapeOf({ body: b as 0, comb: c as 0, ring: 0 }).ringWidth).toBe(CHAR2_SHAPE.ringWidth);
     expect(CHAR2.ring.alpha).toBeLessThanOrEqual(0.18); // 접지 그림자 상한 안, 정본 실측 0.14~0.16
     expect(CHAR2.ring.alpha).toBeGreaterThanOrEqual(0.14);
     expect(CHAR2.ring.alphaGrief).toBeLessThan(CHAR2.ring.alpha);

@@ -72,6 +72,7 @@ import {
   tailBrush,
   type KakiMode,
   CHAR2_RASTER,
+  KAKI,
 } from '@mong/core';
 import { charRasters, useCharRasters } from '../charRasters';
 import { Image as SkImageNode } from '@shopify/react-native-skia';
@@ -344,7 +345,7 @@ function bodyGeometry(nStrokes: number, s: number, comb = true, shape?: BodyShap
     : [];
   // 캐릭터 정본 v2(shape.char2): 꿈꾸는 몸 = 잠 → 붓 꼬리 T3(감음 · 움직임 0, 애도 날도 같음). 감은 정수리 가운데(그림은 몸 위에 따로)
   const c2 = comb && shape?.char2 ? shape : null;
-  if (c2) {
+  if (c2 && !charRasters()?.tails) {
     for (const tl of tailBrush(s, TAIL_T3, c2)) combs.push(buildRibbon(tl.pts, { widths: combScale === 1 ? tl.widths : tl.widths.map((w) => w * combScale), roundStart: true, roundEnd: true }));
   }
   const kaki = c2 ? kakiGeo(s, c2) : null;
@@ -385,12 +386,17 @@ function kakiGeo(s: number, shape: BodyShape) {
   }
   // 정본 래스터 감 상자(감 바닥 가운데 = 자리)
   const R = CHAR2_RASTER.kaki;
-  const rect = { x: a.x - (R.wOfBody / 2) * s, y: a.y - R.hOfBody * s, width: R.wOfBody * s, height: R.hOfBody * s };
+  const sink = (R.sink - KAKI.sink) * s;
+  const rect = { x: a.x + (R.dx - R.wOfBody / 2) * s, y: a.y + sink - R.hOfBody * s, width: R.wOfBody * s, height: R.hOfBody * s };
+  // 붓 꼬리 T3(감음 — 꿈꾸는 몸 = 잠, 애도 날도 같음) 래스터 상자: 뿌리 = 몸 뒤 왼쪽 아래
+  const T = CHAR2_RASTER.tails.t3;
+  const kw = CHAR2_RASTER.body.bodyW;
+  const tail = { x: (T.rootW[0] - T.root[0] / kw) * s, y: (shape.core.h / 2 + T.rootW[1] - T.root[1] / kw) * s, width: (T.size[0] / kw) * s, height: (T.size[1] / kw) * s };
   // 정본 래스터 몸 상자(몸 폭 = s, 정수리 = −h/2 · s, 체형이 다르면 세로만 늘임 — Mongmangi와 같은 식)
   const B = CHAR2_RASTER.body;
   const sy = shape.core.h / ((B.bottom - B.top) / B.bodyW);
   const body = { x: (-B.cx / B.bodyW) * s, y: (-shape.core.h / 2 - (B.top / B.bodyW) * sy) * s, width: (B.size[0] / B.bodyW) * s, height: (B.size[1] / B.bodyW) * sy * s };
-  return { fruit: polyPath(mv(k.fruit)), leaves: leaves.build(), stem: polyPath(mv(k.stem)), s, rect, body };
+  return { fruit: polyPath(mv(k.fruit)), leaves: leaves.build(), stem: polyPath(mv(k.stem)), s, rect, body, tail };
 }
 
 /** 정본 래스터 몸(몸 + 두 가닥) — 색을 입혀 그린다. 래스터가 없으면 null(벡터 몸) */
@@ -399,6 +405,7 @@ function RasterBody({ k, color }: { k: NonNullable<BodyGeo['kaki']>; color: stri
   if (!r) return null;
   return (
     <>
+      {r.tails && <SkImageNode image={r.tails.t3} rect={k.tail} fit="fill" />}
       <SkImageNode image={r.body} rect={k.body} fit="fill">
         <BlendColor color={color} mode="srcIn" />
       </SkImageNode>

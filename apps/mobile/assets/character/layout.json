@@ -1,27 +1,35 @@
 {
- "src": "owner-front-2026-12-03.png",
+ "src": "v9-front-clean.png",
  "body": {
   "size": [
-   1050,
-   745
+   1200,
+   853
   ],
-  "scale": 2.5,
-  "bodyW": 860.0,
-  "cx": 445.0,
-  "top": 135.0,
-  "bottom": 722.5
+  "bodyW": 984.38,
+  "cx": 510.51,
+  "top": 155.73,
+  "bottom": 830.77
  },
  "kaki": {
   "size": [
-   480,
-   324
+   520,
+   316
   ],
-  "wOfBody": 0.3488,
-  "hOfBody": 0.2355
+  "wOfBody": 0.3629,
+  "hOfBody": 0.2205,
+  "dx": 0.0122,
+  "sink": 0.0587
  },
- "aspect": 1.4638,
+ "aspect": 1.4582,
  "eyes": {
-  "spacing": 0.3794,
-  "heightFrac": 0.4128
+  "spacing": 0.3766,
+  "heightFrac": 0.4138,
+  "diameter": 0.1116
+ },
+ "ring": {
+  "width": 1.272,
+  "height": 0.2684,
+  "dy": -0.0333,
+  "alpha": 0.146
  }
 }

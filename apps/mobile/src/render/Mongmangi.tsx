@@ -63,6 +63,7 @@ import {
   type StrokeRecord,
   CHAR2,
   CHAR2_RASTER,
+  KAKI,
   TAIL_REST,
   TAIL_T3,
   eyeSizeK,
@@ -177,6 +178,16 @@ interface Props {
    */
   mourn?: boolean;
 }
+
+/** 붓 꼬리 래스터: 뿌리를 원점으로 둔 상자(W, 몸 래스터와 같은 축척) */
+const TAIL_IDS = ['front', 't1', 't2', 't3'] as const;
+const TAIL_RECT = Object.fromEntries(
+  TAIL_IDS.map((id) => {
+    const t = CHAR2_RASTER.tails[id];
+    const k = CHAR2_RASTER.body.bodyW;
+    return [id, { x: -t.root[0] / k, y: -t.root[1] / k, width: t.size[0] / k, height: t.size[1] / k }];
+  }),
+) as Record<(typeof TAIL_IDS)[number], { x: number; y: number; width: number; height: number }>;
 
 /** 감 모양(W, 감 바닥 가운데 원점) — 경로는 한 번만 만든다 */
 let KAKI_PATHS: { fruit: ReturnType<typeof polyPathOf>; leaves: ReturnType<typeof polyPathOf>; stem: ReturnType<typeof polyPathOf> } | null = null;
@@ -358,6 +369,8 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
   // 정본 레이어 래스터(몸 + 두 가닥 · 질감 · 감). 들어오기 전 · 후보 B 모드는 벡터 몸(실측 윤곽)
   const ras = useCharRasters(!!char2);
   const rasOn = !!ras && mode === 'A';
+  // 붓 꼬리 래스터(정면 붓끝 · T1 · T2 · T3): 있으면 벡터 꼬리 대신 — 몸 뒤에 회전 · 교체
+  const rasTails = rasOn && !!ras?.tails;
   // 칠 페인트·LOD는 값이 바뀔 때만 다시 만든다(양자화 키, JS 스레드). 넷째 칸 = LOD용 몸 폭(0.5pt 단위, 48 초과는 48 한 키 = t 0, 꺼져 있으면 0)
   const keyOf = (f: BodyFrame) => {
     'worklet';
@@ -464,7 +477,7 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
     // 꼬리(캐릭터 정본 v2만): 애도 날은 T3 정지
     const tp = char2 ? (mournOn ? TAIL_T3 : f.tail ?? TAIL_REST) : null;
     const tk = tp ? `|${tp.lift.toFixed(3)}|${tp.curl.toFixed(3)}|${tp.hook.toFixed(3)}|${tp.phase.toFixed(3)}|${tp.sway.toFixed(2)}` : '';
-    const key = `${rasOn ? 'R' : 'V'}|${shapeKey}|${combScale}|${f.combN}|${f.s.toFixed(5)}|${f.wpx}|${c.angle.toFixed(3)}|${c.spread.toFixed(3)}|${c.grow.toFixed(4)}|${c.wobble0.toFixed(3)}|${c.wobble1.toFixed(3)}|${c.wobble2.toFixed(3)}${tk}`;
+    const key = `${rasOn ? 'R' : 'V'}${rasTails ? 'T' : ''}|${shapeKey}|${combScale}|${f.combN}|${f.s.toFixed(5)}|${f.wpx}|${c.angle.toFixed(3)}|${c.spread.toFixed(3)}|${c.grow.toFixed(4)}|${c.wobble0.toFixed(3)}|${c.wobble1.toFixed(3)}|${c.wobble2.toFixed(3)}${tk}`;
     const prev = combCache.value;
     if (prev.key === key) return prev;
     const mask: Ribbon[] = [];
@@ -483,7 +496,7 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
         ink.push(buildRibbon(strands[i]!.pts, { widths: w, roundStart: true, roundEnd: true }));
       }
     }
-    if (tp) {
+    if (tp && !rasTails) {
       // 붓 꼬리: 붓대 + 끝 붓털 세 갈래를 몸 coverage에 합쳐 한 덩어리 먹(뿌리는 몸 뒤에 묻힘). 64pt 아래 LOD 굵기는 빗과 같은 배율
       const parts = tailBrush(f.s, tp, shape);
       for (let i = 0; i < parts.length; i++) {
@@ -843,7 +856,47 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
   const rasRimOpacity = useDerivedValue(() => NIGHT_BODY_V3.rimAlpha * Math.min(1, Math.max(0, frame.value.night)) * frame.value.ink);
   // 밤 테 두께 = 1.6pt(벡터 밤 몸 테와 같은 굵기) — 몸 좌표 단위로
   const rasRimR = useDerivedValue(() => 1.6 / Math.max(frame.value.wpx * frame.value.s, 1));
-  const kakiRect = { x: -CHAR2_RASTER.kaki.wOfBody / 2, y: -CHAR2_RASTER.kaki.hOfBody, width: CHAR2_RASTER.kaki.wOfBody, height: CHAR2_RASTER.kaki.hOfBody };
+  // 감 래스터 상자: 감 자리(kakiAnchor = 정수리 + KAKI.sink)에서 실측 가로 자리 · 내려앉음만큼
+  const KR = CHAR2_RASTER.kaki;
+  const kakiRect = { x: KR.dx - KR.wOfBody / 2, y: KR.sink - KAKI.sink - KR.hOfBody, width: KR.wOfBody, height: KR.hOfBody };
+  // 붓 꼬리 래스터 자세: 가중(정면 · T1 · T2 · T3)과 회전(도 — 뿌리 축). 애도 날 = T3만 · 움직임 0, 자세 값이 없으면 정면 붓끝
+  const tailState = useDerivedValue(() => {
+    const f = frame.value;
+    const tp = mournOn ? TAIL_T3 : f.tail;
+    if (!tp) return { w: [1, 0, 0, 0], a1: 0, a2: 0 };
+    const c = Math.min(1, Math.max(0, tp.curl));
+    const cs = c * c * (3 - 2 * c);
+    const lift = Math.min(1, Math.max(0, tp.lift));
+    const rest = 1 - cs;
+    const sway = tp.sway * Math.sin(2 * Math.PI * tp.phase);
+    // T1: 세우는 동안 −24°에서 0°로 돌며 나타남, T2: 흔들림 각 + 세울 때 위로 따라 돎
+    return { w: [0, rest * lift, rest * (1 - lift), cs], a1: -24 * (1 - lift), a2: sway + 14 * lift };
+  });
+  const tailBase = (id: (typeof TAIL_IDS)[number]) => [CHAR2_RASTER.tails[id].rootW[0], shape.core.h / 2 + CHAR2_RASTER.tails[id].rootW[1]] as const;
+  const tf = tailBase('front');
+  const t1b = tailBase('t1');
+  const t2b = tailBase('t2');
+  const t3b = tailBase('t3');
+  const tailXfFront = [{ translateX: tf[0] }, { translateY: tf[1] }];
+  const tailXfT1 = useDerivedValue(() => [{ translateX: t1b[0] }, { translateY: t1b[1] }, { rotate: (tailState.value.a1 * Math.PI) / 180 }]);
+  const tailXfT2 = useDerivedValue(() => [{ translateX: t2b[0] }, { translateY: t2b[1] }, { rotate: (tailState.value.a2 * Math.PI) / 180 }]);
+  const tailXfT3 = [{ translateX: t3b[0] }, { translateY: t3b[1] }];
+  const tailXf = { front: tailXfFront, t1: tailXfT1, t2: tailXfT2, t3: tailXfT3 };
+  const tailOpFront = useDerivedValue(() => tailState.value.w[0]!);
+  const tailOpT1 = useDerivedValue(() => tailState.value.w[1]!);
+  const tailOpT2 = useDerivedValue(() => tailState.value.w[2]!);
+  const tailOpT3 = useDerivedValue(() => tailState.value.w[3]!);
+  const tailOp = { front: tailOpFront, t1: tailOpT1, t2: tailOpT2, t3: tailOpT3 };
+  // 밤 꼬리: 몸처럼 어둡게(채도 0.5 · 밝기 0.55까지)
+  const tailMatrix = useDerivedValue(() => {
+    const n = Math.min(1, Math.max(0, frame.value.night));
+    const sat = 1 - 0.5 * n;
+    const br = 1 - 0.45 * n;
+    const lr = 0.2126 * (1 - sat);
+    const lg = 0.7152 * (1 - sat);
+    const lb = 0.0722 * (1 - sat);
+    return [(lr + sat) * br, lg * br, lb * br, 0, 0, lr * br, (lg + sat) * br, lb * br, 0, 0, lr * br, lg * br, (lb + sat) * br, 0, 0, 0, 0, 0, 1, 0];
+  });
   // 밤 감 = 채도를 낮추고 어둡게(night로 연속): 회색축으로 0.55만큼, 밝기 ×0.62
   const kakiMatrix = useDerivedValue(() => {
     const n = Math.min(1, Math.max(0, frame.value.night));
@@ -967,6 +1020,15 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
           <Group transform={base}>
             <Group transform={anim}>
               <Group transform={coreT}>
+                {ras.tails &&
+                  TAIL_IDS.map((id) => (
+                    // 붓 꼬리(몸 뒤): 뿌리 축으로 회전 · 자세마다 래스터 교체(가중 겹침)
+                    <Group key={id} transform={tailXf[id]} opacity={tailOp[id]}>
+                      <SkImageNode image={ras.tails![id]} rect={TAIL_RECT[id]} fit="fill">
+                        <ColorMatrix matrix={tailMatrix} />
+                      </SkImageNode>
+                    </Group>
+                  ))}
                 <Group opacity={rasRimOpacity}>
                   <SkImageNode image={ras.body} rect={rasRect} fit="fill">
                     <Morphology radius={rasRimR} operator="dilate" />

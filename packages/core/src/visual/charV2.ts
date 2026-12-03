@@ -7,12 +7,25 @@
  * 래스터 px(키운 뒤): 몸 폭(가닥 제외) · 몸 가운데 x · 정수리(감 상자 옆 윗선) · 바닥. 시험이 layout.json과 대조한다
  */
 export const CHAR2_RASTER = {
-  body: { size: [1050, 745] as const, bodyW: 860, cx: 445, top: 135, bottom: 722.5 },
-  /** 감 래스터 상자 = 몸 폭 대비(꼭지 잎 포함) */
-  kaki: { size: [480, 324] as const, wOfBody: 0.3488, hOfBody: 0.2355 },
-  /** 정본 그림 실측(알파 0.5 문턱): 폭:높이 · 눈 간격 · 눈 높이 */
-  aspect: 1.4638,
-  eyes: { spacing: 0.3794, heightFrac: 0.4128 },
+  /** 원료 = v9-front-clean(오너 승인 생성 12-03, 2048px) — 정본 그림과 폭:높이 · 눈 차이 0.3% 안 */
+  body: { size: [1200, 853] as const, bodyW: 984.38, cx: 510.51, top: 155.73, bottom: 830.77 },
+  /** 감 래스터 상자 = 몸 폭 대비(꼭지 잎 포함), 가로 자리(몸 가운데 기준) · 상자 바닥이 정수리보다 내려앉은 양 */
+  kaki: { size: [520, 316] as const, wOfBody: 0.3629, hOfBody: 0.2205, dx: 0.0122, sink: 0.0587 },
+  /** 실측(알파 0.5 문턱): 폭:높이 · 눈 간격 · 눈 높이 · 눈 지름 */
+  aspect: 1.4582,
+  eyes: { spacing: 0.3766, heightFrac: 0.4138, diameter: 0.1116 },
+  /** 고임 실측(몸 폭 대비): 폭 · 세로 · 가운데(바닥선 기준, + = 아래) · 농도 */
+  ring: { width: 1.272, height: 0.2684, dy: -0.0333, alpha: 0.146 },
+  /**
+   * 붓 꼬리 래스터(tools/character/cut_tails.py): 크기 · 뿌리 px(래스터 안, 몸 래스터와 같은 축척 = bodyW px/W) ·
+   * 뿌리 자리(W, 몸 가운데 · 바닥 기준, + = 아래). front = 정면 붓끝(쉼) · t1 세움 · t2 흔듦 · t3 감음(정지)
+   */
+  tails: {
+    front: { size: [318, 351] as const, root: [259.1, 291.73] as const, rootW: [-0.3748, -0.5879] as const },
+    t1: { size: [265, 554] as const, root: [201.72, 491.43] as const, rootW: [-0.5014, -0.3029] as const },
+    t2: { size: [396, 559] as const, root: [326.0, 508.17] as const, rootW: [-0.5005, -0.2058] as const },
+    t3: { size: [833, 396] as const, root: [80.54, 58.82] as const, rootW: [-0.4877, -0.1531] as const },
+  },
 } as const;
 
 export const CHAR2 = {
@@ -60,24 +73,23 @@ export const CHAR2 = {
     rootInset: 0.08,
   },
   ring: {
-    /** 얇은 회색 고임(정본 실측 395/342) */
-    width: 1.15,
-    /** 정본 실측: 고임 세로 약 0.17~0.2W, 가운데가 바닥선보다 0.025W 위(몸 아래를 받친 연회색 수채 고임) */
-    height: 0.2,
-    /** 몸 먹을 이 알파로 — 정본 실측 약 0.14~0.16, 12-02 접지 그림자 상한 0.18 안 */
-    alpha: 0.16,
+    /** 고임 = v9 정면 판 실측(몸 폭 대비 폭 1.27 · 세로 0.27 · 가운데 바닥선 0.03 위 · 농도 0.15). 수치표 1.15는 진한 가운데만 잰 값 */
+    width: CHAR2_RASTER.ring.width,
+    height: CHAR2_RASTER.ring.height,
+    /** 몸 먹을 이 알파로 — 실측 0.146, 12-02 접지 그림자 상한 0.18 안 */
+    alpha: CHAR2_RASTER.ring.alpha,
     /** 애도 날 한 단계 엷게 */
-    alphaGrief: 0.1,
-    /** 번진 가장자리(W) — 면은 고르게, 가장자리만 */
-    blurW: 0.012,
+    alphaGrief: 0.095,
+    /** 번진 가장자리(W) */
+    blurW: 0.02,
     /** 바닥선에서 고임 가운데까지(W, + = 아래) */
-    dy: -0.025,
+    dy: CHAR2_RASTER.ring.dy,
   },
 } as const;
 
 /**
  * 체형 3단(타고남 인덱스는 그대로 — 세이브 마이그레이션 없음, TRAIT_VERSION 유지). 정본(래스터 실측 1.46)을 가운데로 옮긴 값. 래스터는 한 판이라 체형 끝값은 래스터를 세로로 늘여 그린다(앱).
- * 끝값은 아트 판정 전 잠정(app-work-list A). 플래그 birthTraits가 꺼져 있으면 가운데(1.56)만 쓴다.
+ * 끝값은 아트 판정 전 잠정(app-work-list A). 플래그 birthTraits가 꺼져 있으면 가운데만 쓴다.
  */
 export const CHAR2_BODY_ASPECTS = [CHAR2_RASTER.aspect - 0.1, CHAR2_RASTER.aspect, CHAR2_RASTER.aspect + 0.1] as const;
 
