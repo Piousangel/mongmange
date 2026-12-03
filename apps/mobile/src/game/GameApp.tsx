@@ -50,7 +50,7 @@ import {
   type GreetQueue,
 } from './v3Flow';
 import { GREET_MS } from '../render/answer';
-import { A11Y_GRIND_MS, WORD_SHEET_INITIAL, cueOf, handoverEvent, sheetGrindMode, sheetGrindOn, sheetGrindStep, wordSheetClose, wordSheetOnAppState, type SheetGrindEvent, type V3Cue } from './v3Flow';
+import { A11Y_GRIND_MS, WORD_SHEET_INITIAL, cueOf, handoverEvent, homeMournOf, sheetGrindMode, sheetGrindOn, sheetGrindStep, wordSheetClose, wordSheetOnAppState, type SheetGrindEvent, type V3Cue } from './v3Flow';
 import { rejectText } from './text';
 import { requestReview } from './review';
 import { createReviewAsker } from './reviewPolicy';
@@ -624,6 +624,7 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
         onInkstoneTap: () => setInkSheetOpen(true),
         onGrindA11y: () => grindForA11y(),
         caption,
+        mourn: homeMournOf(state?.cards ?? [], cardScenes),
       }
     : null;
 

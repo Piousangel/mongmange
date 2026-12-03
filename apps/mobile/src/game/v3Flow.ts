@@ -252,3 +252,13 @@ export function nightTitleChange(now: boolean, prev: boolean | null, v3On: boole
   if (!v3On || now === prev) return null;
   return now;
 }
+
+/**
+ * 홈 애도 날(PM 12-03: README 7절 애도 규칙을 홈에도): 아침 카드와 같은 소스 — 마지막 꿈 카드의 그날 차림(core v3 cardScenes)이 애도면 참.
+ * 다음 아침 카드가 나올 때까지 그 하루. 카드가 없거나 차림이 없으면 거짓
+ */
+export function homeMournOf(cards: readonly { night: number }[], scenes: ReadonlyMap<number, { grief: boolean }> | null | undefined): boolean {
+  const last = cards[cards.length - 1];
+  if (!last || !scenes) return false;
+  return scenes.get(last.night)?.grief === true;
+}

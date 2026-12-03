@@ -52,7 +52,7 @@ export function IntroScreen({
   const done = () => hooks?.onDone?.();
   const { width, height } = useWindowDimensions();
   const L = layout(width, height);
-  // 새 컨셉 v3(shapeLock)는 캐릭터 정본 v2 몸(1.56 · 두 가닥 · 감 · 붓 꼬리) — 바닥선을 그 몸 높이로 맞춘다
+  // 새 컨셉 v3(shapeLock)는 캐릭터 정본 v2 몸(1.46 · 두 가닥 · 감 · 붓 꼬리) — 바닥선을 그 몸 높이로 맞춘다
   const look = shapeLock ? CHAR2_BASE_LOOK : undefined;
   const oy = L.oyFor(1, look?.shape.core.h);
   const t0 = useSharedValue(-1);

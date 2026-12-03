@@ -113,6 +113,15 @@ describe('캐릭터 정본 v2 렌더(Mongmangi)', () => {
     expect(lum(rgbAt(s, s.cx + 0.75 * s.w, gy))).toBeGreaterThan(bg - 4);
   }, 180000);
 
+  it('먹 농도 0(인트로 낙하 전): 몸 · 감 · 붓 꼬리 모두 안 보임(리뷰 2)', async () => {
+    for (const tail of [undefined, core.TAIL_T1]) {
+      const s = await shot({ night: 0, eyeB: 'open', ink: 0, ringAlpha: 0, ...(tail ? { tail } : {}) });
+      let n = 0;
+      for (let i = 0; i < s.rgba.length; i += 4) if (lum([s.rgba[i]!, s.rgba[i + 1]!, s.rgba[i + 2]!]) < 150) n++;
+      expect(n).toBe(0);
+    }
+  }, 180000);
+
   it('애도 날: 감 주홍 0(먹색 엷게), 꼬리 T3(위로 선 꼬리 없음)', async () => {
     const s = await shot({ night: 0, eyeB: 'open', mourn: true }, 'char-v2d-mourn');
     let n = 0;

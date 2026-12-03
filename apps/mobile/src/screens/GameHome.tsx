@@ -45,6 +45,8 @@ export interface HomeActions {
 
 /** 새 컨셉 v3 홈(플래그 conceptV3): 'n번째 밤' 제목, 먹 양, 마시고 대답, 벼루 탭 = 벼루 시트 */
 export interface V3Home {
+  /** 애도 날(그날 꿈 카드 차림이 애도 — GameApp homeMournOf, 아침 카드와 같은 소스): 감 먹색 · 꼬리 T3 정지 · 고임 엷게(README 7절) */
+  mourn?: boolean;
   /** 1~28 */
   night: number;
   /** 이레 밤(7·14·21·28)이면 그 이레 번호 */
@@ -159,6 +161,7 @@ export function GameHome({
   // 붓 꼬리 T1(반가움, 캐릭터 정본 v2 몸만): 홈에 들어올 때(앱 열기) 한 번 — 이름 부르기 대답·반가운 반김에서도 다시 세운다(render/brushMotion)
   const enterAt = useSharedValue(clock.value);
   const brushOn = !!mong.shape.char2;
+  const mournHome = !!v3?.mourn;
   // v3 마시고 대답(V7 최소판): 신호가 올 때마다 시작 시각을 잡는다
   const cue = useSharedValue<CueValue>(NO_CUE);
   const cueKey = v3?.cue?.key ?? -1;
@@ -247,7 +250,7 @@ export function GameHome({
       // 첫날 먹 고르기 = 이미 그은 획이 고른 먹으로 다시 스민다: 짧은 번짐 1200ms 한 번(아트 판정 항목, 모션 줄이기면 없음)
       fresh: records.map(() => soakK),
       // 붓 꼬리(README 3절): T1 세움 → T2 천천히 흔듦(대기) → 밤 T3 감음
-      ...homeBrushField(brushOn, t, enterAt.value, flickAt.value, cue.value, nk, RM),
+      ...homeBrushField(brushOn, t, enterAt.value, flickAt.value, cue.value, nk, RM, mournHome),
     };
   });
 
@@ -438,7 +441,7 @@ export function GameHome({
           </Rect>
         </Group>
         {asleep && <NightRings frameOx={ox} frameOy={oy} wpx={L.wpx} s={s} nightK={nightK} ripple={ripple} strokes={records.length} />}
-        <Mongmangi frame={frame} records={records} mode={PARAMS.body} grammar={grammar} look={mong} strokeInks={strokeInks} volume={!!v3} />
+        <Mongmangi frame={frame} records={records} mode={PARAMS.body} grammar={grammar} look={mong} strokeInks={strokeInks} volume={!!v3} mourn={mournHome} />
         {v3 && <Circle cx={dropX} cy={dropY} r={dropR} color={PALETTE.day.body} opacity={dropO} />}
         {!listView && <ObjectIcons width={width} y={L.objectsY} color={PALETTE.day.text} dim={dim} alpha={alpha} order={order} />}
         {!listView && !asleep && grindK > 0 && shown[1] && (

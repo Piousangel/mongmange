@@ -12,6 +12,8 @@ vi.mock('react-native', async () => ({
   Image: { resolveAssetSource: () => null },
 }));
 vi.mock('../../src/ui/type', () => ({ EN_SERIF_SCALE: 1.16 }));
+// 마블링 셰이더는 CPU 렌더가 10분을 넘긴다 — 이 시험은 몸만 보므로 셰이더 실패 폴백(담묵 한 층)으로 그린다
+vi.mock('../../src/render/dreamCard/marble', async (importOriginal) => ({ ...(await importOriginal<object>()), getMarbleFx: () => null }));
 
 type Core = typeof import('@mong/core');
 let core: Core;
@@ -40,13 +42,13 @@ const W = 400;
 const card = (motifId: string): import('@mong/core').sim.DreamCard => ({ night: 5, motifId, composition: 0, inkTone: 0.5, flow: 0, flowSeed: 4242, strokeRef: null, nightsMerged: 1, artRev: 1 });
 const orange = (r: number, g: number, b: number) => r > 150 && r - b > 90 && r - g > 40;
 
-async function shoot(name: string, mong?: import('@mong/core').CardMongSpec) {
+async function shoot(name: string, mong?: import('@mong/core').CardMongSpec, theme: 'day' | 'night' = 'day') {
   const h = Sk as unknown as {
     makeOffscreenSurface(w: number, h: number): import('@shopify/react-native-skia').SkSurface;
     drawOffscreen(s: import('@shopify/react-native-skia').SkSurface, el: React.ReactElement): Promise<import('@shopify/react-native-skia').SkImage>;
   };
   const { createElement } = await import('react');
-  const art = DC.makeDreamArt({ card: card('center.rain'), strokes: [], look: core.CHAR2_BASE_LOOK }, '4:5', W, 1, { devicePerUnit: 1, ...(mong ? { mong } : {}) });
+  const art = DC.makeDreamArt({ card: card('center.rain'), strokes: [], look: core.CHAR2_BASE_LOOK }, '4:5', W, 1, { devicePerUnit: 1, theme, ...(mong ? { mong } : {}) });
   const surf = h.makeOffscreenSurface(W, Math.round(art.H));
   const img = await h.drawOffscreen(surf, createElement(DC.DreamCardArt, { art }));
   const rgba = img.readPixels(0, 0, { width: W, height: Math.round(art.H), colorType: 4, alphaType: 3 }) as Uint8Array;
@@ -60,10 +62,43 @@ async function shoot(name: string, mong?: import('@mong/core').CardMongSpec) {
       const i = (y * W + x) * 4;
       if (orange(rgba[i]!, rgba[i + 1]!, rgba[i + 2]!)) n++;
     }
-  return { art, orangeN: n };
+  // 몸 먹(검정 · 갈색 붓대 — 남색 밤 바탕은 아님) 픽셀 수: 두 가닥 상자(몸 오른쪽 위) · 꼬리 T3 상자(바닥선 아래 띠)
+  const top = -core.CHAR2_SHAPE.core.h / 2;
+  const bot = core.CHAR2_SHAPE.core.h / 2;
+  const ink = (x0: number, x1: number, y0: number, y1: number) => {
+    let k = 0;
+    for (let y = Math.max(0, Math.round(art.c0.y + y0 * bw)); y < Math.min(Math.round(art.H), Math.round(art.c0.y + y1 * bw)); y++)
+      for (let x = Math.max(0, Math.round(art.c0.x + x0 * bw)); x < Math.min(W, Math.round(art.c0.x + x1 * bw)); x++) {
+        const i = (y * W + x) * 4;
+        const r = rgba[i]!;
+        const g = rgba[i + 1]!;
+        const b = rgba[i + 2]!;
+        if (0.2126 * r + 0.7152 * g + 0.0722 * b < 90 && b <= r + 6) k++;
+      }
+    return k;
+  };
+  const strandInk = ink(0.5, 0.75, top - 0.2, top + 0.1);
+  const tailInk = ink(-0.6, 0.45, bot + 0.005, bot + 0.14);
+  return { art, orangeN: n, strandInk, tailInk, bw };
 }
 
 describe('캐릭터 정본 v2 꿈 카드', () => {
+  // 리뷰 1 · 5: 래스터 몸이면 벡터 가닥 · 꼬리를 빼므로 모든 카드 경로(낮 · 밤 · 애도 · 공유 G4)가 래스터로 두 가닥 · 꼬리 T3를 그려야 한다
+  const cases: [string, () => import('@mong/core').CardMongSpec | undefined, 'day' | 'night'][] = [
+    ['dream-day', () => core.cardMongSpec('dream', { grief: false, bg: core.dreamBgSpec(core.DREAM_BG_IDS[0]!, 77) }), 'day'],
+    ['grief-day', () => core.cardMongSpec('dream', { grief: true, wash: 0, bg: core.griefBgSpec(0) }), 'day'],
+    ['dream-night', () => core.cardMongSpec('dream', { grief: false }), 'night'],
+    ['share-day', () => undefined, 'day'],
+    ['share-night', () => undefined, 'night'],
+  ];
+  for (const [name, spec, theme] of cases) {
+    it(`두 가닥 · 꼬리 T3가 보인다 — ${name}`, async () => {
+      const r = await shoot(`char-v2e-card-${name}`, spec(), theme);
+      expect(r.strandInk, 'strands').toBeGreaterThan(0.01 * r.bw * r.bw);
+      expect(r.tailInk, 'tail').toBeGreaterThan(0.004 * r.bw * r.bw);
+    }, 240000);
+  }
+
   it('아침 꿈 카드: 감 주홍이 보이고, 크기 기준(맨 위)은 감 꼭대기', async () => {
     const spec = core.cardMongSpec('dream', { grief: false, bg: core.dreamBgSpec(core.DREAM_BG_IDS[0]!, 77) });
     const { art, orangeN } = await shoot('char-v2d-card-morning', spec);

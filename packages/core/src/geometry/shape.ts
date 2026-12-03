@@ -86,7 +86,7 @@ function build2(body: number, comb: number): BodyShape {
 /** [체형][빗 모양] — 캐릭터 정본 v2 */
 const TABLE2: BodyShape[][] = CHAR2_BODY_ASPECTS.map((_, b) => CHAR2_COMB_SHAPES.map((__, c) => build2(b, c)));
 
-/** 캐릭터 정본 v2 기본형(폭:높이 1.56 · 두 가닥 같은 길이) */
+/** 캐릭터 정본 v2 기본형(폭:높이 = 래스터 실측 1.46 · 아래 가닥이 조금 짧은 두 가닥) */
 export const CHAR2_SHAPE: BodyShape = TABLE2[BASE_TRAITS.body]![BASE_TRAITS.comb]!;
 
 /** 타고남 → 캐릭터 정본 v2 몸. null = 기본형. 타고남 인덱스는 그대로라 세이브 마이그레이션이 없다 */

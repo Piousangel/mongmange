@@ -1,4 +1,5 @@
 import { PaintStyle, Skia, TextAlign, drawAsImage, type SkCanvas, type SkSurface, type SkTypefaceFontProvider } from '@shopify/react-native-skia';
+import { loadCharRasters } from '../charRasters';
 import { PALETTE } from '@mong/core';
 import { footerSpot, ireScrollLayout } from '../../share/layout';
 import { Image } from 'react-native';
@@ -58,6 +59,8 @@ export async function renderDreamCardImage(input: DreamCardInput, opts: DreamCar
   const width = opts.width ?? 1080;
   // 사물 한 겹 래스터 — 공유 이미지는 그 카드 판의 래스터를 기다린다(없으면 한 번 더 시도, 끝내 없으면 기록하고 코드판)
   if (!(await ensureMotifRasters(input.card))) console.warn('[dreamCard] share: motif raster missing, code fallback', input.card.motifId);
+  // 캐릭터 정본 v2 래스터(두 가닥 · 꼬리 · 감)를 기다린다 — 없으면 벡터 몸으로 그린다(공유물에 가닥이 빠지지 않게, 리뷰 1)
+  if (input.look?.shape.char2) await loadCharRasters();
   const art = makeDreamArt(input, opts.aspect, width, 4, { theme: opts.theme });
   const height = Math.round(art.H);
   const fonts = await cardFonts();
@@ -116,6 +119,7 @@ export async function renderIreScrollImage(input: IreScrollInput, width = 1080):
     lp.setAlphaf(0.35);
     canvas.drawPath(line, lp);
   }
+  if (input.cards.some((c) => c.look?.shape.char2)) await loadCharRasters();
   for (let i = 0; i < L.cards.length; i++) {
     const r = L.cards[i]!;
     const art = makeDreamArt(input.cards[i]!, '4:5', Math.round(r.w * 2), 2);

@@ -1,6 +1,7 @@
 import {
   BlendColor,
   ColorMatrix,
+  Morphology,
   BlendMode,
   Blur,
   BlurMask,
@@ -400,9 +401,25 @@ function kakiGeo(s: number, shape: BodyShape) {
 }
 
 /** 정본 래스터 몸(몸 + 두 가닥) — 색을 입혀 그린다. 래스터가 없으면 null(벡터 몸) */
-function RasterBody({ k, color }: { k: NonNullable<BodyGeo['kaki']>; color: string }) {
+function RasterBody({ k, color, rim = 0 }: { k: NonNullable<BodyGeo['kaki']>; color: string; /** > 0 = 테 판(몸 · 꼬리를 이만큼 부풀려 한 색으로 — 밤 달빛 테) */ rim?: number }) {
   const r = charRasters();
   if (!r) return null;
+  if (rim > 0) {
+    return (
+      <>
+        {r.tails && (
+          <SkImageNode image={r.tails.t3} rect={k.tail} fit="fill">
+            <Morphology radius={rim} operator="dilate" />
+            <BlendColor color={color} mode="srcIn" />
+          </SkImageNode>
+        )}
+        <SkImageNode image={r.body} rect={k.body} fit="fill">
+          <Morphology radius={rim} operator="dilate" />
+          <BlendColor color={color} mode="srcIn" />
+        </SkImageNode>
+      </>
+    );
+  }
   return (
     <>
       {r.tails && <SkImageNode image={r.tails.t3} rect={k.tail} fit="fill" />}
@@ -1178,6 +1195,20 @@ function Companion({ t, blob, hold = null, night = false }: { t: object[]; blob:
 
 function Drop({ t, geo, color = PALETTE.day.body, eyes = true, night = false, grief = false }: { t: object[]; geo: BodyGeo; color?: string; eyes?: boolean; night?: boolean; /** 애도 날(캐릭터 정본 v2 감 = 먹색 엷게) */ grief?: boolean }) {
   const kakiMode: KakiMode = grief ? 'grief' : night ? 'night' : 'day';
+  if (night && geo.kaki && charRasters()) {
+    // 밤 카드 · 래스터 몸(리뷰 1): 벡터 가닥 · 꼬리가 빠졌으므로 래스터로 — 달빛 테(같은 알파를 테 굵기 절반만큼 부풀림) → 몸
+    return (
+      <Group transform={t as never}>
+        <Group opacity={0.9}>
+          <RasterBody k={geo.kaki} color={NIGHT_MOON_RIM.color} rim={(NIGHT_MOON_RIM.width / 2) * geo.kaki.s} />
+        </Group>
+        <Vertices vertices={geo.combs.vertices} indices={geo.combs.indices} mode="triangles" color={color} />
+        <RasterBody k={geo.kaki} color={color} />
+        {eyes && <Path path={geo.eyes} color={PALETTE.day.bg} />}
+        <KakiArt k={geo.kaki} mode={kakiMode} />
+      </Group>
+    );
+  }
   if (night) {
     // 밤 카드 몸(8차, 3차 블라인드: 베이지로 뒤집힌 몸이 감자·콩으로 읽혀 '검은 먹 방울' 정체성이 깨짐): 몸은 낮과 같은 검은 먹, 둘레에
     // 가는 은회색 달빛 테 + 옅은 흰 후광으로 남색 바탕·밝은 띠에서 떼어 낸다. 눈은 종이색

@@ -5,7 +5,7 @@ import { useFeature } from '../features';
 import { isV3Mode } from './store';
 
 /**
- * 캐릭터 정본 v2(12-03 오너 확정 — 두 가닥 · 감 · 붓 꼬리 · 작은 눈 · 1.56 몸)는 새 컨셉 v3로 부팅했을 때만(플래그 conceptV3, 세션 동안 고정).
+ * 캐릭터 정본 v2(12-03 오너 확정 — 두 가닥 · 감 · 붓 꼬리 · 작은 눈 · 1.46 몸 — 래스터 실측)는 새 컨셉 v3로 부팅했을 때만(플래그 conceptV3, 세션 동안 고정).
  * v2 운영(꺼짐)은 지금 몸 그대로. char2를 넘기면 그 값을 쓴다(시험·캡처)
  */
 export function useMongLook(state: sim.State | null | undefined, char2In?: boolean): MongLook {

@@ -80,6 +80,7 @@ import { runOnJS, useAnimatedReaction, useDerivedValue, useSharedValue, type Sha
 import { MAX_SEGS, bodyLightFx, bodySdfFx, hexToRgb, inkFillFx, strokeInkFx } from './shaders';
 import { strokeInkUniforms, strokeTexId } from './strokeInkSrc';
 import { useCharRasters } from './charRasters';
+import { rasterTailState } from './brushMotion';
 import { Image as SkImageNode } from '@shopify/react-native-skia';
 
 /** 한 프레임의 몸 상태(화면이 시계에서 계산해 넘긴다) */
@@ -181,6 +182,11 @@ interface Props {
 
 /** 붓 꼬리 래스터: 뿌리를 원점으로 둔 상자(W, 몸 래스터와 같은 축척) */
 const TAIL_IDS = ['front', 't1', 't2', 't3'] as const;
+/** char2 없음(v2 운영)일 때 감 · 꼬리 파생 값이 돌려줄 상수(프레임을 읽지 않음 — 리뷰 7) */
+const TAIL_IDLE = { w: [0, 0, 0, 0], a1: 0, a2: 0 };
+const IDENTITY_MATRIX = [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0];
+const NO_XF = [{ translateX: 0 }];
+const KAKI_COL_IDLE = { fruit: Float32Array.of(0, 0, 0, 1), shade: Float32Array.of(0, 0, 0, 1), leaf: Float32Array.of(0, 0, 0, 1), leafDark: Float32Array.of(0, 0, 0, 1) };
 const TAIL_RECT = Object.fromEntries(
   TAIL_IDS.map((id) => {
     const t = CHAR2_RASTER.tails[id];
@@ -851,26 +857,22 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
   const RB = CHAR2_RASTER.body;
   const rasSy = shape.core.h / ((RB.bottom - RB.top) / RB.bodyW);
   const rasRect = { x: -RB.cx / RB.bodyW, y: -shape.core.h / 2 - (RB.top / RB.bodyW) * rasSy, width: RB.size[0] / RB.bodyW, height: (RB.size[1] / RB.bodyW) * rasSy };
-  const rasOpacity = useDerivedValue(() => frame.value.ink);
-  const rasTexOpacity = useDerivedValue(() => 0.45 * (1 - Math.min(1, Math.max(0, frame.value.night))) * frame.value.ink);
-  const rasRimOpacity = useDerivedValue(() => NIGHT_BODY_V3.rimAlpha * Math.min(1, Math.max(0, frame.value.night)) * frame.value.ink);
+  const rasOpacity = useDerivedValue(() => (char2 ? frame.value.ink : 0));
+  const rasTexOpacity = useDerivedValue(() => (char2 ? 0.45 * (1 - Math.min(1, Math.max(0, frame.value.night))) * frame.value.ink : 0));
+  const rasRimOpacity = useDerivedValue(() => (char2 ? NIGHT_BODY_V3.rimAlpha * Math.min(1, Math.max(0, frame.value.night)) * frame.value.ink : 0));
   // 밤 테 두께 = 1.6pt(벡터 밤 몸 테와 같은 굵기) — 몸 좌표 단위로
-  const rasRimR = useDerivedValue(() => 1.6 / Math.max(frame.value.wpx * frame.value.s, 1));
+  const rasRimR = useDerivedValue(() => (char2 ? 1.6 / Math.max(frame.value.wpx * frame.value.s, 1) : 0));
   // 감 래스터 상자: 감 자리(kakiAnchor = 정수리 + KAKI.sink)에서 실측 가로 자리 · 내려앉음만큼
   const KR = CHAR2_RASTER.kaki;
   const kakiRect = { x: KR.dx - KR.wOfBody / 2, y: KR.sink - KAKI.sink - KR.hOfBody, width: KR.wOfBody, height: KR.hOfBody };
   // 붓 꼬리 래스터 자세: 가중(정면 · T1 · T2 · T3)과 회전(도 — 뿌리 축). 애도 날 = T3만 · 움직임 0, 자세 값이 없으면 정면 붓끝
+  // 64pt 아래는 흔들림 끔 · 가중 × 먹 농도(인트로 낙하 전 꼬리만 허공에 뜨지 않게, 리뷰 2). char2 없음(v2 운영) = 상수 — 프레임을 읽지 않아 다시 돌지 않는다
   const tailState = useDerivedValue(() => {
+    if (!char2) return TAIL_IDLE;
     const f = frame.value;
-    const tp = mournOn ? TAIL_T3 : f.tail;
-    if (!tp) return { w: [1, 0, 0, 0], a1: 0, a2: 0 };
-    const c = Math.min(1, Math.max(0, tp.curl));
-    const cs = c * c * (3 - 2 * c);
-    const lift = Math.min(1, Math.max(0, tp.lift));
-    const rest = 1 - cs;
-    const sway = tp.sway * Math.sin(2 * Math.PI * tp.phase);
-    // T1: 세우는 동안 −24°에서 0°로 돌며 나타남, T2: 흔들림 각 + 세울 때 위로 따라 돎
-    return { w: [0, rest * lift, rest * (1 - lift), cs], a1: -24 * (1 - lift), a2: sway + 14 * lift };
+    const r = rasterTailState(f.tail, mournOn, f.wpx * f.s < 64);
+    const k = f.ink;
+    return { w: [r.w[0] * k, r.w[1] * k, r.w[2] * k, r.w[3] * k], a1: r.a1, a2: r.a2 };
   });
   const tailBase = (id: (typeof TAIL_IDS)[number]) => [CHAR2_RASTER.tails[id].rootW[0], shape.core.h / 2 + CHAR2_RASTER.tails[id].rootW[1]] as const;
   const tf = tailBase('front');
@@ -889,6 +891,7 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
   const tailOp = { front: tailOpFront, t1: tailOpT1, t2: tailOpT2, t3: tailOpT3 };
   // 밤 꼬리: 몸처럼 어둡게(채도 0.5 · 밝기 0.55까지)
   const tailMatrix = useDerivedValue(() => {
+    if (!char2) return IDENTITY_MATRIX;
     const n = Math.min(1, Math.max(0, frame.value.night));
     const sat = 1 - 0.5 * n;
     const br = 1 - 0.45 * n;
@@ -899,6 +902,7 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
   });
   // 밤 감 = 채도를 낮추고 어둡게(night로 연속): 회색축으로 0.55만큼, 밝기 ×0.62
   const kakiMatrix = useDerivedValue(() => {
+    if (!char2) return IDENTITY_MATRIX;
     const n = Math.min(1, Math.max(0, frame.value.night));
     const sat = 1 - 0.55 * n;
     const br = 1 - 0.38 * n;
@@ -911,11 +915,13 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
   // ── 감(캐릭터 정본 v2): 정수리 가운데에 얹힘, 크기·자리 고정, 몸짓 기울기를 따름(몸 변환 안). 애도 날 먹색 엷게, 밤 낮은 채도 ──
   const kaki = char2 ? kakiPaths() : null;
   const kakiT = useDerivedValue(() => {
+    if (!char2) return NO_XF;
     const f = frame.value;
     const a = kakiAnchor(f.s, shape);
     return [{ translateX: a.x }, { translateY: a.y }, { scale: f.s }];
   });
   const kakiCol = useDerivedValue(() => {
+    if (!char2) return KAKI_COL_IDLE;
     const n = Math.min(1, Math.max(0, frame.value.night));
     const mix = (k: 'fruit' | 'shade' | 'leaf' | 'leafDark') => {
       if (mournOn) return hexToRgb(KAKI_GRIEF[k]);
@@ -930,8 +936,8 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
   const kakiShade = useDerivedValue(() => kakiCol.value.shade);
   const kakiLeaf = useDerivedValue(() => kakiCol.value.leaf);
   const kakiLeafDark = useDerivedValue(() => kakiCol.value.leafDark);
-  const kakiOpacity = useDerivedValue(() => (mournOn ? KAKI_GRIEF.alpha : 1) * frame.value.ink);
-  const kakiBlur = useDerivedValue(() => maskSigmaW(0.004, frame.value.wpx, dpr));
+  const kakiOpacity = useDerivedValue(() => (char2 ? (mournOn ? KAKI_GRIEF.alpha : 1) * frame.value.ink : 0));
+  const kakiBlur = useDerivedValue(() => (char2 ? maskSigmaW(0.004, frame.value.wpx, dpr) : 0));
 
   return (
     <Group>
