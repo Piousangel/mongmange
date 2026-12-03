@@ -614,7 +614,7 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
   const eyeNightOpacity = useDerivedValue(() => frame.value.night);
 
   // 번짐 고리(바닥 아래 담묵 타원 1.3W × 0.18W @25%), 첫 획 안내 젖은 자국(1.6W, 12%)
-  // 캐릭터 정본 v2 = 얇은 회색 고임(1.15W · 높이 0.11W · 몸 먹 α 0.18 = 접지 그림자와 하나, 애도 날 0.12)
+  // 캐릭터 정본 v2 = 얇은 회색 고임(1.15W · 높이 0.14W · 몸 먹 알파 0.18 = 접지 그림자와 하나, 애도 날 0.12)
   const ringH = char2 ? CHAR2.ring.height : RING.height;
   const ringDy = char2 ? CHAR2.ring.dy : 0;
   const ringRect = useDerivedValue(() => {
@@ -782,7 +782,7 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
   });
   // 눈 구멍 두께: 구멍을 위로 민 사본의 아래 끝(구멍 위쪽 안)만 남긴 담묵. 밤(감은 호)에는 없음
   const eyeShadowT = useDerivedValue(() => [{ translateX: BODY_LIGHT.eye.dx }, { translateY: -BODY_LIGHT.eye.shift * 0.16 * eyeScale * frame.value.s }]);
-  // 캐릭터 정본 v2는 고임이 곧 접지 그림자다(α 0.18 하나로) — 빛 방향·접촉 그림자 타원은 그리지 않는다
+  // 캐릭터 정본 v2는 고임이 곧 접지 그림자다(알파 0.18 하나로) — 빛 방향·접촉 그림자 타원은 그리지 않는다
   const groundShadows = !char2;
   const eyeShadowOpacity = useDerivedValue(() => {
     const f = frame.value;

@@ -95,7 +95,7 @@ export function clampTailPose(p: TailPose): TailPose {
 
 /**
  * 꼬리 스파인(W, 핵 중심)과 점별 폭. s = 핵 크기, shape = 그 몸(감을 때 몸 윤곽을 따라간다).
- * 위로 가는 꼬리: 방향각 φ(수평 오른쪽 0°, 위 90°)를 8°~172° 안에만 둔다 → 매 걸음 위로 간다(처짐 없음).
+ * 위로 가는 꼬리: 방향각 phi(수평 오른쪽 0°, 위 90°)를 8°~172° 안에만 둔다 → 매 걸음 위로 간다(처짐 없음).
  */
 export function tailSpine(s: number, poseIn: TailPose, shape: BodyShape): { pts: RawPoint[]; widths: number[] } {
   'worklet';
