@@ -1,0 +1,27 @@
+{
+ "src": "owner-front-2026-12-03.png",
+ "body": {
+  "size": [
+   1050,
+   745
+  ],
+  "scale": 2.5,
+  "bodyW": 860.0,
+  "cx": 445.0,
+  "top": 135.0,
+  "bottom": 722.5
+ },
+ "kaki": {
+  "size": [
+   480,
+   324
+  ],
+  "wOfBody": 0.3488,
+  "hOfBody": 0.2355
+ },
+ "aspect": 1.4638,
+ "eyes": {
+  "spacing": 0.3794,
+  "heightFrac": 0.4128
+ }
+}

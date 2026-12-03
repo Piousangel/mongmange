@@ -1,6 +1,9 @@
 import {
+  BlendColor,
   BlendMode,
   BlurMask,
+  ColorMatrix,
+  Morphology,
   Circle,
   DashPathEffect,
   Group,
@@ -59,6 +62,7 @@ import {
   type Ribbon,
   type StrokeRecord,
   CHAR2,
+  CHAR2_RASTER,
   TAIL_REST,
   TAIL_T3,
   eyeSizeK,
@@ -74,6 +78,8 @@ import { useFeature } from '../features';
 import { runOnJS, useAnimatedReaction, useDerivedValue, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { MAX_SEGS, bodyLightFx, bodySdfFx, hexToRgb, inkFillFx, strokeInkFx } from './shaders';
 import { strokeInkUniforms, strokeTexId } from './strokeInkSrc';
+import { useCharRasters } from './charRasters';
+import { Image as SkImageNode } from '@shopify/react-native-skia';
 
 /** 한 프레임의 몸 상태(화면이 시계에서 계산해 넘긴다) */
 export interface BodyFrame {
@@ -349,6 +355,9 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
   // 캐릭터 정본 v2(shape.char2): 눈 간격 0.38 · 높이 0.44 · 지름 0.11, 두 가닥 · 감 · 붓 꼬리 · 얇은 고임. 없으면 지금 몸 그대로
   const char2 = shape.char2;
   const EYE_C = useMemo(() => eyeCenters(shape.core, shape.char2), [shape]);
+  // 정본 레이어 래스터(몸 + 두 가닥 · 질감 · 감). 들어오기 전 · 후보 B 모드는 벡터 몸(실측 윤곽)
+  const ras = useCharRasters(!!char2);
+  const rasOn = !!ras && mode === 'A';
   // 칠 페인트·LOD는 값이 바뀔 때만 다시 만든다(양자화 키, JS 스레드). 넷째 칸 = LOD용 몸 폭(0.5pt 단위, 48 초과는 48 한 키 = t 0, 꺼져 있으면 0)
   const keyOf = (f: BodyFrame) => {
     'worklet';
@@ -455,12 +464,13 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
     // 꼬리(캐릭터 정본 v2만): 애도 날은 T3 정지
     const tp = char2 ? (mournOn ? TAIL_T3 : f.tail ?? TAIL_REST) : null;
     const tk = tp ? `|${tp.lift.toFixed(3)}|${tp.curl.toFixed(3)}|${tp.hook.toFixed(3)}|${tp.phase.toFixed(3)}|${tp.sway.toFixed(2)}` : '';
-    const key = `${shapeKey}|${combScale}|${f.combN}|${f.s.toFixed(5)}|${f.wpx}|${c.angle.toFixed(3)}|${c.spread.toFixed(3)}|${c.grow.toFixed(4)}|${c.wobble0.toFixed(3)}|${c.wobble1.toFixed(3)}|${c.wobble2.toFixed(3)}${tk}`;
+    const key = `${rasOn ? 'R' : 'V'}|${shapeKey}|${combScale}|${f.combN}|${f.s.toFixed(5)}|${f.wpx}|${c.angle.toFixed(3)}|${c.spread.toFixed(3)}|${c.grow.toFixed(4)}|${c.wobble0.toFixed(3)}|${c.wobble1.toFixed(3)}|${c.wobble2.toFixed(3)}${tk}`;
     const prev = combCache.value;
     if (prev.key === key) return prev;
     const mask: Ribbon[] = [];
     const ink: Ribbon[] = [];
-    if (c.grow > 0.001) {
+    // 래스터 몸이면 두 가닥은 래스터에 들어 있다(벡터 가닥 0)
+    if (c.grow > 0.001 && !rasOn) {
       const strands = combStrands(f.combN, f.s, c, shape);
       const pad = (2 * OVERLAY_PAD_PT) / f.wpx;
       for (let i = 0; i < strands.length; i++) {
@@ -796,14 +806,14 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
   // ── 양감 v4.1 갈필 근사·확정 밤 몸(volume) ──
   // 갈필 윤곽: 핵 윤곽 경로를 안쪽으로만 칠하는 선 셋(클립 = 핵 → 실루엣 그대로). 무늬는 몸마다 고정(체형 키 시드 — 깜빡임 0)
   const outline = useMemo(() => {
-    if (!volumeOn) return null;
+    if (!volumeOn || rasOn) return null;
     const o = coreOutline(1, 160, shape.core);
     let per = 0;
     for (let i = 2; i <= o.length; i += 2) per += Math.hypot(o[i % o.length]! - o[i - 2]!, o[(i + 1) % o.length]! - o[i - 1]!);
     let seed = 0;
     for (let i = 0; i < shapeKey.length; i++) seed = Math.imul(seed ^ shapeKey.charCodeAt(i), 16777619);
     return volumeOutline(seed, per);
-  }, [volumeOn, shape, shapeKey]);
+  }, [volumeOn, shape, shapeKey, rasOn]);
   // 낮 테 = 몸 먹을 한 단계 짙게(젖은 먹 테 — 안쪽 띠가 살짝 짙음). 밤은 makeBodyPaint의 확정 테(1.6단위)가 맡아 갈필 선은 사라진다
   const outlineRim = useMemo(() => {
     const b = hexToRgb(inkL.dayBody);
@@ -823,6 +833,27 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
   });
   const glowOpacity = useDerivedValue(() => NIGHT_BODY_V3.glowAlpha * Math.min(1, Math.max(0, frame.value.night)) * frame.value.ink);
   const eyeNightColor = volumeOn ? NIGHT_BODY_V3.eye : PALETTE.night.eye;
+
+  // ── 정본 레이어 래스터 자리(몸 좌표, 크기 1 핵): 래스터 몸 폭 = 1W, 정수리 = −h/2. 체형이 다르면 세로만 늘인다 ──
+  const RB = CHAR2_RASTER.body;
+  const rasSy = shape.core.h / ((RB.bottom - RB.top) / RB.bodyW);
+  const rasRect = { x: -RB.cx / RB.bodyW, y: -shape.core.h / 2 - (RB.top / RB.bodyW) * rasSy, width: RB.size[0] / RB.bodyW, height: (RB.size[1] / RB.bodyW) * rasSy };
+  const rasOpacity = useDerivedValue(() => frame.value.ink);
+  const rasTexOpacity = useDerivedValue(() => 0.45 * (1 - Math.min(1, Math.max(0, frame.value.night))) * frame.value.ink);
+  const rasRimOpacity = useDerivedValue(() => NIGHT_BODY_V3.rimAlpha * Math.min(1, Math.max(0, frame.value.night)) * frame.value.ink);
+  // 밤 테 두께 = 1.6pt(벡터 밤 몸 테와 같은 굵기) — 몸 좌표 단위로
+  const rasRimR = useDerivedValue(() => 1.6 / Math.max(frame.value.wpx * frame.value.s, 1));
+  const kakiRect = { x: -CHAR2_RASTER.kaki.wOfBody / 2, y: -CHAR2_RASTER.kaki.hOfBody, width: CHAR2_RASTER.kaki.wOfBody, height: CHAR2_RASTER.kaki.hOfBody };
+  // 밤 감 = 채도를 낮추고 어둡게(night로 연속): 회색축으로 0.55만큼, 밝기 ×0.62
+  const kakiMatrix = useDerivedValue(() => {
+    const n = Math.min(1, Math.max(0, frame.value.night));
+    const sat = 1 - 0.55 * n;
+    const br = 1 - 0.38 * n;
+    const lr = 0.2126 * (1 - sat);
+    const lg = 0.7152 * (1 - sat);
+    const lb = 0.0722 * (1 - sat);
+    return [(lr + sat) * br, lg * br, lb * br, 0, 0, lr * br, (lg + sat) * br, lb * br, 0, 0, lr * br, lg * br, (lb + sat) * br, 0, 0, 0, 0, 0, 1, 0];
+  });
 
   // ── 감(캐릭터 정본 v2): 정수리 가운데에 얹힘, 크기·자리 고정, 몸짓 기울기를 따름(몸 변환 안). 애도 날 먹색 엷게, 밤 낮은 채도 ──
   const kaki = char2 ? kakiPaths() : null;
@@ -911,9 +942,11 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
           {mode === 'A' ? (
             <Group transform={base}>
               <Group transform={anim}>
-                <Group transform={coreT}>
-                  <Path path={CORE_PATH} color="white" />
-                </Group>
+                {!rasOn && (
+                  <Group transform={coreT}>
+                    <Path path={CORE_PATH} color="white" />
+                  </Group>
+                )}
                 <Vertices vertices={vtx} indices={idx} mode="triangles" color="white" />
               </Group>
               <Vertices vertices={liveV} indices={liveI} mode="triangles" color="white" />
@@ -929,6 +962,27 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
             </>
           )}
         </Group>
+        {ras && rasOn && (
+          // 정본 래스터 몸(꼬리 칠 위 — 꼬리는 몸 뒤): 밤 테(팽창한 같은 알파) → 몸 먹 → 수채 농담
+          <Group transform={base}>
+            <Group transform={anim}>
+              <Group transform={coreT}>
+                <Group opacity={rasRimOpacity}>
+                  <SkImageNode image={ras.body} rect={rasRect} fit="fill">
+                    <Morphology radius={rasRimR} operator="dilate" />
+                    <BlendColor color={NIGHT_BODY_V3.rim} mode="srcIn" />
+                  </SkImageNode>
+                </Group>
+                <Group opacity={rasOpacity}>
+                  <SkImageNode image={ras.body} rect={rasRect} fit="fill">
+                    <BlendColor color={bleedColor} mode="srcIn" />
+                  </SkImageNode>
+                </Group>
+                {ras.tex && <SkImageNode image={ras.tex} rect={rasRect} fit="fill" opacity={rasTexOpacity} blendMode="srcATop" />}
+              </Group>
+            </Group>
+          </Group>
+        )}
         {mode === 'A' && (
           <Group transform={base}>
             <Group transform={anim}>
@@ -989,7 +1043,18 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
           </Group>
         </Group>
       </Group>
-      {kaki && (
+      {kaki && ras?.kaki && (
+        <Group transform={base}>
+          <Group transform={anim}>
+            <Group transform={kakiT} opacity={kakiOpacity}>
+              <SkImageNode image={ras.kaki} rect={kakiRect} fit="fill">
+                {mournOn ? <BlendColor color={KAKI_GRIEF.fruit} mode="srcIn" /> : <ColorMatrix matrix={kakiMatrix} />}
+              </SkImageNode>
+            </Group>
+          </Group>
+        </Group>
+      )}
+      {kaki && !ras?.kaki && (
         <Group transform={base}>
           <Group transform={anim}>
             <Group transform={kakiT} opacity={kakiOpacity}>

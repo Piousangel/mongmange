@@ -1,5 +1,6 @@
 import {
   BlendColor,
+  ColorMatrix,
   BlendMode,
   Blur,
   BlurMask,
@@ -70,7 +71,9 @@ import {
   kakiTone,
   tailBrush,
   type KakiMode,
+  CHAR2_RASTER,
 } from '@mong/core';
+import { charRasters, useCharRasters } from '../charRasters';
 import { Image as SkImageNode } from '@shopify/react-native-skia';
 import { useMemo } from 'react';
 import { PixelRatio, Platform, StyleSheet, Text, View } from 'react-native';
@@ -334,7 +337,9 @@ function deckleRect(x: number, y: number, w: number, h: number, amp: number, ste
 function bodyGeometry(nStrokes: number, s: number, comb = true, shape?: BodyShape, eyeScale0 = 1, combScale = 1) {
   const core = polyPath(coreOutline(s, 160, shape?.core));
   // 썸네일 LOD(D-24): 빗 굵기·감은 눈 ×1.3까지(작은 카드에서 눈 호 두께 0.03W가 1px 아래로 내려가 사라지지 않게). 정본은 배율 1
-  const combs = comb
+  // 정본 래스터 몸이면 두 가닥은 래스터에 있다(벡터 가닥 0 — 꼬리만)
+  const rasterBody = comb && !!shape?.char2 && charRasters() !== null;
+  const combs = comb && !rasterBody
     ? combStrands(nStrokes, s, COMB_REST, shape).map((st) => buildRibbon(st.pts, { widths: combScale === 1 ? st.widths : st.widths.map((w) => w * combScale), roundStart: true, roundEnd: true }))
     : [];
   // 캐릭터 정본 v2(shape.char2): 꿈꾸는 몸 = 잠 → 붓 꼬리 T3(감음 · 움직임 0, 애도 날도 같음). 감은 정수리 가운데(그림은 몸 위에 따로)
@@ -356,6 +361,16 @@ function bodyGeometry(nStrokes: number, s: number, comb = true, shape?: BodyShap
   return { core, combs: toVerts(combs), eyes: ep.build(), kaki };
 }
 
+/** 밤 감 색 행렬(채도 0.45 · 밝기 0.62 — Mongmangi night = 1과 같은 값) */
+const KAKI_NIGHT_MATRIX = (() => {
+  const sat = 0.45;
+  const br = 0.62;
+  const lr = 0.2126 * (1 - sat);
+  const lg = 0.7152 * (1 - sat);
+  const lb = 0.0722 * (1 - sat);
+  return [(lr + sat) * br, lg * br, lb * br, 0, 0, lr * br, (lg + sat) * br, lb * br, 0, 0, lr * br, lg * br, (lb + sat) * br, 0, 0, 0, 0, 0, 1, 0];
+})();
+
 /** 감 경로(몸 기하 좌표 — 핵 중심 원점, W × s). 크기·자리 고정(core kakiAnchor) */
 function kakiGeo(s: number, shape: BodyShape) {
   const a = kakiAnchor(s, shape);
@@ -368,12 +383,44 @@ function kakiGeo(s: number, shape: BodyShape) {
     for (let i = 2; i < o.length; i += 2) leaves.lineTo(o[i]!, o[i + 1]!);
     leaves.close();
   }
-  return { fruit: polyPath(mv(k.fruit)), leaves: leaves.build(), stem: polyPath(mv(k.stem)), s };
+  // 정본 래스터 감 상자(감 바닥 가운데 = 자리)
+  const R = CHAR2_RASTER.kaki;
+  const rect = { x: a.x - (R.wOfBody / 2) * s, y: a.y - R.hOfBody * s, width: R.wOfBody * s, height: R.hOfBody * s };
+  // 정본 래스터 몸 상자(몸 폭 = s, 정수리 = −h/2 · s, 체형이 다르면 세로만 늘임 — Mongmangi와 같은 식)
+  const B = CHAR2_RASTER.body;
+  const sy = shape.core.h / ((B.bottom - B.top) / B.bodyW);
+  const body = { x: (-B.cx / B.bodyW) * s, y: (-shape.core.h / 2 - (B.top / B.bodyW) * sy) * s, width: (B.size[0] / B.bodyW) * s, height: (B.size[1] / B.bodyW) * sy * s };
+  return { fruit: polyPath(mv(k.fruit)), leaves: leaves.build(), stem: polyPath(mv(k.stem)), s, rect, body };
+}
+
+/** 정본 래스터 몸(몸 + 두 가닥) — 색을 입혀 그린다. 래스터가 없으면 null(벡터 몸) */
+function RasterBody({ k, color }: { k: NonNullable<BodyGeo['kaki']>; color: string }) {
+  const r = charRasters();
+  if (!r) return null;
+  return (
+    <>
+      <SkImageNode image={r.body} rect={k.body} fit="fill">
+        <BlendColor color={color} mode="srcIn" />
+      </SkImageNode>
+      {r.tex && <SkImageNode image={r.tex} rect={k.body} fit="fill" opacity={0.45} blendMode="srcATop" />}
+    </>
+  );
 }
 
 /** 감 그림(낮 주홍 · 밤 낮은 채도 · 애도 먹색 엷게). 몸을 그린 뒤 몸 변환 안에서 */
 function KakiArt({ k, mode }: { k: NonNullable<BodyGeo['kaki']>; mode: KakiMode }) {
   const tone = kakiTone(mode);
+  const r = charRasters();
+  if (r?.kaki) {
+    // 정본 래스터 감: 낮 그대로 · 밤 채도 낮게 · 애도 먹색 엷게
+    return (
+      <Group opacity={tone.alpha}>
+        <SkImageNode image={r.kaki} rect={k.rect} fit="fill">
+          {mode === 'grief' ? <BlendColor color={tone.fruit} mode="srcIn" /> : mode === 'night' ? <ColorMatrix matrix={KAKI_NIGHT_MATRIX} /> : null}
+        </SkImageNode>
+      </Group>
+    );
+  }
   return (
     <Group opacity={tone.alpha}>
       <Path path={k.fruit} color={tone.fruit} />
@@ -887,6 +934,17 @@ function InkBody({ t, geo, color, s, matte }: { t: object[]; geo: BodyGeo; color
   const unit = s / 100;
   const b = geo.core.getBounds();
   const y0 = b.y + b.height * e.pool.from;
+  if (geo.kaki && charRasters()) {
+    // 정본 래스터 몸: 질감 · 번진 가장자리가 그림에 있다(벡터 테 · 물듦 대신). 꼬리(T3)는 몸 뒤 벡터, 눈 = 감은 호
+    return (
+      <Group transform={t as never}>
+        <Vertices vertices={geo.combs.vertices} indices={geo.combs.indices} mode="triangles" color={color} />
+        <RasterBody k={geo.kaki} color={color} />
+        <Path path={geo.eyes} color={PALETTE.day.bg} />
+        <KakiArt k={geo.kaki} mode={matte ? 'grief' : 'day'} />
+      </Group>
+    );
+  }
   return (
     <Group transform={t as never}>
       <Path path={geo.core} color={color} opacity={e.bleed.alpha}>
@@ -1124,6 +1182,16 @@ function Drop({ t, geo, color = PALETTE.day.body, eyes = true, night = false, gr
         <Vertices vertices={geo.combs.vertices} indices={geo.combs.indices} mode="triangles" color={color} />
         {eyes && <Path path={geo.eyes} color={PALETTE.day.bg} />}
         {geo.kaki && <KakiArt k={geo.kaki} mode={kakiMode} />}
+      </Group>
+    );
+  }
+  if (geo.kaki && charRasters()) {
+    return (
+      <Group transform={t as never}>
+        <Vertices vertices={geo.combs.vertices} indices={geo.combs.indices} mode="triangles" color={color} />
+        <RasterBody k={geo.kaki} color={color} />
+        {eyes && <Path path={geo.eyes} color={PALETTE.day.bg} />}
+        <KakiArt k={geo.kaki} mode={kakiMode} />
       </Group>
     );
   }
@@ -1462,9 +1530,11 @@ export function DreamCard({
   const lod = useFeature('thumbLod');
   const rasters = useMotifRasters();
   const bgRasters = useCardBgRasters(cardBgWant(mong, theme));
+  // 캐릭터 정본 v2 래스터가 들어오면 카드를 한 번 다시 만든다
+  const charRas = useCharRasters(!!look?.shape.char2);
   const objRaster = useObjectRaster(objectWant(mong));
   // eslint-disable-next-line react-hooks/exhaustive-deps -- rasters는 래스터 사물을 불러온 뒤 다시 그리라는 신호(makeDreamArt가 캐시를 읽는다)
-  const art = useMemo(() => makeDreamArt({ card, strokes, look, sealSeed }, aspect, width, 2, { lod, devicePerUnit: PixelRatio.get(), theme, mong }), [card, strokes, aspect, width, look, lod, sealSeed, rasters, bgRasters, objRaster, theme, mong]);
+  const art = useMemo(() => makeDreamArt({ card, strokes, look, sealSeed }, aspect, width, 2, { lod, devicePerUnit: PixelRatio.get(), theme, mong }), [card, strokes, aspect, width, look, lod, sealSeed, rasters, bgRasters, objRaster, theme, mong, charRas]);
   const lb = labels ?? defaultLabels(card);
   const H = art.H;
   return (

@@ -7,6 +7,7 @@ import {
   CHAR2,
   CHAR2_BODY_ASPECTS,
   CHAR2_SHAPE,
+  CHAR2_RASTER,
   COMB_REST,
   EYE,
   KAKI,
@@ -57,12 +58,12 @@ function spineLen(pts: readonly { x: number; y: number }[]) {
   return L;
 }
 
-describe('A 몸 비율(정본 폭:높이 1.56)', () => {
-  it('기본형 윤곽 폭:높이 1.56 ±0.02, 폭 1W, 좌우 대칭', () => {
+describe('A 몸 비율(정본 폭:높이 — 래스터 실측 1.46)', () => {
+  it('기본형 윤곽 폭:높이 = 래스터 실측 ±0.02, 폭 1W, 좌우 대칭', () => {
     const o = coreOutline(1, 720, CHAR2_SHAPE.core);
     const b = bbox(o);
     expect(Math.abs(b.w - 1)).toBeLessThan(0.02);
-    expect(Math.abs(b.w / b.h - 1.56)).toBeLessThan(0.02);
+    expect(Math.abs(b.w / b.h - CHAR2.body.aspect)).toBeLessThan(0.02);
     expect(b.x0 + b.x1).toBeCloseTo(0, 2);
   });
 
@@ -94,7 +95,7 @@ describe('A 몸 비율(정본 폭:높이 1.56)', () => {
   });
 
   it('체형 3단은 정본을 가운데로 · 타고남 인덱스(세이브) 그대로', () => {
-    expect(CHAR2_BODY_ASPECTS[BASE_TRAITS.body]).toBe(1.56);
+    expect(CHAR2_BODY_ASPECTS[BASE_TRAITS.body]).toBe(CHAR2.body.aspect);
     for (let b = 0; b < 3; b++) {
       const sh = char2ShapeOf({ body: b as 0 | 1 | 2, comb: 0, ring: 1 });
       expect(sh.body).toBe(b);
@@ -114,12 +115,12 @@ describe('A 몸 비율(정본 폭:높이 1.56)', () => {
   });
 });
 
-describe('B 눈(지름 0.11 · 간격 0.38 · 몸 높이의 0.44)', () => {
-  it('눈 중심 간격 0.38W, 바닥에서 몸 높이의 0.44', () => {
+describe('B 눈(지름 0.11 · 간격 0.38 · 몸 높이의 0.41)', () => {
+  it('눈 중심 간격 0.38W, 바닥에서 몸 높이의 0.41(래스터 실측)', () => {
     const p = CHAR2_SHAPE.core;
     const e = eyeCenters(p, CHAR2_SHAPE.char2);
     expect(e.rx - e.lx).toBeCloseTo(0.38, 6);
-    expect((p.h / 2 - e.y) / p.h).toBeCloseTo(0.44, 6);
+    expect((p.h / 2 - e.y) / p.h).toBeCloseTo(CHAR2.eye.heightFrac, 6);
   });
 
   it('둥근 점 지름 0.11W(뜬 눈 다각형 × 배율), 기쁨·감은 눈도 같은 배율', () => {
@@ -304,6 +305,24 @@ describe('E 붓 꼬리(길이 0.5W 고정 · 처진 자세 없음 · T1 · T2 ·
     expect(p.sway).toBe(0);
     expect(p.phase).toBe(0);
     expect(tailPoseAt(0, 100, 0, 'normal', true).lift).toBe(1);
+  });
+});
+
+describe('레이어 래스터 기준(layout.json 대조)', () => {
+  it('core CHAR2_RASTER = tools/character/cut_layers.py 산출 layout.json', () => {
+    const raw = Object.values(import.meta.glob<string>('../../../apps/mobile/assets/character/layout.json', { query: '?raw', import: 'default', eager: true }))[0]!;
+    const lay = JSON.parse(raw);
+    expect(lay.body.size).toEqual([...CHAR2_RASTER.body.size]);
+    for (const k of ['bodyW', 'cx', 'top', 'bottom'] as const) expect(lay.body[k]).toBeCloseTo(CHAR2_RASTER.body[k], 6);
+    expect(lay.kaki.size).toEqual([...CHAR2_RASTER.kaki.size]);
+    expect(lay.kaki.wOfBody).toBeCloseTo(CHAR2_RASTER.kaki.wOfBody, 6);
+    expect(lay.aspect).toBeCloseTo(CHAR2_RASTER.aspect, 6);
+    expect(lay.eyes.spacing).toBeCloseTo(CHAR2_RASTER.eyes.spacing, 6);
+    expect(lay.eyes.heightFrac).toBeCloseTo(CHAR2_RASTER.eyes.heightFrac, 6);
+    // 정본 눈 간격(0.38)과 래스터 실측이 같다
+    expect(CHAR2_RASTER.eyes.spacing).toBeCloseTo(CHAR2.eye.spacing, 2);
+    // 래스터 긴 변 ≥ 1024
+    expect(Math.max(...CHAR2_RASTER.body.size)).toBeGreaterThanOrEqual(1024);
   });
 });
 

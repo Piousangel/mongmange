@@ -29,6 +29,11 @@ beforeAll(async () => {
   const dec = (f: string) => Sk.Skia.Image.MakeImageFromEncoded(Sk.Skia.Data.fromBytes(new Uint8Array(readFileSync(path.join(ASSETS, f)))));
   for (const id of ['field', 'shore', 'path', 'yard'] as const) BR.setCardBgRaster(id, { ink: dec(`${id}.webp`)!, front: dec(`${id}.front.webp`) });
   BR.setCardBgRaster('grief', { ink: dec('grief.webp')!, front: null });
+  // 캐릭터 정본 v2 레이어 래스터(앱은 loadCharRasters)
+  const CR = await import('../../src/render/charRasters');
+  const cdir = path.join(__dirname, '../../assets/character');
+  const cdec = (f: string) => Sk.Skia.Image.MakeImageFromEncoded(Sk.Skia.Data.fromBytes(new Uint8Array(readFileSync(path.join(cdir, f)))));
+  CR.setCharRasters({ body: cdec('body.webp')!, tex: cdec('body.tex.webp'), kaki: cdec('kaki.webp') });
 }, 120000);
 
 const W = 400;
@@ -61,7 +66,7 @@ async function shoot(name: string, mong?: import('@mong/core').CardMongSpec) {
 describe('캐릭터 정본 v2 꿈 카드', () => {
   it('아침 꿈 카드: 감 주홍이 보이고, 크기 기준(맨 위)은 감 꼭대기', async () => {
     const spec = core.cardMongSpec('dream', { grief: false, bg: core.dreamBgSpec(core.DREAM_BG_IDS[0]!, 77) });
-    const { art, orangeN } = await shoot('char-v2b-card-morning', spec);
+    const { art, orangeN } = await shoot('char-v2c-card-morning', spec);
     expect(orangeN).toBeGreaterThan(30);
     expect(art.body.kaki).not.toBeNull();
     const e = core.mongExtentW(art.scene.body.s, 0, core.CHAR2_SHAPE);
@@ -71,7 +76,7 @@ describe('캐릭터 정본 v2 꿈 카드', () => {
 
   it('애도 카드: 감 = 먹색 엷게(주홍 0)', async () => {
     const spec = core.cardMongSpec('dream', { grief: true, wash: 0, bg: core.griefBgSpec(0) });
-    const { orangeN } = await shoot('char-v2b-card-grief', spec);
+    const { orangeN } = await shoot('char-v2c-card-grief', spec);
     expect(orangeN).toBe(0);
   }, 240000);
 

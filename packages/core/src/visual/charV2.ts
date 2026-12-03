@@ -2,10 +2,26 @@
 // 새 컨셉 v3(플래그 conceptV3) 화면에서만 쓴다. 꺼짐(v2 운영)은 bodySpec의 BODY·EYE·COMB·RING 그대로(렌더 바이트 동일).
 // 모든 길이 W = 몸 폭. 크기·모양은 날짜·먹이·정·동작으로 변하지 않는다(R8) — 출시 전에 한 번 정해 고정하는 값이다.
 
+/**
+ * 레이어 래스터(12-03 PM 결정 — 정본 기반 레이어 래스터, `apps/mobile/assets/character/`, `tools/character/cut_layers.py`)의 기준.
+ * 래스터 px(키운 뒤): 몸 폭(가닥 제외) · 몸 가운데 x · 정수리(감 상자 옆 윗선) · 바닥. 시험이 layout.json과 대조한다
+ */
+export const CHAR2_RASTER = {
+  body: { size: [1050, 745] as const, bodyW: 860, cx: 445, top: 135, bottom: 722.5 },
+  /** 감 래스터 상자 = 몸 폭 대비(꼭지 잎 포함) */
+  kaki: { size: [480, 324] as const, wOfBody: 0.3488, hOfBody: 0.2355 },
+  /** 정본 그림 실측(알파 0.5 문턱): 폭:높이 · 눈 간격 · 눈 높이 */
+  aspect: 1.4638,
+  eyes: { spacing: 0.3794, heightFrac: 0.4128 },
+} as const;
+
 export const CHAR2 = {
   body: {
-    /** 정본 폭:높이(100:64 실측 1.56) */
-    aspect: 1.56,
+    /**
+     * 정본 폭:높이. 수치표의 1.56(높이 139~358)은 감 아래 종이 틈을 정수리로 잰 값이었고, 래스터 실측(감 옆 윗선 · 알파 0.5)은 1.46 —
+     * 래스터와 같은 몸을 쓰도록 1.46으로 맞춘다(R8: 출시 전 한 번 정해 고정)
+     */
+    aspect: CHAR2_RASTER.aspect,
     /** 정수리 곡률 하한(납작해져도 💩·양파 방지 규칙은 그대로) */
     crownRadiusMin: 0.35,
     /**
@@ -21,8 +37,8 @@ export const CHAR2 = {
     diameter: 0.11,
     /** 두 눈 중심 사이 */
     spacing: 0.38,
-    /** 바닥에서 잰 중심 높이 / 몸 높이 */
-    heightFrac: 0.44,
+    /** 바닥에서 잰 중심 높이 / 몸 높이(래스터 실측 0.41 — 수치표 0.44는 정수리를 139로 잰 값) */
+    heightFrac: CHAR2_RASTER.eyes.heightFrac,
   },
   comb: {
     /** 두 가닥 — 오른쪽 위, 뿌리 1~2시 */
@@ -46,8 +62,8 @@ export const CHAR2 = {
   ring: {
     /** 얇은 회색 고임(정본 실측 395/342) */
     width: 1.15,
-    /** 정본 실측: 고임 세로 0.17W, 가운데가 바닥선보다 0.04W 위(몸 아래를 받친 연회색 수채 고임) */
-    height: 0.17,
+    /** 정본 실측: 고임 세로 약 0.17~0.2W, 가운데가 바닥선보다 0.025W 위(몸 아래를 받친 연회색 수채 고임) */
+    height: 0.2,
     /** 몸 먹을 이 알파로 — 정본 실측 약 0.14~0.16, 12-02 접지 그림자 상한 0.18 안 */
     alpha: 0.16,
     /** 애도 날 한 단계 엷게 */
@@ -55,15 +71,15 @@ export const CHAR2 = {
     /** 번진 가장자리(W) — 면은 고르게, 가장자리만 */
     blurW: 0.012,
     /** 바닥선에서 고임 가운데까지(W, + = 아래) */
-    dy: -0.04,
+    dy: -0.025,
   },
 } as const;
 
 /**
- * 체형 3단(타고남 인덱스는 그대로 — 세이브 마이그레이션 없음, TRAIT_VERSION 유지). 정본 1.56을 가운데로 옮긴 값.
+ * 체형 3단(타고남 인덱스는 그대로 — 세이브 마이그레이션 없음, TRAIT_VERSION 유지). 정본(래스터 실측 1.46)을 가운데로 옮긴 값. 래스터는 한 판이라 체형 끝값은 래스터를 세로로 늘여 그린다(앱).
  * 끝값은 아트 판정 전 잠정(app-work-list A). 플래그 birthTraits가 꺼져 있으면 가운데(1.56)만 쓴다.
  */
-export const CHAR2_BODY_ASPECTS = [1.46, 1.56, 1.66] as const;
+export const CHAR2_BODY_ASPECTS = [CHAR2_RASTER.aspect - 0.1, CHAR2_RASTER.aspect, CHAR2_RASTER.aspect + 0.1] as const;
 
 /**
  * 빗 모양 타고남 4종 → 두 가닥 길이비(위, 아래). 축 순서 유지(층진 · 고른 · 가운데 긴 · 끝 긴).

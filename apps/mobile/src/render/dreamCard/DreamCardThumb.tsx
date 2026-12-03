@@ -1,6 +1,7 @@
 // 앨범 썸네일: 셰이더 카드를 화면마다 다시 그리지 않고, 저해상도 오프스크린으로 한 번 찍어 SkImage로 캐시한다.
 // 카드 하나 = 마블링 셰이더 2~3개라 앨범에서 살아 있는 Canvas를 여러 장 띄우면 스크롤이 무겁다(카드 REPORT 4절 'Picture 캐시').
 // 캐시 키 = 카드 시드(카드 필드 + 획 점열, dreamCardSeed) + 픽셀 폭 + v3 카드 몽망이 차림(없음·평소·애도·변주·바탕·바탕 불러옴 여부·몸 먹 질감 판). 찍기는 한 번에 하나씩(줄 세우기) — 앨범을 열 때 프레임이 밀리지 않게.
+import { charRasters, useCharRasters } from '../charRasters';
 import { Canvas, Image as SkiaImage, drawAsImage, type SkImage } from '@shopify/react-native-skia';
 import { dreamCardSeed, type CardMongSpec, type MongLook, type StrokeRecord, type sim } from '@mong/core';
 import { useEffect, useState } from 'react';
@@ -19,7 +20,8 @@ export const INK_EDGE_REV = 'e1';
 
 export function thumbKeyOf(card: sim.DreamCard, strokes: readonly StrokeRecord[], px: number, look?: MongLook, ptPerPx = 1, lod = false, seal = true, sealSeed?: number, mong?: CardMongSpec): string {
   // 그 아이(체형·빗 모양·몸의 먹)가 다르면 다른 그림
-  const lk = look ? `${look.shape.aspect}|${look.shape.combRatios.join(',')}|${look.ink.id ?? '-'}` : 'base';
+  // 캐릭터 정본 v2 래스터가 들어왔나(들어오기 전 벡터 몸으로 찍은 판을 다시 쓰지 않게)
+  const lk = look ? `${look.shape.aspect}|${look.shape.combRatios.join(',')}|${look.ink.id ?? '-'}${look.shape.char2 ? `|c2${charRasters() ? 'r' : 'v'}` : ''}` : 'base';
   // M2 인장(그 아이의 이 빠짐 무늬)이 있으면 다른 그림 — 썸네일 크기에서는 LOD로 사각이지만 종이 귀와 모양이 다르다
   // v3 카드 몽망이 차림(크기·자리·향함·먹·애도·변주) + 바탕 차림 + 바탕 래스터가 들어왔나(들어오기 전 찍은 종이판을 다시 쓰지 않게)
   // + 몸 먹 질감 판(INK_EDGE_REV — 가장자리 농담을 바꾸면 올린다)
@@ -73,6 +75,7 @@ export function DreamCardThumb({ card, strokes, width, look, sealSeed, mong }: {
   // v3 바탕이 들어오면 다시 찍는다(키가 'off' → 'on'으로 바뀜)
   const bgRasters = useCardBgRasters(cardBgWant(mong));
   const objRaster = useObjectRaster(objectWant(mong));
+  const charRas = useCharRasters(!!look?.shape.char2);
   const [img, setImg] = useState<SkImage | null>(() => cache.get(thumbKeyOf(card, strokes, px, look, ptPerPx, lod, true, sealSeed, mong)) ?? null);
   useEffect(() => {
     let alive = true;
@@ -82,7 +85,7 @@ export function DreamCardThumb({ card, strokes, width, look, sealSeed, mong }: {
     return () => {
       alive = false;
     };
-  }, [card, strokes, px, look, ptPerPx, lod, sealSeed, mong, bgRasters, objRaster]);
+  }, [card, strokes, px, look, ptPerPx, lod, sealSeed, mong, bgRasters, objRaster, charRas]);
   return (
     <View style={{ width, height, borderRadius: 3, overflow: 'hidden', backgroundColor: '#141A2C' }}>
       {img && (
