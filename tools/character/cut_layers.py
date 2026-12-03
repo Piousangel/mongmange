@@ -49,8 +49,10 @@ def largest(mask):
 kaki_m = largest(ndi.binary_closing(chroma > 45, iterations=3))
 # 꼭지 잎의 밝은 초록(채도 낮음)도 감: 감 덩어리 근처에서 종이와 다르고(초록 > 빨강) 먹이 아닌 곳을 붙인다
 leafish = (np.abs(rgb - paper).max(axis=2) > 24) & (rgb[..., 1] >= rgb[..., 0] - 6) & (L > 70)
-grow = ndi.binary_dilation(kaki_m, iterations=max(6, W // 60))
-kaki_m = largest(ndi.binary_closing(kaki_m | (leafish & grow), iterations=3))
+# 영역 키우기를 여러 번(뒤쪽 잎은 엷은 회녹색이라 감 덩어리에서 떨어져 보임 — 맨 위 잎 끝 잘림 수정)
+for _ in range(4):
+    grow = ndi.binary_dilation(kaki_m, iterations=max(6, W // 60))
+    kaki_m = largest(ndi.binary_closing(kaki_m | (leafish & grow), iterations=3))
 kaki_m = ndi.binary_fill_holes(kaki_m)
 kys, kxs = np.where(kaki_m)
 kx0, ky0, kx1, ky1 = kxs.min(), kys.min(), kxs.max() + 1, kys.max() + 1
@@ -161,10 +163,12 @@ save_gray(tex * 0.6, os.path.join(a.out, 'body.tex.webp'), True, k=0.5, q=78)
 
 # ── 감 래스터(긴 변 520px 안팎) ──
 ka = np.clip((np.abs(rgb - paper).max(axis=2) - 14) / 50.0, 0, 1)
-kfull = ndi.binary_dilation(kaki_m, iterations=pad)
+# 꼭지 잎 끝(엷은 초록 · 붓 번짐)이 감 덩어리 밖으로 조금 나간다 — 여백 3배로(맨 위 잎 끝 잘림 수정)
+kp = 3 * pad
+kfull = ndi.binary_dilation(kaki_m, iterations=kp)
 ka = np.where(kfull, np.maximum(ka, kaki_m * 1.0), 0)
-ka[(chroma < 30) & (L < 140) & ~kaki_m] = 0
-box = (kx0 - pad, ky0 - pad, kx1 + pad, ky1 + pad)
+ka[(chroma < 40) & (L < 190) & ~kaki_m] = 0  # 몸 윗선 · 종이 틈 그늘(감 밖 무채색) 걷기
+box = (max(0, kx0 - kp), max(0, ky0 - kp), min(W, kx1 + kp), min(H, ky1 + kp))
 kimg = Image.fromarray(np.clip(rgb, 0, 255).astype(np.uint8)).crop(box)
 kal = Image.fromarray((ka * 255).astype(np.uint8)).crop(box)
 ks = 520 / kimg.width
@@ -189,6 +193,8 @@ layout = {
         # 감 가로 가운데 − 몸 가운데(몸 폭 대비), 감 상자 바닥 − 정수리(+ = 내려앉음)
         'dx': round(((kx0 + kx1) / 2 - cx) / body_w, 4),
         'sink': round((box[3] - crown) / body_w, 4),
+        # 감 래스터 위쪽 투명 줄 수(잎 끝이 잘리지 않았나 — 시험)
+        'topMargin': int(np.argmax((np.asarray(kimg)[..., 3] > 8).any(axis=1))),
     },
     'aspect': round(body_w / (bottom - crown), 4),
     'eyes': {

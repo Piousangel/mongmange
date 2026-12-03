@@ -1,7 +1,7 @@
 // 붓 꼬리 움직임(캐릭터 정본 v2, README 3절) — 홈 몸 프레임에 얹을 자세. 순수 worklet(RN·reanimated 없음). 홈 화면 소스에는 말풍선 꼬리 검사(v3-jeong)가 있어 이름을 brush로 둔다.
 // T1 세움(반가움) 계기 = 홈에 들어옴(앱 열기) · 이름 부르기 대답(가락) · 반가운 반김(기쁨 · 큰 반김), 대기 = T2, 밤 농도만큼 T3.
 // 위기 판정은 화면에 드러내지 않는다(answer.ts M2) — 홈은 'normal' 또는 애도 날(README 7절 — T3만 · 움직임 0, PM 12-03: 홈에도 적용).
-import { TAIL_T3, tailPoseAt, type TailPose } from '@mong/core';
+import { TAIL_T3, m1Alpha, m1At, tailPoseAt, type TailPose } from '@mong/core';
 import { CUE, type CueValue } from './answer';
 
 /** 가장 최근 T1 계기 뒤 ms(없으면 −1) */
@@ -43,4 +43,16 @@ export function rasterTailState(tp: TailPose | undefined, mourn: boolean, small:
   const sway = small ? 0 : Math.min(Math.abs(tp.sway), 8) * Math.sin(2 * Math.PI * tp.phase);
   const lim = (v: number) => Math.max(-RASTER_TAIL_MAX_DEG, Math.min(RASTER_TAIL_MAX_DEG, v));
   return { w: [0, rest * lift, rest * (1 - lift), cs], a1: lim(-24 * (1 - lift)) + 0, a2: lim(sway + 14 * lift) + 0 };
+}
+
+/**
+ * 홈 M1 반가움 두 획 농도(README 4절): 꼬리 T1과 같은 계기(홈 들어옴 · 이름 부르기 · 반가운 반김)일 때만, 앞선 표시에서 10초 지난 계기만,
+ * 애도 날 0. on = 캐릭터 정본 v2 몸
+ */
+export function homeMarkAlpha(on: boolean, t: number, enterAt: number, flickAt: number, c: CueValue, rm: boolean, mourn: boolean): number {
+  'worklet';
+  if (!on || mourn) return 0;
+  const greet = c.kind === CUE.greetJoy || c.kind === CUE.greetBig ? c.at : -1e9;
+  const at = m1At([enterAt, flickAt, greet], t);
+  return at < 0 ? 0 : m1Alpha(t - at, rm, 'normal');
 }
