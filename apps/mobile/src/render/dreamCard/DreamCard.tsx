@@ -63,6 +63,13 @@ import {
   mongExtentW,
   type CardBgSpec,
   type CardMongSpec,
+  TAIL_T3,
+  eyeSizeK,
+  kakiAnchor,
+  kakiShape,
+  kakiTone,
+  tailSpine,
+  type KakiMode,
 } from '@mong/core';
 import { Image as SkImageNode } from '@shopify/react-native-skia';
 import { useMemo } from 'react';
@@ -324,13 +331,21 @@ function deckleRect(x: number, y: number, w: number, h: number, amp: number, ste
 }
 
 /** 몽망이(감은 눈 — 꿈꾸는 중) 기하. 단위 W, 핵 중심 원점. 획 옷은 그리지 않는다 — 밤새 물에 풀려 마블링(획 빗질)이 됐다 */
-function bodyGeometry(nStrokes: number, s: number, comb = true, shape?: BodyShape, eyeScale = 1, combScale = 1) {
+function bodyGeometry(nStrokes: number, s: number, comb = true, shape?: BodyShape, eyeScale0 = 1, combScale = 1) {
   const core = polyPath(coreOutline(s, 160, shape?.core));
   // 썸네일 LOD(D-24): 빗 굵기·감은 눈 ×1.3까지(작은 카드에서 눈 호 두께 0.03W가 1px 아래로 내려가 사라지지 않게). 정본은 배율 1
   const combs = comb
     ? combStrands(nStrokes, s, COMB_REST, shape).map((st) => buildRibbon(st.pts, { widths: combScale === 1 ? st.widths : st.widths.map((w) => w * combScale), roundStart: true, roundEnd: true }))
     : [];
-  const ec = eyeCenters(shape?.core);
+  // 캐릭터 정본 v2(shape.char2): 꿈꾸는 몸 = 잠 → 붓 꼬리 T3(감음 · 움직임 0, 애도 날도 같음). 감은 정수리 가운데(그림은 몸 위에 따로)
+  const c2 = comb && shape?.char2 ? shape : null;
+  if (c2) {
+    const tl = tailSpine(s, TAIL_T3, c2);
+    combs.push(buildRibbon(tl.pts, { widths: combScale === 1 ? tl.widths : tl.widths.map((w) => w * combScale), roundStart: true, roundEnd: true }));
+  }
+  const kaki = c2 ? kakiGeo(s, c2) : null;
+  const eyeScale = eyeScale0 * eyeSizeK(shape?.char2);
+  const ec = eyeCenters(shape?.core, shape?.char2);
   const sh0 = eyeShape('closed');
   const sh = eyeScale === 1 ? sh0 : sh0.map((v) => v * eyeScale);
   const ep = Skia.PathBuilder.Make();
@@ -339,7 +354,40 @@ function bodyGeometry(nStrokes: number, s: number, comb = true, shape?: BodyShap
     for (let i = 2; i < sh.length; i += 2) ep.lineTo(cx + sh[i]!, ec.y * s + sh[i + 1]!);
     ep.close();
   }
-  return { core, combs: toVerts(combs), eyes: ep.build() };
+  return { core, combs: toVerts(combs), eyes: ep.build(), kaki };
+}
+
+/** 감 경로(몸 기하 좌표 — 핵 중심 원점, W × s). 크기·자리 고정(core kakiAnchor) */
+function kakiGeo(s: number, shape: BodyShape) {
+  const a = kakiAnchor(s, shape);
+  const k = kakiShape();
+  const mv = (o: readonly number[]) => o.map((v, i) => (i % 2 === 0 ? a.x + v * s : a.y + v * s));
+  const leaves = Skia.PathBuilder.Make();
+  for (const lf of k.leaves) {
+    const o = mv(lf);
+    leaves.moveTo(o[0]!, o[1]!);
+    for (let i = 2; i < o.length; i += 2) leaves.lineTo(o[i]!, o[i + 1]!);
+    leaves.close();
+  }
+  return { fruit: polyPath(mv(k.fruit)), leaves: leaves.build(), stem: polyPath(mv(k.stem)), s };
+}
+
+/** 감 그림(낮 주홍 · 밤 낮은 채도 · 애도 먹색 엷게). 몸을 그린 뒤 몸 변환 안에서 */
+function KakiArt({ k, mode }: { k: NonNullable<BodyGeo['kaki']>; mode: KakiMode }) {
+  const tone = kakiTone(mode);
+  return (
+    <Group opacity={tone.alpha}>
+      <Path path={k.fruit} color={tone.fruit} />
+      <Group clip={k.fruit}>
+        <Path path={k.fruit} style="stroke" strokeWidth={0.03 * k.s} color={tone.shade} opacity={0.7}>
+          <BlurMask blur={0.01 * k.s} style="normal" />
+        </Path>
+      </Group>
+      <Path path={k.stem} color={tone.leafDark} />
+      <Path path={k.leaves} color={tone.leaf} />
+      <Path path={k.leaves} style="stroke" strokeWidth={0.008 * k.s} color={tone.leafDark} opacity={0.8} />
+    </Group>
+  );
 }
 
 type BodyGeo = ReturnType<typeof bodyGeometry>;
@@ -856,6 +904,7 @@ function InkBody({ t, geo, color, s, matte }: { t: object[]; geo: BodyGeo; color
       </Group>
       <Vertices vertices={geo.combs.vertices} indices={geo.combs.indices} mode="triangles" color={color} />
       <Path path={geo.eyes} color={PALETTE.day.bg} />
+      {geo.kaki && <KakiArt k={geo.kaki} mode={matte ? 'grief' : 'day'} />}
     </Group>
   );
 }
@@ -1063,7 +1112,8 @@ function Companion({ t, blob, hold = null, night = false }: { t: object[]; blob:
   );
 }
 
-function Drop({ t, geo, color = PALETTE.day.body, eyes = true, night = false }: { t: object[]; geo: BodyGeo; color?: string; eyes?: boolean; night?: boolean }) {
+function Drop({ t, geo, color = PALETTE.day.body, eyes = true, night = false, grief = false }: { t: object[]; geo: BodyGeo; color?: string; eyes?: boolean; night?: boolean; /** 애도 날(캐릭터 정본 v2 감 = 먹색 엷게) */ grief?: boolean }) {
+  const kakiMode: KakiMode = grief ? 'grief' : night ? 'night' : 'day';
   if (night) {
     // 밤 카드 몸(8차, 3차 블라인드: 베이지로 뒤집힌 몸이 감자·콩으로 읽혀 '검은 먹 방울' 정체성이 깨짐): 몸은 낮과 같은 검은 먹, 둘레에
     // 가는 은회색 달빛 테 + 옅은 흰 후광으로 남색 바탕·밝은 띠에서 떼어 낸다. 눈은 종이색
@@ -1074,6 +1124,7 @@ function Drop({ t, geo, color = PALETTE.day.body, eyes = true, night = false }: 
         <Path path={geo.core} color={color} />
         <Vertices vertices={geo.combs.vertices} indices={geo.combs.indices} mode="triangles" color={color} />
         {eyes && <Path path={geo.eyes} color={PALETTE.day.bg} />}
+        {geo.kaki && <KakiArt k={geo.kaki} mode={kakiMode} />}
       </Group>
     );
   }
@@ -1082,6 +1133,7 @@ function Drop({ t, geo, color = PALETTE.day.body, eyes = true, night = false }: 
       <Path path={geo.core} color={color} />
       <Vertices vertices={geo.combs.vertices} indices={geo.combs.indices} mode="triangles" color={color} />
       {eyes && <Path path={geo.eyes} color={PALETTE.day.bg} />}
+      {geo.kaki && <KakiArt k={geo.kaki} mode={kakiMode} />}
     </Group>
   );
 }
@@ -1175,7 +1227,7 @@ export function DreamCardArt({ art }: { art: DreamArt }) {
             <CardBgFront bg={art.bg} W={W} />
           </>
         ) : (
-          <Drop t={bodyT} geo={art.body} night={nightArt} color={art.mong?.color} />
+          <Drop t={bodyT} geo={art.body} night={nightArt} color={art.mong?.color} grief={art.mong?.matte === true} />
         )}
         {/* 그릇 앞쪽(사발·이불) — 몸 아래를 덮는다 */}
         {/* 래스터 그릇(8차): 입술 아래는 몸 앞 — 입술 아래만 종이 토큰으로 가리고 먹 한 겹을 얹는다(입술 위 김은 몸 뒤에 먼저 그렸다) */}
