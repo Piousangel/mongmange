@@ -11,7 +11,8 @@
 | A 발산 | [a-diverge.md](a-diverge.md) | 6역할 18안 |
 | B 교차 비평 | [b-critique.md](b-critique.md) | 8안(① 三 획 빗 · ② 반달 눈 · ③ 먹 고임 받침 · ④ 몸 낙관 · ⑤ 조합 · ⑥ 획순 대답 · ⑦ 감은 눈 대표 컷 · ⑧ 연적 실루엣[1.0 밖]) |
 | C 시안 | [c-mockups.md](c-mockups.md) · [boards/blind-small.jpg](boards/blind-small.jpg) | ①~⑤ + 기준 6종 블라인드 보드 → 독립 판정 7명: 현재안 연상 4.1 · 고유함 2.1(최하), 1위 ⑤ 조합 |
-| D 결론 | [d-decision.md](d-decision.md) · [blind-v2](boards/blind-v2-small.jpg) · [v3](boards/v3-small.jpg) · [blind-v4](boards/blind-v4-small.jpg) · [blind-v5](boards/blind-v5-small.jpg) | [잠정] 얇은 회색 먹 고임 + 붓 · 먹 돌 비녀 장식 + 둥근 점 눈(키움, 반달 제외) — 앞발은 보류, 블라인드 v5 뒤 확정 |
+| D 결론 | [d-decision.md](d-decision.md) · [blind-v2](boards/blind-v2-small.jpg) · [v3](boards/v3-small.jpg) · [blind-v4](boards/blind-v4-small.jpg) · [blind-v5](boards/blind-v5-small.jpg) · [blind-v6](boards/blind-v6-small.jpg) | [잠정] 얇은 회색 고임 + 머리 위 사물 하나(1순위 감 인 몽망이) + 둥근 점 눈 +20% — 블라인드 v6 뒤 확정 |
+| 2차 숙의 | [a2-b2-round2.md](a2-b2-round2.md) | A2 8안 → B2 2라운드 4안(Z1~Z4) |
 
 - 생성 원본 · 정답표: 저장소 밖 `mongmange-assets/deliberation/character/`(정답표 `key.md`).
 - 앱 코드는 고치지 않았다(블라인드 v2 뒤 착수). DECISIONS.md '2026-12-03 몽망이 고유 표지' 항목 [잠정].
