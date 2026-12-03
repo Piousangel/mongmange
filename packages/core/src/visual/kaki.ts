@@ -11,6 +11,11 @@ export const KAKI = {
   fruitH: 0.15,
   /** 정수리에 살짝 내려앉는 깊이(W) — 몸에 박히지 않고 얹힌 정도 */
   sink: 0.012,
+  /**
+   * 애도 날 감 래스터: 먹색 채도 0 + 명도 유지(루미넌스 보존) — 감의 명암 · 꼭지 윤곽이 남는다. gray = gain × 루미넌스 + bias(0..1).
+   * 주홍 열매(루미넌스 약 0.5)는 중간 회색, 꼭지 · 잎(약 0.25)은 짙은 먹, 하이라이트는 엷은 회색. 너무 밝지 않게 상한 0.72
+   */
+  griefRaster: { gain: 0.62, bias: 0.12 },
   tones: {
     day: { fruit: '#D8732F', shade: '#B4541F', leaf: '#6F8A52', leafDark: '#4E6639', alpha: 1 },
     night: { fruit: '#8E6B55', shade: '#6C5244', leaf: '#59644E', leafDark: '#40493A', alpha: 1 },
