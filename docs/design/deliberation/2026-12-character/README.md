@@ -15,4 +15,4 @@
 | 2차 숙의 | [a2-b2-round2.md](a2-b2-round2.md) | A2 8안 → B2 2라운드 4안(Z1~Z4) |
 
 - 생성 원본 · 정답표: 저장소 밖 `mongmange-assets/deliberation/character/`(정답표 `key.md`).
-- **확정(오너 결정 12-03 밤)**: 지금 몸 · 둥근 점 눈 · 얇은 회색 먹 고임 · 오른쪽 두 가닥 · 정수리 감 · 붓 꼬리 · 손발은 특수 상황에서만 — [d-decision.md](d-decision.md) 9절, [최종 시트 v7](boards/sheet-v7-small.jpg), DECISIONS '2026-12-03 밤 몽망이 캐릭터 확정'. 앱 코드는 아직 고치지 않았다.
+- **최종 확정 · 숙의 종료(오너 결정 12-03 밤)**: 정면 정본 `docs/design/character/owner-front-2026-12-03.png` — 지금 몸 · 둥근 점 눈 · 얇은 회색 고임 · 오른쪽 굵은 두 가닥 · 정수리 감 · 붓 꼬리 · 먹 획 감정 기호 · 손발은 특수 상황에서만. 아트 바이블 [`docs/design/character/README.md`](../../character/README.md), 앱 작업 목록 [`app-work-list.md`](../../character/app-work-list.md), [d-decision.md](d-decision.md) 11절.
