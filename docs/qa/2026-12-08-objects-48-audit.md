@@ -91,6 +91,11 @@
 | roast-chestnuts | 둥근 과일 ≤2 규칙 유지가 조건 | 64px 판독 재측정(덩어리 셋 → 알 하나 크게). 감 제외 뒤에도 과일 규칙 값 유지 |
 | stool | 이음 유지 | 12-27 테스터·다음 블라인드에서 '빈 의자·발판' 연상 문항 한 줄 |
 
+### 4-1. 교체 완료 (K4, 2026-12-08)
+- 교체 6종: top(팽이)·mittens·kite·steamed-bun·lunchbox·roast-chestnuts. 줄·끈·김·매듭이 없는 판으로 `apps/mobile/assets/motifs/r2/<id>.webp`·`.mask.webp`를 갈았다(같은 Batch·화풍, 기존 `tools/cut.py` + 반입 정규화: 긴 변 448px·먹 알파 파일별 최대 184·마스크 원본). 예비 top-b(k4b 좌하)는 보관만.
+- 팽이는 1.0 풀로 복귀(`EXCLUDED_OBJECT_IDS_1_0` = persimmon만, 풀 47종). 이음 변경 없음.
+- 위 4절의 mittens·kite·steamed-bun·lunchbox·roast-chestnuts '조치'(교체·손질)는 그림 교체로 이행됐다. 판독(64px)은 교체 전/후 보드로 PM이 확인. 블라인드 확인은 PM 눈 확인으로 갈음(별도 블라인드 판은 아직 아님).
+
 ## 5. 코드에 반영할 제안 (QA-3는 코드를 고치지 않았다)
 1. **감·팽이를 풀에서 뺀다.** `objects.ts`에 `EXCLUDED_OBJECT_IDS_1_0 = ['persimmon', 'top']`(이름은 DV 몫)를 두고 `SENSE_OBJECTS`·`objectCandidates`·`OBJECT_IDS` 계산에서 거른다. 에셋은 그대로. 거르고 나면 말결 덮음 시험(48칸 ≥1)과 `ROUND_FRUIT_IDS` 시험(32행의 감 포함 단언)을 새 값에 맞춰 바꾼다. 영향 말결: 감 3(home.in.sweet·days.in.time·bright.in.joy), 팽이 3(days.out.play·bright.out.glee·bright.out.laugh) — 모두 다른 후보가 남는다.
 2. **위기 인접 말결에서 금지 연상 사물을 뺀다**(날 제외가 아니라 이음 제외): letter-plain에서 `low.out.longing`·`low.out.hurt`, scarf에서 `low.out.longing`, lamp-door에서 `spiky.in.worry`·`spiky.in.scared`. 위기 정보가 모듈에 들어오지 않는 설계(M2)를 지키는 유일한 방식이다. `low.*`·`spiky.in.worry/scared`에 쓰는 사물 허용 목록을 시험으로 고정한다.

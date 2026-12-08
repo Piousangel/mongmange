@@ -39,11 +39,12 @@ describe('사물 48종 이음 표', () => {
   });
 });
 
-describe('1.0 사물 풀(QA-3 검수 2026-12-08) — 감·팽이 제외, 위기 인접 이음 제거', () => {
-  it('감·팽이는 풀·후보·이음에서 0이지만 에셋 목록(OBJECT_IDS 48)에는 남는다', () => {
-    expect([...EXCLUDED_OBJECT_IDS_1_0].sort()).toEqual(['persimmon', 'top']);
+describe('1.0 사물 풀(QA-3 검수 2026-12-08) — 감 제외·팽이 복귀(K4 교체), 위기 인접 이음 제거', () => {
+  it('감은 풀·후보·이음에서 0이지만 에셋 목록(OBJECT_IDS 48)에는 남는다', () => {
+    expect([...EXCLUDED_OBJECT_IDS_1_0].sort()).toEqual(['persimmon']);
     expect(OBJECT_IDS).toHaveLength(48);
-    expect(OBJECT_POOL_IDS).toHaveLength(46);
+    expect(OBJECT_POOL_IDS).toHaveLength(47);
+    expect(OBJECT_POOL_IDS).toContain('top');
     for (const id of EXCLUDED_OBJECT_IDS_1_0) {
       expect(OBJECT_POOL_IDS).not.toContain(id);
       expect(OBJECT_POOL_SENSES[id]).toBeUndefined();
