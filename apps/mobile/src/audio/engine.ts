@@ -8,6 +8,7 @@ import {
   SOUND_MAP,
   type Bus,
   type Haptic,
+  type HapticLoop,
   type SoundCue,
   type SoundEvent,
   type SoundId,
@@ -41,6 +42,8 @@ const RAMP_STEP_MS = 40;
 /** 백그라운드로 가면 루프는 400ms에 페이드아웃(soundMap 기기 규칙) */
 const BG_FADE_MS = 400;
 const ONE_SHOT_MAX_MS = 8000;
+/** 루프 햅틱(갈기)이 멈춤 신호 없이 이어질 수 있는 최대 시간 */
+const HAPTIC_LOOP_MAX_MS = 30000;
 
 const dbToGain = (db: number) => Math.pow(10, db / 20);
 
@@ -66,6 +69,10 @@ export class SoundEngine {
   private ticker: unknown = null;
   private seq = 0;
   private suspended = false;
+  /** 애도 날 등 앱이 햅틱을 통째로 막는 상태(설정 '진동'과 별개). 소리는 그대로 */
+  private hapticsQuiet = false;
+  /** 돌고 있는 루프 햅틱(갈기). 이벤트당 하나 */
+  private hapticLoops = new Map<SoundEvent, unknown>();
   /** 화면이 원하는 환경음(ambience 루프). 소리를 껐거나 백그라운드여도 기억했다가 되살린다(리뷰 C1) */
   private wantAmbience: SoundEvent | null = null;
   constructor(
@@ -80,7 +87,14 @@ export class SoundEngine {
     this.settings = s;
     if (!s.soundEnabled) this.stopAll(150);
     else if (!wasOn) this.restoreAmbience();
+    if (!s.hapticsEnabled) this.stopHapticLoops();
     this.applyVolumes();
+  }
+
+  /** 애도 날: 켜면 햅틱을 하나도 울리지 않는다(이미 예약된 박·돌던 갈기 진동도 멈춤). 소리는 그대로 */
+  setHapticsQuiet(on: boolean) {
+    this.hapticsQuiet = on;
+    if (on) this.stopHapticLoops();
   }
 
   /** 지금 원하는 환경음(테스트·디버그) */
@@ -117,7 +131,7 @@ export class SoundEngine {
     if (cue.bus === 'ambience' && cue.type !== 'oneShot') this.wantAmbience = event;
     if (cue.throttleMs > 0 && last !== undefined && t - last < cue.throttleMs) return false;
     this.lastEventAt.set(event, t);
-    this.haptics(cue);
+    this.haptics(cue, event);
     if (!this.settings.soundEnabled || this.suspended) return false;
     if (cue.type !== 'oneShot') {
       // 같은 루프가 이미 돌면 그대로 둔다
@@ -131,6 +145,7 @@ export class SoundEngine {
     const cue = SOUND_MAP[event];
     const ms = cue.type === 'oneShot' ? 80 : cue.fadeOutMs;
     if (this.wantAmbience === event) this.wantAmbience = null;
+    this.stopHapticLoop(event);
     for (const p of this.playing) if (p.event === event) this.fadeTo(p, 0, ms, true);
   }
 
@@ -151,6 +166,7 @@ export class SoundEngine {
   /** 앱이 백그라운드로: 루프 400ms 페이드아웃 후 정지. 원샷은 그대로 끝나게 둔다 */
   suspend() {
     this.suspended = true;
+    this.stopHapticLoops();
     for (const p of this.playing) if (p.loop) this.fadeTo(p, 0, BG_FADE_MS, true);
   }
   /** 앞으로 돌아옴: 원하던 환경음을 다시 튼다(손 루프는 손을 다시 대야 난다) */
@@ -172,19 +188,48 @@ export class SoundEngine {
 
   // ── 내부 ──────────────────────────────────────────────
 
-  private haptics(cue: SoundCue) {
-    if (!this.settings.hapticsEnabled) return;
+  private canHaptic() {
+    return this.settings.hapticsEnabled && !this.hapticsQuiet;
+  }
+
+  /** 앱 전체 120ms에 한 번만(한 프레임에 겹치면 나중 것을 버림). 설정·애도 상태는 울리는 순간에도 다시 본다 */
+  private fireHaptic(h: Haptic) {
+    if (!this.canHaptic()) return;
+    const t = this.timers.now();
+    if (t - this.lastHapticAt < HAPTIC_MIN_INTERVAL_MS) return;
+    this.lastHapticAt = t;
+    this.backend.haptic(h);
+  }
+
+  private haptics(cue: SoundCue, event: SoundEvent) {
+    if (!this.canHaptic()) return;
     for (const beat of cue.haptics) {
-      const fire = () => {
-        const t = this.timers.now();
-        if (t - this.lastHapticAt < HAPTIC_MIN_INTERVAL_MS) return; // 겹치면 나중 것을 버림
-        if (!this.settings.hapticsEnabled) return;
-        this.lastHapticAt = t;
-        this.backend.haptic(beat.haptic);
-      };
-      if (beat.atMs <= 0) fire();
-      else this.timers.setTimeout(fire, beat.atMs);
+      if (beat.atMs <= 0) this.fireHaptic(beat.haptic);
+      else this.timers.setTimeout(() => this.fireHaptic(beat.haptic), beat.atMs);
     }
+    if (cue.hapticLoop && !this.hapticLoops.has(event)) this.startHapticLoop(event, cue.hapticLoop);
+  }
+
+  private startHapticLoop(event: SoundEvent, loop: HapticLoop) {
+    const startedAt = this.timers.now();
+    this.fireHaptic(loop.haptic);
+    const h = this.timers.setInterval(() => {
+      // 멈춤 신호를 놓쳐도 영원히 울리지 않게
+      if (!this.canHaptic() || this.timers.now() - startedAt > HAPTIC_LOOP_MAX_MS) return this.stopHapticLoop(event);
+      this.fireHaptic(loop.haptic);
+    }, loop.everyMs);
+    this.hapticLoops.set(event, h);
+  }
+
+  private stopHapticLoop(event: SoundEvent) {
+    const h = this.hapticLoops.get(event);
+    if (h === undefined) return;
+    this.hapticLoops.delete(event);
+    this.timers.clearInterval(h);
+  }
+
+  private stopHapticLoops() {
+    for (const e of [...this.hapticLoops.keys()]) this.stopHapticLoop(e);
   }
 
   private start(event: SoundEvent, cue: SoundCue, fixedRate?: number): boolean {
