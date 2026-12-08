@@ -46,9 +46,10 @@ export async function shareIreScroll(state: sim.State, look?: MongLook, omitNigh
   try {
     if (simulateFail()) throw new Error('simulated share failure');
     const input = ireScrollInput(state, look, omitNights);
-    if (input.cards.length === 0) return 'failed';
+    // 카드가 처음부터 없으면 실패. 뺀 날 때문에 0장이 된 경우는 카드 줄 없이 두루마리만 보낸다(실패 안내를 보이지 않는다)
+    if (input.cards.length === 0 && state.cards.length === 0) return 'failed';
     const img = await renderIreScrollImage(input, SHARE_WIDTH);
-    const last = input.cards[input.cards.length - 1]!.card.night;
+    const last = (input.cards[input.cards.length - 1]?.card ?? state.cards[state.cards.length - 1]!).night;
     return await sharePng(img.base64, shareFileName('ire', last, '9:16'), t('share.dialog'));
   } catch (e) {
     console.warn('[share] 두루마리 이미지 실패:', e);
