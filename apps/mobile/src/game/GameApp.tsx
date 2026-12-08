@@ -606,6 +606,11 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
   }, [developed, v3On]); // eslint-disable-line react-hooks/exhaustive-deps -- v3On은 fullRef 안의 v3 유무 신호(리뷰 L4)
   // 꿈 공책(앨범·크게 보기): 카드마다 처음부터 다시 세지 않게 한 번에 센다. 카드·말이 바뀔 때만 다시
   const cardScenes = useMemo(() => (state && snap.v3 ? v3.cardScenes({ sim: state, v3: snap.v3 }) : null), [state, snap.v3]);
+  // V48: 애도 날(홈 애도 = 마지막 꿈 카드 차림이 애도, v3Flow homeMournOf)은 햅틱 0. 소리는 그대로. 보수안 — 위기 날은 판정 신호가 아직 없다
+  const mournNow = homeMournOf(state?.cards ?? [], cardScenes);
+  useEffect(() => {
+    sound.setHapticsQuiet(mournNow);
+  }, [mournNow]);
   /** 스크린리더·목록 보기·스크린리더가 켜진 벼루 시트의 먹 갈기: 한 번에 6칸(H1) */
   const grindForA11y = () => {
     sound.play('inkGrind');
@@ -827,6 +832,7 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
               // 12-02 결정 1: 긋기 단계 없음 — 시트를 닫고 바로 건넨다. 붓이 스스로 몽망이에게 닿는 연출은 wordAccepted의 대답 신호(붓 칸에서)
               pendingWord.current = p;
               setWordSheet(wordSheetClose);
+              sound.play('handover'); // V48: 건네기 light 한 번(소리 없음)
               dispatch(handoverEvent(p, { birthShape: isOn('birthTraits'), jeong: isOn('jeong') }));
             }}
           />
