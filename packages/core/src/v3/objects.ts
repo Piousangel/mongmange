@@ -73,7 +73,8 @@ export const OBJECT_IDS: readonly string[] = Object.keys(OBJECT_SENSES);
  * 1.0 풀에서 거르는 사물(QA-3 2026-12-08 검수). 에셋·OBJECT_SENSES(README 원본)은 그대로 두고 풀·선택에서만 뺀다. **이 한 곳에서 관리** —
  * 감: 12-03 결정 '47종'의 미반영분(제사 과일 L·몽망이 머리 감과 겹침). 팽이: 줄 달린 그림이라 뺐다가 줄 없는 판으로 교체(K4, 2026-12-08)해 복귀했다 — 같은 날 판이라 OBJECT_RULES_REV는 그대로
  */
-export const EXCLUDED_OBJECT_IDS_1_0: readonly string[] = ['persimmon'];
+// kite: K4 교체 그림(사각 틀)이 64px에서 연보다 창문으로 읽힘 — 창문 = 투신 연상(K4 lamp-door와 같은 사유). 연다운 그림이 나오면 복귀
+export const EXCLUDED_OBJECT_IDS_1_0: readonly string[] = ['persimmon', 'kite'];
 
 /**
  * 위기 인접 말결에서 빼는 이음(날 제외가 아니라 이음 제외 — 위기 정보가 이 모듈에 들어오지 않는 M2 설계를 지키는 방식).

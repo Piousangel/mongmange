@@ -21,9 +21,9 @@ describe('사물 48종 이음 표', () => {
     const empty = SENSE_IDS.filter((s) => (SENSE_OBJECTS[s] ?? []).length === 0);
     expect(empty).toEqual(['low.out.longing']);
   });
-  it('사물이 하나뿐인 말결: README 7절의 다섯(고마움·답답·외로움·슬픔·털 동물) + 위기 인접 이음을 뺀 셋(걱정·무서움·서운함 — 우산·베개로 남는다). 그리움은 이음 0(중립 풀행)', () => {
+  it('사물이 하나뿐인 말결: README 7절의 다섯(고마움·답답·외로움·슬픔·털 동물) + 위기 인접 이음을 뺀 셋(걱정·무서움·서운함 — 우산·베개로 남는다) + 연 제외로 짜증(spiky.out.irritated). 그리움은 이음 0(중립 풀행)', () => {
     const one = SENSE_IDS.filter((s) => SENSE_OBJECTS[s]!.length === 1).sort();
-    expect(one).toEqual(['kin.out.furry', 'low.in.sad', 'low.out.hurt', 'low.out.lonely', 'spiky.in.scared', 'spiky.in.stuffy', 'spiky.in.worry', 'warm.out.thanks']);
+    expect(one).toEqual(['kin.out.furry', 'low.in.sad', 'low.out.hurt', 'low.out.lonely', 'spiky.in.scared', 'spiky.in.stuffy', 'spiky.in.worry', 'spiky.out.irritated', 'warm.out.thanks']);
     expect(SENSE_OBJECTS['low.out.longing']).toEqual([]);
   });
   it('이음 표는 사물 → 말결과 거꾸로 같다(한쪽만 고치지 못한다) — 풀 기준(OBJECT_POOL_SENSES)', () => {
@@ -41,9 +41,9 @@ describe('사물 48종 이음 표', () => {
 
 describe('1.0 사물 풀(QA-3 검수 2026-12-08) — 감 제외·팽이 복귀(K4 교체), 위기 인접 이음 제거', () => {
   it('감은 풀·후보·이음에서 0이지만 에셋 목록(OBJECT_IDS 48)에는 남는다', () => {
-    expect([...EXCLUDED_OBJECT_IDS_1_0].sort()).toEqual(['persimmon']);
+    expect([...EXCLUDED_OBJECT_IDS_1_0].sort()).toEqual(['kite', 'persimmon']);
     expect(OBJECT_IDS).toHaveLength(48);
-    expect(OBJECT_POOL_IDS).toHaveLength(47);
+    expect(OBJECT_POOL_IDS).toHaveLength(46);
     expect(OBJECT_POOL_IDS).toContain('top');
     for (const id of EXCLUDED_OBJECT_IDS_1_0) {
       expect(OBJECT_POOL_IDS).not.toContain(id);
