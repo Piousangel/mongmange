@@ -1418,3 +1418,7 @@
   3. `OBJECT_RULES_REV` +1(지난 카드 사물 바뀜 기록, conceptV3 꺼짐이라 실카드 영향 0). 감사 문서 5번 6번 항목 표시.
   4. 별건: 위기 인접 말결(low.* 나머지, spiky.in.worry·scared)을 사물 이음에서 뺄지는 감사 문서 2번 대로 이 결정과 따로 처리.
 - **시험 기준**: (a) `griefJudge('low.out.longing') === 'no'`, `isGriefSense` false(회귀 고정). (b) 그리움 말결 날 `objectCandidates` ⊂ 중립 풀 4종, scarf·shell·letter-plain 0. (c) 그리움 날 `isGriefCard` false, 애도 배정기·`cardMongSpec` grief 값 false. (d) 사전의 low.out.longing 말 전부(ko 5·en 3)에 (a)~(c) 순회. (e) 기존 애도 5말결 사물 0 시험 변함없음.
+
+## 2026-12-08 PM 결정 — 사물 규칙 판(REV)과 지난 카드
+- 사실: 카드 사물은 저장하지 않고 말결·시드로 매번 다시 계산한다. 그래서 OBJECT_RULES_REV 1→2(K4: 감·팽이 제외, 위기 연상 이음 제거, 그리움 중립 풀)는 지난 카드의 사물도 바꾼다.
+- 결정: 지금은 conceptV3가 운영에서 꺼져 있어 실제 v3 카드가 없으므로 이번 변경은 그대로 둔다. 단 **conceptV3 켜기 전**에 '카드마다 만들어질 때의 규칙 판을 저장하고, 옛 판 표를 보존해 지난 카드 사물이 절대 바뀌지 않게'를 반드시 넣는다(켜기 조건 9로 추가, 세이브 판 변경 동반 — 서버 먼저 배포 원칙). 출시 뒤 사물 규칙을 바꿔도 유저의 꿈 공책은 그대로여야 한다.
