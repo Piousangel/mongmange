@@ -189,6 +189,7 @@ const TAIL_IDS = ['front', 't1', 't2', 't3'] as const;
 const TAIL_IDLE = { w: [0, 0, 0, 0], a1: 0, a2: 0 };
 const IDENTITY_MATRIX = [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0];
 const NO_XF = [{ translateX: 0 }];
+const NO_PATH = Skia.Path.Make();
 const KAKI_COL_IDLE = { fruit: Float32Array.of(0, 0, 0, 1), shade: Float32Array.of(0, 0, 0, 1), leaf: Float32Array.of(0, 0, 0, 1), leafDark: Float32Array.of(0, 0, 0, 1) };
 const TAIL_RECT = Object.fromEntries(
   TAIL_IDS.map((id) => {
@@ -661,12 +662,33 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
   // 번짐 고리 = 고른 먹의 wash 토큰(아트 1-1 v1.3). 기본형은 몸 먹 25%(기존)
   const ringA = char2 ? (mournOn ? CHAR2.ring.alphaGrief : CHAR2.ring.alpha) : null;
   const ringOpacity = useDerivedValue(() => (ringA ?? inkL.ringOpacity) * frame.value.ringAlpha * (1 - frame.value.night));
-  const ringColor = char2 ? inkL.dayBody : inkL.ring;
+  // 고임 = 중성 회색 먹(정본 고임 픽셀 실측: 종이 대비 채널별 어두워진 양 26 · 28 · 28 — 갈색 · 올리브 기미 없음)
+  const ringColor = char2 ? CHAR2.ring.ink : inkL.ring;
+  // 수채 번짐 가장자리: 타원 둘레를 저주파 잡음으로 출렁이게(정본 고임의 손맛 있는 경계, 비용 = 점 64개 경로 하나)
+  const ringWobble = (r: { x: number; y: number; width: number; height: number }, k: number) => {
+    'worklet';
+    const p = Skia.PathBuilder.Make();
+    const cx = r.x + r.width / 2;
+    const cy = r.y + r.height / 2;
+    const n = 64;
+    for (let i = 0; i < n; i++) {
+      const t = (i / n) * Math.PI * 2;
+      const w = 1 + CHAR2.ring.wobble * (Math.sin(7 * t + 0.7 + k) * 0.5 + Math.sin(11 * t + 2.1 * k) * 0.3 + Math.sin(17 * t + 4.2 + k) * 0.2);
+      const x = cx + Math.cos(t) * (r.width / 2) * w;
+      const y = cy + Math.sin(t) * (r.height / 2) * (1 + (w - 1) * 0.6);
+      if (i === 0) p.moveTo(x, y);
+      else p.lineTo(x, y);
+    }
+    p.close();
+    return p.build();
+  };
   const ringCoreRect = useDerivedValue(() => {
     const r = ringRect.value;
     const k = CHAR2.ring.coreScale;
     return { x: r.x + (r.width * (1 - k)) / 2, y: r.y + (r.height * (1 - k)) / 2, width: r.width * k, height: r.height * k };
   });
+  const ringPath = useDerivedValue(() => (char2 ? ringWobble(ringRect.value, 0) : NO_PATH));
+  const ringCorePath = useDerivedValue(() => (char2 ? ringWobble(ringCoreRect.value, 1.9) : NO_PATH));
   const ringCoreOpacity = useDerivedValue(() => (char2 && !mournOn ? CHAR2.ring.coreAlpha * frame.value.ringAlpha * (1 - frame.value.night) : 0));
   const hintRect = useDerivedValue(() => {
     const f = frame.value;
@@ -902,13 +924,21 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
   const tailMatrix = useDerivedValue(() => {
     if (!char2) return IDENTITY_MATRIX;
     const n = Math.min(1, Math.max(0, frame.value.night));
-    const sat = 1 - 0.5 * n;
+    // 애도 날: 갈색 붓대 · 털을 몸 먹과 같은 무채로(채도 0.15, 명도 그대로 — 붓 형태는 남긴다)
+    const sat = mournOn ? 0.15 : 1 - 0.5 * n;
     const br = 1 - 0.45 * n;
     const lr = 0.2126 * (1 - sat);
     const lg = 0.7152 * (1 - sat);
     const lb = 0.0722 * (1 - sat);
     return [(lr + sat) * br, lg * br, lb * br, 0, 0, lr * br, (lg + sat) * br, lb * br, 0, 0, lr * br, lg * br, (lb + sat) * br, 0, 0, 0, 0, 0, 1, 0];
   });
+  // 애도 날 감 = 채도 0 + 루미넌스 보존(gray = gain·Y + bias): 명암 · 꼭지 윤곽이 남는 먹색. 알파는 그대로
+  const kakiGriefMatrix = (() => {
+    const g = KAKI.griefRaster.gain;
+    const b = KAKI.griefRaster.bias;
+    const r = [0.2126 * g, 0.7152 * g, 0.0722 * g];
+    return [r[0]!, r[1]!, r[2]!, 0, b, r[0]!, r[1]!, r[2]!, 0, b, r[0]!, r[1]!, r[2]!, 0, b, 0, 0, 0, 1, 0];
+  })();
   // 밤 감 = 채도를 낮추고 어둡게(night로 연속): 회색축으로 0.55만큼, 밝기 ×0.62
   const kakiMatrix = useDerivedValue(() => {
     if (!char2) return IDENTITY_MATRIX;
@@ -932,6 +962,7 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
     return { path: p.build(), w: m1Strokes(shape)[0]!.w };
   }, [char2, shape]);
   const markOpacity = useDerivedValue(() => (char2 && !mournOn ? Math.min(1, Math.max(0, frame.value.mark ?? 0)) * frame.value.ink : 0));
+  const markBleedBlur = useDerivedValue(() => (char2 ? maskSigmaW(0.016, frame.value.wpx, dpr) : 0));
   const markBlur = useDerivedValue(() => (char2 ? maskSigmaW(0.006, frame.value.wpx, dpr) : 0));
 
   // ── 감(캐릭터 정본 v2): 정수리 가운데에 얹힘, 크기·자리 고정, 몸짓 기울기를 따름(몸 변환 안). 애도 날 먹색 엷게, 밤 낮은 채도 ──
@@ -959,6 +990,7 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
   const kakiLeaf = useDerivedValue(() => kakiCol.value.leaf);
   const kakiLeafDark = useDerivedValue(() => kakiCol.value.leafDark);
   const kakiOpacity = useDerivedValue(() => (char2 ? (mournOn ? KAKI_GRIEF.alpha : 1) * frame.value.ink : 0));
+  const kakiRasterOpacity = useDerivedValue(() => (char2 ? frame.value.ink : 0));
   const kakiBlur = useDerivedValue(() => (char2 ? maskSigmaW(0.004, frame.value.wpx, dpr) : 0));
 
   return (
@@ -987,14 +1019,20 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
       <Oval rect={hintRect} color={inkL.wash} opacity={hintOpacity}>
         <BlurMask blur={8} style="normal" />
       </Oval>
-      <Oval rect={ringRect} color={ringColor} opacity={ringOpacity}>
-        <BlurMask blur={blurRing} style="normal" />
-      </Oval>
-      {char2 && (
-        // 수채 고임의 진한 가운데(몸 바로 아래) — 정본 바닥 줄 농도
-        <Oval rect={ringCoreRect} color={ringColor} opacity={ringCoreOpacity}>
+      {char2 ? (
+        <Path path={ringPath} color={ringColor} opacity={ringOpacity}>
+          <BlurMask blur={blurRing} style="normal" />
+        </Path>
+      ) : (
+        <Oval rect={ringRect} color={ringColor} opacity={ringOpacity}>
           <BlurMask blur={blurRing} style="normal" />
         </Oval>
+      )}
+      {char2 && (
+        // 수채 고임의 진한 가운데(몸 바로 아래) — 정본 바닥 줄 농도
+        <Path path={ringCorePath} color={ringColor} opacity={ringCoreOpacity}>
+          <BlurMask blur={blurRing} style="normal" />
+        </Path>
       )}
       <Group transform={base} opacity={freshOpacity}>
         <Group transform={anim}>
@@ -1143,6 +1181,10 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
         <Group transform={base}>
           <Group transform={anim}>
             <Group transform={coreT} opacity={markOpacity}>
+              {/* 붓 번짐: 같은 획을 두 배 굵게 엷고 부드럽게 한 겹 깔아 가장자리가 종이에 스민다 */}
+              <Path path={m1Path.path} style="stroke" strokeWidth={m1Path.w * 2.1} strokeCap="round" color={bleedColor} opacity={0.16}>
+                <BlurMask blur={markBleedBlur} style="normal" />
+              </Path>
               <Path path={m1Path.path} style="stroke" strokeWidth={m1Path.w} strokeCap="round" color={bleedColor}>
                 <BlurMask blur={markBlur} style="solid" />
               </Path>
@@ -1153,9 +1195,9 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
       {kaki && ras?.kaki && (
         <Group transform={base}>
           <Group transform={anim}>
-            <Group transform={kakiT} opacity={kakiOpacity}>
+            <Group transform={kakiT} opacity={kakiRasterOpacity}>
               <SkImageNode image={ras.kaki} rect={kakiRect} fit="fill">
-                {mournOn ? <BlendColor color={KAKI_GRIEF.fruit} mode="srcIn" /> : <ColorMatrix matrix={kakiMatrix} />}
+                <ColorMatrix matrix={mournOn ? kakiGriefMatrix : kakiMatrix} />
               </SkImageNode>
             </Group>
           </Group>

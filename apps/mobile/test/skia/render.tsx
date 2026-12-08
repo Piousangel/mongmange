@@ -44,6 +44,8 @@ export interface MongShot {
   eyeB?: BodyFrame['eyeB'];
   /** M1 반가움 두 획 농도(캐릭터 정본 v2 몸만) */
   mark?: number;
+  /** 몸 세로 이동(W 단위, − = 위) — 인트로 낙하 프레임 */
+  dy?: number;
 }
 
 export interface Shot {
@@ -66,7 +68,7 @@ export async function shootMong(o: MongShot): Promise<Shot> {
   const s = coreScale(o.records.length);
   const Wpt = Math.ceil(o.wpx * span);
   const ox = Wpt / 2;
-  const oy = Wpt / 2;
+  const oy = Wpt / 2 + (o.dy ?? 0) * o.wpx;
   const frame = {
     value: {
       ...REST_FRAME,
@@ -99,7 +101,7 @@ export async function shootMong(o: MongShot): Promise<Shot> {
   );
   const img = await drawOffscreen(surf, el);
   const rgba = img.readPixels(0, 0, { width: px, height: px, colorType: 4, alphaType: 3 }) as Uint8Array;
-  return { width: px, height: px, rgba, cx: ox * o.dpr, cy: oy * o.dpr, w: o.wpx * o.dpr, png: () => img.encodeToBytes() };
+  return { width: px, height: px, rgba, cx: ox * o.dpr, cy: (Wpt / 2) * o.dpr + (o.dy ?? 0) * o.wpx * o.dpr, w: o.wpx * o.dpr, png: () => img.encodeToBytes() };
 }
 
 export function hashRgba(a: Uint8Array): string {
