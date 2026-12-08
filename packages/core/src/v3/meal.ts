@@ -30,19 +30,19 @@ export interface PantryProgress {
 }
 
 /**
- * 열림 규칙(care 3-2 표 + V9b T-2, daily-loop v1.1 5-2): 송화 먹 = 첫 이레 아침(7밤), 이슬 먹 = 11번째 아침(11밤),
- * 늘인 먹 한 가락 = 정 2, 이슬 한 방울 = 18번째 아침(18밤). 처음부터 열린 둘은 문턱 0.
+ * 열림 규칙(care 3-2 표 + V9b T-2 → V59 T-3, daily-loop v2, DECISIONS 12-03): 송화 먹 = 10번째 아침(10밤), 이슬 먹 = 16번째 아침(16밤),
+ * 늘인 먹 한 가락 = 정 2, 이슬 한 방울 = 24번째 아침(24밤). 처음부터 열린 둘은 문턱 0.
  * T-2는 이레 아침(14)의 몰림을 이레 가운데로 옮긴다. 이슬 한 방울을 정이 아니라 **밤 수**로 여는 까닭: 정이 열림 화폐가 되지 않게
  * (dreams-30days 2-1, QA-3) — 밤은 걸러도 늘고 줄지 않는다.
- * `likedFromStart`: 좋아하는 것(씨앗)이 이 종류면 문턱 없이 처음부터 열려 있다(좋아하는 것 반응이 7번째 아침에 시작되게, 1/6).
+ * `likedFromStart`: 좋아하는 것(씨앗)이 이 종류면 문턱 없이 처음부터 열려 있다(좋아하는 것 반응이 5번째 아침에 시작되게 — V59 T-3, 1/6).
  */
 export const PANTRY_OPENS: readonly { kind: 'meal' | 'treat'; item: PantryItem; slept?: number; jeong?: number; likedFromStart?: true }[] = [
   { kind: 'meal', item: 'clear' },
-  { kind: 'meal', item: 'pine', slept: 7 },
-  { kind: 'meal', item: 'dew', slept: 11 },
+  { kind: 'meal', item: 'pine', slept: 10 },
+  { kind: 'meal', item: 'dew', slept: 16 },
   { kind: 'treat', item: 'pattern' },
   { kind: 'treat', item: 'ribbon', jeong: 2 },
-  { kind: 'treat', item: 'dewdrop', slept: 18, likedFromStart: true },
+  { kind: 'treat', item: 'dewdrop', slept: 24, likedFromStart: true },
 ];
 
 /** 처음 공방: 맑은 먹·무늬 먹 조각 + 좋아하는 것이 `likedFromStart` 종류면 그것(V9b T-2 예외) */
@@ -84,8 +84,8 @@ export function isPantryItem(kind: 'meal' | 'treat', item: unknown): item is Pan
 // ── 좋아하는 것 = 씨앗 ──
 
 export const LIKED_ITEMS: readonly PantryItem[] = [...MEAL_KINDS, ...TREAT_KINDS];
-/** 반응이 커지는 때: 첫 이레 아침부터(그 전에는 모두 같게 기뻐함, care 3-3) */
-export const LIKED_FROM_SLEPT = 7;
+/** 반응이 커지는 때: 5번째 아침부터(V59 T-3, 7 → 5 — PL-3: 4는 첫 이레 앞쪽 과밀. 그 전에는 모두 같게 기뻐함, care 3-3) */
+export const LIKED_FROM_SLEPT = 5;
 
 /** 씨앗 → 여섯 가지 중 하나. 다른 씨앗 파생(체형·인장)과 겹치지 않게 고유 소금을 섞고 murmur3 fmix32로 흩는다 */
 export function likedItemOf(seed: number): PantryItem {

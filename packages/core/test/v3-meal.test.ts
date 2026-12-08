@@ -164,22 +164,23 @@ describe('공방 pantry — 열림 = 이레 아침·정(care 3-2), 줄지 않음
   it('처음엔 맑은 먹·무늬 먹 조각만', () => {
     expect(fresh().v3.pantry).toEqual({ meal: ['clear'], treat: ['pattern'] });
   });
-  it('송화 먹 = 첫 이레 아침(7밤 뒤 깸), 이슬 먹 = 11번째 아침(11밤 뒤 깸, V9b T-2)', () => {
-    let r = days(fresh(), 6);
+  it('송화 먹 = 10번째 아침(10밤 뒤 깸), 이슬 먹 = 16번째 아침(16밤 뒤 깸, V59 T-3)', () => {
+    let r = days(fresh(), 9);
+    expect(r.state.v3.life.slept).toBe(9);
     expect(r.state.v3.pantry.meal).toEqual(['clear']);
-    r = day(r.state, 6);
-    expect(r.state.v3.life.slept).toBe(7);
-    expect(r.state.v3.pantry.meal).toEqual(['clear', 'pine']);
-    expect(r.effects).toContainEqual({ type: 'pantryOpened', kind: 'meal', item: 'pine' });
-    r = days(r.state, 3, {}, 7);
+    r = day(r.state, 9);
     expect(r.state.v3.life.slept).toBe(10);
     expect(r.state.v3.pantry.meal).toEqual(['clear', 'pine']);
-    r = day(r.state, 10);
-    expect(r.state.v3.life.slept).toBe(11);
+    expect(r.effects).toContainEqual({ type: 'pantryOpened', kind: 'meal', item: 'pine' });
+    r = days(r.state, 5, {}, 10);
+    expect(r.state.v3.life.slept).toBe(15);
+    expect(r.state.v3.pantry.meal).toEqual(['clear', 'pine']);
+    r = day(r.state, 15);
+    expect(r.state.v3.life.slept).toBe(16);
     expect(r.state.v3.pantry.meal).toEqual(['clear', 'pine', 'dew']);
     expect(r.effects).toContainEqual({ type: 'pantryOpened', kind: 'meal', item: 'dew' });
   });
-  it('늘인 먹 한 가락 = 정 2 — 그다음 깸 경계에서 열린다. 이슬 한 방울은 정과 무관(V9b T-2: 18번째 아침)', () => {
+  it('늘인 먹 한 가락 = 정 2 — 그다음 깸 경계에서 열린다. 이슬 한 방울은 정과 무관(V59 T-3: 24번째 아침)', () => {
     let r = day(fresh(), 0, { touch: true });
     expect(r.state.sim.relation.jeongDays).toBe(1);
     expect(r.state.v3.pantry.treat).toEqual(['pattern']);
@@ -198,8 +199,8 @@ describe('공방 pantry — 열림 = 이레 아침·정(care 3-2), 줄지 않음
     expect(r.effects.some((e) => e.type === 'received' && e.item === 'ribbon')).toBe(true);
   });
   it('쓰지 않고 연적만 · 만지지 않은 날은 열리지 않는다(진행 = 밤·정뿐, 밥과 무관)', () => {
-    const r = days(fresh(), 8, { write: false });
-    expect(r.state.v3.life.slept).toBe(8);
+    const r = days(fresh(), 10, { write: false });
+    expect(r.state.v3.life.slept).toBe(10);
     expect(r.state.v3.pantry).toEqual({ meal: ['clear', 'pine'], treat: ['pattern'] });
   });
 });
@@ -232,8 +233,13 @@ describe('좋아하는 것 = 타고남 씨앗만(care 3-3, D-13)', () => {
     const at = kst(11, 25, 10);
     const before = play(fresh(seed), [{ type: 'offer', at, kind: 'treat', item: 'pattern' }]);
     expect(before.effects).toContainEqual({ type: 'received', kind: 'treat', item: 'pattern', bow: false, liked: false });
-    const s7 = days(fresh(seed), 7).state;
-    expect(s7.v3.life.slept).toBe(7);
+    const s4 = days(fresh(seed), 4).state; // 4번째 아침까지는 같게 기뻐함(V59 T-3: 시작 7 → 5)
+    expect(s4.v3.life.slept).toBe(4);
+    expect(play(s4, [{ type: 'grind', at: kst(11, 29, 10), durationMs: 800 }, { type: 'offer', at: kst(11, 29, 10) + 1000, kind: 'treat', item: 'pattern' }]).effects).toContainEqual({ type: 'received', kind: 'treat', item: 'pattern', bow: false, liked: false });
+    expect(v3.likedShown(s4)).toBe(false);
+    const s7 = days(fresh(seed), 5).state;
+    expect(v3.likedShown(s7)).toBe(true);
+    expect(s7.v3.life.slept).toBe(5);
     const after = play(s7, [
       { type: 'grind', at: kst(12, 2, 10), durationMs: 800 },
       { type: 'offer', at: kst(12, 2, 10) + 1000, kind: 'treat', item: 'pattern' },
@@ -294,10 +300,10 @@ describe('세이브 v3 이행 — 세로 조각 세이브가 유실 없이 이�
     o.v3 = { ...o.v3, pantry: { meal: ['clear'], treat: ['pattern'] } };
     return JSON.stringify(o);
   }
-  it('세로 조각 세이브(9밤·정 3)를 읽으면 말·밤·밥 칸은 그대로, 이미 지난 이레·정의 열림만 채운다', () => {
+  it('세로 조각 세이브(10밤·정 3)를 읽으면 말·밤·밥 칸은 그대로, 이미 지난 이레·정의 열림만 채운다', () => {
     let s = days(fresh(), 3, { touch: true }).state;
     // M4(플래그 jeong 켜짐)에서는 한 마디도 정 한 칸이라, 어느 쪽이든 정 3이 되게 뒤 6일은 말 없이 연적으로만 재운다
-    s = days(s, 6, { write: false }, 3).state;
+    s = days(s, 7, { write: false }, 3).state;
     expect(v3.jeongOf(s)).toBe(3);
     s = { ...s, v3: { ...s.v3, meal: { ...s.v3.meal, nudgeOptIn: true } } };
     const old = sliceJson(s, kst(12, 4, 9));
@@ -311,12 +317,12 @@ describe('세이브 v3 이행 — 세로 조각 세이브가 유실 없이 이�
     expect(back.sim).toEqual(v3.parseV3(v3.serializeV3(s, kst(12, 4, 9))).sim);
   });
   it('이행은 멱등: 한 번 읽고 쓴 것을 다시 읽고 써도 같은 바이트', () => {
-    const s = days(fresh(), 15, { touch: true }).state;
+    const s = days(fresh(), 16, { touch: true }).state;
     const old = sliceJson(s, kst(12, 11, 9));
     const once = v3.serializeV3(v3.parseV3(old), kst(12, 11, 9));
     const twice = v3.serializeV3(v3.parseV3(once), kst(12, 11, 9));
     expect(twice).toBe(once);
-    expect(v3.parseV3(once).v3.pantry).toEqual({ meal: ['clear', 'pine', 'dew'], treat: ['pattern', 'ribbon'] }); // 15밤: 이슬 한 방울은 18번째 아침(V9b T-2)
+    expect(v3.parseV3(once).v3.pantry).toEqual({ meal: ['clear', 'pine', 'dew'], treat: ['pattern', 'ribbon'] }); // 16밤: 이슬 먹까지, 이슬 한 방울은 24번째 아침(V59 T-3)
   });
   it('저장 키·읽기 경로 그대로: 세로 조각 본(판 3)을 readSaveV3가 main에서 읽고, 다시 쓰면 판 4(롤백 게이트 — 옛 빌드는 새 판으로 보고 멈춤)', () => {
     const s = days(fresh(), 3, { touch: true }).state;
@@ -407,17 +413,17 @@ describe('재시작해도 같은 결과 — 공방은 깸 경계에서만 열린
   const reload = (s: S, at: number): S => v3.parseV3(v3.serializeV3(s, at));
   const MEAL_FX = (fx: v3.V3Effect[]) => fx.filter((e) => MEAL_EFFECTS.has(e.type));
 
-  it('사례 A: 7번째 밤 재운 뒤 자는 중에 다시 켜도 공방은 그대로, 아침에 pantryOpened가 난다', () => {
-    let s = days(fresh(), 6).state;
-    const base = kst(12, 1, 20);
+  it('사례 A: 10번째 밤 재운 뒤 자는 중에 다시 켜도 공방은 그대로, 아침에 pantryOpened가 난다', () => {
+    let s = days(fresh(), 9).state;
+    const base = kst(12, 4, 20);
     s = play(s, [
       { type: 'appForeground', at: base, tzOffsetMin: KST },
       { type: 'grind', at: base + 60_000, durationMs: 9000 },
-      { type: 'write', at: base + 120_000, word: word('비'), chars: 1, raw: handStroke(7) },
+      { type: 'write', at: base + 120_000, word: word('비'), chars: 1, raw: handStroke(10) },
       { type: 'putToSleep', at: base + 2 * H },
       { type: 'appBackground', at: base + 2 * H + 60_000 },
     ]).state;
-    expect(s.v3.life.slept).toBe(7);
+    expect(s.v3.life.slept).toBe(10);
     expect(s.sim.phase).toBe('asleep');
     const back = reload(s, base + 3 * H);
     expect(back.v3.pantry.meal).toEqual(['clear']);
@@ -457,7 +463,7 @@ describe('재시작해도 같은 결과 — 공방은 깸 경계에서만 열린
   function scenario(seed: number): E[] {
     const r = rng(seed);
     const ev: E[] = [];
-    for (let d = 0; d < 26; d++) {
+    for (let d = 0; d < 30; d++) {
       const morning = kst(11, 26 + d, 8) + Math.floor(r() * 3) * H;
       const evening = kst(11, 25 + d, 20);
       ev.push({ type: 'appForeground', at: evening, tzOffsetMin: KST });
@@ -474,7 +480,7 @@ describe('재시작해도 같은 결과 — 공방은 깸 경계에서만 열린
     }
     return ev;
   }
-  it('속성: 임의 사건 경계에서 세이브를 갈아 끼워도 공방·밥 칸·밥 효과가 끊지 않은 경우와 같다(시드 40개 × 26일 — 18번째 아침까지)', () => {
+  it('속성: 임의 사건 경계에서 세이브를 갈아 끼워도 공방·밥 칸·밥 효과가 끊지 않은 경우와 같다(시드 40개 × 30일 — 24번째 아침까지)', () => {
     let reloads = 0;
     let opens = 0;
     for (let seed = 1; seed <= 40; seed++) {
@@ -498,7 +504,7 @@ describe('재시작해도 같은 결과 — 공방은 깸 경계에서만 열린
     }
     expect(reloads).toBeGreaterThan(500);
     expect(opens).toBeGreaterThan(40);
-  });
+  }, 30_000);
 });
 
 describe('공방 손상 정책 하나(V27 리뷰 L2)', () => {
@@ -511,29 +517,30 @@ describe('공방 손상 정책 하나(V27 리뷰 L2)', () => {
   });
 });
 
-describe('V9b T-2 열림 자리 옮기기(daily-loop v1.1 5-2, 밤 수 기준) — 좋아하는 것 예외', () => {
+describe('V9b T-2 → V59 T-3 열림 자리 옮기기(daily-loop v1.1 5-2·v2, 밤 수 기준) — 좋아하는 것 예외', () => {
   const seedLiking = (item: string, not = false) => {
     let e = 1;
     while ((v3.likedItemOf(fresh(e).sim.birth.seed) === item) === not) e++;
     return e;
   };
-  it('표: 이슬 먹 = 11밤, 이슬 한 방울 = 18밤(정 문턱 없음). 송화 먹 7밤·늘인 먹 정 2는 그대로', () => {
+  it('표(V59 T-3): 송화 먹 10밤, 이슬 먹 16밤, 이슬 한 방울 24밤(정 문턱 없음), 좋아하는 것 반응 5밤. 늘인 먹 정 2는 그대로', () => {
     const at = (item: string) => v3.PANTRY_OPENS.find((o) => o.item === item)!;
-    expect(at('pine')).toMatchObject({ slept: 7 });
-    expect(at('dew')).toMatchObject({ slept: 11 });
+    expect(at('pine')).toMatchObject({ slept: 10 });
+    expect(at('dew')).toMatchObject({ slept: 16 });
     expect(at('ribbon')).toMatchObject({ jeong: 2 });
-    expect(at('dewdrop')).toMatchObject({ slept: 18 });
+    expect(at('dewdrop')).toMatchObject({ slept: 24 })
+    expect(v3.LIKED_FROM_SLEPT).toBe(5);
     expect(at('dewdrop').jeong).toBeUndefined();
   });
-  it('이슬 한 방울은 18번째 아침(깸 경계)에 열린다 — 만지지 않아도(정 0), 17번째 아침까지는 잠김', () => {
+  it('이슬 한 방울은 24번째 아침(깸 경계)에 열린다 — 만지지 않아도(정 0), 23번째 아침까지는 잠김', () => {
     const e = seedLiking('dewdrop', true);
-    let r = days(fresh(e), 17, { write: false });
-    expect(r.state.v3.life.slept).toBe(17);
+    let r = days(fresh(e), 23, { write: false });
+    expect(r.state.v3.life.slept).toBe(23);
     expect(r.state.sim.relation.jeongDays).toBe(0);
     expect(r.state.v3.pantry.treat).toEqual(['pattern']);
     expect(r.effects.some((x) => x.type === 'pantryOpened' && x.item === 'dewdrop')).toBe(false);
-    r = day(r.state, 17, { write: false });
-    expect(r.state.v3.life.slept).toBe(18);
+    r = day(r.state, 23, { write: false });
+    expect(r.state.v3.life.slept).toBe(24);
     expect(r.state.v3.pantry.treat).toEqual(['pattern', 'dewdrop']);
     expect(r.effects).toContainEqual({ type: 'pantryOpened', kind: 'treat', item: 'dewdrop' });
   });
@@ -544,27 +551,27 @@ describe('V9b T-2 열림 자리 옮기기(daily-loop v1.1 5-2, 밤 수 기준) �
     expect(v3.emptyV3Block(s.sim.birth.seed)).toEqual(s.v3);
     const at = kst(11, 25, 10);
     expect(play(s, [{ type: 'offer', at, kind: 'treat', item: 'dewdrop' }]).effects).toContainEqual({ type: 'received', kind: 'treat', item: 'dewdrop', bow: false, liked: false });
-    const r = days(s, 20, { touch: true });
+    const r = days(s, 26, { touch: true });
     expect(r.effects.filter((x) => x.type === 'pantryOpened').map((x) => (x as { item: string }).item)).toEqual(['ribbon', 'pine', 'dew']);
     expect(r.state.v3.pantry.treat).toEqual(['pattern', 'ribbon', 'dewdrop']);
   });
   it('openPantry: 좋아하는 것 예외로 더해진 이슬 한 방울은 열림 효과가 아니다(깸 경계에서 처음 채워져도)', () => {
     const start = { meal: ['clear'] as v3.MealItem[], treat: ['pattern'] as v3.TreatItem[] };
     expect(v3.openPantry(start, { slept: 0, jeong: 0 }, 'dewdrop')).toEqual({ pantry: { meal: ['clear'], treat: ['pattern', 'dewdrop'] }, opened: [] });
-    expect(v3.openPantry(start, { slept: 18, jeong: 0 }, 'dewdrop').opened).toEqual([
+    expect(v3.openPantry(start, { slept: 24, jeong: 0 }, 'dewdrop').opened).toEqual([
       { kind: 'meal', item: 'pine' },
       { kind: 'meal', item: 'dew' },
     ]);
-    expect(v3.openPantry(start, { slept: 18, jeong: 0 }, 'pine').opened).toContainEqual({ kind: 'treat', item: 'dewdrop' });
+    expect(v3.openPantry(start, { slept: 24, jeong: 0 }, 'pine').opened).toContainEqual({ kind: 'treat', item: 'dewdrop' });
   });
-  it('다른 것을 좋아하면 예외 없음: 처음엔 맑은 먹·무늬 먹 조각만, 이슬 먹을 좋아해도 11번째 아침', () => {
+  it('다른 것을 좋아하면 예외 없음: 처음엔 맑은 먹·무늬 먹 조각만, 이슬 먹을 좋아해도 16번째 아침', () => {
     for (const item of ['clear', 'pine', 'dew', 'pattern', 'ribbon']) {
       const s = fresh(seedLiking(item));
       expect(s.v3.pantry, item).toEqual({ meal: ['clear'], treat: ['pattern'] });
     }
-    const r = days(fresh(seedLiking('dew')), 11);
+    const r = days(fresh(seedLiking('dew')), 16);
     expect(r.effects.filter((x) => x.type === 'pantryOpened' && x.item === 'dew')).toHaveLength(1);
-    expect(r.state.v3.life.slept).toBe(11);
+    expect(r.state.v3.life.slept).toBe(16);
   });
   it('열림 입력은 씨앗·밤·정뿐 — 같은 씨앗·같은 사건열이면 같은 공방(D-13)', () => {
     const e = seedLiking('dewdrop');
@@ -579,15 +586,15 @@ describe('V9b T-2 열림 자리 옮기기(daily-loop v1.1 5-2, 밤 수 기준) �
     o.v3 = { ...o.v3, pantry };
     return JSON.stringify(o);
   };
-  it('이행: V27 규칙으로 이미 열린 이슬 한 방울(정 4, 18밤 전)은 닫히지 않는다 — 다시 읽고 써도 같은 바이트(멱등)', () => {
+  it('이행: V27 규칙으로 이미 열린 이슬 한 방울(정 4, 24밤 전)은 닫히지 않는다 — 다시 읽고 써도 같은 바이트(멱등)', () => {
     const s = days(fresh(seedLiking('dewdrop', true)), 6, { touch: true }).state;
     expect(s.v3.life.slept).toBe(6);
     const old = withPantry(s, { meal: ['clear'], treat: ['pattern', 'ribbon', 'dewdrop'] }, kst(12, 1, 9));
     const once = v3.serializeV3(v3.parseV3(old), kst(12, 1, 9));
     expect(v3.parseV3(once).v3.pantry.treat).toEqual(['pattern', 'ribbon', 'dewdrop']);
     expect(v3.serializeV3(v3.parseV3(once), kst(12, 1, 9))).toBe(once);
-    // 그 뒤 아침들에도 줄지 않고, 18번째 아침에 다시 열림 효과가 나지 않는다
-    const r = days(v3.parseV3(once), 14, { touch: true }, 6);
+    // 그 뒤 아침들에도 줄지 않고, 24번째 아침에 다시 열림 효과가 나지 않는다
+    const r = days(v3.parseV3(once), 20, { touch: true }, 6);
     expect(r.state.v3.pantry.treat).toEqual(['pattern', 'ribbon', 'dewdrop']);
     expect(r.effects.some((x) => x.type === 'pantryOpened' && x.item === 'dewdrop')).toBe(false);
   });
@@ -598,9 +605,9 @@ describe('V9b T-2 열림 자리 옮기기(daily-loop v1.1 5-2, 밤 수 기준) �
     expect(v3.parseV3(once).v3.pantry.treat).toEqual(['pattern', 'dewdrop']);
     expect(v3.serializeV3(v3.parseV3(once), kst(11, 28, 9))).toBe(once);
   });
-  it('이행: V27 규칙에서 아직 잠긴 이슬 먹(11~13밤)은 V9b 규칙의 마지막 깸 경계 값으로 채워진다, 멱등', () => {
-    const s = days(fresh(seedLiking('dewdrop', true)), 12, { write: false }).state;
-    expect(s.v3.life.slept).toBe(12);
+  it('이행: 이슬 먹이 아직 없는 세이브(옛 규칙 송화 먹까지)를 16밤에 읽으면 V59 규칙의 마지막 깸 경계 값으로 채워진다, 멱등', () => {
+    const s = days(fresh(seedLiking('dewdrop', true)), 16, { write: false }).state;
+    expect(s.v3.life.slept).toBe(16);
     const old = withPantry(s, { meal: ['clear', 'pine'], treat: ['pattern'] }, kst(12, 7, 9));
     const back = v3.parseV3(old);
     expect(back.v3.pantry).toEqual(s.v3.pantry);

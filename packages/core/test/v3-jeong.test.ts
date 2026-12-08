@@ -447,6 +447,8 @@ describe('플래그 jeong 꺼짐 = M4 이전 v3와 바이트 동일(리뷰 M2)',
     const asV27 = (st: S, at: number) => {
       const o = JSON.parse(v3.serializeV3(st, at)) as { v3: v3.V3Block };
       expect(o.v3.life.slept).toBeLessThan(11);
+      // V59 T-3(송화 먹 7 → 10밤)도 같은 의도된 변경 — 7밤부터 열렸던 송화 먹을 옛 규칙대로 되돌린다
+      if (v3.boundaryProgress(st.v3, st.sim).slept >= 7 && !o.v3.pantry.meal.includes('pine')) o.v3.pantry = { ...o.v3.pantry, meal: [...o.v3.pantry.meal, 'pine'] };
       expect(o.v3.pantry.treat).not.toContain('dewdrop');
       if (v3.jeongOf(st) >= 4) o.v3.pantry = { ...o.v3.pantry, treat: [...o.v3.pantry.treat, 'dewdrop'] };
       // 롤백 게이트(12-02 리뷰 R1)로 판만 3 → 4가 된 것도 의도된 변경 — 판만 되돌려 나머지 바이트를 묶는다
