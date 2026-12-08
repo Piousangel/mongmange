@@ -13,7 +13,8 @@ public class ShareTargetModule: Module {
     Name("ShareTarget")
 
     // iOS는 인스타 스토리만 확인할 수 있다. 나머지는 false
-    Function("isInstalled") { (target: String) -> Bool in
+    // UIApplication은 메인 큐에서만 — runOnQueue는 AsyncFunction에만 있어 isInstalled도 AsyncFunction(JS에서는 Promise)
+    AsyncFunction("isInstalled") { (target: String) -> Bool in
       guard target == "instagramStory", let url = URL(string: "\(storyScheme)://share") else { return false }
       return UIApplication.shared.canOpenURL(url)
     }.runOnQueue(.main)

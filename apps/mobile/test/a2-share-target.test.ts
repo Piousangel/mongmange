@@ -75,6 +75,13 @@ describe('네이티브 소스 계약', () => {
     expect(cfg.apple.modules).toEqual(['ShareTargetModule']);
     expect(cfg.android.modules).toEqual(['expo.modules.sharetarget.ShareTargetModule']);
   });
+  it('Swift: 동기 Function(...) 뒤에 runOnQueue 금지(AsyncFunction에만 있음 — 빌드 전체 실패), isInstalled·send 모두 AsyncFunction', () => {
+    const code = swift.replace(/^\s*\/\/.*$/gm, '');
+    expect(code).not.toMatch(/(^|[^c])Function\("[^"]*"\)[^\n]*\{[\s\S]*?\}\s*\.runOnQueue/m);
+    expect(code).toMatch(/AsyncFunction\("isInstalled"\)/);
+    expect(code).toMatch(/AsyncFunction\("send"\)/);
+    expect(read('modules/share-target/android/src/main/java/expo/modules/sharetarget/ShareTargetModule.kt')).toMatch(/AsyncFunction\("isInstalled"\)/);
+  });
   it('Android는 expo-sharing FileProvider(<applicationId>.SharingFileProvider)를 쓰고 읽기 권한만 준다', () => {
     expect(kt).toContain('${context.packageName}.SharingFileProvider');
     expect(kt).toContain('FLAG_GRANT_READ_URI_PERMISSION');
@@ -99,21 +106,21 @@ describe('꺼짐 보장(플래그 shareDirect)', () => {
   it('꺼짐이면 모듈을 불러오지도 않고 no-op: send=off, isAvailable=false', async () => {
     const load = vi.fn(() => null);
     const d = createShareDirect({ enabled: () => false, load });
-    expect(d.isAvailable('instagramStory')).toBe(false);
+    expect(await d.isAvailable('instagramStory')).toBe(false);
     expect(await d.send('instagramStory', 'file:///x.png', 'image/png', '1')).toBe('off');
     expect(load).not.toHaveBeenCalled();
   });
   it('켜졌지만 모듈이 없으면(옛 빌드·웹) unavailable, 모듈이 던지면 failed', async () => {
     expect(await createShareDirect({ enabled: () => true, load: () => null }).send('threads', 'f', 'image/png', '1')).toBe('unavailable');
-    const boom = createShareDirect({ enabled: () => true, load: () => ({ isInstalled: () => { throw new Error('x'); }, send: () => Promise.reject(new Error('x')) }) });
-    expect(boom.isAvailable('kakaotalk')).toBe(false);
+    const boom = createShareDirect({ enabled: () => true, load: () => ({ isInstalled: () => Promise.reject(new Error('x')), send: () => Promise.reject(new Error('x')) }) });
+    expect(await boom.isAvailable('kakaotalk')).toBe(false);
     vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     expect(await boom.send('kakaotalk', 'f', 'image/png', '1')).toBe('failed');
   });
   it('켜지면 모듈 값을 그대로 전달', async () => {
     const send = vi.fn(async () => 'sent' as const);
-    const d = createShareDirect({ enabled: () => true, load: () => ({ isInstalled: () => true, send }) });
-    expect(d.isAvailable('instagramStory')).toBe(true);
+    const d = createShareDirect({ enabled: () => true, load: () => ({ isInstalled: async () => true, send }) });
+    expect(await d.isAvailable('instagramStory')).toBe(true);
     expect(await d.send('instagramStory', 'file:///a.png', 'image/png', '123')).toBe('sent');
     expect(send).toHaveBeenCalledWith('instagramStory', 'file:///a.png', 'image/png', '123');
   });

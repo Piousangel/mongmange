@@ -34,7 +34,7 @@ class ShareTargetModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("ShareTarget")
 
-    Function("isInstalled") { target: String ->
+    AsyncFunction("isInstalled") { target: String ->
       val pkg = PACKAGES[target]
       pkg != null && installed(pkg)
     }

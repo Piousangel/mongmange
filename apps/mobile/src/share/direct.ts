@@ -19,12 +19,12 @@ export function createShareDirect(deps: ShareDirectDeps) {
   const native = () => (cached === undefined ? (cached = deps.load()) : cached);
   return {
     /** 버튼을 보일지: 플래그 켜짐 + 모듈 있음 + 상대 앱이 깔림 */
-    isAvailable(target: ShareTargetId): boolean {
+    async isAvailable(target: ShareTargetId): Promise<boolean> {
       if (!deps.enabled()) return false;
       const n = native();
       if (!n) return false;
       try {
-        return n.isInstalled(target);
+        return await n.isInstalled(target);
       } catch {
         return false;
       }

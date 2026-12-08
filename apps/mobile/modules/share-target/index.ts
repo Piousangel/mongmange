@@ -10,7 +10,7 @@ export type ShareTargetStatus = 'sent' | 'notInstalled' | 'unsupported' | 'faile
 
 export interface ShareTargetNative {
   /** 상대 앱이 깔려 있는지(iOS 인스타만 canOpenURL, Android는 패키지 3개). 모르면 false */
-  isInstalled(target: ShareTargetId): boolean;
+  isInstalled(target: ShareTargetId): Promise<boolean>;
   /**
    * 파일(file:// URI, 앱 캐시 공유 폴더 안)을 상대 앱에 넘긴다. `appId`는 Facebook App ID(인스타 스토리 `source_application`, 공개 값 — JS에서 넘김).
    * 던지지 않고 상태 문자열을 돌려준다.
