@@ -1,5 +1,5 @@
 // 효과음 v0.1 매핑: 게임 이벤트 → 소리 파일·음량·햅틱 + 재생 규칙(스로틀·동시재생·설정). 타입과 데이터만 있다.
-// 재생 코드·expo-audio·expo-haptics는 아직 들이지 않았다. 재생 코드는 이 파일의 규칙을 그대로 따른다.
+// 재생은 engine.ts·backend.ts가 이 파일의 규칙을 그대로 따른다(expo-audio·expo-haptics). 햅틱 문법 = DECISIONS 12-02 I-086(V48).
 // 소리 원본: tools/sound/synth.mjs (자체 합성, 시드 고정). 목록·트리거 표·의도: docs/sound/sound-v0.md
 // 타이밍 상수(atMs·delayMs)는 아트 바이블 v1 8·11절 추정치다. 모션 구현이 상수를 갖게 되면 그 상수를 가져다 쓰게 바꾼다.
 
@@ -85,7 +85,7 @@ export const SOUND_FILES: Record<SoundId, SoundAsset> = {
   name_melody_31: require('../../assets/sounds/name_melody_31.wav'),
 };
 
-// ---------- 햅틱: expo-haptics 이름을 문자열로 그대로 옮김(패키지 미설치) ----------
+// ---------- 햅틱: expo-haptics 이름을 문자열로 그대로 옮김 ----------
 /** Haptics.ImpactFeedbackStyle 값과 같다. */
 export type ImpactStyle = 'light' | 'medium' | 'heavy' | 'soft' | 'rigid';
 /** Haptics.NotificationFeedbackType 값과 같다. */
@@ -95,7 +95,17 @@ export type Haptic =
   | { kind: 'impact'; style: ImpactStyle } // Haptics.impactAsync(style)
   | { kind: 'notification'; type: NotificationType } // Haptics.notificationAsync(type)
   | { kind: 'selection' }; // Haptics.selectionAsync()
-// Android 매핑(performAndroidHapticsAsync)은 expo-haptics 설치 때 그 버전 문서를 보고 정한다(04 4-3).
+// Android 매핑(performAndroidHapticsAsync)은 haptics.ts의 androidHapticOf.
+
+/**
+ * 세기 표(I-086): 갈기 selection < 물방울 soft < 건네기 light. 숫자가 클수록 세다.
+ * 문법이 소음이 되지 않게 순서를 시험으로 고정한다.
+ */
+export function hapticStrength(h: Haptic): number {
+  if (h.kind === 'selection') return 1;
+  if (h.kind === 'notification') return h.type === 'success' ? 6 : 7;
+  return { soft: 2, light: 3, medium: 4, rigid: 5, heavy: 6 }[h.style];
+}
 
 /** 이벤트 시작 기준 atMs에 한 번 울린다. 햅틱만으로 정보를 전하지 않는다(04 4-3). */
 export type HapticBeat = { atMs: number; haptic: Haptic };
@@ -151,11 +161,16 @@ export const DEFAULT_SOUND_SETTINGS: SoundSettings = { soundEnabled: true, hapti
  * 햅틱은 그와 별도로 앱 전체에서 HAPTIC_MIN_INTERVAL_MS 안에 한 번만 울린다(겹치면 나중 것을 버림).
  */
 export const HAPTIC_MIN_INTERVAL_MS = 120;
+/** 먹 갈기 진동 간격: 초당 4회 상한(I-086). 갈기는 길게 누르는 제스처라 '문지름 거리' 대신 시간 간격으로 센다 */
+export const GRIND_HAPTIC_EVERY_MS = 250;
 
 /** volume: 0..1 선형(파일은 피크 -3~-10dBFS로 정규화). delayMs: 이벤트 시작 기준. */
 export type SoundLayer = { sound: SoundId; volume: number; delayMs?: number };
 
-type CueBase = { bus: Bus; throttleMs: number; haptics: HapticBeat[] };
+/** 루프가 도는 동안 everyMs마다 한 번씩 울리는 햅틱(시작 순간 포함). 루프를 멈추거나 진동·애도 설정이 막으면 그친다. */
+export type HapticLoop = { everyMs: number; haptic: Haptic };
+
+type CueBase = { bus: Bus; throttleMs: number; haptics: HapticBeat[]; hapticLoop?: HapticLoop };
 
 export type SoundCue =
   | (CueBase & {
@@ -195,7 +210,8 @@ export type SoundEvent =
   | 'mongJoy'
   | 'mongSleepy'
   | 'sealTak'
-  | 'nameMelody';
+  | 'nameMelody'
+  | 'handover';
 
 const impact = (style: ImpactStyle, atMs = 0): HapticBeat => ({ atMs, haptic: { kind: 'impact', style } });
 
@@ -213,7 +229,7 @@ export const SOUND_MAP: Record<SoundEvent, SoundCue> = {
   // 몽망이 길게 누르기(문지르기, 400ms 이상). 번짐 숨 주기 1.2초와 루프 주기가 같다. 벼루 소리와 다르다.
   rub: { type: 'loop', bus: 'gesture', sound: 'rub_loop', volume: 0.45, fadeInMs: 300, fadeOutMs: 600, throttleMs: 0, haptics: [] },
   // 벼루에서 먹 갈기(원 그리기 또는 길게 누르기 대체 입력). 손을 떼면 페이드아웃.
-  inkGrind: { type: 'loop', bus: 'gesture', sound: 'ink_grind_loop', volume: 0.55, fadeInMs: 200, fadeOutMs: 500, throttleMs: 0, haptics: [] },
+  inkGrind: { type: 'loop', bus: 'gesture', sound: 'ink_grind_loop', volume: 0.55, fadeInMs: 200, fadeOutMs: 500, throttleMs: 0, haptics: [], hapticLoop: { everyMs: GRIND_HAPTIC_EVERY_MS, haptic: { kind: 'selection' } } },
   // 붓 획 긋는 중. 획은 0ms 추종, 소리도 손가락을 대는 순간 시작.
   brushStroke: {
     type: 'speedBlendLoop',
@@ -253,4 +269,6 @@ export const SOUND_MAP: Record<SoundEvent, SoundCue> = {
   // M2 이름 가락: 세로 이름을 불렀을 때 정 2부터의 대답. 파일은 가락 번호로 바꿔 끼우고(playMelody), 속도는 이름에서 정해진 값(무작위 흔들림 없음 — 같은 이름 = 같은 소리).
   // 기본 파일은 자리 표시(00). 햅틱은 빗 튕김(+120ms)에 light 1회 — 소리를 꺼도 대답이 손에 닿는다.
   nameMelody: { type: 'oneShot', bus: 'voice', layers: [{ sound: 'name_melody_00', volume: 0.7 }], rateJitter: 0, throttleMs: 900, haptics: [impact('light', 120)] },
+  // 건네기(V3: 말 한 마디를 몽망이에게 건네는 순간, I-086): light 한 번. 소리는 내지 않는다(몸에 붙는 획이 없어 strokeAttach도 없음). 3초 대답 몸짓에는 새 진동 0.
+  handover: { type: 'oneShot', bus: 'sfx', layers: [], rateJitter: 0, throttleMs: 600, haptics: [impact('light')] },
 };

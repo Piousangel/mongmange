@@ -11,6 +11,8 @@ function optional<T>(load: () => T): T | null {
 }
 const Audio = optional<ExpoAudio>(() => require('expo-audio'));
 const Haptics = optional<ExpoHaptics>(() => require('expo-haptics'));
+import { Platform } from 'react-native';
+import { androidHapticOf } from './haptics';
 import type { Backend, Voice } from './engine';
 import { SOUND_FILES, type Haptic, type SoundId } from './soundMap';
 
@@ -66,9 +68,14 @@ export const backend: Backend = {
     }
   },
   haptic(h: Haptic) {
-    // 저전력 모드 등에서 OS가 막으면 재시도하지 않는다
+    // 저전력 모드·시스템 '햅틱 끔'은 OS가 막는다(iOS). 막혀도 재시도하지 않는다. 웹·시험 환경은 모듈이 없어 no-op
     if (!Haptics) return;
     const ignore = () => {};
+    if (Platform.OS === 'android') {
+      // Android는 Vibrator 대신 performAndroidHapticsAsync(시스템 '터치 피드백' 설정을 따름, VIBRATE 권한 불필요)
+      Haptics.performAndroidHapticsAsync(androidHapticOf(h) as import('expo-haptics').AndroidHaptics).catch(ignore);
+      return;
+    }
     if (h.kind === 'impact') Haptics.impactAsync(h.style as import('expo-haptics').ImpactFeedbackStyle).catch(ignore);
     else if (h.kind === 'notification') Haptics.notificationAsync(h.type as import('expo-haptics').NotificationFeedbackType).catch(ignore);
     else Haptics.selectionAsync().catch(ignore);
