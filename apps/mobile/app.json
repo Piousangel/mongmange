@@ -102,6 +102,7 @@
           "androidCertSha256": []
         }
       ],
+      "./plugins/withShareTarget",
       "@bacons/apple-targets",
       [
         "react-native-android-widget",

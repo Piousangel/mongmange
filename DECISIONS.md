@@ -1395,3 +1395,10 @@
 - 근거: 12-03 팀 결정(28일 매일 돌아올 이유) V59 ②. `core/v3/meal.ts` `PANTRY_OPENS` 송화 먹 7 → **10**, 이슬 먹 11 → **16**, 이슬 한 방울 18 → **24**(좋아하는 것 예외 그대로), `LIKED_FROM_SLEPT` 7 → **5**. V9b T-2를 대체. 밤 수 기준·정 문턱(늘인 먹 정 2) 그대로.
 - 세이브: 모양·판 변경 0(저장 칸은 열린 종류 목록 그대로). 이미 열린 종류는 `openPantry`가 줄이지 않아 닫히지 않는다. 좋아하는 것 반응은 씨앗+밤 수에서 계산(저장 0). 플래그 conceptV3 꺼짐 운영 세이브엔 영향 없음.
 - 시험: core v3-meal·v3-jeong 갱신(표·열림 날·재시작 속성 30일). 문서: care-rituals 3-2·3-3 수치.
+
+## 2026-12-08 A2 V53 share-target 네이티브 탑재 (DV-4, 브랜치 feat/a2-share-target) [잠정 — 리뷰 전]
+- **범위 확정**: DECISIONS 12-02 '공유 채널'·roadmap V53의 `share-target`은 **보내는 쪽**(인스타 스토리·스레드·카카오톡 직접 열기)이다. 다른 앱에서 몽망이로 받는 공유(iOS Share Extension·Android ACTION_SEND 수신 필터)는 어느 문서에도 없어 **넣지 않았다**(지어내지 않음 — 필요하면 별도 결정).
+- **만든 것**: 로컬 Expo 모듈 `modules/share-target`(iOS Swift: 대지 5분 만료 + `instagram-stories://`, Android Kotlin: `ADD_TO_STORY`·패키지 지정 `ACTION_SEND`, expo-sharing `<applicationId>.SharingFileProvider` 재사용, 제3자 SDK 0) · `plugins/withShareTarget.js`(Info.plist `LSApplicationQueriesSchemes: instagram-stories`, Manifest `<queries>` 3패키지 com.instagram.android·com.instagram.barcelona·com.kakao.talk) · `src/share/direct.ts` · 플래그 `shareDirect`(features.ts, 기본 false).
+- **꺼짐**: 플래그가 꺼지면 JS가 모듈을 불러오지도 않고 'off'를 돌려준다(UI 0). 켜기 = 01-26 OTA(V54와 한 묶음)에서 기본값 변경. 원격 플래그 키는 만들지 않았다(계약·서버 변경 0) — 원격으로 끄는 손잡이가 필요하면 `REMOTE_FLAG_KEYS` 추가를 따로 정한다.
+- **개인정보·스토어 신고**: 네트워크·분석 호출 0(시험으로 고정), 받는 쪽 0, 수집 변화 0. 바이너리에 박히는 선언 두 가지(플래그와 무관)가 새로 생긴다: iOS `LSApplicationQueriesSchemes`(이름 지정한 스킴 1개 확인) · Android `<queries>` 패키지 3개(QUERY_ALL_PACKAGES 아님). 스토어 신고(App Privacy·Data safety) 범위 변화 없음 — 처리방침은 12-02 결정대로 '사용자가 고른 앱에 파일을 넘김, 그 앱의 처리방침을 따름' 한 줄 확인. Play '패키지 가시성' 신고는 이름 지정 쿼리라 별도 신고 대상 아님 [확인 필요: 12-12 제출 화면].
+- **시험**: apps/mobile/test/a2-share-target.test.ts(plugin이 낸 Info.plist·Manifest 조각, 소스 계약, 꺼짐 no-op). `expo config --type introspect`에서 두 조각 확인. 실제 컴파일·prebuild는 12-12 EAS 리허설 몫.
