@@ -207,3 +207,6 @@ layout = {
 with open(os.path.join(a.out, 'layout.json'), 'w') as f:
     json.dump(layout, f, indent=1)
 print(json.dumps(layout))
+# 정수리 농담 보정(12-03 손질)을 다시 입힌다 — 빠뜨리면 감 자리에 어두운 네모 띠가 돌아온다(layout.json이 필요해 맨 끝)
+import subprocess, sys  # noqa: E402
+subprocess.run([sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)), 'fix_tex_crown.py'), a.out], check=True)
