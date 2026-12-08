@@ -1,10 +1,12 @@
 // 사물 48종(DS-1 objects48, 블라인드 3차 통과) — 말결 → 사물 이음 표·덮음률·결정론 선택·배치 규칙·금지 소재.
 // 원문: docs/design/objects48/README.md 7·8절, 규칙: d-decision/README.md 100·102행(한 두루마리에 같은 사물 최대 2번).
 import { describe, expect, it } from 'vitest';
+import EN_JSON from '../src/v3/data/en-sample.json';
+import KO_JSON from '../src/v3/data/ko-sample.json';
 import { cardMongSpec as cardMongSpecOf, v3 } from '../src/index';
 
 const {
-  OBJECT_IDS, OBJECT_SENSES, SENSE_OBJECTS, SENSE_IDS, ROUND_FRUIT_IDS, FORBIDDEN_OBJECT_IDS, FORBIDDEN_OBJECT_WORDS, OBJECT_MAX_SAME, OBJECT_MAX_FRUIT,
+  OBJECT_IDS, OBJECT_SENSES, OBJECT_POOL_IDS, OBJECT_POOL_SENSES, EXCLUDED_OBJECT_IDS_1_0, WITHHELD_OBJECT_LINKS, OBJECT_RULES_REV, SENSE_OBJECTS, SENSE_IDS, ROUND_FRUIT_IDS, FORBIDDEN_OBJECT_IDS, FORBIDDEN_OBJECT_WORDS, OBJECT_MAX_SAME, OBJECT_MAX_FRUIT,
   STILL_POOL_IDS, NEUTRAL_POOL_IDS, NEUTRAL_MAX_PER_SCROLL, objectCandidates, pickObject, assignObjects, assignObjectsDetailed, isRoundFruit,
 } = { ...v3 };
 
@@ -15,17 +17,18 @@ describe('사물 48종 이음 표', () => {
     expect(Object.keys(OBJECT_SENSES).sort()).toEqual([...OBJECT_IDS].sort());
     for (const id of OBJECT_IDS) for (const s of OBJECT_SENSES[id]!) expect(SENSE_IDS, `${id} → ${s}`).toContain(s);
   });
-  it('덮음률 100%: 말결 48개 전부에 사물이 하나 이상', () => {
+  it('덮음률: 이음 표가 빈 말결은 그리움(중립 풀행)뿐, 후보(objectCandidates)로 보면 애도 5말결 밖 43칸 전부 ≥ 1', () => {
     const empty = SENSE_IDS.filter((s) => (SENSE_OBJECTS[s] ?? []).length === 0);
-    expect(empty).toEqual([]);
+    expect(empty).toEqual(['low.out.longing']);
   });
-  it('사물이 하나뿐인 말결은 README 7절이 적은 다섯(고마움·답답·외로움·슬픔·털 동물)뿐 — 덮음률(≥2) 가중 90.8% 아래로 내려가지 않는다', () => {
+  it('사물이 하나뿐인 말결: README 7절의 다섯(고마움·답답·외로움·슬픔·털 동물) + 위기 인접 이음을 뺀 셋(걱정·무서움·서운함 — 우산·베개로 남는다). 그리움은 이음 0(중립 풀행)', () => {
     const one = SENSE_IDS.filter((s) => SENSE_OBJECTS[s]!.length === 1).sort();
-    expect(one).toEqual(['kin.out.furry', 'low.in.sad', 'low.out.lonely', 'spiky.in.stuffy', 'warm.out.thanks']);
+    expect(one).toEqual(['kin.out.furry', 'low.in.sad', 'low.out.hurt', 'low.out.lonely', 'spiky.in.scared', 'spiky.in.stuffy', 'spiky.in.worry', 'warm.out.thanks']);
+    expect(SENSE_OBJECTS['low.out.longing']).toEqual([]);
   });
-  it('이음 표는 사물 → 말결과 거꾸로 같다(한쪽만 고치지 못한다)', () => {
-    for (const s of SENSE_IDS) for (const o of SENSE_OBJECTS[s]!) expect(OBJECT_SENSES[o]).toContain(s);
-    const n = Object.values(OBJECT_SENSES).reduce((a, x) => a + x.length, 0);
+  it('이음 표는 사물 → 말결과 거꾸로 같다(한쪽만 고치지 못한다) — 풀 기준(OBJECT_POOL_SENSES)', () => {
+    for (const s of SENSE_IDS) for (const o of SENSE_OBJECTS[s]!) expect(OBJECT_POOL_SENSES[o]).toContain(s);
+    const n = Object.values(OBJECT_POOL_SENSES).reduce((a, x) => a + x.length, 0);
     expect(Object.values(SENSE_OBJECTS).reduce((a, x) => a + x.length, 0)).toBe(n);
   });
   it('둥근 과일·견과 계열은 감·귤·군밤·도토리·수박·군고구마·호박이고 모두 48종 안', () => {
@@ -33,6 +36,63 @@ describe('사물 48종 이음 표', () => {
     for (const id of ROUND_FRUIT_IDS) expect(OBJECT_IDS).toContain(id);
     expect(isRoundFruit('persimmon')).toBe(true);
     expect(isRoundFruit('kite')).toBe(false);
+  });
+});
+
+describe('1.0 사물 풀(QA-3 검수 2026-12-08) — 감·팽이 제외, 위기 인접 이음 제거', () => {
+  it('감·팽이는 풀·후보·이음에서 0이지만 에셋 목록(OBJECT_IDS 48)에는 남는다', () => {
+    expect([...EXCLUDED_OBJECT_IDS_1_0].sort()).toEqual(['persimmon', 'top']);
+    expect(OBJECT_IDS).toHaveLength(48);
+    expect(OBJECT_POOL_IDS).toHaveLength(46);
+    for (const id of EXCLUDED_OBJECT_IDS_1_0) {
+      expect(OBJECT_POOL_IDS).not.toContain(id);
+      expect(OBJECT_POOL_SENSES[id]).toBeUndefined();
+      for (const s of SENSE_IDS) expect(SENSE_OBJECTS[s], `${s} ⊅ ${id}`).not.toContain(id);
+    }
+  });
+  it('위기 인접 이음 제거: letter-plain 그리움·서운함, scarf 그리움, lamp-door 걱정·무서움 — 원본 표(README)엔 그대로, 풀에선 빠짐', () => {
+    expect(WITHHELD_OBJECT_LINKS).toEqual({ 'letter-plain': ['low.out.longing', 'low.out.hurt'], 'scarf': ['low.out.longing'], 'shell': ['low.out.longing'], 'lamp-door': ['spiky.in.worry', 'spiky.in.scared'] });
+    expect(SENSE_OBJECTS['low.out.longing']).toEqual([]); // 그리움 = 중립 풀행(아래 시험)
+    expect(SENSE_OBJECTS['low.out.hurt']).toEqual(['umbrella']);
+    expect(SENSE_OBJECTS['spiky.in.worry']).toEqual(['umbrella']);
+    expect(SENSE_OBJECTS['spiky.in.scared']).toEqual(['pillow']);
+    expect(OBJECT_POOL_SENSES['letter-plain']).toEqual(['bright.out.welcome', 'warm.out.thanks', 'home.out.thing']);
+    expect(OBJECT_SENSES['letter-plain']).toContain('low.out.hurt');
+  });
+  it('말결마다 사물 후보가 0이 되는 말결이 없다(애도 말결 제외 — 그 밖 43칸 전부 ≥ 1), low.*·spiky.in.worry/scared 허용 목록 고정', () => {
+    for (const s of SENSE_IDS) if (!['kin.in.family', 'kin.in.friend', 'kin.in.beloved', 'kin.out.furry', 'kin.out.baby'].includes(s)) expect(objectCandidates(s).length, s).toBeGreaterThan(0);
+    const low = SENSE_IDS.filter((s) => s.startsWith('low.') || s === 'spiky.in.worry' || s === 'spiky.in.scared');
+    const allowed = new Set<string>();
+    for (const s of low) for (const o of SENSE_OBJECTS[s]!) allowed.add(o);
+    expect([...allowed].sort()).toEqual(['acorn', 'bell', 'leaf', 'pillow', 'quilt', 'raincloud', 'shell', 'umbrella', 'yarn-ball']);
+    for (const id of ['letter-plain', 'scarf']) for (const s of ['low.out.longing', 'low.out.hurt']) expect(OBJECT_POOL_SENSES[id], `${id} ⊅ ${s}`).not.toContain(s);
+  });
+  it('그리움(low.out.longing) = 애도 아님·중립 풀: 판정 no, 후보 = 중립 풀 4종, 카드도 애도 아님, 사전의 그리움 말 전체(ko·en) 순회, 28밤 내내 풀 사물·사물 0 밤 0', () => {
+    expect(v3.griefJudge('low.out.longing')).toBe('no');
+    expect(v3.isGriefSense('low.out.longing')).toBe(false);
+    expect(objectCandidates('low.out.longing')).toEqual(NEUTRAL_POOL_IDS);
+    for (const lang of ['ko', 'en'] as const) {
+      const entries = (lang === 'ko' ? KO_JSON : EN_JSON as unknown as { entries: { lemma: string; forms: string[]; sense: string }[] }).entries.filter((e) => e.sense === 'low.out.longing');
+      expect(entries.length, lang).toBe(lang === 'ko' ? 5 : 3);
+      for (const e of entries) for (const w of [e.lemma, ...e.forms]) {
+        const sense = v3.storedWordOf(v3.interpretWord(w, lang)).sense;
+        if (sense !== 'low.out.longing') continue; // 다른 결로 읽히는 활용형은 건너뜀
+        expect(v3.griefJudge(sense), w).toBe('no');
+        expect(NEUTRAL_POOL_IDS, w).toContain(assignObjects([{ night: 1, sense, seed: 5 }]).get(1));
+      }
+    }
+    const m = assignObjectsDetailed(Array.from({ length: 28 }, (_, i) => ({ night: i + 1, sense: 'low.out.longing', seed: (i + 1) * 104729 })));
+    expect([...m.values()].every((p) => p.pool && p.id !== null && NEUTRAL_POOL_IDS.includes(p.id))).toBe(true);
+    for (const id of ['scarf', 'shell', 'letter-plain']) expect([...m.values()].some((p) => p.id === id)).toBe(false);
+  });
+  it('규칙 판 번호 2', () => {
+    expect(OBJECT_RULES_REV).toBe(2);
+  });
+  it('어떤 말결·시드로 28밤을 돌려도 감·팽이는 한 번도 안 나온다', () => {
+    for (const s of SENSE_IDS) for (let k = 0; k < 20; k++) {
+      const m = assignObjects(Array.from({ length: 28 }, (_, i) => ({ night: i + 1, sense: s, seed: (k * 97 + i) * 2654435761 })));
+      for (const o of m.values()) expect(EXCLUDED_OBJECT_IDS_1_0, `${s}`).not.toContain(o);
+    }
   });
 });
 
