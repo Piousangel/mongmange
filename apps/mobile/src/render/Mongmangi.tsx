@@ -924,7 +924,8 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
   const tailMatrix = useDerivedValue(() => {
     if (!char2) return IDENTITY_MATRIX;
     const n = Math.min(1, Math.max(0, frame.value.night));
-    const sat = 1 - 0.5 * n;
+    // 애도 날: 갈색 붓대 · 털을 몸 먹과 같은 무채로(채도 0.15, 명도 그대로 — 붓 형태는 남긴다)
+    const sat = mournOn ? 0.15 : 1 - 0.5 * n;
     const br = 1 - 0.45 * n;
     const lr = 0.2126 * (1 - sat);
     const lg = 0.7152 * (1 - sat);

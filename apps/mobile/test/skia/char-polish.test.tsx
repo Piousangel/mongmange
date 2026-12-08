@@ -121,4 +121,26 @@ describe('캐릭터 손질', () => {
     expect(bgL - lum(c)).toBeGreaterThanOrEqual(4);
     expect(bgL - lum(c)).toBeLessThanOrEqual(90);
   }, 180000);
+
+  it('(d) 애도 날 붓 꼬리: 갈색 붓대가 무채에 가깝다(평소 T3는 갈색 그대로)', async () => {
+    const chroma = async (mourn: boolean) => {
+      const s = await shot({ night: 0, eyeB: 'open', mourn, tail: core.TAIL_T3 });
+      const bot = core.CHAR2_SHAPE.core.h / 2;
+      let mx = 0;
+      let n = 0;
+      for (let y = s.cy + (bot + 0.03) * s.w; y < s.cy + (bot + 0.2) * s.w; y++)
+        for (let x = s.cx - 0.6 * s.w; x < s.cx + 0.5 * s.w; x++) {
+          const c = rgbAt(s, x, y);
+          if (lum(c) > 110) continue;
+          n++;
+          mx = Math.max(mx, Math.max(...c) - Math.min(...c));
+        }
+      return { mx, n };
+    };
+    const day = await chroma(false);
+    const grief = await chroma(true);
+    console.log('tail chroma', { day, grief });
+    expect(day.n).toBeGreaterThan(100);
+    expect(grief.mx).toBeLessThanOrEqual(day.mx * 0.5);
+  }, 240000);
 });
