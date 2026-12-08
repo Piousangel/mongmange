@@ -78,6 +78,12 @@ export const FEATURE_DEFAULTS = {
    * 정 값 자체(sim relation.jeongDays)는 플래그와 상관없이 쌓인다(공방 V27이 같은 값을 읽음). **개발·내부 시험판 켜짐, 운영·preview 꺼짐**(buildKind 규칙)
    */
   jeong: conceptV3Default({ dev: typeof __DEV__ !== 'undefined' && __DEV__ === true, internalTest: INTERNAL_TEST }),
+  /**
+   * A2·V53 공유 채널 직접 보내기(인스타 스토리·스레드·카카오톡). 네이티브 모듈 `share-target`은 빌드 2에 꺼진 채 실리고,
+   * 이 플래그가 꺼져 있으면 JS(share/direct.ts)가 모듈을 부르지 않는다. 켜는 것은 01-26 OTA(V54 버튼 줄과 한 묶음) — 그 번들에서 기본값을 true로 바꾼다.
+   * 원격 플래그 키가 아니다(서버·계약 변경 없음). 개발 메뉴로는 켤 수 있다
+   */
+  shareDirect: false,
   // ── 빌드 3(12-19) ──
   /** M5 함께 숨 쉬기 */
   breathe: false,

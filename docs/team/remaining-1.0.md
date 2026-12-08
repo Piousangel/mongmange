@@ -50,7 +50,7 @@
 | # | 항목 | 근거(로드맵 V/G) | 상태(코드 근거) | 남은 일수 [추정] | 마감 | 담당 | 의존 | 오너 몫 |
 |---|---|---|---|---|---|---|---|---|
 | A1 | ~~V2 필기 인식 네이티브 모듈 ink-recognizer(ML Kit)~~ **1.x 이월 확정 12-08(PM 팀 결정, 6/6 동의)** — 1.0은 키보드 입력, enabled=false·계약 검사 유지, 모듈 만들지 않음 | V2, V0-2·V0-5 | 제외 | 0 (원래 4) | - | - | - | iPhone 1대(12-12)는 위젯·Swift 컴파일용으로 유지 |
-| A2 | V53 share-target 네이티브 모듈(꺼진 채 탑재) | V53, DECISIONS 12-02 공유 채널 | 미착수 — modules에 없음 | 1.5 (개발) | 12-17(동결 전) | DV-4 | - | - |
+| A2 | V53 share-target 네이티브 모듈(꺼진 채 탑재) | V53, DECISIONS 12-02 공유 채널 | 구현 완료(브랜치 feat/a2-share-target, 리뷰·병합 전) — 모듈·plugin·플래그 `shareDirect`(꺼짐). 첫 컴파일·prebuild는 12-12 EAS | 1.5 (개발) | 12-17(동결 전) | DV-4 | - | - |
 | A3 | V48 햅틱(expo-haptics는 네이티브 — 동결 전 설치) + 문법 구현 | V48 | 부분 — audio/soundMap.ts 빈 haptics 칸만 | 0.5 (개발) | 12-17(동결 전) | DV-1 + DS-2 | - | - |
 | A4 | C10 네이티브 묶음 마무리(위젯 타깃·App Group·Android 위젯 자리, expo-updates·링크는 plugins/ 있음) | C10, C3 | 부분 — modules/widget-bridge(iOS만), plugins/withSelfHostedUpdates·withAppLinks | 2 (개발) | 12-17 | DV-5 | B6(OTA 서버) | - |
 | A5 | EAS 리허설 + 빌드 2 네이티브 동결 | 로드맵 일정(12-12·12-19) | 미착수 | 0.5 (개발) | 12-12 / 12-19 | DV-5 | A1·A2·A3·A4 | - |
