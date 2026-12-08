@@ -1408,3 +1408,13 @@
 - 애도 날 햅틱 0(소리는 그대로) 확정. 위기 날은 판정을 화면에 드러내지 않는 기존 규칙(answer.ts M2) 때문에 따로 막지 않는다.
 - 모션 줄이기에서도 햅틱 유지(함께 숨 쉬기 = Reduce Motion이면 햅틱만, 기존 문서).
 - sound-v0의 기존 햅틱(pet·mongJoy·nameMelody 등)은 그대로 두고, 12-12 실기기 확인에서 '3초 대답에 새 진동 0'(12-02)과 겹치는 것이 느껴지면 그 칸만 비운다. 함께 숨 쉬기 햅틱은 그 기능 구현 때 함께.
+
+## 2026-12-08 PM 결정 — 그리움(low.out.longing)은 애도 판정에 넣지 않는다 (슬랙 #mongmange 회의, PL-1·PL-3·QA-3·DS-1·DV-2 만장일치)
+- **결론(안 B)**: `GRIEF_SENSES`는 그대로(kin.in.family·friend·beloved, kin.out.furry, kin.out.baby). 그리움 날은 애도가 아니며 **사물은 중립 풀 4종(찻잔·새싹·작은 집·털모자)만** 나온다. 감 먹색·꼬리 T3 정지·애도 화면·애도 날 햅틱 0은 걸리지 않는다.
+- **근거**: 이 말결은 보고싶어·그리워·생각나·추억·옛날/그때(en miss·memories·homesick)에 붙어 산 사람·옛날 이야기가 대부분이라 애도로 넣으면 과포함(고래·나비 때와 같은 이유, 명시 목록으로 좁힌 취지 유지). 안 C(그리움 + 돌아가신·기일·49재 단서)는 앱이 말결 하나만 저장하고 자유 글은 모듈·핑에 들이지 않는 원칙(answer.ts M2)에 어긋나 불가. 안 B면 그리움 날 사물 연상 사각(목도리·조개껍데기·편지)이 닫히고 중립 풀 4종은 위기 날에도 통과한 그림이다. 감 먹색·꼬리 정지 같은 무게는 못 주지만 평소 모습 유지로 허용.
+- **개발 할 일**
+  1. `packages/core/src/v3/objects.ts` `objectCandidates`: 저장 말결이 `low.out.longing`이면 STILL_SENSE(위기 날 저장값)와 같은 경로로 중립 풀만 반환. `grief.ts`는 건드리지 않는다.
+  2. `objects.ts` OBJECT_SENSES의 scarf·shell·letter-plain에서 `low.out.longing` 항목 제거(후보에 안 오르므로 정리 목적).
+  3. `OBJECT_RULES_REV` +1(지난 카드 사물 바뀜 기록, conceptV3 꺼짐이라 실카드 영향 0). 감사 문서 5번 6번 항목 표시.
+  4. 별건: 위기 인접 말결(low.* 나머지, spiky.in.worry·scared)을 사물 이음에서 뺄지는 감사 문서 2번 대로 이 결정과 따로 처리.
+- **시험 기준**: (a) `griefJudge('low.out.longing') === 'no'`, `isGriefSense` false(회귀 고정). (b) 그리움 말결 날 `objectCandidates` ⊂ 중립 풀 4종, scarf·shell·letter-plain 0. (c) 그리움 날 `isGriefCard` false, 애도 배정기·`cardMongSpec` grief 값 false. (d) 사전의 low.out.longing 말 전부(ko 5·en 3)에 (a)~(c) 순회. (e) 기존 애도 5말결 사물 0 시험 변함없음.
