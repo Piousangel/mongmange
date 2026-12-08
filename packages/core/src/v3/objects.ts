@@ -66,13 +66,45 @@ export const OBJECT_SENSES: Readonly<Record<string, readonly string[]>> = {
   'letter-plain': ['bright.out.welcome', 'warm.out.thanks', 'low.out.longing', 'low.out.hurt', 'home.out.thing'], // 편지(끈 없음)
 }; // prettier-ignore
 
+/** 에셋 48종 전부(그림 파일 목록 기준 — 풀 제외와 상관없다) */
 export const OBJECT_IDS: readonly string[] = Object.keys(OBJECT_SENSES);
 
-/** 말결 → 사물 후보(이음 표 순서). 말결 48칸 전부에 하나 이상(시험 — 덮음률 100%) */
+/**
+ * 1.0 풀에서 거르는 사물(QA-3 2026-12-08 검수). 에셋·OBJECT_SENSES(README 원본)은 그대로 두고 풀·선택에서만 뺀다. **이 한 곳에서 관리** —
+ * 감: 12-03 결정 '47종'의 미반영분(제사 과일 L·몽망이 머리 감과 겹침). 팽이: 줄 달린 그림 — 줄 없는 판으로 교체·블라인드 통과하면 여기서 지우면 복귀한다
+ */
+export const EXCLUDED_OBJECT_IDS_1_0: readonly string[] = ['persimmon', 'top'];
+
+/**
+ * 위기 인접 말결에서 빼는 이음(날 제외가 아니라 이음 제외 — 위기 정보가 이 모듈에 들어오지 않는 M2 설계를 지키는 방식).
+ * 사물 id → 풀에서 이어지지 않는 말결. 원본(OBJECT_SENSES)은 README와 같게 둔다
+ */
+export const WITHHELD_OBJECT_LINKS: Readonly<Record<string, readonly string[]>> = {
+  'letter-plain': ['low.out.longing', 'low.out.hurt'],
+  'scarf': ['low.out.longing'],
+  'shell': ['low.out.longing'],
+  'lamp-door': ['spiky.in.worry', 'spiky.in.scared'],
+};
+
+/**
+ * 말에서 나온 사물 없이 곧장 중립 풀로 가는 말결(팀 결정 0000d14: 그리움은 애도가 아니라 중립 풀 — 애도 판정 grief.ts는 그대로 '아님').
+ * 고요(STILL_SENSE)와 같은 경로라 위기 날과 구분되지 않는다. 이음 표에서는 이 말결이 비어 있다
+ */
+export const NEUTRAL_ONLY_SENSES: readonly string[] = ['low.out.longing'];
+
+/** 1.0 풀 사물 id(= OBJECT_IDS − 제외) */
+export const OBJECT_POOL_IDS: readonly string[] = OBJECT_IDS.filter((id) => !EXCLUDED_OBJECT_IDS_1_0.includes(id));
+
+/** 1.0 풀 이음 표: 사물 → 말결(제외 사물 없음, 빼는 이음 없음). 말결 → 사물은 여기서 센다 */
+export const OBJECT_POOL_SENSES: Readonly<Record<string, readonly string[]>> = Object.fromEntries(
+  OBJECT_POOL_IDS.map((id) => [id, OBJECT_SENSES[id]!.filter((s) => !(WITHHELD_OBJECT_LINKS[id] ?? []).includes(s))]),
+);
+
+/** 말결 → 사물 후보(풀 이음 표 순서). 애도 말결 밖 말결 전부에 하나 이상(시험) */
 export const SENSE_OBJECTS: Readonly<Record<string, readonly string[]>> = (() => {
   const m: Record<string, string[]> = {};
   for (const s of SENSE_IDS) m[s] = [];
-  for (const id of OBJECT_IDS) for (const s of OBJECT_SENSES[id]!) m[s]!.push(id);
+  for (const id of OBJECT_POOL_IDS) for (const s of OBJECT_POOL_SENSES[id]!) m[s]!.push(id);
   return m;
 })();
 
@@ -86,9 +118,10 @@ export const STILL_POOL_IDS = NEUTRAL_POOL_IDS;
 export const NEUTRAL_MAX_PER_SCROLL = 4;
 /**
  * 규칙 판 번호(이음 표 순서·풀·한도 중 하나라도 바꾸면 올린다). 규칙 연쇄라 바꾸면 이미 받은 카드의 사물이 바뀔 수 있다 —
- * 바꿀 때 DECISIONS에 '지난 카드 사물 바뀜'을 적는다(QA-1 L-4). 세이브에는 싣지 않는다(카드 사물은 저장된 말결·시드로 다시 센다)
+ * 바꿀 때 DECISIONS에 '지난 카드 사물 바뀜'을 적는다(QA-1 L-4). 세이브에는 싣지 않는다(카드 사물은 저장된 말결·시드로 다시 센다).
+ * 2: 감·팽이 제외 + 위기 인접 이음 제거 + 그리움 말결 중립 풀행(2026-12-08). 지금은 표시용 — 카드가 판을 저장하지 않아 옛 규칙 재생 분기는 없다(conceptV3 켜기 전에 정할 일)
  */
-export const OBJECT_RULES_REV = 1;
+export const OBJECT_RULES_REV = 2;
 
 /** 둥근 과일·견과 계열(판정단 '제사 과일' L): 한 화면에 최대 OBJECT_MAX_FRUIT개 */
 export const ROUND_FRUIT_IDS: readonly string[] = ['persimmon', 'tangerine', 'roast-chestnuts', 'acorn', 'watermelon', 'sweet-potato', 'pumpkin'];
@@ -122,7 +155,7 @@ export const FORBIDDEN_OBJECT_WORDS: readonly string[] = ['rope', 'knot', 'shoe'
  * 애매한 말결(이 빌드가 모르는 kin 하위 결)도 애도 쪽으로 기울여 0이다
  */
 export function objectCandidates(sense: string | null): readonly string[] {
-  if (sense === STILL_SENSE) return STILL_POOL_IDS;
+  if (sense === STILL_SENSE || (sense !== null && NEUTRAL_ONLY_SENSES.includes(sense))) return NEUTRAL_POOL_IDS;
   if (sense === null || isGriefSense(sense)) return [];
   return SENSE_OBJECTS[sense] ?? [];
 }
@@ -191,7 +224,7 @@ export function objectStepper(): (d: ObjectDay) => ObjectPick {
       (wordScroll.get(id) ?? 0) >= OBJECT_MAX_SAME ||
       (win!.same.get(id) ?? 0) >= OBJECT_MAX_SAME ||
       (isRoundFruit(id) && (scrollFruit >= OBJECT_MAX_FRUIT || win!.fruit >= OBJECT_MAX_FRUIT));
-    let id = d.sense === STILL_SENSE ? null : pickObject(d.sense, d.seed, blocked);
+    let id = d.sense === STILL_SENSE || (d.sense !== null && NEUTRAL_ONLY_SENSES.includes(d.sense)) ? null : pickObject(d.sense, d.seed, blocked);
     const pool = id === null;
     if (id) {
       wordScroll.set(id, (wordScroll.get(id) ?? 0) + 1);
