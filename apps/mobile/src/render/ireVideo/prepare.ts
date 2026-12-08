@@ -20,6 +20,8 @@ interface PrepareBase {
   strokeInks?: readonly (sim.InkId | null)[];
   /** 출력 폭(px). 기본 = 규격 폭(미리보기·포스터는 더 크게·작게) */
   width?: number;
+  /** 공유본에서 뺄 카드의 밤(C4 G4). 그 카드는 그리지도 않고 카드 줄 칸도 없다 */
+  omitNights?: ReadonlySet<number>;
 }
 
 /** OS 공유 영상(이름은 nameVisible일 때만 재료에 실림) */
@@ -40,17 +42,18 @@ async function artInput(kind: IrePrepared['kind'], src: IreShareSource | IreLoop
   const strokes = o.state.strokes;
   const records = src.slots.map((sl) => strokes[sl.strokeIndex]!);
   const strokeInks = o.strokeInks ? src.slots.map((sl) => o.strokeInks![sl.strokeIndex] ?? null) : undefined;
+  const omit = kind === 'share' && o.omitNights && o.omitNights.size > 0 ? src.slots.map((sl) => sl.cardIndex !== null && o.omitNights!.has(o.state.cards[sl.cardIndex]!.night)) : undefined;
   const cardImages = await Promise.all(
-    src.slots.map((sl) => {
-      if (kind !== 'share' || sl.cardIndex === null) return null;
+    src.slots.map((sl, k) => {
+      if (kind !== 'share' || sl.cardIndex === null || omit?.[k]) return null;
       const card = o.state.cards[sl.cardIndex]!;
       // 칸 폭 0.11W의 2배 해상도. 낙관은 빼고 그린다 — 주사는 꼬리표의 큰 인장 한 곳뿐(C7 리뷰 M-4)
       // v3 카드 몽망이 차림(mong)은 넘기지 않는다: 카드 줄은 공유판(OS 공유 영상)에만 실리는 공유물이라 애도 분기가 남에게 가는 그림으로 새면 안 된다(G4).
-      // 애도 날 카드를 공유물에서 빼는 일(G4 '그날 빠짐')은 이레 그림 작업 몫(12-02 확인 리뷰). 시험 v3-thumb-mong
+      // 애도 날 카드를 공유물에서 빼는 일(G4 '그날 빠짐', C4)은 호출부가 정한 `omitNights`로 한다 — 여기서는 판정을 모르고 이유도 남기지 않는다. 시험 v3-thumb-mong·c4-grief-share-omit
       return thumbImage(card, strokesForCard(strokes, card), Math.round(width * 0.22), o.look, 1, false, false);
     }),
   );
   // M2: 꼬리표의 큰 인장 = 그 아이의 이 빠짐 무늬(naming 켬, 공유판만 — 웹 루프에는 인장 칸이 없다). 꺼짐 = 빌드 그대로 둥근 사각
   const sealSeed = kind === 'share' && isOn('naming') ? o.state.birth.sealSeed : undefined;
-  return { kind, width, records, look: o.look, strokeInks, cardImages, sealSeed };
+  return { kind, width, records, look: o.look, strokeInks, cardImages, cardOmit: omit?.some(Boolean) ? omit : undefined, sealSeed };
 }
