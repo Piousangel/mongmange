@@ -16,9 +16,11 @@ export function footerSpot(aspect: DreamAspect, sheetBottom: number, height: num
 
 /**
  * 이레 두루마리에 놓을 카드: 획이 있던 밤의 카드(몸이 자란 과정)를 앞에서부터 7장. 모자라면 남은 카드로 채운다.
- * 순서는 시간 순.
+ * 순서는 시간 순. `omitNights`의 날 카드는 처음부터 없는 것으로 친다.
  */
-export function pickScrollCards(cards: readonly sim.DreamCard[]): sim.DreamCard[] {
+export function pickScrollCards(allCards: readonly sim.DreamCard[], omitNights?: ReadonlySet<number>): sim.DreamCard[] {
+  // 공유본에서 뺄 날(C4)은 고르기 전에 걷어 낸다 — 빈 자리 없이 날짜 순서 그대로 남은 카드로 채운다
+  const cards = omitNights && omitNights.size > 0 ? allCards.filter((c) => !omitNights.has(c.night)) : allCards;
   const withStroke = cards.filter((c) => c.strokeRef !== null).slice(0, SCROLL_CARDS);
   if (withStroke.length >= SCROLL_CARDS) return withStroke;
   const rest = cards.filter((c) => !withStroke.includes(c));

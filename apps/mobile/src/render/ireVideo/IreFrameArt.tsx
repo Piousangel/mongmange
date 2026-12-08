@@ -4,6 +4,7 @@
 import { Circle, Fill, Group, Image as SkiaImage, Path, Rect, RoundedRect, type SkImage } from '@shopify/react-native-skia';
 import { COMB_REST, IRE_OUTPUTS, IRE_SLOTS, PALETTE, grammarOf, ireLayout, sealOutlineOf, type IreFrame, type IreOutputKind, type MongLook, type StrokeRecord, type sim } from '@mong/core';
 import { useMemo } from 'react';
+import { ireCardCells } from './cardCells';
 import { sealPath } from '../sealPath';
 import { useSharedValue } from 'react-native-reanimated';
 import { Mongmangi, REST_FRAME, type BodyFrame } from '../Mongmangi';
@@ -18,6 +19,8 @@ export interface IreArtInput {
   strokeInks?: readonly (sim.InkId | null)[];
   /** 슬롯별 꿈 카드 그림(없으면 빈 칸) */
   cardImages: (SkImage | null)[];
+  /** 슬롯별 '공유본에서 뺀 카드' 표시(C4). 켜진 칸은 윤곽도 그리지 않고 남은 칸이 당겨진다. 없으면 모두 그림 */
+  cardOmit?: readonly boolean[];
   /** M2 그 아이의 인장 씨앗(naming 켬·공유판). 있으면 큰 인장 = 이 빠짐 무늬, 없으면 둥근 사각(C7 그대로) */
   sealSeed?: number;
 }
@@ -67,6 +70,7 @@ export function IreFrameArt({ frame, input }: { frame: IreFrame; input: IreArtIn
   const d = L.dots;
   const lw = Math.max(1, width * 0.0016);
   const seal = L.text?.seal;
+  const cells = ireCardCells(L.cards, input.cardOmit);
   const sealSize = seal ? seal.w * width : 0;
   const sealP = useMemo(
     () => (seal && input.sealSeed !== undefined ? sealPath(sealOutlineOf(input.sealSeed, sealSize), sealSize, seal.x * width, seal.y * height) : null),
@@ -77,10 +81,10 @@ export function IreFrameArt({ frame, input }: { frame: IreFrame; input: IreArtIn
       <Fill color={PALETTE.day.bg} />
       <Group opacity={frame.fade}>
         {/* 두루마리 축과 카드 칸(공유만): 카드는 위에서 아래로 펼쳐진다 */}
-        {L.cards.length > 0 && (
+        {cells.length > 0 && (
           <Rect x={(L.cards[0]!.x - 0.012) * width} y={L.cards[0]!.y * height - lw * 3} width={(L.cards[IRE_SLOTS - 1]!.x + L.cards[0]!.w - L.cards[0]!.x + 0.024) * width} height={lw * 2} color={PALETTE.day.inkFaded} opacity={frame.drop} />
         )}
-        {L.cards.map((c, k) => {
+        {cells.map(({ slot: k, rect: c }) => {
           const open = frame.cards[k] ?? 0;
           const img = input.cardImages[k];
           const r = { x: c.x * width, y: c.y * height, w: c.w * width, h: c.h * height };

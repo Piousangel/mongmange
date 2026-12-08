@@ -41,9 +41,12 @@ export function MorningScreen({
   title,
   cardMong,
   volume,
+  omitNights,
 }: {
   /** v3 몸 양감 v4.1 + 확정 밤 몸(Mongmangi volume). 없으면 지금 몸 그대로 */
   volume?: boolean;
+  /** 이레 공유본에서 뺄 카드의 밤(GameApp shareOmitNights). 앱 안 보기에는 쓰지 않는다 */
+  omitNights?: ReadonlySet<number>;
   state: sim.State;
   /** v3 아침 꿈 카드 몽망이(core cardMongSpec — 크기·자리·먹, 애도 날 볕). 없으면 지금 카드 그대로 */
   cardMong?: CardMongSpec;
@@ -262,7 +265,7 @@ export function MorningScreen({
             {text}
           </KText>
           {developed.card.nightsMerged > 1 && <KText style={styles.sub}>{t('morning.merged', { n: developed.card.nightsMerged })}</KText>}
-          {labels && <ShareBar input={{ card: developed.card, strokes: cardStrokes, labels, look, sealSeed }} owner={state} ireState={developed.line.kind === 'seven-day' ? state : null} />}
+          {labels && <ShareBar input={{ card: developed.card, strokes: cardStrokes, labels, look, sealSeed }} owner={state} ireState={developed.line.kind === 'seven-day' ? state : null} omitNights={omitNights} />}
         </Animated.View>
       )}
       {developed && (

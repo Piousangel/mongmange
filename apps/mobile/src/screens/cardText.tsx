@@ -49,12 +49,15 @@ const NOTE_MS = 4000;
 export function ShareBar({
   input,
   ireState,
+  omitNights,
   owner,
   dark = false,
 }: {
   input: DreamCardInput;
   /** 있으면 이레 두루마리 버튼 */
   ireState?: sim.State | null;
+  /** 이레 공유본에서 뺄 카드의 밤(C4). 이유는 이 화면이 모른다 — 뺀 흔적(문구·숫자)을 화면에 내지 않는다 */
+  omitNights?: ReadonlySet<number>;
   /** 이 카드의 몽망이. 공유 이름은 shareDreamCard가 이 값으로 sharedName을 거쳐 정한다(없으면 이름 없음) */
   owner?: Pick<sim.State, 'name'> | null;
   dark?: boolean;
@@ -89,7 +92,7 @@ export function ShareBar({
     try {
       r =
         kind === 'ire' && ireState
-          ? await shareIre(ireState, input.look, { strokeInks, signal: ac.signal })
+          ? await shareIre(ireState, input.look, { strokeInks, signal: ac.signal, omitNights })
           : await shareDreamCard(input, kind === 'story' ? '9:16' : '4:5', owner ?? null);
     } finally {
       lock.current = false;

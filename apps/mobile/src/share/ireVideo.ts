@@ -45,6 +45,7 @@ export interface IreVideoSpec {
  * - `frame(i)`는 i = 0, 1, 2 … **차례로**만 부른다. 끝나지 않은 요청은 최대 `IRE_MAX_IN_FLIGHT`개 — 넘거나 순서가 어긋나면 거절된다.
  * - 프레임은 원시 RGBA8888(`IreRawFrame`, 비곱셈 알파, stride = width × 4). PNG·base64는 넘기지 않는다(관문 15초, C7 리뷰 H-1).
  *   네이티브는 받은 pixels를 바로 YUV로 바꿔 넣고 참조를 놓는다(240장을 쌓지 않음).
+ * - `omitNights`(C4): 공유본에서 뺄 카드의 밤. 영상 카드 줄과 두루마리 이미지 둘 다 그 카드를 처음부터 없는 것처럼 건너뛴다(이유를 이 모듈은 모른다).
  * - `signal`이 중단되면 남은 프레임을 부르지 않고 부분 파일을 지운 뒤 AbortError로 끝낸다.
  */
 export interface IreEncoder {
@@ -131,7 +132,7 @@ export type IreShareResult = ShareResult | 'cancelled';
 export async function shareIre(
   state: sim.State,
   look?: MongLook,
-  opts: { strokeInks?: readonly (sim.InkId | null)[]; signal?: AbortSignal } = {},
+  opts: { strokeInks?: readonly (sim.InkId | null)[]; signal?: AbortSignal; omitNights?: ReadonlySet<number> } = {},
 ): Promise<IreShareResult> {
   const signal = opts.signal ?? new AbortController().signal;
   if (signal.aborted) return 'cancelled';
@@ -140,7 +141,7 @@ export async function shareIre(
     let uri: string | null = null;
     try {
       const nameVisible = sharedName(state) !== null;
-      const base = await prepareIreShare({ state, look, strokeInks: opts.strokeInks, nameVisible, strings: { app: '' } });
+      const base = await prepareIreShare({ state, look, strokeInks: opts.strokeInks, nameVisible, omitNights: opts.omitNights, strings: { app: '' } });
       const p: IrePrepared = { ...base, strings: ireStrings(base.src, { label: isOn('temperamentLabel'), ink: isOn('inkChoice') }) };
       uri = (await encodeIreVideo(p, enc, signal)).uri;
     } catch (e) {
@@ -154,5 +155,5 @@ export async function shareIre(
     }
   }
   if (signal.aborted) return 'cancelled';
-  return shareIreScroll(state, look);
+  return shareIreScroll(state, look, opts.omitNights);
 }

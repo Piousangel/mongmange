@@ -262,3 +262,14 @@ export function homeMournOf(cards: readonly { night: number }[], scenes: Readonl
   if (!last || !scenes) return false;
   return scenes.get(last.night)?.grief === true;
 }
+
+/**
+ * 이레 공유본(영상 카드 줄·두루마리 이미지)에서 뺄 카드의 밤(C4, G4 '애도 날 공유본 제외'): 꿈 공책 차림이 애도인 날.
+ * 앱 안 보기(아침 카드·꿈 공책·크게 보기)는 이 값을 쓰지 않는다. 뺄 날이 없으면 undefined — 공유 쪽은 옛 동작 그대로.
+ */
+export function shareOmitNights(scenes: ReadonlyMap<number, { grief: boolean }> | null | undefined): ReadonlySet<number> | undefined {
+  if (!scenes) return undefined;
+  const out = new Set<number>();
+  for (const [night, sc] of scenes) if (sc.grief) out.add(night);
+  return out.size > 0 ? out : undefined;
+}
