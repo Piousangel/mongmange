@@ -254,6 +254,15 @@ export function nightTitleChange(now: boolean, prev: boolean | null, v3On: boole
 }
 
 /**
+ * V58 처음 만난 사물 알아봄: 아침 카드가 이 아이의 28밤에서 처음 나온 말 사물을 놓았을 때(core firstObjectOf가 id를 줌) 낮 홈에서 한 번 고개를 돌린다.
+ * 새 몸짓 0 — 기존 반김 '고개 돌림'(greetGlance, 강도 2 = 고개만·빗·기쁨 눈 없음). 모션 줄이기에서는 answerPose가 눈·빗만 쓰므로 그려지는 것이 없다(생략).
+ * 글자·수·소리·햅틱·배지 0. 중립 풀·애도 날은 core가 null을 주므로 여기서 따로 거르지 않는다
+ */
+export function firstObjectCue(firstObjectId: string | null, key: number): V3Cue | null {
+  return firstObjectId ? { kind: CUE.greetGlance, intensity: 2, net: false, fromX: 0, fromY: 0, key } : null;
+}
+
+/**
  * 홈 애도 날(PM 12-03: README 7절 애도 규칙을 홈에도): 아침 카드와 같은 소스 — 마지막 꿈 카드의 그날 차림(core v3 cardScenes)이 애도면 참.
  * 다음 아침 카드가 나올 때까지 그 하루. 카드가 없거나 차림이 없으면 거짓
  */

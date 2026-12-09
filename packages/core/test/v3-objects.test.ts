@@ -289,3 +289,56 @@ describe('카드 차림·몽망이 값에 오늘 사물이 실린다', () => {
     expect(cardMongScene(cardMongSpecOf('dream', { grief: false }), '4:5', 0).plain).toBe(false);
   });
 });
+
+// V58 처음 만난 사물 알아봄: 이 아이의 밤에서 말로 처음 나온 사물이 그날 아침에 놓일 때만 참. 저장 칸 없이 카드·말결로 다시 센다
+describe('V58 첫 사물 알아봄(firstObjectNightsFrom)', () => {
+  const card = (night: number) => ({ night, flowSeed: night * 31 + 5 });
+  const cards = (n: number) => Array.from({ length: n }, (_, i) => card(i + 1));
+  const never = () => false;
+  // 후보가 하나뿐이고 중립 풀이 아닌 말결(같은 말결 = 늘 같은 사물)
+  const oneSense = SENSE_IDS.find((s) => SENSE_OBJECTS[s]!.length === 1 && !v3.isGriefSense(s) && s !== v3.STILL_SENSE && !v3.NEUTRAL_ONLY_SENSES.includes(s) && !NEUTRAL_POOL_IDS.includes(SENSE_OBJECTS[s]![0]!))!;
+  const otherSense = SENSE_IDS.find((s) => SENSE_OBJECTS[s]!.length === 1 && s !== oneSense && !v3.isGriefSense(s) && s !== v3.STILL_SENSE && !v3.NEUTRAL_ONLY_SENSES.includes(s) && SENSE_OBJECTS[s]![0] !== SENSE_OBJECTS[oneSense]![0] && !NEUTRAL_POOL_IDS.includes(SENSE_OBJECTS[s]![0]!))!;
+
+  it('처음 나온 말 사물 → 그 밤에 한 번', () => {
+    const m = v3.firstObjectNightsFrom(cards(1), never, () => oneSense);
+    expect([...m]).toEqual([[1, SENSE_OBJECTS[oneSense]![0]]]);
+  });
+  it('같은 사물이 두 번째로 나오면 없음(첫 밤만 한 번)', () => {
+    const m = v3.firstObjectNightsFrom(cards(3), never, () => oneSense);
+    expect([...m.keys()]).toEqual([1]);
+  });
+  it('다른 사물이 처음 나오는 밤에는 다시 한 번', () => {
+    const m = v3.firstObjectNightsFrom(cards(3), never, (c) => (c.night === 3 ? otherSense : oneSense));
+    expect([...m.keys()]).toEqual([1, 3]);
+  });
+  it('중립 풀(고요·그리움·말 없음) 밤은 없음', () => {
+    for (const sense of [v3.STILL_SENSE, 'low.out.longing', null]) expect(v3.firstObjectNightsFrom(cards(5), never, () => sense).size, String(sense)).toBe(0);
+  });
+  it('애도 날은 없음(그 날 말 사물이 있어도 사물 0 — 애도 뒤 같은 사물은 첫 만남으로 센다)', () => {
+    const m = v3.firstObjectNightsFrom(cards(3), (c) => c.night === 1, () => oneSense);
+    expect([...m.keys()]).toEqual([2]);
+  });
+  it('중립 풀로 이미 놓였던 사물이 나중에 말로 나오면 이미 본 것 — 없음', () => {
+    const poolObj = NEUTRAL_POOL_IDS[0]!;
+    const wordSense = SENSE_IDS.find((s) => SENSE_OBJECTS[s]!.includes(poolObj) && SENSE_OBJECTS[s]!.length === 1);
+    if (!wordSense) return; // 풀 사물이 하나뿐 이음인 말결이 없으면 해당 없음
+    const m = v3.firstObjectNightsFrom(cards(8), never, (c) => (c.night === 8 ? wordSense : v3.STILL_SENSE));
+    const seenInPool = [...v3.assignObjects(cards(8).map((c) => ({ night: c.night, sense: c.night === 8 ? wordSense : v3.STILL_SENSE, seed: v3.cardObjectSeed(c) }))).values()].slice(0, 7).includes(poolObj);
+    expect(m.has(8)).toBe(!seenInPool);
+  });
+  it('결정론: 같은 입력이면 같은 결과', () => {
+    const f = () => v3.firstObjectNightsFrom(cards(12), (c) => c.night === 6, (c) => (c.night % 3 === 0 ? otherSense : oneSense));
+    expect(f()).toEqual(f());
+  });
+  it('firstObjectOf: 저장된 말(strokes·words)로 이 아침 카드를 센다 — 첫 말 사물은 id, 둘째 같은 사물은 null, 애도 말(사람·관계)은 null', () => {
+    const word = (day: number, sense: string) => ({ strokeId: `s${day}`, sense });
+    const mk = (words: { strokeId: string; sense: string }[]) =>
+      ({ sim: { strokes: words.map((w) => ({ id: w.strokeId, day: Number(w.strokeId.slice(1)) })), cards: [] as unknown[] }, v3: { words } }) as unknown as Parameters<typeof v3.firstObjectOf>[0];
+    const s = mk([word(0, oneSense), word(1, oneSense), word(2, 'kin.in.family')]);
+    const id = SENSE_OBJECTS[oneSense]![0];
+    (s.sim as { cards: unknown[] }).cards = [card(1), card(2), card(3)];
+    expect(v3.firstObjectOf(s, card(1))).toBe(id);
+    expect(v3.firstObjectOf(s, card(2))).toBeNull();
+    expect(v3.firstObjectOf(s, card(3))).toBeNull();
+  });
+});

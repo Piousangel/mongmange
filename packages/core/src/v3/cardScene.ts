@@ -3,7 +3,7 @@
 import type { DreamCard } from '../sim/types';
 import { DREAM_BG_IDS, dreamBgSpec, griefBgSpec, type CardBgId, type CardBgSpec, type GriefWashId } from '../visual/dreamBg';
 import { cardWordOf, griefWashPick, griefWashSeed, isGriefCard } from './grief';
-import { objectAssigner } from './objects';
+import { objectStepper } from './objects';
 import type { V3State } from './state';
 
 /** 바탕 고르기 시드(애도 변주 시드와 다른 소금) */
@@ -43,13 +43,14 @@ export const SHORE_REST_AFTER_GRIEF = 2;
  * - 꿈 바탕: 바로 앞 카드의 바탕을 피한다(같은 바탕 이틀 잇따름 금지 — 반전 쌍은 같은 바탕으로 센다).
  *   마지막 애도 카드 뒤 1~2밤(night 차) 안이면 물가를 뺀다
  */
-function walk(cards: readonly Pick<DreamCard, 'night' | 'flowSeed'>[], griefOf: (c: Pick<DreamCard, 'night' | 'flowSeed'>) => boolean, senseOf: (c: Pick<DreamCard, 'night' | 'flowSeed'>) => string | null, out: (c: Pick<DreamCard, 'night'>, sc: CardScene) => void): void {
+function walk(cards: readonly Pick<DreamCard, 'night' | 'flowSeed'>[], griefOf: (c: Pick<DreamCard, 'night' | 'flowSeed'>) => boolean, senseOf: (c: Pick<DreamCard, 'night' | 'flowSeed'>) => string | null, out: (c: Pick<DreamCard, 'night'>, sc: CardScene, pool: boolean) => void): void {
   let prevWash: GriefWashId | null = null;
   let prevBg: CardBgId | null = null;
   let lastGrief: number | null = null;
-  const nextObject = objectAssigner();
+  const nextObject = objectStepper();
   for (const c of [...cards].sort((a, b) => a.night - b.night)) {
     let sc: CardScene;
+    let pool = false;
     if (griefOf(c)) {
       const wash = griefWashPick(griefWashSeed(c), prevWash);
       sc = { grief: true, wash, bg: griefBgSpec(wash), object: null };
@@ -59,11 +60,13 @@ function walk(cards: readonly Pick<DreamCard, 'night' | 'flowSeed'>[], griefOf: 
       const rest = lastGrief !== null && c.night - lastGrief >= 1 && c.night - lastGrief <= SHORE_REST_AFTER_GRIEF;
       const can = DREAM_BG_IDS.filter((id) => id !== prevBg && !(rest && REST_BG_AFTER_GRIEF.includes(id)));
       const h = cardBgSeed(c);
-      sc = { grief: false, wash: null, bg: dreamBgSpec(can[h % can.length]!, h), object: nextObject({ night: c.night, sense: senseOf(c), seed: cardObjectSeed(c) }) };
+      const pick = nextObject({ night: c.night, sense: senseOf(c), seed: cardObjectSeed(c) });
+      pool = pick.pool;
+      sc = { grief: false, wash: null, bg: dreamBgSpec(can[h % can.length]!, h), object: pick.id };
     }
     prevWash = sc.wash;
     prevBg = sc.bg.id;
-    out(c, sc);
+    out(c, sc, pool);
   }
 }
 
@@ -105,4 +108,31 @@ export function cardGriefNights(s: V3State): Map<number, { grief: boolean; wash:
   const m = new Map<number, { grief: boolean; wash: GriefWashId | null }>();
   for (const [n, sc] of cardScenes(s)) m.set(n, { grief: sc.grief, wash: sc.wash });
   return m;
+}
+
+/**
+ * V58 처음 만난 사물 알아봄: 말에서 나온 사물(중립 풀 아님·애도 날 아님)이 이 아이의 밤에서 **처음** 놓이는 밤 → 그 사물 id.
+ * '이미 본 것'은 앞선 카드에 놓인 모든 사물(중립 풀 포함)이다. 저장 칸 없이 카드·말결로 다시 센다(cardScenes와 같은 방식 —
+ * 규칙 판이 바뀌어도 한 빌드 안에서는 늘 같은 값. 지난 카드 사물 고정은 DECISIONS 12-08 '사물 규칙 판과 지난 카드' 켜기 조건이 맡는다)
+ */
+export function firstObjectNightsFrom(
+  cards: readonly Pick<DreamCard, 'night' | 'flowSeed'>[],
+  griefOf: (c: Pick<DreamCard, 'night' | 'flowSeed'>) => boolean,
+  senseOf: (c: Pick<DreamCard, 'night' | 'flowSeed'>) => string | null,
+): Map<number, string> {
+  const seen = new Set<string>();
+  const m = new Map<number, string>();
+  walk(cards, griefOf, senseOf, (c, sc, pool) => {
+    const id = sc.object;
+    if (!id) return;
+    if (!pool && !seen.has(id)) m.set(c.night, id);
+    seen.add(id);
+  });
+  return m;
+}
+
+/** 이 아침 카드가 처음 만난 말 사물을 놓았으면 그 id(아직 꿈 공책에 없는 카드도 — 앞 카드들 뒤에 놓고 센다), 아니면 null */
+export function firstObjectOf(s: V3State, card: Pick<DreamCard, 'night' | 'flowSeed'>): string | null {
+  const before = s.sim.cards.filter((c) => c.night < card.night);
+  return firstObjectNightsFrom([...before, card], (c) => isGriefCard(s, c), (c) => cardWordOf(s, c)?.sense ?? null).get(card.night) ?? null;
 }
