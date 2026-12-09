@@ -7,7 +7,7 @@ import { SAVE_KEYS, sim, v3, writeSave, type KV, type RawPoint } from '@mong/cor
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { isOn, setFeature } from '../src/features';
 import { __configureForTest, adoptState, boot, devReset, devRestartV3, dispatch, getSnapshot, getV3, install } from '../src/game/store';
-import { A11Y_GRIND_MS, WORD_SHEET_INITIAL, cueOf, inkstoneA11yActions, sheetGrindMode, sheetGrindOn, sheetGrindStep, wordSheetClose, wordSheetOnAppState } from '../src/game/v3Flow';
+import { A11Y_GRIND_MS, WORD_SHEET_INITIAL, cueOf, firstObjectCue, inkstoneA11yActions, sheetGrindMode, sheetGrindOn, sheetGrindStep, wordSheetClose, wordSheetOnAppState } from '../src/game/v3Flow';
 import { messages } from '../src/i18n';
 import { CUE, answerPose, cueLength } from '../src/render/answer';
 
@@ -361,5 +361,27 @@ describe('공방 열림 문턱을 재촉 표시로 쓰지 않는다(V27 리뷰 L
       const bad = Object.entries(m).filter(([k, v]) => k.startsWith('v3.') && BAN.test(v));
       expect(bad, loc).toEqual([]);
     }
+  });
+});
+
+describe('V58 처음 만난 사물 알아봄 몸짓', () => {
+  it('처음 사물이 아니면(null: 같은 사물 두 번째·중립 풀·애도 날) 신호 없음, 처음이면 기존 고개 돌림 하나', () => {
+    expect(firstObjectCue(null, 1)).toBeNull();
+    const c = firstObjectCue('bell', 7)!;
+    expect(c.kind).toBe(CUE.greetGlance);
+    expect(c.key).toBe(7);
+    expect(cueLength(c.kind)).toBeGreaterThan(0);
+  });
+  it('몸짓은 고개만: 뜀·빗·기쁨 눈·몸 크기 변화 0, 모션 줄이기에서는 그려지는 값 0(생략)', () => {
+    const c = { ...firstObjectCue('bell', 1)!, at: 0 };
+    const mid = answerPose(c, cueLength(c.kind) / 2, false);
+    expect(mid.tilt).toBeGreaterThan(0);
+    expect(mid.hop).toBe(0);
+    expect(mid.combAngle).toBe(0);
+    expect(mid.combWobble).toBe(0);
+    expect(mid.eyeMix).toBe(0);
+    expect(mid.bleed).toBe(1);
+    const rm = answerPose(c, cueLength(c.kind) / 2, true);
+    expect(rm).toMatchObject({ tilt: 0, hop: 0, eyeMix: 0, combAngle: 0 });
   });
 });

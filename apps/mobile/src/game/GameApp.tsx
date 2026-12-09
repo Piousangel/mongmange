@@ -50,7 +50,7 @@ import {
   type GreetQueue,
 } from './v3Flow';
 import { GREET_MS } from '../render/answer';
-import { A11Y_GRIND_MS, WORD_SHEET_INITIAL, cueOf, handoverEvent, homeMournOf, shareOmitNights, sheetGrindMode, sheetGrindOn, sheetGrindStep, wordSheetClose, wordSheetOnAppState, type SheetGrindEvent, type V3Cue } from './v3Flow';
+import { A11Y_GRIND_MS, WORD_SHEET_INITIAL, cueOf, firstObjectCue, handoverEvent, homeMournOf, shareOmitNights, sheetGrindMode, sheetGrindOn, sheetGrindStep, wordSheetClose, wordSheetOnAppState, type SheetGrindEvent, type V3Cue } from './v3Flow';
 import { rejectText } from './text';
 import { requestReview } from './review';
 import { createReviewAsker } from './reviewPolicy';
@@ -384,6 +384,18 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
             case 'cardDeveloped':
               sound.play('morningLift');
               setDeveloped({ card: e.card, line: e.line });
+              // V58: 이 아이의 밤에서 처음 나온 말 사물이 곁에 놓인 아침이면, 카드를 닫고 낮 홈에 들어갈 때 몽망이가 한 번 고개를 돌린다(기존 반김 몸짓,
+              // 글자·소리·햅틱 0). 이미 줄 선 반김이 있으면 그 반김이 고개 돌림이므로 겹치지 않는다. 판정은 core(중립 풀·애도 날·두 번째 사물은 null)
+              {
+                const f = getV3();
+                const first = f ? v3.firstObjectOf(f, e.card) : null;
+                if (first && greetQueue.current.greet === null) {
+                  greetQueue.current = { ...greetQueue.current, greet: () => {
+                    const c = firstObjectCue(first, ++cueSeq.current);
+                    if (c) setCue(c);
+                  } };
+                }
+              }
               // 평점 요청: 이레 아침 카드를 건져 올린 직후 딱 한 번(먼저 기록 → 거절·실패해도 다시 묻지 않음)
               reviewAsker.onCardDeveloped(e.line);
               break;
