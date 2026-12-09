@@ -34,6 +34,7 @@ import {
 } from './meal';
 import type { MealNudgeInput } from './nudge';
 import { markJeong } from '../sim/pillars';
+import { CARD_OBJECTS_MAX, pinCardObjects } from './cardScene';
 import { CAPTION_MAX, JEONG_SIGNALS, emptyCaptionsShown, favoriteSpotOf, greetingOf, jeongStageOf, type GreetTier, type JeongSignal, type JeongStage, type Lean } from './jeong';
 
 /**
@@ -85,6 +86,16 @@ export interface Meal {
 }
 const MEAL_FIELDS = ['spoons', 'treats', 'nudgeOptIn'] as const;
 
+/**
+ * C7: 카드가 만들어질 때 정해진 사물(조건 9 — 지난 카드 사물이 규칙 판이 바뀌어도 절대 바뀌지 않게). id = 사물 id(애도 카드 null),
+ * pool = 중립 풀에서 왔는가(V58 '처음 만난 사물' 계산용). id는 현재 사물 목록에 없어도 그대로 둔다(사물을 빼도 지난 카드는 그 사물)
+ */
+export interface CardObjectPin {
+  night: number;
+  id: string | null;
+  pool: boolean;
+}
+
 export interface V3Block {
   version: number;
   words: Word[];
@@ -100,6 +111,11 @@ export interface V3Block {
    * 처음 자막을 보일 때 생긴다 — 없음 = 0 넷(플래그 jeong이 꺼진 동안 세이브가 M4 이전 v3와 바이트까지 같게, 리뷰 M2)
    */
   captionsShown?: number[];
+  /**
+   * C7 카드 사물 고정(night 오름차순). 기기 전용(업로드 안 함 — V3_DEVICE_ONLY_FIELDS). 선택 칸이라 세이브 판은 올리지 않는다:
+   * 칸이 없는 세이브는 읽을 때 지금 규칙으로 한 번 채우고(validateV3), 옛 빌드는 모르는 칸을 그대로 지나 다시 쓴다(블록을 펼쳐 쓴다)
+   */
+  cardObjects?: CardObjectPin[];
 }
 
 export interface V3State {
@@ -356,7 +372,8 @@ function follow(s: V3State, simEffects: SimEffect[], ev: V3Event, out: V3Effect[
     v3 = { ...v3, life: { ...v3.life, slept: night, snapshots }, tonightCounted: true };
     out.push({ type: 'nightCounted', night });
   });
-  return v3 === s.v3 ? s : { ...s, v3 };
+  // C7: 카드가 sim.cards에 들어간 순간 그 카드의 사물을 지금 규칙으로 고정한다(이미 고정된 카드는 건드리지 않음)
+  return pinCardObjects(v3 === s.v3 ? s : { ...s, v3 });
 }
 
 function applySim(s: V3State, ev: SimEvent, out: V3Effect[]): V3State {
@@ -540,7 +557,7 @@ export function uploadWords(s: V3State): UploadWord[] {
  */
 export const V3_UPLOAD_FIELDS = ['words', 'life', 'meal', 'pantry', 'tonightCounted'] as const;
 /** 기기에만 두는 v3 칸(블록에 생겨도 업로드에 들어가지 않는다) */
-export const V3_DEVICE_ONLY_FIELDS = ['walk', 'captionsShown'] as const;
+export const V3_DEVICE_ONLY_FIELDS = ['walk', 'captionsShown', 'cardObjects'] as const;
 
 export interface V3Upload {
   words: UploadWord[];
@@ -600,6 +617,15 @@ function validateV3(b: unknown, sim: SimState): V3Block {
   // M4: 칸이 없는 세이브(세로 조각·V27·jeong 꺼짐)는 없는 채로 둔다(= 0 넷). 있으면 모양만 본다(다시 적용해도 그대로 — 멱등)
   if (v.captionsShown !== undefined && !(Array.isArray(v.captionsShown) && v.captionsShown.length === JEONG_SIGNALS.length && v.captionsShown.every((n) => isInt(n, 0, CAPTION_MAX))))
     bad('captionsShown');
+  // C7: 칸이 없으면 없는 채로(옛 세이브), 있으면 모양만 본다. 사물 id는 목록에 있는지 보지 않는다(사물을 빼도 지난 카드는 그대로)
+  if (v.cardObjects !== undefined) {
+    const co = v.cardObjects;
+    const okPin = (p: unknown): boolean => {
+      const q = p as Record<string, unknown> | null;
+      return !!q && typeof q === 'object' && isInt(q.night, 1, 100000) && (q.id === null || (typeof q.id === 'string' && q.id.length > 0 && q.id.length <= 40)) && typeof q.pool === 'boolean' && (q.id !== null || q.pool === false);
+    };
+    if (!Array.isArray(co) || co.length > CARD_OBJECTS_MAX || !co.every(okPin) || new Set(co.map((p) => (p as CardObjectPin).night)).size !== co.length) bad('cardObjects');
+  }
   const ids = new Set(sim.strokes.map((x) => x.id));
   for (const w of v.words as Record<string, unknown>[]) {
     if (!w || !isInt(w.night, 1, LIFE_NIGHTS) || !STORED_SENSES.includes(w.sense as string) || !isInt(w.intensity, 1, 3)) bad('word');
@@ -609,7 +635,10 @@ function validateV3(b: unknown, sim: SimState): V3Block {
   const block = { ...(v as unknown as V3Block), version: V3_VERSION };
   const { pantry: opened } = openPantry(block.pantry, boundaryProgress(block, sim), likedItemOf(sim.birth.seed));
   // captionsShown: 없으면 없는 채로(M4 이전 v3 세이브와 바이트 같음), 있으면 사본
-  return v.captionsShown === undefined ? { ...block, pantry: opened } : { ...block, pantry: opened, captionsShown: [...(block.captionsShown as number[])] };
+  const out: V3Block = v.captionsShown === undefined ? { ...block, pantry: opened } : { ...block, pantry: opened, captionsShown: [...(block.captionsShown as number[])] };
+  if (v.cardObjects !== undefined) out.cardObjects = (v.cardObjects as CardObjectPin[]).map((p) => ({ night: p.night, id: p.id, pool: p.pool })).sort((a, b) => a.night - b.night);
+  // C7 이행: 사물이 고정되지 않은 카드(칸이 없는 옛 세이브·일부만 있는 세이브)는 지금 규칙으로 한 번 채운다. 카드가 없으면 칸을 만들지 않는다(바이트 그대로)
+  return pinCardObjects({ sim, v3: out }).v3;
 }
 
 export function parseV3(json: string): V3State {
