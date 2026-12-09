@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { sim } from '@mong/core';
 import { describe, expect, it } from 'vitest';
-import { MORNING_ASK_MAX_MS, REVIEW_DELAY_MS, createReviewAsker, morningAskOf, type MorningAskInput } from '../src/game/reviewPolicy';
+import { MORNING_ASK_MAX_MS, REVIEW_DELAY_MS, createReviewAsker, firstDayNotifOf, morningAskOf, type FirstDayNotifInput, type MorningAskInput } from '../src/game/reviewPolicy';
 
 const line = (kind: sim.LineKind): sim.MorningLine => ({ kind, axis: null, keys: [] });
 const base: MorningAskInput = { kind: 'change', mourn: false, asleep: false, sevenShown: false, reviewAsked: false, reviewOn: true, notifPending: false };
@@ -118,5 +118,23 @@ describe('V49 화면 꺼짐을 막지 않는다', () => {
     expect(pkg).not.toMatch(/keep-awake|keepawake/i);
     const game = readFileSync(join(__dirname, '../src/game/GameApp.tsx'), 'utf8');
     expect(game).not.toMatch(/activateKeepAwake|useKeepAwake|KeepAwake/);
+  });
+});
+
+describe('첫날 낮 홈 알림 사전 문구(첫 밤 알림 공백 메움)', () => {
+  const d: FirstDayNotifInput = { cards: 0, asleep: false, notifPending: true, kind: 'day', busy: false };
+  it('첫날(꿈 카드 0장) 낮 홈에서 대기 중이면 띄운다', () => {
+    expect(firstDayNotifOf(d)).toBe(true);
+  });
+  it('카드 1장 이상이면 기존 아침 큐만(첫날 규칙 아님)', () => {
+    expect(firstDayNotifOf({ ...d, cards: 1 })).toBe(false);
+  });
+  it('잠든 동안·낮 홈이 아닐 때·권한 대기가 아닐 때 0', () => {
+    expect(firstDayNotifOf({ ...d, asleep: true })).toBe(false);
+    expect(firstDayNotifOf({ ...d, kind: 'night' })).toBe(false);
+    expect(firstDayNotifOf({ ...d, notifPending: false })).toBe(false);
+  });
+  it('이름 묻기·부르기 힌트 등 다른 안내와 겹치면 뒤로 미룬다', () => {
+    expect(firstDayNotifOf({ ...d, busy: true })).toBe(false);
   });
 });

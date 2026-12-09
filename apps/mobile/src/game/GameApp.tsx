@@ -53,7 +53,7 @@ import { GREET_MS } from '../render/answer';
 import { A11Y_GRIND_MS, WORD_SHEET_INITIAL, cueOf, firstObjectCue, handoverEvent, homeMournOf, shareOmitNights, sheetGrindMode, sheetGrindOn, sheetGrindStep, wordSheetClose, wordSheetOnAppState, type SheetGrindEvent, type V3Cue } from './v3Flow';
 import { rejectText } from './text';
 import { requestReview } from './review';
-import { createReviewAsker } from './reviewPolicy';
+import { createReviewAsker, firstDayNotifOf } from './reviewPolicy';
 import { isOn, useFeature } from '../features';
 import { useMongLook, useStrokeInks } from './look';
 import { t } from '../i18n';
@@ -402,9 +402,9 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
               {
                 const m0 = getSnapshot().meta;
                 const b = getSnapshot().v3;
-                const scenes = b ? v3.cardScenes({ sim: st, v3: b }) : null;
+                // 아직 꿈 공책(st.cards)에 없는 카드도 다루는 cardSceneOf — cardScenes().get()은 없으면 undefined라 애도 날 권함이 샐 수 있다
                 const ask = reviewAsker.onCardDeveloped(e.line, {
-                  mourn: scenes?.get(e.card.night)?.grief === true,
+                  mourn: b ? v3.cardSceneOf({ sim: st, v3: b }, e.card).grief : false,
                   notifPending: m0.notifEnabled && !m0.notifAsked,
                 });
                 if (ask === 'notif') notifDue.current = true;
@@ -605,6 +605,20 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
     }, 2200);
     return () => clearTimeout(tm);
   }, [hintNow, flash]);
+
+  // 첫날(꿈 카드 0장) 낮 홈: 잠들기 전에 알림 사전 문구 한 번. 이름 묻기 창·부르기 힌트와 겹치면 그 뒤로(둘 다 끝난 뒤 한 박자 쉬고)
+  const firstDayNotif = firstDayNotifOf({
+    cards: state?.cards.length ?? 0,
+    asleep: state?.phase === 'asleep',
+    notifPending: meta.notifEnabled && !meta.notifAsked,
+    kind,
+    busy: nameSheet !== null || hintNow,
+  });
+  useEffect(() => {
+    if (!firstDayNotif) return;
+    const tm = setTimeout(() => setNotifPrompt(true), 3000);
+    return () => clearTimeout(tm);
+  }, [firstDayNotif]);
 
   // 사물 등장 순서: 단계가 바뀐 뒤 처음 그리는 낮 홈에서만 차례로 나타난다
   // v3: 하루 의례가 벼루부터라 사물 셋이 처음부터 다 나온다
@@ -890,7 +904,7 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
         </>
       )}
       {wordSheet.cover && <View style={[StyleSheet.absoluteFill, { backgroundColor: PALETTE.day.bg, zIndex: 100 }]} pointerEvents="none" testID="v3-privacy-cover" />}
-      {notifPrompt && kind === 'day' && (
+      {notifPrompt && kind === 'day' && nameSheet === null && (
         <View style={[styles.prompt, { bottom: insets.bottom + 28 }]} accessibilityViewIsModal testID="notif-prompt">
           <KText style={styles.promptText}>{t('notif.ask')}</KText>
           <KText style={styles.promptSub}>{t('notif.askSub')}</KText>

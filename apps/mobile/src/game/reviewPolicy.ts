@@ -33,6 +33,25 @@ export function morningAskOf(i: MorningAskInput): MorningAsk | null {
   return null;
 }
 
+export interface FirstDayNotifInput {
+  /** 꿈 카드 장수 */
+  cards: number;
+  asleep: boolean;
+  /** 알림 켜짐 · 사전 문구 안 물음 */
+  notifPending: boolean;
+  kind: 'intro' | 'morning' | 'night' | 'stroke' | 'day';
+  /** 이름 묻기 창·부르기 힌트 등 다른 안내가 떠 있거나 곧 뜸 */
+  busy: boolean;
+}
+
+/**
+ * 첫날(아직 꿈 카드 0장) 낮 홈의 알림 사전 문구: 잠들기 **전**이라 V49 위반이 아니고, 동의하면 첫 재우기에 바로 예약돼 첫 아침 깨움 알림이 선다.
+ * 카드가 한 장이라도 있으면 아침 큐(morningAskOf)가 맡는다. 다른 안내와 겹치면 뒤로 미룬다
+ */
+export function firstDayNotifOf(i: FirstDayNotifInput): boolean {
+  return i.cards === 0 && !i.asleep && i.kind === 'day' && i.notifPending && !i.busy;
+}
+
 export interface ReviewDeps {
   getAsked: () => boolean;
   /** 영구 기록(메타). 요청보다 **먼저** 부른다 */
