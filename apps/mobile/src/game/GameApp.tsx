@@ -811,7 +811,8 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
             else if (block === 'used') flash(t('v3.line.used'), 4000);
             else if (!block) setWordSheet((cur) => ({ ...cur, open: true }));
           },
-          onBrushBlocked: () => flash(t('line.brushBlocked'), 4000),
+          // v3에서는 '획' 문구(12-02 몸 획 폐기) 대신 한 마디 문구 — 웹 미리보기 12-09에서 발견
+          onBrushBlocked: () => flash(t(getV3() ? 'v3.line.used' : 'line.brushBlocked'), 4000),
           onGrindStart: () => sound.play('inkGrind'),
           onGrindEnd: (ms) => {
             sound.stop('inkGrind');
