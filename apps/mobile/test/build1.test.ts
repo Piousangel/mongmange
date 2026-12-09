@@ -2,7 +2,7 @@
 import type { KV, sim } from '@mong/core';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { FEATURE_DEFAULTS, isOn, setFeature } from '../src/features';
-import { REVIEW_DELAY_MS, createReviewAsker, shouldAskReview } from '../src/game/reviewPolicy';
+import { REVIEW_DELAY_MS, createReviewAsker, morningAskOf } from '../src/game/reviewPolicy';
 import { entropy32 } from '../src/game/entropy';
 import { sim as coreSim } from '@mong/core';
 import { __configureForTest, boot, getSnapshot, install, setMeta } from '../src/game/store';
@@ -11,12 +11,13 @@ import { footerSpot, ireScrollLayout, pickScrollCards, shareFileName } from '../
 const line = (kind: sim.LineKind): sim.MorningLine => ({ kind, axis: null, keys: [] });
 const card = (night: number, strokeRef: string | null): sim.DreamCard => ({ night, motifId: 'center.moon', composition: 0, inkTone: 0.5, flow: 0, flowSeed: night, strokeRef, nightsMerged: 1 });
 
-describe('평점 요청(D-18 ⑤)', () => {
-  it('이레 아침(seven-day)에만, 아직 안 물었고 플래그가 켜졌을 때만', () => {
-    expect(shouldAskReview(line('seven-day'), { reviewAsked: false, featureOn: true })).toBe(true);
-    expect(shouldAskReview(line('seven-day'), { reviewAsked: true, featureOn: true })).toBe(false);
-    expect(shouldAskReview(line('seven-day'), { reviewAsked: false, featureOn: false })).toBe(false);
-    for (const k of ['change', 'deepen', 'observation'] as const) expect(shouldAskReview(line(k), { reviewAsked: false, featureOn: true })).toBe(false);
+describe('평점 요청(D-18 ⑤ 개정: 이레 공유 권함의 다음 아침)', () => {
+  it('이레 공유 권함 뒤의 아침에만, 아직 안 물었고 플래그가 켜졌을 때만(자세한 큐는 morningAsk.test.ts)', () => {
+    const b = { kind: 'change', mourn: false, asleep: false, sevenShown: true, reviewAsked: false, reviewOn: true, notifPending: false } as const;
+    expect(morningAskOf(b)).toBe('review');
+    expect(morningAskOf({ ...b, reviewAsked: true })).toBeNull();
+    expect(morningAskOf({ ...b, reviewOn: false })).toBeNull();
+    expect(morningAskOf({ ...b, sevenShown: false })).toBeNull();
   });
 });
 
@@ -25,6 +26,7 @@ describe('평점 요청 1회 보장(createReviewAsker)', () => {
     const calls: string[] = [];
     let asked = false;
     let active = opts.active ?? true;
+    let seven = true; // 이레 공유 권함은 지난 아침에 이미 있었다
     const timers: { fn: () => void; ms: number }[] = [];
     const asker = createReviewAsker({
       getAsked: () => asked,
@@ -34,6 +36,9 @@ describe('평점 요청 1회 보장(createReviewAsker)', () => {
       },
       featureOn: () => true,
       isActive: () => active,
+      isAsleep: () => false,
+      getSevenShown: () => seven,
+      markSevenShown: () => { seven = true; },
       request: async () => {
         calls.push('request');
         if (opts.fail) throw new Error('store down');
@@ -45,8 +50,8 @@ describe('평점 요청 1회 보장(createReviewAsker)', () => {
 
   it('먼저 기록 → (카드가 놓인 뒤) 요청, 두 번 현상해도 1회', () => {
     const h = harness();
-    h.asker.onCardDeveloped(line('seven-day'));
-    h.asker.onCardDeveloped(line('seven-day'));
+    h.asker.onCardDeveloped(line('change'), { mourn: false });
+    h.asker.onCardDeveloped(line('change'), { mourn: false });
     expect(h.calls).toEqual(['mark']); // 요청 전에 이미 기록
     expect(h.timers).toHaveLength(1);
     expect(h.timers[0]!.ms).toBe(REVIEW_DELAY_MS);
@@ -58,7 +63,7 @@ describe('평점 요청 1회 보장(createReviewAsker)', () => {
 
   it('요청이 실패해도 기록은 남고 다시 묻지 않는다', async () => {
     const h = harness({ fail: true });
-    h.asker.onCardDeveloped(line('seven-day'));
+    h.asker.onCardDeveloped(line('change'), { mourn: false });
     h.timers[0]!.fn();
     await Promise.resolve();
     expect(h.asked()).toBe(true);
@@ -68,7 +73,7 @@ describe('평점 요청 1회 보장(createReviewAsker)', () => {
 
   it('타이머 사이에 뒤로 갔다 오면: 뒤에서는 부르지 않고, 앞에 돌아올 때 한 번', () => {
     const h = harness();
-    h.asker.onCardDeveloped(line('seven-day'));
+    h.asker.onCardDeveloped(line('change'), { mourn: false });
     h.setActive(false);
     h.timers[0]!.fn();
     expect(h.calls).toEqual(['mark']);
@@ -80,7 +85,7 @@ describe('평점 요청 1회 보장(createReviewAsker)', () => {
 
   it('앞에 돌아오는 이벤트가 타이머보다 먼저 와도 일찍 부르지 않는다', () => {
     const h = harness();
-    h.asker.onCardDeveloped(line('seven-day'));
+    h.asker.onCardDeveloped(line('change'), { mourn: false });
     h.asker.onActive();
     expect(h.calls).toEqual(['mark']);
   });

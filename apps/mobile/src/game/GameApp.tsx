@@ -64,8 +64,6 @@ const TICK_MS = 20_000;
 const V3_RETURN_MS = 700;
 /** 획을 받은 뒤 낮 홈으로 돌아가기까지(씻기 창 + 여유) */
 const STROKE_RETURN_MS = sim.WASH_WINDOW_MS + 600;
-/** 재우기 뒤 알림 사전 문구: 조수(2400ms) + 첫 밤 안심 문구(3400ms)가 끝난 다음 */
-const NOTIF_PROMPT_DELAY_MS = 2400 + 3600;
 const HOLD_MIN_MS = sim.LEDGER.holdMinMs;
 const INTRO_BEAT_SOUND: Record<IntroBeat, Parameters<typeof sound.play>[0]> = {
   air: 'paperAir',
@@ -82,6 +80,9 @@ const reviewAsker = createReviewAsker({
   markAsked: () => setMeta({ reviewAsked: true }),
   featureOn: () => isOn('review'),
   isActive: () => AppState.currentState === 'active' || AppState.currentState == null,
+  isAsleep: () => getSnapshot().state?.phase === 'asleep',
+  getSevenShown: () => getSnapshot().meta.sevenShown,
+  markSevenShown: () => setMeta({ sevenShown: true }),
   request: requestReview,
   setTimer: (fn, ms) => setTimeout(fn, ms),
 });
@@ -179,7 +180,8 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
   }, []);
   const lineTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const returnTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const promptTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /** 알림 권한 사전 문구가 오늘 아침 큐에서 뽑혔다 — 카드를 닫고 낮 홈에 들어서면 띄운다 */
+  const notifDue = useRef(false);
 
   useSoundSettings(meta.sound);
   const later = useLater();
@@ -396,8 +398,17 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
                   } };
                 }
               }
-              // 평점 요청: 이레 아침 카드를 건져 올린 직후 딱 한 번(먼저 기록 → 거절·실패해도 다시 묻지 않음)
-              reviewAsker.onCardDeveloped(e.line);
+              // V50 한 아침 권함 하나: 공유(이레 아침 앱 안 공유 줄) > 평점(이레 다음 아침 이후 딱 한 번, 먼저 기록) > 알림 권한 사전 문구. 애도 날·잠든 동안은 미룸/0
+              {
+                const m0 = getSnapshot().meta;
+                const b = getSnapshot().v3;
+                const scenes = b ? v3.cardScenes({ sim: st, v3: b }) : null;
+                const ask = reviewAsker.onCardDeveloped(e.line, {
+                  mourn: scenes?.get(e.card.night)?.grief === true,
+                  notifPending: m0.notifEnabled && !m0.notifAsked,
+                });
+                if (ask === 'notif') notifDue.current = true;
+              }
               break;
             default:
               break;
@@ -431,18 +442,12 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
   }, [flash, announce, later, width, height]);
 
 
-  /** 재우기 직후: 권한이 있으면 바로 예약. 처음이면 조수·안심 문구 뒤 앱 안 사전 문구 → (동의하면) OS 권한 창 */
+  /** 재우기 직후: 권한이 있으면 바로 예약. 처음이면 묻지 않는다 — 잠든 뒤 ~ 깸 사이 권한 요청 0(V49). 사전 문구는 다음 아침 권함 큐(V50)가 낮 홈에서 띄운다 */
   const onPutToSleep = (st: sim.State) => {
     const m = getSnapshot().meta;
     if (!m.notifEnabled) return;
     void permission().then((p) => {
       if (p === 'granted') void scheduleMorning(wakeAtReal(st));
-      else if (p === 'undetermined' && !m.notifAsked) {
-        if (promptTimer.current) clearTimeout(promptTimer.current);
-        promptTimer.current = setTimeout(() => {
-          if (getSnapshot().state?.phase === 'asleep') setNotifPrompt(true);
-        }, NOTIF_PROMPT_DELAY_MS);
-      }
     });
   };
   const answerPrompt = (yes: boolean) => {
@@ -518,6 +523,14 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
           ? 'stroke'
           : 'day';
 
+  // V50: 뽑힌 알림 권한 사전 문구는 낮 홈에 들어선 뒤에 띄운다(애도·잠든 동안은 큐가 이미 거름)
+  useEffect(() => {
+    if (kind === 'day' && notifDue.current) {
+      notifDue.current = false;
+      setNotifPrompt(true);
+    }
+    if (kind === 'night') notifDue.current = false;
+  }, [kind]);
   // 낮 홈에 들어가면 미뤄 둔 반김·정 자막을 보인다(아침 카드를 닫은 뒤 등)
   kindRef.current = kind;
   useEffect(() => {
@@ -877,7 +890,7 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
         </>
       )}
       {wordSheet.cover && <View style={[StyleSheet.absoluteFill, { backgroundColor: PALETTE.day.bg, zIndex: 100 }]} pointerEvents="none" testID="v3-privacy-cover" />}
-      {notifPrompt && kind === 'night' && (
+      {notifPrompt && kind === 'day' && (
         <View style={[styles.prompt, { bottom: insets.bottom + 28 }]} accessibilityViewIsModal testID="notif-prompt">
           <KText style={styles.promptText}>{t('notif.ask')}</KText>
           <KText style={styles.promptSub}>{t('notif.askSub')}</KText>
