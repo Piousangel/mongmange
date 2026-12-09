@@ -192,6 +192,11 @@ export interface ObjectDay {
   seed: number;
   /** 애도 날이면 말결과 상관없이 사물 0 */
   grief?: boolean;
+  /**
+   * 이미 고정된 배정(C7 켜기 조건 9 — 카드가 만들어질 때 저장한 사물). 있으면 규칙으로 다시 고르지 않고 그 값을 그대로 돌려주며
+   * 뒤 카드의 사슬 상태(직전 사물·같은 사물 횟수·풀 횟수)만 그 값으로 이어 센다
+   */
+  fixed?: ObjectPick;
 }
 
 /** 한 밤의 배정: id(애도 날 = null)와 중립 풀에서 왔는가 */
@@ -214,13 +219,28 @@ export function objectStepper(): (d: ObjectDay) => ObjectPick {
   let prev: string | null = null;
   const ire = new Map<number, { same: Map<string, number>; fruit: number }>();
   return (d) => {
-    if (d.grief || isGriefSense(d.sense)) {
+    if (d.fixed ? d.fixed.id === null : d.grief || isGriefSense(d.sense)) {
       prev = null;
       return { id: null, pool: false };
     }
     const w = Math.floor((Math.max(1, d.night) - 1) / OBJECT_IRE_NIGHTS);
     let win = ire.get(w);
     if (!win) ire.set(w, (win = { same: new Map(), fruit: 0 }));
+    if (d.fixed) {
+      // 고정된 사물: 규칙 판이 바뀌었어도 그대로. 사슬 상태만 말에서 나온 사물이면 말 몫으로, 풀이면 풀 몫으로 센다
+      const f = d.fixed;
+      if (!f.pool) {
+        wordScroll.set(f.id!, (wordScroll.get(f.id!) ?? 0) + 1);
+        win.same.set(f.id!, (win.same.get(f.id!) ?? 0) + 1);
+        if (isRoundFruit(f.id!)) {
+          scrollFruit++;
+          win.fruit++;
+        }
+      }
+      total.set(f.id!, (total.get(f.id!) ?? 0) + 1);
+      prev = f.id;
+      return { id: f.id, pool: f.pool };
+    }
     const blocked = (id: string): boolean =>
       (wordScroll.get(id) ?? 0) >= OBJECT_MAX_SAME ||
       (win!.same.get(id) ?? 0) >= OBJECT_MAX_SAME ||
