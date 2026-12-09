@@ -39,6 +39,8 @@ export interface Meta {
   devOffsetMs: number;
   /** 평점 요청(이레 아침 1회)을 이미 했는가. 거절·실패해도 true — 다시 묻지 않는다(D-18 ⑤) */
   reviewAsked: boolean;
+  /** 이레 아침의 공유 권함을 보였는가 — 평점 요청은 이 뒤 아침부터(V50) */
+  sevenShown: boolean;
   /**
    * M2 이름 공개(architecture 3-5-2 `nameVisible`, 기본 끔). 공유물(꿈 카드 PNG·이레 영상·공개 스냅숏)에 이름을 싣는 유일한 스위치.
    * 켜는 화면은 C11(링크 켜기·이름도 보이기) 몫 — 지금은 늘 끔이라 공유물에 이름이 실리지 않는다
@@ -64,6 +66,7 @@ export const DEFAULT_META: Meta = {
   lang: 'system',
   devOffsetMs: 0,
   reviewAsked: false,
+  sevenShown: false,
   nameVisible: false,
   nameAsk: sim.EMPTY_NAME_ASK,
   callHintShown: false,
