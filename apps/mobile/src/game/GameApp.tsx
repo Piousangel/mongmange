@@ -674,6 +674,7 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
         onGrindA11y: () => grindForA11y(),
         caption,
         mourn: homeMournOf(state?.cards ?? [], cardScenes),
+        heart: v3.heartLookOfState(full, homeMournOf(state?.cards ?? [], cardScenes)),
       }
     : null;
 

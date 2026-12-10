@@ -1,11 +1,12 @@
 import { Canvas, Circle, Group, Path, Rect, Shader } from '@shopify/react-native-skia';
-import { BASE_LOOK, COMB_REST, EYE, PALETTE, bodyScaleOf, grammarOf, sim, type MongLook } from '@mong/core';
+import { BASE_LOOK, COMB_REST, EYE, PALETTE, bodyScaleOf, grammarOf, sim, type MongLook, type v3 as core3 } from '@mong/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions, type GestureResponderEvent } from 'react-native';
 import Animated, { runOnJS, useAnimatedReaction, useAnimatedStyle, useDerivedValue, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PARAMS, clamp01, clock, ease, easeOut } from '../render/clock';
 import { lockShape, petResponse } from '../render/shapeLock';
+import { habitCueAt, restLean } from '../render/habit';
 import { NO_GAZE, gazeOffset, type Gaze } from '../render/gaze';
 import { blinkAt, breathAt, wobble } from '../render/idle';
 import { Mongmangi, REST_FRAME, type BodyFrame } from '../render/Mongmangi';
@@ -47,6 +48,8 @@ export interface HomeActions {
 export interface V3Home {
   /** 애도 날(그날 꿈 카드 차림이 애도 — GameApp homeMournOf, 아침 카드와 같은 소스): 감 먹색 · 꼬리 T3 정지 · 고임 엷게(README 7절) */
   mourn?: boolean;
+  /** V6a 마음 벡터가 낸 값(core heartLookOfState): 정지 빗 기울기 · 고임 먹 기미 · 버릇 가족. 없으면 기본 자세 */
+  heart?: { lean: number; tint: string | null; habit: core3.FamilyId | null };
   /** 1~28 */
   night: number;
   /** 이레 밤(7·14·21·28)이면 그 이레 번호 */
@@ -162,6 +165,9 @@ export function GameHome({
   const enterAt = useSharedValue(clock.value);
   const brushOn = !!mong.shape.char2;
   const mournHome = !!v3?.mourn;
+  const heartLean = v3?.heart?.lean ?? 0;
+  const heartHabit = mournHome ? null : (v3?.heart?.habit ?? null);
+  const heartTint = mournHome ? undefined : (v3?.heart?.tint ?? undefined);
   // v3 마시고 대답(V7 최소판): 신호가 올 때마다 시작 시각을 잡는다
   const cue = useSharedValue<CueValue>(NO_CUE);
   const cueKey = v3?.cue?.key ?? -1;
@@ -195,7 +201,9 @@ export function GameHome({
     const sd0 = t - soakAt.value;
     const soakK = RM || sd0 < 0 || sd0 > 1200 ? 0 : sd0 < 150 ? sd0 / 150 : 1 - (sd0 - 150) / 1050;
     const nk = nightK.value;
-    const ap = answerPose(cue.value, t - cue.value.at, RM);
+    // V6a 버릇: 쉬는 낮에만, 이미 있는 가족 몸짓 하나를 마시기 없이(애도 날·밤·문지르는 중 없음)
+    const habit = heartHabit && nightK.value === 0 && rubbing.value === 0 ? habitCueAt(heartHabit, t, cue.value) : null;
+    const ap = answerPose(habit ?? cue.value, t - (habit ?? cue.value).at, RM);
     const b = RM ? 0 : breathAt(t, ap.breathMs > 0 ? ap.breathMs : nk > 0.5 ? 4400 : 3200);
     const g = gazeOffset(gaze.value, t, ox, oy, L.wpx);
     // 대답 시선은 gazeMax 비율(몸 크기·비율은 건드리지 않는다 — QA-3 R8·R9)
@@ -228,7 +236,7 @@ export function GameHome({
       combN: records.length,
       comb: {
         ...COMB_REST,
-        angle: COMB_REST.angle - 18 * nk + 14 * Math.max(fl, 0) + ap.combAngle,
+        angle: COMB_REST.angle + restLean(heartLean, nk) - 18 * nk + 14 * Math.max(fl, 0) + ap.combAngle,
         wobble0: b * 1.2 + 8 * fl + ap.combWobble + pet.combWobble,
         wobble1: b * 0.9 + 8 * (fd >= 30 ? wobble(fd - 30, 3.2, 2.2) : 0) + ap.combWobble * 0.8,
         wobble2: b * 0.6 + 8 * (fd >= 60 ? wobble(fd - 60, 3.2, 2.2) : 0) + ap.combWobble * 0.6,
@@ -443,7 +451,7 @@ export function GameHome({
           </Rect>
         </Group>
         {asleep && <NightRings frameOx={ox} frameOy={oy} wpx={L.wpx} s={s} nightK={nightK} ripple={ripple} strokes={records.length} />}
-        <Mongmangi frame={frame} records={records} mode={PARAMS.body} grammar={grammar} look={mong} strokeInks={strokeInks} volume={!!v3} mourn={mournHome} />
+        <Mongmangi frame={frame} records={records} mode={PARAMS.body} grammar={grammar} look={mong} strokeInks={strokeInks} volume={!!v3} mourn={mournHome} ringTint={heartTint} />
         {v3 && <Circle cx={dropX} cy={dropY} r={dropR} color={PALETTE.day.body} opacity={dropO} />}
         {!listView && <ObjectIcons width={width} y={L.objectsY} color={PALETTE.day.text} dim={dim} alpha={alpha} order={order} />}
         {!listView && !asleep && grindK > 0 && shown[1] && (
