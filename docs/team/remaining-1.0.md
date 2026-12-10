@@ -52,7 +52,7 @@
 | A1 | ~~V2 필기 인식 네이티브 모듈 ink-recognizer(ML Kit)~~ **1.x 이월 확정 12-08(PM 팀 결정, 6/6 동의)** — 1.0은 키보드 입력, enabled=false·계약 검사 유지, 모듈 만들지 않음 | V2, V0-2·V0-5 | 제외 | 0 (원래 4) | - | - | - | iPhone 1대(12-12)는 위젯·Swift 컴파일용으로 유지 |
 | A2 | V53 share-target 네이티브 모듈(꺼진 채 탑재) | V53, DECISIONS 12-02 공유 채널 | **병합 12-08**(독립 리뷰·Swift AsyncFunction 수정) — 모듈·plugin·플래그 `shareDirect`(꺼짐). 첫 컴파일·prebuild는 12-12 EAS | 1.5 (개발) | 12-17(동결 전) | DV-4 | - | - |
 | A3 | V48 햅틱(expo-haptics는 네이티브 — 동결 전 설치) + 문법 구현 | V48 | **병합 12-08**(0324827 결정, 실기기 12-12) | 0.5 (개발) | 12-17(동결 전) | DV-1 + DS-2 | - | - |
-| A4 | C10 네이티브 묶음 마무리(위젯 타깃·App Group·Android 위젯 자리, expo-updates·링크는 plugins/ 있음) | C10, C3 | 부분 — modules/widget-bridge(iOS만), plugins/withSelfHostedUpdates·withAppLinks | 2 (개발) | 12-17 | DV-5 | B6(OTA 서버) | - |
+| A4 | C10 네이티브 묶음 마무리(위젯 타깃·App Group·Android 위젯 자리, expo-updates·링크는 plugins/ 있음) | C10, C3 | **위젯 값 연결 병합 12-10**(이름 한 줄, src/widget/sync.ts) — OTA 서버 주소만 S1 뒤 | 2 (개발) | 12-17 | DV-5 | B6(OTA 서버) | - |
 | A5 | EAS 리허설 + 빌드 2 네이티브 동결 | 로드맵 일정(12-12·12-19) | 미착수 | 0.5 (개발) | 12-12 / 12-19 | DV-5 | A1·A2·A3·A4 | - |
 | A6 | V59 열림 자리 T-3(7→5·10·16·24) | V59, DECISIONS 12-03 | **완료** — 51d838b 병합(core 996 통과) | 0 | 12-10 | DV-2 | - | - |
 | A7 | V58 처음 만난 사물 알아봄 | V58, DECISIONS 12-03 | **병합 12-09** — 재계산, 위기 날 미구분(남은 위험) | 0 | 12-18 | DV-1 + DV-2 | V42 완료 | - |
