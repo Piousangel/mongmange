@@ -4,7 +4,7 @@
 // - 켜짐(C6): `pickNightCard({ dream })` — 25개·점적 해금·2-5 규칙·캡션 원인.
 import { moonNightOf, type MoonNight, type MoonNightPhase } from '../moon/phase';
 import { isMoonMotifId, moonMotifUsable, resolveMoonMotifId } from '../moon/motifs';
-import { chooseScene, DREAM_ART_REV, dreamPool, motifUsable, MOTIFS, pickCause, quadrantOf, type MotifZone } from './dreamMotifs';
+import { chooseScene, DREAM_ART_REV, dreamPool, motifFamilyOfSense, motifUsable, MOTIFS, pickCause, quadrantOf, type MotifZone } from './dreamMotifs';
 import { rngInt, rngNext } from './rng';
 import type { AxisRecord, DreamCard, DreamContext, MoonContext } from './types';
 
@@ -104,6 +104,8 @@ export interface NightCardInput {
   dream?: DreamContext;
   /** 2-5 규칙의 기록 = 현상한 카드(오래된 것 → 최근). '최근 N장'은 세이브의 `cards`에서 센다. 없으면 `used` */
   history?: readonly DreamCard[];
+  /** V6b: 그날 말의 말결(v3가 넘긴다). 없으면 가중 없음 = 지금과 같다. 꿈 콘텐츠 켜짐의 일반 카드에만 쓴다(보름·빌드 1 밖) */
+  daySense?: string | null;
 }
 
 /**
@@ -134,7 +136,7 @@ export function pickNightCard(input: NightCardInput): { card: DreamCard; rng: nu
       seen: history.map((h) => h.motifId), // V9b: 본 꿈은 닫히지 않는다(켜짐에서만 — 꺼짐은 아래 빌드 1 pickCard 그대로)
     });
     const u = rngNext(input.rng);
-    const got = chooseScene(pool, history, u.value);
+    const got = chooseScene(pool, history, u.value, undefined, motifFamilyOfSense(input.daySense));
     if (got) {
       const r = styledCard(input.v, u.seed, input.night, got.scene.motifId, got.scene.composition, input.strokeRef);
       const prev = input.history && input.history.length > 0 ? input.history[input.history.length - 1]! : null;

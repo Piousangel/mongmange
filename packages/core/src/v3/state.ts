@@ -35,6 +35,7 @@ import {
 import type { MealNudgeInput } from './nudge';
 import { markJeong } from '../sim/pillars';
 import { CARD_OBJECTS_MAX, pinCardObjects } from './cardScene';
+import { wakeHintOf } from './dreamWord';
 import { CAPTION_MAX, JEONG_SIGNALS, emptyCaptionsShown, favoriteSpotOf, greetingOf, jeongStageOf, type GreetTier, type JeongSignal, type JeongStage, type Lean } from './jeong';
 
 /**
@@ -377,7 +378,7 @@ function follow(s: V3State, simEffects: SimEffect[], ev: V3Event, out: V3Effect[
 }
 
 function applySim(s: V3State, ev: SimEvent, out: V3Effect[]): V3State {
-  const r = simReduce(s.sim, ev);
+  const r = simReduce(s.sim, ev, wakeHintOf(s));
   out.push(...r.effects);
   return follow({ ...s, sim: r.state }, r.effects, ev, out);
 }
@@ -412,7 +413,7 @@ export function reduceV3(s: V3State, e: V3Event): V3Step {
       const night = nightOf(st);
       // 12-02 결정 1: raw가 비면 '건네기'(긋지 않음) — 점열 0개 기록으로 말 ↔ 붙은 획 1:1을 지킨다
       const handover = e.raw.length === 0;
-      const r = simReduce(st.sim, { type: 'stroke', at: e.at, raw: e.raw, level: e.level, birthShape: e.birthShape, ...(handover ? { handover: true } : {}) });
+      const r = simReduce(st.sim, { type: 'stroke', at: e.at, raw: e.raw, level: e.level, birthShape: e.birthShape, ...(handover ? { handover: true } : {}) }, wakeHintOf(st));
       const acc = r.effects.find((x) => x.type === 'strokeAccepted');
       if (!acc || acc.type !== 'strokeAccepted') {
         out.push(...r.effects.filter((x) => x.type !== 'strokeRejected'));
@@ -524,7 +525,7 @@ export function reduceV3(s: V3State, e: V3Event): V3Step {
 
 /** 시간 정산만(앞에 있는 동안의 주기 정산). 깸이 나면 밥 칸을 비우고 28번째 아침을 본다 */
 export function tickV3(s: V3State, now: Millis): V3Step {
-  const r = simTick(s.sim, now);
+  const r = simTick(s.sim, now, wakeHintOf(s));
   const out: V3Effect[] = [...r.effects];
   const st = follow({ ...s, sim: r.state }, r.effects, { type: 'appBackground', at: now }, out);
   return { state: st, effects: out };

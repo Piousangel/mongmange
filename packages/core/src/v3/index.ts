@@ -10,3 +10,4 @@ export * from './grief';
 export * from './cardScene';
 export * from './objects';
 export * from './heartLook';
+export { daySenseOf, wakeHintOf } from './dreamWord';
