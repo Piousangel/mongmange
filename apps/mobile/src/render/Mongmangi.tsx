@@ -181,6 +181,8 @@ interface Props {
    * 공유 이미지 경로는 이 값을 넘기지 않는다(G4)
    */
   mourn?: boolean;
+  /** V6a 먹 기미: 고임 먹 색(core heartLookOf.tint, 중성 회색에서 OKLab 0.012 안). 없으면 기본 먹. 캐릭터 정본 v2 몸만 · 애도 날은 넘기지 않는다 */
+  ringTint?: string;
 }
 
 /** 붓 꼬리 래스터: 뿌리를 원점으로 둔 상자(W, 몸 래스터와 같은 축척) */
@@ -352,7 +354,7 @@ function makeBodyPaint(night: number, bleed: number, ink: number, blurPt: number
 }
 
 /** 몽망이 = 핵 + 빗 + 획을 하나의 coverage 마스크로 합친 뒤 한 번 칠하고, 눈을 뺀다(D-13·아트 12절) */
-export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look: lookIn, strokeInks, lod: lodProp, pixelRatio, light: lightProp, volume, mourn }: Props) {
+export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look: lookIn, strokeInks, lod: lodProp, pixelRatio, light: lightProp, volume, mourn, ringTint }: Props) {
   const volumeOn = volume === true;
   const mournOn = mourn === true;
   const look = lookIn ?? BASE_LOOK;
@@ -663,7 +665,7 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
   const ringA = char2 ? (mournOn ? CHAR2.ring.alphaGrief : CHAR2.ring.alpha) : null;
   const ringOpacity = useDerivedValue(() => (ringA ?? inkL.ringOpacity) * frame.value.ringAlpha * (1 - frame.value.night));
   // 고임 = 중성 회색 먹(정본 고임 픽셀 실측: 종이 대비 채널별 어두워진 양 26 · 28 · 28 — 갈색 · 올리브 기미 없음)
-  const ringColor = char2 ? CHAR2.ring.ink : inkL.ring;
+  const ringColor = char2 ? (ringTint ?? CHAR2.ring.ink) : inkL.ring;
   // 수채 번짐 가장자리: 타원 둘레를 저주파 잡음으로 출렁이게(정본 고임의 손맛 있는 경계, 비용 = 점 64개 경로 하나)
   const ringWobble = (r: { x: number; y: number; width: number; height: number }, k: number) => {
     'worklet';

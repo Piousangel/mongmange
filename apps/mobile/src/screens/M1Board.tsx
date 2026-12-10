@@ -5,6 +5,7 @@
 //  ?screen=m1&view=traits&n=0|7            타고남 12(먹 기본형) 크게 — 실루엣 판정
 //  ?screen=m1&view=a7                     A7 썸네일 비교: 사람마다 다른 손 12마리 × (몸 폭 36·22pt) × (현행 / LOD)
 //  ?screen=m1&view=v12a&night=0|1          V12a 몸 빛: 행 = 빛 끔 + 확산 세기 후보 3, 열 = 체형 3 × 몸 폭 120·64·36pt
+//  ?screen=m1&view=heart&night=0|1        V6a 마음 벡터 4상태(기본 · 들뜸 · 가라앉음 · 자연) — 빗 기울기·먹 기미(캐릭터 정본 v2 몸). 같은 몸·같은 크기
 //  ?screen=m1&view=v12aperf&light=0|1&cells=24   V12a 성능: 120pt 몽망이 여러 마리를 매 프레임 흔들어 다시 그린다(프레임 간격은 캡처 스크립트가 잰다)
 import { Canvas, Fill, Group } from '@shopify/react-native-skia';
 import {
@@ -24,6 +25,8 @@ import {
   type MongLook,
   type StrokeRecord,
   BASE_INK_LOOK,
+  CHAR2_BASE_LOOK,
+  v3,
   type Traits,
 } from '@mong/core';
 import { useMemo } from 'react';
@@ -43,7 +46,7 @@ for (let b = 0; b < 3; b++) for (let c = 0; c < 4; c++) TRAITS.push({ body: b as
 /** 빗 모양 라벨은 코드 이름(층진·고른·가운데 긴·끝 긴) — 화면 문구가 아니라 개발 캡처 보드 표기 */
 const COMB_NAME = COMB_IDS;
 
-function Cell({ ox, oy, wpx, look, records, night, lod, light, wobble }: { ox: number; oy: number; wpx: number; look: MongLook; records: StrokeRecord[]; night: number; lod?: boolean; light?: number; wobble?: boolean }) {
+function Cell({ ox, oy, wpx, look, records, night, lod, light, wobble, lean, tint }: { ox: number; oy: number; wpx: number; look: MongLook; records: StrokeRecord[]; night: number; lod?: boolean; light?: number; wobble?: boolean; lean?: number; tint?: string }) {
   const grammar = useMemo(() => grammarOf(PARAMS.grammar), []);
   const s = coreScale(records.length);
   const frame = useSharedValue<BodyFrame>({
@@ -53,7 +56,7 @@ function Cell({ ox, oy, wpx, look, records, night, lod, light, wobble }: { ox: n
     wpx,
     s,
     combN: records.length,
-    comb: { ...COMB_REST, angle: COMB_REST.angle - 18 * night },
+    comb: { ...COMB_REST, angle: COMB_REST.angle + (lean ?? 0) * (1 - night) - 18 * night },
     eyeA: 'open',
     eyeB: 'closed',
     eyeMix: night,
@@ -67,7 +70,7 @@ function Cell({ ox, oy, wpx, look, records, night, lod, light, wobble }: { ox: n
     const t = f.timeSinceFirstFrame / 1000;
     frame.value = { ...frame.value, tilt: 0.06 * Math.sin(t * 5 + ox * 0.01), sy: 1 + 0.03 * Math.sin(t * 7 + oy * 0.01) };
   }, !!wobble);
-  return <Mongmangi frame={frame} records={records} mode={PARAMS.body} grammar={grammar} look={look} lod={lod} light={light ?? 0} />;
+  return <Mongmangi frame={frame} records={records} mode={PARAMS.body} grammar={grammar} look={look} lod={lod} light={light ?? 0} ringTint={tint} />;
 }
 
 export function M1Board() {
@@ -80,7 +83,7 @@ export function M1Board() {
   const v12Hands = useMemo(() => [0, 1, 2].map((b) => handRecords(3 + b * 4, 7, shapeOf({ body: b as 0, comb: b as 0, ring: 1 }))), []);
   const recsByBody = useMemo(() => [0, 1, 2].map((b) => (n > 0 ? day7Records(2, shapeOf({ body: b as 0, comb: 0, ring: 1 })).slice(0, n) : [])), [n]);
 
-  const cells: { key: string; ox: number; oy: number; wpx: number; look: MongLook; recs: StrokeRecord[]; night: number; lod?: boolean; light?: number; wobble?: boolean }[] = [];
+  const cells: { key: string; ox: number; oy: number; wpx: number; look: MongLook; recs: StrokeRecord[]; night: number; lod?: boolean; light?: number; wobble?: boolean; lean?: number; tint?: string }[] = [];
   const labels: { key: string; x: number; y: number; text: string; color: string; w: number }[] = [];
   const top = 34;
   const left = 70;
@@ -155,6 +158,22 @@ export function M1Board() {
       const tr: Traits = { body: (i % 3) as 0, comb: (i % 4) as 0, ring: 1 };
       cells.push({ key: `p${i}`, ox: (i % cols + 0.5) * cw, oy: (Math.floor(i / cols) + 0.75) * ch, wpx, look: { traits: tr, shape: shapeOf(tr), ink: inkLook(sim.INK_IDS[i % 4]!) }, recs: v12Hands[i % 3]!, night, light: lv, wobble: true });
     }
+  } else if (view === 'heart') {
+    const states: [string, Partial<Record<v3.FamilyId, number>>][] = [
+      ['base', {}],
+      ['bright', { bright: 14 }],
+      ['low', { low: 14 }],
+      ['nature', { nature: 14 }],
+    ];
+    const cw = (width - 16) / states.length;
+    const wpx = cw * 0.42;
+    const recs = night ? [] : day7Records(2, CHAR2_BASE_LOOK.shape).slice(0, 7);
+    states.forEach(([name, part], i) => {
+      const h = Object.fromEntries(v3.FAMILIES.map((f) => [f, part[f] ?? 0])) as Record<v3.FamilyId, number>;
+      const hl = v3.heartLookOf(h, { ire: 4 });
+      cells.push({ key: name, ox: 8 + (i + 0.5) * cw, oy: height * 0.55, wpx, look: CHAR2_BASE_LOOK, recs, night, lean: hl.lean, tint: hl.tint ?? undefined });
+      labels.push({ key: `h${i}`, x: 8 + i * cw, y: 8, text: name, color: txt, w: cw });
+    });
   } else if (view === 'ink') {
     const cw = (width - left - 8) / 4;
     const ch = (height - top - 20) / 2;
@@ -198,7 +217,7 @@ export function M1Board() {
           <Paper width={width} height={height} />
         )}
         {cells.map((c) => (
-          <Cell key={c.key} ox={c.ox} oy={c.oy} wpx={c.wpx} look={c.look} records={c.recs} night={c.night} lod={c.lod} light={c.light} wobble={c.wobble} />
+          <Cell key={c.key} ox={c.ox} oy={c.oy} wpx={c.wpx} look={c.look} records={c.recs} night={c.night} lod={c.lod} light={c.light} wobble={c.wobble} lean={c.lean} tint={c.tint} />
         ))}
       </Canvas>
       {labels.map((l) => (
