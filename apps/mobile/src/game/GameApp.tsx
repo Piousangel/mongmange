@@ -26,6 +26,7 @@ import { SANS, SERIF, layout, styles as ui } from '../screens/ui';
 import { KText, track } from '../ui/type';
 import { PARAMS } from '../render/clock';
 import { useLater } from '../lib/useLater';
+import { syncWidgetValue } from '../widget/sync';
 import { DevPanel } from './DevPanel';
 import { INTERNAL_TEST, devMenuMode } from '../buildKind';
 import { cancelMorning, openSettings, permission, requestPermission, scheduleMorning } from './notify';
@@ -113,6 +114,10 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
   const look = useMongLook(state);
   const strokeInks = useStrokeInks(state);
   const [inkChanging, setInkChanging] = useState(false);
+  // 위젯 값(이름 한 줄): 기동 뒤 한 번 + 이름이 바뀔 때. 같은 값은 sync가 걸러낸다
+  useEffect(() => {
+    syncWidgetValue(state);
+  }, [state]);
   const inkChoiceOn = useFeature('inkChoice');
   const namingOn = useFeature('naming');
   // M2 이름 짓기 창. then = 닫힌 뒤 이어서 할 일(A 시점: 이름 → 인장 '탁' → 잠, D-20 개정 줄)
