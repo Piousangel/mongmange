@@ -39,7 +39,7 @@ import {
   type BirthInput,
   type InkId,
 } from './pillars';
-import { AXES, type AxisId, type DreamContext, type MoonContext, type NightContext, type AxisRecord, type Effect, type Event, type Measures, type MorningLine, type Millis, type Stage, type State, type Step } from './types';
+import { AXES, type AxisId, type DreamContext, type MoonContext, type NightContext, type AxisRecord, type Effect, type Event, type Measures, type MorningLine, type Millis, type Stage, type State, type Step, type WakeHint } from './types';
 
 /** sim 블록 버전. 2 = 세이브 v2(세 기둥 필드: birth·ink·name·temperamentLabel·relation) */
 export const SIM_SCHEMA_VERSION = 2;
@@ -180,7 +180,7 @@ function doSleep(s: State, at: Millis, effects: Effect[]): State {
  * 카드 = `pickNightCard`(보름 판정 → 보름 또는 일반) → `mergeNightCard`(긴 잠: 가장 늦은 보름 밤을 지킨다, dreams-30days 4-1 ①②).
  * `nightCtx`(이벤트가 기록한 플래그 값)가 없으면 빌드 1과 같은 카드·같은 난수 소비다 — 고정 기대값 시험이 묶는다.
  */
-function doWake(s: State, at: Millis, effects: Effect[]): State {
+function doWake(s: State, at: Millis, effects: Effect[], hint?: WakeHint): State {
   const dayIndex = s.dayIndex + 1;
   const todays = s.strokes.filter((x) => x.day === s.dayIndex);
   const strokeRef = todays.length > 0 ? todays[todays.length - 1]!.id : null;
@@ -197,6 +197,7 @@ function doWake(s: State, at: Millis, effects: Effect[]): State {
     moon: s.nightCtx?.moon,
     dream: s.nightCtx?.dream,
     history: s.cards,
+    daySense: hint?.senseOfDay?.(s.dayIndex) ?? null,
   });
   const card = mergeNightCard(s.pendingCard, picked.card);
   effects.push({ type: 'woke', at, dayIndex });
@@ -246,14 +247,14 @@ function finalLine(s: State): { line: MorningLine; ire7: boolean } {
 // ── 시간 전진 ─────────────────────────────────────────────
 
 /** 전이를 정확한 시각에 차례로 적용(지난 전이는 커서 시각에). 그래서 잘게 나눠 돌려도 결과가 같다 */
-function advance(s: State, to: Millis, effects: Effect[]): State {
+function advance(s: State, to: Millis, effects: Effect[], hint?: WakeHint): State {
   let st = s;
   for (let i = 0; i < MAX_TRANSITIONS_PER_TICK; i++) {
     const tr = nextTransition(st);
     if (!tr || tr.at > to) break;
     const at = Math.max(tr.at, st.clock.lastSimAt);
     st = { ...st, clock: { ...st.clock, lastSimAt: at } };
-    st = tr.kind === 'sleep' ? doSleep(st, at, effects) : doWake(st, at, effects);
+    st = tr.kind === 'sleep' ? doSleep(st, at, effects) : doWake(st, at, effects, hint);
   }
   return { ...st, clock: { ...st.clock, lastSimAt: Math.max(st.clock.lastSimAt, to) } };
 }
@@ -262,7 +263,7 @@ function advance(s: State, to: Millis, effects: Effect[]): State {
  * 시간 정산. 역행이면 경과 0(hwm 유지). 72h를 넘으면 **마지막 72h만** 산다:
  * 그 앞에 밀린 전이는 구간 시작 시각에 한 번 일어나고, 그 뒤로는 실제 현지 시각에 맞춰 돈다(복귀 순간의 상태가 자연스럽다).
  */
-export function tick(s: State, now: Millis): Step {
+export function tick(s: State, now: Millis, hint?: WakeHint): Step {
   const effects: Effect[] = [];
   const r = resolveNow(s.clock, now);
   if (r.suspect) effects.push({ type: 'clockSuspect', kind: r.suspect });
@@ -270,7 +271,7 @@ export function tick(s: State, now: Millis): Step {
   if (r.suspect === 'reset') return { state: rebase(st, r.simNow), effects };
   if (r.elapsedMs <= 0) return { state: st, effects };
   if (r.capped) st = { ...st, clock: { ...st.clock, lastSimAt: r.simNow - TIME.offlineCapMs } };
-  st = advance(st, r.simNow, effects);
+  st = advance(st, r.simNow, effects, hint);
   st = { ...st, clock: { ...st.clock, lastSimAt: r.simNow, hwm: Math.max(st.clock.hwm, r.simNow) } };
   return { state: st, effects };
 }
@@ -398,8 +399,8 @@ function applyTap(s: State, e: Extract<Event, { type: 'tap' }>): State {
 }
 
 /** 이벤트 하나. 먼저 그 시각까지 tick 한 뒤 적용한다(역행이면 hwm 시각에 일어난 것으로 본다) */
-export function reduce(state: State, e: Event): Step {
-  const t = tick(state, e.at);
+export function reduce(state: State, e: Event, hint?: WakeHint): Step {
+  const t = tick(state, e.at, hint);
   const effects = t.effects;
   let s = t.state;
   const at = s.clock.lastSimAt;
@@ -459,7 +460,7 @@ export function reduce(state: State, e: Event): Step {
       break;
     }
     case 'appBackground':
-      if (s.backgroundSince === null) s = advance({ ...s, backgroundSince: at }, at, effects);
+      if (s.backgroundSince === null) s = advance({ ...s, backgroundSince: at }, at, effects, hint);
       break;
   }
   // 유저가 앞에 있던 마지막 시각(감정 상태 입력). 정산만 하는 tick은 건드리지 않는다

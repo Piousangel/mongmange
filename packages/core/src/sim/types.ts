@@ -198,6 +198,14 @@ export interface DreamContext {
   dev?: boolean;
 }
 
+/**
+ * 깸이 읽는 State 밖 힌트(V6b). 저장하지 않는다 — v3가 이벤트마다 자기 State에서 만들어 reduce·tick에 넘긴다(세이브 칸 0).
+ * `senseOfDay(day)` = 그 깸(dayIndex)의 그날 말결 또는 null. 없으면 가중 없음(옛 동작 그대로)
+ */
+export interface WakeHint {
+  senseOfDay?: (day: number) => string | null;
+}
+
 /** doWake가 읽는 State 밖 입력의 마지막 값(이벤트가 그 필드를 실어 올 때만 바뀐다) */
 export interface NightContext {
   moon?: MoonContext;

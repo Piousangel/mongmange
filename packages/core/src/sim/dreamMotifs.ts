@@ -127,7 +127,33 @@ export const DREAM_RULES = {
   firstGap: 2,
   firstWeightNear: 0.25,
   firstWeightFar: 2,
+  /** V6b: 그날 말이 가리키는 가족의 후보 가중(규칙을 모두 거친 뒤 후보 안에서만 — R1~R5를 넘지 못한다) */
+  senseWeight: 3,
 } as const;
+
+/**
+ * V6b 그날 말 → 꿈 모티프 가족(자연·사물 낱말 → 같은 모티프, rollout V6b). 말결(저장값)만 본다 — 글자는 여기에 없다.
+ * 애도 말결(GRIEF_SENSES)·고요·부르기·모르는 말은 표에 없다 = 가중 0(애도·위기 날 기존 규칙이 이긴다).
+ */
+const SENSE_FAMILY: Readonly<Record<string, string>> = {
+  'nature.in.rain': 'rain',
+  'nature.in.snow': 'snow',
+  'nature.in.plant': 'plant',
+  'nature.out.sea': 'sea',
+  'nature.out.sky': 'sky',
+  'kin.out.wing': 'sky',
+  'nature.out.night': 'stars',
+  'home.in.drink': 'tea',
+  'home.in.meal': 'tea',
+  'warm.in.sleepy': 'bed',
+  'home.out.wear': 'cloth',
+  'days.in.study': 'desk',
+};
+
+/** 말결 → 모티프 가족(없으면 null) */
+export function motifFamilyOfSense(sense: string | null | undefined): string | null {
+  return (sense && SENSE_FAMILY[sense]) || null;
+}
 
 export type DreamRule = 'R1' | 'R2' | 'R3' | 'R4';
 /** 후보가 0이면 이 순서로 하나씩 푼다(구도 반복이 가장 덜 거슬리고, 같은 장면이 가장 거슬린다) */
@@ -194,6 +220,8 @@ export function chooseScene(
   history: readonly SceneRef[],
   u: number,
   family: (id: string) => string = familyOf,
+  /** V6b: 그날 말이 가리키는 모티프 가족(없으면 가중 없음 — 지금과 같은 결과) */
+  want?: string | null,
 ): { scene: Scene; relaxed: DreamRule[] } | null {
   if (pool.length === 0) return null;
   const n = history.length;
@@ -250,7 +278,7 @@ export function chooseScene(
   }
   // R5: 직전 '처음 꾼 꿈'에서 2장 안이면 안 나온 모티프 가중 0.25, 아니면 2. 나온 모티프는 1
   const wNew = n - lastFirst <= R.firstGap ? R.firstWeightNear : R.firstWeightFar;
-  const weights = cands.map((s) => (seen.has(s.motifId) ? 1 : wNew));
+  const weights = cands.map((s) => (seen.has(s.motifId) ? 1 : wNew) * (want && family(s.motifId) === want ? R.senseWeight : 1));
   let t = u * weights.reduce((a, b) => a + b, 0);
   let i = 0;
   for (; i < cands.length - 1; i++) {
