@@ -19,6 +19,8 @@ export const LEAN_MAX_DEG = 4;
 export const TINT_MAX_C = 0.012;
 /** 기미를 얹는 정해진 먹 = CHAR2 고임 먹(중성 회색). 앱은 이 값 대신 tint를 쓴다 */
 export const TINT_BASE = '#3E3E3E';
+/** 버릇으로 되풀이하지 않는 가족(PM 리뷰 12-10): 가라앉음 몸짓이 47초마다 돌아오면 '슬픔이 깊어졌다'로 읽힌다(heart-grain M4). 기울기·기미에는 그대로 센다 */
+const NO_HABIT: ReadonlySet<FamilyId> = new Set<FamilyId>(['low']);
 /** 말이 이만큼 쌓이면 기울기·기미가 상한에 닿는다(적을 땐 비례해서 약하다) */
 const SATURATE_WORDS = 14;
 
@@ -100,7 +102,7 @@ export function heartLookOf(heart: Readonly<Record<FamilyId, number>>, opts: Hea
   let topN = 0;
   for (const f of FAMILIES) {
     const n = Math.max(0, heart[f] ?? 0);
-    if (n > topN) {
+    if (n > topN && !NO_HABIT.has(f)) {
       topN = n;
       top = f;
     }

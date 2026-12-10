@@ -48,6 +48,9 @@ describe('heartLookOf — 마음 벡터 → 보이는 값', () => {
     expect(heartLookOf(heart({ kin: 4, low: 2 }), { ire: HABIT_FROM_IRE - 1 }).habit).toBeNull();
     expect(heartLookOf(heart({ kin: 4, low: 2 }), { ire: HABIT_FROM_IRE }).habit).toBe('kin');
     expect(heartLookOf(heart({ days: 3, bright: 3 }), { ire: 4 }).habit).toBe('bright');
+    // PM 리뷰 12-10: 가라앉음은 버릇으로 되풀이하지 않는다(heart-grain M4 '슬픔이 깊어졌다' 읽힘) — 다음 가족, 없으면 없음
+    expect(heartLookOf(heart({ low: 6, kin: 2 }), { ire: 4 }).habit).toBe('kin');
+    expect(heartLookOf(heart({ low: 6 }), { ire: 4 }).habit).toBeNull();
   });
 
   it('먹 기미: 셋째 이레부터, 정해진 먹(TINT_BASE)에서 OKLab 거리 TINT_MAX_C 이하, 명도는 그대로', () => {
