@@ -21,7 +21,7 @@ export const en: Messages = {
   'note.metrics.a11y': 'Open Send usage statistics. Now {state}',
   'metrics.title': 'Send usage statistics',
   'metrics.purpose': 'It’s used to measure how many people keep playing and to improve the game.',
-  'metrics.what': 'What’s sent (all by date only): your install date, the days you open the app, whether ten set game events happened and on which day (for repeatable ones like sharing, how many times), your platform, app release, language, design test group, whether a home screen widget was in use on day 7, and whether the day is around a full moon.',
+  'metrics.what': 'What’s sent (all by date only): your install date, the days you open the app, whether thirteen set game events happened and on which day (for repeatable ones like sharing, how many times), your platform, app release, language, design test group, whether a home screen widget was in use on day 7, and whether the day is around a full moon.',
   'metrics.ip': 'Nothing that could identify your account or device is attached. Your IP address is used to send them, but it is not stored with the statistics.',
   'metrics.never': 'Words you wrote, their feel, and your handwriting are never sent.',
   'metrics.keep': 'Daily statistics are rolled into monthly totals after 90 days. Details are in sections 3-1 and 6 of the privacy policy.',

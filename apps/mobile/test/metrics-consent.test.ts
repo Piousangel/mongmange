@@ -61,17 +61,17 @@ describe('통계 켜기 화면에 동의 고지 네 가지가 있다(C11c, K38)'
 
   it('항목 — 처리방침 3-1 항목을 모두 말한다', () => {
     const ko = tIn('ko', 'metrics.what');
-    for (const w of ['날짜 단위', '설치한 날', '앱을 연 날', '게임 사건 10가지', '횟수', '플랫폼', '앱 출시 판', '언어', '화면 실험 군', '위젯', '보름']) {
+    for (const w of ['날짜 단위', '설치한 날', '앱을 연 날', '게임 사건 13가지', '횟수', '플랫폼', '앱 출시 판', '언어', '화면 실험 군', '위젯', '보름']) {
       expect(ko, w).toContain(w);
     }
-    for (const w of ['설치한 날짜', '앱을 연 날', '플랫폼', '앱 출시 판', '언어', '화면 실험 군', '위젯', '보름', '게임 사건 10가지', '횟수']) {
+    for (const w of ['설치한 날짜', '앱을 연 날', '플랫폼', '앱 출시 판', '언어', '화면 실험 군', '위젯', '보름', '게임 사건 13가지', '횟수']) {
       expect(ko3_1, w).toContain(w);
     }
     const en = tIn('en', 'metrics.what');
-    for (const w of ['by date only', 'install date', 'days you open the app', 'ten set game events', 'how many times', 'platform', 'app release', 'language', 'design test group', 'widget', 'full moon']) {
+    for (const w of ['by date only', 'install date', 'days you open the app', 'thirteen set game events', 'how many times', 'platform', 'app release', 'language', 'design test group', 'widget', 'full moon']) {
       expect(en, w).toContain(w);
     }
-    for (const w of ['install date', 'platform', 'app release', 'language', 'design test group', 'widget', 'full moon', '10 fixed game events', 'how many times']) {
+    for (const w of ['install date', 'platform', 'app release', 'language', 'design test group', 'widget', 'full moon', '13 fixed game events', 'how many times']) {
       expect(en3_1, w).toContain(w);
     }
   });
