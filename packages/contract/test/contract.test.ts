@@ -41,9 +41,16 @@ describe('집계 핑 스키마', () => {
   });
 
   // open은 10가지 밖의 별도 칸 — 처리방침 3-1 '앱을 연 날'과 짝. 이벤트를 늘리거나 open을 바꾸면 처리방침 ko·en 3-1을 함께 고친다
-  it('화이트리스트는 10개 + open, 평생 한 번 이벤트는 그 부분집합(늘리면 처리방침 3-1을 같이 고쳐야 한다)', () => {
-    expect(PING_EVENTS).toHaveLength(10);
+  it('화이트리스트는 13개 + open, 평생 한 번 이벤트는 그 부분집합(늘리면 처리방침 3-1을 같이 고쳐야 한다)', () => {
+    expect(PING_EVENTS).toHaveLength(13);
     for (const e of ONCE_EVENTS) expect(PING_EVENTS).toContain(e);
+    // R6: 첫 경험 3개 — 모두 평생 한 번
+    for (const e of ['first_word', 'first_card', 'notif_ok'] as const) {
+      expect(PING_EVENTS).toContain(e);
+      expect(ONCE_EVENTS).toContain(e);
+      expect(pingSchema.safeParse({ ...okPing, events: [{ e, dayN: 3 }] }).success, e).toBe(true);
+    }
+    expect(pingSchema.safeParse({ ...okPing, events: [{ e: 'first_word_text', dayN: 3 }] }).success).toBe(false);
     expect(METRIC_EVENTS).toEqual(['open', ...PING_EVENTS]);
   });
 

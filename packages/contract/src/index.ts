@@ -39,8 +39,9 @@ export function localDate(ms: number, tzOffsetMin: number): string {
 // ───────────────────────── 집계 핑(3-6) ─────────────────────────
 
 /**
- * 이벤트 화이트리스트 10개(architecture v1 3-6에서 정하고 v2.1이 '늘리지 않는다'로 고정).
- * 늘리면 처리방침 3-1('정해진 게임 사건 10가지')과 스토어 라벨을 함께 고쳐야 한다 — contract 테스트가 개수를 고정한다.
+ * 이벤트 화이트리스트 13개(architecture v1 3-6의 10개 + R6 첫 경험 3개 `first_word`·`first_card`·`notif_ok`).
+ * 늘리면 처리방침 3-1('정해진 게임 사건' 개수·목록)과 스토어 라벨을 함께 고쳐야 한다 — contract 테스트가 개수를 고정한다.
+ * R6 3개는 이름과 일어난 날(dayN)만 보낸다 — 건넨 말·카드 내용은 싣지 않는다.
  */
 export const PING_EVENTS = [
   'first_tap',
@@ -53,11 +54,14 @@ export const PING_EVENTS = [
   'ink_chosen',
   'cloud_on',
   'restore_ok',
+  'first_word',
+  'first_card',
+  'notif_ok',
 ] as const;
 export type PingEvent = (typeof PING_EVENTS)[number];
 
 /** 기기에서 평생 한 번만 보내는 이벤트(개수 비율 = 사람 비율이 되게) */
-export const ONCE_EVENTS: readonly PingEvent[] = ['first_tap', 'first_night', 'ire7', 'name_set', 'ink_chosen', 'cloud_on'];
+export const ONCE_EVENTS: readonly PingEvent[] = ['first_tap', 'first_night', 'ire7', 'name_set', 'ink_chosen', 'cloud_on', 'first_word', 'first_card', 'notif_ok'];
 
 /** '열기' 칸. 하루 첫 실행 때 그날 dayN으로 한 번 — 이벤트 목록 안의 특별 항목으로 실어 보낸다(오프라인이면 아웃박스) */
 export const OPEN_EVENT = 'open';

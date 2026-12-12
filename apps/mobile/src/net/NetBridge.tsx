@@ -17,13 +17,20 @@ function ctxOf(snap: Snapshot): PingContext | null {
   return contextFromState(snap.state, now(), { platform: Platform.OS, appVer: appVer(), lang: getLocale() });
 }
 
+/** R6 notif_ok: OS 알림 권한 창에서 '허용'이 나온 직후 화면 쪽이 부른다. 동의 꺼짐·웹이면 아무것도 하지 않는다 */
+export function recordNotifOk(): void {
+  const ctx = ctxOf(getSnapshot());
+  if (ctx && pingClient.recordNotifOk(ctx)) void pingClient.flush(ctx);
+}
+
 export function NetBridge() {
   const snap = useGame();
 
   useEffect(() => {
     const ctx = ctxOf(snap);
     if (!ctx || !snap.state) return;
-    const added = pingClient.syncOnce(snap.state, ctx);
+    // R6: v3 블록(건넨 말)·현상한 카드는 세이브 상태 그대로 넘긴다(말 내용은 읽지 않고 개수만 본다)
+    const added = pingClient.syncOnce({ ...snap.state, v3: snap.v3 }, ctx);
     const opened = pingClient.recordOpen(ctx);
     // eslint-disable-next-line mong/effect-needs-cleanup -- 집계 전송은 결과를 state에 쓰지 않고, 언마운트 때 취소하면 쌓인 칸을 잃는다(전송·재시도는 pingClient가 맡음)
     if (added > 0 || opened) void pingClient.flush(ctx);

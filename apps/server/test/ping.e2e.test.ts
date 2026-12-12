@@ -93,6 +93,14 @@ describe('POST /api/v1/ping', () => {
     );
   });
 
+  it('R6: first_word·first_card·notif_ok는 받아 세어 DB로 간다', async () => {
+    await send({ ...ok, events: [{ e: 'first_word', dayN: 3 }, { e: 'first_card', dayN: 3 }, { e: 'notif_ok', dayN: 2 }] }).expect(204);
+    clock += FLUSH_EVERY_MS;
+    await agg.flush();
+    // 요청 안 flush가 먼저 썼든 지금 썼든 DB로 간 것은 이 3칸
+    expect(rows().map((r) => r[1]).sort()).toEqual(['first_card', 'first_word', 'notif_ok']);
+  });
+
   const BAD: Array<[string, unknown]> = [
     ['기기 id', { ...ok, deviceId: 'DEVICE-6f1c2a7e' }],
     ['세이브 씨앗', { ...ok, seed: 2864434397 }],
@@ -100,6 +108,8 @@ describe('POST /api/v1/ping', () => {
     ['이벤트 안 시각', { ...ok, events: [{ e: 'open', dayN: 3, at: 1766631600123 }] }],
     ['IP', { ...ok, ip: '203.0.113.7' }],
     ['화이트리스트 밖 이벤트', { ...ok, events: [{ e: 'K7M3QX9P', dayN: 3 }] }],
+    ['새 이름과 비슷한 모르는 이름(R6)', { ...ok, events: [{ e: 'first_wordx', dayN: 3 }] }],
+    ['새 이름에 내용을 붙인 값(R6)', { ...ok, events: [{ e: 'first_word', dayN: 3, text: '안녕' }] }],
     ['서버 날짜 ±2일 밖(미래 코호트)', { ...ok, cohortDay: '2027-01-10' }],
     ['dayN 범위 밖', { ...ok, dayN: 401 }],
     ['배열 본문', [ok]],
