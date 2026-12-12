@@ -130,6 +130,10 @@ export interface OnceSource {
   name: { at: number; firstAt?: number } | null;
   ink: { id: string | null; seeded: boolean; chosenAt: number | null };
   clock: { tzOffsetMin: number };
+  /** R6: 현상한(열어 본) 카드 목록. 칸이 없으면 카드 사건을 내지 않는다 */
+  cards?: readonly unknown[];
+  /** R6: 새 컨셉 v3 블록(건넨 말 목록 — 말결 기록뿐, 글자는 세이브에도 없다). v3가 아니면 null·없음 → first_word·first_card 없음 */
+  v3?: { words: readonly unknown[] } | null;
 }
 
 /**
@@ -139,8 +143,11 @@ export interface OnceSource {
  *  - first_night: 지금 첫 밤이면 sleepAt, 이미 지났으면(dayIndex > 0) 설치 시각 이후 첫 잠 시각(bedtime).
  *    세이브에 '첫 밤 시각' 필드가 없어 sim의 자동 잠 규칙(잠 시각)으로 계산한다 — 잠 시각보다 일찍 재운 밤도 날짜는 대개 같다
  *  - ire7: 결 이름이 정해진 시각(temperamentLabel.since)  - name_set: **처음** 이름을 지은 시각(name.firstAt ?? name.at — 바꿔도 그대로, M2 리뷰 L-3)  - ink_chosen: 유저가 고른 먹의 chosenAt
+ *  - first_word·first_card(R6, v3 상태만): 건넨 말(v3.words)·현상한 카드(cards)가 하나라도 있으면. 세이브에 시각 칸이 없어(세이브 모양을 바꾸지 않는다)
+ *    **처음 본 시각 = nowMs**로 친다 — NetBridge가 상태가 바뀔 때마다 부르므로 건넨·현상한 바로 그때다. 카드는 '만들어짐'(pendingCard)이 아니라
+ *    사용자가 끌어 올려 sim developCard가 cards에 넣은 뒤만 센다 = 열람. 말·카드 내용은 읽지 않고 개수만 본다
  */
-export function onceEventsFromState(s: OnceSource): Array<{ e: PingEvent; at: number }> {
+export function onceEventsFromState(s: OnceSource, nowMs: number = Date.now()): Array<{ e: PingEvent; at: number }> {
   const out: Array<{ e: PingEvent; at: number }> = [];
   if (s.birth.source === 'tap') out.push({ e: 'first_tap', at: s.birth.at });
   if (s.dayIndex === 0 && s.phase === 'asleep' && s.sleepAt !== null) out.push({ e: 'first_night', at: s.sleepAt });
@@ -148,6 +155,10 @@ export function onceEventsFromState(s: OnceSource): Array<{ e: PingEvent; at: nu
   if (s.ire7LineShown && s.temperamentLabel) out.push({ e: 'ire7', at: s.temperamentLabel.since });
   if (s.name) out.push({ e: 'name_set', at: s.name.firstAt ?? s.name.at });
   if (s.ink.id !== null && !s.ink.seeded && s.ink.chosenAt !== null) out.push({ e: 'ink_chosen', at: s.ink.chosenAt });
+  if (s.v3) {
+    if (s.v3.words.length > 0) out.push({ e: 'first_word', at: nowMs });
+    if (s.cards && s.cards.length > 0) out.push({ e: 'first_card', at: nowMs });
+  }
   return out;
 }
 
@@ -222,7 +233,7 @@ export function createPingClient(deps: PingClientDeps) {
       if (!enabled()) return 0;
       const sent = new Set(readJson<string[]>(kv, NET_KEYS.once, []));
       let added = 0;
-      for (const { e, at } of onceEventsFromState(s)) {
+      for (const { e, at } of onceEventsFromState(s, now())) {
         if (sent.has(e)) continue;
         sent.add(e);
         const dayN = daysBetween(ctx.cohortDay, localDate(at, ctx.tzOffsetMin));
@@ -232,6 +243,21 @@ export function createPingClient(deps: PingClientDeps) {
       }
       writeJson(kv, NET_KEYS.once, [...sent]);
       return added;
+    },
+
+    /**
+     * notif_ok(R6): OS 알림 권한 창에서 '허용'이 나온 순간 부른다(권한을 이미 가진 채 확인만 한 것은 부르지 않는다).
+     * 세이브 상태가 아니므로 syncOnce와 같은 영구 '보냄' 표시(`mong.net.once`)에 한 번만 적는다. 꺼짐이면 아무것도 하지 않는다.
+     * @returns 새로 넣었으면 true
+     */
+    recordNotifOk(ctx: PingContext): boolean {
+      if (!enabled()) return false;
+      const sent = new Set(readJson<string[]>(kv, NET_KEYS.once, []));
+      if (sent.has('notif_ok')) return false;
+      sent.add('notif_ok');
+      writeJson(kv, NET_KEYS.once, [...sent]);
+      enqueue({ e: 'notif_ok', dayN: ctx.dayN, dims: dimsFor(ctx, ctx.dayN) });
+      return true;
     },
 
     /** 반복 사건(share_*·restore_ok). 평생 한 번 사건은 syncOnce로만 */

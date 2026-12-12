@@ -371,6 +371,86 @@ describe('평생 한 번 사건 — 세이브 상태에서(리뷰 I3)', () => {
   });
 });
 
+// R6: 첫 경험 3개 — 평생 한 번. first_word·first_card는 v3 상태(건넨 말 목록·현상한 카드)에서 뽑고, notif_ok는 OS 권한 결과를 받는 순간 기록한다.
+describe('첫 경험 계측 3개 — first_word·first_card·notif_ok (R6)', () => {
+  const T0 = Date.UTC(2026, 11, 22, 3, 0);
+  const SECRET = 'SECRET_건넨말_zq81';
+  const s0 = sim.createInitial(T0, 540, 7, { birth: { x: 0, y: 0, ms: T0, installAt: T0, entropy: 1 } });
+  const word = (night: number) => ({ night, sense: SECRET, intensity: 2, lexVer: 'x', source: 'keyboard', strokeId: 'a' });
+  const card = (night: number) => ({ night, motifId: 'm' });
+  const withV3 = (words: unknown[], cards: unknown[] = []) => ({ ...s0, birth: { ...s0.birth, source: 'migrated' }, cards, v3: { words } }) as unknown as Parameters<typeof onceEventsFromState>[0];
+  const names = (s: Parameters<typeof onceEventsFromState>[0]) => onceEventsFromState(s, T0).map((e) => e.e);
+  const cx = () => contextFromState(s0, clock, base)!;
+  const eventsOf = (sent: Array<{ body: unknown }>) =>
+    sent.flatMap((b) => {
+      const r = pingSchema.safeParse(b.body);
+      expect(r.success).toBe(true);
+      return r.success ? r.data.events : [];
+    });
+
+  it('상태에서: v3 블록에 건넨 말이 있으면 first_word, 현상한 카드가 있으면 first_card. 없거나 v3가 아니면 없다', () => {
+    expect(names(withV3([]))).not.toContain('first_word');
+    expect(names(withV3([word(1)]))).toContain('first_word');
+    expect(names(withV3([]))).not.toContain('first_card');
+    expect(names(withV3([word(1)], [card(1)]))).toContain('first_card');
+    // v3가 아닌 상태(옛 sim)는 카드가 있어도 내지 않는다
+    expect(names({ ...s0, cards: [card(1)] } as unknown as Parameters<typeof onceEventsFromState>[0])).not.toContain('first_card');
+    // 아직 현상하지 않은 카드(pendingCard)는 '열어 본' 것이 아니다
+    expect(names({ ...withV3([word(1)]), pendingCard: card(1) } as unknown as Parameters<typeof onceEventsFromState>[0])).not.toContain('first_card');
+  });
+
+  it('두 번째 건네기·두 번째 카드·새 실행에서도 한 번만, 날짜는 처음 본 날의 dayN', async () => {
+    const { f, sent } = fakeFetch();
+    const c = client(f);
+    const x = cx();
+    expect(c.syncOnce(withV3([word(1)]), x)).toBe(1);
+    expect(c.syncOnce(withV3([word(1), word(2)], [card(1)]), x)).toBe(1); // 카드는 이제 처음
+    expect(c.syncOnce(withV3([word(1), word(2), word(3)], [card(1), card(2)]), x)).toBe(0);
+    expect(client(f).syncOnce(withV3([word(1), word(2)], [card(1)]), x)).toBe(0);
+    await c.flush(x);
+    expect(eventsOf(sent)).toEqual([
+      { e: 'first_word', dayN: x.dayN },
+      { e: 'first_card', dayN: x.dayN },
+    ]);
+  });
+
+  it('notif_ok: 권한 허용 결과를 알릴 때 한 번만(재확인·재요청에도 중복 없음)', async () => {
+    const { f, sent } = fakeFetch();
+    const c = client(f);
+    const x = cx();
+    expect(c.recordNotifOk(x)).toBe(true);
+    expect(c.recordNotifOk(x)).toBe(false);
+    expect(client(f).recordNotifOk(x)).toBe(false);
+    await c.flush(x);
+    expect(eventsOf(sent)).toEqual([{ e: 'notif_ok', dayN: x.dayN }]);
+  });
+
+  it('원문·말 내용은 페이로드(요청 본문·아웃박스·표시)에 한 글자도 없다', async () => {
+    const { f, sent } = fakeFetch();
+    const c = client(f);
+    const x = cx();
+    c.syncOnce(withV3([word(1)], [card(1)]), x);
+    c.recordNotifOk(x);
+    const stored = [...kv.m.values()].join('\n');
+    await c.flush(x);
+    expect(sent.length).toBeGreaterThan(0);
+    expect(JSON.stringify(sent)).not.toContain(SECRET);
+    expect(stored).not.toContain(SECRET);
+    expect(stored).not.toContain('keyboard');
+  });
+
+  it('동의가 꺼져 있으면 세 사건 모두 0건 — 쌓지도 표시하지도 않는다', async () => {
+    const { f, sent } = fakeFetch();
+    const c = client(f, { consent: () => false });
+    const x = cx();
+    expect(c.syncOnce(withV3([word(1)], [card(1)]), x)).toBe(0);
+    expect(c.recordNotifOk(x)).toBe(false);
+    await c.flush(x);
+    expect(sent).toHaveLength(0);
+    expect(kv.m.size).toBe(0);
+  });
+});
+
 describe('그럴듯한 오답 판별 — 핑에 식별 가능한 값이 섞이지 않는다', () => {
   it('서로 다른 씨앗·설치 시각의 세이브 200개: 보낸 핑 어디에도 씨앗·인장 씨앗·ms 시각이 없고 키는 정본 7개뿐', async () => {
     for (let i = 0; i < 200; i++) {

@@ -14,6 +14,7 @@ import { MyDataSheet } from '../screens/MyDataSheet';
 import { useCloudDeps } from '../cloud';
 import { PARKED_DAYS, PRE_RESTORE_DAYS, readParkedList, readPreRestore, readRecord, readUnconfirmedDelete } from '../cloud/record';
 import type { CloudEntry } from '../cloud/useCloud';
+import { recordNotifOk } from '../net/NetBridge';
 import { METRICS_SETTING_CONNECTED, metricsSetting } from '../net/gate';
 import { MetricsSheet } from '../screens/MetricsSheet';
 import { bornDate } from '../screens/NameTag';
@@ -479,6 +480,7 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
     }
     setMeta({ notifAsked: true });
     void requestPermission().then((p) => {
+      if (p === 'granted') recordNotifOk();
       const st = getSnapshot().state;
       if (p === 'granted' && st?.phase === 'asleep') void scheduleMorning(wakeAtReal(st));
     });
@@ -491,7 +493,10 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
       return;
     }
     void permission().then(async (p) => {
-      if (p === 'undetermined') p = await requestPermission();
+      if (p === 'undetermined') {
+        p = await requestPermission();
+        if (p === 'granted') recordNotifOk(); // 창에서 허용한 때만(이미 허용된 채 켜는 것은 세지 않는다)
+      }
       setMeta({ notifAsked: true });
       if (p === 'denied') {
         flash(t('line.notifDenied'));
