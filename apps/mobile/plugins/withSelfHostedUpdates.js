@@ -15,7 +15,7 @@
 // 이 플러그인이 넣는 값(requestHeaders·서명 설정·enabled)은 fingerprint.config.js가 런타임 계산에서 뺀다(리뷰 H1)
 const fs = require('node:fs');
 const path = require('node:path');
-const { internalTestMode } = require('./buildMode');
+const { internalTestMode, closedTestMode } = require('./buildMode');
 
 const OUR_DOMAIN = 'mongmang.ink';
 const CHANNEL_RE = /^[a-z0-9][a-z0-9-]{0,31}$/;
@@ -47,7 +47,8 @@ function withSelfHostedUpdates(config, props = {}) {
   }
   if (!config.runtimeVersion) fail('runtimeVersion이 없다');
 
-  if (internalTestMode(env, 'withSelfHostedUpdates')) {
+  // 비공개 테스트 모드(closed-test)도 같다: 채널이 없는 진짜 패키지 바이너리가 운영 OTA를 받지 않게 늘 끈다(EAS 출시 가드로 멈추지도 않는다)
+  if (internalTestMode(env, 'withSelfHostedUpdates') || closedTestMode(env, 'withSelfHostedUpdates')) {
     updates.requestHeaders = { ...(updates.requestHeaders ?? {}), ...PRIVACY_HEADERS };
     delete updates.requestHeaders['expo-channel-name'];
     delete updates.codeSigningCertificate;

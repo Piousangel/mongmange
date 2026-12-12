@@ -65,7 +65,7 @@ function keyProblems(props, { platform, profile }) {
     if (!fps.length) problems.push('androidCertSha256이 비어 있다(EAS 업로드 키 + Play 앱 서명 키 SHA-256)');
     for (const [i, f] of fps.entries()) if (!FP_RE.test(f) || looksPlaceholder(f)) problems.push(`androidCertSha256 ${i + 1}번째 값이 SHA-256 지문 형식이 아니다`);
     if (new Set(fps).size !== fps.length) problems.push('androidCertSha256에 같은 지문이 두 번 있다');
-    if (profile === 'production' && new Set(fps).size < 2) problems.push('production은 지문 2개 이상(EAS 업로드 키 + Play 앱 서명 키)');
+    if ((profile === 'production' || profile === 'closed-test') && new Set(fps).size < 2) problems.push('production·closed-test는 지문 2개 이상(EAS 업로드 키 + Play 앱 서명 키)');
   }
   return problems;
 }
