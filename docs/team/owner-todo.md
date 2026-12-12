@@ -32,7 +32,7 @@
 | 3 | 12-13 | 구글 그룹 1개와 구글 폼 2개(테스트·알림 / 피드백) 만들기, 미리 채운 링크 받기 | 20분 | `docs/marketing/tester-recruit/owner-setup-12-13.md` | 대본 작성 중 |
 | 4 | 12-13 | SNS 계정 4개(스레드·인스타·TikTok·YouTube): 핸들, 소개 문구, 링크 | 30분 | 같은 파일 | 대본 작성 중 |
 | 5 | 12-13~14 | Play Console에서 앱 만들기(없으면), 앱 설정 선언, 비공개 트랙에 AAB 올리기, 검토 제출. AAB는 팀이 EAS로 만들어 드린다 | 60분 | `docs/release/play-closed-test-walkthrough.md` | 대본 작성 중 |
-| 6 | 12-12~13 | S25 실기기 리허설: 팀이 만든 내부 시험 APK를 설치하고 확인 목록 보기 | 30분 | 빌드 링크·확인 목록은 팀이 드림 | 빌드 중 |
+| 6 | 12-12~13 | S25 실기기 리허설: 팀이 만든 내부 시험 APK를 설치하고 확인 목록 보기 | 30분 | EAS 빌드 페이지 https://expo.dev/accounts/piousangels-team/projects/mongmange/builds/99b55148-db78-4c6b-81f4-ab35fdec3d2d (Install·QR, versionCode 5, 임시 아이콘 포함) | **빌드 완료 12-12** |
 | 7 | 12-13~14 | 커뮤니티 가입: 품앗이 오픈카톡, 안드메이트·스몰뎁피드백허브, Reddit, 디시 고정닉 | 40분 | `launch-plan/plan.md` ③ | 대기 |
 | 8 | 12-14~ | 채널별 게시 버튼 누르기(원고는 팀이 하루 전에 드림) | 하루 5~10분 | `tester-recruit/posts.md` | 대기 |
 | 9 | 트랙 게시 날 | 본인 폰으로 옵트인·설치 확인, Play 앱 서명 키 SHA-256 두 개를 팀에 알려 주기(공개 값) | 15분 | walkthrough 5단계 | 대기 |
@@ -60,7 +60,7 @@
 7. pillo.day 대신 참고할 영상 계정 주소가 있나요? (없으면 팀이 고릅니다)
 
 ## 6번 실기기 리허설 확인 목록 (S25, 내부 시험 APK — 앱 이름 뒤에 '(시험)')
-빌드: EAS `internal-test` versionCode 4(main 7cc4e3d). 설치 링크는 빌드가 끝나면 팀이 채팅으로 드린다. 본 앱과 나란히 설치된다.
+빌드: EAS `internal-test` versionCode 5(main 8775754, 임시 아이콘). 설치는 순서표 6번 빌드 페이지의 Install 또는 QR. 본 앱과 나란히 설치된다.
 1. 첫 화면 → 이름 짓기 → 첫 한 마디: 예시 칩이 보이고, 먹 칸에 맞는 칩만 나오는지(R7)
 2. 건넨 직후 '내일 아침, 오늘 건넨 말로 꿈을 꿔요' 한 줄이 자막과 겹치지 않는지(R11)
 3. 건네기·탭할 때 진동이 오는지(A3 햅틱)
