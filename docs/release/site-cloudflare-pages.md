@@ -18,16 +18,16 @@
 
 ## 팀이 할 것 (오너는 하지 않는다)
 
-### T1. 빌드 (오너가 보호책임자 상호를 알려 준 뒤)
+### T1. 빌드 (오너가 보호책임자 상호를 알려 주고, 올리는 날이 정해진 뒤)
 
-`PRIVACY_OFFICER`는 방침 11절 '성명(또는 상호)' 칸에 들어갈 값이다. 비어 있으면 빌드가 실패한다(README W7). 값은 저장소에 두지 않고 빌드하는 그 명령에서만 넣는다.
+`POLICY_EFFECTIVE_DATE`는 방침 시행일 = **실제로 올리는 날**(YYYY-MM-DD, PM 12-12)이다. 비어 있으면 시행일 칸이 남아 빌드가 실패한다. `PRIVACY_OFFICER`는 방침 11절 '성명(또는 상호)' 칸에 들어갈 값이다. 비어 있으면 빌드가 실패한다(README W7). 값은 저장소에 두지 않고 빌드하는 그 명령에서만 넣는다.
 
 ```sh
 cd ~/Developer/mongmange/apps/web-static
-SITE_SCOPE=pages PRIVACY_OFFICER='[오너가 정한 상호]' node scripts/build.mjs
+SITE_SCOPE=pages POLICY_EFFECTIVE_DATE='[올리는 날 YYYY-MM-DD]' PRIVACY_OFFICER='[오너가 정한 상호]' node scripts/build.mjs
 ```
 
-- 올바르게 되면 `경고: 페이지만 모드(SITE_SCOPE=pages) …` 줄과 `정적 빌드 완료(페이지만 모드): public/ 14개 원본 파일 …`이 찍힌다.
+- 올바르게 되면 `경고: 페이지만 모드(SITE_SCOPE=pages) …` 줄과 `정적 빌드 완료(페이지만 모드): public/ 15개 원본 파일(`_headers` 포함) …`이 찍힌다.
 - 실패하면 문제 목록이 이름과 이유로 나온다(값은 싣지 않음). 고친 뒤 다시 돌린다. 반쯤 만든 폴더는 남지 않는다.
 - `SITE_SCOPE=pages`는 `SITE_MODE=launch`와 함께 쓸 수 없다. 이 모드는 출시 전 전용이다.
 
@@ -56,7 +56,7 @@ SITE_SCOPE=pages PRIVACY_OFFICER='[오너가 정한 상호]' node scripts/build.
 10. **DNS 자동 연결 확인**: 도메인이 같은 Cloudflare 계정에 있으면 화면이 DNS 레코드(CNAME 등)를 자동으로 만들자고 묻거나 알아서 만든다. 자동으로 되면 'Activate/활성화' 같은 확인 버튼만 누른다. 상태가 **Initializing → Active** 로 바뀔 때까지 기다린다(몇 분~수십 분). `[미확인: 상태 글자와 걸리는 시간]`
     - 기존 `hello@mongmang.ink` 이메일 라우팅의 MX·TXT 레코드는 **건드리지 않는다.** DNS 화면에서 지워지거나 바뀌는 항목이 있으면 그 화면을 캡처해 팀에 붙이고 멈춘다.
     - 자동 연결이 안 되고 직접 레코드를 만들라고 하면 화면에 나온 값을 캡처해 팀에 보낸다. 팀이 값을 확인해 준다.
-    - `www`를 `mongmang.ink`로 돌릴지 따로 두는지는 `[팀 결정 필요: www 처리]` — 일단 둘 다 같은 사이트를 보여 주면 된다.
+    - `www`를 `mongmang.ink`로 돌릴지 따로 두는지는 팀 결정(12-12): 이번에는 `mongmang.ink`·`www.mongmang.ink` 둘 다 같은 Pages 프로젝트에 붙인다. 한쪽으로 돌리기는 B6(Firebase 이전) 때 정한다.
 11. 인증서(HTTPS)는 Cloudflare가 자동으로 붙인다. 주소창에 자물쇠가 보이는지만 확인한다.
 
 오너가 하지 않는 것: Firebase 설정, 서버·API 배포, Apple·Play 값 넣기. 이번 올림에는 필요 없다.
@@ -85,6 +85,7 @@ Play Console 개인정보처리방침 칸에는 `https://mongmang.ink/privacy` �
 ## 알려진 한계 (팀 메모)
 
 - `/privacy` 같은 경로는 Cloudflare Pages가 `privacy/index.html`을 자동으로 열어 준다(Firebase 쪽 rewrite 규칙은 이 사이트에 쓰지 않는다). `[미확인: Pages의 경로 처리 규칙을 공식 문서로 재확인]`
-- Firebase Hosting의 보안 헤더(`frame-ancestors 'none'` 등)는 Cloudflare Pages에 올라가지 않는다. 페이지의 `<meta>` CSP·referrer는 그대로 들어 있다. 같은 헤더가 필요하면 `_headers` 파일을 B6 전에 따로 정한다. `[팀 결정 필요: 이번 올림에 _headers 필요 여부]`
-- 방침 시행일은 문서에 적힌 날짜 그대로다(빌드 검사가 `[ … ]` 기입 칸이 남은 방침을 막는다). 게시일과 다르면 `[팀 결정 필요: 시행일]`.
+- 보안 헤더: 페이지만 모드가 `firebase.json`의 전체·페이지 규칙(nosniff·no-referrer·`frame-ancestors 'none'`·`X-Frame-Options: DENY`)과 그림·llms.txt 규칙을 `public/_headers`로 만든다(PM 12-12). 올린 뒤 `curl -sI https://mongmang.ink/privacy`로 네 헤더가 보이는지 팀이 확인한다.
+- 방침 시행일은 빌드할 때 `POLICY_EFFECTIVE_DATE`로 넣는다(PM 12-12, 시행일 = 게시일). 다른 날 다시 올릴 때 방침 내용이 바뀌지 않았으면 처음 날짜를 그대로 쓴다.
+- 문의 메일 `hello@mongmang.ink`: Cloudflare Email Routing MX(route1~3.mx.cloudflare.net)가 12-12에 확인됐다. 올린 뒤 시험 메일 한 통이 오너 메일함에 오는지 같이 본다.
 - B6 날 Firebase Hosting으로 옮길 때 `mongmang.ink`의 DNS를 바꾼다. 그때 Cloudflare Pages 프로젝트의 사용자 지정 도메인을 먼저 뗀다.

@@ -1,7 +1,7 @@
 # Privacy Policy for the Mongmangi Test Build
 
 - Applies to: the Mongmangi **closed test build** (Google Play closed test, Android), emails asking to join the test, and launch-notice emails
-- Effective date: December 19, 2026
+- Effective date: [Posting date — owner to fill]
 - Contact: hello@mongmang.ink
 
 The operator of Mongmangi ("we") handles the personal information of people who use the test build and people who ask to join the test as described in this policy. When the App officially launches, we will post the full Privacy Policy for the App at this address and keep this policy available as an earlier version.
@@ -71,6 +71,7 @@ The following is stored only on your device and is not sent to us. It is deleted
 | Cloud access logs (Cloud Run request logs — IP address, User-Agent, request path, time and similar details) | Not received. We receive them briefly only while investigating an outage, and anything received then is kept at most 7 days |
 | Our own server records (app logs and error logs) | 7 days. They do not include IP addresses or User-Agents |
 | Emails asking to join the test and addresses in the tester list | Deleted 30 days after the official launch (right away if you ask) |
+| Launch-notice email (Google Form) | Deleted after we send the launch notice once (right away if you ask) |
 | On-device information (section 2) | Until you uninstall the App (on your device only) |
 
 Electronic files are deleted so they cannot be recovered.
@@ -85,6 +86,8 @@ We use the following providers. Because they are foreign companies or use facili
 | Google LLC — Firebase Hosting | Countries near where you connect (worldwide delivery network) | IP address, update checks and update files | During update checks; TLS | Passing on update requests, delivering files | No logs kept by us; per Google's policy |
 | Google LLC — ML Kit (handwriting recognition) | United States (company) | Diagnostic data in 1-2, IP address when downloading the model | When the model is downloaded and while recognition runs; TLS | Model delivery, ML Kit diagnostics and usage analytics | Per Google's policy |
 | Google LLC — Google Play Console | United States (company) | Tester email address | When you are added as a tester | Managing the closed test's testers | Removed from the list 30 days after the official launch |
+| Google LLC — Google Groups | United States (company) | Tester email address | When you join the tester group; TLS | Managing the closed test's testers | Group deleted 30 days after the official launch |
+| Google LLC — Google Forms and Sheets | United States (company) | Email address and answers you leave when asking to join the test or for a launch notice | When you submit the form; TLS | Receiving requests, sending one launch notice | Deleted after the launch notice is sent (test-request answers: 30 days after the official launch) |
 | Cloudflare, Inc. (privacyquestions@cloudflare.com) — Email Routing | United States | Sender's email address, the email (forwarded only; content not stored) | When you email us; TLS | Forwarding to the operator's mailbox | Content not stored |
 | Google LLC — Gmail | United States (company) | Email address, message content | When you email us; TLS | Sending test information, handling questions | Deleted 30 days after the official launch |
 

@@ -13,6 +13,7 @@
 //                        AASA·assetlinks·/m·/delete·웹 뷰어(/w)·원격 문서(config·content)는 만들지 않고, APPLE_TEAM_ID·ANDROID_CERT_SHA256·APP_STORE_ID·API_ORIGIN도
 //                        요구하지 않는다(Play 비공개 테스트 방침 URL용 — Cloudflare Pages 직접 업로드, 앱 링크·서버 배포 전). 출시 전 전용: SITE_MODE=launch와 함께면 실패.
 //                        톤·링크·외부 스크립트·기입 칸·PRIVACY_OFFICER(W7) 검사는 그대로다. 빌드 경고에 '페이지만 모드'가 찍힌다.
+//   POLICY_EFFECTIVE_DATE (선택) 테스터판 방침 시행일 = 게시일(YYYY-MM-DD, PM 12-12). 없으면 방침의 시행일 칸이 남아 빌드 실패
 //   PRIVACY_OFFICER      (선택) 테스터판 방침 11절 보호책임자 '성명(또는 상호)' 칸 값(오너 11-25: 상호). 저장소에 두지 않는다.
 //                        없고 방침 md의 칸도 비어 있으면 출시 전 모드도 빌드 실패(README W7) — 오너가 넣기 전에는 배포가 막힌다
 // 하나라도 비었거나 형식이 틀리거나 자리표시자 같은 값(0000…·같은 바이트 반복)이면 **실패**한다. 값은 오류 문구에 싣지 않는다.
@@ -49,7 +50,7 @@ import {
 } from '@mong/contract';
 import { buildSync } from 'esbuild';
 import { stripInternal } from './markdown.mjs';
-import { CONTACT, hasOfficerSlot, MODES, pagesOf, readPrivacy, renderSite, SCOPES } from './site.mjs';
+import { CONTACT, effectiveLabels, hasOfficerSlot, MODES, pagesOf, readPrivacy, renderSite, SCOPES } from './site.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const ROOT = join(HERE, '..');
@@ -124,6 +125,18 @@ export class BuildError extends Error {
   }
 }
 
+/**
+ * firebase.json hosting.headers → Cloudflare Pages `_headers`(페이지만 모드). 모든 경로(`/*`)에 전체 규칙(**)과 페이지 규칙(/)의
+ * 보안 헤더를 합치고(Cache-Control은 빼서 겹침 방지), 그림·llms.txt 규칙은 그대로 옮긴다. 앱 링크·서버 경로 규칙은 싣지 않는다.
+ */
+export function cloudflareHeaders(firebase) {
+  const rules = firebase.hosting?.headers ?? [];
+  const of = (src) => rules.find((r) => r.source === src)?.headers ?? [];
+  const lines = (hs) => hs.map((h) => `  ${h.key}: ${h.value}`).join('\n');
+  const all = [...of('**'), ...of('/').filter((h) => h.key !== 'Cache-Control')];
+  return [`/*\n${lines(all)}`, `/img/*\n${lines(of('/img/**'))}`, `/llms.txt\n${lines(of('/llms.txt'))}`].join('\n') + '\n';
+}
+
 /** 환경 변수 → 주입 값. 문제는 이름과 이유만(값은 싣지 않음) */
 export function readInjected(env) {
   const problems = [];
@@ -167,7 +180,17 @@ export function readInjected(env) {
   if ((env.PRIVACY_OFFICER ?? '').trim() && !officerOk(officer)) {
     problems.push('PRIVACY_OFFICER 형식이 아니다(실제 성명 또는 상호: 의미 있는 글자 2자 이상·80자 이하, 괄호 [ ]·［ ］·【 】 등·| < >·자리표시자 낱말 없이)');
   }
-  return { problems, values: { team, fps, storeId, origin, apiOrigin, mode, officer, scope } };
+  // 테스터판 시행일(선택, PM 12-12 시행일 = 게시일). 없으면 방침의 칸이 남아 ⑦이 멈춘다
+  const effRaw = (env.POLICY_EFFECTIVE_DATE ?? '').trim();
+  let effective = null;
+  if (effRaw) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(effRaw);
+    const dt = m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null;
+    const ok = m && dt.getUTCFullYear() === +m[1] && dt.getUTCMonth() === +m[2] - 1 && dt.getUTCDate() === +m[3] && +m[1] >= 2026 && +m[1] <= 2030;
+    if (ok) effective = effectiveLabels(effRaw);
+    else problems.push('POLICY_EFFECTIVE_DATE 형식이 아니다(YYYY-MM-DD, 실제 날짜)');
+  }
+  return { problems, values: { team, fps, storeId, origin, apiOrigin, mode, officer, scope, effective } };
 }
 
 /** PRIVACY_OFFICER 정규화: NFC, 서식(Cf — 제로폭·방향 제어) 문자 제거, 제어(Cc)는 공백으로, 공백 접기·앞뒤 공백 제거 */
@@ -321,7 +344,7 @@ export function build({
     files.push(rel);
   }
   // 출시 전 판 페이지·sitemap·llms.txt(scripts/site.mjs). 처리방침은 정본 md에서 그대로 만든다
-  const privacyMd = readPrivacy(docsDir, { officer: values.officer });
+  const privacyMd = readPrivacy(docsDir, { officer: values.officer, effective: values.effective });
   if (values.officer) {
     const raw = readPrivacy(docsDir);
     const shown = values.mode === 'launch' ? raw : raw.tester;
@@ -344,6 +367,12 @@ export function build({
     mkdirSync(dirname(join(outDir, rel)), { recursive: true });
     writeFileSync(join(outDir, rel), text);
     files.push(rel);
+  }
+
+  // 페이지만 모드는 Cloudflare Pages 직접 업로드용 — firebase.json의 전체·페이지 보안 헤더를 _headers로 옮긴다(PM 12-12)
+  if (pagesOnly) {
+    writeFileSync(join(outDir, '_headers'), cloudflareHeaders(JSON.parse(readFileSync(firebaseJsonPath, 'utf8'))));
+    files.push('_headers');
   }
 
   let live;
@@ -822,7 +851,7 @@ function checkPages(out, v, problems) {
     // 내부 메모 0(리뷰 B2·I1, W7): 렌더된 HTML의 보이는 글자에서 [ … ] 꼴 메모·기입 칸 — 두 모드 모두(출시 전 모드의 테스터판 포함)
     const memos = [...text.matchAll(/[[［【〔][^\]］】〕\n]{1,300}[\]］】〕]/gu)].map((m) => m[0]);
     if (memos.length) {
-      const officer = /\/privacy$/.test(pg.path) && memos.some((m) => /오너 기입|운영자 기입|owner to fill/.test(m)) ? ' — 보호책임자 등 오너 기입 칸: 배포 환경 변수 PRIVACY_OFFICER(상호)를 넣거나 방침을 채우기 전에는 배포할 수 없다(README W7)' : '';
+      const officer = /\/privacy$/.test(pg.path) && memos.some((m) => /오너 기입|운영자 기입|owner to fill/.test(m)) ? ' — 보호책임자·시행일 등 오너 기입 칸: 배포 환경 변수 PRIVACY_OFFICER(상호)·POLICY_EFFECTIVE_DATE(게시일 YYYY-MM-DD)를 넣거나 방침을 채우기 전에는 배포할 수 없다(README W7)' : '';
       problems.push(`${rel}: 내부 메모·기입 칸 ${memos.length}곳(예: ${memos[0].slice(0, 40)})${officer}`);
     }
     // 체크리스트 행(법률 리뷰 L4, W4): K\d+(구현 확인)·U\d+(개정 목록)·A\d+(도입 시 개정 목록) — 표 칸이든 글자든

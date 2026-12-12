@@ -377,6 +377,18 @@ export const OFFICER_SLOT_RE = /\[(?:성명 또는 상호 — 오너 기입|Name
  * 정본 칸이 테스터판과 같은 문구(OFFICER_SLOT_RE)로 바뀌면 그쪽으로도 채워진다.
  */
 export const CANON_OFFICER_ROW_RE = /^(\| (?:성명(?:\(또는 상호\))?|Privacy officer) \| )\[(?:운영자 기입|Operator — owner to fill)\]( \|)\s*$/gm;
+/**
+ * 테스터판 시행일 칸(PM 12-12: 시행일 = 게시일). 배포 환경 변수 POLICY_EFFECTIVE_DATE(YYYY-MM-DD)가 있으면 ko·en 날짜 표기로 채운다.
+ * 없으면 칸이 그대로 렌더되어 ⑦ 검사가 빌드를 멈춘다 — 게시일을 정하기 전에는 배포할 수 없다(보호책임자 칸과 같은 방식).
+ */
+export const EFFECTIVE_SLOT_RE = /\[(?:게시일 — 오너 기입|Posting date — owner to fill)\]/g;
+const EN_MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+/** 'YYYY-MM-DD' → { ko: '2026년 12월 14일', en: 'December 14, 2026' } (검사는 build.mjs readInjected) */
+export const effectiveLabels = (iso) => {
+  const [y, m, d] = iso.split('-').map(Number);
+  return { ko: `${y}년 ${m}월 ${d}일`, en: `${EN_MONTHS[m - 1]} ${d}, ${y}` };
+};
+export const fillEffective = (md, label) => (label ? md.replace(EFFECTIVE_SLOT_RE, () => label) : md);
 /** 보호책임자 칸이 남아 있는가(채울 자리가 있는가) */
 export const hasOfficerSlot = (md) => new RegExp(OFFICER_SLOT_RE.source).test(md) || new RegExp(CANON_OFFICER_ROW_RE.source, 'm').test(md);
 export const fillOfficer = (md, officer) => (officer ? md.replace(OFFICER_SLOT_RE, () => officer).replace(CANON_OFFICER_ROW_RE, (_, a, b) => `${a}${officer}${b}`) : md);
@@ -503,11 +515,11 @@ ${scope === 'pages' ? '' : `- [Delete your data](${origin}/delete): how to delet
 }
 
 /** 처리방침 정본(출시 모드)과 빌드 2 테스터판(출시 전 모드). officer = PRIVACY_OFFICER(두 방침의 보호책임자 칸만 채움) */
-export const readPrivacy = (docsDir, { officer = '' } = {}) => ({
+export const readPrivacy = (docsDir, { officer = '', effective = null } = {}) => ({
   ko: fillOfficer(readFileSync(`${docsDir}/privacy-policy.ko.md`, 'utf8'), officer),
   en: fillOfficer(readFileSync(`${docsDir}/privacy-policy.en.md`, 'utf8'), officer),
   tester: {
-    ko: fillOfficer(readFileSync(`${docsDir}/privacy-policy-tester.ko.md`, 'utf8'), officer),
-    en: fillOfficer(readFileSync(`${docsDir}/privacy-policy-tester.en.md`, 'utf8'), officer),
+    ko: fillEffective(fillOfficer(readFileSync(`${docsDir}/privacy-policy-tester.ko.md`, 'utf8'), officer), effective?.ko),
+    en: fillEffective(fillOfficer(readFileSync(`${docsDir}/privacy-policy-tester.en.md`, 'utf8'), officer), effective?.en),
   },
 });

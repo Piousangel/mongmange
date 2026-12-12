@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { build, BuildError } from '../scripts/build.mjs';
 
-const PAGES_ENV = { SITE_SCOPE: 'pages', PRIVACY_OFFICER: '시험상호' };
+const PAGES_ENV = { SITE_SCOPE: 'pages', PRIVACY_OFFICER: '시험상호', POLICY_EFFECTIVE_DATE: '2026-12-14' };
 const dirs = [];
 const tmp = () => {
   const d = mkdtempSync(join(tmpdir(), 'web-static-pages-'));
@@ -42,7 +42,7 @@ describe('페이지만 모드', () => {
     const { o, r } = run();
     for (const rel of ['.well-known', 'delete', 'm', 'w', 'config', 'content']) expect(existsSync(join(o, rel)), rel).toBe(false);
     expect(r.files.filter((f) => /well-known|^delete\/|^m\/|^w\//.test(f))).toEqual([]);
-    expect(readdirSync(o).sort()).toEqual(['en', 'facts', 'img', 'index.html', 'llms.txt', 'press', 'privacy', 'robots.txt', 'sitemap.xml']);
+    expect(readdirSync(o).sort()).toEqual(['_headers', 'en', 'facts', 'img', 'index.html', 'llms.txt', 'press', 'privacy', 'robots.txt', 'sitemap.xml']);
   });
   it('/privacy(ko·en)가 있다', () => {
     const { read } = run();
@@ -69,5 +69,35 @@ describe('페이지만 모드', () => {
   it('기본 모드(SITE_SCOPE 없음)는 네 값이 없으면 지금처럼 실패한다', () => {
     const msg = fails({ PRIVACY_OFFICER: '시험상호' });
     for (const k of ['APPLE_TEAM_ID', 'ANDROID_CERT_SHA256', 'APP_STORE_ID', 'API_ORIGIN']) expect(msg).toMatch(new RegExp(`${k}[이가] 비어`));
+  });
+});
+
+describe('페이지만 모드 PM 보강(12-12): 시행일 주입·Cloudflare _headers', () => {
+  const run = (env = PAGES_ENV) => {
+    const o = tmp();
+    const r = build({ env, outDir: o });
+    return { o, r, read: (p) => readFileSync(join(o, p), 'utf8') };
+  };
+  it('POLICY_EFFECTIVE_DATE가 테스터판 시행일 칸을 채운다(ko·en 날짜 표기)', () => {
+    const { read } = run();
+    expect(read('privacy/index.html')).toMatch(/시행일: 2026년 12월 14일/);
+    expect(read('en/privacy/index.html')).toMatch(/Effective date: December 14, 2026/);
+    expect(read('privacy/index.html')).not.toMatch(/12월 19일/);
+  });
+  it('시행일 값이 없으면 칸이 남아 빌드가 멈춘다(게시일을 정하기 전에는 배포 불가)', () => {
+    const { POLICY_EFFECTIVE_DATE: _d, ...env } = PAGES_ENV;
+    expect(fails(env)).toMatch(/privacy/);
+  });
+  it('시행일 형식이 틀리면 실패한다', () => {
+    expect(fails({ ...PAGES_ENV, POLICY_EFFECTIVE_DATE: '2026-13-01' })).toMatch(/POLICY_EFFECTIVE_DATE/);
+    expect(fails({ ...PAGES_ENV, POLICY_EFFECTIVE_DATE: '12/14/2026' })).toMatch(/POLICY_EFFECTIVE_DATE/);
+  });
+  it('_headers: firebase.json과 같은 보안 헤더(nosniff·no-referrer·frame-ancestors none·DENY)를 모든 경로에', () => {
+    const { read } = run();
+    const h = read('_headers');
+    expect(h).toMatch(/^\/\*\n/m);
+    for (const line of ['X-Content-Type-Options: nosniff', 'Referrer-Policy: no-referrer', "Content-Security-Policy: frame-ancestors 'none'", 'X-Frame-Options: DENY']) expect(h).toContain(`  ${line}`);
+    expect(h).toContain('/img/*\n  Cache-Control: public, max-age=3600');
+    expect(h).not.toMatch(/well-known|delete|\/m\//);
   });
 });
