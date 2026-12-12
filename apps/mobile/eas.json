@@ -32,6 +32,16 @@
         "ORG_GRADLE_PROJECT_reactNativeArchitectures": "arm64-v8a"
       }
     },
+    "closed-test": {
+      "distribution": "store",
+      "autoIncrement": true,
+      "android": {
+        "buildType": "app-bundle"
+      },
+      "env": {
+        "MONG_CLOSED_TEST": "1"
+      }
+    },
     "production": {
       "autoIncrement": true,
       "env": {

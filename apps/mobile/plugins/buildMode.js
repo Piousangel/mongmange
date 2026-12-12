@@ -27,4 +27,32 @@ function internalTestMode(env = process.env, who = 'buildMode') {
   return on;
 }
 
-module.exports = { internalTestMode, PROFILE, FLAG, PACKAGE_SUFFIX, NAME_SUFFIX };
+
+// 비공개 테스트(Play closed testing) 모드 — eas.json `closed-test` 프로필. 내부 시험(APK·.internaltest)과 달리 **진짜 패키지·AAB**로 Play 비공개 트랙에 올린다.
+// 켜면 새 컨셉 v3가 켜지고 개발 메뉴는 없다(src/buildKind.ts). 패키지·이름·앱 링크는 production과 같은 규칙이라 바뀌지 않는다.
+//  - 켜는 법: MONG_CLOSED_TEST=1 (eas.json closed-test 프로필 env)
+//  - EAS 빌드에서는 프로필 이름과 플래그가 서로 맞아야 한다
+//  - MONG_INTERNAL_TEST와 함께 켜면 멈춤, OTA 채널(MONG_OTA_CHANNEL)과 함께여도 멈춤(운영 OTA를 받는 시험 바이너리 금지)
+//  - 지금은 Android만 → EAS iOS면 멈춤
+const CLOSED_PROFILE = 'closed-test';
+const CLOSED_FLAG = 'MONG_CLOSED_TEST';
+
+function closedTestMode(env = process.env, who = 'buildMode') {
+  const fail = (msg) => {
+    throw new Error(`[${who}] ${msg}`);
+  };
+  const raw = env[CLOSED_FLAG];
+  if (raw !== undefined && raw !== '' && raw !== '1') fail(`${CLOSED_FLAG}는 '1'만 — 지금 ${JSON.stringify(raw)}`);
+  const on = raw === '1';
+  if (on && env[FLAG] === '1') fail(`${CLOSED_FLAG}와 ${FLAG}는 동시에 켤 수 없다`);
+  if (env.EAS_BUILD === 'true') {
+    const isProfile = env.EAS_BUILD_PROFILE === CLOSED_PROFILE;
+    if (isProfile && !on) fail(`${CLOSED_PROFILE} 프로필인데 ${CLOSED_FLAG}=1이 없다(eas.json env)`);
+    if (on && !isProfile) fail(`${CLOSED_FLAG}=1은 ${CLOSED_PROFILE} 프로필에서만 — 지금 ${env.EAS_BUILD_PROFILE}`);
+    if (on && env.EAS_BUILD_PLATFORM === 'ios') fail('비공개 테스트 모드는 지금 Android만');
+  }
+  if (on && env.MONG_OTA_CHANNEL) fail(`비공개 테스트 모드에 OTA 채널(MONG_OTA_CHANNEL=${env.MONG_OTA_CHANNEL})을 두지 않는다`);
+  return on;
+}
+
+module.exports = { internalTestMode, closedTestMode, PROFILE, FLAG, PACKAGE_SUFFIX, NAME_SUFFIX, CLOSED_PROFILE, CLOSED_FLAG };

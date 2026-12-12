@@ -156,9 +156,9 @@ describe('시험판에서만 새 컨셉 v3·v3 개발 메뉴 켜짐(운영·prev
     for (const extra of [undefined, null, {}, { internalTest: 'true' }, { internalTest: 1 }, { internalTest: { buildId: 'x' } }]) expect(readInternalTest(extra)).toBe(false);
   });
   it('conceptV3 기본값: 운영·preview(개발 아님·시험판 아님) 꺼짐, 시험판·개발 켜짐', () => {
-    expect(conceptV3Default({ dev: false, internalTest: false })).toBe(false);
-    expect(conceptV3Default({ dev: false, internalTest: true })).toBe(true);
-    expect(conceptV3Default({ dev: true, internalTest: false })).toBe(true);
+    expect(conceptV3Default({ dev: false, internalTest: false, closedTest: false })).toBe(false);
+    expect(conceptV3Default({ dev: false, internalTest: true, closedTest: false })).toBe(true);
+    expect(conceptV3Default({ dev: true, internalTest: false, closedTest: false })).toBe(true);
   });
   it('개발 메뉴: 운영·preview 없음, 시험판 v3 단추만, 개발 빌드 전부', () => {
     expect(devMenuMode({ dev: false, internalTest: false })).toBeNull();
@@ -168,7 +168,7 @@ describe('시험판에서만 새 컨셉 v3·v3 개발 메뉴 켜짐(운영·prev
   it('M4 jeong·hesitation·jeongCaptions도 conceptV3와 같은 규칙(운영 꺼짐, 개발·시험판 켜짐) — 소스로 고정', () => {
     const src = readFileSync(join(root, 'src/features.ts'), 'utf8');
     for (const id of ['conceptV3', 'jeong', 'hesitation', 'jeongCaptions'])
-      expect(src, id).toMatch(new RegExp(`\\n  ${id}: conceptV3Default\\(\\{ dev: typeof __DEV__ !== 'undefined' && __DEV__ === true, internalTest: INTERNAL_TEST \\}\\),`));
+      expect(src, id).toMatch(new RegExp(`\\n  ${id}: conceptV3Default\\(\\{ dev: typeof __DEV__ !== 'undefined' && __DEV__ === true, internalTest: INTERNAL_TEST, closedTest: CLOSED_TEST \\}\\),`));
     expect(FEATURE_DEFAULTS.jeong).toBe(false); // 시험 환경(Node) = 운영과 같은 값
   });
   it('시험판에서 켜는 플래그는 conceptV3(+ M4 jeong 묶음) — dreamContent 등 다른 시험 플래그 기본값은 그대로 꺼짐', () => {

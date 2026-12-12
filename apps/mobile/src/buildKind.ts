@@ -28,18 +28,35 @@ export const INTERNAL_TEST: boolean = readInternalTest(
   (constants?.default ?? constants)?.expoConfig?.extra,
 );
 
-/** 새 컨셉 v3 기본값: 개발 빌드 또는 내부 시험판에서만 켜짐(운영·preview 꺼짐) */
+export const CLOSED_TEST_EXTRA_KEY = "closedTest";
+
+/** app config extra → Play 비공개 테스트 바이너리인가(정확히 true만). plugins/withClosedTest.js가 넣는다 */
+export function readClosedTest(extra: unknown): boolean {
+  return (
+    !!extra &&
+    typeof extra === "object" &&
+    (extra as Record<string, unknown>)[CLOSED_TEST_EXTRA_KEY] === true
+  );
+}
+
+export const CLOSED_TEST: boolean = readClosedTest(
+  (constants?.default ?? constants)?.expoConfig?.extra,
+);
+
+/** 새 컨셉 v3 기본값: 개발 빌드·내부 시험판·비공개 테스트에서만 켜짐(운영·preview 꺼짐) */
 export function conceptV3Default(b: {
   dev: boolean;
   internalTest: boolean;
+  closedTest: boolean;
 }): boolean {
-  return b.dev || b.internalTest;
+  return b.dev || b.internalTest || b.closedTest;
 }
 
-/** 개발 메뉴: 개발 빌드 = 전부, 내부 시험판 = v3 단추만, 그 밖 = 없음 */
+/** 개발 메뉴: 개발 빌드 = 전부, 내부 시험판 = v3 단추만, 그 밖(비공개 테스트 포함) = 없음 */
 export function devMenuMode(b: {
   dev: boolean;
   internalTest: boolean;
+  closedTest?: boolean;
 }): "full" | "v3" | null {
   if (b.dev) return "full";
   return b.internalTest ? "v3" : null;

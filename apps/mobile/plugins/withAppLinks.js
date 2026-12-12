@@ -10,12 +10,14 @@
 //  ④ 내부 시험 모드(plugins/buildMode.js, eas.json internal-test 프로필): 앱 링크를 **아예 넣지 않는** 명시 모드. withInternalTest가 먼저
 //     associatedDomains·autoVerify 필터를 뺐는지(하나라도 남으면 멈춤)만 보고 키 검사는 하지 않는다 — 이 바이너리는 패키지 `.internaltest`라
 //     스토어에 낼 수 없다. 다른 프로필에서는 이 모드를 켤 수 없으므로(buildMode 일치 검사) production·preview 가드는 그대로다.
+//  ⑤ 비공개 테스트 모드(eas.json closed-test, PM 12-12): 같은 '링크 없음' 검사만 한다. withClosedTest가 링크를 뺀다 — Play 앱 서명 키 지문은
+//     첫 업로드 뒤에야 나오므로 첫 비공개 테스트판에 지문을 요구할 수 없다.
 // env로 받지 않는 까닭: config에 들어가는 값이 env마다 다르면 fingerprint 런타임이 빌드 환경마다 갈린다(V21 리뷰 H1과 같은 함정).
 // props에 두면 값은 한 번 채울 때만 런타임이 바뀐다(빌드 2 동결 12-19 전에 채움).
 const DOMAIN = 'mongmang.ink';
 const PATH_PREFIX = '/m/';
 const TEAM_RE = /^[A-Z0-9]{10}$/;
-const { internalTestMode } = require('./buildMode');
+const { internalTestMode, closedTestMode } = require('./buildMode');
 const FP_RE = /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/;
 
 function fail(msg) {
@@ -80,7 +82,7 @@ function checkNoLinks(config) {
 
 function withAppLinks(config, props = {}) {
   const env = props.env ?? process.env;
-  if (internalTestMode(env, 'withAppLinks')) {
+  if (internalTestMode(env, 'withAppLinks') || closedTestMode(env, 'withAppLinks')) {
     checkNoLinks(config);
     return config;
   }
