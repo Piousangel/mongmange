@@ -172,6 +172,10 @@ export const WORD_CHIP_KEYS = ['v3.word.chip.1', 'v3.word.chip.2', 'v3.word.chip
 export function wordChipsShown(cards: number): boolean {
   return cards < WORD_CHIP_NIGHTS;
 }
+/** 오늘 먹 칸에 들어가는 칩만(넘치는 칩을 누르면 첫날부터 '먹이 모자라요' 안내가 뜬다 — PM 리뷰 12-12). 글자 수는 낱자 기준 */
+export function chipsThatFit(words: readonly string[], ink: number): string[] {
+  return words.filter((w) => [...w].length <= ink);
+}
 
 /** R11 건넨 직후 '내일 꿈' 예고 한 줄: 첫 7밤만, 애도 날·곁 대답(그물)에는 없다. 쓴 글자는 받지 않는다(기본 숨김) */
 export const TOMORROW_NOTE_NIGHTS = 7;

@@ -98,3 +98,17 @@ describe('R8 알림 문구 금지 목록', () => {
     expect(n).not.toMatch(/REPEAT|repeats:\s*true|DAILY|WEEKLY/);
   });
 });
+
+describe('R7 칩은 오늘 먹 칸에 들어가는 것만(PM 리뷰 12-12)', () => {
+  it('먹 1칸이면 한 글자 칩만, 3칸이면 셋 다', async () => {
+    const { chipsThatFit } = await import('../src/game/v3Flow');
+    expect(chipsThatFit(['포근', '비', '괜찮아'], 1)).toEqual(['비']);
+    expect(chipsThatFit(['포근', '비', '괜찮아'], 2)).toEqual(['포근', '비']);
+    expect(chipsThatFit(['포근', '비', '괜찮아'], 3)).toEqual(['포근', '비', '괜찮아']);
+  });
+  it('GameApp은 칩을 먹 칸으로 거른다', async () => {
+    const fs = await import('node:fs');
+    const src = fs.readFileSync(new URL('../src/game/GameApp.tsx', import.meta.url), 'utf8');
+    expect(src).toMatch(/chipsThatFit\(WORD_CHIP_KEYS\.map\(\(k\) => t\(k\)\), v3\.inkCells\(full\)\)/);
+  });
+});
