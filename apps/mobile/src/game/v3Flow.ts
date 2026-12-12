@@ -164,6 +164,21 @@ export function captionShown(sig: { caption: boolean }, flags: { jeong: boolean;
 export const CAPTION_HOLD_MS = 1600;
 export const CAPTION_FADE_MS = 600;
 
+// ── 첫날 경험(R7·R11, DECISIONS 2026-12-12 레퍼런스 조사) ──
+
+/** R7 예시 칩: 첫 3밤(꿈 카드 0·1·2장)만. 낱말은 i18n(사전의 따뜻·자연 말결 — 시험이 고정), 4번째 밤부터 없다 */
+export const WORD_CHIP_NIGHTS = 3;
+export const WORD_CHIP_KEYS = ['v3.word.chip.1', 'v3.word.chip.2', 'v3.word.chip.3'] as const;
+export function wordChipsShown(cards: number): boolean {
+  return cards < WORD_CHIP_NIGHTS;
+}
+
+/** R11 건넨 직후 '내일 꿈' 예고 한 줄: 첫 7밤만, 애도 날·곁 대답(그물)에는 없다. 쓴 글자는 받지 않는다(기본 숨김) */
+export const TOMORROW_NOTE_NIGHTS = 7;
+export function tomorrowNoteShown(a: { cards: number; mourn: boolean; net: boolean }): boolean {
+  return a.cards < TOMORROW_NOTE_NIGHTS && !a.mourn && !a.net;
+}
+
 // ── M4 리뷰 H1: 머뭇거림부터 첫 터치 뒤 큰 반김이 끝날 때까지 글 0(자막·안내 한 줄·스크린리더 알림) ──
 
 /** 큰 반김 길이(answer.ts GREET_MS[greetBig]와 같아야 한다 — 시험) */

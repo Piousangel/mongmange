@@ -32,7 +32,7 @@ import { INTERNAL_TEST, devMenuMode } from '../buildKind';
 import { cancelMorning, openSettings, permission, requestPermission, scheduleMorning } from './notify';
 import { boot, dispatch, getSnapshot, getV3, goBackground, goForeground, install, isV3Mode, now, onEffects, setMeta, takeBootGreeting, tickNow, tzOffsetNow, useGame } from './store';
 import { InkstoneSheet, WordSheet, type WordPick } from '../screens/V3Sheets';
-import { CUE } from '../render/answer';
+import { CUE, cueLength } from '../render/answer';
 import type { V3Home } from '../screens/GameHome';
 import {
   CAPTION_FADE_MS,
@@ -51,7 +51,7 @@ import {
   type GreetQueue,
 } from './v3Flow';
 import { GREET_MS } from '../render/answer';
-import { A11Y_GRIND_MS, WORD_SHEET_INITIAL, cueOf, firstObjectCue, handoverEvent, homeMournOf, shareOmitNights, sheetGrindMode, sheetGrindOn, sheetGrindStep, wordSheetClose, wordSheetOnAppState, type SheetGrindEvent, type V3Cue } from './v3Flow';
+import { A11Y_GRIND_MS, WORD_SHEET_INITIAL, cueOf, firstObjectCue, handoverEvent, homeMournOf, shareOmitNights, sheetGrindMode, sheetGrindOn, sheetGrindStep, wordSheetClose, wordSheetOnAppState, WORD_CHIP_KEYS, tomorrowNoteShown, wordChipsShown, type SheetGrindEvent, type V3Cue } from './v3Flow';
 import { rejectText } from './text';
 import { requestReview } from './review';
 import { createReviewAsker, firstDayNotifOf } from './reviewPolicy';
@@ -272,6 +272,17 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
       }, wait);
     };
     showCaptionRef.current = showCaption;
+    /** R11 '내일 꿈' 예고: 대답 몸짓이 끝난 뒤 같은 자막 띠에 한 줄(앞 줄과 겹치지 않게 같은 대기열). 쓴 글자는 넣지 않는다. 횟수는 세이브에 쓰지 않는다 */
+    const showTomorrowNote = (delay: number) => {
+      const wait = Math.max(delay, captionBusyUntil.current - Date.now());
+      captionBusyUntil.current = Date.now() + wait + CAPTION_HOLD_MS + CAPTION_FADE_MS + 200;
+      later(() => {
+        if (kindRef.current !== 'day' || !textAllowed(Date.now(), quiet.current.until)) return;
+        const text = t('v3.tomorrow.note');
+        setCaption({ text, key: ++cueSeq.current });
+        if (Platform.OS === 'ios') announce(text);
+      }, wait);
+    };
     const handle = (effects: v3.V3Effect[], ev: Parameters<Parameters<typeof onEffects>[0]>[1], st: sim.State) => {
         setNowT(now());
         const jeongOn = isV3Mode() && isOn('jeong');
@@ -316,7 +327,12 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
               pendingWord.current = null;
               if (pick) {
                 const w = layout(width, height);
-                setCue(cueOf(pick.interpretation, width * 0.5, w.objectsY, ++cueSeq.current)); // v3 붓 = 가운데 칸
+                const answer = cueOf(pick.interpretation, width * 0.5, w.objectsY, ++cueSeq.current);
+                setCue(answer); // v3 붓 = 가운데 칸
+                // R11: 애도 날(홈 애도)·곁 대답(그물)이 아니고 첫 7밤이면, 대답 몸짓이 끝난 뒤 '내일 꿈' 한 줄
+                const b = getSnapshot().v3;
+                const mourn = b ? homeMournOf(st.cards, v3.cardScenes({ sim: st, v3: b })) : false;
+                if (tomorrowNoteShown({ cards: st.cards.length, mourn, net: answer.net })) showTomorrowNote(cueLength(answer.kind) + 300);
                 // 모든 대답에 같은 알림 한 줄(곁 대답만 다르면 위기 판정이 들린다, 리뷰 M2)
                 announce(t('v3.answer.a11y'));
               }
@@ -873,6 +889,7 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
             covered={wordSheet.cover}
             ink={v3.inkCells(full)}
             names={state?.name?.text ? [state.name.text] : []}
+            chips={wordChipsShown(state?.cards.length ?? 0) ? WORD_CHIP_KEYS.map((k) => t(k)) : undefined}
             onClose={() => setWordSheet(wordSheetClose)}
             onPick={(p) => {
               // 12-02 결정 1: 긋기 단계 없음 — 시트를 닫고 바로 건넨다. 붓이 스스로 몽망이에게 닿는 연출은 wordAccepted의 대답 신호(붓 칸에서)

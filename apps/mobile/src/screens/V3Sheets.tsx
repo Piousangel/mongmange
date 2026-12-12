@@ -24,6 +24,7 @@ export function WordSheet({
   names,
   onPick,
   onClose,
+  chips,
 }: {
   visible: boolean;
   covered: boolean;
@@ -31,6 +32,8 @@ export function WordSheet({
   names: string[];
   onPick: (p: WordPick) => void;
   onClose: () => void;
+  /** R7: 첫 3밤만 넘기는 예시 칩 낱말(탭하면 입력칸에 채워진다, 바로 건네지 않음) */
+  chips?: readonly string[];
 }) {
   const [raw, setRaw] = useState('');
   // 시트가 숨겨지면(닫기·잠·아침·앱 전환) 확정하지 않은 글자를 바로 버린다(리뷰 H2)
@@ -86,6 +89,15 @@ export function WordSheet({
           testID="v3-word-input"
         />
       </View>
+      {chips && chips.length > 0 && (
+        <View style={styles.chips} testID="v3-word-chips">
+          {chips.map((w, i) => (
+            <Pressable key={i} onPress={() => setRaw(w)} style={styles.chip} accessibilityRole="button" accessibilityLabel={t('v3.word.chip.a11y', { word: w })} testID={`v3-word-chip-${i}`}>
+              <KText style={styles.chipText}>{w}</KText>
+            </Pressable>
+          ))}
+        </View>
+      )}
       <KText style={[styles.sub, over && styles.warn]} accessibilityLiveRegion="polite" testID="v3-word-note">
         {over ? t('v3.word.tooLong', { n: ink }) : t('v3.word.hint')}
       </KText>
@@ -180,6 +192,9 @@ const styles = StyleSheet.create({
   cover: { backgroundColor: PALETTE.day.bg },
   inputRow: { alignSelf: 'center', width: 240, borderBottomWidth: 1, borderColor: PALETTE.day.textSub },
   input: { fontFamily: SERIF, fontSize: 26, lineHeight: 36, color: PALETTE.day.text, textAlign: 'center', paddingVertical: 8, minHeight: 52 },
+  chips: { flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: 8 },
+  chip: { minHeight: 44, minWidth: 64, paddingHorizontal: 16, justifyContent: 'center', alignItems: 'center', borderRadius: 22, borderWidth: 1, borderColor: PALETTE.day.textSub },
+  chipText: { fontFamily: SERIF, fontSize: 16, color: PALETTE.day.text, textAlign: 'center' },
   sub: { fontFamily: SANS, fontSize: 13, lineHeight: 19, color: PALETTE.day.textSub, textAlign: 'center' },
   warn: { color: PALETTE.day.text },
   actions: { marginTop: 6, alignItems: 'center', gap: 4 },
