@@ -9,6 +9,9 @@ export const DOCS = join(ROOT, '../../docs/release');
 /** 테스터판(빌드 2) 보호책임자 칸 — 오너가 상호를 채우기 전 정본의 글자 그대로 */
 export const OFFICER_SLOT = { ko: '[성명 또는 상호 — 오너 기입]', en: '[Name or business name — owner to fill]' };
 export const OFFICER = '시험상호';
+/** 테스터판 시행일 칸(PM 12-12 — POLICY_EFFECTIVE_DATE로 채움)과 시험용 채운 값 */
+export const EFFECTIVE_SLOT = { ko: '[게시일 — 오너 기입]', en: '[Posting date — owner to fill]' };
+export const EFFECTIVE_FILLED = { ko: '2026년 12월 14일', en: 'December 14, 2026' };
 
 /** docs/release의 처리방침 네 파일을 dir로 복사하고, 테스터판 보호책임자 칸을 채운다(W7 성공 경로 = '기입한 사본') */
 export function filledDocs(dir, officer = OFFICER) {
@@ -17,7 +20,8 @@ export function filledDocs(dir, officer = OFFICER) {
     const p = join(dir, `privacy-policy-tester.${l}.md`);
     const md = readFileSync(p, 'utf8');
     if (!md.includes(OFFICER_SLOT[l])) throw new Error(`시험 준비: 테스터판 ${l}에 보호책임자 칸이 없다`);
-    writeFileSync(p, md.replace(OFFICER_SLOT[l], officer));
+    // 시행일 칸(PM 12-12)도 채운 사본 — 성공 경로 시험은 '게시 준비가 끝난' 방침을 쓴다
+    writeFileSync(p, md.replace(OFFICER_SLOT[l], officer).replace(EFFECTIVE_SLOT[l], EFFECTIVE_FILLED[l]));
   }
   return dir;
 }

@@ -11,7 +11,7 @@ import { cleanDocs, filledDocs, keysFile, signedSrc, testKey } from './helpers.m
 
 const FP = Array.from({ length: 32 }, (_, i) => (i * 7 + 16).toString(16).toUpperCase().padStart(2, '0')).join(':');
 const API = 'https://mong-api-abc123-du.a.run.app';
-const ENV = { APPLE_TEAM_ID: 'A1B2C3D4E5', ANDROID_CERT_SHA256: FP, APP_STORE_ID: '6739012345', API_ORIGIN: API };
+const ENV = { APPLE_TEAM_ID: 'A1B2C3D4E5', ANDROID_CERT_SHA256: FP, APP_STORE_ID: '6739012345', API_ORIGIN: API, POLICY_EFFECTIVE_DATE: '2026-12-14' };
 const LAUNCH = { ...ENV, SITE_MODE: 'launch' };
 const DAY = 86_400_000;
 

@@ -16,7 +16,7 @@ const OUT = path.resolve(process.argv.slice(2).find((a) => !a.startsWith('--')) 
 const FP = Array.from({ length: 32 }, (_, i) => (i * 7 + 16).toString(16).toUpperCase().padStart(2, '0')).join(':');
 const ENV = { APPLE_TEAM_ID: 'A1B2C3D4E5', ANDROID_CERT_SHA256: FP, APP_STORE_ID: '6739012345', API_ORIGIN: 'https://mong-api-abc123-du.a.run.app', SITE_ORIGIN: 'https://mongmang.ink',
   // 테스터판 보호책임자 칸(W7) — 캡처용 가짜 값. 실제 배포 값은 오너가 배포 환경에 넣는다
-  PRIVACY_OFFICER: '캡처용 상호' };
+  PRIVACY_OFFICER: '캡처용 상호', POLICY_EFFECTIVE_DATE: '2026-12-14' };
 
 const tmp = mkdtempSync(path.join(tmpdir(), 'web-prelaunch-'));
 const pub = path.join(tmp, 'public');
