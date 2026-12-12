@@ -14,6 +14,12 @@ import { markdownToHtml, stripInternal } from './markdown.mjs';
 /** 사실을 마지막으로 정본과 대조한 날(sitemap lastmod·facts '마지막 확인') */
 export const FACTS_CHECKED = '2026-11-25';
 export const MODES = ['prelaunch', 'launch'];
+/**
+ * 빌드 범위(SITE_SCOPE). full(기본) = 앱 링크·서버 의존 산출물까지 전부(Firebase Hosting) /
+ * pages = 출시 전 페이지만(R15, Play 비공개 테스트 방침 URL용 Cloudflare Pages 직접 업로드) — AASA·assetlinks·/m·/delete·웹 뷰어·원격 문서 없음.
+ * 출시 전 전용이라 SITE_MODE=launch와 함께 쓸 수 없다.
+ */
+export const SCOPES = ['full', 'pages'];
 export const CONTACT = 'hello@mongmang.ink';
 
 /**
@@ -31,8 +37,11 @@ export const PAGES = [
   { path: '/privacy', file: 'privacy/index.html', lang: 'ko', index: true, pair: '/en/privacy' },
   { path: '/en/privacy', file: 'en/privacy/index.html', lang: 'en', index: true, pair: '/privacy' },
   // 손으로 쓴 기존 페이지(B2) — 한·영 한 파일
-  { path: '/delete', file: 'delete/index.html', lang: 'ko', index: true, handwritten: true },
+  { path: '/delete', file: 'delete/index.html', lang: 'ko', index: true, handwritten: true, appOnly: true },
 ];
+
+/** 범위에 실리는 페이지 — 페이지만 모드는 서버가 답하는 appOnly(/delete)를 뺀다(sitemap·llms.txt·링크·검사의 기준) */
+export const pagesOf = (scope = 'full') => PAGES.filter((pg) => scope !== 'pages' || !pg.appOnly);
 
 /** 실제 렌더 캡처(D-04). 원본은 docs/app/ — 출처는 geo-v1.md 4절 */
 export const IMAGES = {
@@ -246,7 +255,7 @@ export function jsonLd(kind, lang, origin) {
   return JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }).replace(/</g, '\\u003c');
 }
 
-function layout({ page, title, description, body, ld, origin }) {
+function layout({ page, title, description, body, ld, origin, scope = 'full' }) {
   const u = UI[page.lang];
   const pair = PAGES.find((p) => p.path === page.pair);
   const ko = page.lang === 'ko' ? page : pair;
@@ -290,7 +299,7 @@ ${body}
 </main>
 <footer>
   <p>${esc(u.footer)} · <span class="mailtext">${CONTACT}</span></p>
-  <ul>${u.nav.slice(1).map(([href, label]) => `<li><a href="${href}">${esc(label)}</a></li>`).join('')}<li><a href="/delete">${esc(u.delete)}</a></li></ul>
+  <ul>${u.nav.slice(1).map(([href, label]) => `<li><a href="${href}">${esc(label)}</a></li>`).join('')}${scope === 'pages' ? '' : `<li><a href="/delete">${esc(u.delete)}</a></li>`}</ul>
 </footer>
 </body>
 </html>
@@ -304,7 +313,7 @@ const fig = (key, lang, { caption = true, eager = false, link = false } = {}) =>
 const factsDl = (lang) => `<dl>${FACTS[lang].rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v === CONTACT ? `<span class="mailtext">${v}</span>` : esc(v)}</dd>`).join('')}</dl>`;
 const p = (path, lang) => (lang === 'ko' ? path : `/en${path === '/' ? '' : path}`);
 
-function home(lang) {
+function home(lang, scope = 'full') {
   const f = FACTS[lang];
   const u = UI[lang];
   return `<h1>${esc(f.name)}</h1>
@@ -318,7 +327,7 @@ ${u.tester.map((t) => `<p>${esc(t)}</p>`).join('\n')}
 <p class="mail">${CONTACT}</p>
 <p class="note">${esc(u.iphone)}</p></section>
 <section aria-labelledby="more"><h2 id="more">${esc(u.more)}</h2>
-<ul><li><a href="${p('/facts', lang)}">${esc(u.factsH)}</a></li><li><a href="${p('/press', lang)}">${esc(u.pressH)}</a></li><li><a href="${p('/privacy', lang)}">${esc(u.nav[3][1])}</a></li><li><a href="/delete">${esc(u.delete)}</a></li></ul></section>`;
+<ul><li><a href="${p('/facts', lang)}">${esc(u.factsH)}</a></li><li><a href="${p('/press', lang)}">${esc(u.pressH)}</a></li><li><a href="${p('/privacy', lang)}">${esc(u.nav[3][1])}</a></li>${scope === 'pages' ? '' : `<li><a href="/delete">${esc(u.delete)}</a></li>`}</ul></section>`;
 }
 
 function facts(lang, mode) {
@@ -392,10 +401,12 @@ ${html}
 
 /**
  * 생성 페이지 전부. @returns {Record<string,string>} public/ 상대 경로 → 내용
- * @param {{ origin: string, privacyMd: { ko: string, en: string, tester: { ko: string, en: string } }, mode?: 'prelaunch'|'launch' }} o
+ * @param {{ origin: string, privacyMd: { ko: string, en: string, tester: { ko: string, en: string } }, mode?: 'prelaunch'|'launch', scope?: 'full'|'pages' }} o
  */
-export function renderSite({ origin, privacyMd, mode = 'prelaunch' }) {
+export function renderSite({ origin, privacyMd, mode = 'prelaunch', scope = 'full' }) {
   if (!MODES.includes(mode)) throw new Error(`SITE_MODE는 ${MODES.join('·')} 중 하나`);
+  if (!SCOPES.includes(scope)) throw new Error(`SITE_SCOPE는 ${SCOPES.join('·')} 중 하나`);
+  if (scope === 'pages' && mode === 'launch') throw new Error('SITE_SCOPE=pages는 출시 전 전용이다(SITE_MODE=launch와 함께 쓸 수 없다)');
   const out = {};
   for (const page of PAGES.filter((pg) => !pg.handwritten)) {
     const lang = page.lang;
@@ -425,18 +436,18 @@ export function renderSite({ origin, privacyMd, mode = 'prelaunch' }) {
     } else {
       title = `${f.name} · ${f.tagline}`;
       description = f.summary;
-      body = home(lang);
+      body = home(lang, scope);
       ld = jsonLd('home', lang, origin);
     }
-    out[page.file] = layout({ page, title, description, body, ld, origin });
+    out[page.file] = layout({ page, title, description, body, ld, origin, scope });
   }
-  out['sitemap.xml'] = sitemap(origin);
-  out['llms.txt'] = llms(origin, mode);
+  out['sitemap.xml'] = sitemap(origin, scope);
+  out['llms.txt'] = llms(origin, mode, scope);
   return out;
 }
 
-export function sitemap(origin) {
-  const urls = PAGES.filter((pg) => pg.index)
+export function sitemap(origin, scope = 'full') {
+  const urls = pagesOf(scope).filter((pg) => pg.index)
     .map((pg) => {
       const pair = PAGES.find((q) => q.path === pg.pair);
       const alt = pair
@@ -451,7 +462,7 @@ export function sitemap(origin) {
 /**
  * llms.txt(llmstxt.org 형식): H1 · `>` 요약 · 제목 없는 본문(사실 목록) · H2마다 링크 목록만(리뷰 L6)
  */
-export function llms(origin, mode = 'prelaunch') {
+export function llms(origin, mode = 'prelaunch', scope = 'full') {
   const ko = FACTS.ko;
   const en = FACTS.en;
   const list = (rows) => rows.map(([k, v]) => `- ${k}: ${v}`).join('\n');
@@ -482,8 +493,8 @@ ${list(ko.rows)}
 - [프레스킷](${origin}/press): 한국어 프레스킷
 - [${pv[0]}](${origin}/en/privacy): ${mode === 'launch' ? 'privacy policy for the app' : 'privacy policy for the Android closed test build and test sign-up email'}
 - [${pv[1]}](${origin}/privacy): ${mode === 'launch' ? '앱 개인정보처리방침' : 'Android 비공개 테스트 빌드와 테스트 신청 메일의 개인정보처리방침'}
-- [Delete your data](${origin}/delete): how to delete what you stored on the server
-
+${scope === 'pages' ? '' : `- [Delete your data](${origin}/delete): how to delete what you stored on the server
+`}
 ## Optional
 
 - [Home](${origin}/en): pre-launch page and closed test information

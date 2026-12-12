@@ -9,6 +9,10 @@
 //   SITE_ORIGIN          (선택) 기본 https://mongmang.ink — og:image 절대 주소
 //   SITE_MODE            (선택) prelaunch(기본) | launch — launch면 /privacy가 처리방침 정본 전체(내부 메모·기입 칸이 렌더 HTML에 남으면 실패)
 //   API_ORIGIN           앱 API(Cloud Run 서울) 출처 https://… — /delete 페이지가 글귀를 이 주소로만 직접 보낸다(국외 CDN 엣지를 거치지 않게, 2-1)
+//   SITE_SCOPE           (선택) full(기본) | pages — pages = '페이지만 모드'(R15): `/`·`/facts`·`/press`·`/privacy`(한·영)와 sitemap·robots·llms.txt만 만든다.
+//                        AASA·assetlinks·/m·/delete·웹 뷰어(/w)·원격 문서(config·content)는 만들지 않고, APPLE_TEAM_ID·ANDROID_CERT_SHA256·APP_STORE_ID·API_ORIGIN도
+//                        요구하지 않는다(Play 비공개 테스트 방침 URL용 — Cloudflare Pages 직접 업로드, 앱 링크·서버 배포 전). 출시 전 전용: SITE_MODE=launch와 함께면 실패.
+//                        톤·링크·외부 스크립트·기입 칸·PRIVACY_OFFICER(W7) 검사는 그대로다. 빌드 경고에 '페이지만 모드'가 찍힌다.
 //   PRIVACY_OFFICER      (선택) 테스터판 방침 11절 보호책임자 '성명(또는 상호)' 칸 값(오너 11-25: 상호). 저장소에 두지 않는다.
 //                        없고 방침 md의 칸도 비어 있으면 출시 전 모드도 빌드 실패(README W7) — 오너가 넣기 전에는 배포가 막힌다
 // 하나라도 비었거나 형식이 틀리거나 자리표시자 같은 값(0000…·같은 바이트 반복)이면 **실패**한다. 값은 오류 문구에 싣지 않는다.
@@ -45,7 +49,7 @@ import {
 } from '@mong/contract';
 import { buildSync } from 'esbuild';
 import { stripInternal } from './markdown.mjs';
-import { CONTACT, hasOfficerSlot, MODES, PAGES, readPrivacy, renderSite } from './site.mjs';
+import { CONTACT, hasOfficerSlot, MODES, pagesOf, readPrivacy, renderSite, SCOPES } from './site.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const ROOT = join(HERE, '..');
@@ -123,35 +127,47 @@ export class BuildError extends Error {
 /** 환경 변수 → 주입 값. 문제는 이름과 이유만(값은 싣지 않음) */
 export function readInjected(env) {
   const problems = [];
+  const scope = (env.SITE_SCOPE ?? 'full').trim() || 'full';
+  if (!SCOPES.includes(scope)) problems.push(`SITE_SCOPE는 ${SCOPES.join('·')} 중 하나여야 한다`);
+  const pagesOnly = scope === 'pages';
   const team = (env.APPLE_TEAM_ID ?? '').trim();
-  if (!team) problems.push('APPLE_TEAM_ID가 비어 있다(오너: Apple Developer 계정 → Membership)');
+  if (pagesOnly) {
+    // 페이지만 모드: 앱 링크·서버 값은 쓰지 않는다 — 있어도 무시(산출물에 들어가지 않는다)
+  } else if (!team) problems.push('APPLE_TEAM_ID가 비어 있다(오너: Apple Developer 계정 → Membership)');
   else if (!/^[A-Z0-9]{10}$/.test(team) || looksPlaceholder(team)) problems.push('APPLE_TEAM_ID 형식이 아니다(대문자·숫자 10자)');
 
-  const fps = (env.ANDROID_CERT_SHA256 ?? '').split(',').map((s) => s.trim().toUpperCase()).filter(Boolean);
-  if (!fps.length) problems.push('ANDROID_CERT_SHA256이 비어 있다(EAS 업로드 키·Play 앱 서명 키 SHA-256, 쉼표로)');
+  const fps = pagesOnly ? [] : (env.ANDROID_CERT_SHA256 ?? '').split(',').map((s) => s.trim().toUpperCase()).filter(Boolean);
+  if (pagesOnly) {
+    // 위와 같다
+  } else if (!fps.length) problems.push('ANDROID_CERT_SHA256이 비어 있다(EAS 업로드 키·Play 앱 서명 키 SHA-256, 쉼표로)');
   for (const [i, f] of fps.entries()) {
     if (!FP.test(f) || looksPlaceholder(f)) problems.push(`ANDROID_CERT_SHA256 ${i + 1}번째 값이 SHA-256 지문 형식이 아니다(AA:BB:… 32바이트)`);
   }
   if (new Set(fps).size !== fps.length) problems.push('ANDROID_CERT_SHA256에 같은 지문이 두 번 있다');
 
   const storeId = (env.APP_STORE_ID ?? '').trim();
-  if (!storeId) problems.push('APP_STORE_ID가 비어 있다(App Store Connect 앱 id, 숫자)');
+  if (pagesOnly) {
+    // 위와 같다
+  } else if (!storeId) problems.push('APP_STORE_ID가 비어 있다(App Store Connect 앱 id, 숫자)');
   else if (!/^\d{6,12}$/.test(storeId) || looksPlaceholder(storeId)) problems.push('APP_STORE_ID 형식이 아니다(숫자 6~12자)');
 
   const origin = (env.SITE_ORIGIN ?? 'https://mongmang.ink').trim().replace(/\/+$/, '');
   if (!/^https:\/\/[a-z0-9.-]+$/.test(origin)) problems.push('SITE_ORIGIN은 https://호스트 형식이어야 한다');
 
   const apiOrigin = (env.API_ORIGIN ?? '').trim().replace(/\/+$/, '');
-  if (!apiOrigin) problems.push('API_ORIGIN이 비어 있다(Cloud Run mong-api 주소 https://…, B6 배포 뒤)');
+  if (pagesOnly) {
+    // 위와 같다
+  } else if (!apiOrigin) problems.push('API_ORIGIN이 비어 있다(Cloud Run mong-api 주소 https://…, B6 배포 뒤)');
   else if (!/^https:\/\/[a-z0-9.-]+$/.test(apiOrigin) || /example|placeholder|localhost/i.test(apiOrigin)) problems.push('API_ORIGIN은 https://호스트 형식이어야 한다');
   const mode = (env.SITE_MODE ?? 'prelaunch').trim() || 'prelaunch';
   if (!MODES.includes(mode)) problems.push(`SITE_MODE는 ${MODES.join('·')} 중 하나여야 한다`);
+  if (pagesOnly && mode === 'launch') problems.push('SITE_SCOPE=pages(페이지만 모드)는 출시 전 전용이다 — SITE_MODE=launch와 함께 쓸 수 없다');
   // 보호책임자 상호(선택, W7). 정규화(NFC·제어/서식 문자 제거·공백 접기) 뒤 검사 — '채운 듯 보이지만 빈' 값을 막는다(리뷰 R1)
   const officer = normalizeOfficer(env.PRIVACY_OFFICER ?? '');
   if ((env.PRIVACY_OFFICER ?? '').trim() && !officerOk(officer)) {
     problems.push('PRIVACY_OFFICER 형식이 아니다(실제 성명 또는 상호: 의미 있는 글자 2자 이상·80자 이하, 괄호 [ ]·［ ］·【 】 등·| < >·자리표시자 낱말 없이)');
   }
-  return { problems, values: { team, fps, storeId, origin, apiOrigin, mode, officer } };
+  return { problems, values: { team, fps, storeId, origin, apiOrigin, mode, officer, scope } };
 }
 
 /** PRIVACY_OFFICER 정규화: NFC, 서식(Cf — 제로폭·방향 제어) 문자 제거, 제어(Cc)는 공백으로, 공백 접기·앞뒤 공백 제거 */
@@ -194,6 +210,8 @@ body:JSON.stringify({code:f.elements.code.value,phrase:f.elements.phrase.value})
 o.textContent=r.status===404?t.nf:r.status===400?t.bad:r.status===429?t.rl:t.err;})
 .catch(function(){o.textContent=t.err;}).then(function(){b.disabled=false;});});})();`;
 }
+/** 페이지만 모드가 src/에서 가져오는 파일(출시 전 페이지가 쓰는 정적 파일) */
+const PAGES_ONLY_SRC = /^(?:robots\.txt|img\/.+)$/;
 const TEXT = /\.(html|json|txt|xml)$|apple-app-site-association$/;
 
 /** 공개키 자리(B4): 앱 번들의 원격 문서 공개키 목록과 같은 값을 둔다(C11). 비어 있으면 '아직 키 없음' */
@@ -255,20 +273,25 @@ export function build({
   now = Date.now(),
 } = {}) {
   const { problems, values } = readInjected(env);
+  const pagesOnly = values.scope === 'pages';
   const warnings = [];
-  const remote = readRemoteKeys(remoteKeysPath);
+  if (pagesOnly) warnings.push('페이지만 모드(SITE_SCOPE=pages): AASA·assetlinks·/m·/delete·웹 뷰어·원격 문서(config·content)는 만들지 않았다 — 출시 전 페이지만(앱 링크·서버 의존 없음)');
+  // 페이지만 모드는 원격 문서를 싣지 않으니 공개키·서명 검사도 하지 않는다
+  const remote = pagesOnly ? { keys: [], problems: [] } : readRemoteKeys(remoteKeysPath);
   problems.push(...remote.problems);
-  if (existsSync(appKeysPath)) {
+  if (pagesOnly) {
+    // 앱 번들 키 대조 없음
+  } else if (existsSync(appKeysPath)) {
     const app = readRemoteKeys(appKeysPath);
     problems.push(...app.problems.map((p) => `앱 번들 키 목록: ${p}`));
     if (!app.problems.length && !sameKeys(remote.keys, app.keys)) problems.push('remote-public-keys.json과 앱 번들 공개키 목록(apps/mobile/src/net/remote-public-keys.json)이 다르다 — 앱이 이 배포를 unknown_kid로 버린다');
   } else if (remote.keys.length) {
     warnings.push('앱 번들 공개키 목록(apps/mobile/src/net/remote-public-keys.json)이 없어 remote-public-keys.json과 대조하지 못했다(C11)');
   }
-  const app = JSON.parse(readFileSync(appJsonPath, 'utf8')).expo;
+  const app = pagesOnly ? {} : JSON.parse(readFileSync(appJsonPath, 'utf8')).expo;
   const iosBundle = app.ios?.bundleIdentifier;
   const androidPackage = app.android?.package;
-  if (!iosBundle || !androidPackage) problems.push('apps/mobile/app.json에 ios.bundleIdentifier·android.package가 없다');
+  if (!pagesOnly && (!iosBundle || !androidPackage)) problems.push('apps/mobile/app.json에 ios.bundleIdentifier·android.package가 없다');
 
   const tokens = {
     APPLE_TEAM_ID: values.team,
@@ -278,8 +301,7 @@ export function build({
     APP_STORE_ID: values.storeId,
     API_ORIGIN: values.apiOrigin,
     SITE_ORIGIN: values.origin,
-    DELETE_SCRIPT: deleteScript(values.apiOrigin),
-    CSP_DELETE_SCRIPT_HASH: `sha256-${createHash('sha256').update(deleteScript(values.apiOrigin)).digest('base64')}`,
+    ...(pagesOnly ? {} : { DELETE_SCRIPT: deleteScript(values.apiOrigin), CSP_DELETE_SCRIPT_HASH: `sha256-${createHash('sha256').update(deleteScript(values.apiOrigin)).digest('base64')}` }),
   };
   if (problems.length) throw new BuildError(problems);
 
@@ -289,6 +311,7 @@ export function build({
   for (const src of walk(srcDir)) {
     const rel = relative(srcDir, src);
     if (rel.endsWith('.gitkeep') || rel.endsWith('.DS_Store')) continue;
+    if (pagesOnly && !PAGES_ONLY_SRC.test(rel)) continue; // 페이지만 모드: robots.txt·img/만(.well-known·delete·config·content는 싣지 않는다)
     const dest = join(outDir, rel);
     mkdirSync(dirname(dest), { recursive: true });
     if (TEXT.test(rel)) {
@@ -306,7 +329,7 @@ export function build({
       warnings.push(`PRIVACY_OFFICER를 넣었지만 ${values.mode === 'launch' ? '처리방침 정본 17절' : '테스터판 방침'}에 채울 보호책임자 칸이 없다(이미 채워졌거나 문구가 바뀜)`);
     }
   }
-  const pages = renderSite({ origin: values.origin, privacyMd, mode: values.mode });
+  const pages = renderSite({ origin: values.origin, privacyMd, mode: values.mode, scope: values.scope });
   // 출시 전 모드: 정본은 게시하지 않으니 정본의 내부 메모·기입 칸은 경고만(게시되는 테스터판은 렌더 HTML 검사 ⑦이 실패시킨다, W7).
   // 출시 모드는 정본 렌더 HTML을 ⑦이 실패시킨다(K32)
   if (values.mode === 'prelaunch') {
@@ -325,8 +348,8 @@ export function build({
 
   let live;
   try {
-    live = buildLive(outDir);
-    check(outDir, { ...values, iosBundle, androidPackage, firebaseJson: readFirebaseJson(firebaseJsonPath), live, remoteKeys: remote.keys, now, warnings });
+    live = pagesOnly ? undefined : buildLive(outDir);
+    check(outDir, { ...values, iosBundle, androidPackage, firebaseJson: pagesOnly ? undefined : readFirebaseJson(firebaseJsonPath), live, remoteKeys: remote.keys, now, warnings });
   } catch (e) {
     rmSync(outDir, { recursive: true, force: true });
     throw e;
@@ -438,25 +461,29 @@ export function check(out, v) {
     if (TEXT.test(rel) && /\{\{[A-Z0-9_]+\}\}/.test(read(out, rel))) problems.push(`${rel}: 채워지지 않은 {{…}} 자리가 남았다`);
   }
 
-  // ② 딥링크 파일
-  const aasa = json('.well-known/apple-app-site-association');
+  const pagesOnly = v.scope === 'pages';
+  // ② 딥링크 파일(페이지만 모드는 만들지 않으니 있어서도 안 된다)
+  if (pagesOnly) {
+    for (const rel of ['.well-known', 'delete', 'm', 'w', 'config', 'content']) if (existsSync(join(out, rel))) problems.push(`${rel}/: 페이지만 모드(SITE_SCOPE=pages)에 앱 링크·서버 의존 산출물이 있다`);
+  }
+  const aasa = pagesOnly ? null : json('.well-known/apple-app-site-association');
   const ids = aasa?.applinks?.details?.flatMap((d) => d.appIDs ?? []) ?? [];
   if (aasa && (ids.length !== 1 || ids[0] !== `${v.team}.${v.iosBundle}`)) problems.push('AASA appIDs가 팀 ID.번들 id 하나가 아니다');
   const paths = aasa?.applinks?.details?.flatMap((d) => (d.components ?? []).map((c) => c['/'])) ?? [];
   if (aasa && JSON.stringify(paths) !== JSON.stringify(['/m/*'])) problems.push('AASA는 /m/* 하나만 앱으로 열어야 한다');
-  const al = json('.well-known/assetlinks.json');
+  const al = pagesOnly ? null : json('.well-known/assetlinks.json');
   const t = al?.[0]?.target;
   if (al && (t?.package_name !== v.androidPackage || !Array.isArray(t?.sha256_cert_fingerprints) || !t.sha256_cert_fingerprints.length || !t.sha256_cert_fingerprints.every((f) => FP.test(f)))) {
     problems.push('assetlinks.json의 패키지·지문이 맞지 않다');
   }
 
   // ③ 원격 설정·콘텐츠
-  const cfg = json('config/v1.json');
+  const cfg = pagesOnly ? null : json('config/v1.json');
   if (cfg) {
     const r = remoteConfigStrictSchema.safeParse(cfg);
     if (!r.success) problems.push(`config/v1.json 스키마: ${r.error.issues.map((i) => `${i.path.join('.')} ${i.message}`).join('; ')}`);
   }
-  const man = json('content/v1.json');
+  const man = pagesOnly ? null : json('content/v1.json');
   if (man) {
     const r = contentManifestSchema.safeParse(man);
     if (!r.success) problems.push(`content/v1.json 스키마: ${r.error.issues.map((i) => `${i.path.join('.')} ${i.message}`).join('; ')}`);
@@ -486,7 +513,7 @@ export function check(out, v) {
       checkOrphans(out, 'content/motifs', new Set(r.data.motifs.map((m) => m.url.slice(1))), '모티프', problems);
     }
   }
-  checkRemoteSigs({ cfg, man }, v, problems);
+  if (!pagesOnly) checkRemoteSigs({ cfg, man }, v, problems);
 
   // ④ HTML: 외부 스크립트·분석·비콘 없음, 외부 주소는 스토어·자기 도메인만(링크 코드가 새지 않게).
   //    CSP(default-src 'none')와 referrer no-referrer가 **두 겹**으로 있어야 한다(리뷰 m3·m4)
@@ -681,6 +708,7 @@ export function visibleText(html) {
  * 톤(느낌표·이모지) · 처리방침 내부 상자 제거. 기준은 scripts/site.mjs PAGES 한 곳
  */
 function checkPages(out, v, problems) {
+  const PAGES = pagesOf(v.scope);
   const origin = v.origin ?? 'https://mongmang.ink';
   const has = (rel) => existsSync(join(out, rel)) && statSync(join(out, rel)).isFile();
   const htmlFiles = walk(out).filter((f) => f.endsWith('.html')).map((f) => relative(out, f));
@@ -710,7 +738,9 @@ function checkPages(out, v, problems) {
     const path = decodeURI(url.replace(/[?#].*$/, '')) || '/';
     if (path === '/') return 'index.html';
     if (routes.has(path)) return routes.get(path).slice(1);
-    return has(path.slice(1)) ? path.slice(1) : null;
+    if (has(path.slice(1))) return path.slice(1);
+    // 페이지만 모드(Cloudflare Pages 등 firebase.json rewrite 없음): /privacy → privacy/index.html
+    return v.scope === 'pages' && has(`${path.slice(1)}/index.html`) ? `${path.slice(1)}/index.html` : null;
   };
 
   for (const rel of htmlFiles) {
@@ -847,8 +877,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   try {
     const { files, warnings, live } = build();
     for (const w of warnings) console.warn(`경고: ${w}`);
-    console.log(`정적 빌드 완료: public/ ${files.length}개 원본 파일 — ${files.join(', ')}`);
-    console.log(`웹 뷰어: ${live.live} ${live.liveBytes}B (gzip ${live.liveGzip}B), CanvasKit ${CK_VERSION} js gzip ${live.ckJsGzip}B · wasm ${live.wasmBytes}B (gzip ${live.wasmGzip}B)`);
+    console.log(`정적 빌드 완료${live ? '' : '(페이지만 모드)'}: public/ ${files.length}개 원본 파일 — ${files.join(', ')}`);
+    if (live) console.log(`웹 뷰어: ${live.live} ${live.liveBytes}B (gzip ${live.liveGzip}B), CanvasKit ${CK_VERSION} js gzip ${live.ckJsGzip}B · wasm ${live.wasmBytes}B (gzip ${live.wasmGzip}B)`);
   } catch (e) {
     console.error(e instanceof BuildError ? e.message : String(e));
     process.exit(1);

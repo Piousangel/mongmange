@@ -1,6 +1,6 @@
 # Privacy Policy for the Mongmangi Test Build
 
-- Applies to: the Mongmangi **test build** distributed from December 19, 2026 (Google Play closed test, Android) and emails asking to join the test
+- Applies to: the Mongmangi **closed test build** (Google Play closed test, Android), emails asking to join the test, and launch-notice emails
 - Effective date: December 19, 2026
 - Contact: hello@mongmang.ink
 
@@ -60,6 +60,7 @@ The following is stored only on your device and is not sent to us. It is deleted
 - What it is used for: only to add your address to the tester list of the Google Play closed test and to send you test information.
 - How it reaches us: email sent to hello@mongmang.ink is forwarded by Cloudflare Email Routing to the operator's Gmail. It is not stored on our server. Emails are read only by the operator (a person) and are not passed to AI tools.
 - When it is deleted: 30 days after the official launch, we delete the emails we received and your address in the tester list. If you ask earlier, we delete it right away.
+- Launch-notice email: the email address you leave in the Google Form to be told when the app launches is deleted after we send the launch notice once.
 - Only people aged 14 or older can ask to join the test.
 
 ## 5. Retention and deletion
