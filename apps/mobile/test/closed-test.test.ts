@@ -81,12 +81,17 @@ describe('eas.json closed-test 프로필', () => {
 describe('closed-test config 결과', () => {
   const env = { ...profileEnv('closed-test'), EAS_BUILD_ID: 'b-1', EAS_BUILD_GIT_COMMIT_HASH: 'c-1' };
   const out = resolve(env, withKeys);
-  it('패키지·번들 id·이름·앱 링크는 production과 같다(바뀌지 않음)', () => {
+  it('패키지·번들 id·이름은 production과 같다(바뀌지 않음)', () => {
     expect(out.android?.package).toBe('com.piousangel.mongmange');
     expect(out.ios?.bundleIdentifier).toBe('com.piousangel.mongmange');
     expect(out.name).toBe(app.name);
-    expect(out.ios?.associatedDomains).toEqual(['applinks:mongmang.ink']);
-    expect(out.android?.intentFilters).toEqual(app.android?.intentFilters);
+  });
+  it('앱 링크는 넣지 않는다(PM 12-12: Play 앱 서명 키 지문은 첫 업로드 뒤에야 나온다 — 닭과 달걀): mongmang.ink 필터·associatedDomains 없음, 다른 필터는 그대로', () => {
+    expect(out.ios?.associatedDomains ?? []).toEqual([]);
+    const hosts = (out.android?.intentFilters ?? []).flatMap((f) => (f.data ?? []).map((d) => d.host));
+    expect(hosts).not.toContain('mongmang.ink');
+    const others = (app.android?.intentFilters ?? []).filter((f) => !(f.data ?? []).some((d) => d.host === 'mongmang.ink'));
+    expect(out.android?.intentFilters ?? []).toEqual(others);
   });
   it('extra.closedTest = true(상수), 빌드마다 다른 EAS 값은 config에 없다(fingerprint 사고 재발 방지)', () => {
     expect(out.extra?.closedTest).toBe(true);
@@ -108,11 +113,16 @@ describe('closed-test config 결과', () => {
     expect(app.extra?.closedTest).toBeUndefined();
     expect(app.android?.package).toBe('com.piousangel.mongmange');
   });
-  it('앱 링크는 production과 같은 규칙: 키가 비었으면 EAS 빌드가 멈춘다(지금 app.json 상태)', () => {
-    expect(() => resolve(profileEnv('closed-test'))).toThrow(/withAppLinks.*androidCertSha256이 비어/);
+  it('키 자리가 비어도(지금 app.json) closed-test EAS 빌드는 멈추지 않는다 — 앱 링크가 없으므로', () => {
+    const bare = resolve(profileEnv('closed-test'));
+    expect(bare.extra?.closedTest).toBe(true);
+    expect(bare.android?.package).toBe('com.piousangel.mongmange');
   });
-  it('지문 1개면 closed-test도 멈춘다(Play 앱 서명 키 포함 2개 이상)', () => {
-    expect(() => resolve(profileEnv('closed-test'), { './plugins/withAppLinks': { androidCertSha256: [FP(1)] } })).toThrow(/2개 이상/);
+  it('production 가드는 그대로: 키가 비었거나 지문 1개면 멈춘다', () => {
+    expect(() => resolve(profileEnv('production'))).toThrow(/withSelfHostedUpdates|withAppLinks/);
+    const prodLinks = req('../plugins/withAppLinks.js') as Plugin;
+    const env = { EAS_BUILD: 'true', EAS_BUILD_PROFILE: 'production', EAS_BUILD_PLATFORM: 'android' };
+    expect(() => prodLinks(app as never, { env, androidCertSha256: [FP(1)] })).toThrow(/2개 이상/);
   });
 });
 
