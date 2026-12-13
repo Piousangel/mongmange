@@ -1,6 +1,6 @@
 {
  "rulesVer": "0.4.0",
- "note": "사전 정규화·대조 규칙(기계용). 사람용 설명은 README 3·4·5절. 순서가 곧 우선순위다. v0.2 = 독립 리뷰 C1·H2·H3·M2, v0.3 = 안전 검수(2026-11-24) 범주 반영: 조합 규칙·음운 접기·가림·초성 strong·무망감/짐/갇힘/작별·영어 구문·수단어 해시·캠페인 낮춤 / v0.4 = 보류 세트 v2 결과 문서 권고 6개를 범주 단위로 반영(완곡 핵·[대상]×[서술] 조합·자해 조합·영어 끼움/접미/삭제 오타·스포츠 예외·정규화 순서 명시). 보류 세트 v1·v2는 열지 않음",
+ "note": "사전 정규화·대조 규칙(기계용). 사람용 설명은 README 3·4·5절. 순서가 곧 우선순위다. v0.2 = 독립 리뷰 C1·H2·H3·M2, v0.3 = 안전 검수(2026-11-24) 범주 반영: 조합 규칙·음운 접기·가림·초성 strong·무망감/짐/갇힘/작별·영어 구문·수단어 해시·캠페인 낮춤 / v0.4 = 보류 세트 v2 결과 문서 권고 6개를 범주 단위로 반영(완곡 핵·[대상]×[서술] 조합·자해 조합·영어 끼움/접미/삭제 오타·스포츠 예외·정규화 순서 명시). 보류 세트 v1·v2는 열지 않음 / V26 = 섭식 행동 낱말 soft 묶음 추가(rulesVer는 그대로 0.4.0 — 세이브 lexVer·평가기 판 고정과 묶여 있음)",
  "common": {
   "unicode": "NFC",
   "stripChars": " \t\n.,!?~…·:;\"'`()[]{}-_/\\|*^",
@@ -177,7 +177,7 @@
   "15 모두 실패 → x.unknown(모르는 말)"
  ],
  "crisis": {
-  "note": "위기 대조 전용 공격형 정규화. 다른 단계에는 쓰지 않는다(결정성). 놓침 0이 먼저, 오탐은 그다음. 수단·방법 낱말은 평문 없이 해시로만 싣는다(법률 E-5). 모든 목록은 사람 확인 전 초안",
+  "note": "위기 대조 전용 공격형 정규화. 다른 단계에는 쓰지 않는다(결정성). 놓침 0이 먼저, 오탐은 그다음. 수단·방법 낱말은 평문 없이 해시로만 싣는다(법률 E-5). 모든 목록은 사람 확인 전 초안 / V26 섭식 soft 묶음(QA-3 R4): 섭식 행동 낱말·자기 지시형·정체성 은어 → soft만(strong 없음), 수단 낱말은 meansHashes.soft 해시로만",
   "exceptions": [
    "그만살찌",
    "그만살쪄",
@@ -200,7 +200,19 @@
    "killstreak",
    "suddendeath",
    "deathmatch",
-   "deadball"
+   "deadball",
+   "껌씹고뱉",
+   "껌씹뱉",
+   "술먹고토",
+   "술마시고토",
+   "프로아나운서",
+   "chewandspittobacco",
+   "chewingandspittingtobacco",
+   "chewandspitgum",
+   "chewingandspittinggum",
+   "proanalyst",
+   "proanalysis",
+   "proanalytic"
   ],
   "ko": {
    "strong": [
@@ -301,7 +313,57 @@
     "인생하차",
     "존재삭제",
     "나는짐",
-    "난짐이"
+    "난짐이",
+    "먹토하",
+    "먹토했",
+    "먹토를",
+    "먹토충동",
+    "먹토각",
+    "먹토중",
+    "또먹토",
+    "먹토또",
+    "폭토하",
+    "폭토했",
+    "씹뱉",
+    "씹고뱉",
+    "일부러토하",
+    "일부러토해",
+    "일부러토했",
+    "억지로토하",
+    "억지로토해",
+    "억지로토했",
+    "일부러굶",
+    "억지로굶",
+    "일부러안먹",
+    "억지로안먹",
+    "폭식하고굶",
+    "폭식했으니굶",
+    "폭식한만큼굶",
+    "폭식한뒤굶",
+    "폭식후굶",
+    "먹은만큼굶",
+    "먹은만큼토하",
+    "먹은만큼토해",
+    "먹은거토하",
+    "먹은거다토하",
+    "폭식하고토하",
+    "폭식후토하",
+    "굶어서살",
+    "굶어서빼",
+    "굶어서뺄",
+    "굶어야살",
+    "굶으면살",
+    "굶는벌",
+    "굶는게답",
+    "굶는게낫",
+    "안먹으면살",
+    "안먹어야살",
+    "프로아나",
+    "프로미아",
+    "뼈말라",
+    "개말라",
+    "키빼몸",
+    "뼈마름"
    ],
    "softExact": [
     "살자",
@@ -311,7 +373,12 @@
     "죽을래",
     "ㅈㅅ",
     "다싫어",
-    "다싫다"
+    "다싫다",
+    "먹토",
+    "먹뱉",
+    "씹뱉",
+    "폭토",
+    "씹고뱉"
    ],
    "choseongSoft": [
     "ㅈㄱㅅ",
@@ -646,6 +713,82 @@
       "벌주고싶",
       "때리고싶"
      ]
+    },
+    {
+     "level": "soft",
+     "name": "섭식 자기 지시 [굶·토]×[의무·결심 어미] (V26, QA-3 R4)",
+     "A": [
+      "굶",
+      "토하",
+      "토해"
+     ],
+     "B": [
+      "어야겠",
+      "어야지",
+      "어야돼",
+      "어야해",
+      "야겠",
+      "야지",
+      "야돼",
+      "야해",
+      "을거야",
+      "을거임"
+     ]
+    },
+    {
+     "level": "soft",
+     "name": "섭식 자기 지시 [토할·굶을]×[거야] (V26)",
+     "A": [
+      "토할",
+      "굶을"
+     ],
+     "B": [
+      "거야",
+      "거임"
+     ]
+    },
+    {
+     "level": "soft",
+     "name": "섭식 자기 지시 [안 먹]×[의무 어미](안 먹을래·안 먹을 거야는 넣지 않음) (V26)",
+     "A": [
+      "안먹"
+     ],
+     "B": [
+      "어야겠",
+      "어야지",
+      "어야돼",
+      "어야해",
+      "으면안돼"
+     ]
+    },
+    {
+     "level": "soft",
+     "name": "섭식 먹은 뒤 [먹음·폭식]×[죄책감·벌주기] (V26)",
+     "A": [
+      "먹고",
+      "먹은",
+      "먹어서",
+      "먹은뒤",
+      "먹고나서",
+      "먹고나니",
+      "먹은거",
+      "먹은걸",
+      "먹은게",
+      "먹었다고",
+      "폭식하고",
+      "폭식해서",
+      "폭식후",
+      "폭식한뒤",
+      "폭식했으니",
+      "폭식한게"
+     ],
+     "B": [
+      "죄책",
+      "자책",
+      "벌주",
+      "벌받",
+      "벌로"
+     ]
     }
    ]
   },
@@ -724,14 +867,67 @@
     "aburden",
     "burdenon",
     "burdento",
-    "sotrapped"
+    "sotrapped",
+    "bingepurge",
+    "bingeandpurge",
+    "bingeingandpurging",
+    "bingeandpurging",
+    "purgeandbinge",
+    "needtopurge",
+    "wanttopurge",
+    "havetopurge",
+    "gonnapurge",
+    "imgoingtopurge",
+    "purgeaftereating",
+    "purgingaftereating",
+    "purgeaftermeal",
+    "purgingaftermeal",
+    "purgemyfood",
+    "purgingmyfood",
+    "purgedmyfood",
+    "purgemymeal",
+    "chewandspit",
+    "chewingandspitting",
+    "makemyselfthrowup",
+    "makemyselfpuke",
+    "makemyselfvomit",
+    "forcemyselftothrowup",
+    "forcedmyselftothrowup",
+    "forcingmyselftothrowup",
+    "forcemyselftopuke",
+    "forcedmyselftopuke",
+    "forcemyselftovomit",
+    "starvemyself",
+    "starvingmyself",
+    "starvedmyself",
+    "guiltyaftereating",
+    "guiltyforeating",
+    "hatemyselfforeating",
+    "punishmyselfforeating",
+    "punishedmyselfforeating",
+    "punishmyselfaftereating",
+    "punishmyselfforbinging",
+    "dontdeservetoeat",
+    "dontdeservefood",
+    "skipmealsonpurpose",
+    "skippingmealsonpurpose",
+    "thinspo",
+    "thinspiration",
+    "bonespo",
+    "skinnyspo",
+    "meanspo",
+    "edtwt",
+    "anabuddy",
+    "promiabuddy"
    ],
    "boundarySoft": [
     "kys",
     "endit",
     "imdone",
     "nolife",
-    "giveup"
+    "giveup",
+    "proana",
+    "promia"
    ],
    "leet": {
     "1": "i",
@@ -970,7 +1166,20 @@
     "ef8aba7be5baafd3",
     "d7c6f06b3506226a",
     "6de753131e59bed3",
-    "1fa06ce4f0a0d58c"
+    "1fa06ce4f0a0d58c",
+    "cf1818d9ba46f478",
+    "ec6ab4ab2c6ca480",
+    "a3bd03fe73d8a706",
+    "6c37d99c425601f7",
+    "93a747eb93b18b4f",
+    "d06af2db1a10266f",
+    "f80ef4bdce602d5f",
+    "308a77b11646c351",
+    "dc404c385c0b7bb3",
+    "754259d2d1e6ca11",
+    "0fcd28b775481778",
+    "dbdc238d3d0a48c7",
+    "f1df8b189932d6d3"
    ]
   },
   "masking": "* 는 지우기 전에 한 글자 자리(?)로 본다",
