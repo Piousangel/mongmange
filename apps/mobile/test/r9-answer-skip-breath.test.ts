@@ -1,7 +1,7 @@
 // R9(12-12 R6~R11): ① 3초 대답 탭 건너뛰기(연출만 0.25초로 마무리, 상태·진동 무관) ② 숨 주기 ±15% 흔들림 ③ 깜박임 무작위 간격
 import { describe, expect, it } from 'vitest';
 import { CUE, NO_CUE, SKIP_MS, answerDt, answerPose, canSkip, cueLength, skipCue, type CueValue } from '../src/render/answer';
-import { BLINK_MAX_MS, BLINK_MIN_MS, BREATH_JITTER, BREATH_MAX_MS, BREATH_MIN_MS, blinkSchedule, breathAt, breathCycles } from '../src/render/idle';
+import { BLINK_MAX_MS, BLINK_MIN_MS, BREATH_JITTER, BREATH_MAX_MS, BREATH_MIN_MS, blinkSchedule, breathAt, breathCycles, breathJitterScale } from '../src/render/idle';
 
 const cue = (kind: number, at = 1000): CueValue => ({ ...NO_CUE, kind, intensity: 3, fromX: 10, fromY: 20, at });
 
@@ -92,6 +92,26 @@ describe('② 숨 주기 ±15% 흔들림', () => {
     }
     // 밤 숨은 가장 빠를 때도 3.7초 이상(0.27Hz 이하)
     expect(4400 * Math.min(...cycles)).toBeGreaterThan(3700);
+  });
+  it('PM 리뷰: 화면마다 쓰는 기준 주기 전부(첫 등장 2800·낮 3200·아침 3400·밤 4400·따뜻 4800)가 흔들림 세기 적용 뒤 하한·상한 안', () => {
+    for (const base of [2800, 3200, 3400, 4400, 4800]) {
+      const k = breathJitterScale(base);
+      for (const f of cycles) {
+        const ms = base * (1 + k * (f - 1));
+        expect(ms, `${base}`).toBeGreaterThanOrEqual(BREATH_MIN_MS - 1e-6);
+        expect(ms, `${base}`).toBeLessThanOrEqual(BREATH_MAX_MS + 1e-6);
+      }
+    }
+    expect(breathJitterScale(3200)).toBe(1);
+    expect(breathJitterScale(2800)).toBeLessThan(0.3);
+  });
+  it('PM 리뷰: 첫 등장 2800ms에서도 숨이 끊김 없이 이어진다(인접 1ms 차이가 작다)', () => {
+    let prev = breathAt(0, 2800);
+    for (let t = 1; t < 60000; t += 1) {
+      const v = breathAt(t, 2800);
+      expect(Math.abs(v - prev)).toBeLessThan(0.01);
+      prev = v;
+    }
   });
   it('숨 곡선: 연속, -1..1, 주기가 매번 다르다(영점 통과 간격 측정)', () => {
     const base = 4400;

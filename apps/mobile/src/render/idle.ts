@@ -74,20 +74,32 @@ const BREATH_S: number[] = (() => {
   return out;
 })();
 
-/** 숨(기준 2.8~3.5초 주기, 숨마다 ±15% 흔들림, 몸 ±2%). 반환 -1..1. 위상은 숨 안에서 0..1로 이어져 끊김이 없다 */
+/** 기준 주기에 맞춘 흔들림 세기 0..1 — 흔든 뒤 BREATH_MIN_MS·BREATH_MAX_MS를 넘지 않게 줄인다(첫 등장 2800ms는 약 ±3.6%, PM 리뷰 12-13) */
+export function breathJitterScale(periodMs: number): number {
+  'worklet';
+  const down = (1 - BREATH_MIN_MS / periodMs) / BREATH_JITTER;
+  const up = (BREATH_MAX_MS / periodMs - 1) / BREATH_JITTER;
+  return Math.max(0, Math.min(1, down, up));
+}
+
+/** 숨(기준 2.8~4.8초 주기, 숨마다 최대 ±15% 흔들림, 몸 ±2%). 반환 -1..1. 위상은 숨 안에서 0..1로 이어져 끊김이 없다.
+ *  흔들림 세기 k는 배율을 1 + k(F−1)로 줄이므로 누적은 i + k(S[i]−i)로 바로 구한다 */
 export function breathAt(t: number, periodMs = 3200): number {
   'worklet';
-  const total = BREATH_S[BREATH_S.length - 1]!;
+  const k = breathJitterScale(periodMs);
+  const n = BREATH_F.length;
+  const at = (i: number) => i + k * (BREATH_S[i]! - i);
+  const total = at(n);
   let tau = t / periodMs;
   tau = tau - Math.floor(tau / total) * total;
   let lo = 0;
-  let hi = BREATH_F.length - 1;
+  let hi = n - 1;
   while (lo < hi) {
     const mid = (lo + hi + 1) >> 1;
-    if (BREATH_S[mid]! <= tau) lo = mid;
+    if (at(mid) <= tau) lo = mid;
     else hi = mid - 1;
   }
-  const phase = (tau - BREATH_S[lo]!) / BREATH_F[lo]!;
+  const phase = (tau - at(lo)) / (1 + k * (BREATH_F[lo]! - 1));
   return Math.sin(phase * Math.PI * 2);
 }
 
