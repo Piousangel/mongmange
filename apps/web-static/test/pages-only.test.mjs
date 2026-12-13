@@ -42,7 +42,7 @@ describe('페이지만 모드', () => {
     const { o, r } = run();
     for (const rel of ['.well-known', 'delete', 'm', 'w', 'config', 'content']) expect(existsSync(join(o, rel)), rel).toBe(false);
     expect(r.files.filter((f) => /well-known|^delete\/|^m\/|^w\//.test(f))).toEqual([]);
-    expect(readdirSync(o).sort()).toEqual(['_headers', 'en', 'facts', 'img', 'index.html', 'llms.txt', 'press', 'privacy', 'robots.txt', 'sitemap.xml']);
+    expect(readdirSync(o).sort()).toEqual(['404.html', '_headers', 'en', 'facts', 'img', 'index.html', 'llms.txt', 'press', 'privacy', 'robots.txt', 'sitemap.xml']);
   });
   it('/privacy(ko·en)가 있다', () => {
     const { read } = run();
@@ -99,5 +99,17 @@ describe('페이지만 모드 PM 보강(12-12): 시행일 주입·Cloudflare _he
     for (const line of ['X-Content-Type-Options: nosniff', 'Referrer-Policy: no-referrer', "Content-Security-Policy: frame-ancestors 'none'", 'X-Frame-Options: DENY']) expect(h).toContain(`  ${line}`);
     expect(h).toContain('/img/*\n  Cache-Control: public, max-age=3600');
     expect(h).not.toMatch(/well-known|delete|\/m\//);
+  });
+  it('404.html: Cloudflare Pages가 없는 주소(/delete·/m/…·assetlinks)에 첫 화면을 200으로 주지 않게 — 한·영 안내, 검색 제외, 스크립트 0 (PM 12-13)', () => {
+    const { read } = run();
+    const h = read('404.html');
+    expect(h).toContain('<meta name="robots" content="noindex">');
+    expect(h).toContain('페이지를 찾을 수 없어요');
+    expect(h).toContain('Page not found');
+    expect(h).toMatch(/href="\/"/);
+    expect(h).toMatch(/href="\/en"/);
+    expect(h).not.toMatch(/<script(?! type="application\/ld\+json")/);
+    expect(h).not.toContain('sitemap');
+    expect(read('sitemap.xml')).not.toContain('404');
   });
 });

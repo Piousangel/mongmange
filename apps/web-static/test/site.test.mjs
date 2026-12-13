@@ -8,7 +8,9 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { build, BuildError, check, IMAGE_BYTES_BUDGET, readFirebaseJson, ROOT, visibleText } from '../scripts/build.mjs';
 import { inline, markdownToHtml, stripInternal } from '../scripts/markdown.mjs';
-import { CONTACT, FACTS, fillOfficer, PAGES } from '../scripts/site.mjs';
+import { CONTACT, FACTS, fillOfficer, PAGES, pagesOf } from '../scripts/site.mjs';
+// 전체 모드(Firebase) 페이지 — 페이지만 모드 전용 404(notFound)는 뺀다(PM 12-13)
+const FULL = pagesOf('full');
 import { CANON_OFFICER_SLOT, cleanDocs as cleanDocsIn, DOCS, filledDocs, keysFile, OFFICER, OFFICER_SLOT, signedSrc } from './helpers.mjs';
 
 const FP = Array.from({ length: 32 }, (_, i) => (i * 7 + 16).toString(16).toUpperCase().padStart(2, '0')).join(':');
@@ -79,11 +81,11 @@ describe('출시 전 판 페이지', () => {
 
   it('약속하지 않기(리뷰 I2·L1): 날짜·"2027"·"광고 없음"·"결제 없음" 문구 없음, 출시는 "준비 중"', () => {
     const { read } = built();
-    for (const pg of PAGES.filter((p) => !p.handwritten && !p.path.endsWith('/facts'))) {
+    for (const pg of FULL.filter((p) => !p.handwritten && !p.path.endsWith('/facts'))) {
       expect(text(read(pg.file)), pg.file).not.toMatch(/\d{4}-\d{2}-\d{2}/);
     }
     // /privacy(테스터판)는 법정 기재인 시행일·적용 대상 날짜를 싣는다 — 약속 문구 검사에서 날짜만 뺀다
-    for (const pg of PAGES.filter((p) => !p.handwritten)) {
+    for (const pg of FULL.filter((p) => !p.handwritten)) {
       const t = text(read(pg.file));
       if (!pg.path.endsWith('/privacy')) expect(t, pg.file).not.toMatch(/\d+월 \d+일|2027/);
       expect(t, pg.file).not.toMatch(/결제가 없|광고가 없|광고와 앱 안 결제|No ads|no in-app purchases/);
@@ -153,7 +155,7 @@ describe('출시 전 판 페이지', () => {
 
   it('생성 페이지는 실행 스크립트 0, CSP default-src none, referrer no-referrer, 느낌표·이모지·[ ] 메모 0', () => {
     const { read } = built();
-    for (const pg of PAGES.filter((p) => !p.handwritten)) {
+    for (const pg of FULL.filter((p) => !p.handwritten)) {
       const h = read(pg.file);
       expect(h.match(/<script/g)?.length ?? 0, pg.file).toBe(h.match(/<script type="application\/ld\+json">/g)?.length ?? 0);
       expect(h).toContain("default-src 'none'");
@@ -164,7 +166,7 @@ describe('출시 전 판 페이지', () => {
 
   it('firebase.json: 생성 페이지마다 frame-ancestors none + X-Frame-Options(리뷰 L5), /img 캐시는 1시간', () => {
     const fb = readFirebaseJson(join(ROOT, 'firebase.json')).hosting;
-    for (const pg of PAGES.filter((p) => !p.handwritten)) {
+    for (const pg of FULL.filter((p) => !p.handwritten)) {
       const hs = fb.headers.find((h) => h.source === pg.path)?.headers ?? [];
       expect(hs, pg.path).toContainEqual({ key: 'Content-Security-Policy', value: "frame-ancestors 'none'" });
       expect(hs, pg.path).toContainEqual({ key: 'X-Frame-Options', value: 'DENY' });
@@ -332,7 +334,7 @@ describe('GEO: JSON-LD · sitemap · robots · llms.txt', () => {
     const { read } = built();
     const sm = read('sitemap.xml');
     const locs = [...sm.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]).sort();
-    expect(locs).toEqual(PAGES.filter((p) => p.index).map((p) => ORIGIN + p.path).sort());
+    expect(locs).toEqual(FULL.filter((p) => p.index).map((p) => ORIGIN + p.path).sort());
     expect(sm).toContain(`<xhtml:link rel="alternate" hreflang="en" href="${ORIGIN}/en/facts"/>`);
     const robots = read('robots.txt');
     expect(robots).toContain(`Sitemap: ${ORIGIN}/sitemap.xml`);
@@ -356,7 +358,7 @@ describe('GEO: JSON-LD · sitemap · robots · llms.txt', () => {
   it('색인 정책 표: /m은 정적 파일 없이 firebase.json X-Robots-Tag noindex, 나머지 페이지는 index(noindex meta 없음)', () => {
     const { read, v } = built();
     expect(v.firebaseJson.hosting.headers.find((h) => h.source === '/m/*').headers).toContainEqual({ key: 'X-Robots-Tag', value: 'noindex' });
-    for (const pg of PAGES) expect(read(pg.file), pg.file).not.toMatch(/<meta name="robots" content="[^"]*noindex/);
+    for (const pg of FULL) expect(read(pg.file), pg.file).not.toMatch(/<meta name="robots" content="[^"]*noindex/);
   });
 });
 

@@ -750,14 +750,14 @@ function checkPages(out, v, problems) {
   const routes = new Map(rewrites.filter((r) => r.destination).map((r) => [r.source, r.destination]));
   if (v.firebaseJson) {
     for (const pg of PAGES) {
-      if (pg.path === '/') continue;
+      if (pg.path === '/' || pg.notFound) continue;
       if (routes.get(pg.path) !== `/${pg.file}`) problems.push(`firebase.json: ${pg.path} → /${pg.file} rewrite가 없다`);
     }
   }
   // 생성 페이지는 firebase.json 헤더로 frame-ancestors 'none'(meta CSP로는 걸 수 없다, 리뷰 L5)
   if (v.firebaseJson) {
     const headers = v.firebaseJson.hosting?.headers ?? [];
-    for (const pg of PAGES.filter((q) => !q.handwritten)) {
+    for (const pg of PAGES.filter((q) => !q.handwritten && !q.notFound)) {
       const hs = headers.find((h) => h.source === pg.path)?.headers ?? [];
       if (!hs.some((h) => h.key === 'Content-Security-Policy' && /frame-ancestors 'none'/.test(h.value))) problems.push(`firebase.json: ${pg.path}에 frame-ancestors 'none' 헤더가 없다`);
     }

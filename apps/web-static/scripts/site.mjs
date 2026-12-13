@@ -38,10 +38,13 @@ export const PAGES = [
   { path: '/en/privacy', file: 'en/privacy/index.html', lang: 'en', index: true, pair: '/privacy' },
   // 손으로 쓴 기존 페이지(B2) — 한·영 한 파일
   { path: '/delete', file: 'delete/index.html', lang: 'ko', index: true, handwritten: true, appOnly: true },
+  // 페이지만 모드 전용 404(Cloudflare Pages는 맨 위 404.html이 없으면 없는 주소에 첫 화면을 200으로 준다 — 12-13 총괄 curl).
+  // 검색 제외. Firebase(전체 모드)는 기본 404가 있어 싣지 않는다
+  { path: '/404', file: '404.html', lang: 'ko', index: false, pair: '/en', notFound: true },
 ];
 
 /** 범위에 실리는 페이지 — 페이지만 모드는 서버가 답하는 appOnly(/delete)를 뺀다(sitemap·llms.txt·링크·검사의 기준) */
-export const pagesOf = (scope = 'full') => PAGES.filter((pg) => scope !== 'pages' || !pg.appOnly);
+export const pagesOf = (scope = 'full') => PAGES.filter((pg) => (scope === 'pages' ? !pg.appOnly : !pg.notFound));
 
 /** 실제 렌더 캡처(D-04). 원본은 docs/app/ — 출처는 geo-v1.md 4절 */
 export const IMAGES = {
@@ -420,7 +423,7 @@ export function renderSite({ origin, privacyMd, mode = 'prelaunch', scope = 'ful
   if (!SCOPES.includes(scope)) throw new Error(`SITE_SCOPE는 ${SCOPES.join('·')} 중 하나`);
   if (scope === 'pages' && mode === 'launch') throw new Error('SITE_SCOPE=pages는 출시 전 전용이다(SITE_MODE=launch와 함께 쓸 수 없다)');
   const out = {};
-  for (const page of PAGES.filter((pg) => !pg.handwritten)) {
+  for (const page of pagesOf(scope).filter((pg) => !pg.handwritten)) {
     const lang = page.lang;
     const f = FACTS[lang];
     const u = UI[lang];
@@ -428,7 +431,13 @@ export function renderSite({ origin, privacyMd, mode = 'prelaunch', scope = 'ful
     let description;
     let body;
     let ld = null;
-    if (page.path.endsWith('/facts')) {
+    if (page.notFound) {
+      title = `페이지를 찾을 수 없어요 · ${f.name}`;
+      description = '페이지를 찾을 수 없어요';
+      body = `<h1>페이지를 찾을 수 없어요</h1>
+<p>주소가 바뀌었거나 아직 없는 페이지예요. <a href="/">처음으로 돌아가기</a></p>
+<p lang="en">Page not found. <a href="/en">Go to the English home</a></p>`;
+    } else if (page.path.endsWith('/facts')) {
       title = `${u.factsH} · ${f.name}`;
       description = f.summary;
       body = facts(lang, mode);
@@ -457,6 +466,7 @@ export function renderSite({ origin, privacyMd, mode = 'prelaunch', scope = 'ful
   out['llms.txt'] = llms(origin, mode, scope);
   return out;
 }
+
 
 export function sitemap(origin, scope = 'full') {
   const urls = pagesOf(scope).filter((pg) => pg.index)

@@ -27,7 +27,7 @@ cd ~/Developer/mongmange/apps/web-static
 SITE_SCOPE=pages POLICY_EFFECTIVE_DATE='[올리는 날 YYYY-MM-DD]' PRIVACY_OFFICER='[오너가 정한 상호]' node scripts/build.mjs
 ```
 
-- 올바르게 되면 `경고: 페이지만 모드(SITE_SCOPE=pages) …` 줄과 `정적 빌드 완료(페이지만 모드): public/ 15개 원본 파일(`_headers` 포함) …`이 찍힌다.
+- 올바르게 되면 `경고: 페이지만 모드(SITE_SCOPE=pages) …` 줄과 `정적 빌드 완료(페이지만 모드): public/ 16개 원본 파일(`_headers`·`404.html` 포함) …`이 찍힌다.
 - 실패하면 문제 목록이 이름과 이유로 나온다(값은 싣지 않음). 고친 뒤 다시 돌린다. 반쯤 만든 폴더는 남지 않는다.
 - `SITE_SCOPE=pages`는 `SITE_MODE=launch`와 함께 쓸 수 없다. 이 모드는 출시 전 전용이다.
 
@@ -89,3 +89,8 @@ Play Console 개인정보처리방침 칸에는 `https://mongmang.ink/privacy` �
 - 방침 시행일은 빌드할 때 `POLICY_EFFECTIVE_DATE`로 넣는다(PM 12-12, 시행일 = 게시일). 다른 날 다시 올릴 때 방침 내용이 바뀌지 않았으면 처음 날짜를 그대로 쓴다.
 - 문의 메일 `hello@mongmang.ink`: Cloudflare Email Routing MX(route1~3.mx.cloudflare.net)가 12-12에 확인됐다. 올린 뒤 시험 메일 한 통이 오너 메일함에 오는지 같이 본다.
 - B6 날 Firebase Hosting으로 옮길 때 `mongmang.ink`의 DNS를 바꾼다. 그때 Cloudflare Pages 프로젝트의 사용자 지정 도메인을 먼저 뗀다.
+
+## 12-13 올린 뒤 정한 것 (PM)
+- 임시 주소 `https://mongmang-site.pages.dev`에 12-13 총괄이 올렸다(15개). `/`·`/privacy/`·`/en/privacy/` 200, 시행일 확인.
+- **Play Console 처리방침 주소 = `https://mongmang.ink/privacy`(끝 슬래시 없음).** 사이트의 canonical·sitemap·B6 뒤 Firebase(`trailingSlash: false`)와 같은 주소다. Cloudflare Pages에서는 308로 `/privacy/`에 한 번 넘어간 뒤 200이며, Play 검토는 이 넘어감을 따라간다.
+- **404:** Cloudflare Pages는 맨 위에 `404.html`이 없으면 없는 주소(`/delete`·`/m/…`·`/.well-known/assetlinks.json`)에 첫 화면을 200으로 준다. 그래서 페이지만 모드가 noindex 한·영 `404.html`을 만든다(16개). 다시 올린 뒤 `curl -sI …/delete`가 404인지 본다.
