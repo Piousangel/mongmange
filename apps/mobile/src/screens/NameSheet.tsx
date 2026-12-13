@@ -80,7 +80,7 @@ export function NameSheet({
   const inputSize = 24 * Math.min(Platform.OS === 'web' ? fs : 1, 2);
   return (
     <View style={[StyleSheet.absoluteFill, styles.root]} accessibilityViewIsModal testID="name-sheet">
-      <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
         <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 48, paddingBottom: insets.bottom + 24 }]} keyboardShouldPersistTaps="handled">
           <KText style={styles.ask} serif="title" accessibilityRole="header">
             {t(mode === 'ask' ? 'name.ask' : 'name.ask.rename')}

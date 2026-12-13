@@ -39,6 +39,7 @@ import { t } from '../../i18n';
 import { useLater } from '../../lib/useLater';
 import { PARAMS } from '../../render/clock';
 import { KText, SANS, SERIF, track } from '../type';
+import { trackKeyboardLift } from './keyboardLift';
 import {
   IDLE_DRAG,
   OVERDRAG_FACTOR,
@@ -196,20 +197,26 @@ export function BottomSheet({
     }, FOCUS_DELAY_MS);
   }, [ready, later]);
 
-  // 키보드 회피(iOS): 시트를 키보드 높이만큼 올린다. Android는 Modal 창이 adjustResize로 줄어들고, 웹은 브라우저가 맡는다
+  // 키보드 회피: 시트를 키보드에 가려지는 만큼 올린다(계산·이벤트는 keyboardLift.ts). iOS는 willShow 높이 그대로,
+  // Android는 edge-to-edge라 창이 줄지 않으므로 didShow로 올리되 창이 줄었으면 그만큼 뺀다(이중 보정 방지). 웹은 브라우저가 맡는다
+  const lifter = useRef<ReturnType<typeof trackKeyboardLift> | null>(null);
+  const lastBox = useRef({ w: 0, h: 0 });
   useEffect(() => {
-    if (Platform.OS !== 'ios' || !visible) return;
-    const show = Keyboard.addListener('keyboardWillShow', (e) => setKb(e.endCoordinates.height));
-    const hide = Keyboard.addListener('keyboardWillHide', () => setKb(0));
+    if (!visible) return;
+    const l = trackKeyboardLift({ os: Platform.OS, keyboard: Keyboard, onLift: setKb });
+    lifter.current = l;
+    if (lastBox.current.h > 0) l.setContainer(lastBox.current.w, lastBox.current.h);
     return () => {
-      show.remove();
-      hide.remove();
+      l.dispose();
+      lifter.current = null;
       setKb(0);
     };
   }, [visible]);
 
   const onContainer = (e: LayoutChangeEvent) => {
-    const h = e.nativeEvent.layout.height;
+    const { width: w, height: h } = e.nativeEvent.layout;
+    lastBox.current = { w, h };
+    lifter.current?.setContainer(w, h);
     setContainer(h);
     geo.value = { ...geo.value, container: h };
   };
