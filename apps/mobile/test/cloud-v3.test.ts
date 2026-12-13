@@ -500,7 +500,8 @@ describe('처리방침 3-5·2절 ↔ 실제 올리는 칸(K11·K33·K35, V27b)',
     expect(ko35).toContain('마실 날 표시는 올리지 않습니다');
     expect(en35).toContain('stroll day mark is not uploaded');
     expect(sec(ko, /\n## 2\. /)).toContain('나머지 글씨는 기기에만');
-    expect(v3.V3_DEVICE_ONLY_FIELDS).toEqual(['walk', 'captionsShown']);
+    // C7(dba97e1) 카드 사물 고정도 기기 전용 — 지난 카드 표시용 파생 값이라 방침에 따로 적지 않는다(captionsShown과 같음)
+    expect(v3.V3_DEVICE_ONLY_FIELDS).toEqual(['walk', 'captionsShown', 'cardObjects']);
   });
   it('2절 기기 칸 사본 줄(K36)은 서버로 보내지 않는다 — v3 기기 칸·보관함도 요청 본문에 0', async () => {
     expect(sec(ko, /\n## 2\. /)).toContain('서버로 보내지 않습니다');
