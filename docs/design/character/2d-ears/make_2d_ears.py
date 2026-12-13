@@ -23,6 +23,8 @@ EAR_H = 0.20        # 높이 / W
 EAR_OUT_X = 138      # 몸 중심에서 바깥 변이 머리 둘레와 만나는 가로 거리
 EAR_IN_X = 28        # 안쪽 변(감 뒤로 숨음)
 EAR_TIP_X = 92       # 귀 끝 가로 위치
+EAR_BULGE_OUT = 7
+EAR_BULGE_IN = 6
 EAR_LEAN = 0         # 귀 끝을 바깥으로 더 기울이는 양(px)
 EAR_ROUND = 20       # 모서리 둥글기 반경(px)
 SS = 4               # 슈퍼샘플
@@ -122,8 +124,8 @@ def ear_poly(side):
     def build(extra):
         tip = np.array([tip_x - side * EAR_LEAN, tip_top - eh - extra])
         # 바깥 변은 바깥쪽으로 볼록, 안쪽 변은 살짝만
-        e1 = edge(p_out, tip, 7 * side)
-        e2 = edge(tip, p_in, 6 * side)
+        e1 = edge(p_out, tip, EAR_BULGE_OUT * side)
+        e2 = edge(tip, p_in, EAR_BULGE_IN * side)
         m = raster_poly([list(map(tuple, np.vstack([e1, e2])))])
         r = EAR_ROUND * SS
         er = ndi.distance_transform_edt(m) > r
@@ -230,9 +232,14 @@ kaki_raw = kaki_raw | nonpaper_o
 kaki_raw &= (xx > 195) & (xx < 345) & (yy < 160)
 kaki_raw = ndi.binary_closing(kaki_raw, iterations=3)
 kaki_raw = ndi.binary_fill_holes(kaki_raw)
+_o = ndi.binary_opening(kaki_raw, iterations=3)
+_l, _n = ndi.label(_o)
+if _n > 1:
+    _o = _l == (np.argmax(np.bincount(_l.ravel())[1:]) + 1)
+kaki_raw = ndi.binary_dilation(_o, iterations=3) & kaki_raw
 KAKI = ndi.binary_dilation(kaki_raw, iterations=3)
 paperlike = (ink < 0.05) & ((r_ - b_) < 32) & ((g_ - b_) < 28)
-kaki_paste = kaki_raw | (ndi.binary_dilation(kaki_raw, iterations=2) & (((r_ - b_) > 24) | (g_ > r_ + 3)))
+kaki_paste = kaki_raw | (ndi.binary_dilation(kaki_raw, iterations=1) & (((r_ - b_) > 24) | (g_ > r_ + 3)))
 kaki_paste &= ~((ink < 0.12) & ((r_ - b_) < 30) & ~(g_ > r_ + 3))
 KAKI_A = np.clip(ndi.gaussian_filter(kaki_paste.astype(float), 0.7) * 1.15, 0, 1)
 KAKI_PAINT = ndi.binary_dilation(kaki_raw, iterations=7)   # 감을 지울 때 덮는 범위
@@ -240,7 +247,9 @@ KAKI_PAINT = ndi.binary_dilation(kaki_raw, iterations=7)   # 감을 지울 때 �
 # ---------------- 반가움 두 획 ----------------
 strokes = (ink > 0.03) & (xx > 60) & (xx < 165) & (yy > 50) & (yy < 140)
 STROKE = ndi.binary_dilation(strokes, iterations=5)
+STROKE_CLEAN = ndi.binary_dilation(ndi.binary_opening(strokes, iterations=2), iterations=3)
 STROKE_KEEP = ndi.binary_dilation(strokes, iterations=2)
+STROKE_SHIFT = None   # (dx, dy) 로 두면 두 획을 옮겨 그린다
 
 
 # ---------------- 합성 ----------------
@@ -255,8 +264,8 @@ def edge_alpha(sd):
 
 def render(ears, keep_strokes, keep_kaki):
     out = orig.copy()
-    # 1) 반가움 두 획 지우기
-    if not keep_strokes:
+    # 1) 반가움 두 획 지우기 (옮겨 그릴 때도 원래 자리는 지운다)
+    if (not keep_strokes) or STROKE_SHIFT:
         w = ndi.gaussian_filter(STROKE.astype(float), 1.2)[..., None]
         out = out * (1 - w) + PAPER * w
     # 2) 감 지우기: 몸 윤곽을 새로 그려 덮는다
@@ -323,12 +332,21 @@ def full(ears, keep_strokes, keep_kaki):
     zone = ndi.gaussian_filter(zone, 5)
     # 가장자리 구역 밖(경계가 몸 윤곽을 가로지르는 곳)도 부드럽게 맞물리도록 가중
     w = zone * (1 - inner)
+    if ears:
+        strong = ((SD > 1.5) & (zone > 0.5) & ~ndi.binary_dilation(kaki_raw, iterations=1)).astype(float)
+        w = np.maximum(w, ndi.gaussian_filter(strong, 0.6))
     # 종이 위에 먹을 올린 합성 결과
     A_ = sa[..., None]
     comp = PAPER * (1 - A_) + sc * A_
     # 구역 밖에서 바깥(종이)인데 원본에 먹이 남은 곳은 없다(구역이 덮음)
     res = out * (1 - w[..., None]) + comp * w[..., None]
-    if keep_strokes:
+    if keep_strokes and STROKE_SHIFT:
+        dx, dy = STROKE_SHIFT
+        sm = shifted(ndi.binary_dilation(STROKE_CLEAN, iterations=1).astype(float), -dx, -dy)
+        so = shifted(orig, -dx, -dy)
+        sa_ = ndi.gaussian_filter(sm, 0.7)[..., None]
+        res = res * (1 - sa_) + np.minimum(res, so) * sa_
+    elif keep_strokes:
         sa_ = ndi.gaussian_filter(STROKE_KEEP.astype(float), 0.8)[..., None]
         res = res * (1 - sa_) + np.minimum(res, orig) * sa_
     if keep_kaki:
@@ -345,7 +363,7 @@ def save(arr, name):
     return im
 
 
-def main():
+def main_b():
     plates = [
         ('ears-1.png', dict(ears=True, keep_strokes=True, keep_kaki=True)),
         ('ears-2.png', dict(ears=True, keep_strokes=False, keep_kaki=True)),
@@ -397,5 +415,35 @@ def main():
     print('board quality', q, os.path.getsize(p))
 
 
+def thumb64(im, path):
+    sq = Image.new('RGB', (64, 64), (248, 241, 230))
+    h = int(round(H * 64 / Wd))
+    t = im.convert('RGB').resize((64, h), Image.LANCZOS)
+    sq.paste(t, (0, (64 - h) // 2))
+    sq.save(path)
+
+
+def main_a():
+    """A형 귀(높고 곧은 바깥 변, 둥근 끝) 3판. 모두 감 있음, 두 가닥 없음."""
+    global EAR_H, EAR_ROUND, EAR_OUT_X, EAR_IN_X, EAR_TIP_X, EAR_BULGE_OUT, EAR_BULGE_IN, STROKE_SHIFT
+    EAR_H = 0.25
+    EAR_OUT_X, EAR_IN_X, EAR_TIP_X = 138, 28, 112
+    EAR_BULGE_OUT, EAR_BULGE_IN = 0, 0
+    STROKE_SHIFT = (-34, 14)
+    plates = [
+        ('a2d-1.png', 0.035, True),
+        ('a2d-2.png', 0.06, True),
+        ('a2d-3.png', 0.035, False),
+    ]
+    for name, rr, strokes_on in plates:
+        EAR_ROUND = rr * BODY_W
+        im = save(full(ears=True, keep_strokes=strokes_on, keep_kaki=True), name)
+        thumb64(im, os.path.join(HERE, name.replace('.png', '-64.png')))
+
+
 if __name__ == '__main__':
-    main()
+    import sys
+    if len(sys.argv) > 1 and sys.argv[1] == 'b':
+        main_b()
+    else:
+        main_a()

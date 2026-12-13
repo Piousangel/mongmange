@@ -20,7 +20,9 @@ EAR = arg("--ear", "A"); DECO = int(arg("--deco", "3"))
 OUT = arg("--out", "/tmp/mong3d"); SIZE = int(arg("--size", "1024"))
 VIEWS = arg("--views", "front,q34").split(",")
 ANIM = arg("--anim", flag=True); GLB = arg("--glb"); BLEND = arg("--blend")
-NAME = f"{EAR}{DECO}"
+NAME = arg("--name", f"{EAR}{DECO}")
+ROUND = int(arg("--round", "0"))   # A 귀 끝 둥글기 1단(0.035W) 2단(0.06W)
+MARKS = arg("--marks", flag=True)  # 반가움 두 획
 
 # ---- 치수 (폭 W=1.46, 높이 1.0) -------------------------------------------
 A_, B_, C_ = 0.73, 0.60, 1.0   # 반폭, 반깊이, 높이
@@ -330,12 +332,15 @@ def build(for_glb=False):
     # --- 귀 --- (몸 윗면에 앉는다. 뿌리는 깊이 묻고 모깎기 덩어리로 단차를 없앤다)
     # A: 짧고 날렵, 끝이 붓끝처럼 살짝 휨 / B: 끝만 살짝 둥근 세모 / C: 작지만 귀로 읽히는 크기
     if EAR == 'A':   p = dict(r1=0.20, r2=0.010, h=0.50, flat=0.60, shear=0.075, tilt=9, ex=0.40)
+    if EAR == 'A' and ROUND: p['r2'] = {1: 0.035, 2: 0.06}[ROUND] * 1.46
     elif EAR == 'B': p = dict(r1=0.29, r2=0.115, h=0.385, flat=0.85, shear=0.0, tilt=9, ex=0.40)
     else:            p = dict(r1=0.20, r2=0.016, h=0.40, flat=0.62, shear=0.03, tilt=8, ex=0.40)
     if not SIL:
         for side in (-1, 1):
             zb = surf_z(p['ex']) - 0.26
-            e = make_obj(f"ear{side}", cone_bm(p['r1'], p['r2'], p['h'] + 0.12, p['flat'], p['shear'] * side))
+            rtip = (EAR == 'B') or (EAR == 'A' and ROUND)
+            hc = p['h'] + 0.12 - (p['r2'] if (EAR == 'A' and ROUND) else 0.0)
+            e = make_obj(f"ear{side}", cone_bm(p['r1'], p['r2'], hc, p['flat'], p['shear'] * side))
             tilt = math.radians(p['tilt']) * side
             place(e, (p['ex'] * side, 0.0, zb), (math.radians(-4), tilt, 0))
             apply_xf(e); parts.append(e)
@@ -343,11 +348,11 @@ def build(for_glb=False):
             bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=32, v_segments=16, radius=1.0)
             for v in bm.verts: v.co = Vector((v.co.x * p['r1'] * 0.95, v.co.y * p['r1'] * 0.95 * p['flat'], v.co.z * 0.16))
             fl = make_obj("earfillet", bm); fl.location = (p['ex'] * side * 0.98, 0.0, surf_z(p['ex']) - 0.10); parts.append(fl)
-            if EAR == 'B':
+            if rtip:
                 bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=32, v_segments=16, radius=1.0)
                 for v in bm.verts: v.co = Vector((v.co.x * p['r2'], v.co.y * p['r2'] * p['flat'], v.co.z * p['r2']))
                 tp_ = make_obj('eartip', bm)
-                local = Euler((math.radians(-4), tilt, 0), 'XYZ').to_matrix() @ Vector((0, 0, p['h'] + 0.12))
+                local = Euler((math.radians(-4), tilt, 0), 'XYZ').to_matrix() @ Vector((p['shear'] * side, 0, hc))
                 tp_.location = Vector((p['ex'] * side, 0.0, zb)) + local; parts.append(tp_)
 
     # --- 두 가닥 --- 정본: 오른쪽 위로 굵고 끝이 둥근 획 두 개 (위 ~45°, 아래 ~15° 위로)
@@ -356,6 +361,19 @@ def build(for_glb=False):
                                   ((0.50, 0.22, 0.70), math.radians(70), 0.54, 0.090)]:
             s = make_obj("strand", capsule_bm(ln, r0, r0 * 1.02))
             place(s, loc, (0, ry, 0)); apply_xf(s); parts.append(s)
+
+    # --- 반가움 두 획: 몸 왼쪽 위 바깥 공중, 정본처럼 비스듬히 나란한 짧고 굵은 먹 획 ---
+    mark_objs = []
+    if MARKS and not SIL:
+        for (loc, ang, ln, r) in [((-0.80, 0.0, 1.30), math.radians(-62), 0.28, 0.038),   # 낮은 쪽: 완만한 \
+                                  ((-0.56, 0.0, 1.50), math.radians(-30), 0.30, 0.038)]:  # 높은 쪽: 가파른 \
+            bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=32, v_segments=20, radius=1.0)
+            for v in bm.verts:
+                z = v.co.z; f = (max(1 - abs(z) ** 8, 0.0)) ** 0.125
+                v.co = Vector((v.co.x * r * f, v.co.y * r * f, z * ln / 2))
+            mk = make_obj("mark", bm); mk.location = loc; mk.rotation_euler = (0, ang, 0)
+            for p_ in mk.data.polygons: p_.use_smooth = True
+            mk.data.materials.append(ink_mat(0.0)); mk.parent = rig; mark_objs.append(mk)
 
     # --- 하나의 먹으로 합치기 ---
     for o in list(bpy.context.selected_objects): o.select_set(False)
