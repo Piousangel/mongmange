@@ -61,11 +61,15 @@ export interface CueValue {
   fromY: number;
   /** 시작 시각(clock) */
   at: number;
+  /** R9: 탭으로 건너뛴 시각(clock). 있으면 남은 연출을 SKIP_MS 안에 마친다(연출만 — 게임 상태·소리·진동과 무관) */
+  skipAt?: number;
 }
 
 export const NO_CUE: CueValue = { kind: 0, intensity: 2, net: false, fromX: 0, fromY: 0, at: -1e9 };
 
 export const DRINK_MS = 1200;
+/** R9: 탭으로 건너뛰면 남은 연출을 이 시간 안에 마무리한다(ms) */
+export const SKIP_MS = 250;
 export const ECHO_MS = 1500;
 export const BACK_MS = 1500;
 
@@ -92,6 +96,30 @@ export function cueLength(kind: number): number {
   if (kind === CUE.none) return 0;
   if (!drinks(kind)) return GREET_MS[kind] ?? 0;
   return DRINK_MS + ECHO_MS + BACK_MS;
+}
+
+/** 지금 건너뛸 수 있는가: 마시고 3초 대답이 도는 중이고 아직 건너뛰지 않았을 때 */
+export function canSkip(c: CueValue, now: number): boolean {
+  'worklet';
+  const dt = now - c.at;
+  return c.skipAt === undefined && drinks(c.kind) && dt >= 0 && dt < cueLength(c.kind);
+}
+
+/** 탭을 받은 큐(건너뛸 수 없으면 그대로) */
+export function skipCue(c: CueValue, now: number): CueValue {
+  'worklet';
+  return canSkip(c, now) ? { ...c, skipAt: now } : c;
+}
+
+/** 연출 시계: 건너뛰었으면 탭 시각부터 남은 길이를 SKIP_MS에 몰아 흘린다(탭 순간은 이어진다). answerPose의 dt로 쓴다 */
+export function answerDt(c: CueValue, now: number): number {
+  'worklet';
+  const dt = now - c.at;
+  if (c.skipAt === undefined) return dt;
+  const ts = Math.max(0, c.skipAt - c.at);
+  if (dt <= ts) return dt;
+  const rem = cueLength(c.kind) - ts;
+  return ts + ((dt - ts) * Math.max(rem, 0)) / SKIP_MS;
 }
 
 export interface AnswerPose {

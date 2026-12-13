@@ -18,7 +18,7 @@ import { ObjectIcons, Paper, SANS, SERIF, VerticalTitle, inkPool, layout, styles
 import { InkList, InkSticks, KeptStick } from './InkSticks';
 import { NameTitle } from './NameTitle';
 import { inkPickerOpen } from '../game/look';
-import { DRINK_MS, NO_CUE, answerPose, drinks, type CueValue } from '../render/answer';
+import { DRINK_MS, NO_CUE, answerDt, answerPose, drinks, skipCue, type CueValue } from '../render/answer';
 import { homeBrushField, homeMarkAlpha } from '../render/brushMotion';
 import { CAPTION_FADE_MS, CAPTION_HOLD_MS, NIGHT_TITLE_K, inkstoneA11yActions, nightTitleChange, v3HomeTitle } from '../game/v3Flow';
 
@@ -175,6 +175,10 @@ export function GameHome({
     const c = v3?.cue;
     if (c) cue.value = { ...c, at: clock.value };
   }, [cueKey]); // eslint-disable-line react-hooks/exhaustive-deps -- key가 바뀔 때만 한 번(같은 신호로 다시 그릴 때 재생하지 않는다)
+  // R9: 대답이 도는 동안 화면(종이·몽망이)을 탭하면 남은 연출을 짧게 마친다 — 연출만, 상태·소리·진동은 그대로(진동 0)
+  const skipAnswer = () => {
+    cue.value = skipCue(cue.value, clock.value);
+  };
   const soakKey = state.dayIndex === 0 && state.ink.id !== null && !state.ink.seeded ? `${state.ink.id}|${state.ink.chosenAt}` : '';
   const prevSoak = useRef(soakKey);
   useEffect(() => {
@@ -203,7 +207,8 @@ export function GameHome({
     const nk = nightK.value;
     // V6a 버릇: 쉬는 낮에만, 이미 있는 가족 몸짓 하나를 마시기 없이(애도 날·밤·문지르는 중 없음)
     const habit = heartHabit && nightK.value === 0 && rubbing.value === 0 ? habitCueAt(heartHabit, t, cue.value) : null;
-    const ap = answerPose(habit ?? cue.value, t - (habit ?? cue.value).at, RM);
+    const ac = habit ?? cue.value;
+    const ap = answerPose(ac, answerDt(ac, t), RM);
     const b = RM ? 0 : breathAt(t, ap.breathMs > 0 ? ap.breathMs : nk > 0.5 ? 4400 : 3200);
     const g = gazeOffset(gaze.value, t, ox, oy, L.wpx);
     // 대답 시선은 gazeMax 비율(몸 크기·비율은 건드리지 않는다 — QA-3 R8·R9)
@@ -358,6 +363,7 @@ export function GameHome({
       return;
     }
     if (hold < HOLD_MIN_MS) {
+      skipAnswer();
       petAt.value = clock.value;
       look(p.x, p.y, 800);
     }
@@ -412,7 +418,7 @@ export function GameHome({
   // 마시기: 먹 방울이 사물(붓·벼루)에서 몸으로 빨려 든다(1.2초)
   const drop = useDerivedValue(() => {
     const c = cue.value;
-    const dt = clock.value - c.at;
+    const dt = answerDt(c, clock.value);
     // 모션 줄이기면 먹 방울이 날아가지 않는다(리뷰 L7)
     if (RM || !drinks(c.kind) || dt < 0 || dt >= DRINK_MS) return { x: -99, y: -99, r: 0, o: 0 };
     const e = ease(dt / DRINK_MS);
@@ -467,6 +473,7 @@ export function GameHome({
         accessible={false}
         onPress={(e) => {
           const { locationX: x, locationY: y } = e.nativeEvent;
+          skipAnswer();
           if (asleep) ripple.value = { x, y, at: clock.value };
           else look(x, y);
           actions.onPaper(x, y);
