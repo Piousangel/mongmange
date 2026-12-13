@@ -84,6 +84,7 @@
       "expo-font",
       "./plugins/withInternalTest",
       "./plugins/withClosedTest",
+      "./plugins/withLauncherName",
       [
         "expo-notifications",
         {
