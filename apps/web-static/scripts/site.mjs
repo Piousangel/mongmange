@@ -258,6 +258,8 @@ export function jsonLd(kind, lang, origin) {
   return JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }).replace(/</g, '\\u003c');
 }
 
+// 본문 전체를 <!--email_off-->로 감싼다: Cloudflare 이메일 가림(Scrape Shield 기본 켜짐)이 메일 주소를 '[email protected]' +
+// 외부 decode 스크립트로 바꾸는데, 우리 CSP(default-src 'none')가 그 스크립트를 막아 처리방침 문의 메일이 안 보였다(12-13 실서버). Firebase에는 영향 없음
 function layout({ page, title, description, body, ld, origin, scope = 'full' }) {
   const u = UI[page.lang];
   const pair = PAGES.find((p) => p.path === page.pair);
@@ -292,6 +294,7 @@ function layout({ page, title, description, body, ld, origin, scope = 'full' }) 
 ${ld ? `<script type="application/ld+json">${ld}</script>\n` : ''}<style>${CSS}</style>
 </head>
 <body>
+<!--email_off-->
 <a class="skip" href="#main">${esc(u.skip)}</a>
 <header>
   <a class="home" href="${page.lang === 'ko' ? '/' : '/en'}">${esc(FACTS[page.lang].name)}</a>
@@ -304,6 +307,7 @@ ${body}
   <p>${esc(u.footer)} · <span class="mailtext">${CONTACT}</span></p>
   <ul>${u.nav.slice(1).map(([href, label]) => `<li><a href="${href}">${esc(label)}</a></li>`).join('')}${scope === 'pages' ? '' : `<li><a href="/delete">${esc(u.delete)}</a></li>`}</ul>
 </footer>
+<!--/email_off-->
 </body>
 </html>
 `;

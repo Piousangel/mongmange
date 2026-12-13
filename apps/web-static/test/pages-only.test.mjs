@@ -100,6 +100,21 @@ describe('페이지만 모드 PM 보강(12-12): 시행일 주입·Cloudflare _he
     expect(h).toContain('/img/*\n  Cache-Control: public, max-age=3600');
     expect(h).not.toMatch(/well-known|delete|\/m\//);
   });
+  it('Cloudflare 이메일 가림 끄기: 모든 생성 페이지 본문을 <!--email_off-->로 감싸 메일 주소가 [email protected]·외부 스크립트로 바뀌지 않게 (PM 12-13 실서버에서 발견)', () => {
+    const { read } = run();
+    for (const f of ['index.html', 'en/index.html', 'facts/index.html', 'en/facts/index.html', 'press/index.html', 'en/press/index.html', 'privacy/index.html', 'en/privacy/index.html', '404.html']) {
+      const h = read(f);
+      const a = h.indexOf('<body>\n<!--email_off-->');
+      const b = h.indexOf('<!--/email_off-->\n</body>');
+      expect(a, f).toBeGreaterThan(-1);
+      expect(b, f).toBeGreaterThan(a);
+      // JSON-LD(<head>의 script)는 Cloudflare가 건드리지 않는다(12-13 실서버 확인) — 본문 쪽 메일만 감싼다
+      const head = h.slice(0, h.indexOf('</head>'));
+      const inHeadOutsideLd = head.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/g, '').includes('hello@mongmang.ink');
+      expect(inHeadOutsideLd, `${f}: head(JSON-LD 밖)에 메일`).toBe(false);
+      for (const m of h.matchAll(/hello@mongmang\.ink/g)) if (m.index > head.length) expect(m.index > a && m.index < b, `${f} @${m.index}`).toBe(true);
+    }
+  });
   it('404.html: Cloudflare Pages가 없는 주소(/delete·/m/…·assetlinks)에 첫 화면을 200으로 주지 않게 — 한·영 안내, 검색 제외, 스크립트 0 (PM 12-13)', () => {
     const { read } = run();
     const h = read('404.html');
