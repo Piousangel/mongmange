@@ -14,7 +14,8 @@ import { isOn } from '../features';
 type State = sim.State;
 /** v3 효과는 sim 효과의 상위 집합(새 컨셉이 꺼져 있으면 sim 효과만 온다) */
 type Effect = v3.V3Effect;
-type Event = v3.V3Event;
+/** v3 이벤트 + 옛 v2 흐름의 획 되돌리기(v3 갈래는 받지 않는다, dispatch 참고) */
+type Event = v3.V3Event | Extract<sim.Event, { type: 'washStroke' }>;
 /** at을 뺀 이벤트(시각은 저장소가 붙인다) */
 export type EventInput = Event extends infer E ? (E extends { at: number } ? Omit<E, 'at'> : never) : never;
 
@@ -285,6 +286,8 @@ export function dispatch(input: EventInput): Effect[] {
   const ev = { ...input, ...night, at: now() } as Event;
   const f = full();
   if (v3Mode && f) {
+    // V8: v3에는 획 되돌리기가 없다 — 옛 v2 이벤트가 들어와도 받지 않는다(옛 흐름은 아래 sim.reduce가 그대로)
+    if (ev.type === 'washStroke') return [];
     const step = v3.reduceV3(f, ev);
     applyV3(step, ev, true);
     return step.effects;

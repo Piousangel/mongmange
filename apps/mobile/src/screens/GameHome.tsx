@@ -273,15 +273,13 @@ export function GameHome({
   const DELAYS = reveal === 'first' ? [300, Infinity, Infinity] : [0, 1200, 2000];
   const shown = [0, 1, 2].map((i) => DELAYS[i]! !== Infinity);
   const blocked = sim.strokeBlock(state) !== null;
-  // v3: 먹을 갈기 전 붓은 흐리게(막지 않음 — 누르면 안내만, D-03)
-  const noInk = !!v3 && v3.ink === 0 && !v3.complete;
   const alpha = useDerivedValue(() => {
     const t = clock.value - mountAt.value;
     return DELAYS.map((d, i) => {
       if (d === Infinity) return 0;
       const k = RM ? (t >= d ? 1 : 0) : easeOut((t - d) / 600);
       // 오늘 획을 그었으면 붓은 옅게(라벨 글자 대신 상태를 그림으로)
-      return k * (i === 0 && (blocked || noInk) ? 0.45 : 1);
+      return k * (i === 0 && blocked ? 0.45 : 1);
     });
   });
   const sealSt = useAnimatedStyle(() => {

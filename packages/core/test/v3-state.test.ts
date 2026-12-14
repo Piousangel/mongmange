@@ -40,12 +40,12 @@ function day(s: S, d: number, text = '행복해', opts: { sleep?: boolean; write
 }
 
 describe('1일차 시작', () => {
-  it('밤 1·이레 1, 먹 0칸 → 붓은 먹을 기다린다', () => {
+  it('밤 1·이레 1, 안 갈아도 먹 1칸 → 붓은 막히지 않는다(D-05)', () => {
     const s = fresh();
     expect(v3.nightOf(s)).toBe(1);
     expect(v3.ireOf(s)).toBe(1);
-    expect(v3.inkCells(s)).toBe(0);
-    expect(v3.writeBlock(s)).toBe('noInk');
+    expect(v3.inkCells(s)).toBe(1);
+    expect(v3.writeBlock(s)).toBeNull();
     expect(s.v3.words).toEqual([]);
     expect(v3.isComplete(s)).toBe(false);
   });
@@ -94,16 +94,14 @@ describe('붓 = 한 마디 + 붓 한 획', () => {
     expect(r.state.v3.words).toHaveLength(1);
     expect(r.effects).toContainEqual({ type: 'writeRejected', reason: 'used' });
   });
-  it('말 없는 획·획 씻기는 v3에서 받지 않는다(V8)', () => {
+  it('말 없는 획은 v3에서 받지 않는다(V8)', () => {
     const at = kst(11, 25, 10);
     const r = play(fresh(), [
       { type: 'grind', at, durationMs: 4000 },
       { type: 'stroke', at: at + 1000, raw: handStroke(1) },
       { type: 'write', at: at + 2000, word: word('비'), chars: 1, raw: handStroke(1) },
-      { type: 'washStroke', at: at + 3000 },
     ]);
     expect(r.effects).toContainEqual({ type: 'writeRejected', reason: 'stroke' });
-    expect(r.effects.some((e) => e.type === 'strokeWashed')).toBe(false);
     expect(r.state.sim.strokes).toHaveLength(1);
     expect(r.state.v3.words).toHaveLength(1);
   });

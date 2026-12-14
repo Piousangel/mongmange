@@ -2,9 +2,9 @@
 // 구조: v3 상태 = 기존 sim 상태(시계·잠·깸·꿈·획·정, 세이브 v2 그대로) + v3 블록(`words`·`life`·`meal`·`pantry`).
 // sim 규칙은 그대로 쓰고(reduce를 감쌀 뿐), 이 파일은 v3가 더하는 것만 정한다:
 //   ① write = 한 마디(말결만, 글자는 저장 0) + 붓 한 획(C′-키보드 갈래: 몸에 붙는 획은 붓 한 획, D-12 그대로)
-//   ② 벼루 = 먹 양 = 그날 쓸 수 있는 글자 수 1~6(V8). 갈기 보상 없음(D-27)
+//   ② 벼루 = 먹 양 = 그날 쓸 수 있는 글자 수 1~6(V8). 안 갈아도 1자(D-05: 에너지처럼 막지 않음). 갈기 보상 없음(D-27)
 //   ③ 연적 = 재우기·내려놓기. 연적으로 재운 밤만 '함께 잔 밤'으로 센다(D-07, concept-review 3-3: 하루 걸러도 생애가 줄지 않음).
-//      획 씻기 없음(V8) — washStroke는 받지 않는다
+//      연적은 지우개가 아니다(V8) — 되돌리기 이벤트는 v3 이벤트 열에 없다(옛 v2 흐름만 sim에 남음)
 //   ④ 28밤: 이레(7·14·21·28)마다 스냅숏 자리, 28번째 아침에 완성 → 곁에 남음(성장 = 새 말·새 획만 멈춤)
 //   ⑤ 밥 한 숟갈(깸마다 최대 2, 먹을 한 칸 이상 갈았을 때)·작은 것(깸마다 최대 3). 시각·횟수 기록 0(D-27).
 //      V27 정식판: 공방 pantry 열림(이레 아침·정, 깸 경계)·좋아하는 것(씨앗)·밥 알림 데이터(nudgeOptIn)·업로드 허용 목록 — 규칙은 meal.ts·nudge.ts
@@ -132,7 +132,7 @@ export interface WordInput {
 }
 
 export type V3Event =
-  | SimEvent
+  | Exclude<SimEvent, { type: 'washStroke' }>
   /**
    * 한 마디 + 붓 한 획. 판정(사전·위기 대조)은 앱이 끝낸 뒤 말결만 싣는다 — 쓴 글자는 이벤트에도 없다(R1·R8).
    * 12-02 결정 1('몽망이에게 건네기'): 앱은 raw를 비워 보낸다(획 자국·점열 저장 0). 손 획 raw는 옛 이벤트 재생용으로 남는다
@@ -158,7 +158,7 @@ export type V3Event =
   /** M4 정 자막을 화면에 보였다(앱이 플래그 jeong·jeongCaptions가 켜져 있을 때만 보낸다) — 그 신호의 횟수 +1(3에서 멈춤) */
   | { type: 'jeongCaption'; at: Millis; signal: JeongSignal };
 
-export type WriteBlock = 'asleep' | 'done' | 'used' | 'noInk';
+export type WriteBlock = 'asleep' | 'done' | 'used';
 
 export type V3Effect =
   | SimEffect
@@ -230,14 +230,19 @@ export function ireOf(s: V3State): number {
   return Math.ceil(nightOf(s) / IRE_NIGHTS);
 }
 
-/** 먹 양 = 그날 쓸 수 있는 글자 수(0 = 아직 안 갊, 1~6) */
+/** 먹 양 = 그날 쓸 수 있는 글자 수(1~6, 안 갈아도 1 — D-05) */
 export function inkCells(s: V3State): number {
   return inkCellsOfMs(s.sim.ledger.grindMs);
 }
 
-/** 간 시간(ms) → 먹 칸 수: 갈기 시작에 1칸, INK_CELL_MS마다 +1, 상한 6. 앱의 시트 갈기 진행 표시도 이 식을 쓴다 */
+/** 이 깸에 벼루를 갈았는가(밥 한 숟갈의 조건. 쓰기와 재우기는 이것과 무관 — D-05) */
+export function grindStarted(s: V3State): boolean {
+  return s.sim.ledger.grindMs > 0;
+}
+
+/** 간 시간(ms) → 먹 칸 수: 안 갈아도 1칸, INK_CELL_MS마다 +1, 상한 6(간 시간에 단조). 앱의 시트 갈기 진행 표시도 이 식을 쓴다 */
 export function inkCellsOfMs(ms: number): number {
-  if (!(ms > 0)) return 0;
+  if (!(ms > 0)) return 1;
   return Math.min(WORD_MAX_CHARS, 1 + Math.floor(ms / INK_CELL_MS));
 }
 
@@ -246,7 +251,6 @@ export function writeBlock(s: V3State): WriteBlock | null {
   if (s.sim.phase === 'asleep') return 'asleep';
   if (isComplete(s)) return 'done';
   if (strokeBlock(s.sim) === 'used') return 'used';
-  if (inkCells(s) === 0) return 'noInk';
   return null;
 }
 
@@ -266,7 +270,7 @@ export interface MealSheet {
 
 /** 벼루 하위 시트 상태. 숟갈 수·상한 숫자는 내보내지 않는다(R7 — 화면에 1/2·게이지 없음) */
 export function mealSheet(s: V3State): MealSheet {
-  const spoon = s.v3.meal.spoons >= MEAL_SPOONS_MAX ? 'cap' : inkCells(s) === 0 ? 'noInk' : 'ok';
+  const spoon = s.v3.meal.spoons >= MEAL_SPOONS_MAX ? 'cap' : grindStarted(s) ? 'ok' : 'noInk';
   return { spoon, treat: s.v3.meal.treats >= TREATS_MAX ? 'cap' : 'ok', meals: [...s.v3.pantry.meal], treats: [...s.v3.pantry.treat] };
 }
 
@@ -377,7 +381,7 @@ function follow(s: V3State, simEffects: SimEffect[], ev: V3Event, out: V3Effect[
   return pinCardObjects(v3 === s.v3 ? s : { ...s, v3 });
 }
 
-function applySim(s: V3State, ev: SimEvent, out: V3Effect[]): V3State {
+function applySim(s: V3State, ev: Exclude<SimEvent, { type: 'washStroke' }>, out: V3Effect[]): V3State {
   const r = simReduce(s.sim, ev, wakeHintOf(s));
   out.push(...r.effects);
   return follow({ ...s, sim: r.state }, r.effects, ev, out);
@@ -387,9 +391,6 @@ function applySim(s: V3State, ev: SimEvent, out: V3Effect[]): V3State {
 export function reduceV3(s: V3State, e: V3Event): V3Step {
   const out: V3Effect[] = [];
   switch (e.type) {
-    case 'washStroke':
-      // V8: 획 씻기 없음. 시각 정산만 한다
-      return tickV3(s, e.at);
     case 'stroke':
       // v3의 획은 늘 한 마디와 함께(write)만 붙는다(모든 획에 word가 있다)
       return { state: tickV3(s, e.at).state, effects: [{ type: 'writeRejected', reason: 'stroke' }] };
