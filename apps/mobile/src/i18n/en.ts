@@ -603,7 +603,7 @@ export const en: Messages = {
   'v3.inkstone.label': 'Grind ink',
   'v3.inkstone.a11y': 'Inkstone. Hold to grind ink, tap to open the inkstone sheet',
   'v3.dropper.label': 'Sleep',
-  'v3.line.noInk': 'Grind ink on the inkstone and the brush gets wet',
+  'v3.release.a11y': 'Today\'s word loosened into ripples on the water',
   'v3.line.used': 'Today’s word has soaked in · by morning the brush will be wet again',
   'v3.line.done': `${M} is fully grown and rests by you`,
   'v3.line.firstWord': 'When night comes, put it to sleep with the water dropper',

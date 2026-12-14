@@ -387,17 +387,12 @@ export function StrokeScreen({ initial, game }: { initial: number; game?: Stroke
             accessibilityRole="button"
             accessibilityLabel={t('stroke.brushDown')}
           />
-          <Pressable
-            testID="wash"
-            disabled={!game.washOpen}
-            style={[styles.objHit, { left: width * 0.8 - 40, top: L.objectsY - 32 }]}
-            onPress={game.onJarTap}
-            accessibilityRole="button"
-            accessibilityLabel={game.washOpen ? t('stroke.wash.a11y') : t('stroke.dropper.a11y')}
-            accessibilityState={{ disabled: !game.washOpen }}
-          >
-            {game.washOpen && <JarBreath />}
-          </Pressable>
+          {game.v3 ? (
+            // v3: 연적은 되돌리는 도구가 아니다(V8) — 이 화면에서는 자리만 지키는 라벨. 재우기는 낮 홈의 연적
+            <View testID="dropper" style={[styles.objHit, { left: width * 0.8 - 40, top: L.objectsY - 32 }]} accessible accessibilityLabel={t('stroke.dropper.a11y')} />
+          ) : (
+            <V2WashJar left={width * 0.8 - 40} top={L.objectsY - 32} open={game.washOpen} onPress={game.onJarTap} />
+          )}
         </>
       )}
       {game?.assist && assist === null && (
@@ -550,6 +545,23 @@ function AssistPanel({
         </Pressable>
       </View>
     </View>
+  );
+}
+
+/** 옛 v2 흐름 전용(conceptV3 꺼짐): 방금 그은 획을 5초 안에 되돌리는 연적. v3에서는 그려지지 않는다 */
+function V2WashJar({ left, top, open, onPress }: { left: number; top: number; open: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      testID="wash"
+      disabled={!open}
+      style={[styles.objHit, { left, top }]}
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={open ? t('stroke.wash.a11y') : t('stroke.dropper.a11y')}
+      accessibilityState={{ disabled: !open }}
+    >
+      {open && <JarBreath />}
+    </Pressable>
   );
 }
 

@@ -26,6 +26,7 @@ import { StrokeScreen } from '../screens/StrokeScreen';
 import { SANS, SERIF, layout, styles as ui } from '../screens/ui';
 import { KText, track } from '../ui/type';
 import { PARAMS } from '../render/clock';
+import { WaterRelease } from '../render/WaterRelease';
 import { useLater } from '../lib/useLater';
 import { syncWidgetValue } from '../widget/sync';
 import { DevPanel } from './DevPanel';
@@ -52,7 +53,7 @@ import {
   type GreetQueue,
 } from './v3Flow';
 import { GREET_MS } from '../render/answer';
-import { A11Y_GRIND_MS, WORD_SHEET_INITIAL, cueOf, firstObjectCue, handoverEvent, homeMournOf, shareOmitNights, sheetGrindMode, sheetGrindOn, sheetGrindStep, wordSheetClose, wordSheetOnAppState, WORD_CHIP_KEYS, chipsThatFit, tomorrowNoteShown, wordChipsShown, type SheetGrindEvent, type V3Cue } from './v3Flow';
+import { A11Y_GRIND_MS, WORD_SHEET_INITIAL, dropperPlan, cueOf, firstObjectCue, handoverEvent, homeMournOf, shareOmitNights, sheetGrindMode, sheetGrindOn, sheetGrindStep, wordSheetClose, wordSheetOnAppState, WORD_CHIP_KEYS, chipsThatFit, tomorrowNoteShown, wordChipsShown, type SheetGrindEvent, type V3Cue } from './v3Flow';
 import { rejectText } from './text';
 import { requestReview } from './review';
 import { createReviewAsker, firstDayNotifOf } from './reviewPolicy';
@@ -165,6 +166,9 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
   const [strokeKey, setStrokeKey] = useState(0);
   const [notifPrompt, setNotifPrompt] = useState(false);
   const [screenReader, setScreenReader] = useState(false);
+  /** V8 연적 풀림 연출 중(오늘 말이 물에 풀리는 2초). 끝나면 재운다 */
+  const [release, setRelease] = useState<{ key: number; strokeId: string; motion: 'water' | 'fade' } | null>(null);
+  const releasing = useRef(false);
   // 벼루 시트 갈기(눌러 시작·눌러 멈춤, 리뷰 2차 L-d). 앱 상태로도 멈춰야 해서 앱이 쥔다(L 리뷰 N3). ref = 이벤트 처리용 정본, state = 그리기용
   const sheetGrindAt = useRef<number | null>(null);
   const [sheetGrindStart, setSheetGrindStart] = useState<number | null>(null);
@@ -345,7 +349,7 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
                 pendingWord.current = null;
                 setMode('home');
               }
-              flash(e.reason === 'noInk' ? t('v3.line.noInk') : e.reason === 'done' ? t('v3.line.done') : e.reason === 'tooShort' ? rejectText('tooShort') : t('v3.line.used'));
+              flash(e.reason === 'done' ? t('v3.line.done') : e.reason === 'tooShort' ? rejectText('tooShort') : t('v3.line.used'));
               break;
             case 'received': {
               const w = layout(width, height);
@@ -833,8 +837,7 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
               return;
             }
             const block = v3.writeBlock(f);
-            if (block === 'noInk') flash(t('v3.line.noInk'), 4000);
-            else if (block === 'done') flash(t('v3.line.done'), 4000);
+            if (block === 'done') flash(t('v3.line.done'), 4000);
             else if (block === 'used') flash(t('v3.line.used'), 4000);
             else if (!block) setWordSheet((cur) => ({ ...cur, open: true }));
           },
@@ -851,7 +854,32 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
               openNameAsk(state, 'sleep');
               return;
             }
-            dispatch({ type: 'putToSleep' });
+            // V8 연적 = 내려놓기: 오늘 쓴 말이 있으면 물이 풀어 수면 무늬가 된 뒤(2초) 재운다. 말이 없거나 졸리지 않으면 곧장 보낸다(막지 않음)
+            const f = getV3();
+            const word = f ? v3.todaysWord(f) : null;
+            if (f && state.phase === 'awake' && !releasing.current) {
+              void AccessibilityInfo.isReduceMotionEnabled().catch(() => false).then((sysRM) => {
+                const plan = dropperPlan({ canSleep: sim.canPutToSleep(state, now()), wordToday: word !== null, reduceMotion: PARAMS.rm || sysRM });
+                if (plan.steps[0] !== 'release' || !word) {
+                  dispatch({ type: 'putToSleep' });
+                  return;
+                }
+                releasing.current = true;
+                setRelease({ key: ++cueSeq.current, strokeId: word.strokeId, motion: plan.motion });
+                announce(t('v3.release.a11y'));
+                later(
+                  () => {
+                    releasing.current = false;
+                    setRelease(null);
+                    dispatch({ type: 'putToSleep' });
+                  },
+                  plan.releaseMs,
+                  { flushOnUnmount: true },
+                );
+              });
+              return;
+            }
+            if (!releasing.current) dispatch({ type: 'putToSleep' });
           },
           onPet: (x, y, holdMs, moveSpeed) => {
             sound.stop('rub');
@@ -886,6 +914,7 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
   return (
     <View style={[styles.fill, { backgroundColor: PALETTE.day.bg }]}>
       {body}
+      {release && <WaterRelease key={release.key} strokeId={release.strokeId} motion={release.motion} />}
       {full && (
         <>
           <WordSheet

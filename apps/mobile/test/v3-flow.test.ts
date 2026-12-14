@@ -75,7 +75,7 @@ describe('store v3 경로', () => {
   it('스크린리더 흐름: 벼루 두 번 탭(먹 갈기) → 한 마디 → 저장 → 다시 켜도 그대로', () => {
     boot();
     install({ x: 0, y: 0 });
-    expect(v3.writeBlock(getV3()!)).toBe('noInk');
+    expect(v3.writeBlock(getV3()!)).toBeNull(); // V8: 안 갈아도 1자(D-05)
     // 벼루 접근성 동작의 두 번 탭(activate) = 먹 갈기
     const acts = inkstoneA11yActions({ grind: 'g', sheet: 's' });
     expect(acts[0]).toEqual({ name: 'activate', label: 'g' });
@@ -227,7 +227,7 @@ describe('벼루 시트 먹 갈기(리뷰 2차 L-d)', () => {
     expect(sheetGrindMode(false)).toBe('flow');
   });
   it('시트 갈기는 길게 누르기와 같은 속도로 칸이 차오르고, 6칸에서 저절로 멈춘다(그 위 보상 없음)', () => {
-    expect(sheetGrindStep(0, 0)).toEqual({ cells: 0, addMs: 0, done: false });
+    expect(sheetGrindStep(0, 0)).toEqual({ cells: 1, addMs: 0, done: false });
     for (const ms of [1, 1499, 1500, 3000, 6000, 7499]) {
       const st = sheetGrindStep(0, ms);
       expect(st.cells).toBe(v3.inkCellsOfMs(ms));

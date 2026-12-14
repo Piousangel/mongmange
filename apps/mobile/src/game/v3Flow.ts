@@ -301,3 +301,58 @@ export function shareOmitNights(scenes: ReadonlyMap<number, { grief: boolean }> 
   for (const [night, sc] of scenes) if (sc.grief) out.add(night);
   return out.size > 0 ? out : undefined;
 }
+
+// ── V8 연적 = 내려놓기(concept-review 5절): 물이 오늘 글자를 풀어 수면 무늬 → 재우기 ──
+
+/** 풀림 연출 길이(2초 안팎). 재우기는 그 끝에 이어진다 */
+export const RELEASE_MS = 2000;
+
+export interface DropperPlan {
+  /** 'release' = 글자가 물에 풀림, 'sleep' = 재우기(sim putToSleep). 오늘 쓴 말이 없으면 풀림 없이 곧장 재운다 */
+  steps: ('release' | 'sleep')[];
+  /** 풀림 길이(풀림이 없으면 0) */
+  releaseMs: number;
+  /** 'water' = 먹 자국이 흐려지며 수면 고리가 번짐, 'fade' = 모션 줄이기(페이드만, 번짐·이동 0) */
+  motion: 'water' | 'fade';
+}
+
+/**
+ * 연적을 눌렀을 때 순서. 막는 사유가 없다 — 쓴 말이 없어도 재운다. 졸리지 않을 때(canSleep=false)는
+ * 연출 없이 바로 sim에 보내 '아직 안 졸려요' 안내를 받는다(연출이 재우기를 늦추거나 막지 않는다)
+ */
+export function dropperPlan(o: { canSleep: boolean; wordToday: boolean; reduceMotion: boolean }): DropperPlan {
+  const motion = o.reduceMotion ? 'fade' : 'water';
+  if (!o.canSleep || !o.wordToday) return { steps: ['sleep'], releaseMs: 0, motion };
+  return { steps: ['release', 'sleep'], releaseMs: RELEASE_MS, motion };
+}
+
+/** 풀리는 먹 자국 하나(0..1 화면 비율의 중심, r = 반지름 비율). 글자·문자열은 담지 않는다(R1: 쓴 글자 저장 0) */
+export interface ReleaseMark {
+  x: number;
+  y: number;
+  r: number;
+}
+
+/** 오늘 말(획 id)에서 결정적으로 뽑는 1~6개의 먹 자국. 글자 수는 저장하지 않으므로 id에서만 정한다 */
+export function releaseMarksOf(strokeId: string): ReleaseMark[] {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < strokeId.length; i++) h = Math.imul(h ^ strokeId.charCodeAt(i), 0x01000193) >>> 0;
+  const next = () => {
+    h = (Math.imul(h, 1664525) + 1013904223) >>> 0;
+    return h / 0x100000000;
+  };
+  const n = 1 + (h % 6);
+  const out: ReleaseMark[] = [];
+  for (let i = 0; i < n; i++) out.push({ x: 0.5 + (i - (n - 1) / 2) * 0.1 + (next() - 0.5) * 0.02, y: 0.5 + (next() - 0.5) * 0.04, r: 0.022 + next() * 0.012 });
+  return out;
+}
+
+/** 풀림의 한 순간(ms) → 먹 자국 불투명도(1→0), 수면 고리 반지름 비율(0→1), 고리 불투명도(0→봉우리→0). fade는 고리 0·자국 페이드만 */
+export function releaseFrame(ms: number, motion: 'water' | 'fade'): { mark: number; ring: number; ringAlpha: number } {
+  'worklet';
+  const p = Math.min(1, Math.max(0, ms / RELEASE_MS));
+  const mark = p >= 1 ? 0 : (1 - p) * (1 - p * 0.5);
+  if (motion === 'fade') return { mark: p >= 1 ? 0 : 1 - p, ring: 0, ringAlpha: 0 };
+  const ring = 1 - (1 - p) * (1 - p);
+  return { mark, ring, ringAlpha: p >= 1 ? 0 : Math.sin(Math.PI * p) * 0.45 };
+}

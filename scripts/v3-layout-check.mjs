@@ -1,6 +1,6 @@
 // 새 컨셉 v3 홈 겹침 검사(캡처 검사): 세로 제목·안내 한 줄·이레 표지·몸·사물 세 칸의 상자가 서로 겹치지 않는지 본다.
 // 1번째 밤부터 28번째 밤까지 밤마다(이레 7·14·21·28 표지 포함) + 완성(곁에 남음) 화면을 잰다(리뷰 M3 — 1일차만 재면 긴 제목을 못 지킨다).
-// 밤마다 붓을 눌러 '먹을 먼저' 안내 한 줄(두 줄 길이)을 띄우고 잰다. 밤 넘기기는 개발 메뉴 '밤 넘기기'.
+// V8: 안 갈아도 1자를 쓸 수 있어 붓을 눌러도 '먹을 먼저' 안내 줄이 뜨지 않는다 — 붓을 누르지 않고, 안내 줄 없이 잰다(제목·사물·몸 겹침만). 밤 넘기기는 개발 메뉴 '밤 넘기기'.
 // 띄워 둔 웹 개발 서버(expo start --web, CI=1 없이 — CI=1이면 파일 감시가 꺼진다)가 있어야 한다. pnpm verify에는 넣지 않는다.
 //   node scripts/v3-layout-check.mjs [baseUrl=http://localhost:8146] [outDir]
 // 조건 = 390×844 글자 100% · 320×568 글자 100% · 320×568 글자 200%(?fs=2) · 390×844 영어. 하나라도 겹치면 종료 코드 1.
@@ -76,21 +76,17 @@ async function runCase(c) {
   await page.mouse.click(c.vw / 2, c.vh / 2);
   await page.waitForSelector('[data-testid="home-line"]', { timeout: 60000 });
   await sleep(1500);
-  await measure('밤1-첫안내', true);
+  await measure('밤1-첫안내', false);
   if (OUT) await page.screenshot({ path: `${OUT}/layout-${c.name}.png` });
   for (let n = 1; n <= 28; n++) {
     if (n > 1) await nightSkip();
     await sleep(2600); // 등장 연출(사물 세 칸)이 끝난 뒤
-    await tid('obj-brush').click(); // 먹을 갈기 전 → 안내 한 줄
-    await sleep(700);
-    await measure(`밤${n}`, true);
+    await measure(`밤${n}`, false);
     if (OUT && n % 7 === 0) await page.screenshot({ path: `${OUT}/layout-${c.name}-night${n}.png` });
   }
   await nightSkip(); // 28번째 밤 뒤 아침 = 완성
   await sleep(2600);
-  await tid('obj-brush').click();
-  await sleep(700);
-  await measure('완성', true);
+  await measure('완성', false);
   if (OUT) await page.screenshot({ path: `${OUT}/layout-${c.name}-complete.png` });
   await ctx.close();
   return { name: c.name, measured, fails };

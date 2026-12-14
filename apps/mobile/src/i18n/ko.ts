@@ -601,7 +601,7 @@ export const ko = {
   'v3.inkstone.label': '먹 갈기',
   'v3.inkstone.a11y': '벼루. 누르고 있으면 먹을 갈고, 짧게 누르면 벼루 시트가 열려요',
   'v3.dropper.label': '재우기',
-  'v3.line.noInk': '벼루에서 먹을 갈면 붓이 젖어요',
+  'v3.release.a11y': '오늘의 말이 물에 풀려 수면 무늬가 되었어요',
   'v3.line.used': '오늘의 한 마디는 몸에 잘 스며 있어요 · 내일 아침이면 붓이 다시 젖어요',
   'v3.line.done': '다 여문 몽망이는 곁에서 쉬어요',
   'v3.line.firstWord': '밤이 되면 연적으로 재워 주세요',
