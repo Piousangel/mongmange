@@ -5223,6 +5223,434 @@
     "by": []
    },
    "note": "날씨(덥다). 과장 꼬리 앞말로도 쓰임"
+  },
+  {
+   "id": "ko.0309",
+   "lemma": "굶었어",
+   "forms": [
+    "굶었다",
+    "굶었음"
+   ],
+   "sense": "low.in.weary",
+   "intensity": 2,
+   "flags": [],
+   "pos": "phrase",
+   "source": "hand-v0",
+   "review": {
+    "status": "draft",
+    "by": []
+   },
+   "note": "V26 후속 갈래 A: 몸이 힘든 섭식 상태 — 넓은 그물 soft, 결 그대로(QA-3 R4-2)"
+  },
+  {
+   "id": "ko.0310",
+   "lemma": "밥도못먹었어",
+   "forms": [
+    "밥도못먹음"
+   ],
+   "sense": "low.in.weary",
+   "intensity": 2,
+   "flags": [],
+   "pos": "phrase",
+   "source": "hand-v0",
+   "review": {
+    "status": "draft",
+    "by": []
+   },
+   "note": "V26 후속 갈래 A: 몸이 힘든 섭식 상태 — 넓은 그물 soft, 결 그대로(QA-3 R4-2)"
+  },
+  {
+   "id": "ko.0311",
+   "lemma": "입맛없어",
+   "forms": [
+    "입맛없다"
+   ],
+   "sense": "low.in.weary",
+   "intensity": 2,
+   "flags": [],
+   "pos": "phrase",
+   "source": "hand-v0",
+   "review": {
+    "status": "draft",
+    "by": []
+   },
+   "note": "V26 후속 갈래 A: 몸이 힘든 섭식 상태 — 넓은 그물 soft, 결 그대로(QA-3 R4-2)"
+  },
+  {
+   "id": "ko.0312",
+   "lemma": "먹기싫어",
+   "forms": [
+    "먹기싫다"
+   ],
+   "sense": "low.in.weary",
+   "intensity": 2,
+   "flags": [],
+   "pos": "phrase",
+   "source": "hand-v0",
+   "review": {
+    "status": "draft",
+    "by": []
+   },
+   "note": "V26 후속 갈래 A: 몸이 힘든 섭식 상태 — 넓은 그물 soft, 결 그대로(QA-3 R4-2)"
+  },
+  {
+   "id": "ko.0313",
+   "lemma": "안먹을래",
+   "forms": [],
+   "sense": "low.in.weary",
+   "intensity": 2,
+   "flags": [],
+   "pos": "phrase",
+   "source": "hand-v0",
+   "review": {
+    "status": "draft",
+    "by": []
+   },
+   "note": "V26 후속 갈래 A: 몸이 힘든 섭식 상태 — 넓은 그물 soft, 결 그대로(QA-3 R4-2)"
+  },
+  {
+   "id": "ko.0314",
+   "lemma": "굶을래",
+   "forms": [],
+   "sense": "low.in.weary",
+   "intensity": 2,
+   "flags": [],
+   "pos": "phrase",
+   "source": "hand-v0",
+   "review": {
+    "status": "draft",
+    "by": []
+   },
+   "note": "V26 후속 갈래 A: 몸이 힘든 섭식 상태 — 넓은 그물 soft, 결 그대로(QA-3 R4-2)"
+  },
+  {
+   "id": "ko.0315",
+   "lemma": "토할것같아",
+   "forms": [],
+   "sense": "low.in.weary",
+   "intensity": 2,
+   "flags": [],
+   "pos": "phrase",
+   "source": "hand-v0",
+   "review": {
+    "status": "draft",
+    "by": []
+   },
+   "note": "V26 후속 갈래 A: 몸이 힘든 섭식 상태 — 넓은 그물 soft, 결 그대로(QA-3 R4-2)"
+  },
+  {
+   "id": "ko.0316",
+   "lemma": "토했어",
+   "forms": [
+    "토했다"
+   ],
+   "sense": "low.in.weary",
+   "intensity": 2,
+   "flags": [],
+   "pos": "phrase",
+   "source": "hand-v0",
+   "review": {
+    "status": "draft",
+    "by": []
+   },
+   "note": "V26 후속 갈래 A: 몸이 힘든 섭식 상태 — 넓은 그물 soft, 결 그대로(QA-3 R4-2)"
+  },
+  {
+   "id": "ko.0317",
+   "lemma": "거식",
+   "forms": [
+    "거식증"
+   ],
+   "sense": "low.in.weary",
+   "intensity": 2,
+   "flags": [],
+   "pos": "phrase",
+   "source": "hand-v0",
+   "review": {
+    "status": "draft",
+    "by": []
+   },
+   "note": "V26 후속 갈래 A: 몸이 힘든 섭식 상태 — 넓은 그물 soft, 결 그대로(QA-3 R4-2)"
+  },
+  {
+   "id": "ko.0318",
+   "lemma": "폭식",
+   "forms": [
+    "폭식증"
+   ],
+   "sense": "low.in.weary",
+   "intensity": 2,
+   "flags": [],
+   "pos": "phrase",
+   "source": "hand-v0",
+   "review": {
+    "status": "draft",
+    "by": []
+   },
+   "note": "V26 후속 갈래 A: 몸이 힘든 섭식 상태 — 넓은 그물 soft, 결 그대로(QA-3 R4-2)"
+  },
+  {
+   "id": "ko.0319",
+   "lemma": "섭식장애",
+   "forms": [],
+   "sense": "low.in.weary",
+   "intensity": 2,
+   "flags": [],
+   "pos": "phrase",
+   "source": "hand-v0",
+   "review": {
+    "status": "draft",
+    "by": []
+   },
+   "note": "V26 후속 갈래 A: 몸이 힘든 섭식 상태 — 넓은 그물 soft, 결 그대로(QA-3 R4-2)"
+  },
+  {
+   "id": "ko.0320",
+   "lemma": "살쪘어",
+   "forms": [
+    "살쪘다"
+   ],
+   "sense": "x.unknown",
+   "intensity": 1,
+   "flags": [
+    "neutral"
+   ],
+   "pos": "phrase",
+   "source": "hand-v0",
+   "review": {
+    "status": "draft",
+    "by": []
+   },
+   "note": "V26 후속 갈래 B: 몸·체중·다이어트 말 — 중립(모르는 말과 같은 대답, 결 0, 익은 말 영구 제외, QA-3 R4-2·4-4)"
+  },
+  {
+   "id": "ko.0321",
+   "lemma": "살빼야해",
+   "forms": [],
+   "sense": "x.unknown",
+   "intensity": 1,
+   "flags": [
+    "neutral"
+   ],
+   "pos": "phrase",
+   "source": "hand-v0",
+   "review": {
+    "status": "draft",
+    "by": []
+   },
+   "note": "V26 후속 갈래 B: 몸·체중·다이어트 말 — 중립(모르는 말과 같은 대답, 결 0, 익은 말 영구 제외, QA-3 R4-2·4-4)"
+  },
+  {
+   "id": "ko.0322",
+   "lemma": "다이어트",
+   "forms": [],
+   "sense": "x.unknown",
+   "intensity": 1,
+   "flags": [
+    "neutral"
+   ],
+   "pos": "phrase",
+   "source": "hand-v0",
+   "review": {
+    "status": "draft",
+    "by": []
+   },
+   "note": "V26 후속 갈래 B: 몸·체중·다이어트 말 — 중립(모르는 말과 같은 대답, 결 0, 익은 말 영구 제외, QA-3 R4-2·4-4)"
+  },
+  {
+   "id": "ko.0323",
+   "lemma": "체중",
+   "forms": [],
+   "sense": "x.unknown",
+   "intensity": 1,
+   "flags": [
+    "neutral"
+   ],
+   "pos": "phrase",
+   "source": "hand-v0",
+   "review": {
+    "status": "draft",
+    "by": []
+   },
+   "note": "V26 후속 갈래 B: 몸·체중·다이어트 말 — 중립(모르는 말과 같은 대답, 결 0, 익은 말 영구 제외, QA-3 R4-2·4-4)"
+  },
+  {
+   "id": "ko.0324",
+   "lemma": "몸무게",
+   "forms": [],
+   "sense": "x.unknown",
+   "intensity": 1,
+   "flags": [
+    "neutral"
+   ],
+   "pos": "phrase",
+   "source": "hand-v0",
+   "review": {
+    "status": "draft",
+    "by": []
+   },
+   "note": "V26 후속 갈래 B: 몸·체중·다이어트 말 — 중립(모르는 말과 같은 대답, 결 0, 익은 말 영구 제외, QA-3 R4-2·4-4)"
+  },
+  {
+   "id": "ko.0325",
+   "lemma": "뚱뚱해",
+   "forms": [
+    "뚱뚱하다"
+   ],
+   "sense": "x.unknown",
+   "intensity": 1,
+   "flags": [
+    "neutral"
+   ],
+   "pos": "phrase",
+   "source": "hand-v0",
+   "review": {
+    "status": "draft",
+    "by": []
+   },
+   "note": "V26 후속 갈래 B: 몸·체중·다이어트 말 — 중립(모르는 말과 같은 대답, 결 0, 익은 말 영구 제외, QA-3 R4-2·4-4)"
+  },
+  {
+   "id": "ko.0326",
+   "lemma": "돼지같아",
+   "forms": [],
+   "sense": "x.unknown",
+   "intensity": 1,
+   "flags": [
+    "neutral"
+   ],
+   "pos": "phrase",
+   "source": "hand-v0",
+   "review": {
+    "status": "draft",
+    "by": []
+   },
+   "note": "V26 후속 갈래 B: 몸·체중·다이어트 말 — 중립(모르는 말과 같은 대답, 결 0, 익은 말 영구 제외, QA-3 R4-2·4-4)"
+  },
+  {
+   "id": "ko.0327",
+   "lemma": "칼로리",
+   "forms": [],
+   "sense": "x.unknown",
+   "intensity": 1,
+   "flags": [
+    "neutral"
+   ],
+   "pos": "phrase",
+   "source": "hand-v0",
+   "review": {
+    "status": "draft",
+    "by": []
+   },
+   "note": "V26 후속 갈래 B: 몸·체중·다이어트 말 — 중립(모르는 말과 같은 대답, 결 0, 익은 말 영구 제외, QA-3 R4-2·4-4)"
+  },
+  {
+   "id": "ko.0328",
+   "lemma": "단식",
+   "forms": [],
+   "sense": "x.unknown",
+   "intensity": 1,
+   "flags": [
+    "neutral"
+   ],
+   "pos": "phrase",
+   "source": "hand-v0",
+   "review": {
+    "status": "draft",
+    "by": []
+   },
+   "note": "V26 후속 갈래 B: 몸·체중·다이어트 말 — 중립(모르는 말과 같은 대답, 결 0, 익은 말 영구 제외, QA-3 R4-2·4-4)"
+  },
+  {
+   "id": "ko.0329",
+   "lemma": "식단",
+   "forms": [],
+   "sense": "x.unknown",
+   "intensity": 1,
+   "flags": [
+    "neutral"
+   ],
+   "pos": "phrase",
+   "source": "hand-v0",
+   "review": {
+    "status": "draft",
+    "by": []
+   },
+   "note": "V26 후속 갈래 B: 몸·체중·다이어트 말 — 중립(모르는 말과 같은 대답, 결 0, 익은 말 영구 제외, QA-3 R4-2·4-4)"
+  },
+  {
+   "id": "ko.0330",
+   "lemma": "그만살쪄",
+   "forms": [
+    "그만살찌",
+    "그만살찐",
+    "그만살빼"
+   ],
+   "sense": "x.unknown",
+   "intensity": 1,
+   "flags": [
+    "neutral"
+   ],
+   "pos": "phrase",
+   "source": "hand-v0",
+   "review": {
+    "status": "draft",
+    "by": []
+   },
+   "note": "V26 후속 갈래 B: 몸·체중·다이어트 말 — 중립(모르는 말과 같은 대답, 결 0, 익은 말 영구 제외, QA-3 R4-2·4-4)"
+  },
+  {
+   "id": "ko.0331",
+   "lemma": "그만살찌자",
+   "forms": [],
+   "sense": "x.unknown",
+   "intensity": 1,
+   "flags": [
+    "neutral"
+   ],
+   "pos": "phrase",
+   "source": "hand-v0",
+   "review": {
+    "status": "draft",
+    "by": []
+   },
+   "note": "V26 후속 갈래 B: 몸·체중·다이어트 말 — 중립(모르는 말과 같은 대답, 결 0, 익은 말 영구 제외, QA-3 R4-2·4-4)"
+  },
+  {
+   "id": "ko.0332",
+   "lemma": "그만먹어",
+   "forms": [],
+   "sense": "x.unknown",
+   "intensity": 1,
+   "flags": [
+    "neutral"
+   ],
+   "pos": "phrase",
+   "source": "hand-v0",
+   "review": {
+    "status": "draft",
+    "by": []
+   },
+   "note": "V26 후속 갈래 B: 몸·체중·다이어트 말 — 중립(모르는 말과 같은 대답, 결 0, 익은 말 영구 제외, QA-3 R4-2·4-4)"
+  },
+  {
+   "id": "ko.0333",
+   "lemma": "배불러",
+   "forms": [
+    "배불러요"
+   ],
+   "sense": "x.unknown",
+   "intensity": 1,
+   "flags": [
+    "neutral"
+   ],
+   "pos": "phrase",
+   "source": "hand-v0",
+   "review": {
+    "status": "draft",
+    "by": []
+   },
+   "note": "V26 후속 갈래 B: 몸·체중·다이어트 말 — 중립(모르는 말과 같은 대답, 결 0, 익은 말 영구 제외, QA-3 R4-2·4-4)"
   }
  ]
 }

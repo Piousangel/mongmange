@@ -259,8 +259,8 @@ export function answerPose(c: CueValue, dt: number, rm: boolean): AnswerPose {
       p = { ...p, tilt: 0.12 * env, combAngle: 10 * env, combWobble: echo ? 6 * wobble(t, 2, 2) : 0, eyeB: 'surprised', eyeMix: 0.4 * env };
       break;
     case CUE.look:
-      // 배고픔 낱말: 기쁨 호 없이 제자리에서 유저를 본다(R4-3). 눈은 뜬 그대로
-      p = { ...p, gy: (p.gy ?? 0) + 0.15 * env };
+      // 배고픔 낱말: 오물오물 두 번(시선만 끄덕) → 기쁨 호 없이 제자리에서 유저를 본다(R4-3). 눈은 뜬 그대로, 몸 크기·볼 부풂 없음
+      p = { ...p, gy: (p.gy ?? 0) + (echo ? 0.3 * A * Math.abs(Math.sin(2 * Math.PI * e)) : 0) };
       break;
     case CUE.call:
       p = { ...p, tilt: 0.07 * env, eyeB: 'surprised', eyeMix: 0.5 * env, combWobble: echo ? 8 * wobble(t, 3.2, 2.2) : 0 };
