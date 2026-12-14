@@ -22,6 +22,8 @@ VIEWS = arg("--views", "front,q34").split(",")
 ANIM = arg("--anim", flag=True); GLB = arg("--glb"); BLEND = arg("--blend")
 NAME = arg("--name", f"{EAR}{DECO}")
 ROUND = int(arg("--round", "0"))   # A 귀 끝 둥글기 1단(0.035W) 2단(0.06W)
+BIGEAR = arg("--bigear", flag=True)  # 귀 1.2배, 간격 넓힘, 안쪽 담채
+FACE = arg("--face", flag=True)    # ω 입, 수염, 홍조, 큰 눈
 MARKS = arg("--marks", flag=True)  # 반가움 두 획
 
 # ---- 치수 (폭 W=1.46, 높이 1.0) -------------------------------------------
@@ -274,7 +276,7 @@ def body_bm():
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     return bm
 
-def cone_bm(r1, r2, h, flat, shear):
+def cone_bm(r1, r2, h, flat, shear, yoff=0.0):
     """귀. z=0 밑면, z=h 끝. y 방향으로 납작. shear: 끝이 x 로 휘는 정도(붓끝처럼 살짝)."""
     bm = bmesh.new()
     bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=40, radius1=r1, radius2=r2, depth=h)
@@ -282,7 +284,7 @@ def cone_bm(r1, r2, h, flat, shear):
                               cuts=8, use_grid_fill=True)
     for v in bm.verts:
         z = v.co.z + h / 2; t = z / h
-        v.co.z = z; v.co.y *= flat; v.co.x += shear * t * t
+        v.co.z = z; v.co.y = v.co.y * flat + yoff; v.co.x += shear * t * t
     return bm
 
 def capsule_bm(length, r0, r1):
@@ -335,6 +337,8 @@ def build(for_glb=False):
     if EAR == 'A' and ROUND: p['r2'] = {1: 0.035, 2: 0.06}[ROUND] * 1.46
     elif EAR == 'B': p = dict(r1=0.29, r2=0.115, h=0.385, flat=0.85, shear=0.0, tilt=9, ex=0.40)
     else:            p = dict(r1=0.20, r2=0.016, h=0.40, flat=0.62, shear=0.03, tilt=8, ex=0.40)
+    if BIGEAR and EAR == 'A':
+        p.update(r1=p['r1'] * 1.2, h=p['h'] * 1.2, ex=0.47, tilt=15, shear=p['shear'] * 1.2)
     if not SIL:
         for side in (-1, 1):
             zb = surf_z(p['ex']) - 0.26
@@ -348,6 +352,14 @@ def build(for_glb=False):
             bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=32, v_segments=16, radius=1.0)
             for v in bm.verts: v.co = Vector((v.co.x * p['r1'] * 0.95, v.co.y * p['r1'] * 0.95 * p['flat'], v.co.z * 0.16))
             fl = make_obj("earfillet", bm); fl.location = (p['ex'] * side * 0.98, 0.0, surf_z(p['ex']) - 0.10); parts.append(fl)
+            if BIGEAR:
+                ih = hc * 0.72
+                ie = make_obj(f"innerear{side}", cone_bm(p['r1'] * 0.50, p['r1'] * 0.14, ih, p['flat'], p['shear'] * side * 0.5,
+                                                       yoff=-(p['flat'] * p['r1'] * 0.52 + 0.004)))
+                place(ie, (p['ex'] * side, 0.0, zb + 0.10), (math.radians(-4), tilt, 0))
+                for p_ in ie.data.polygons: p_.use_smooth = True
+                ie.data.materials.append(color_mat("innerear", (0.22, 0.08, 0.06), (0.46, 0.22, 0.17), (0.58, 0.29, 0.22), 0.84))
+                ie.parent = rig
             if rtip:
                 bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=32, v_segments=16, radius=1.0)
                 for v in bm.verts: v.co = Vector((v.co.x * p['r2'], v.co.y * p['r2'] * p['flat'], v.co.z * p['r2']))
@@ -365,12 +377,12 @@ def build(for_glb=False):
     # --- 반가움 두 획: 몸 왼쪽 위 바깥 공중, 정본처럼 비스듬히 나란한 짧고 굵은 먹 획 ---
     mark_objs = []
     if MARKS and not SIL:
-        for (loc, ang, ln, r) in [((-0.80, 0.0, 1.30), math.radians(-62), 0.28, 0.038),   # 낮은 쪽: 완만한 \
-                                  ((-0.56, 0.0, 1.50), math.radians(-30), 0.30, 0.038)]:  # 높은 쪽: 가파른 \
+        for (loc, ang, ln, r) in [((-1.02, 0.0, 1.38), math.radians(-62), 0.26, 0.036),   # 낮은 쪽: 완만한 \
+                                  ((-0.80, 0.0, 1.66), math.radians(-30), 0.28, 0.036)]:  # 높은 쪽: 가파른 \
             bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=32, v_segments=20, radius=1.0)
             for v in bm.verts:
-                z = v.co.z; f = (max(1 - abs(z) ** 8, 0.0)) ** 0.125
-                v.co = Vector((v.co.x * r * f, v.co.y * r * f, z * ln / 2))
+                z = v.co.z; sg = 1 if z > 1e-6 else (-1 if z < -1e-6 else 0)
+                v.co = Vector((v.co.x * r, v.co.y * r, z * r + sg * (ln / 2 - r)))
             mk = make_obj("mark", bm); mk.location = loc; mk.rotation_euler = (0, ang, 0)
             for p_ in mk.data.polygons: p_.use_smooth = True
             mk.data.materials.append(ink_mat(0.0)); mk.parent = rig; mark_objs.append(mk)
@@ -403,11 +415,12 @@ def build(for_glb=False):
             ink_objs.append(sh)
 
     # --- 눈 ---
-    eye_mat = flat_emit("eye", (0.96, 0.94, 0.88))
+    eye_mat = flat_emit("eye", (0.90, 0.88, 0.83) if FACE else (0.96, 0.94, 0.88))
+    EYE_S = 1.15 if FACE else 1.0
     for side in (-1, 1):
-        pt, n = surface_point(0.5 * 0.38 * 1.46 * side, 0.4138 * H_)
+        pt, n = surface_point((0.5 * 0.38 * 1.46 + (0.025 if FACE else 0)) * side, (0.4138 - (0.035 if FACE else 0)) * H_)
         bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=32, v_segments=16, radius=1.0)
-        r = 0.5 * 0.1116 * 1.46
+        r = 0.5 * 0.1116 * 1.46 * EYE_S
         for v in bm.verts: v.co = Vector((v.co.x * r, v.co.y * 0.22 * r, v.co.z * r))
         e = make_obj("eye", bm)
         q = Vector((0, -1, 0)).rotation_difference(n)
@@ -416,6 +429,58 @@ def build(for_glb=False):
         e.data.materials.append(eye_mat); e.parent = rig
         for p_ in e.data.polygons: p_.use_smooth = True
         ink_objs.append(e)
+        if FACE:   # 작은 반짝임 (위 안쪽)
+            bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=8, radius=1.0)
+            for v in bm.verts: v.co = Vector((v.co.x * r * 0.26, v.co.y * 0.1 * r, v.co.z * r * 0.26))
+            sp = make_obj("sparkle", bm)
+            tx = Vector((1, 0, 0)).rotate(q) if False else (q @ Vector((-side * 0.3 * r, 0, 0.35 * r)))
+            sp.rotation_mode = 'QUATERNION'; sp.rotation_quaternion = q
+            sp.location = e.location + tx - n * 0.0 + (q @ Vector((0, -0.022 * r / 0.08 * 0.5, 0)))
+            sp.data.materials.append(flat_emit("spark", (1.0, 1.0, 1.0))); sp.parent = rig
+            ink_objs.append(sp)
+
+    if FACE and not SIL:
+        def on_surf(x, z, off=0.004):
+            pt, n = surface_point(x, z); return pt - n * (-off)
+        def tube(pts, rad, color, name):
+            cu = bpy.data.curves.new(name, 'CURVE'); cu.dimensions = '3D'; cu.bevel_depth = rad; cu.bevel_resolution = 2; cu.resolution_u = 4
+            sp_ = cu.splines.new('POLY'); sp_.points.add(len(pts) - 1)
+            for i_, q_ in enumerate(pts): sp_.points[i_].co = (q_.x, q_.y, q_.z, 1)
+            ob_ = bpy.data.objects.new(name, cu); sc.collection.objects.link(ob_)
+            ob_.data.materials.append(flat_emit(name, color)); ob_.parent = rig; return ob_
+        cream = (0.62, 0.60, 0.55)
+        # ω 입: 두 눈 사이 아래
+        mz = 0.305; pts = []
+        for i_ in range(25):
+            x_ = -0.095 + 0.19 * i_ / 24; z_ = mz + 0.026 - 0.034 * abs(math.sin(math.pi * (x_ + 0.095) / 0.095))
+            pts.append(on_surf(x_, z_, 0.004))
+        tube(pts, 0.0065, cream, "mouth")
+        # 수염 2가닥씩
+        for side in (-1, 1):
+            for (z0, dz) in [(0.235, 0.03), (0.175, -0.015)]:
+                pts = []
+                for i_ in range(12):
+                    t_ = i_ / 11; x_ = (0.44 + 0.26 * t_) * side
+                    z_ = z0 + dz * t_ - 0.03 * t_ * t_
+                    pts.append(on_surf(x_, z_, 0.004))
+                tube(pts, 0.0042, cream, "whisker")
+        # 볼 홍조
+        for side in (-1, 1):
+            pt, n = surface_point(0.47 * side, 0.30)
+            bm = bmesh.new(); bmesh.ops.create_circle(bm, cap_ends=True, segments=48, radius=1.0)
+            for v in bm.verts: v.co = Vector((v.co.x * 0.085, v.co.y * 0.06, 0))
+            bl = make_obj("blush", bm)
+            bl.rotation_mode = 'QUATERNION'; bl.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(n)
+            bl.location = pt + n * 0.014
+            m_, nt_ = mat_new("blush"); m_.surface_render_method = 'BLENDED'; L_ = nt_.links
+            tc_ = N(nt_, 'ShaderNodeTexCoord'); ln_ = N(nt_, 'ShaderNodeVectorMath', operation='LENGTH'); L_.new(tc_.outputs['Object'], ln_.inputs[0])
+            mr_ = N(nt_, 'ShaderNodeMapRange'); mr_.clamp = True; mr_.inputs['From Min'].default_value = 0.2; mr_.inputs['From Max'].default_value = 1.0
+            mr_.inputs['To Min'].default_value = 0.55; mr_.inputs['To Max'].default_value = 0.0; L_.new(ln_.outputs['Value'], mr_.inputs['Value'])
+            em_ = N(nt_, 'ShaderNodeEmission'); em_.inputs['Color'].default_value = (0.80, 0.26, 0.15, 1)
+            tr_ = N(nt_, 'ShaderNodeBsdfTransparent'); mx_ = N(nt_, 'ShaderNodeMixShader')
+            L_.new(mr_.outputs[0], mx_.inputs[0]); L_.new(tr_.outputs[0], mx_.inputs[1]); L_.new(em_.outputs[0], mx_.inputs[2])
+            o_ = N(nt_, 'ShaderNodeOutputMaterial'); L_.new(mx_.outputs[0], o_.inputs[0])
+            bl.data.materials.append(m_); bl.parent = rig
 
     # --- 감: 작고 납작하게 (폭 0.32W), 담채 주황, 광택 없음 ---
     if DECO in (1, 2) and not SIL:
@@ -445,7 +510,7 @@ def build(for_glb=False):
     if EAR == 'C':
         pivot = Vector((-0.60, 0.40, 0.32)); lean = math.radians(-38); hair_r = 0.13; hair_len = 0.42; handle_len = 0.40
     else:
-        pivot = Vector((-0.64, 0.40, 0.45)); lean = math.radians(-24); hair_r = 0.105; hair_len = 0.34; handle_len = 0.40
+        pivot = Vector((-0.64 - (0.12 if BIGEAR else 0), 0.40, 0.45)); lean = math.radians(-24); hair_r = 0.105; hair_len = 0.34; handle_len = 0.40
     tail_pivot.location = pivot
     tail_pivot.rotation_euler = (math.radians(-6), 0, 0)
     lean_e = bpy.data.objects.new("tail_lean", None); sc.collection.objects.link(lean_e)
@@ -542,7 +607,7 @@ def setup_freestyle(chars, thickness=2.0):
 def collect_chars(root):
     out = []
     def rec(o):
-        if o.type == 'MESH' and o.name not in ('pool', 'paper') and not o.name.startswith('shell'): out.append(o)
+        if o.type == 'MESH' and o.name not in ('pool', 'paper') and not o.name.startswith(('shell', 'blush', 'innerear', 'sparkle')): out.append(o)
         for c in o.children: rec(c)
     rec(root); return out
 
