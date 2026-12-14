@@ -389,6 +389,8 @@ function applySim(s: V3State, ev: Exclude<SimEvent, { type: 'washStroke' }>, out
 
 /** 이벤트 하나(먼저 그 시각까지 정산 — sim.reduce가 한다) */
 export function reduceV3(s: V3State, e: V3Event): V3Step {
+  // V8: 형으로 막았지만, 옛 v2 이벤트가 런타임에 들어와도 sim의 획 씻기로 새지 않게 시각 정산만 한다(심층 방어)
+  if ((e as { type: string }).type === 'washStroke') return tickV3(s, e.at);
   const out: V3Effect[] = [];
   switch (e.type) {
     case 'stroke':

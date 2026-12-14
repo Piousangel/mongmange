@@ -43,8 +43,8 @@ describe('(a) 획 씻기 경로 0 — v3 경로', () => {
       readFileSync(f, 'utf8')
         .split('\n')
         .map((l, i) => ({ f: path.relative(ROOT, f), i: i + 1, l: l.trim() }))
-        // 주석과, v3 이벤트 열에서 씻기를 '빼는' 형(Exclude) 한 줄은 제외
-        .filter((x) => STROKE_WASH.test(x.l) && !/^(\/\/|\*|\/\*)/.test(x.l) && !/Exclude<SimEvent/.test(x.l)),
+        // 주석과, v3 이벤트 열에서 씻기를 '빼는' 형(Exclude) 한 줄, 런타임에 씻기를 '버리는' 심층 방어 한 줄(reduceV3 첫 줄)은 제외
+        .filter((x) => STROKE_WASH.test(x.l) && !/^(\/\/|\*|\/\*)/.test(x.l) && !/Exclude<SimEvent/.test(x.l) && !/type === 'washStroke'\) return tickV3\(/.test(x.l)),
     );
   it('v3 전용 소스(core v3/·v3Flow·벼루/한 마디 시트·풀림 연출)에 씻기 함수·상태·문구 키가 없다', () => {
     expect(hitsOf(v3Only)).toEqual([]);
@@ -190,3 +190,17 @@ describe('(d) 문구 — 연적은 지우개가 아니고 치유 효능을 말�
     }
   });
 });
+
+describe('V8 PM 리뷰: 런타임 씻기 이벤트 심층 방어', () => {
+  it('reduceV3에 옛 washStroke가 들어와도 획이 그대로이고 효과가 없다', () => {
+    const s0 = fresh();
+    const w = v3.reduceV3(s0, { type: 'write', at: kst(11, 25, 10), word: word('비'), chars: 1, raw: hand() }).state;
+    expect(w.sim.strokes.length).toBe(1); // 전제: 씻을 획이 있다(없으면 시험이 비어 버린다)
+    const strokes = JSON.stringify(w.sim.strokes);
+    // 옛 sim 씻기 창(WASH_WINDOW_MS 5초) 안 — 방어가 없으면 sim이 마지막 획을 지운다
+    const r = v3.reduceV3(w, { type: 'washStroke', at: kst(11, 25, 10) + 2000 } as unknown as v3.V3Event);
+    expect(JSON.stringify(r.state.sim.strokes)).toBe(strokes);
+    expect(r.effects).toEqual([]);
+  });
+});
+
