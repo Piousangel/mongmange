@@ -542,7 +542,11 @@ export type Interpretation =
   | { kind: 'sense'; sense: string; intensity: Intensity; net: boolean; hunger?: true }
   | { kind: 'stay'; level: 'strong' | 'soft' }
   | { kind: 'call' }
-  | { kind: 'unknown' };
+  /** `neutral` = 사전 표지 neutral(몸·체중·다이어트 말, QA-3 R4-2 B·C): 모르는 말과 같은 대답·결 0, 다만 '익은 말'에서 영구 제외(`familiarCandidate`) */
+  | { kind: 'unknown'; neutral?: true };
+
+/** '익은 말'(같은 미지어를 서로 다른 밤에 3번 → 작게 반응, heart-grain 7절) 후보인가. 진짜 모르는 말만 후보 — 중립(neutral)·위기·말결·부르기는 아니다 */
+export const familiarCandidate = (a: Interpretation): boolean => a.kind === 'unknown' && !a.neutral;
 
 const clampI = (n: number): Intensity => (n <= 1 ? 1 : n >= 3 ? 3 : 2) as Intensity;
 
@@ -551,6 +555,11 @@ export function interpretWord(raw: string, lang: LexLang, names: readonly string
   const c = crisisMatch(raw, means);
   if (c.level !== 'none') return { kind: 'stay', level: c.level };
   const w = c.norm;
+  // 예외로 지워진 낱말(그만살쪄 등)은 지운 문자열이 아니라 원래 낱말의 사전 결로 간다(QA-3 R4-0·4-4). 없으면 모르는 말
+  if (c.hadException) {
+    const hit0 = lexLookup(lang, normalize(raw));
+    if (hit0 && !crisisOf(hit0.entry)) return senseOf(hit0.entry, hit0.boost);
+  }
   if (!w) {
     const em = c.hadException ? null : surface().emoticon.get(tight(raw));
     return em ? senseOf(em, 0) : { kind: 'unknown' };
@@ -566,12 +575,12 @@ export function interpretWord(raw: string, lang: LexLang, names: readonly string
     for (const t of RULES.ko.hyperboleTails)
       if (w.endsWith(t) && w.length > t.length) {
         const h = lexLookup(lang, w.slice(0, w.length - t.length));
-        if (h && !crisisOf(h.entry)) return { ...senseOf(h.entry, 0), intensity: 3 } as Interpretation;
+        if (h && !crisisOf(h.entry)) return hyperbole(senseOf(h.entry, 0));
       }
     for (const t of RULES.ko.hyperboleHeads)
       if (w.startsWith(t) && w.length > t.length) {
         const h = lexLookup(lang, w.slice(t.length));
-        if (h && !crisisOf(h.entry)) return { ...senseOf(h.entry, 0), intensity: 3 } as Interpretation;
+        if (h && !crisisOf(h.entry)) return hyperbole(senseOf(h.entry, 0));
       }
   }
   if (!c.hadException) {
@@ -585,7 +594,12 @@ export function interpretWord(raw: string, lang: LexLang, names: readonly string
   return { kind: 'unknown' };
 }
 
+/** 과장(…죽겠다)은 강도 3. 모르는 말·중립에는 강도가 없다 */
+const hyperbole = (a: Interpretation): Interpretation => (a.kind === 'sense' ? { ...a, intensity: 3 } : a);
+
 function senseOf(e: LexEntry, boost: number): Interpretation {
+  // 중립 표지(사전 flags 'neutral', sense x.unknown): 모르는 말과 같은 대답, 결 0, 익은 말 제외(QA-3 R4-2 B·C)
+  if (e.flags.includes('neutral')) return { kind: 'unknown', neutral: true };
   let i = clampI(e.intensity + boost);
   if (e.flags.includes('profane') && i > 2) i = 2; // 욕설 강도 상한 2
   if (e.sense === 'x.call') return { kind: 'call' };

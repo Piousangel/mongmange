@@ -385,3 +385,45 @@ describe('V58 처음 만난 사물 알아봄 몸짓', () => {
     expect(rm).toMatchObject({ tilt: 0, hop: 0, eyeMix: 0, combAngle: 0 });
   });
 });
+
+describe('섭식 갈래 대답(V26 후속, QA-3 R4-2·4-3)', () => {
+  const frames = (c: ReturnType<typeof cueOf>, rm: boolean) => {
+    const cv = { ...c, at: 0 };
+    const out = [] as ReturnType<typeof answerPose>[];
+    for (let ms = 0; ms <= cueLength(c.kind); ms += 25) out.push(answerPose(cv, ms, rm));
+    return out;
+  };
+  it('몸 아래쪽이 부풀지 않는다 — 밥·배고픔·단것 대답에 번짐·크기 값이 기본(1)이고 몸 크기 필드가 없다', () => {
+    for (const [w, lang] of [['밥', 'ko'], ['배고파', 'ko'], ['hungry', 'en'], ['치킨', 'ko'], ['yummy', 'en']] as const) {
+      const c = cueOf(v3.interpretWord(w, lang), 0, 0, 1);
+      for (const p of frames(c, false)) {
+        expect(p.bleed, w).toBe(1);
+        expect(Object.keys(p), w).not.toEqual(expect.arrayContaining(['sx']));
+        expect(Object.keys(p), w).not.toEqual(expect.arrayContaining(['sy']));
+      }
+    }
+    for (const kind of [CUE.meal, CUE.mealBow, CUE.treat])
+      for (const p of frames({ kind, intensity: 2, net: false, fromX: 0, fromY: 0, key: 1 }, false)) expect(p.bleed).toBe(1);
+  });
+  it('배고픔 낱말은 오물오물 두 번(시선 끄덕) 뒤 유저를 본다 — 기쁨 호 없음', () => {
+    const c = cueOf(v3.interpretWord('배고파', 'ko'), 0, 0, 1);
+    expect(c.kind).toBe(CUE.look);
+    const gy = frames(c, false).map((p) => p.gy);
+    let peaks = 0;
+    for (let i = 1; i < gy.length - 1; i++) if (gy[i]! > gy[i - 1]! && gy[i]! >= gy[i + 1]! && gy[i]! > 0.2) peaks++;
+    expect(peaks).toBeGreaterThanOrEqual(2);
+    expect(frames(c, false).every((p) => p.eyeMix === 0 || p.eyeB !== 'joy')).toBe(true);
+  });
+  it('중립(몸·체중·다이어트)은 모르는 말과 같은 대답, 몸 이야기 위기 없음', () => {
+    const unk = cueOf(v3.interpretWord('ㅁㄴㅇㄹㅂㅈ', 'ko'), 0, 0, 1);
+    for (const w of ['다이어트', '칼로리', '그만살쪄', '배불러']) expect(cueOf(v3.interpretWord(w, 'ko'), 0, 0, 1)).toEqual(unk);
+    expect(cueOf(v3.interpretWord('diet', 'en'), 0, 0, 1).kind).toBe(CUE.unknown);
+  });
+  it('A 갈래(굶었어·거식증)는 넓은 그물 가라앉음 대답', () => {
+    for (const w of ['굶었어', '거식증', '입맛없어']) {
+      const c = cueOf(v3.interpretWord(w, 'ko'), 0, 0, 1);
+      expect(c.kind, w).toBe(CUE.low);
+      expect(c.net, w).toBe(true);
+    }
+  });
+});

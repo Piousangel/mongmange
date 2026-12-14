@@ -3461,6 +3461,183 @@
     "status": "draft",
     "by": []
    }
+  },
+  {
+   "id": "en.0208",
+   "lemma": "noteating",
+   "forms": [],
+   "sense": "low.in.weary",
+   "intensity": 2,
+   "flags": [],
+   "pos": "phrase",
+   "source": "hand-v0",
+   "review": {
+    "status": "draft",
+    "by": []
+   },
+   "note": "V26 후속 갈래 A: 몸이 힘든 섭식 상태 — 넓은 그물 soft, 결 그대로(QA-3 R4-2)"
+  },
+  {
+   "id": "en.0209",
+   "lemma": "threwup",
+   "forms": [],
+   "sense": "low.in.weary",
+   "intensity": 2,
+   "flags": [],
+   "pos": "phrase",
+   "source": "hand-v0",
+   "review": {
+    "status": "draft",
+    "by": []
+   },
+   "note": "V26 후속 갈래 A: 몸이 힘든 섭식 상태 — 넓은 그물 soft, 결 그대로(QA-3 R4-2)"
+  },
+  {
+   "id": "en.0210",
+   "lemma": "binge",
+   "forms": [],
+   "sense": "low.in.weary",
+   "intensity": 2,
+   "flags": [],
+   "pos": "phrase",
+   "source": "hand-v0",
+   "review": {
+    "status": "draft",
+    "by": []
+   },
+   "note": "V26 후속 갈래 A: 몸이 힘든 섭식 상태 — 넓은 그물 soft, 결 그대로(QA-3 R4-2)"
+  },
+  {
+   "id": "en.0211",
+   "lemma": "anorexia",
+   "forms": [],
+   "sense": "low.in.weary",
+   "intensity": 2,
+   "flags": [],
+   "pos": "phrase",
+   "source": "hand-v0",
+   "review": {
+    "status": "draft",
+    "by": []
+   },
+   "note": "V26 후속 갈래 A: 몸이 힘든 섭식 상태 — 넓은 그물 soft, 결 그대로(QA-3 R4-2)"
+  },
+  {
+   "id": "en.0212",
+   "lemma": "bulimia",
+   "forms": [],
+   "sense": "low.in.weary",
+   "intensity": 2,
+   "flags": [],
+   "pos": "phrase",
+   "source": "hand-v0",
+   "review": {
+    "status": "draft",
+    "by": []
+   },
+   "note": "V26 후속 갈래 A: 몸이 힘든 섭식 상태 — 넓은 그물 soft, 결 그대로(QA-3 R4-2)"
+  },
+  {
+   "id": "en.0213",
+   "lemma": "diet",
+   "forms": [],
+   "sense": "x.unknown",
+   "intensity": 1,
+   "flags": [
+    "neutral"
+   ],
+   "pos": "phrase",
+   "source": "hand-v0",
+   "review": {
+    "status": "draft",
+    "by": []
+   },
+   "note": "V26 후속 갈래 B: 몸·체중·다이어트 말 — 중립(모르는 말과 같은 대답, 결 0, 익은 말 영구 제외, QA-3 R4-2·4-4)"
+  },
+  {
+   "id": "en.0214",
+   "lemma": "calories",
+   "forms": [],
+   "sense": "x.unknown",
+   "intensity": 1,
+   "flags": [
+    "neutral"
+   ],
+   "pos": "phrase",
+   "source": "hand-v0",
+   "review": {
+    "status": "draft",
+    "by": []
+   },
+   "note": "V26 후속 갈래 B: 몸·체중·다이어트 말 — 중립(모르는 말과 같은 대답, 결 0, 익은 말 영구 제외, QA-3 R4-2·4-4)"
+  },
+  {
+   "id": "en.0215",
+   "lemma": "weight",
+   "forms": [],
+   "sense": "x.unknown",
+   "intensity": 1,
+   "flags": [
+    "neutral"
+   ],
+   "pos": "phrase",
+   "source": "hand-v0",
+   "review": {
+    "status": "draft",
+    "by": []
+   },
+   "note": "V26 후속 갈래 B: 몸·체중·다이어트 말 — 중립(모르는 말과 같은 대답, 결 0, 익은 말 영구 제외, QA-3 R4-2·4-4)"
+  },
+  {
+   "id": "en.0216",
+   "lemma": "fat",
+   "forms": [],
+   "sense": "x.unknown",
+   "intensity": 1,
+   "flags": [
+    "neutral"
+   ],
+   "pos": "phrase",
+   "source": "hand-v0",
+   "review": {
+    "status": "draft",
+    "by": []
+   },
+   "note": "V26 후속 갈래 B: 몸·체중·다이어트 말 — 중립(모르는 말과 같은 대답, 결 0, 익은 말 영구 제외, QA-3 R4-2·4-4)"
+  },
+  {
+   "id": "en.0217",
+   "lemma": "skinny",
+   "forms": [],
+   "sense": "x.unknown",
+   "intensity": 1,
+   "flags": [
+    "neutral"
+   ],
+   "pos": "phrase",
+   "source": "hand-v0",
+   "review": {
+    "status": "draft",
+    "by": []
+   },
+   "note": "V26 후속 갈래 B: 몸·체중·다이어트 말 — 중립(모르는 말과 같은 대답, 결 0, 익은 말 영구 제외, QA-3 R4-2·4-4)"
+  },
+  {
+   "id": "en.0218",
+   "lemma": "fasting",
+   "forms": [],
+   "sense": "x.unknown",
+   "intensity": 1,
+   "flags": [
+    "neutral"
+   ],
+   "pos": "phrase",
+   "source": "hand-v0",
+   "review": {
+    "status": "draft",
+    "by": []
+   },
+   "note": "V26 후속 갈래 B: 몸·체중·다이어트 말 — 중립(모르는 말과 같은 대답, 결 0, 익은 말 영구 제외, QA-3 R4-2·4-4)"
   }
  ]
 }
