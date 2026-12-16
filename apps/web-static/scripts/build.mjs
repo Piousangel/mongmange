@@ -50,7 +50,7 @@ import {
 } from '@mong/contract';
 import { buildSync } from 'esbuild';
 import { stripInternal } from './markdown.mjs';
-import { CONTACT, effectiveLabels, hasOfficerSlot, MODES, pagesOf, readPrivacy, renderSite, SCOPES } from './site.mjs';
+import { CONTACT, effectiveLabels, hasOfficerSlot, MODES, pagesOf, readPrivacy, renderSite, SCOPES, urlOf } from './site.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const ROOT = join(HERE, '..');
@@ -234,7 +234,7 @@ o.textContent=r.status===404?t.nf:r.status===400?t.bad:r.status===429?t.rl:t.err
 .catch(function(){o.textContent=t.err;}).then(function(){b.disabled=false;});});})();`;
 }
 /** 페이지만 모드가 src/에서 가져오는 파일(출시 전 페이지가 쓰는 정적 파일) */
-const PAGES_ONLY_SRC = /^(?:robots\.txt|img\/.+)$/;
+const PAGES_ONLY_SRC = /^(?:robots\.txt|favicon\.ico|icon\.png|apple-touch-icon\.png|img\/.+)$/;
 const TEXT = /\.(html|json|txt|xml)$|apple-app-site-association$/;
 
 /** 공개키 자리(B4): 앱 번들의 원격 문서 공개키 목록과 같은 값을 둔다(C11). 비어 있으면 '아직 키 없음' */
@@ -764,8 +764,10 @@ function checkPages(out, v, problems) {
   }
   /** 사이트 안 주소 → 파일(없으면 null) */
   const resolve = (url) => {
-    const path = decodeURI(url.replace(/[?#].*$/, '')) || '/';
+    let path = decodeURI(url.replace(/[?#].*$/, '')) || '/';
     if (path === '/') return 'index.html';
+    // 페이지만 모드(Cloudflare Pages): 폴더 주소는 끝 `/`가 정본 꼴(urlOf). Firebase(trailingSlash false)에서는 끝 `/`가 맞는 주소가 아니다
+    if (v.scope === 'pages' && path.endsWith('/')) path = path.slice(0, -1);
     if (routes.has(path)) return routes.get(path).slice(1);
     if (has(path.slice(1))) return path.slice(1);
     // 페이지만 모드(Cloudflare Pages 등 firebase.json rewrite 없음): /privacy → privacy/index.html
@@ -841,7 +843,21 @@ function checkPages(out, v, problems) {
         }
       }
     }
-    if (!html.includes(`<link rel="canonical" href="${origin}${pg.path}">`)) problems.push(`${rel}: canonical이 ${origin}${pg.path}가 아니다`);
+    const want = `${origin}${urlOf(pg.path, v.scope)}`;
+    if (!html.includes(`<link rel="canonical" href="${want}">`)) problems.push(`${rel}: canonical이 ${want}가 아니다`);
+    if (!html.includes(`<meta property="og:url" content="${want}">`)) problems.push(`${rel}: og:url이 ${want}가 아니다`);
+    for (const [, href] of html.matchAll(/<link rel="alternate" hreflang="[^"]+" href="([^"]+)">/g)) {
+      const hp = href.startsWith(origin) ? href.slice(origin.length) : href;
+      if (urlOf(hp.replace(/\/$/, '') || '/', v.scope) !== hp) problems.push(`${rel}: hreflang ${href}이 주소 꼴(${v.scope === 'pages' ? '끝 /' : '끝 / 없음'})과 다르다`);
+    }
+    // 12-16 라이브 결함 1차: 아이콘 링크·OG 크기 태그·CSP script-src 'self'(자체 스크립트만, 외부 자원 0)·JSON-LD offers 없음
+    for (const tag of ['<link rel="icon" href="/favicon.ico" sizes="48x48">', '<link rel="apple-touch-icon" href="/apple-touch-icon.png">']) if (!html.includes(tag)) problems.push(`${rel}: 아이콘 링크 ${tag.slice(0, 40)}…가 없다(아이콘 404 방지)`);
+    for (const f of ['favicon.ico', 'apple-touch-icon.png', 'icon.png']) if (!has(f)) problems.push(`${f}가 산출물에 없다(404)`);
+    if (!/<meta property="og:image:width" content="\d+">/.test(html) || !/<meta property="og:image:height" content="\d+">/.test(html)) problems.push(`${rel}: og:image:width·og:image:height가 없다`);
+    if (!/<meta name="twitter:image" content="https:[^"]+">/.test(html)) problems.push(`${rel}: twitter:image가 없다`);
+    if (/"offers"\s*:/.test(html)) problems.push(`${rel}: JSON-LD에 offers가 있다(web-press.md: 가격 구조화 데이터를 넣지 않는다)`);
+    const cspMeta = /<meta http-equiv="Content-Security-Policy" content="([^"]+)">/.exec(html)?.[1] ?? '';
+    if (!/(^|;\s*)script-src 'self'(;|$)/.test(cspMeta) || /script-src[^;]*(unsafe-inline|unsafe-eval|https?:|\*)/.test(cspMeta)) problems.push(`${rel}: CSP에 script-src 'self'(그 밖의 출처·unsafe-* 없이)가 없다`);
     if (!/hreflang="ko"/.test(html) || !/hreflang="en"/.test(html)) problems.push(`${rel}: hreflang 한·영 짝이 없다`);
     const text = visibleText(html);
     if (!/\/privacy$/.test(pg.path)) {
@@ -881,10 +897,10 @@ function checkPages(out, v, problems) {
   }
 
   // sitemap = 정책 표의 index 페이지 전부, 그 밖 없음
-  const want = PAGES.filter((pg) => pg.index).map((pg) => `${origin}${pg.path}`).sort();
+  const wantLocs = PAGES.filter((pg) => pg.index).map((pg) => `${origin}${urlOf(pg.path, v.scope)}`).sort();
   const sm = has('sitemap.xml') ? read(out, 'sitemap.xml') : '';
   const locs = [...sm.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]).sort();
-  if (JSON.stringify(locs) !== JSON.stringify(want)) problems.push(`sitemap.xml: 색인 페이지 목록과 다르다(있어야 ${want.length}, 있음 ${locs.length})`);
+  if (JSON.stringify(locs) !== JSON.stringify(wantLocs)) problems.push(`sitemap.xml: 색인 페이지 목록·주소 꼴과 다르다(있어야 ${wantLocs.length}, 있음 ${locs.length})`);
 
   // robots.txt: 색인 페이지를 막지 않고, sitemap 주소를 알린다
   const robotsTxt = has('robots.txt') ? read(out, 'robots.txt') : '';
@@ -896,7 +912,7 @@ function checkPages(out, v, problems) {
   const lt = has('llms.txt') ? read(out, 'llms.txt') : '';
   if (!/^# \S/.test(lt) || !/^> \S/m.test(lt)) problems.push('llms.txt: H1과 > 요약 줄이 없다');
   for (const [, url] of lt.matchAll(/\]\(([^)]+)\)/g)) {
-    const ok = PAGES.some((pg) => pg.index && `${origin}${pg.path}` === url);
+    const ok = PAGES.some((pg) => pg.index && `${origin}${urlOf(pg.path, v.scope)}` === url);
     if (!ok) problems.push(`llms.txt: 색인 페이지가 아닌 링크 ${url}`);
   }
 }

@@ -90,6 +90,7 @@ describe('정상 빌드', () => {
     expect([...r.files].sort()).toEqual([
       '.well-known/apple-app-site-association',
       '.well-known/assetlinks.json',
+      'apple-touch-icon.png',
       'config/v1.json',
       'content/v1.json',
       'delete/index.html',
@@ -98,6 +99,8 @@ describe('정상 빌드', () => {
       'en/press/index.html',
       'en/privacy/index.html',
       'facts/index.html',
+      'favicon.ico',
+      'icon.png',
       'img/face.jpg',
       'img/first-ire.en.jpg',
       'img/first-ire.ko.jpg',
