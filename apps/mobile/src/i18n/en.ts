@@ -130,6 +130,10 @@ export const en: Messages = {
   'morning.lift': 'Lift the paper from the water',
   'morning.develop': 'Lift the dream',
   'morning.merged': 'A long sleep · {n} nights on one card',
+  'morning.fold': 'Set aside',
+  'morning.fold.a11y': 'Set this card aside — it stays out of what you send',
+  'morning.unfold': 'Unfold',
+  'morning.unfold.a11y': 'Unfold this card — it can go back into what you send',
   'morning.done': 'Into the day',
   'morning.done.a11y': `Into the day — begin the day with ${M}`,
 

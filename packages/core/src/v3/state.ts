@@ -123,6 +123,12 @@ export interface V3Block {
    * 칸이 없는 세이브는 읽을 때 지금 규칙으로 한 번 채우고(validateV3), 옛 빌드는 모르는 칸을 그대로 지나 다시 쓴다(블록을 펼쳐 쓴다)
    */
   cardObjects?: CardObjectPin[];
+  /**
+   * V45 접어 두기(grief-design G3·G5): 접어 둔 밤(문자열 키) → 값(0 = 펼침, 1 이상 = 접음). 접은 날은 공유물(이레 영상·두루마리)에서 빠진다.
+   * 모든 날 카드에 늘 같은 자리의 기능이라 애도·위기 판정과 무관하다(말결·글자를 읽지 않는다). 기기 전용(업로드 안 함).
+   * 앞으로 호환: 모르는 키·모르는 값(새 앱이 쓴 세이브)은 그대로 보존하고 길이를 고정하지 않는다. 없음 = 접은 날 없음(이전 v3와 바이트까지 같다)
+   */
+  folded?: Record<string, number>;
 }
 
 export interface V3State {
@@ -164,7 +170,9 @@ export type V3Event =
   /** M4 정 자막을 화면에 보였다(앱이 플래그 jeong·jeongCaptions가 켜져 있을 때만 보낸다) — 그 신호의 횟수 +1(3에서 멈춤) */
   | { type: 'jeongCaption'; at: Millis; signal: JeongSignal }
   /** V7 관찰 자막을 화면에 보였다 — 그 말결의 횟수 +1(3에서 멈춤). 말결이 아닌 값은 무시 */
-  | { type: 'obsCaption'; at: Millis; sense: string };
+  | { type: 'obsCaption'; at: Millis; sense: string }
+  /** V45 접어 두기/펼치기: 꿈 카드가 있는 그 밤만. 말·말결을 읽지 않는다(모든 날 같음) */
+  | { type: 'fold'; at: Millis; night: number; on: boolean };
 
 export type WriteBlock = 'asleep' | 'done' | 'used';
 
@@ -348,6 +356,13 @@ export function captionDue(s: V3State, signal: JeongSignal): boolean {
 }
 
 /** 이 말결의 관찰 자막을 아직 보일 수 있는가(처음 세 번만). 48칸 밖(곁 대답·부르기·모르는 말)은 false */
+/** V45 접어 둔 밤(값이 0이 아닌 키 — 이 앱이 모르는 미래 값도 접힘으로 본다) */
+export function foldedNights(s: V3State): ReadonlySet<number> {
+  const out = new Set<number>();
+  for (const [k, n] of Object.entries(s.v3.folded ?? {})) if (n > 0) out.add(Number(k));
+  return out;
+}
+
 export function obsCaptionDue(s: V3State, sense: string): boolean {
   if (!SENSE_IDS.includes(sense)) return false;
   return (s.v3.obsShown?.[sense] ?? 0) < CAPTION_MAX;
@@ -474,6 +489,18 @@ export function reduceV3(s: V3State, e: V3Event): V3Step {
       const obsShown = { ...cur, [e.sense]: (cur[e.sense] ?? 0) + 1 };
       return { state: { ...t.state, v3: { ...t.state.v3, obsShown } }, effects: t.effects };
     }
+    case 'fold': {
+      const t = tickV3(s, e.at);
+      if (!isInt(e.night, 1, 100000) || !t.state.sim.cards.some((c) => c.night === e.night)) return t;
+      const key = String(e.night);
+      const cur = t.state.v3.folded ?? {};
+      if (((cur[key] ?? 0) > 0) === e.on) return t;
+      const next = { ...cur };
+      if (e.on) next[key] = 1;
+      else delete next[key];
+      const { folded: _drop, ...rest } = t.state.v3;
+      return { state: { ...t.state, v3: Object.keys(next).length > 0 ? { ...rest, folded: next } : rest }, effects: t.effects };
+    }
     case 'tap': {
       // 몸을 이 깸에 처음 만지는 순간, 정 4부터 좋아하는 자리를 손가락 쪽으로 내민다(내밂)
       if (e.target !== 'body') return { state: applySim(s, e, out), effects: out };
@@ -582,7 +609,7 @@ export function uploadWords(s: V3State): UploadWord[] {
  */
 export const V3_UPLOAD_FIELDS = ['words', 'life', 'meal', 'pantry', 'tonightCounted'] as const;
 /** 기기에만 두는 v3 칸(블록에 생겨도 업로드에 들어가지 않는다) */
-export const V3_DEVICE_ONLY_FIELDS = ['walk', 'captionsShown', 'obsShown', 'cardObjects'] as const;
+export const V3_DEVICE_ONLY_FIELDS = ['walk', 'captionsShown', 'obsShown', 'cardObjects', 'folded'] as const;
 
 export interface V3Upload {
   words: UploadWord[];
@@ -656,6 +683,11 @@ function validateV3(b: unknown, sim: SimState): V3Block {
     };
     if (!Array.isArray(co) || co.length > CARD_OBJECTS_MAX || !co.every(okPin) || new Set(co.map((p) => (p as CardObjectPin).night)).size !== co.length) bad('cardObjects');
   }
+  // V45: 접은 밤 — 없으면 없는 채로. 있으면 양의 정수 문자열 키 → 0~255. 모르는 키·값은 실패시키지 않고 보존(앞으로 호환)
+  if (v.folded !== undefined) {
+    const o = v.folded;
+    if (!o || typeof o !== 'object' || Array.isArray(o) || !Object.entries(o).every(([k, n]) => /^[1-9]\d{0,5}$/.test(k) && isInt(n, 0, 255))) bad('folded');
+  }
   const ids = new Set(sim.strokes.map((x) => x.id));
   for (const w of v.words as Record<string, unknown>[]) {
     if (!w || !isInt(w.night, 1, LIFE_NIGHTS) || !STORED_SENSES.includes(w.sense as string) || !isInt(w.intensity, 1, 3)) bad('word');
@@ -667,6 +699,7 @@ function validateV3(b: unknown, sim: SimState): V3Block {
   // captionsShown: 없으면 없는 채로(M4 이전 v3 세이브와 바이트 같음), 있으면 사본
   const out: V3Block = v.captionsShown === undefined ? { ...block, pantry: opened } : { ...block, pantry: opened, captionsShown: [...(block.captionsShown as number[])] };
   if (v.obsShown !== undefined) out.obsShown = Object.fromEntries(Object.entries(v.obsShown as Record<string, number>));
+  if (v.folded !== undefined) out.folded = Object.fromEntries(Object.entries(v.folded as Record<string, number>));
   if (v.cardObjects !== undefined) out.cardObjects = (v.cardObjects as CardObjectPin[]).map((p) => ({ night: p.night, id: p.id, pool: p.pool })).sort((a, b) => a.night - b.night);
   // C7 이행: 사물이 고정되지 않은 카드(칸이 없는 옛 세이브·일부만 있는 세이브)는 지금 규칙으로 한 번 채운다. 카드가 없으면 칸을 만들지 않는다(바이트 그대로)
   return pinCardObjects({ sim, v3: out }).v3;
