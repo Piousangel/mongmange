@@ -13,7 +13,7 @@
 | 6 | 12-20 점검 회의 준비: 승격 건 독립 리뷰(I-237·I-025 단순판·I-235·I-160·I-072·I-135, 카드 원문만) | docs | **끝** docs/team/2026-12-20-promotion-review.md |
 | 7 | V14 문구 '한 마디' 전부 교체(ko·en, A17) + store-listing.md 47~50행 '붓으로 낱말 하나'·'One word'. 영어는 사이트가 'one phrase'로 바꿨으니 앱 en과 한 낱말로 맞춤 | i18n | 진행(feat/v14-one-phrase) |
 | 8 | V7 마시기 → 3초 대답 마무리 중 관찰 자막·소리 몫(A12, 몸짓 제외) | 앱 | **끝** 879254b(세이브 칸 앞으로 호환·빗 자막 7개 재작성 리뷰 반영, core 7·29·45·9·30, 앱 10·i18n 4종·31·12 등, tsc 0) |
-| 9 | 처리방침·Data safety 테스터판 최종 대조(S3, 운영자 정보 칸은 비움) + 테스터판 방침·/facts '지금' 목록의 손글씨 ML Kit 문구(1.0 = 키보드) | docs/release | 진행(docs/s3-privacy-crosscheck) |
+| 9 | 처리방침·Data safety 테스터판 최종 대조(S3, 운영자 정보 칸은 비움) + 테스터판 방침·/facts '지금' 목록의 손글씨 ML Kit 문구(1.0 = 키보드) | docs/release | **끝** 8217e11(사이트 시험 147·tsc 0). 오너·법률 몫은 docs/release/privacy-crosscheck-2026-12-16.md |
 | 11 | A23 V18 관문 시험(같은 말=같은 결·위기=곁·시드 100·28밤 생애·v2→v3) | 시험 | 진행(test/v18-gate) |
 | 12 | A15 V45 애도·위기 잔여(접어 두기·공유 제외 시험) | 앱 | 진행(feat/v45-grief-rest) |
 | 10 | 인계 문서 갱신(병합 결과 반영) | docs/team | 아침 07:30 |
