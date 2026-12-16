@@ -58,7 +58,7 @@ describe('R11 건넨 직후 내일 꿈 예고', () => {
       expect(m).toBeTruthy();
       expect(m).not.toMatch(/[{}○]/);
     }
-    expect(M('ko')['v3.tomorrow.note']).toBe('내일 아침, 오늘 건넨 말로 꿈을 꿔요');
+    expect(M('ko')['v3.tomorrow.note']).toBe('내일 아침, 오늘 건넨 한 마디로 꿈을 꿔요');
   });
   it('GameApp은 대답 몸짓이 끝난 뒤(cueLength) 기존 자막 띠로 보이고 글자를 넘기지 않는다', () => {
     const g = src('game/GameApp.tsx');

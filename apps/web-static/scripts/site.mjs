@@ -111,11 +111,11 @@ export const FACTS = {
   },
   en: {
     name: 'Mongmangi',
-    tagline: 'One phrase in ink, twenty-eight nights.',
-    lead: 'Each day you type one phrase on the keyboard, and Mongmangi drinks it in and answers with its body.',
+    tagline: 'One word in ink, twenty-eight nights.',
+    lead: 'Each day you type one word on the keyboard, and Mongmangi drinks it in and answers with its body.',
     morning: 'Each morning leaves a dream card.',
-    summary: 'A mobile game about raising Mongmangi, a drop of ink on paper. Each day you type one phrase on the keyboard, and Mongmangi drinks it in and answers with its body. It grows this way over twenty-eight nights.',
-    day: ['Grind ink on the inkstone. How long you grind sets how much ink there is and how dark it is.', 'Type the phrase of the day on the keyboard. Mongmangi drinks it in and answers with its body.', 'At night, let a drop of water fall from the water dropper to put it to sleep. The water loosens the word into that night’s dream.'],
+    summary: 'A mobile game about raising Mongmangi, a drop of ink on paper. Each day you type one word on the keyboard, and Mongmangi drinks it in and answers with its body. It grows this way over twenty-eight nights.',
+    day: ['Grind ink on the inkstone. How long you grind sets how much ink there is and how dark it is.', 'Type the word of the day on the keyboard. Mongmangi drinks it in and answers with its body.', 'At night, let a drop of water fall from the water dropper to put it to sleep. The water loosens the word into that night’s dream.'],
     rows: [
       ['Platforms', 'iOS, Android'],
       ['Languages', 'Korean, English'],
@@ -139,7 +139,7 @@ export const FACTS = {
     ],
     not: ['Loot boxes', 'Ads that cover the screen', 'Energy limits', 'Selling looks or growth (its body, ink or nature)', 'A feed of strangers’ drawings', 'Generative AI making pictures or text in the app'],
     faq: [
-      ['What is Mongmangi?', 'A mobile game about raising a drop of ink on paper for twenty-eight nights. Each day you type one phrase on the keyboard, Mongmangi drinks it in and answers with its body, and each morning leaves a dream card.'],
+      ['What is Mongmangi?', 'A mobile game about raising a drop of ink on paper for twenty-eight nights. Each day you type one word on the keyboard, Mongmangi drinks it in and answers with its body, and each morning leaves a dream card.'],
       ['When does it come out?', 'It is in development. The date is set after testing. Right now we are preparing a closed test on Android.'],
       ['Is it free?', 'It is free to download. We do not put in loot boxes or ads that cover the screen.'],
       ['Which devices does it run on?', 'iPhone (iOS) and Android phones. It is available in Korean and English.'],
@@ -188,7 +188,7 @@ const UI = {
     factsH: 'Facts about Mongmangi', checked: 'Last checked', what: 'What it is', how: 'How a day goes', howNote: 'After 28 nights, you have a Mongmangi grown from the words you wrote. No scores or numbers appear on screen. It is still in development, so the details are being refined through testing.', basics: 'Basics', privacyH: 'Privacy', privacyNowH: 'Now', privacyPlanH: 'Principles we are building to', privacyMore: 'Read the test build privacy policy', privacyMoreLaunch: 'Read the Privacy Policy', notH: 'What it does not have', faqH: 'Frequently asked questions', source: 'The facts on this page come from our development records. When a fact changes, this page is updated first.',
     pressH: 'Press kit', pressLead: 'Materials for articles and features, in one place.', shots: 'Screenshots', shotsNote: 'All are actual app screens. Select an image to download the original.', logoH: 'Logo and icon', logoBody: 'In preparation. The icon will be posted here after it is chosen in testing.', videoH: 'Video', videoBody: 'In preparation.', makerH: 'Who makes it', makerBody: 'One independent developer.', contactH: 'Contact', contactBody: 'Send interview and material requests to the address below.',
     toc: 'Contents',
-    descHome: 'A mobile game about raising Mongmangi, a drop of ink on paper. Type one phrase a day for twenty-eight nights.',
+    descHome: 'A mobile game about raising Mongmangi, a drop of ink on paper. Type one word a day for twenty-eight nights.',
     descFacts: 'Facts about Mongmangi: how a day goes, the basics, privacy, what it will not do, and the FAQ.',
     download: 'Download original',
     footer: 'Mongmangi',

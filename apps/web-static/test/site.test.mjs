@@ -60,7 +60,7 @@ describe('출시 전 판 페이지', () => {
     expect(ko).toContain('<html lang="ko">');
     expect(en).toContain('<html lang="en">');
     expect(text(ko)).toContain('먹으로 쓴 한 마디, 스물여덟 밤.');
-    expect(text(en)).toContain('One phrase in ink, twenty-eight nights.');
+    expect(text(en)).toContain('One word in ink, twenty-eight nights.');
     expect(text(ko)).toContain('아직 만들고 있어요');
     expect(text(en)).toContain('Still in the making'); // 계절 없는 말(영문 검수 H2 — NZ·PH)
     expect(text(ko)).toContain('정식 출시 30일 뒤 지워요');

@@ -44,10 +44,10 @@
 
 | 자리 | 언어 | 문구 | 글자 수 |
 |---|---|---|---|
-| Play 짧은 설명 | 한국어 | **먹으로 쓴 한 마디, 스물여덟 밤. 날마다 붓으로 낱말 하나를 쓰면 몽망이가 몸으로 대답해요.** | 52 |
-| Play 짧은 설명 | 영어 | **One word in ink, twenty-eight nights. Write a word; it answers with its body.** | 77 |
-| App Store 홍보 문구 | 한국어 | 먹으로 쓴 한 마디, 스물여덟 밤. 날마다 낱말 하나를 쓰면 몽망이가 그 글자를 마시고 몸으로 대답해요. | 58 |
-| App Store 홍보 문구 | 영어 | One word in ink, twenty-eight nights. Write one word each day, and it drinks the letters and answers with its body. | 115 |
+| Play 짧은 설명 | 한국어 | **먹으로 쓴 한 마디, 스물여덟 밤. 날마다 한 마디를 건네면 몽망이가 몸으로 대답해요.** | 48 |
+| Play 짧은 설명 | 영어 | **One word in ink, twenty-eight nights. Type a word; it answers with its body.** | 76 |
+| App Store 홍보 문구 | 한국어 | 먹으로 쓴 한 마디, 스물여덟 밤. 날마다 한 마디를 건네면 몽망이가 그 글자를 마시고 몸으로 대답해요. | 58 |
+| App Store 홍보 문구 | 영어 | One word in ink, twenty-eight nights. Type one word each day, and it drinks the letters and answers with its body. | 114 |
 
 - 첫 문장은 FACTS F1 태그라인, 둘째 문장은 F2 요약을 줄인 것이다. 사이트·스토어·SNS가 같은 한 줄을 반복해 한 대상으로 묶이게 한다(aso-geo 0-2).
 - 영어 짧은 설명은 'a day'를 넣으면 83자로 넘쳐 뺐다(aso-geo 1-2). 영어 홍보 문구는 영문명이 확정되기 전이라 이름 대신 'it'을 썼다.
@@ -64,12 +64,12 @@
 손끝으로 건드리면 먹이 갈라지며 두 눈이 열려요.
 
 몽망이는 콩처럼 작고 동그란 먹 방울이에요.
-날마다 붓으로 낱말 하나를 써 주세요. 몽망이가 그 글자를 마시고 몸으로 대답해요.
+날마다 한 마디를 건네 주세요. 몽망이가 그 글자를 마시고 몸으로 대답해요.
 스물여덟 밤 동안 그렇게 자라요.
 
 ■ 벼루, 붓, 연적
 벼루에 먹을 갈아요. 간 만큼 먹의 양과 진하기가 정해져요.
-붓으로 오늘의 한 마디, 낱말 하나를 써요. 글씨의 가장 긴 획은 몸에 남아요.
+오늘의 한 마디를 적어 몽망이에게 건네요.
 밤에는 연적에서 물 한 방울을 떨어뜨려 재워요. 물이 말을 풀어 그날 밤 꿈이 돼요.
 아침에는 물 위에 뜬 한지를 건져 올려 간밤의 꿈을 카드로 받아요.
 
@@ -106,12 +106,12 @@ A single drop of ink falls onto hanji paper.
 Touch it, and the ink parts to open two small eyes.
 
 Mongmangi is a tiny, round drop of ink.
-Each day, write one word with the brush. Mongmangi drinks the letters and answers with its body.
+Each day, hand Mongmangi one word. Mongmangi drinks the letters and answers with its body.
 That is how it grows, over twenty-eight nights.
 
 - Inkstone, brush, water dropper
 Grind ink on the inkstone. How long you grind sets how much ink there is and how dark it is.
-Write the word of the day with the brush: a single word. The longest stroke of your writing stays on its body.
+Type the word of the day and hand it to Mongmangi.
 At night, let a drop of water fall from the water dropper to put it to sleep. The water loosens the word into that night's dream.
 In the morning, lift the paper from the water and keep last night's dream as a card.
 
@@ -333,7 +333,7 @@ A brush, an inkstone, a water dropper, and a single drop of ink. A story of twen
 | 1 | 다 자란 몽망이(낙관) + 아침 꿈 카드 | 쓴 말로 자란 몽망이 | Grown from the words you wrote |
 | 2 | 첫 터치, 눈이 열리는 순간 | 손끝이 닿으면 눈을 떠요 | Touch it, and it opens its eyes |
 | 3 | 벼루에 먹을 가는 중 | 벼루에 먹을 갈아요 | Grind ink on the inkstone |
-| 4 | 붓으로 낱말 하나를 쓰는 중 | 붓으로 오늘의 한 마디 | Write the word of the day |
+| 4 | 한 마디를 적어 건네는 중 | 오늘의 한 마디를 건네요 | Hand over the word of the day |
 | 5 | 글자를 마시고 몸짓으로 대답하는 순간 | 글자를 마시고 몸으로 대답해요 | It drinks the letters and answers with its body |
 | 6 | 밤, 연적의 물 위에서 잠든 몽망이 | 물이 말을 풀어 꿈이 돼요 | The water loosens the word into a dream |
 | 7 | 아침, 물 위의 한지를 건져 올림 | 아침마다 간밤의 꿈 한 장 | Each morning, last night's dream |
