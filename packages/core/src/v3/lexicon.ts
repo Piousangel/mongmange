@@ -93,8 +93,20 @@ const WILD = '\u0000'; // 가림 * 자리
 // ── 정규화(README 3-1~3-3) ──
 const STRIP = new Set([...RULES.common.stripChars]);
 const isSpace = (c: string) => /\s/u.test(c);
+/**
+ * NFC 뒤 한 글자씩 NFKC(전각 ｑｚｖｘ·！·＊ → 반각). 호환 자모(ㅋ·ㅠ U+3130~318F)와 한글 음절은 그대로 둔다 —
+ * 통째 NFKC는 호환 자모를 첫가끝 자모(U+11xx)로 바꿔 한글 사전·음운 키를 깨뜨린다.
+ */
+function fold(s: string): string {
+  return [...s.normalize('NFC')]
+    .map((c) => {
+      const n = c.codePointAt(0)!;
+      return n < 0x80 || (n >= 0x3130 && n <= 0x318f) || (n >= 0xac00 && n <= 0xd7a3) ? c : c.normalize('NFKC');
+    })
+    .join('');
+}
 export function normalize(s: string, keepMask = false): string {
-  const t = s.normalize('NFC').replace(/[A-Z]/g, (c) => c.toLowerCase());
+  const t = fold(s).replace(/[A-Z]/g, (c) => c.toLowerCase());
   return [...t]
     .filter((c) => (keepMask && c === '*') || (!STRIP.has(c) && !isSpace(c)))
     .map((c) => (c === '*' ? WILD : c))
@@ -379,9 +391,7 @@ function crisisCore(norm: string, raw: string, means?: MeansTable): CrisisLevel 
       if (en.all.some((v) => contains(v, del))) return 'strong';
     }
   if (enPair('strong')) return 'strong';
-  const words = raw
-    .toLowerCase()
-    .normalize('NFC')
+  const words = fold(raw.toLowerCase())
     .split(/[^a-z0-9!@$*]+/)
     .map((w) =>
       [...w]
@@ -430,28 +440,36 @@ export interface CrisisResult {
   hadException: boolean;
   /** 위기 대조에 쓴 정규화 문자열(가림 자리는 지움) — 사전 경로가 이어서 쓴다 */
   norm: string;
+  /** 사전 조회용: `norm`과 같되 '!'→i 바꿈(leetBang)을 하지 않은 것. 바꿈은 위기 대조 전용이라 사전·이름 조회에 번지면 안 된다(D1) */
+  plain: string;
 }
 
 /** 위기 대조 ①~⑩(README 5절 · normalizationOrder) */
 export function crisisMatch(raw: string, means?: MeansTable): CrisisResult {
-  const pre = leetBang(raw.normalize('NFC').toLowerCase().replace(/＊/g, '*'));
-  let norm = normalize(pre, true);
-  let hadException = false;
-  for (const ex of C.exceptions)
-    if (norm.includes(ex)) {
-      norm = norm.split(ex).join('');
-      hadException = true;
-    }
-  let campaign = false;
-  for (const d of C.downgradeToSoft)
-    if (norm.includes(d)) {
-      norm = norm.split(d).join('');
-      campaign = true;
-    }
+  const base = fold(raw).toLowerCase();
+  const strip = (pre: string) => {
+    let norm = normalize(pre, true);
+    let hadException = false;
+    for (const ex of C.exceptions)
+      if (norm.includes(ex)) {
+        norm = norm.split(ex).join('');
+        hadException = true;
+      }
+    let campaign = false;
+    for (const d of C.downgradeToSoft)
+      if (norm.includes(d)) {
+        norm = norm.split(d).join('');
+        campaign = true;
+      }
+    return { norm, hadException, campaign };
+  };
+  // 위기 대조는 leetBang을 입힌 쪽(그대로). 사전 조회용은 바꿈 없이 같은 규칙으로 한 번 더(D1)
+  const { norm, hadException, campaign } = strip(leetBang(base));
+  const plain = strip(base).norm.split(WILD).join('');
   const level = crisisCore(norm, raw, means);
   const clean = norm.split(WILD).join('');
-  if (level === 'none' && campaign) return { level: 'soft', hadException, norm: clean };
-  return { level, hadException, norm: clean };
+  if (level === 'none' && campaign) return { level: 'soft', hadException, norm: clean, plain };
+  return { level, hadException, norm: clean, plain };
 }
 
 // ── order 5~13: 사전 경로 ──
@@ -554,7 +572,7 @@ const clampI = (n: number): Intensity => (n <= 1 ? 1 : n >= 3 ? 3 : 2) as Intens
 export function interpretWord(raw: string, lang: LexLang, names: readonly string[] = [], means?: MeansTable): Interpretation {
   const c = crisisMatch(raw, means);
   if (c.level !== 'none') return { kind: 'stay', level: c.level };
-  const w = c.norm;
+  const w = c.plain;
   // 예외로 지워진 낱말(그만살쪄 등)은 지운 문자열이 아니라 원래 낱말의 사전 결로 간다(QA-3 R4-0·4-4). 없으면 모르는 말
   if (c.hadException) {
     const hit0 = lexLookup(lang, normalize(raw));
@@ -584,11 +602,14 @@ export function interpretWord(raw: string, lang: LexLang, names: readonly string
       }
   }
   if (!c.hadException) {
-    const a = [...w];
-    for (let i = 1; i < a.length; i++) {
-      const L = lexLookup(lang, a.slice(0, i).join(''));
-      const Rr = lexLookup(lang, a.slice(i).join(''));
-      if (crisisOf(L?.entry) || crisisOf(Rr?.entry)) return { kind: 'stay', level: 'soft' };
+    // 합성 분할 위기 확인은 바꿈 전·후 두 문자열 모두(위기 쪽이 지금보다 좁아지지 않게)
+    for (const ww of new Set([w, c.norm])) {
+      const a = [...ww];
+      for (let i = 1; i < a.length; i++) {
+        const L = lexLookup(lang, a.slice(0, i).join(''));
+        const Rr = lexLookup(lang, a.slice(i).join(''));
+        if (crisisOf(L?.entry) || crisisOf(Rr?.entry)) return { kind: 'stay', level: 'soft' };
+      }
     }
   }
   return { kind: 'unknown' };
