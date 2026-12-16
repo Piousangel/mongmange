@@ -192,6 +192,8 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
   const returnTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   /** 알림 권한 사전 문구가 오늘 아침 큐에서 뽑혔다 — 카드를 닫고 낮 홈에 들어서면 띄운다 */
   const notifDue = useRef(false);
+  /** I-265 돌아온 날(72h 이상 비운 뒤 첫 열림): 권함·이름 묻기·합친 밤 줄 0. 앱이 뒤로 가면 꺼진다 — 그다음 열림부터는 평소 */
+  const lightReturn = useRef(false);
 
   useSoundSettings(meta.sound);
   const later = useLater();
@@ -290,6 +292,7 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
     };
     const handle = (effects: v3.V3Effect[], ev: Parameters<Parameters<typeof onEffects>[0]>[1], st: sim.State) => {
         setNowT(now());
+        lightReturn.current = v3.returnDayStep(lightReturn.current, effects, ev);
         const jeongOn = isV3Mode() && isOn('jeong');
         for (const e of effects) {
           switch (e.type) {
@@ -432,6 +435,7 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
                 const ask = reviewAsker.onCardDeveloped(e.line, {
                   mourn: b ? v3.cardSceneOf({ sim: st, v3: b }, e.card).grief : false,
                   notifPending: m0.notifEnabled && !m0.notifAsked,
+                  lightReturn: lightReturn.current,
                 });
                 if (ask === 'notif') notifDue.current = true;
               }
@@ -749,6 +753,7 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
         developed={developed}
         cardMong={cardMong}
         omitNights={shareOmitNights(cardScenes)}
+        lightReturn={lightReturn.current}
         volume={v3On}
         look={look}
         strokeInks={strokeInks}
@@ -759,7 +764,7 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
           setMode('home');
           // 이름 묻는 때: A 두 번째(첫 재우기에 건너뛴 다음 아침)·B(둘째 날 아침) — 규칙은 core namePromptDue
           const st = getSnapshot().state;
-          if (st && namePromptNow(st, 'morning')) openNameAsk(st, null);
+          if (st && !lightReturn.current && namePromptNow(st, 'morning')) openNameAsk(st, null);
         }}
       />
     );

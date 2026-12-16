@@ -22,11 +22,13 @@ export interface MorningAskInput {
   reviewOn: boolean;
   /** 알림 권한 사전 문구를 아직 안 물었고 알림이 켜져 있으며 OS 권한이 미정 */
   notifPending: boolean;
+  /** I-265 돌아온 날(72h 이상 비운 뒤 첫 열림) — 권함 0, 기록도 0(다음 평소 아침에 그대로 이어진다) */
+  lightReturn?: boolean;
 }
 
-/** 오늘 아침에 띄울 권함 하나(없으면 null). 애도·잠든 동안은 항상 null */
+/** 오늘 아침에 띄울 권함 하나(없으면 null). 애도·잠든 동안·돌아온 날은 항상 null */
 export function morningAskOf(i: MorningAskInput): MorningAsk | null {
-  if (i.mourn || i.asleep) return null;
+  if (i.mourn || i.asleep || i.lightReturn) return null;
   if (i.kind === 'seven-day' && !i.sevenShown) return 'share';
   if (i.sevenShown && i.reviewOn && !i.reviewAsked) return 'review';
   if (i.notifPending) return 'notif';
@@ -87,7 +89,9 @@ export function createReviewAsker(d: ReviewDeps) {
   };
   return {
     /** 아침 카드가 현상됐을 때. 이번 아침의 권함 하나를 돌려준다(평점이면 여기서 타이머까지 건다. 공유·알림은 호출한 쪽이 그린다) */
-    onCardDeveloped(line: sim.MorningLine, ctx: { mourn: boolean; notifPending?: boolean }): MorningAsk | null {
+    onCardDeveloped(line: sim.MorningLine, ctx: { mourn: boolean; notifPending?: boolean; lightReturn?: boolean }): MorningAsk | null {
+      // I-265: 돌아온 날은 권함도 기록도 0 — '공유 권함을 보였다'를 남기지 않아 다음 이레 권함이 그대로 산다
+      if (ctx.lightReturn) return null;
       const sevenShown = d.getSevenShown();
       // 이레 카드는 애도 날이어도 앱 안 공유 줄은 그려진다 — '이레 공유 권함이 있었다'는 사실만 남겨 평점이 그 다음 아침 이후로 가게 한다
       if (line.kind === 'seven-day' && !sevenShown) d.markSevenShown();
