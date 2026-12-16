@@ -1,5 +1,5 @@
-// 캐릭터 정본 v2 꿈 카드(DreamCardArt 헤드리스): 아침 꿈 카드 = 감 주홍 · 두 가닥 · 꼬리 T3, 애도 카드 = 감 먹색 엷게(주홍 0),
-// 공유 이미지 경로(mong 값 없음, G4) = 같은 몸(감 주홍) · 애도 분기 없음. CHAR2_DUMP=<폴더>면 PNG를 남긴다.
+// 캐릭터 정본 v2 꿈 카드(DreamCardArt 헤드리스): k0-tail — 아침 꿈 카드 = 귀 안쪽 담채 · 꼬리 T3(감 · 두 가닥 0), 애도 카드 = 담채 0(귀는 먹),
+// 공유 이미지 경로(mong 값 없음, G4) = 같은 몸 · 애도 분기 없음. CHAR2_DUMP=<폴더>면 PNG를 남긴다.
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 vi.mock('react-native-reanimated', async () => (await import('./mocks')).reanimatedMock());
@@ -35,7 +35,7 @@ beforeAll(async () => {
   const CR = await import('../../src/render/charRasters');
   const cdir = path.join(__dirname, '../../assets/character');
   const cdec = (f: string) => Sk.Skia.Image.MakeImageFromEncoded(Sk.Skia.Data.fromBytes(new Uint8Array(readFileSync(path.join(cdir, f)))));
-  CR.setCharRasters({ body: cdec('body.webp')!, tex: cdec('body.tex.webp'), kaki: cdec('kaki.webp'), tails: { front: cdec('tail-front.webp')!, t1: cdec('tail-t1.webp')!, t2: cdec('tail-t2.webp')!, t3: cdec('tail-t3.webp')! } });
+  CR.setCharRasters({ body: cdec('body.webp')!, tex: cdec('body.tex.webp'), earInner: cdec('ear-inner.webp'), tails: { front: cdec('tail-front.webp')!, t1: cdec('tail-t1.webp')!, t2: cdec('tail-t2.webp')!, t3: cdec('tail-t3.webp')! } });
 }, 120000);
 
 const W = 400;
@@ -78,8 +78,22 @@ async function shoot(name: string, mong?: import('@mong/core').CardMongSpec, the
     return k;
   };
   const strandInk = ink(0.5, 0.75, top - 0.2, top + 0.1);
+  // 귀 안쪽 담채: 먹 위 분홍(어두운데 빨강이 초록보다 확연히 큼) — 좌우 귀 자리(정수리 위 0.03~0.14W)
+  const pink = (x0: number, x1: number, y0: number, y1: number) => {
+    let k = 0;
+    for (let y = Math.max(0, Math.round(art.c0.y + y0 * bw)); y < Math.min(Math.round(art.H), Math.round(art.c0.y + y1 * bw)); y++)
+      for (let x = Math.max(0, Math.round(art.c0.x + x0 * bw)); x < Math.min(W, Math.round(art.c0.x + x1 * bw)); x++) {
+        const i = (y * W + x) * 4;
+        const r = rgba[i]!;
+        const g = rgba[i + 1]!;
+        const b = rgba[i + 2]!;
+        if (0.2126 * r + 0.7152 * g + 0.0722 * b < 150 && r - g > 25 && r > b) k++;
+      }
+    return k;
+  };
+  const earPink = pink(-0.38, -0.2, top - 0.14, top - 0.03) + pink(0.2, 0.38, top - 0.14, top - 0.03);
   const tailInk = ink(-0.6, 0.45, bot + 0.005, bot + 0.14);
-  return { art, orangeN: n, strandInk, tailInk, bw };
+  return { art, orangeN: n, strandInk, tailInk, earPink, bw };
 }
 
 describe('캐릭터 정본 v2 꿈 카드', () => {
@@ -92,33 +106,34 @@ describe('캐릭터 정본 v2 꿈 카드', () => {
     ['share-night', () => undefined, 'night'],
   ];
   for (const [name, spec, theme] of cases) {
-    it(`두 가닥 · 꼬리 T3가 보인다 — ${name}`, async () => {
+    it(`두 가닥 0 · 꼬리 T3가 보인다 · 귀 담채(애도 카드는 0) — ${name}`, async () => {
       const r = await shoot(`char-v2e-card-${name}`, spec(), theme);
-      expect(r.strandInk, 'strands').toBeGreaterThan(0.01 * r.bw * r.bw);
+      expect(r.strandInk, 'strands').toBe(0);
       expect(r.tailInk, 'tail').toBeGreaterThan(0.004 * r.bw * r.bw);
+      if (name === 'grief-day') expect(r.earPink, 'grief ear pink').toBe(0);
+      else if (theme === 'day') expect(r.earPink, 'ear pink').toBeGreaterThan(0.0005 * r.bw * r.bw);
     }, 240000);
   }
 
-  it('아침 꿈 카드: 감 주홍이 보이고, 크기 기준(맨 위)은 감 꼭대기', async () => {
+  it('아침 꿈 카드: 감 주홍 0, 크기 기준(맨 위)은 귀 끝', async () => {
     const spec = core.cardMongSpec('dream', { grief: false, bg: core.dreamBgSpec(core.DREAM_BG_IDS[0]!, 77) });
     const { art, orangeN } = await shoot('char-v2d-card-morning', spec);
-    expect(orangeN).toBeGreaterThan(30);
-    expect(art.body.kaki).not.toBeNull();
+    expect(orangeN).toBe(0);
+    expect(art.body.rb).not.toBeNull();
     const e = core.mongExtentW(art.scene.body.s, 0, core.CHAR2_SHAPE);
-    const a = core.kakiAnchor(art.scene.body.s, core.CHAR2_SHAPE);
-    expect(e.top).toBeCloseTo(a.y - a.h, 9);
+    expect(e.top).toBeCloseTo((-core.CHAR2_SHAPE.core.h / 2 - core.CHAR2_RASTER.ears.riseW) * art.scene.body.s, 3);
   }, 240000);
 
-  it('애도 카드: 감 = 먹색 엷게(주홍 0)', async () => {
+  it('애도 카드: 주홍 0(귀 담채 없음)', async () => {
     const spec = core.cardMongSpec('dream', { grief: true, wash: 0, bg: core.griefBgSpec(0) });
     const { orangeN } = await shoot('char-v2d-card-grief', spec);
     expect(orangeN).toBe(0);
   }, 240000);
 
-  it('공유 이미지 경로(mong 없음, G4): 같은 몸(감 · 두 가닥 · 꼬리) — 애도 분기 없음', () => {
-    // 옛 마블링 카드는 CPU 렌더가 10분을 넘겨 기하만 본다(그림은 아침 카드와 같은 Drop/KakiArt — 애도 값이 없으면 낮 감)
+  it('공유 이미지 경로(mong 없음, G4): 같은 몸(귀 · 꼬리) — 애도 분기 없음', () => {
+    // 옛 마블링 카드는 CPU 렌더가 10분을 넘겨 기하만 본다(그림은 아침 카드와 같은 Drop/EarInnerArt — 애도 값이 없으면 낮 담채)
     const art = DC.makeDreamArt({ card: card('center.rain'), strokes: [], look: core.CHAR2_BASE_LOOK }, '4:5', W, 1, { devicePerUnit: 1 });
     expect(art.mong).toBeNull();
-    expect(art.body.kaki).not.toBeNull();
+    expect(art.body.rb).not.toBeNull();
   });
 });

@@ -7,10 +7,13 @@
  * 래스터 px(키운 뒤): 몸 폭(가닥 제외) · 몸 가운데 x · 정수리(감 상자 옆 윗선) · 바닥. 시험이 layout.json과 대조한다
  */
 export const CHAR2_RASTER = {
-  /** 원료 = v9-front-clean(오너 승인 생성 12-03, 2048px) — 정본 그림과 폭:높이 · 눈 차이 0.3% 안 */
-  body: { size: [1200, 853] as const, bodyW: 984.38, cx: 510.51, top: 155.73, bottom: 830.77 },
-  /** 감 래스터 상자 = 몸 폭 대비(꼭지 잎 포함), 가로 자리(몸 가운데 기준) · 상자 바닥이 정수리보다 내려앉은 양 */
-  kaki: { size: [520, 387] as const, wOfBody: 0.4001, hOfBody: 0.2978, dx: 0.0122, sink: 0.0773 },
+  /**
+   * 원료 = v9-front-clean(오너 승인 생성 12-03) 몸 + k0-tail 귀 둘(오너 12-17 기본 판, 감 · 두 가닥 없음, docs/design/character/k0-app/make_k0_app.py).
+   * 몸 폭 · 가운데 · 몸 비율(정수리~바닥)은 v9 그대로, 귀가 정수리 위로 나가므로 판만 위로 301px 늘렸다(top · bottom이 그만큼 내려감)
+   */
+  body: { size: [1024, 1154] as const, bodyW: 984.38, cx: 510.51, top: 456.73, bottom: 1131.77 },
+  /** 귀 둘: 정수리 위로 솟은 높이(몸 폭 W 대비, 체형이 다르면 세로 늘임과 같이 늘어남) · 끝 둥글기(열림 반경 W). 귀 안쪽 담채는 몸 판과 같은 크기의 ear-inner.webp */
+  ears: { riseW: 0.1623, roundW: 0.06 },
   /** 실측(알파 0.5 문턱): 폭:높이 · 눈 간격 · 눈 높이 · 눈 지름 */
   aspect: 1.4582,
   eyes: { spacing: 0.3766, heightFrac: 0.4138, diameter: 0.1116 },

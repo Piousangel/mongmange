@@ -34,7 +34,7 @@ beforeAll(async () => {
   const dec = (d: string, f: string) => Sk.Skia.Image.MakeImageFromEncoded(Sk.Skia.Data.fromBytes(new Uint8Array(readFileSync(path.join(__dirname, '../../assets', d, f)))));
   for (const id of ['field', 'shore', 'path', 'yard'] as const) BR.setCardBgRaster(id, { ink: dec('cardbg', `${id}.webp`)!, front: dec('cardbg', `${id}.front.webp`) });
   BR.setCardBgRaster('grief', { ink: dec('cardbg', 'grief.webp')!, front: null });
-  CR.setCharRasters({ body: dec('character', 'body.webp')!, tex: dec('character', 'body.tex.webp'), kaki: dec('character', 'kaki.webp'), tails: { front: dec('character', 'tail-front.webp')!, t1: dec('character', 'tail-t1.webp')!, t2: dec('character', 'tail-t2.webp')!, t3: dec('character', 'tail-t3.webp')! } });
+  CR.setCharRasters({ body: dec('character', 'body.webp')!, tex: dec('character', 'body.tex.webp'), earInner: dec('character', 'ear-inner.webp'), tails: { front: dec('character', 'tail-front.webp')!, t1: dec('character', 'tail-t1.webp')!, t2: dec('character', 'tail-t2.webp')!, t3: dec('character', 'tail-t3.webp')! } });
 }, 120000);
 
 type Shot = import('./render').Shot;
@@ -167,13 +167,13 @@ describe('H 재검수 보드 — 카드 · 이레 · 공유', () => {
       orange: orangeN,
       bodyWpctOfCard: +((bw / W) * 100).toFixed(1),
       heightPctOfCard: +(((botPx - topPx) / H) * 100).toFixed(1),
-      kakiTopPx: Math.round(topPx),
+      earTopPx: Math.round(topPx),
       leftEdgePx: Math.round(art.c0.x - 0.62 * bw),
       rightEdgePx: Math.round(art.c0.x + 0.78 * bw),
       bottomPx: Math.round(botPx),
       cardH: H,
       clipped: topPx < 0 || art.c0.x - 0.62 * bw < 0 || art.c0.x + 0.78 * bw > W || botPx + 0.1 * bw > H,
-      kakiGroup: !!art.body.kaki,
+      rbGroup: !!art.body.rb,
     };
     await flush();
   }

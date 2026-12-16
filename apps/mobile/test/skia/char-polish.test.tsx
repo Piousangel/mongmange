@@ -17,7 +17,7 @@ beforeAll(async () => {
   const path = await import('node:path');
   const dir = path.join(__dirname, '../../assets/character');
   const dec = (f: string) => Sk.Skia.Image.MakeImageFromEncoded(Sk.Skia.Data.fromBytes(new Uint8Array(readFileSync(path.join(dir, f)))));
-  CR.setCharRasters({ body: dec('body.webp')!, tex: dec('body.tex.webp'), kaki: dec('kaki.webp'), tails: { front: dec('tail-front.webp')!, t1: dec('tail-t1.webp')!, t2: dec('tail-t2.webp')!, t3: dec('tail-t3.webp')! } });
+  CR.setCharRasters({ body: dec('body.webp')!, tex: dec('body.tex.webp'), earInner: dec('ear-inner.webp'), tails: { front: dec('tail-front.webp')!, t1: dec('tail-t1.webp')!, t2: dec('tail-t2.webp')!, t3: dec('tail-t3.webp')! } });
 }, 120000);
 
 type Shot = import('./render').Shot;
@@ -34,31 +34,29 @@ async function shot(o: Partial<import('./render').MongShot>, name?: string) {
 }
 
 describe('캐릭터 손질', () => {
-  it('(a) 애도 날 감: 형태가 남는다 — 무채색, 명암 폭 ≥ 40, 평균 밝기 ≤ 190(너무 밝지 않음) · 바탕보다 어두움', async () => {
-    const s = await shot({ night: 0, eyeB: 'open', mourn: true }, 'polish-mourn');
-    const a = core.kakiAnchor(1, core.CHAR2_SHAPE);
-    const K = core.CHAR2_RASTER.kaki;
-    const bg = lum(core.hexRgb(core.PALETTE.day.bg));
-    const vals: number[] = [];
-    let maxChroma = 0;
-    const cx = s.cx + a.x * s.w;
-    const crownY = s.cy + (core.CHAR2_SHAPE.core.c - core.CHAR2_SHAPE.core.b) * s.w;
-    for (let y = crownY - (K.hOfBody + 0.03) * s.w; y < crownY - 0.004 * s.w; y++)
-      for (let x = cx - K.wOfBody * s.w * 0.4; x < cx + K.wOfBody * s.w * 0.4; x++) {
-        const c = rgbAt(s, x, y);
-        if (bg - lum(c) < 80) continue; // 종이 · 가장자리 섞임
-        vals.push(lum(c));
-        maxChroma = Math.max(maxChroma, Math.max(...c) - Math.min(...c));
-      }
-    vals.sort((p, q) => p - q);
-    const spread = vals[Math.floor(vals.length * 0.95)]! - vals[Math.floor(vals.length * 0.05)]!;
-    const mean = vals.reduce((p, q) => p + q, 0) / vals.length;
-    console.log('mourn kaki', { n: vals.length, spread, mean, maxChroma, bg });
-    expect(vals.length).toBeGreaterThan(200);
-    expect(maxChroma).toBeLessThanOrEqual(6);
-    expect(spread).toBeGreaterThanOrEqual(40);
-    expect(mean).toBeLessThanOrEqual(190);
-  }, 180000);
+  it('(a) 애도 날 귀: 안쪽 담채가 없다 — 귀 자리 먹이 무채색(채도 ≤ 16 — 종이와 섞인 가장자리 포함), 평소 낮에는 담채가 있다(채도 > 40)', async () => {
+    const chroma = async (mourn: boolean) => {
+      const s = await shot({ night: 0, eyeB: 'open', mourn, light: 0 }, mourn ? 'polish-mourn' : 'polish-day-ears');
+      const top = -core.CHAR2_SHAPE.core.h / 2;
+      let mx = 0;
+      let n = 0;
+      for (const sg of [-1, 1])
+        for (let y = s.cy + (top - 0.14) * s.w; y < s.cy + (top - 0.03) * s.w; y++)
+          for (let x = s.cx + (sg > 0 ? 0.2 : -0.38) * s.w; x < s.cx + (sg > 0 ? 0.38 : -0.2) * s.w; x++) {
+            const c = rgbAt(s, x, y);
+            if (lum(c) > 150) continue; // 종이 · 가장자리 섞임
+            n++;
+            mx = Math.max(mx, Math.max(...c) - Math.min(...c));
+          }
+      return { mx, n };
+    };
+    const day = await chroma(false);
+    const grief = await chroma(true);
+    console.log('ear chroma', { day, grief });
+    expect(grief.n).toBeGreaterThan(200);
+    expect(grief.mx).toBeLessThanOrEqual(16);
+    expect(day.mx).toBeGreaterThan(40);
+  }, 240000);
 
   it('(b) 고임: 중성 회색(채널별 어두워진 양이 같다) + 가장자리가 매끈하지 않다', async () => {
     const s = await shot({ night: 0, eyeB: 'open', light: 0 }, 'polish-ring');

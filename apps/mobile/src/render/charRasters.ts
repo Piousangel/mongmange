@@ -1,8 +1,8 @@
 // 캐릭터 정본 v2 레이어 래스터(12-03 PM 결정 — 몸은 날마다 크기·모양 불변(R8)이라 정본 기반 래스터).
-// `assets/character/`: body.webp(몸 + 두 가닥, 검정 + 알파 — 색은 그릴 때 입힘) · body.tex.webp(몸 안 먹 농담, 흰 + 알파) ·
-// kaki.webp(감, 컬러) · tail-{front,t1,t2,t3}.webp(붓 꼬리, 컬러 — 몸 뒤에 그림). 기준 수치는 core CHAR2_RASTER
-// (layout.json · tails.json과 시험 대조). 만드는 곳 tools/character/cut_layers.py · cut_tails.py(원료 v9 생성 판, 오너 승인 12-03).
-// 불러오기 전 · 실패 · 플래그 꺼짐이면 벡터 몸(core 실측 윤곽 · 두 가닥)으로 그린다 — v2 운영(char2 없음)은 불러오지도 않는다.
+// `assets/character/`: body.webp(몸 + 귀 둘, 검정 + 알파 — 색은 그릴 때 입힘. 감 · 두 가닥 없음: 오너 12-17 k0-tail) · body.tex.webp(몸 안 먹 농담, 흰 + 알파) ·
+// ear-inner.webp(귀 안쪽 엷은 분홍, 컬러 + 알파, 몸 판과 같은 크기 — 애도 날은 그리지 않음) · tail-{front,t1,t2,t3}.webp(붓 꼬리, 컬러 — 몸 뒤에 그림). 기준 수치는 core CHAR2_RASTER
+// (layout.json · tails.json과 시험 대조). 만드는 곳 docs/design/character/k0-app/make_k0_app.py(몸·귀) · tools/character/cut_tails.py(원료 v9 생성 판, 오너 승인 12-03).
+// 불러오기 전 · 실패 · 플래그 꺼짐이면 벡터 몸(core 실측 윤곽)으로 그린다 — v2 운영(char2 없음)은 불러오지도 않는다.
 import { Skia, type SkImage } from '@shopify/react-native-skia';
 import { useEffect, useState } from 'react';
 import { Image } from 'react-native';
@@ -10,7 +10,8 @@ import { Image } from 'react-native';
 export interface CharRasters {
   body: SkImage;
   tex: SkImage | null;
-  kaki: SkImage | null;
+  /** 귀 안쪽 담채(몸 판과 같은 자리 상자). 없으면 귀는 먹 한 색 */
+  earInner: SkImage | null;
   /** 붓 꼬리: 정면 붓끝(쉼) · T1 세움 · T2 흔듦 · T3 감음. 없으면 벡터 붓 꼬리 */
   tails: { front: SkImage; t1: SkImage; t2: SkImage; t3: SkImage } | null;
 }
@@ -33,7 +34,7 @@ export function charRasters(): CharRasters | null {
 const sources = () => ({
   body: require('../../assets/character/body.webp') as number,
   tex: require('../../assets/character/body.tex.webp') as number,
-  kaki: require('../../assets/character/kaki.webp') as number,
+  earInner: require('../../assets/character/ear-inner.webp') as number,
   front: require('../../assets/character/tail-front.webp') as number,
   t1: require('../../assets/character/tail-t1.webp') as number,
   t2: require('../../assets/character/tail-t2.webp') as number,
@@ -60,7 +61,7 @@ export function loadCharRasters(): Promise<void> {
         if (body) {
           const t = await Promise.all([s.front, s.t1, s.t2, s.t3].map((x) => decode(x).catch(() => null)));
           const tails = t.every((x) => x) ? { front: t[0]!, t1: t[1]!, t2: t[2]!, t3: t[3]! } : null;
-          cache = { body, tex: await decode(s.tex).catch(() => null), kaki: await decode(s.kaki).catch(() => null), tails };
+          cache = { body, tex: await decode(s.tex).catch(() => null), earInner: await decode(s.earInner).catch(() => null), tails };
         }
       } catch (e) {
         console.warn('[char] raster load failed', e);
