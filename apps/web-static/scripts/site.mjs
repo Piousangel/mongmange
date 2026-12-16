@@ -83,11 +83,11 @@ export const FACTS = {
       ['만든 사람', '1인 개발'], // F10
       ['문의', CONTACT], // F11
     ],
-    // F12: 지금 사실(이 사이트·빌드 2 테스터판 방침 1-1·1-2·4절). 사이트 게시일 = 빌드 2 배포일 전제
+    // F12: 지금 사실(이 사이트·빌드 2 테스터판 방침 1-1·4절). 사이트 게시일 = 빌드 2 배포일 전제
     privacyNow: [
       '이 사이트는 쿠키와 분석 도구를 쓰지 않아요.',
-      'Android 테스트 빌드는 두 번째 실행부터 하루 한 번 운영자의 업데이트 서버에 새 버전이 있는지 물어요. 이 요청으로는 설치나 기기를 구별할 수 없어요.',
-      '테스트 빌드는 손글씨를 Google ML Kit으로 기기 안에서 읽어요. 처음 쓸 때 인식 모델을 Google에서 내려받고, 기능이 도는 동안 Google에 진단 정보가 가요. 쓴 글씨와 인식 결과는 Google이나 운영자에게 보내지 않아요.',
+      '테스트 빌드는 업데이트 확인 요청을 보내지 않아요. 새 버전은 Google Play로 받아요.',
+      '한 마디는 키보드로 적어요. 적은 글자는 저장하지 않고 Google이나 운영자에게도 보내지 않아요.',
       '이용 통계, 링크로 공유, 맡겨 두기는 테스트 빌드에서 꺼져 있어 계정이 만들어지지 않아요.',
       '테스트 신청 메일은 테스터 등록과 연락에만 쓰고, 정식 출시 30일 뒤 지워요.',
     ],
@@ -103,7 +103,7 @@ export const FACTS = {
       ['언제 나오나요?', '준비 중이에요. 날짜는 테스트를 마친 뒤 정해요. 지금은 Android 비공개 테스트를 준비하고 있어요.'],
       ['무료인가요?', '무료로 내려받아요. 확률형 아이템과 화면을 가리는 광고는 넣지 않아요.'],
       ['어떤 기기에서 할 수 있나요?', 'iPhone(iOS)과 Android 폰이에요. 한국어와 영어를 지원해요.'],
-      ['제가 쓴 글씨가 서버로 가나요?', '아니요. 테스트 빌드는 글씨를 Google ML Kit으로 기기 안에서 읽고, 쓴 글씨와 인식 결과는 Google이나 운영자에게 보내지 않아요. 정식 출시판의 내용은 출시 때 개인정보처리방침에 적어요.'],
+      ['제가 적은 글자가 서버로 가나요?', '아니요. 한 마디는 키보드로 적고, 적은 글자는 저장하지 않으며 Google이나 운영자에게도 보내지 않아요. 정식 출시판의 내용은 출시 때 개인정보처리방침에 적어요.'],
       ['AI가 그림을 그려 주나요?', '아니요. 몽망이의 몸과 꿈은 앱이 정해진 규칙으로 그려요.'],
       ['몇 살부터 할 수 있나요?', '만 14세 이상을 대상으로 만들어요.'],
       ['누가 만드나요?', '혼자 만들고 있어요. 문의는 hello@mongmang.ink로 보내 주세요.'],
@@ -127,8 +127,8 @@ export const FACTS = {
     ],
     privacyNow: [
       'This site uses no cookies and no analytics tools.',
-      'From its second launch, the Android test build asks our update server once a day whether a new version exists. An update check cannot tell installations or devices apart.',
-      'The test build reads handwriting on your device with Google’s ML Kit. It downloads a recognition model from Google the first time you write, and the feature sends Google diagnostic data while it works. Your handwriting and the recognition result are not sent to Google or to us.',
+      'The test build does not send update checks. New versions come through Google Play.',
+      'You type your word of the day on the keyboard. The letters you type are not stored and are not sent to Google or to us.',
       'Usage statistics, Share by link and Keep it safe are off in the test build, so no account is created.',
       'Test sign-up email is used only to register and contact testers, and is deleted 30 days after the official launch.',
     ],
@@ -143,7 +143,7 @@ export const FACTS = {
       ['When does it come out?', 'It is in development. The date is set after testing. Right now we are preparing a closed test on Android.'],
       ['Is it free?', 'It is free to download. We do not put in loot boxes or ads that cover the screen.'],
       ['Which devices does it run on?', 'iPhone (iOS) and Android phones. It is available in Korean and English.'],
-      ['Does my handwriting go to a server?', 'No. The test build reads your handwriting on your device with Google’s ML Kit, and your handwriting and the recognition result are not sent to Google or to us. The details for the full release will be in the Privacy Policy at launch.'],
+      ['Do the letters I type go to a server?', 'No. You type your word of the day on the keyboard; the letters are not stored and are not sent to Google or to us. The details for the full release will be in the Privacy Policy at launch.'],
       ['Does AI draw the pictures?', 'No. The app draws Mongmangi’s body and dreams by fixed rules.'],
       ['What age is it for?', 'It is made for people aged 14 and over.'],
       ['Who makes it?', 'One person makes it. Please write to hello@mongmang.ink.'],

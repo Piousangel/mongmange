@@ -36,7 +36,7 @@
 | 5 | privacy-policy-tester.ko.md | 44 | "붓으로 쓴 '한 마디'의 획 좌표와 그 말이 닿은 분류값" | 글자 저장 0, 말결만(12-16 V15). 화면에 그은 획·시간·필압은 저장됨 | "키보드로 적은 '한 마디'가 닿은 말결 값(적은 글자 자체는 저장하지 않습니다), 화면에 그은 획의 좌표·시간·필압, …" | 고침 |
 | 6 | privacy-policy-tester.ko.md | 81, 87, 94, 95, 100 | 6절 서문의 ML Kit 예외 문장, ML Kit 표 행, 거부 방법의 '손글씨 인식', ML Kit 진단 단락, 7절 '인식 모델 내려받기' | ML Kit 없음 | 해당 문장·행 삭제, '업데이트 확인'만 남김 | 고침 |
 | 7 | privacy-policy-tester.en.md | 11, 13, 19, 33-38, 44, 81, 87, 94, 95, 100 | 위 1~6과 같은 영문 | 같음 | ko와 같은 방식(영문 대응 문장으로) | 고침 |
-| 8 | privacy-policy-tester.ko/en.md | ko 1-1절 L21-31, 표 6절 Cloud Run·Firebase 행, 10절 | "두 번째 실행부터 하루 한 번 업데이트 서버에 묻는다" | **closed-test 프로필은 OTA를 늘 끔**(`withSelfHostedUpdates.js` L50-57). 비공개 테스트 빌드는 업데이트 요청 0. README W8 ③의 '채널 인증서 없으면 꺼짐'보다 강하게 꺼져 있음 | 선택지: (a) 빌드를 OTA 켠 채로 낼 것이면 그대로 둔다 (b) 지금 코드대로면 1-1·6절 Cloud Run·Firebase 행을 '지금은 보내지 않음'으로 줄인다. 덜 보내는 쪽 오기는 위반이 아니지만 사실과 다르다 | **오너·법률**(1-1 삭제는 국외 이전 고지 범위가 바뀜. 이 브랜치는 그대로 둠) |
+| 8 | privacy-policy-tester.ko/en.md | 1-1절(L21-31), 5절 표, 6절 Cloud Run·Firebase 행, 8·10절 | "두 번째 실행부터 하루 한 번 업데이트 서버에 묻는다" | closed-test 프로필은 OTA를 일부러 끔(`withSelfHostedUpdates.js` L50-57, 채널 없는 바이너리가 운영 OTA를 받지 않게). 빌드를 바꾸는 일이 아님 | 1-1을 '이 테스트 빌드는 업데이트 확인 요청을 보내지 않습니다'로 줄이고 관련 행·문장 삭제(처리하지 않는 것을 지우는 정정). 정식 1.0에서 OTA를 켤 때 다시 씀 | 고침(PM 승인) |
 | 9 | privacy-policy-tester.ko/en.md | 1절 서문 | "링크로 공유·맡겨 두기는 꺼져 있다"만 말함. `/m/*` 링크를 열면 `STATIC_BASE`가 있을 때 mongmang.ink에 페이지 요청이 나감. 원격 설정·콘텐츠도 `STATIC_BASE`가 있으면 요청이 나감 | `STATIC_BASE`가 빈 채로 빌드되면 해당 없음(eas.json엔 없음). EAS 환경 변수에 있으면 1절에 항목을 더해야 함(README W8 ①) | 이 확인 결과에 따라 결정 | **오너 확인**(`eas env` 조회) |
 | 10 | privacy-policy.ko.md | 9, 21(K9), 159-161, 256, 263, 275, 377 | ML Kit 손글씨 인식·진단 정보·국외 이전 행을 '출시 시점 사실'로 적음 | 1.0에 없음. 1.x에서 다시 연다 | 3-3의 손글씨 인식·ML Kit 진단·목적 단락, 국외 이전 표 ML Kit 행, 275행 단락, K9 행을 '1.0에 없음, 1.x 도입 때 추가'로 바꾸거나 삭제. 3-3 입력 문장은 "키보드로 적고 글자는 저장하지 않음" | **오너·법률**(게시용 본문의 처리 항목·국외 이전 범위가 바뀜. 고치지 않음) |
 | 11 | privacy-policy.en.md | 8, 94-96, 191, 198, 210, 322 | 10과 같은 영문 | 같음 | 같음 | **오너·법률** |
@@ -44,9 +44,9 @@
 | 13 | play-closed-test-walkthrough.md | 141, 158, 168-176 | '테스터 빌드 = ML Kit 흐름만', 기기 ID·진단 '예' | 테스터 빌드는 보내는 것 0(OTA 꺼짐, ML Kit 없음, 핑 꺼짐) | 데이터 유형 표 첫 두 행을 '아니요'로, 개요 '수집·공유 = 아니요' | 표(Play Console 입력 전에 고칠 것) |
 | 14 | age-rating-answers.md | 64, 99, 101, 182, 204, 220 | ML Kit 진단 전송이 Families·COPPA·연령 확인 전 전송 쟁점 | ML Kit 없음 → 해당 쟁점이 1.0에서 사라짐 | 4a·4c·5 근거와 182행을 '1.0 해당 없음'으로 | 표 |
 | 15 | README.md | 68(W8), 70(③④) | "실기기 캡처(업데이트 확인·ML Kit만)", "V2 ML Kit 모듈이 빌드 2에 들어감" | ML Kit 없음, 업데이트 요청도 closed-test는 0 | W8 캡처 기대값을 '요청 0'으로, ④를 '들어가지 않음 → 1-2 제외(이 브랜치가 반영)'로 | 표 |
-| 16 | 사이트 /facts '지금' 목록 | `apps/web-static/scripts/site.mjs` L88(ko), L127(en) | "테스트 빌드는 손글씨를 Google ML Kit으로 기기 안에서 읽어요… 진단 정보가 가요…" / 영문 대응 | 1.0 키보드 | ko: "한 마디는 키보드로 적어요. 적은 글자는 저장하지 않고 어디로도 보내지 않아요." / en: "You type your word of the day on the keyboard. The letters you type are not stored and are not sent anywhere." | 표(사이트 코드 금지) |
-| 17 | 사이트 FAQ | `site.mjs` L104(ko), L142(en) | "글씨를 Google ML Kit으로 기기 안에서 읽고, 쓴 글씨와 인식 결과는 … 보내지 않아요" | 같음 | ko: "아니요. 한 마디는 키보드로 적고, 적은 글자는 저장하지 않으며 Google이나 운영자에게도 보내지 않아요. 정식 출시판의 내용은 출시 때 개인정보처리방침에 적어요." / en: "No. You type your word of the day on the keyboard; the letters are not stored and are not sent to Google or to us. The details for the full release will be in the Privacy Policy at launch." | 표 |
-| 18 | 사이트 시험 | `apps/web-static/test/site.test.mjs` L134-147, L179-193 | `/ML Kit으로 기기 안에서 읽어요…/`, `id="s-1-2"`, 외부 링크 '두 곳'(Google ML Kit 데이터 공개 문서 포함) 단언 | 1-2절·ML Kit 링크 삭제됨 | 사이트 문장(16·17)과 같이 단언 수정, s-1-2 단언 제거, 외부 링크 수 재계산. **이 브랜치의 처리방침 md 변경 때문에 `vitest run test/site.test.mjs`가 1건 실패한다**(아래 4절). 사이트 수정이 병합될 때 같이 고쳐야 한다 | 표 |
+| 16 | 사이트 /facts '지금' 목록 | `apps/web-static/scripts/site.mjs` L88(ko), L127(en) | "테스트 빌드는 손글씨를 Google ML Kit으로 기기 안에서 읽어요… 진단 정보가 가요…" / 영문 대응 | 1.0 키보드 | ko: "한 마디는 키보드로 적어요. 적은 글자는 저장하지 않고 어디로도 보내지 않아요." / en: "You type your word of the day on the keyboard. The letters you type are not stored and are not sent anywhere." | 고침(site.mjs·site.test.mjs) |
+| 17 | 사이트 FAQ | `site.mjs` L104(ko), L142(en) | "글씨를 Google ML Kit으로 기기 안에서 읽고, 쓴 글씨와 인식 결과는 … 보내지 않아요" | 같음 | ko: "아니요. 한 마디는 키보드로 적고, 적은 글자는 저장하지 않으며 Google이나 운영자에게도 보내지 않아요. 정식 출시판의 내용은 출시 때 개인정보처리방침에 적어요." / en: "No. You type your word of the day on the keyboard; the letters are not stored and are not sent to Google or to us. The details for the full release will be in the Privacy Policy at launch." | 고침(site.mjs·site.test.mjs) |
+| 18 | 사이트 시험 | `apps/web-static/test/site.test.mjs` L134-147, L179-193 | `/ML Kit으로 기기 안에서 읽어요…/`, `id="s-1-2"`, 외부 링크 '두 곳'(Google ML Kit 데이터 공개 문서 포함) 단언 | 1-2절·ML Kit 링크 삭제됨 | 사이트 문장(16·17)과 같이 단언 수정, s-1-2 단언 제거, 외부 링크 수 재계산. **이 브랜치의 처리방침 md 변경 때문에 `vitest run test/site.test.mjs`가 1건 실패한다**(아래 4절). 사이트 수정이 병합될 때 같이 고쳐야 한다 | 고침(site.mjs·site.test.mjs) |
 | 19 | privacy-policy-tester.*.md | 11절(보호책임자) | `[성명 또는 상호 — 오너 기입]`, 시행일 `[게시일 — 오너 기입]` | 오너 몫 | 건드리지 않음. 자리표시자 유지 | 오너 |
 
 일치 확인된 것(고칠 것 없음): 이용 통계·계정·광고·결제 없음(핑 꺼짐, SDK 없음), 로컬 알림만·푸시 토큰 0, 꿈 카드 저장·공유는 사용자가 누를 때만, 평가 창은 Google Play가 띄움, 핑 13종·차원(게시용 K3·K4), 쿠키·추적 없음.
@@ -57,7 +57,8 @@
   - ML Kit 손글씨 인식 문장 전부 삭제(1-2절, 서문 요약, 6절 표 행과 설명, 7절 문장).
   - '한 마디는 키보드, 글자는 저장·전송 0' 문장으로 교체. 기기 안 정보에서 '획 좌표·분류값'을 '말결 값(글자는 저장 안 함)'으로 정정.
   - 1-1 업데이트 확인, 운영자·보호책임자 칸, 시행일 자리표시자는 그대로 둠.
-- 그 밖의 파일은 고치지 않았다(표 8~18).
+- 2차 커밋: 테스터판 1-1·5·6·8·10절의 OTA 문구를 '요청 보내지 않음'으로 정정. `apps/web-static/scripts/site.mjs`(/facts '지금' 목록·FAQ ko·en)와 `test/site.test.mjs`(s-1-2 기대 제거, ML Kit·손글씨 인식 문장 0 단언, 외부 링크 한 곳)를 새 사실에 맞춤.
+- 게시용 방침·store-listing·walkthrough·age-rating·README는 고치지 않았다(표 10~15).
 
 ## 3. Data safety 양식 칸별 답 초안
 
@@ -93,10 +94,8 @@
 ## 4. 시험
 
 - 사이트 빌드가 `docs/release/privacy-policy-tester.*.md`를 읽어 시험한다(`apps/web-static/test/helpers.mjs` L20, `site.test.mjs`).
-- `apps/web-static`에서 `npx vitest run test/site.test.mjs`
-  - 변경 전(main 그대로): 42건 통과.
-  - 변경 후: 41 통과, **1 실패** — 'W1·W5 출시 전 모드… 1-1 업데이트 확인·1-2 손글씨 인식 문장'이 `id="s-1-2"`를 기대(L191). 의도된 결과이고, 사이트 문장 수정과 같은 커밋에서 시험을 고쳐야 한다(표 18). 사이트 코드는 건드리지 않았다.
-- 타입체크는 코드를 바꾸지 않아 돌리지 않았다.
+- 2차 커밋 뒤 `apps/web-static`에서 `npx vitest run`(전체) 147건 전부 통과(home.test.mjs 포함), `npx tsc --noEmit` 오류 없음.
+- 1차 커밋 시점에는 site.test.mjs 1건이 실패했으나(s-1-2 기대) 2차에서 고침.
 
 ## 5. 오너 몫과 확인이 필요한 것
 
@@ -106,7 +105,7 @@
 3. `eas env` 조회로 `EXPO_PUBLIC_API_BASE`·`STATIC_BASE`·`SUPABASE_*`가 closed-test에 없음을 확인(표 9).
 
 오너·법률 확인 필요
-1. 표 8: 비공개 테스트 빌드가 OTA를 끈 채 나가는데 방침 1-1·6절은 업데이트 확인을 적고 있다. 어느 쪽으로 맞출지(방침 줄이기 / 빌드에서 OTA 켜기) 결정. 방침을 줄이면 국외 이전 고지 범위가 바뀐다.
+1. 표 8(OTA): 정정함. 정식 1.0에서 OTA를 켤 때 업데이트 확인 문장·Cloud Run·Firebase 국외 이전 행을 다시 써야 한다.
 2. 표 10·11: 게시용 방침 v3.3의 ML Kit 항목(처리 항목·국외 이전 행·위탁 아님 설명) 삭제 또는 '1.x' 이월 문구.
 3. 표 12~14: Data safety·App Privacy 예상 답과 Families 쟁점 정리.
 4. 3-2 마지막 행: IP를 Play 분류에서 어떻게 볼지(일시 처리 여부).
