@@ -43,6 +43,13 @@ export const PAGES = [
   { path: '/404', file: '404.html', lang: 'ko', index: false, pair: '/en', notFound: true },
 ];
 
+/**
+ * 페이지의 정본 주소 꼴(canonical·hreflang·og:url·sitemap·llms.txt·내부 링크가 모두 이 한 꼴).
+ * full(Firebase, trailingSlash false) = path 그대로 / pages(Cloudflare Pages) = 폴더 주소라 끝 `/`가 붙은 꼴로 308이 오므로 처음부터 그 꼴.
+ * Play Console 방침 주소(`/privacy`, 12-13 결정 1)는 canonical이 아니라 308 한 번을 거쳐도 되는 입구라 그대로 둔다.
+ */
+export const urlOf = (path, scope = 'full') => (scope === 'pages' && path !== '/' && path !== '/404' && !path.endsWith('/') ? `${path}/` : path);
+
 /** 범위에 실리는 페이지 — 페이지만 모드는 서버가 답하는 appOnly(/delete)를 뺀다(sitemap·llms.txt·링크·검사의 기준) */
 export const pagesOf = (scope = 'full') => PAGES.filter((pg) => (scope === 'pages' ? !pg.appOnly : !pg.notFound));
 
@@ -63,8 +70,8 @@ export const FACTS = {
   ko: {
     name: '몽망이 키우기',
     tagline: '먹으로 쓴 한 마디, 스물여덟 밤.', // F1 D-26
-    summary: '한지 위의 먹 한 방울, 몽망이를 키우는 모바일 게임이에요. 날마다 붓으로 낱말 하나를 쓰면 몽망이가 그 글자를 마시고 몸으로 대답해요. 스물여덟 밤 동안 그렇게 자라요.', // F2 D-26
-    day: ['벼루에 먹을 갈아요. 간 만큼 먹의 양과 진하기가 정해져요.', '붓으로 오늘의 한 마디, 낱말 하나를 써요. 글씨의 가장 긴 획은 몸에 남아요.', '밤에는 연적에서 물 한 방울을 떨어뜨려 재워요. 물이 말을 풀어 그날 밤 꿈이 돼요.'], // F3 D-26 (스토어 v0.5 3-1과 같은 문장)
+    summary: '한지 위의 먹 한 방울, 몽망이를 키우는 모바일 게임이에요. 날마다 한 마디를 키보드로 적으면 몽망이가 그 말을 마시고 몸으로 대답해요. 스물여덟 밤 동안 그렇게 자라요.', // F2 D-26
+    day: ['벼루에 먹을 갈아요. 간 만큼 먹의 양과 진하기가 정해져요.', '키보드로 오늘의 한 마디를 적어요. 몽망이가 그 말을 마시고 몸으로 대답해요.', '밤에는 연적에서 물 한 방울을 떨어뜨려 재워요. 물이 말을 풀어 그날 밤 꿈이 돼요.'], // F3 D-26 (스토어 v0.5 3-1과 같은 문장)
     rows: [
       ['플랫폼', 'iOS, Android'], // F5
       ['언어', '한국어, 영어'], // F6
@@ -90,7 +97,7 @@ export const FACTS = {
     ],
     not: ['확률형 아이템', '화면을 가리는 광고', '에너지 제한', '키운 결과(모습·먹·결)를 파는 것', '모르는 사람의 그림이 흐르는 피드', '앱 안에서 생성형 AI가 그림이나 글을 만드는 것'], // F13 D-05 금지 목록 + 피드·AI
     faq: [
-      ['몽망이 키우기는 어떤 게임인가요?', '한지 위의 먹 한 방울을 스물여덟 밤 동안 키우는 모바일 게임이에요. 날마다 붓으로 낱말 하나를 쓰면 몽망이가 그 글자를 마시고 몸으로 대답하고, 아침마다 꿈 카드가 한 장 남아요.'],
+      ['몽망이 키우기는 어떤 게임인가요?', '한지 위의 먹 한 방울을 스물여덟 밤 동안 키우는 모바일 게임이에요. 날마다 한 마디를 키보드로 적으면 몽망이가 그 말을 마시고 몸으로 대답하고, 아침마다 꿈 카드가 한 장 남아요.'],
       ['언제 나오나요?', '준비 중이에요. 날짜는 테스트를 마친 뒤 정해요. 지금은 Android 비공개 테스트를 준비하고 있어요.'],
       ['무료인가요?', '무료로 내려받아요. 확률형 아이템과 화면을 가리는 광고는 넣지 않아요.'],
       ['어떤 기기에서 할 수 있나요?', 'iPhone(iOS)과 Android 폰이에요. 한국어와 영어를 지원해요.'],
@@ -102,9 +109,9 @@ export const FACTS = {
   },
   en: {
     name: 'Mongmangi',
-    tagline: 'One word in ink, twenty-eight nights.',
-    summary: 'A mobile game about raising Mongmangi, a drop of ink on paper. Each day you write one word with a brush, and Mongmangi drinks the letters and answers with its body. It grows this way over twenty-eight nights.',
-    day: ['Grind ink on the inkstone. How long you grind sets how much ink there is and how dark it is.', 'Write the word of the day with the brush: a single word. The longest stroke of your writing stays on its body.', 'At night, let a drop of water fall from the water dropper to put it to sleep. The water loosens the word into that night’s dream.'],
+    tagline: 'One phrase in ink, twenty-eight nights.',
+    summary: 'A mobile game about raising Mongmangi, a drop of ink on paper. Each day you type one phrase on the keyboard, and Mongmangi drinks it in and answers with its body. It grows this way over twenty-eight nights.',
+    day: ['Grind ink on the inkstone. How long you grind sets how much ink there is and how dark it is.', 'Type the phrase of the day on the keyboard. Mongmangi drinks it in and answers with its body.', 'At night, let a drop of water fall from the water dropper to put it to sleep. The water loosens the word into that night’s dream.'],
     rows: [
       ['Platforms', 'iOS, Android'],
       ['Languages', 'Korean, English'],
@@ -128,7 +135,7 @@ export const FACTS = {
     ],
     not: ['Loot boxes', 'Ads that cover the screen', 'Energy limits', 'Selling looks or growth (its body, ink or nature)', 'A feed of strangers’ drawings', 'Generative AI making pictures or text in the app'],
     faq: [
-      ['What is Mongmangi?', 'A mobile game about raising a drop of ink on paper for twenty-eight nights. Each day you write one word with a brush, Mongmangi drinks the letters and answers with its body, and each morning leaves a dream card.'],
+      ['What is Mongmangi?', 'A mobile game about raising a drop of ink on paper for twenty-eight nights. Each day you type one phrase on the keyboard, Mongmangi drinks it in and answers with its body, and each morning leaves a dream card.'],
       ['When does it come out?', 'It is in development. The date is set after testing. Right now we are preparing a closed test on Android.'],
       ['Is it free?', 'It is free to download. We do not put in loot boxes or ads that cover the screen.'],
       ['Which devices does it run on?', 'iPhone (iOS) and Android phones. It is available in Korean and English.'],
@@ -146,7 +153,7 @@ const UI = {
     nav: [['/', '소개'], ['/facts', '사실'], ['/press', '프레스킷'], ['/privacy', '개인정보']],
     other: 'English', skip: '본문으로 건너뛰기', navLabel: '사이트',
     real: '실제 앱 화면',
-    winter: '겨울에 만나요', winterBody: '아직 만들고 있어요. 테스트를 마치면 스토어에서 만날 수 있어요.',
+    winter: '아직 만들고 있어요', winterBody: '테스트를 마치면 스토어에서 만날 수 있어요.',
     testerH: '테스트에 함께해 주세요',
     tester: ['Android 비공개 테스트에 함께할 분을 찾고 있어요. 14일 동안 앱을 지우지 않고 두면 돼요. 하루 한 번 열어 주면 더 좋아요.', '만 14세 이상이고, Android 폰과 Google Play에 로그인된 Gmail 주소가 있으면 돼요.', '아래 주소로 테스트에 함께하고 싶다고 메일을 보내 주세요. 받은 주소는 테스터 등록과 연락에만 쓰고, 정식 출시 30일 뒤 지워요.'],
     iphone: 'iPhone 테스트는 아직 열지 않았어요.',
@@ -154,6 +161,8 @@ const UI = {
     factsH: '몽망이 키우기에 대한 사실', checked: '마지막 확인', what: '무엇인가요', how: '하루는 이렇게 흘러요', howNote: '28밤이 지나면 그동안 쓴 말로 자란 몽망이가 남아요. 화면에 점수나 수치는 보이지 않아요. 개발 중이라 세부는 테스트로 다듬고 있어요.', basics: '기본 정보', privacyH: '개인정보', privacyNowH: '지금', privacyPlanH: '준비 중인 원칙', privacyMore: '테스트 빌드 개인정보처리방침 보기', privacyMoreLaunch: '개인정보처리방침 보기', notH: '하지 않는 것', faqH: '자주 묻는 질문', source: '이 페이지의 사실은 개발 기록에서 옮겼어요. 사실이 바뀌면 이 페이지를 먼저 고쳐요.',
     pressH: '프레스킷', pressLead: '기사와 소개에 필요한 자료를 한곳에 모았어요.', shots: '스크린샷', shotsNote: '모두 실제 앱 화면이에요. 그림을 눌러 원본을 받을 수 있어요.', logoH: '로고와 아이콘', logoBody: '준비 중이에요. 아이콘은 테스트에서 고른 뒤 이곳에 올려요.', videoH: '영상', videoBody: '준비 중이에요.', makerH: '만든 사람', makerBody: '1인 개발이에요.', contactH: '연락처', contactBody: '취재와 자료 요청은 아래 주소로 보내 주세요.',
     toc: '목차',
+    descHome: '한지 위의 먹 한 방울, 몽망이를 키우는 모바일 게임이에요. 날마다 한 마디를 적고 스물여덟 밤을 함께해요.',
+    descFacts: '몽망이 키우기의 사실 모음이에요. 하루가 흐르는 방식, 기본 정보, 개인정보, 하지 않는 것, 자주 묻는 질문을 담았어요.',
     download: '원본 받기',
     footer: '몽망이 키우기',
   },
@@ -169,6 +178,8 @@ const UI = {
     factsH: 'Facts about Mongmangi', checked: 'Last checked', what: 'What it is', how: 'How a day goes', howNote: 'After 28 nights, you have a Mongmangi grown from the words you wrote. No scores or numbers appear on screen. It is still in development, so the details are being refined through testing.', basics: 'Basics', privacyH: 'Privacy', privacyNowH: 'Now', privacyPlanH: 'Principles we are building to', privacyMore: 'Read the test build privacy policy', privacyMoreLaunch: 'Read the Privacy Policy', notH: 'What it does not have', faqH: 'Frequently asked questions', source: 'The facts on this page come from our development records. When a fact changes, this page is updated first.',
     pressH: 'Press kit', pressLead: 'Materials for articles and features, in one place.', shots: 'Screenshots', shotsNote: 'All are actual app screens. Select an image to download the original.', logoH: 'Logo and icon', logoBody: 'In preparation. The icon will be posted here after it is chosen in testing.', videoH: 'Video', videoBody: 'In preparation.', makerH: 'Who makes it', makerBody: 'One independent developer.', contactH: 'Contact', contactBody: 'Send interview and material requests to the address below.',
     toc: 'Contents',
+    descHome: 'A mobile game about raising Mongmangi, a drop of ink on paper. Type one phrase a day for twenty-eight nights.',
+    descFacts: 'Facts about Mongmangi: how a day goes, the basics, privacy, what it will not do, and the FAQ.',
     download: 'Download original',
     footer: 'Mongmangi',
   },
@@ -185,9 +196,12 @@ body { font: 1.0625rem/1.75 "Nanum Myeongjo", "Noto Serif KR", "Noto Serif CJK K
 .skip { position: absolute; left: -9999px; }
 .skip:focus { left: 1rem; top: 1rem; background: var(--ink); color: var(--paper); padding: .5rem .75rem; z-index: 1; }
 header, main, footer { max-width: 40rem; margin: 0 auto; padding: 0 1rem; }
-header { padding-top: 1.25rem; display: flex; flex-wrap: wrap; gap: .25rem 1rem; align-items: baseline; justify-content: space-between; }
+header { padding-top: .5rem; display: flex; flex-wrap: wrap; gap: 0 1rem; align-items: center; justify-content: space-between; }
 header .home { font-weight: 700; text-decoration: none; }
-nav ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .25rem 1rem; font-size: .9375rem; }
+nav ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0 .75rem; font-size: .9375rem; }
+/* 눌리는 높이 44px 이상(WCAG 2.5.5 권고, 휴대폰 터치) — 글자 크기는 그대로, 링크 칸만 키운다 */
+header nav a, footer ul a { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 .25rem; }
+header .home { display: inline-flex; align-items: center; min-height: 2.75rem; }
 a { color: var(--ink); text-underline-offset: .2em; }
 a:focus-visible { outline: 3px solid #8a6d3b; outline-offset: 2px; }
 a[aria-current="page"] { text-decoration-thickness: 2px; }
@@ -216,17 +230,19 @@ th { color: var(--ink); }
 code { font-family: ui-monospace, Menlo, monospace; font-size: .875em; overflow-wrap: anywhere; }
 blockquote { margin: 1rem 0; padding: 0 0 0 1rem; border-left: 3px solid var(--line); }
 footer { padding-bottom: 2.5rem; border-top: 1px solid var(--line); padding-top: 1.25rem; font-size: .9375rem; color: var(--soft); }
-footer ul { list-style: none; padding: 0; margin: .5rem 0 0; display: flex; flex-wrap: wrap; gap: .25rem 1rem; }
+footer ul { list-style: none; padding: 0; margin: .5rem 0 0; display: flex; flex-wrap: wrap; gap: 0 .75rem; }
 `;
 
-const CSP = "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
+// 12-16 회의 D절: '스크립트 0' → '자체 스크립트만, 외부 자원 0, 추적 0'. script-src 'self'만 열어 두고 스크립트는 아직 더하지 않는다
+// (스크립트가 생겨도 글·그림이 다 보여야 하고, 동작 줄이기를 따르고, 첫 화면 그림이 스크립트를 기다리지 않아야 한다)
+export const CSP = "default-src 'none'; script-src 'self'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
 
 /** 같은 사실로 만드는 JSON-LD(개인정보 없음 — 사람 이름·주소·전화 없음, 연락은 도메인 메일 하나) */
-export function jsonLd(kind, lang, origin) {
+export function jsonLd(kind, lang, origin, scope = 'full') {
   const f = FACTS[lang];
   const org = { '@type': 'Organization', '@id': `${origin}/#org`, name: FACTS.ko.name, alternateName: FACTS.en.name, url: `${origin}/`, email: CONTACT };
   // 언어마다 다른 노드(@id) — 한 노드에 두 언어 설명이 겹치지 않게(리뷰 L6). Organization은 두 언어가 같은 값이라 하나
-  const home = `${origin}${lang === 'ko' ? '/' : '/en'}`;
+  const home = `${origin}${urlOf(lang === 'ko' ? '/' : '/en', scope)}`;
   const app = {
     '@type': 'SoftwareApplication',
     '@id': `${home}#app`,
@@ -236,7 +252,6 @@ export function jsonLd(kind, lang, origin) {
     applicationCategory: 'GameApplication',
     operatingSystem: 'iOS, Android',
     inLanguage: lang,
-    offers: { '@type': 'Offer', price: '0', priceCurrency: 'KRW' },
     typicalAgeRange: '14-',
     image: `${origin}${imgSrc('face', lang)}`,
     screenshot: ['face', 'ire'].map((k) => `${origin}${imgSrc(k, lang)}`),
@@ -249,7 +264,7 @@ export function jsonLd(kind, lang, origin) {
     graph.push({
       '@type': 'FAQPage',
       inLanguage: lang,
-      url: `${origin}${lang === 'ko' ? '/facts' : '/en/facts'}`,
+      url: `${origin}${urlOf(lang === 'ko' ? '/facts' : '/en/facts', scope)}`,
       dateModified: FACTS_CHECKED,
       mainEntity: f.faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })),
     });
@@ -265,10 +280,10 @@ function layout({ page, title, description, body, ld, origin, scope = 'full' }) 
   const pair = PAGES.find((p) => p.path === page.pair);
   const ko = page.lang === 'ko' ? page : pair;
   const en = page.lang === 'en' ? page : pair;
-  const navHtml = u.nav.map(([href, label]) => `<li><a href="${href}"${href === page.path ? ' aria-current="page"' : ''}>${esc(label)}</a></li>`).join('');
+  const navHtml = u.nav.map(([href, label]) => `<li><a href="${urlOf(href, scope)}"${href === page.path ? ' aria-current="page"' : ''}>${esc(label)}</a></li>`).join('');
   const otherLang = page.lang === 'ko' ? 'en' : 'ko';
   return `<!doctype html>
-<!-- 생성 파일(scripts/site.mjs). 직접 고치지 말 것. 스크립트 0, 외부 자원 0 -->
+<!-- 생성 파일(scripts/site.mjs). 직접 고치지 말 것. 자체 스크립트만(지금은 0), 외부 자원 0, 추적 0 -->
 <html lang="${page.lang}">
 <head>
 <meta charset="utf-8">
@@ -278,34 +293,43 @@ function layout({ page, title, description, body, ld, origin, scope = 'full' }) 
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(description)}">
 <meta name="robots" content="${page.index ? 'index, follow, max-image-preview:large' : 'noindex'}">
-<link rel="canonical" href="${origin}${page.path}">
-<link rel="alternate" hreflang="ko" href="${origin}${ko.path}">
-<link rel="alternate" hreflang="en" href="${origin}${en.path}">
-<link rel="alternate" hreflang="x-default" href="${origin}${ko.path}">
+<link rel="canonical" href="${origin}${urlOf(page.path, scope)}">
+<link rel="alternate" hreflang="ko" href="${origin}${urlOf(ko.path, scope)}">
+<link rel="alternate" hreflang="en" href="${origin}${urlOf(en.path, scope)}">
+<link rel="alternate" hreflang="x-default" href="${origin}${urlOf(ko.path, scope)}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="${esc(FACTS[page.lang].name)}">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
-<meta property="og:url" content="${origin}${page.path}">
+<meta property="og:url" content="${origin}${urlOf(page.path, scope)}">
 <meta property="og:locale" content="${page.lang === 'ko' ? 'ko_KR' : 'en_US'}">
 <meta property="og:image" content="${origin}${imgSrc('face', page.lang)}">
 <meta property="og:image:alt" content="${esc(IMAGES.face[page.lang])}">
+<meta property="og:image:width" content="${IMAGES.face.w}">
+<meta property="og:image:height" content="${IMAGES.face.h}">
+<meta property="og:image:type" content="image/jpeg">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="${origin}${imgSrc('face', page.lang)}">
+<meta name="twitter:image:alt" content="${esc(IMAGES.face[page.lang])}">
+<meta name="theme-color" content="#EFE8DA">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/icon.png" type="image/png" sizes="48x48">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 ${ld ? `<script type="application/ld+json">${ld}</script>\n` : ''}<style>${CSS}</style>
 </head>
 <body>
 <!--email_off-->
 <a class="skip" href="#main">${esc(u.skip)}</a>
 <header>
-  <a class="home" href="${page.lang === 'ko' ? '/' : '/en'}">${esc(FACTS[page.lang].name)}</a>
-  <nav aria-label="${esc(u.navLabel)}"><ul>${navHtml}<li><a href="${pair.path}" hreflang="${otherLang}" lang="${otherLang}">${esc(u.other)}</a></li></ul></nav>
+  <a class="home" href="${urlOf(page.lang === 'ko' ? '/' : '/en', scope)}">${esc(FACTS[page.lang].name)}</a>
+  <nav aria-label="${esc(u.navLabel)}"><ul>${navHtml}<li><a href="${urlOf(pair.path, scope)}" hreflang="${otherLang}" lang="${otherLang}">${esc(u.other)}</a></li></ul></nav>
 </header>
 <main id="main">
 ${body}
 </main>
 <footer>
   <p>${esc(u.footer)} · <span class="mailtext">${CONTACT}</span></p>
-  <ul>${u.nav.slice(1).map(([href, label]) => `<li><a href="${href}">${esc(label)}</a></li>`).join('')}${scope === 'pages' ? '' : `<li><a href="/delete">${esc(u.delete)}</a></li>`}</ul>
+  <ul>${u.nav.slice(1).map(([href, label]) => `<li><a href="${urlOf(href, scope)}">${esc(label)}</a></li>`).join('')}${scope === 'pages' ? '' : `<li><a href="/delete">${esc(u.delete)}</a></li>`}</ul>
 </footer>
 <!--/email_off-->
 </body>
@@ -318,7 +342,7 @@ const fig = (key, lang, { caption = true, eager = false, link = false } = {}) =>
   return `<figure>${link ? `<a href="${imgSrc(key, lang)}" download>${img}</a>` : img}${caption ? `<figcaption>${esc(UI[lang].real)}${link ? ` · <a href="${imgSrc(key, lang)}" download>${esc(UI[lang].download)}</a>` : ''}</figcaption>` : ''}</figure>`;
 };
 const factsDl = (lang) => `<dl>${FACTS[lang].rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v === CONTACT ? `<span class="mailtext">${v}</span>` : esc(v)}</dd>`).join('')}</dl>`;
-const p = (path, lang) => (lang === 'ko' ? path : `/en${path === '/' ? '' : path}`);
+const p = (path, lang, scope = 'full') => urlOf(lang === 'ko' ? path : `/en${path === '/' ? '' : path}`, scope);
 
 function home(lang, scope = 'full') {
   const f = FACTS[lang];
@@ -334,10 +358,10 @@ ${u.tester.map((t) => `<p>${esc(t)}</p>`).join('\n')}
 <p class="mail">${CONTACT}</p>
 <p class="note">${esc(u.iphone)}</p></section>
 <section aria-labelledby="more"><h2 id="more">${esc(u.more)}</h2>
-<ul><li><a href="${p('/facts', lang)}">${esc(u.factsH)}</a></li><li><a href="${p('/press', lang)}">${esc(u.pressH)}</a></li><li><a href="${p('/privacy', lang)}">${esc(u.nav[3][1])}</a></li>${scope === 'pages' ? '' : `<li><a href="/delete">${esc(u.delete)}</a></li>`}</ul></section>`;
+<ul><li><a href="${p('/facts', lang, scope)}">${esc(u.factsH)}</a></li><li><a href="${p('/press', lang, scope)}">${esc(u.pressH)}</a></li><li><a href="${p('/privacy', lang, scope)}">${esc(u.nav[3][1])}</a></li>${scope === 'pages' ? '' : `<li><a href="/delete">${esc(u.delete)}</a></li>`}</ul></section>`;
 }
 
-function facts(lang, mode) {
+function facts(lang, mode, scope = 'full') {
   const f = FACTS[lang];
   const u = UI[lang];
   return `<h1>${esc(u.factsH)}</h1>
@@ -348,20 +372,20 @@ function facts(lang, mode) {
 <section aria-labelledby="privacy"><h2 id="privacy">${esc(u.privacyH)}</h2>
 <h3>${esc(u.privacyNowH)}</h3><ul>${f.privacyNow.map((d) => `<li>${esc(d)}</li>`).join('')}</ul>
 <h3>${esc(u.privacyPlanH)}</h3><ul>${f.privacyPlan.map((d) => `<li>${esc(d)}</li>`).join('')}</ul>
-<p><a href="${p('/privacy', lang)}">${esc(mode === 'launch' ? u.privacyMoreLaunch : u.privacyMore)}</a></p></section>
+<p><a href="${p('/privacy', lang, scope)}">${esc(mode === 'launch' ? u.privacyMoreLaunch : u.privacyMore)}</a></p></section>
 <section aria-labelledby="not"><h2 id="not">${esc(u.notH)}</h2><ul>${f.not.map((d) => `<li>${esc(d)}</li>`).join('')}</ul></section>
 <section aria-labelledby="faq"><h2 id="faq">${esc(u.faqH)}</h2>${f.faq.map(([q, a]) => `<h3>${esc(q)}</h3><p>${esc(a)}</p>`).join('\n')}</section>
 <p class="note">${esc(u.source)}</p>`;
 }
 
-function press(lang) {
+function press(lang, scope = 'full') {
   const f = FACTS[lang];
   const u = UI[lang];
   return `<h1>${esc(u.pressH)}</h1>
 <p>${esc(u.pressLead)}</p>
 <p class="tagline">${esc(f.tagline)}</p>
 <p>${esc(f.summary)}</p>
-<section aria-labelledby="basics"><h2 id="basics">${esc(u.basics)}</h2>${factsDl(lang)}<p><a href="${p('/facts', lang)}">${esc(u.factsH)}</a></p></section>
+<section aria-labelledby="basics"><h2 id="basics">${esc(u.basics)}</h2>${factsDl(lang)}<p><a href="${p('/facts', lang, scope)}">${esc(u.factsH)}</a></p></section>
 <section aria-labelledby="shots"><h2 id="shots">${esc(u.shots)}</h2><p class="note">${esc(u.shotsNote)}</p>
 <div class="shots">${['face', 'ire'].map((k) => fig(k, lang, { link: true })).join('')}</div></section>
 <section aria-labelledby="logo"><h2 id="logo">${esc(u.logoH)}</h2><p class="box">${esc(u.logoBody)}</p></section>
@@ -440,17 +464,17 @@ export function renderSite({ origin, privacyMd, mode = 'prelaunch', scope = 'ful
       description = '페이지를 찾을 수 없어요';
       body = `<h1>페이지를 찾을 수 없어요</h1>
 <p>주소가 바뀌었거나 아직 없는 페이지예요. <a href="/">처음으로 돌아가기</a></p>
-<p lang="en">Page not found. <a href="/en">Go to the English home</a></p>`;
+<p lang="en">Page not found. <a href="${urlOf('/en', scope)}">Go to the English home</a></p>`;
     } else if (page.path.endsWith('/facts')) {
       title = `${u.factsH} · ${f.name}`;
-      description = f.summary;
-      body = facts(lang, mode);
-      ld = jsonLd('facts', lang, origin);
+      description = u.descFacts;
+      body = facts(lang, mode, scope);
+      ld = jsonLd('facts', lang, origin, scope);
     } else if (page.path.endsWith('/press')) {
       title = `${u.pressH} · ${f.name}`;
       description = `${f.tagline} ${u.pressLead}`;
-      body = press(lang);
-      ld = jsonLd('press', lang, origin);
+      body = press(lang, scope);
+      ld = jsonLd('press', lang, origin, scope);
     } else if (page.path.endsWith('/privacy')) {
       const md = mode === 'launch' ? privacyMd[lang] : privacyMd.tester?.[lang];
       if (typeof md !== 'string') throw new Error(`${mode === 'launch' ? '처리방침 정본' : '테스터판 방침'}(${lang})이 없다`);
@@ -460,9 +484,9 @@ export function renderSite({ origin, privacyMd, mode = 'prelaunch', scope = 'ful
       body = r.body;
     } else {
       title = `${f.name} · ${f.tagline}`;
-      description = f.summary;
+      description = u.descHome;
       body = home(lang, scope);
-      ld = jsonLd('home', lang, origin);
+      ld = jsonLd('home', lang, origin, scope);
     }
     out[page.file] = layout({ page, title, description, body, ld, origin, scope });
   }
@@ -477,9 +501,9 @@ export function sitemap(origin, scope = 'full') {
     .map((pg) => {
       const pair = PAGES.find((q) => q.path === pg.pair);
       const alt = pair
-        ? [pg, pair].map((q) => `\n    <xhtml:link rel="alternate" hreflang="${q.lang}" href="${origin}${q.path}"/>`).join('')
+        ? [pg, pair].map((q) => `\n    <xhtml:link rel="alternate" hreflang="${q.lang}" href="${origin}${urlOf(q.path, scope)}"/>`).join('')
         : '';
-      return `  <url>\n    <loc>${origin}${pg.path}</loc>\n    <lastmod>${FACTS_CHECKED}</lastmod>${alt}\n  </url>`;
+      return `  <url>\n    <loc>${origin}${urlOf(pg.path, scope)}</loc>\n    <lastmod>${FACTS_CHECKED}</lastmod>${alt}\n  </url>`;
     })
     .join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">\n${urls}\n</urlset>\n`;
@@ -513,18 +537,18 @@ ${list(ko.rows)}
 
 ## Pages
 
-- [Facts](${origin}/en/facts): what it is, how a day goes, basics, privacy, FAQ
-- [사실](${origin}/facts): 한국어 사실 페이지와 자주 묻는 질문
-- [Press kit](${origin}/en/press): one-line description, facts, actual screenshots, contact
-- [프레스킷](${origin}/press): 한국어 프레스킷
-- [${pv[0]}](${origin}/en/privacy): ${mode === 'launch' ? 'privacy policy for the app' : 'privacy policy for the Android closed test build and test sign-up email'}
-- [${pv[1]}](${origin}/privacy): ${mode === 'launch' ? '앱 개인정보처리방침' : 'Android 비공개 테스트 빌드와 테스트 신청 메일의 개인정보처리방침'}
-${scope === 'pages' ? '' : `- [Delete your data](${origin}/delete): how to delete what you stored on the server
+- [Facts](${origin}${urlOf('/en/facts', scope)}): what it is, how a day goes, basics, privacy, FAQ
+- [사실](${origin}${urlOf('/facts', scope)}): 한국어 사실 페이지와 자주 묻는 질문
+- [Press kit](${origin}${urlOf('/en/press', scope)}): one-line description, facts, actual screenshots, contact
+- [프레스킷](${origin}${urlOf('/press', scope)}): 한국어 프레스킷
+- [${pv[0]}](${origin}${urlOf('/en/privacy', scope)}): ${mode === 'launch' ? 'privacy policy for the app' : 'privacy policy for the Android closed test build and test sign-up email'}
+- [${pv[1]}](${origin}${urlOf('/privacy', scope)}): ${mode === 'launch' ? '앱 개인정보처리방침' : 'Android 비공개 테스트 빌드와 테스트 신청 메일의 개인정보처리방침'}
+${scope === 'pages' ? '' : `- [Delete your data](${origin}${urlOf('/delete', scope)}): how to delete what you stored on the server
 `}
 ## Optional
 
-- [Home](${origin}/en): pre-launch page and closed test information
-- [첫 화면](${origin}/): 출시 전 안내와 테스트 신청 방법
+- [Home](${origin}${urlOf('/en', scope)}): pre-launch page and closed test information
+- [첫 화면](${origin}${urlOf('/', scope)}): 출시 전 안내와 테스트 신청 방법
 `;
 }
 

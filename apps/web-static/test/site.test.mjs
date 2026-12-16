@@ -53,15 +53,15 @@ const ld = (html) => JSON.parse(/<script type="application\/ld\+json">([\s\S]*?)
 const text = (html) => visibleText(html).replace(/\s+/g, ' ');
 
 describe('출시 전 판 페이지', () => {
-  it('첫 화면 한·영: D-26 한 줄, 실제 캡처 둘(얼굴·첫 이레), 겨울에 만나요, Android 테스트 안내 + 메일은 글자 + 출시 30일 뒤 삭제, 처리방침·지우기 링크, 언어 전환', () => {
+  it('첫 화면 한·영: D-26 한 줄, 실제 캡처 둘(얼굴·첫 이레), 아직 만들고 있어요(시기 약속 없음), Android 테스트 안내 + 메일은 글자 + 출시 30일 뒤 삭제, 처리방침·지우기 링크, 언어 전환', () => {
     const { read } = built();
     const ko = read('index.html');
     const en = read('en/index.html');
     expect(ko).toContain('<html lang="ko">');
     expect(en).toContain('<html lang="en">');
     expect(text(ko)).toContain('먹으로 쓴 한 마디, 스물여덟 밤.');
-    expect(text(en)).toContain('One word in ink, twenty-eight nights.');
-    expect(text(ko)).toContain('겨울에 만나요');
+    expect(text(en)).toContain('One phrase in ink, twenty-eight nights.');
+    expect(text(ko)).toContain('아직 만들고 있어요');
     expect(text(en)).toContain('Still in the making'); // 계절 없는 말(영문 검수 H2 — NZ·PH)
     expect(text(ko)).toContain('정식 출시 30일 뒤 지워요');
     expect(text(en)).toContain('30 days after the official launch');
@@ -312,7 +312,8 @@ describe('GEO: JSON-LD · sitemap · robots · llms.txt', () => {
     const home = ld(read('index.html'))['@graph'];
     expect(home.map((n) => n['@type'])).toEqual(['WebSite', 'Organization', 'SoftwareApplication']);
     const app = home.find((n) => n['@type'] === 'SoftwareApplication');
-    expect(app).toMatchObject({ '@id': `${ORIGIN}/#app`, inLanguage: 'ko', applicationCategory: 'GameApplication', operatingSystem: 'iOS, Android', offers: { price: '0' }, typicalAgeRange: '14-' });
+    expect(app).toMatchObject({ '@id': `${ORIGIN}/#app`, inLanguage: 'ko', applicationCategory: 'GameApplication', operatingSystem: 'iOS, Android', typicalAgeRange: '14-' });
+    expect(app).not.toHaveProperty('offers'); // web-press.md: 가격 구조화 데이터 없음(12-16 라이브 결함 1차)
     const appEn = ld(read('en/index.html'))['@graph'].find((n) => n['@type'] === 'SoftwareApplication');
     expect(appEn['@id']).toBe(`${ORIGIN}/en#app`);
     expect(appEn.inLanguage).toBe('en');
@@ -481,7 +482,7 @@ describe('check() — 출시 전 판을 고장 내면 잡는다', () => {
     expect(breaks((b) => edit(b, 'facts/index.html', `<p>${FACTS.ko.faq[2][1]}</p>`, '<p>무료예요.</p>'))).toMatch(/FAQ 구조화 데이터 '무료인가요\?'/);
   });
   it('느낌표·이모지가 들어오면 실패(몽망이 톤)', () => {
-    expect(breaks((b) => edit(b, 'index.html', '겨울에 만나요</h2>', '겨울에 만나요!</h2>'))).toMatch(/느낌표/);
+    expect(breaks((b) => edit(b, 'index.html', '아직 만들고 있어요</h2>', '아직 만들고 있어요!</h2>'))).toMatch(/느낌표/);
     expect(breaks((b) => edit(b, 'en/press/index.html', 'Press kit</h1>', 'Press kit \u{1F3A8}</h1>'))).toMatch(/이모지/);
   });
   it('sitemap에서 페이지가 빠지거나, robots가 색인 페이지를 막거나 Sitemap 줄이 없거나, llms.txt가 엉뚱한 곳을 가리키면 실패', () => {
