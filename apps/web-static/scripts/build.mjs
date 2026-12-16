@@ -14,6 +14,8 @@
 //                        요구하지 않는다(Play 비공개 테스트 방침 URL용 — Cloudflare Pages 직접 업로드, 앱 링크·서버 배포 전). 출시 전 전용: SITE_MODE=launch와 함께면 실패.
 //                        톤·링크·외부 스크립트·기입 칸·PRIVACY_OFFICER(W7) 검사는 그대로다. 빌드 경고에 '페이지만 모드'가 찍힌다.
 //   POLICY_EFFECTIVE_DATE (선택) 테스터판 방침 시행일 = 게시일(YYYY-MM-DD, PM 12-12). 없으면 방침의 시행일 칸이 남아 빌드 실패
+//   TESTER_JOIN_URL      (선택) 테스터 참여 주소 https://… — 있을 때만 첫 화면에 [Android 테스트에 함께하기] 버튼 둘(위·끝)을 그린다.
+//                        없으면 버튼 자리를 비운다(그룹 권한이 고쳐지기 전). 저장소에 두지 않는다. 오류 문구에 값은 싣지 않는다
 //   PRIVACY_OFFICER      (선택) 테스터판 방침 11절 보호책임자 '성명(또는 상호)' 칸 값(오너 11-25: 상호). 저장소에 두지 않는다.
 //                        없고 방침 md의 칸도 비어 있으면 출시 전 모드도 빌드 실패(README W7) — 오너가 넣기 전에는 배포가 막힌다
 // 하나라도 비었거나 형식이 틀리거나 자리표시자 같은 값(0000…·같은 바이트 반복)이면 **실패**한다. 값은 오류 문구에 싣지 않는다.
@@ -172,6 +174,9 @@ export function readInjected(env) {
     // 위와 같다
   } else if (!apiOrigin) problems.push('API_ORIGIN이 비어 있다(Cloud Run mong-api 주소 https://…, B6 배포 뒤)');
   else if (!/^https:\/\/[a-z0-9.-]+$/.test(apiOrigin) || /example|placeholder|localhost/i.test(apiOrigin)) problems.push('API_ORIGIN은 https://호스트 형식이어야 한다');
+  // 테스터 참여 주소(선택): https만, 공백·따옴표·꺾쇠 없음. 빈 값 = 없음(버튼 없음)
+  const testerJoinUrl = (env.TESTER_JOIN_URL ?? '').trim();
+  if (testerJoinUrl && !/^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(?:[/?#][^\s"'<>\\`]*)?$/i.test(testerJoinUrl)) problems.push('TESTER_JOIN_URL 형식이 아니다(https://호스트/경로, 공백·따옴표·꺾쇠 없이)');
   const mode = (env.SITE_MODE ?? 'prelaunch').trim() || 'prelaunch';
   if (!MODES.includes(mode)) problems.push(`SITE_MODE는 ${MODES.join('·')} 중 하나여야 한다`);
   if (pagesOnly && mode === 'launch') problems.push('SITE_SCOPE=pages(페이지만 모드)는 출시 전 전용이다 — SITE_MODE=launch와 함께 쓸 수 없다');
@@ -190,7 +195,7 @@ export function readInjected(env) {
     if (ok) effective = effectiveLabels(effRaw);
     else problems.push('POLICY_EFFECTIVE_DATE 형식이 아니다(YYYY-MM-DD, 실제 날짜)');
   }
-  return { problems, values: { team, fps, storeId, origin, apiOrigin, mode, officer, scope, effective } };
+  return { problems, values: { team, fps, storeId, origin, apiOrigin, mode, officer, scope, effective, testerJoinUrl } };
 }
 
 /** PRIVACY_OFFICER 정규화: NFC, 서식(Cf — 제로폭·방향 제어) 문자 제거, 제어(Cc)는 공백으로, 공백 접기·앞뒤 공백 제거 */
@@ -352,7 +357,7 @@ export function build({
       warnings.push(`PRIVACY_OFFICER를 넣었지만 ${values.mode === 'launch' ? '처리방침 정본 17절' : '테스터판 방침'}에 채울 보호책임자 칸이 없다(이미 채워졌거나 문구가 바뀜)`);
     }
   }
-  const pages = renderSite({ origin: values.origin, privacyMd, mode: values.mode, scope: values.scope });
+  const pages = renderSite({ origin: values.origin, privacyMd, mode: values.mode, scope: values.scope, testerJoinUrl: values.testerJoinUrl });
   // 출시 전 모드: 정본은 게시하지 않으니 정본의 내부 메모·기입 칸은 경고만(게시되는 테스터판은 렌더 HTML 검사 ⑦이 실패시킨다, W7).
   // 출시 모드는 정본 렌더 HTML을 ⑦이 실패시킨다(K32)
   if (values.mode === 'prelaunch') {
@@ -570,6 +575,8 @@ export function check(out, v) {
     const allowed = [/^https:\/\/apps\.apple\.com\//, /^https:\/\/play\.google\.com\//, new RegExp(`^${v.origin.replace(/[.]/g, '\\.')}/`)];
     if (isDelete && v.apiOrigin) allowed.push(new RegExp(`^${v.apiOrigin.replace(/[.]/g, '\\.')}/api/v1/deletion/web$`));
     if (rel === 'privacy/index.html' || rel === 'en/privacy/index.html') allowed.push(...PRIVACY_EXTERNAL);
+    // 테스터 버튼 주소(TESTER_JOIN_URL) 하나만, 첫 화면에서만
+    if (v.testerJoinUrl && (rel === 'index.html' || rel === 'en/index.html')) allowed.push(new RegExp(`^${v.testerJoinUrl.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}$`));
     // 위험한 스킴(javascript:·data:·vbscript:) 링크·자원 금지(리뷰 L4)
     for (const [, attr, url] of html.matchAll(/\s(href|src|action|formaction|srcset|poster)\s*=\s*["']?\s*((?:javascript|data|vbscript)\s*:[^"'\s>]*)/gi)) {
       problems.push(`${rel}: 위험한 스킴 ${attr}="${url.slice(0, 20)}"`);

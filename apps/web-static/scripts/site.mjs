@@ -70,6 +70,8 @@ export const FACTS = {
   ko: {
     name: '몽망이 키우기',
     tagline: '먹으로 쓴 한 마디, 스물여덟 밤.', // F1 D-26
+    lead: '날마다 한 마디를 키보드로 적으면 몽망이가 그 말을 마시고 몸으로 대답해요.', // F2의 둘째 문장(첫 화면 부제)
+    morning: '아침마다 꿈 카드가 한 장 남아요.', // F14 첫 답의 뒷절(하루 3단계의 '돌아오는 것')
     summary: '한지 위의 먹 한 방울, 몽망이를 키우는 모바일 게임이에요. 날마다 한 마디를 키보드로 적으면 몽망이가 그 말을 마시고 몸으로 대답해요. 스물여덟 밤 동안 그렇게 자라요.', // F2 D-26
     day: ['벼루에 먹을 갈아요. 간 만큼 먹의 양과 진하기가 정해져요.', '키보드로 오늘의 한 마디를 적어요. 몽망이가 그 말을 마시고 몸으로 대답해요.', '밤에는 연적에서 물 한 방울을 떨어뜨려 재워요. 물이 말을 풀어 그날 밤 꿈이 돼요.'], // F3 D-26 (스토어 v0.5 3-1과 같은 문장)
     rows: [
@@ -110,6 +112,8 @@ export const FACTS = {
   en: {
     name: 'Mongmangi',
     tagline: 'One phrase in ink, twenty-eight nights.',
+    lead: 'Each day you type one phrase on the keyboard, and Mongmangi drinks it in and answers with its body.',
+    morning: 'Each morning leaves a dream card.',
     summary: 'A mobile game about raising Mongmangi, a drop of ink on paper. Each day you type one phrase on the keyboard, and Mongmangi drinks it in and answers with its body. It grows this way over twenty-eight nights.',
     day: ['Grind ink on the inkstone. How long you grind sets how much ink there is and how dark it is.', 'Type the phrase of the day on the keyboard. Mongmangi drinks it in and answers with its body.', 'At night, let a drop of water fall from the water dropper to put it to sleep. The water loosens the word into that night’s dream.'],
     rows: [
@@ -155,6 +159,9 @@ const UI = {
     real: '실제 앱 화면',
     winter: '아직 만들고 있어요', winterBody: '테스트를 마치면 스토어에서 만날 수 있어요.',
     testerH: '테스트에 함께해 주세요',
+    btn: 'Android 테스트에 함께하기', cond: 'Android 폰 · 무료로 내려받아요 · 14일 동안 앱을 지우지 않고 두면 돼요',
+    steps: ['내가 하는 일', '기다림', '돌아오는 것'], faqMore: '질문 전체 보기',
+    testerBtn: '버튼을 누르거나 아래 주소로 메일을 보내 주세요. 받은 주소는 테스터 등록과 연락에만 쓰고, 정식 출시 30일 뒤 지워요.',
     tester: ['Android 비공개 테스트에 함께할 분을 찾고 있어요. 14일 동안 앱을 지우지 않고 두면 돼요. 하루 한 번 열어 주면 더 좋아요.', '만 14세 이상이고, Android 폰과 Google Play에 로그인된 Gmail 주소가 있으면 돼요.', '아래 주소로 테스트에 함께하고 싶다고 메일을 보내 주세요. 받은 주소는 테스터 등록과 연락에만 쓰고, 정식 출시 30일 뒤 지워요.'],
     iphone: 'iPhone 테스트는 아직 열지 않았어요.',
     more: '더 보기', delete: '맡겨 둔 것 지우기',
@@ -172,6 +179,9 @@ const UI = {
     real: 'Actual app screen',
     winter: 'Still in the making', winterBody: 'Once testing is done, it will be on the stores.',
     testerH: 'Help us test',
+    btn: 'Join the Android test', cond: 'Android phone · Free to download · Keep the app installed for 14 days',
+    steps: ['What I do', 'Waiting', 'What comes back'], faqMore: 'See all questions',
+    testerBtn: 'Press the button or email the address below. We use your address only to register you as a tester and to contact you, and delete it 30 days after the official launch.',
     tester: ['We are looking for people to join a closed test on Android. Keep the app installed for 14 days. Opening it once a day helps even more.', 'You need to be 14 or over, with an Android phone and a Gmail address signed in to Google Play.', 'Email the address below to say you would like to join. We use your address only to register you as a tester and to contact you, and delete it 30 days after the official launch.'],
     iphone: 'Testing on iPhone has not opened yet.',
     more: 'More', delete: 'Delete what you stored',
@@ -229,6 +239,19 @@ th, td { border-top: 1px solid var(--line); padding: .5rem .5rem .5rem 0; text-a
 th { color: var(--ink); }
 code { font-family: ui-monospace, Menlo, monospace; font-size: .875em; overflow-wrap: anywhere; }
 blockquote { margin: 1rem 0; padding: 0 0 0 1rem; border-left: 3px solid var(--line); }
+/* 첫 화면(개편 2번). 버튼은 먹색 바탕 + 종이색 글자(대비 약 14:1), 눌리는 높이 44px 이상. 움직임은 쓰지 않는다 */
+.hero figure { margin: .5rem 0 1rem; }
+.hero figure img { max-height: 15rem; object-fit: contain; }
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0 1.5rem; background: var(--ink); color: var(--paper); border-radius: 2.75rem; font-weight: 700; text-decoration: none; }
+.btn:focus-visible { outline: 3px solid #8a6d3b; outline-offset: 3px; }
+.cond { font-size: .9375rem; margin: -.25rem 0 0; }
+.steps { padding-left: 1.25rem; }
+.steps li { margin-bottom: .75rem; }
+section figure img { max-width: 22rem; margin: 0 auto; }
+.links { list-style: none; padding: 0; margin: 1.5rem 0 0; }
+.links a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+main section p a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 footer { padding-bottom: 2.5rem; border-top: 1px solid var(--line); padding-top: 1.25rem; font-size: .9375rem; color: var(--soft); }
 footer ul { list-style: none; padding: 0; margin: .5rem 0 0; display: flex; flex-wrap: wrap; gap: 0 .75rem; }
 `;
@@ -344,21 +367,52 @@ const fig = (key, lang, { caption = true, eager = false, link = false } = {}) =>
 const factsDl = (lang) => `<dl>${FACTS[lang].rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v === CONTACT ? `<span class="mailtext">${v}</span>` : esc(v)}</dd>`).join('')}</dl>`;
 const p = (path, lang, scope = 'full') => urlOf(lang === 'ko' ? path : `/en${path === '/' ? '' : path}`, scope);
 
-function home(lang, scope = 'full') {
+/** 테스터 버튼: 빌드 값(TESTER_JOIN_URL)이 있을 때만 그린다 — 없으면 자리째 비운다(그룹 권한이 고쳐지기 전엔 값이 없다) */
+const joinBtn = (u, url) => (url ? `<p><a class="btn" href="${esc(url)}" rel="noopener">${esc(u.btn)}</a></p>` : '');
+
+/**
+ * 첫 화면(개편 2번): 그림 한 장 → 한 줄 → 부제 한 줄 → [버튼 + 조건 한 줄] → 하루 3단계(+ 아침 꿈 카드) → 개인정보 3줄 → 하지 않는 것 → 짧은 FAQ → 끝(버튼 한 번 더, 메일, 지금 상태).
+ * 모든 문장은 FACTS·UI에서 온다(새 사실 0). 개인정보 3줄은 privacyNow의 0·3·4번 — 손글씨(ML Kit) 문장은 1.0이 키보드라 홈에 올리지 않는다.
+ */
+function home(lang, scope = 'full', testerJoinUrl = '') {
   const f = FACTS[lang];
   const u = UI[lang];
-  return `<h1>${esc(f.name)}</h1>
+  const sentences = f.day.map((d) => d.split(/(?<=[.])\s+/));
+  // 내가 하는 일 → 기다림 → 돌아오는 것
+  const steps = [
+    [sentences[0][0], sentences[1][0]],
+    [sentences[1][1], sentences[2][0]],
+    [sentences[2][1], f.morning],
+  ];
+  const faqPick = [1, 2, 3, 6].map((i) => f.faq[i]);
+  const line = (t) => `<li>${esc(t)}</li>`;
+  return `<section id="top" aria-labelledby="top-h" class="hero">
+${fig('face', lang, { eager: true, caption: false })}
+<h1 id="top-h">${esc(f.name)}</h1>
 <p class="tagline">${esc(f.tagline)}</p>
-<p>${esc(f.summary)}</p>
-${fig('face', lang, { eager: true })}
+<p>${esc(f.lead)}</p>
+${testerJoinUrl ? `${joinBtn(u, testerJoinUrl)}\n<p class="cond">${esc(u.cond)}</p>` : ''}
+</section>
+<section id="how" aria-labelledby="how-h"><h2 id="how-h">${esc(u.how)}</h2>
+<ol class="steps">${steps.map((st, i) => `<li><strong>${esc(u.steps[i])}</strong> ${esc(st.join(' '))}</li>`).join('')}</ol>
 ${fig('ire', lang)}
-<section aria-labelledby="winter"><h2 id="winter">${esc(u.winter)}</h2><p>${esc(u.winterBody)}</p></section>
-<section aria-labelledby="tester"><h2 id="tester">${esc(u.testerH)}</h2>
-${u.tester.map((t) => `<p>${esc(t)}</p>`).join('\n')}
+</section>
+<section id="privacy" aria-labelledby="privacy-h"><h2 id="privacy-h">${esc(u.privacyH)}</h2>
+<ul>${[0, 3, 4].map((i) => line(f.privacyNow[i])).join('')}</ul>
+<p><a href="${p('/privacy', lang, scope)}">${esc(u.privacyMore)}</a></p></section>
+<section id="not" aria-labelledby="not-h"><h2 id="not-h">${esc(u.notH)}</h2>
+<ul>${f.not.map(line).join('')}</ul></section>
+<section id="faq" aria-labelledby="faq-h"><h2 id="faq-h">${esc(u.faqH)}</h2>
+${faqPick.map(([q, a]) => `<h3>${esc(q)}</h3>\n<p>${esc(a)}</p>`).join('\n')}
+<p><a href="${p('/facts', lang, scope)}#faq">${esc(u.faqMore)}</a></p></section>
+<section id="join" aria-labelledby="join-h"><h2 id="join-h">${esc(u.testerH)}</h2>
+<p>${esc(u.winter)}. ${esc(u.winterBody)}</p>
+<p>${esc(u.tester[0])}</p>
+<p>${esc(u.tester[1])}</p>
+${testerJoinUrl ? `${joinBtn(u, testerJoinUrl)}\n<p>${esc(u.testerBtn)}</p>` : `<p>${esc(u.tester[2])}</p>`}
 <p class="mail">${CONTACT}</p>
-<p class="note">${esc(u.iphone)}</p></section>
-<section aria-labelledby="more"><h2 id="more">${esc(u.more)}</h2>
-<ul><li><a href="${p('/facts', lang, scope)}">${esc(u.factsH)}</a></li><li><a href="${p('/press', lang, scope)}">${esc(u.pressH)}</a></li><li><a href="${p('/privacy', lang, scope)}">${esc(u.nav[3][1])}</a></li>${scope === 'pages' ? '' : `<li><a href="/delete">${esc(u.delete)}</a></li>`}</ul></section>`;
+<p class="note">${esc(u.iphone)}</p>
+<ul class="links"><li><a href="${p('/facts', lang, scope)}">${esc(u.factsH)}</a></li><li><a href="${p('/press', lang, scope)}">${esc(u.pressH)}</a></li><li><a href="${p('/privacy', lang, scope)}">${esc(u.nav[3][1])}</a></li>${scope === 'pages' ? '' : `<li><a href="/delete">${esc(u.delete)}</a></li>`}</ul></section>`;
 }
 
 function facts(lang, mode, scope = 'full') {
@@ -446,7 +500,7 @@ ${html}
  * 생성 페이지 전부. @returns {Record<string,string>} public/ 상대 경로 → 내용
  * @param {{ origin: string, privacyMd: { ko: string, en: string, tester: { ko: string, en: string } }, mode?: 'prelaunch'|'launch', scope?: 'full'|'pages' }} o
  */
-export function renderSite({ origin, privacyMd, mode = 'prelaunch', scope = 'full' }) {
+export function renderSite({ origin, privacyMd, mode = 'prelaunch', scope = 'full', testerJoinUrl = '' }) {
   if (!MODES.includes(mode)) throw new Error(`SITE_MODE는 ${MODES.join('·')} 중 하나`);
   if (!SCOPES.includes(scope)) throw new Error(`SITE_SCOPE는 ${SCOPES.join('·')} 중 하나`);
   if (scope === 'pages' && mode === 'launch') throw new Error('SITE_SCOPE=pages는 출시 전 전용이다(SITE_MODE=launch와 함께 쓸 수 없다)');
@@ -485,7 +539,7 @@ export function renderSite({ origin, privacyMd, mode = 'prelaunch', scope = 'ful
     } else {
       title = `${f.name} · ${f.tagline}`;
       description = u.descHome;
-      body = home(lang, scope);
+      body = home(lang, scope, testerJoinUrl);
       ld = jsonLd('home', lang, origin, scope);
     }
     out[page.file] = layout({ page, title, description, body, ld, origin, scope });

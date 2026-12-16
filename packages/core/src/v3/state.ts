@@ -18,7 +18,7 @@ import type { Effect as SimEffect, Event as SimEvent, Millis, State as SimState 
 import { FutureSaveError, isFutureSaveError, SCHEMA_VERSION } from '../save/envelope';
 import { SAVE_KEYS, type KV, type WriteOptions, type WriteResult } from '../save/slots';
 import type { AttachLevel, RawPoint, StrokeRecord } from '../geometry/types';
-import { FAMILIES, STORED_SENSES, WORD_MAX_CHARS, familyOf, type FamilyId, type Intensity } from './lexicon';
+import { FAMILIES, SENSE_IDS, STORED_SENSES, WORD_MAX_CHARS, familyOf, type FamilyId, type Intensity } from './lexicon';
 import {
   LIKED_FROM_SLEPT,
   MEAL_SPOONS_MAX,
@@ -113,6 +113,12 @@ export interface V3Block {
    */
   captionsShown?: number[];
   /**
+   * V7 관찰 자막을 보인 횟수(말결 id → 0~3), 3에서 멈춘다(말결마다 처음 세 번만, heart-grain 5-1).
+   * id를 키로 써서 사전이 말결을 더하거나 순서를 바꿔도 세이브가 깨지지 않는다. 모르는 키(새 앱이 쓴 세이브)는 그대로 보존한다.
+   * 날짜·연속은 저장하지 않는다. 기기 전용. 없음 = 한 번도 안 보임(이전 v3와 바이트까지 같다)
+   */
+  obsShown?: Record<string, number>;
+  /**
    * C7 카드 사물 고정(night 오름차순). 기기 전용(업로드 안 함 — V3_DEVICE_ONLY_FIELDS). 선택 칸이라 세이브 판은 올리지 않는다:
    * 칸이 없는 세이브는 읽을 때 지금 규칙으로 한 번 채우고(validateV3), 옛 빌드는 모르는 칸을 그대로 지나 다시 쓴다(블록을 펼쳐 쓴다)
    */
@@ -156,7 +162,9 @@ export type V3Event =
   /** M4 부르기(세로 이름 탭). melody = 이름 가락 플래그(nameMelody) 값을 이벤트가 싣는다(같은 이벤트 열 = 같은 대답) */
   | { type: 'call'; at: Millis; melody: boolean }
   /** M4 정 자막을 화면에 보였다(앱이 플래그 jeong·jeongCaptions가 켜져 있을 때만 보낸다) — 그 신호의 횟수 +1(3에서 멈춤) */
-  | { type: 'jeongCaption'; at: Millis; signal: JeongSignal };
+  | { type: 'jeongCaption'; at: Millis; signal: JeongSignal }
+  /** V7 관찰 자막을 화면에 보였다 — 그 말결의 횟수 +1(3에서 멈춤). 말결이 아닌 값은 무시 */
+  | { type: 'obsCaption'; at: Millis; sense: string };
 
 export type WriteBlock = 'asleep' | 'done' | 'used';
 
@@ -339,6 +347,12 @@ export function captionDue(s: V3State, signal: JeongSignal): boolean {
   return ((s.v3.captionsShown ?? emptyCaptionsShown())[JEONG_SIGNALS.indexOf(signal)] ?? CAPTION_MAX) < CAPTION_MAX;
 }
 
+/** 이 말결의 관찰 자막을 아직 보일 수 있는가(처음 세 번만). 48칸 밖(곁 대답·부르기·모르는 말)은 false */
+export function obsCaptionDue(s: V3State, sense: string): boolean {
+  if (!SENSE_IDS.includes(sense)) return false;
+  return (s.v3.obsShown?.[sense] ?? 0) < CAPTION_MAX;
+}
+
 /**
  * sim 효과를 보고 v3 블록을 고친다: 깸 = 밥 칸 비움·28번째 아침 완성, 잠 = 밤 세기.
  * 밤 세기(PM 11-25 M6 판정): ① 연적으로 재운 잠은 바로 센다 ② 연적을 잊고 앱을 떠나 저절로 잔 잠도 **그 깸에 한 마디를 썼으면** 센다
@@ -453,6 +467,13 @@ export function reduceV3(s: V3State, e: V3Event): V3Step {
       const captionsShown = cur.map((n, k) => (k === i ? n + 1 : n));
       return { state: { ...t.state, v3: { ...t.state.v3, captionsShown } }, effects: t.effects };
     }
+    case 'obsCaption': {
+      const t = tickV3(s, e.at);
+      if (!obsCaptionDue(t.state, e.sense)) return t;
+      const cur = t.state.v3.obsShown ?? {};
+      const obsShown = { ...cur, [e.sense]: (cur[e.sense] ?? 0) + 1 };
+      return { state: { ...t.state, v3: { ...t.state.v3, obsShown } }, effects: t.effects };
+    }
     case 'tap': {
       // 몸을 이 깸에 처음 만지는 순간, 정 4부터 좋아하는 자리를 손가락 쪽으로 내민다(내밂)
       if (e.target !== 'body') return { state: applySim(s, e, out), effects: out };
@@ -561,7 +582,7 @@ export function uploadWords(s: V3State): UploadWord[] {
  */
 export const V3_UPLOAD_FIELDS = ['words', 'life', 'meal', 'pantry', 'tonightCounted'] as const;
 /** 기기에만 두는 v3 칸(블록에 생겨도 업로드에 들어가지 않는다) */
-export const V3_DEVICE_ONLY_FIELDS = ['walk', 'captionsShown', 'cardObjects'] as const;
+export const V3_DEVICE_ONLY_FIELDS = ['walk', 'captionsShown', 'obsShown', 'cardObjects'] as const;
 
 export interface V3Upload {
   words: UploadWord[];
@@ -621,6 +642,11 @@ function validateV3(b: unknown, sim: SimState): V3Block {
   // M4: 칸이 없는 세이브(세로 조각·V27·jeong 꺼짐)는 없는 채로 둔다(= 0 넷). 있으면 모양만 본다(다시 적용해도 그대로 — 멱등)
   if (v.captionsShown !== undefined && !(Array.isArray(v.captionsShown) && v.captionsShown.length === JEONG_SIGNALS.length && v.captionsShown.every((n) => isInt(n, 0, CAPTION_MAX))))
     bad('captionsShown');
+  // V7: 관찰 자막 횟수 — 없으면 없는 채로, 있으면 말결 id → 0~3. 모르는 키는 실패시키지 않고 보존(앞으로 호환)
+  if (v.obsShown !== undefined) {
+    const o = v.obsShown;
+    if (!o || typeof o !== 'object' || Array.isArray(o) || !Object.entries(o).every(([k, n]) => k.length > 0 && k.length <= 40 && isInt(n, 0, CAPTION_MAX))) bad('obsShown');
+  }
   // C7: 칸이 없으면 없는 채로(옛 세이브), 있으면 모양만 본다. 사물 id는 목록에 있는지 보지 않는다(사물을 빼도 지난 카드는 그대로)
   if (v.cardObjects !== undefined) {
     const co = v.cardObjects;
@@ -640,6 +666,7 @@ function validateV3(b: unknown, sim: SimState): V3Block {
   const { pantry: opened } = openPantry(block.pantry, boundaryProgress(block, sim), likedItemOf(sim.birth.seed));
   // captionsShown: 없으면 없는 채로(M4 이전 v3 세이브와 바이트 같음), 있으면 사본
   const out: V3Block = v.captionsShown === undefined ? { ...block, pantry: opened } : { ...block, pantry: opened, captionsShown: [...(block.captionsShown as number[])] };
+  if (v.obsShown !== undefined) out.obsShown = Object.fromEntries(Object.entries(v.obsShown as Record<string, number>));
   if (v.cardObjects !== undefined) out.cardObjects = (v.cardObjects as CardObjectPin[]).map((p) => ({ night: p.night, id: p.id, pool: p.pool })).sort((a, b) => a.night - b.night);
   // C7 이행: 사물이 고정되지 않은 카드(칸이 없는 옛 세이브·일부만 있는 세이브)는 지금 규칙으로 한 번 채운다. 카드가 없으면 칸을 만들지 않는다(바이트 그대로)
   return pinCardObjects({ sim, v3: out }).v3;
