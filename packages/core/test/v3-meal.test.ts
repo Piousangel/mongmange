@@ -504,7 +504,7 @@ describe('재시작해도 같은 결과 — 공방은 깸 경계에서만 열린
     }
     expect(reloads).toBeGreaterThan(500);
     expect(opens).toBeGreaterThan(40);
-  }, 30_000);
+  }, 120_000); // 부하 속 64초 관측(12-16 밤)
 });
 
 describe('공방 손상 정책 하나(V27 리뷰 L2)', () => {
