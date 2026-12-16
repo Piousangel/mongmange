@@ -15,7 +15,7 @@ import { SIM_SCHEMA_VERSION } from '../sim/reduce';
 import type { Millis, State as SimState } from '../sim/types';
 import { STORED_SENSES } from './lexicon';
 import { MEAL_KINDS, TREAT_KINDS, isPantryItem, likedItemOf, openPantry, type Pantry } from './meal';
-import { boundaryProgress, parseV3, uploadV3, LIFE_NIGHTS, V3_MIN_READ_VERSION, V3_UPLOAD_FIELDS, V3_VERSION, type V3Block, type V3State, type Word } from './state';
+import { boundaryProgress, parseV3, uploadV3, LIFE_NIGHTS, V3_DEVICE_ONLY_FIELDS, V3_MIN_READ_VERSION, V3_UPLOAD_FIELDS, V3_VERSION, type V3Block, type V3State, type Word } from './state';
 
 /** 올리는 v3 블록의 키 = 판 + 허용 목록. 이 밖의 키가 있으면 서버·앱 모두 받지 않는다 */
 export const V3_WIRE_KEYS: readonly string[] = ['version', ...V3_UPLOAD_FIELDS];
@@ -217,6 +217,9 @@ const samePantry = (a: Pantry, b: Pantry) => a.meal.join() === b.meal.join() && 
  *  - 정 자막 횟수(captionsShown, 기기 전용)는 같은 몽망이일 때 칸마다 최댓값(이 기기에서 이미 보인 횟수가 줄지 않게)
  * 바뀐 것이 없으면 target을 그대로 돌려준다(같은 참조).
  */
+/** v3 블록의 아는 최상위 칸 — 이 밖의 칸은 새 앱이 쓴 모르는 칸(앞으로 호환) */
+const KNOWN_V3_KEYS: ReadonlySet<string> = new Set(['version', ...V3_UPLOAD_FIELDS, ...V3_DEVICE_ONLY_FIELDS]);
+
 export function stackV3(target: V3State, other: V3State | null): V3State {
   if (!other) return target;
   const same = sameCreatureV3(target, other);
@@ -247,8 +250,16 @@ export function stackV3(target: V3State, other: V3State | null): V3State {
   const foldSame = JSON.stringify(folded ?? null) === JSON.stringify(target.v3.folded ?? null);
   const obsSame = JSON.stringify(obsShown ?? null) === JSON.stringify(target.v3.obsShown ?? null);
   const capSame = (captionsShown ?? []).join() === (target.v3.captionsShown ?? []).join() && (captionsShown === undefined) === (target.v3.captionsShown === undefined);
-  if (sim === target.sim && samePantry(pantry, target.v3.pantry) && capSame && obsSame && foldSame) return target;
-  const v3: V3Block = { ...target.v3, pantry };
+  // 앞으로 호환: 새 앱이 쓴 모르는 최상위 칸은 올라가지 않으니(업로드 허용 목록) 서버 본을 고르면 사라졌다(R5 Q9, 12-17).
+  // 같은 몽망이일 때만, 받는 쪽에 없는 모르는 칸을 그대로 이어 받는다(받는 쪽 값이 있으면 그것)
+  const carried: Record<string, unknown> = {};
+  if (same) {
+    const t = target.v3 as unknown as Record<string, unknown>;
+    for (const [k, val] of Object.entries(other.v3 as unknown as Record<string, unknown>)) if (!KNOWN_V3_KEYS.has(k) && !(k in t)) carried[k] = val;
+  }
+  const carrySame = Object.keys(carried).length === 0;
+  if (sim === target.sim && samePantry(pantry, target.v3.pantry) && capSame && obsSame && foldSame && carrySame) return target;
+  const v3: V3Block = { ...(carried as Partial<V3Block>), ...target.v3, pantry };
   if (captionsShown !== undefined) v3.captionsShown = captionsShown;
   if (obsShown !== undefined) v3.obsShown = obsShown;
   if (folded !== undefined) v3.folded = folded;

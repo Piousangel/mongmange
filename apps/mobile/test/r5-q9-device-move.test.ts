@@ -484,7 +484,7 @@ describe('Q9 모르는 키 보존(앞으로 호환)', () => {
   });
   // 결함 후보(낮음, 12-17 관찰): 서버 본은 허용 목록뿐이라 이 앱이 모르는 v3 최상위 키는 기기 본에서 사라진다 — 원문은 preRestore에 있어 되돌리면 돌아온다.
   // 고치면(adoptV3가 current의 모르는 키를 이어 받으면) 이 시험이 빨개진다 → it.fails를 it으로 바꾼다.
-  it.fails('결함 후보: 같은 몽망이를 서버 본으로 이어 가도 기기 본의 모르는 v3 최상위 키(future)가 기기 본에 남는다', async () => {
+  it('고침(12-17 stackV3): 같은 몽망이를 서버 본으로 이어 가도 기기 본의 모르는 v3 최상위 키(future)가 기기 본에 남는다', async () => {
     const { A } = await takeServerWithUnknownKey();
     expect((A.current()!.v3 as unknown as Record<string, unknown>).future).toEqual({ a: 1 });
   });
