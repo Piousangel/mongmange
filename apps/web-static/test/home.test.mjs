@@ -123,6 +123,17 @@ describe('테스터 버튼 규칙(TESTER_JOIN_URL)', () => {
     expect(existsSync(o)).toBe(false);
   });
 
+  it('쿼리에 &가 있는 주소(구글 폼 미리 채운 링크)도 빌드된다 — HTML에는 &amp;로 들어가고 그 주소 하나만 허용', () => {
+    const FORM = 'https://docs.google.com/forms/d/e/TESTFORM/viewform?usp=pp_url&entry.123=site';
+    const b = make({ TESTER_JOIN_URL: FORM });
+    for (const [lang, file] of LANGS) {
+      const html = b.read(file);
+      const tags = btns(html);
+      expect(tags, lang).toHaveLength(2);
+      for (const tag of tags) expect(tag).toContain('href="https://docs.google.com/forms/d/e/TESTFORM/viewform?usp=pp_url&amp;entry.123=site"');
+    }
+  });
+
   it('저장소에 값이 없다: 소스와 시험 밖 파일에 groups.google.com 주소가 하드코딩되지 않았다', () => {
     const src = readFileSync(join(ROOT, 'scripts/site.mjs'), 'utf8');
     expect(src).not.toMatch(/https:\/\/groups\.google\.com/);

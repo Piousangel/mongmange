@@ -576,7 +576,8 @@ export function check(out, v) {
     if (isDelete && v.apiOrigin) allowed.push(new RegExp(`^${v.apiOrigin.replace(/[.]/g, '\\.')}/api/v1/deletion/web$`));
     if (rel === 'privacy/index.html' || rel === 'en/privacy/index.html') allowed.push(...PRIVACY_EXTERNAL);
     // 테스터 버튼 주소(TESTER_JOIN_URL) 하나만, 첫 화면에서만
-    if (v.testerJoinUrl && (rel === 'index.html' || rel === 'en/index.html')) allowed.push(new RegExp(`^${v.testerJoinUrl.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}$`));
+    // HTML 속성에는 &가 &amp;로 들어간다(구글 폼 미리 채운 링크 등). 형식 검사가 따옴표·꺾쇠를 막으므로 바뀌는 글자는 &뿐이다
+    if (v.testerJoinUrl && (rel === 'index.html' || rel === 'en/index.html')) allowed.push(new RegExp(`^${v.testerJoinUrl.replace(/&/g, '&amp;').replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}$`));
     // 위험한 스킴(javascript:·data:·vbscript:) 링크·자원 금지(리뷰 L4)
     for (const [, attr, url] of html.matchAll(/\s(href|src|action|formaction|srcset|poster)\s*=\s*["']?\s*((?:javascript|data|vbscript)\s*:[^"'\s>]*)/gi)) {
       problems.push(`${rel}: 위험한 스킴 ${attr}="${url.slice(0, 20)}"`);
