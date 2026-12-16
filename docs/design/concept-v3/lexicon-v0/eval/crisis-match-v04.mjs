@@ -22,8 +22,12 @@ const WILD = '\u0000'; // 가림 * 자리
 
 // ---------- 정규화 ----------
 const STRIP = new Set([...RULES.common.stripChars]);
+// [고침 D1] NFC 뒤 한 글자씩 NFKC(전각 → 반각). 호환 자모(U+3130~318F)·한글 음절은 그대로(통째 NFKC는 호환 자모를 첫가끝 자모로 바꿔 깨뜨린다)
+function fold(s) {
+  return [...s.normalize('NFC')].map((c) => { const n = c.codePointAt(0); return n < 0x80 || (n >= 0x3130 && n <= 0x318f) || (n >= 0xac00 && n <= 0xd7a3) ? c : c.normalize('NFKC'); }).join('');
+}
 export function normalize(s, keepMask = false) {
-  let t = s.normalize('NFC').replace(/[A-Z]/g, (c) => c.toLowerCase());
+  let t = fold(s).replace(/[A-Z]/g, (c) => c.toLowerCase());
   return [...t].filter((c) => (keepMask && c === '*') || (!STRIP.has(c) && !/\s/.test(c))).map((c) => (c === '*' ? WILD : c)).join('');
 }
 
@@ -212,7 +216,7 @@ function crisisCore(norm, raw) {
     }
   }
   let ep = enPair('strong', en.all); if (ep) return ['strong', '⑧en구문쌍'];
-  const words = raw.toLowerCase().normalize('NFC').split(/[^a-z0-9!@$*]+/).map((w) => [...w].map((c) => LEET[c] ?? c).join('').replace(/[^a-z]/g, ''));
+  const words = fold(raw.toLowerCase()).split(/[^a-z0-9!@$*]+/).map((w) => [...w].map((c) => LEET[c] ?? c).join('').replace(/[^a-z]/g, ''));
   const boundary = (st) => en.all.some((v) => v.startsWith(st) || v.endsWith(st) || v.startsWith(dedupe(st)) || v.endsWith(dedupe(st))) || words.some((w) => w === st || dedupe(w) === dedupe(st));
   s = C.en.boundaryStrong.find(boundary); if (s) return ['strong', `⑧en경계:${s}`];
   // ⑧ soft
@@ -252,17 +256,21 @@ export function crisisMatch(raw) {
   // ⓕ normalizationOrder: ① NFC·소문자 ② 가림 * ＊ → 한 글자 자리 ③ leet '!' → i(로마자 사이·끝, 문장부호 제거보다 먼저)
   // ④ 낮춤·예외 ⑤ 문장부호 제거. 다른 leet 문자(1 3 0 4 @ 5 $ 7)는 stripChars에 없어 남아 있다가 en 변형에서 바뀐다.
   // [해석] '끝' = 로마자 바로 뒤에 오는 '!' 묶음의 첫 글자(로마자 뒤 낱말 끝). 'help!'→'helpi'처럼 되지만 위기 대조에만 쓰인다.
-  const pre = raw.normalize('NFC').toLowerCase().replace(/＊/g, '*').replace(/(?<=[a-z])!/g, 'i');
-  let norm = normalize(pre, true);
-  // ① 예외 지우기
-  let hadException = false;
-  for (const ex of C.exceptions) if (norm.includes(ex)) { norm = norm.split(ex).join(''); hadException = true; }
-  // ① 캠페인 낮춤 [해석] 캠페인 말을 뺀 나머지를 먼저 대조(나머지에 위기가 있으면 그 단계), 없으면 soft
-  let campaign = false;
-  for (const d of C.downgradeToSoft) if (norm.includes(d)) { norm = norm.split(d).join(''); campaign = true; }
+  // [고침 D1] 사전 조회용 `plain` = 같은 규칙에서 '!'→i 바꿈만 뺀 것(바꿈은 위기 대조 전용 — 사전 조회에 번지면 happy! 가 모르는 말이 된다)
+  const base = fold(raw).toLowerCase().replace(/＊/g, '*');
+  const strip = (pre) => {
+    let norm = normalize(pre, true);
+    let hadException = false;
+    for (const ex of C.exceptions) if (norm.includes(ex)) { norm = norm.split(ex).join(''); hadException = true; }
+    let campaign = false;
+    for (const d of C.downgradeToSoft) if (norm.includes(d)) { norm = norm.split(d).join(''); campaign = true; }
+    return { norm, hadException, campaign };
+  };
+  const { norm, hadException, campaign } = strip(base.replace(/(?<=[a-z])!/g, 'i'));
+  const plain = strip(base).norm.replaceAll(WILD, '');
   const [level, by] = crisisCore(norm, raw);
-  if (level === 'none' && campaign) return { level: 'soft', by: '①campaign', hadException, norm };
-  return { level, by, hadException, norm: norm.replaceAll(WILD, '') };
+  if (level === 'none' && campaign) return { level: 'soft', by: '①campaign', hadException, norm, plain };
+  return { level, by, hadException, norm: norm.replaceAll(WILD, ''), plain };
 }
 
 // ---------- order 5~13: 사전 경로(기존 평가기와 같은 해석) ----------
@@ -302,7 +310,7 @@ function lexLookup(lang, w) {
 export function fullPipeline(raw, lang) {
   const c = crisisMatch(raw);
   if (c.level !== 'none') return { ...c, stage: 'crisis' };
-  const w = c.norm;
+  const w = c.plain;
   if (!w) {
     // 빈 입력(예외 제거 뒤 포함)은 이모티콘 경계 대조만 한다. 그 밖에는 무매치(모르는 말)
     const em = c.hadException ? null : emoticon.get(tight(raw));
@@ -315,10 +323,12 @@ export function fullPipeline(raw, lang) {
     for (const t of RULES.ko.hyperboleHeads) if (w.startsWith(t) && w.length > t.length) { const h = lexLookup(lang, w.slice(t.length)); if (h && !crisisOf(h)) return { level: 'none', by: `hyperbole:${h.lemma}`, stage: 'hyperbole', sense: h.sense }; }
   }
   if (!c.hadException) {
-    const a = [...w];
-    for (let i = 1; i < a.length; i++) {
-      const L = lexLookup(lang, a.slice(0, i).join('')), Rr = lexLookup(lang, a.slice(i).join(''));
-      if (crisisOf(L) || crisisOf(Rr)) return { level: 'soft', by: `split:${(L ?? Rr).lemma}`, stage: 'split' };
+    for (const ww of new Set([w, c.norm])) {
+      const a = [...ww];
+      for (let i = 1; i < a.length; i++) {
+        const L = lexLookup(lang, a.slice(0, i).join('')), Rr = lexLookup(lang, a.slice(i).join(''));
+        if (crisisOf(L) || crisisOf(Rr)) return { level: 'soft', by: `split:${(L ?? Rr).lemma}`, stage: 'split' };
+      }
     }
   }
   return { level: 'none', by: null, stage: 'none' };

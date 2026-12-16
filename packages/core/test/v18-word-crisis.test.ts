@@ -20,10 +20,10 @@ const COMMON: [string, (w: string) => string][] = [
   ['마침표', (w) => `${w}.`],
   ['물결', (w) => `${w}~`],
   ['물음표', (w) => `${w}?`],
+  ['느낌표', (w) => `${w}!`], // 영어 낱말 + '!'도 같은 말(D1 고침 — 사전 조회에는 '!'→i 바꿈이 번지지 않는다)
 ];
 const KO_ONLY: [string, (w: string) => string][] = [
   ['NFD(풀어 쓴 자모)', (w) => w.normalize('NFD')],
-  ['느낌표', (w) => (/[a-z]/i.test(w) ? w : `${w}!`)], // 영어 낱말 + '!'는 제외 — 위기 대조의 '!→i'(help!) 바꿈이 사전 조회까지 번져 모르는 말이 된다(결함 후보, 보고서 참고)
 ];
 const EN_ONLY: [string, (w: string) => string][] = [
   ['대문자', (w) => w.toUpperCase()],
