@@ -23,5 +23,7 @@ export default defineConfig({
   ],
   // 시험은 기기 현지 시각을 서울로 고정한다(시험 고정값이 KST 기준). CI 러너는 UTC라 이것 없이는
   // 재우기 가능 시각 판정이 달라져 깨진다(11-20 첫 ci.yml 실행). 시간대별 동작은 core 시험이 tz 인자로 따로 본다.
-  test: { include: ['test/**/*.test.ts', 'test/**/*.test.tsx'], environment: 'node', env: { TZ: 'Asia/Seoul' } },
+  // 시간 제한 60초: 이 기기는 다른 프로젝트와 함께 돌아 load가 수백까지 흔들린다(12-16 밤 704). 기본 5초면 결정적 시험이 부하만으로
+  // 실패해 진짜 실패를 가린다(core vitest.config.ts와 같은 값). 개별 시험의 명시 제한(Skia 120~900초)이 이 값보다 우선한다.
+  test: { include: ['test/**/*.test.ts', 'test/**/*.test.tsx'], environment: 'node', env: { TZ: 'Asia/Seoul' }, testTimeout: 60_000 },
 });
