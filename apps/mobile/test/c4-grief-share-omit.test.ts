@@ -101,7 +101,8 @@ describe('애도 날 → 빼는 날(앱 안 보기는 건드리지 않음)', () 
 const src = (p: string) => readFileSync(path.join(__dirname, '../src', p), 'utf8');
 describe('배선(정적 검사)', () => {
   it('GameApp이 꿈 공책 차림에서 빼는 날을 만들어 MorningScreen → ShareBar → shareIre로 넘긴다', () => {
-    expect(src('game/GameApp.tsx')).toMatch(/shareOmitNights\(cardScenes\)/);
+    // V45(12-16): 접은 날도 같은 중립 이름으로 합쳐 넘긴다 — 애도 날을 넘기는 배선은 그대로
+    expect(src('game/GameApp.tsx')).toMatch(/shareOmitNights\(cardScenes(?:, foldedNights)?\)/);
     expect(src('game/GameApp.tsx')).toMatch(/<MorningScreen[^]*?omitNights=\{/);
     expect(src('screens/MorningScreen.tsx')).toMatch(/<ShareBar[^>]*omitNights=\{omitNights\}/);
     expect(src('screens/cardText.tsx')).toMatch(/shareIre\(ireState, input\.look, \{[^}]*omitNights/);
