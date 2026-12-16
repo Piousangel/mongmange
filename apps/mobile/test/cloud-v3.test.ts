@@ -16,6 +16,8 @@ import { CLOUD_KEY, CLOUD_V2_ARCHIVE_KEY, CLOUD_V2_ARCHIVE_SLOTS, PRE_RESTORE_KE
 import { runTask, type TaskDeps } from '../src/cloud/tasks';
 import { isOn, setFeature } from '../src/features';
 import { __configureForTest, adoptStateV3, boot, dispatch, getSnapshot, getV3, install } from '../src/game/store';
+import { A11Y_GRIND_MS, handoverEvent } from '../src/game/v3Flow';
+import { messages } from '../src/i18n';
 
 const ROOT = path.resolve(__dirname, '../../..');
 const sha = async (s: string) => createHash('sha256').update(s, 'utf8').digest('hex');
@@ -533,4 +535,50 @@ describe("판정: 'conceptV3 + cloud 둘 다 켜짐' 허용(플래그 기본값�
 it('기록 키 이름 고정(PRE_RESTORE_KEY·CLOUD_V2_ARCHIVE_KEY)', () => {
   expect(PRE_RESTORE_KEY).toBe('mong.cloud.preRestore');
   expect(CLOUD_V2_ARCHIVE_KEY).toBe('mong.v3.archive.cloudV2');
+});
+
+describe('맡겨 두기 문구 = 실제 올라가는 칸(V15 남은 문구, 12-16): 1.0 건네기는 획 점열 0·글자 0', () => {
+  const ko = messages('ko') as Record<string, string>;
+  const en = messages('en') as Record<string, string>;
+  it('1.0 건네기로 쌓은 본문은 획 점열이 모두 비고, 쓴 글자(표지 낱말)가 없고, v3 칸은 허용 목록뿐이다', () => {
+    const MARK = 'qzxvb';
+    let now = Date.UTC(2026, 10, 25, 3, 0);
+    const kv2 = ((): KV => {
+      const m = new Map<string, string>();
+      return { getString: (k) => m.get(k), set: (k, v) => void m.set(k, v), remove: (k) => void m.delete(k) };
+    })();
+    setFeature('conceptV3', true);
+    __configureForTest({ kv: kv2, now: () => now });
+    boot();
+    install({ x: 0, y: 0 });
+    now += 1000;
+    dispatch({ type: 'grind', durationMs: A11Y_GRIND_MS });
+    now += 1000;
+    dispatch(handoverEvent({ interpretation: v3.interpretWord(MARK, 'ko'), chars: MARK.length }, { birthShape: false, jeong: false }));
+    const body = v3.uploadBodyV3(getV3()!, now);
+    const o = JSON.parse(body) as { strokes: { raw: string }[]; v3: Record<string, unknown> };
+    expect(o.strokes.length).toBeGreaterThan(0);
+    for (const st of o.strokes) expect(st.raw).toBe(''); // 봉투 점열은 문자열 부호 — 빈 점열 = 빈 문자열
+    expect(body).not.toContain(MARK);
+    expect(Object.keys(o.v3).filter((k) => k !== 'version').sort()).toEqual([...v3.V3_UPLOAD_FIELDS].sort());
+    setFeature('conceptV3', null);
+  });
+  it('맡겨 두기 문구(ko·en)는 획 좌표·글씨를 올린다고 말하지 않고, 말결·글자 0을 말한다', () => {
+    for (const [loc, m] of [['ko', ko], ['en', en]] as const) {
+      const word = m['cloud.intro.word']!;
+      const lead = m['cloud.view.lead']!;
+      const bad = loc === 'ko' ? /획|좌표|글씨/ : /strokes?\b|coordinates?|handwrit/i;
+      for (const text of [word, lead, m['cloud.choose.detail']!, m['cloud.view.save.value']!]) expect(text.replace(/\{[^}]*\}/g, ''), `${loc} ${text}`).not.toMatch(bad);
+    }
+    expect(ko['cloud.intro.word']).toContain('말결');
+    expect(ko['cloud.intro.word']).toContain('글자');
+    expect(en['cloud.intro.word']).toContain('word-grain');
+    expect(en['cloud.intro.word']).toContain('letters');
+  });
+  it('말 개수 줄은 한 마디 수로 적는다(획이 아님)', () => {
+    expect(ko['cloud.choose.detail']).toContain('한 마디');
+    expect(ko['cloud.view.save.value']).toContain('한 마디');
+    expect(en['cloud.choose.detail']).toContain('word');
+    expect(en['cloud.view.save.value']).toContain('words');
+  });
 });
