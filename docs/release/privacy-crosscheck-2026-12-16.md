@@ -121,13 +121,13 @@
 
 | 위치 | 지금 | 고칠 방향 |
 |---|---|---|
-| ko 2절 한 마디 행(104행) | '맡겨 두기를 켜면 날마다 몸에 붙은 한 획의 좌표와 분류값만 보관합니다(3-5). 나머지 글씨는 기기에만 남습니다' | '맡겨 두기를 켜면 날마다 건넨 한 마디가 닿은 말결(분류값)과 그날의 기록만 보관합니다(3-5). 쓴 글자와 획은 올리지 않습니다' |
-| ko 3-5 한 마디(176행) | '날마다 몽망이 몸에 붙은 한 획의 좌표와 그 말의 분류값만 보관합니다. 나머지 글씨는 기기에만 남습니다. … 지난날 쓴 글씨 전체는 볼 수 없습니다' | '날마다 건넨 한 마디가 닿은 말결(분류값)과 말마다 쓴 날(몇 번째 날·쓴 시각)만 보관합니다. 쓴 글자와 획 좌표는 올리지 않습니다. 그래서 되찾아도 지난날 쓴 말의 글자는 볼 수 없습니다' (뒤의 '말마다 쓴 날…' 문장은 시험이 요구하는 현행 문장을 유지) |
+| ko 2절 한 마디 행(104행) | '맡겨 두기를 켜면 날마다 몸에 붙은 한 획의 좌표와 분류값만 보관합니다(3-5). 나머지 글씨는 기기에만 남습니다' | '맡겨 두기를 켜면 날마다 건넨 한 마디의 분류값과 그날의 기록만 보관합니다(3-5). 쓴 글자와 획은 올리지 않습니다' |
+| ko 3-5 한 마디(176행) | '날마다 몽망이 몸에 붙은 한 획의 좌표와 그 말의 분류값만 보관합니다. 나머지 글씨는 기기에만 남습니다. … 지난날 쓴 글씨 전체는 볼 수 없습니다' | '날마다 건넨 한 마디의 분류값(그 말의 분류값)과 말마다 쓴 날(몇 번째 날·쓴 시각)만 보관합니다. 쓴 글자와 획 좌표는 올리지 않습니다. 그래서 되찾아도 지난날 쓴 말의 글자는 볼 수 없습니다' (뒤의 '말마다 쓴 날…' 문장은 시험이 요구하는 현행 문장을 유지) |
 | ko 12절 열람 행(295행) | '게임 기록의 날 수·획 수·크기' | '날 수·한 마디 수·크기'(앱 화면 줄이 '한 마디 N개'로 바뀜) |
 | ko 12-x(328행) | '날짜 수·획 수·버전 외의 값을 꺼내 저장하지 않으며' | '날짜 수·한 마디 수·버전'(서버 필드명 strokesTotal은 그대로, 뜻은 말 수) |
-| en 서문(24행) | 'we keep only the single stroke that became part of your Mongmangi's body each day and the word's category' | 'we keep only the word category each day's word fell into and that day's record; the letters you type and any stroke points are not uploaded' |
+| en 서문(24행) | 'we keep only the single stroke that became part of your Mongmangi's body each day and the word's category' | 'we keep only the word's category for each day and that day's record; the letters you type and any stroke points are not uploaded' |
 | en 2절(39행) | 'If you turn on Keep it safe, we keep only the stroke coordinates … and category' 대응 문장 | 위와 같은 사실로 |
-| en 3-5(111행) | 'for each day, we keep only the single stroke that became part of Mongmangi's body and the word's category' | 'for each day, we keep only the category the word fell into and the day it was written; no letters or stroke points' |
+| en 3-5(111행) | 'for each day, we keep only the single stroke that became part of Mongmangi's body and the word's category' | 'for each day, we keep only the word's category and the day it was written; no letters or stroke points' |
 | en 12절 열람 행(230행) | 'number of strokes' | 'number of words' |
 
-시험 연동: `cloud-v3.test.ts`의 `FIELD_WORDS.words`(ko '한 획의 좌표와 그 말의 분류값', en 'single stroke that became part of')와 `cloud-mydata.test.ts`의 `TERMS.save`('획 수'/'number of strokes')는 게시용 v3.3 문장을 읽으므로, 방침을 고칠 때 같은 커밋에서 바꿔야 한다. 이번 커밋은 방침을 건드리지 않아 둘 다 그대로 통과한다. 또 `V3_DEVICE_ONLY_FIELDS` 단언(`obsShown`·`folded` 누락)은 origin/main에서 이미 실패 중이다(이번 변경과 무관).
+시험 연동: `cloud-v3.test.ts`의 `FIELD_WORDS.words`(ko '한 획의 좌표와 그 말의 분류값', en 'single stroke that became part of')와 `cloud-mydata.test.ts`의 `TERMS.save`('획 수'/'number of strokes')는 게시용 v3.3 문장을 읽으므로, 방침을 고칠 때 같은 커밋에서 바꿔야 한다. 이번 커밋은 방침을 건드리지 않아 둘 다 그대로 통과한다.

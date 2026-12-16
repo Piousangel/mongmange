@@ -570,9 +570,12 @@ describe('맡겨 두기 문구 = 실제 올라가는 칸(V15 남은 문구, 12-1
       const bad = loc === 'ko' ? /획|좌표|글씨/ : /strokes?\b|coordinates?|handwrit/i;
       for (const text of [word, lead, m['cloud.choose.detail']!, m['cloud.view.save.value']!]) expect(text.replace(/\{[^}]*\}/g, ''), `${loc} ${text}`).not.toMatch(bad);
     }
-    expect(ko['cloud.intro.word']).toContain('말결');
+    expect(ko['cloud.intro.word']).toContain('분류값');
     expect(ko['cloud.intro.word']).toContain('글자');
-    expect(en['cloud.intro.word']).toContain('word-grain');
+    expect(en['cloud.intro.word']).toContain('word category');
+    // 용어집(en-copy-review 171행): 말결·grain은 화면에 내지 않는다
+    for (const [k, v] of Object.entries(ko)) if (k.startsWith('cloud.') || k.startsWith('note.cloud.')) expect(v, k).not.toContain('말결');
+    for (const [k, v] of Object.entries(en)) if (k.startsWith('cloud.') || k.startsWith('note.cloud.')) expect(v, k).not.toMatch(/grain/i);
     expect(en['cloud.intro.word']).toContain('letters');
   });
   it('말 개수 줄은 한 마디 수로 적는다(획이 아님)', () => {
