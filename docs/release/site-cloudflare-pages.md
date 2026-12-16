@@ -30,6 +30,7 @@ SITE_SCOPE=pages POLICY_EFFECTIVE_DATE='[올리는 날 YYYY-MM-DD]' PRIVACY_OFFI
 - 올바르게 되면 `경고: 페이지만 모드(SITE_SCOPE=pages) …` 줄과 `정적 빌드 완료(페이지만 모드): public/ 16개 원본 파일(`_headers`·`404.html` 포함) …`이 찍힌다.
 - 실패하면 문제 목록이 이름과 이유로 나온다(값은 싣지 않음). 고친 뒤 다시 돌린다. 반쯤 만든 폴더는 남지 않는다.
 - `SITE_SCOPE=pages`는 `SITE_MODE=launch`와 함께 쓸 수 없다. 이 모드는 출시 전 전용이다.
+- 테스터 버튼을 켤 때(그룹 권한이 고쳐진 뒤에만): 같은 명령 앞에 `TESTER_JOIN_URL='https://…'`를 붙인다. 없으면 버튼 없이 올라간다. 12-18 저녁 재배포는 **버튼 없이** 한다(그룹 권한 미해결).
 
 ### T2. 올릴 폴더
 
