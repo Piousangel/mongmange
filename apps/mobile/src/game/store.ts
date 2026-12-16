@@ -7,6 +7,7 @@ import { useSyncExternalStore } from 'react';
 import { DEFAULT_SOUND_SETTINGS, type SoundSettings } from '../audio/soundMap';
 import { setLanguagePref, type LanguagePref } from '../i18n';
 import { kv as defaultKV } from './storage';
+import { readBusyOpen, writeBusyOpen, type BusyKind } from '../render/busyTurn';
 import { entropy32 } from './entropy';
 import { ensureNameTimingGroup } from './abGroup';
 import { isOn } from '../features';
@@ -214,6 +215,22 @@ function bootV3() {
 }
 
 let bootGreeting: Effect[] = [];
+
+// I-262 하던 일 하다 돌아보기: 열릴 때마다 한 칸 올라가는 작은 기록(세이브와 별개 칸 — 정·세이브 값을 읽지도 쓰지도 않는다)
+const BUSY_KEY = 'mong.busyOpen';
+/** 이번 열림의 시드와 앞 하던 일(연속 같은 것을 피하려고) */
+export function readBusyOpenNow(): { seed: number; prev: BusyKind | null } {
+  return readBusyOpen(kv.getString(BUSY_KEY));
+}
+/** 이번 열림에 하던 일을 했을 때만 기록한다. 쓰지 못해도 그냥 넘어간다 */
+export function saveBusyOpenNow(seed: number, kind: BusyKind): void {
+  try {
+    kv.set(BUSY_KEY, writeBusyOpen(seed, kind));
+  } catch {
+    // 기록을 못 써도 이번 열림은 그대로
+  }
+}
+
 /** 콜드 스타트 때 난 반김·정 신호(한 번만 돌려주고 비운다). 화면이 효과 구독을 건 직후 부른다 */
 export function takeBootGreeting(): Effect[] {
   const out = bootGreeting;

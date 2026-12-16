@@ -18,7 +18,8 @@ import { ObjectIcons, Paper, SANS, SERIF, VerticalTitle, inkPool, layout, styles
 import { InkList, InkSticks, KeptStick } from './InkSticks';
 import { NameTitle } from './NameTitle';
 import { inkPickerOpen } from '../game/look';
-import { DRINK_MS, NO_CUE, answerDt, answerPose, drinks, skipCue, type CueValue } from '../render/answer';
+import { BUSY_RUN_MS, busyDropPath } from '../render/busyTurn';
+import { CUE, DRINK_MS, NO_CUE, answerDt, answerPose, drinks, skipCue, type CueValue } from '../render/answer';
 import { homeBrushField, homeMarkAlpha } from '../render/brushMotion';
 import { CAPTION_FADE_MS, CAPTION_HOLD_MS, NIGHT_TITLE_K, inkstoneA11yActions, nightTitleChange, v3HomeTitle } from '../game/v3Flow';
 
@@ -417,6 +418,11 @@ export function GameHome({
   const drop = useDerivedValue(() => {
     const c = cue.value;
     const dt = answerDt(c, clock.value);
+    // I-262 하던 일(먹 방울 좇기): 방울이 몸 앞을 건너가고 눈이 따라간다(마시기 아님 — 몸으로 빨려 들지 않는다). 모션 줄이기는 하던 일 0
+    if (!RM && c.kind === CUE.busyDrop && dt >= 0 && dt < BUSY_RUN_MS) {
+      const bp = busyDropPath(dt / BUSY_RUN_MS);
+      return { x: ox + bp.x * L.wpx, y: oy + bp.y * L.wpx, r: 8, o: bp.o };
+    }
     // 모션 줄이기면 먹 방울이 날아가지 않는다(리뷰 L7)
     if (RM || !drinks(c.kind) || dt < 0 || dt >= DRINK_MS) return { x: -99, y: -99, r: 0, o: 0 };
     const e = ease(dt / DRINK_MS);
