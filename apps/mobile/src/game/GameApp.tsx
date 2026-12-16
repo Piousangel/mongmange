@@ -925,8 +925,6 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
             names={state?.name?.text ? [state.name.text] : []}
             chips={wordChipsShown(state?.cards.length ?? 0) ? chipsThatFit(WORD_CHIP_KEYS.map((k) => t(k)), v3.inkCells(full)) : undefined}
             onClose={() => setWordSheet(wordSheetClose)}
-            showWritten={meta.showWritten}
-            onToggleShow={() => setMeta({ showWritten: !getSnapshot().meta.showWritten })}
             onPick={(p) => {
               // 12-02 결정 1: 긋기 단계 없음 — 시트를 닫고 바로 건넨다. 붓이 스스로 몽망이에게 닿는 연출은 wordAccepted의 대답 신호(붓 칸에서)
               pendingWord.current = p;

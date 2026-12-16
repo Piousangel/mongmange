@@ -10,7 +10,6 @@ import { Pressable, StyleSheet, TextInput, View, type ViewStyle } from 'react-na
 import { t, getLocale } from '../i18n';
 import { BottomSheet } from '../ui/BottomSheet';
 import { KText, SANS, SERIF, track } from '../ui/type';
-import { maskWritten } from './wordMask';
 
 export interface WordPick {
   interpretation: v3.Interpretation;
@@ -26,8 +25,6 @@ export function WordSheet({
   onPick,
   onClose,
   chips,
-  showWritten = false,
-  onToggleShow,
 }: {
   visible: boolean;
   covered: boolean;
@@ -37,9 +34,6 @@ export function WordSheet({
   onClose: () => void;
   /** R7: 첫 3밤만 넘기는 예시 칩 낱말(탭하면 입력칸에 채워진다, 바로 건네지 않음) */
   chips?: readonly string[];
-  /** V15 '쓴 말 보이기'(기본 끔): 꺼져 있으면 입력칸 글자를 먹점으로 가린다. 이 시트 안 확인에만 닿는다 */
-  showWritten?: boolean;
-  onToggleShow?: () => void;
 }) {
   const [raw, setRaw] = useState('');
   // 시트가 숨겨지면(닫기·잠·아침·앱 전환) 확정하지 않은 글자를 바로 버린다(리뷰 H2)
@@ -89,30 +83,12 @@ export function WordSheet({
           autoCapitalize="none"
           returnKeyType="done"
           maxLength={24}
-          style={[styles.input, !showWritten && styles.inputHidden]}
+          style={styles.input}
           accessibilityLabel={t('v3.word.input.a11y')}
           accessibilityHint={t('v3.word.hint')}
           testID="v3-word-input"
         />
-        {!showWritten && raw !== '' && (
-          // 글자는 투명으로 두고(입력·IME는 그대로) 같은 자리에 먹점만 보인다. 스크린리더는 입력칸 라벨 그대로 — 가림 때문에 읽기 길을 막지 않는다(R8)
-          <View style={styles.maskLayer} pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-            <KText style={styles.mask} testID="v3-word-mask">{maskWritten(raw, false)}</KText>
-          </View>
-        )}
       </View>
-      {onToggleShow && (
-        <Pressable
-          onPress={onToggleShow}
-          style={styles.showBtn}
-          accessibilityRole="switch"
-          accessibilityState={{ checked: showWritten }}
-          accessibilityLabel={t('v3.word.show')}
-          testID="v3-word-show"
-        >
-          <KText style={styles.sub}>{showWritten ? t('v3.word.hide') : t('v3.word.show')}</KText>
-        </Pressable>
-      )}
       {chips && chips.length > 0 && (
         <View style={styles.chips} testID="v3-word-chips">
           {chips.map((w, i) => (
@@ -216,10 +192,6 @@ const styles = StyleSheet.create({
   cover: { backgroundColor: PALETTE.day.bg },
   inputRow: { alignSelf: 'center', width: 240, borderBottomWidth: 1, borderColor: PALETTE.day.textSub },
   input: { fontFamily: SERIF, fontSize: 26, lineHeight: 36, color: PALETTE.day.text, textAlign: 'center', paddingVertical: 8, minHeight: 52 },
-  inputHidden: { color: 'transparent' },
-  maskLayer: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'center', alignItems: 'center' },
-  mask: { fontFamily: SERIF, fontSize: 26, lineHeight: 36, color: PALETTE.day.text, textAlign: 'center' },
-  showBtn: { alignSelf: 'center', minHeight: 44, paddingHorizontal: 16, justifyContent: 'center' },
   chips: { flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: 8 },
   chip: { minHeight: 44, minWidth: 64, paddingHorizontal: 16, justifyContent: 'center', alignItems: 'center', borderRadius: 22, borderWidth: 1, borderColor: PALETTE.day.textSub },
   chipText: { fontFamily: SERIF, fontSize: 16, color: PALETTE.day.text, textAlign: 'center' },

@@ -66,7 +66,6 @@ export function NoteSheet({
   const look = useMongLook(state);
   const inkFlag = useFeature('inkChoice');
   const namingFlag = useFeature('naming');
-  const v3On = useFeature('conceptV3');
   const { width } = useWindowDimensions();
   const [viewing, setViewing] = useState<number | null>(null);
   const [tagOpen, setTagOpen] = useState(false);
@@ -135,14 +134,6 @@ export function NoteSheet({
       <KText style={styles.section} serif="title">{t('note.timesSection')}</KText>
       <Stepper label={t('note.bedtime')} value={clockTime(state.bedtimeLocalMin)} onMinus={() => onTimes(shift(state.bedtimeLocalMin, -30), state.morningLocalMin)} onPlus={() => onTimes(shift(state.bedtimeLocalMin, 30), state.morningLocalMin)} />
       <Stepper label={t('note.morning')} value={clockTime(state.morningLocalMin)} onMinus={() => onTimes(state.bedtimeLocalMin, shift(state.morningLocalMin, -30))} onPlus={() => onTimes(state.bedtimeLocalMin, shift(state.morningLocalMin, 30))} />
-
-      {v3On && (
-        <>
-          <KText style={styles.section} serif="title">{t('note.privacySection')}</KText>
-          <Row label={t('note.showWritten')} value={meta.showWritten} onChange={(v) => onMeta({ showWritten: v })} />
-          <KText style={styles.status}>{t('note.showWritten.hint')}</KText>
-        </>
-      )}
 
       <KText style={styles.section} serif="title">{t('note.a11ySection')}</KText>
       <Row label={t('note.listView')} value={meta.listView} onChange={(v) => onMeta({ listView: v })} />
