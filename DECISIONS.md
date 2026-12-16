@@ -1540,3 +1540,9 @@
 - 끝 슬래시: **pages 범위(Cloudflare Pages)는 폴더 주소의 정본 꼴을 끝 `/`로**(canonical·hreflang·og:url·sitemap·llms.txt·JSON-LD·내부 링크 모두 `urlOf`), **full 범위(Firebase, trailingSlash false)는 끝 `/` 없음 그대로**. 12-13 결정 1의 Play 방침 주소 `/privacy`(308 한 번)는 canonical이 아니라 입구라 그대로 둔다. B6로 Firebase로 옮길 때는 SITE_SCOPE=full 빌드가 끝 `/` 없는 꼴로 나가므로 되돌릴 것이 없다.
 - 그대로 둔 것: 문의 메일은 글자(`mailto:` 없음), 본문 `<!--email_off-->`는 확인만. 첫 화면 구조(버튼 하나 등)는 개편 2번.
 - 남은 불일치(이번에 안 고침): 테스터판 방침(`docs/release/privacy-policy-tester.*.md`)·사실 페이지 '지금' 목록이 손글씨 ML Kit 인식을 말한다 — 1.0 앱은 키보드(12-08)라 방침 쪽을 정할 일. 스토어 문구(store-listing.md 47~50행)의 '붓으로 낱말 하나'·영어 'One word'도 같은 표현이라 따로 맞춘다.
+
+## 2026-12-16 V15 '쓴 말 기본 숨김'의 뜻 = 공유·링크에 글자 0 (입력칸 가림 아님)
+- 맥락: 개발 에이전트가 '기본 숨김'을 입력칸 먹점 가림(기본 켬)으로 구현했다. 근거 문서(concept-review 159행, rollout-plan 116행)는 '카드·두루마리·링크에 기본으로 글자를 넣지 않는다'는 뜻이다.
+- 선택: 입력칸은 그대로 보인다. 1.0은 글자를 저장하지 않아 공유에 실을 원천이 없으므로 '쓴 말 보이기'는 1.0 기능 0으로 닫는다. 노출 0은 시험으로 고정한다(`apps/mobile/test/v15-privacy.test.ts`, `packages/contract/test/ping-privacy.test.ts`).
+- 버린 안: 입력칸 가림(첫 사용자가 자기 한 마디를 못 봄, 한글 조합 중 캐럿 어긋남 위험, R8 접근성).
+- 다시 열 때: 1.x에서 글자를 임시로 쥐는 설계와 B5·R3 목록이 생기면.
