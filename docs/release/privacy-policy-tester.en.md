@@ -8,15 +8,15 @@ The operator of Mongmangi ("we") handles the personal information of people who 
 
 **In plain words first**
 
-- Only people aged 14 or older can ask to join the test. The game runs on your phone, and what you write with the brush is read only on your phone.
+- Only people aged 14 or older can ask to join the test. The game runs on your phone, and you type your word of the day on the keyboard. The letters you type are not stored and are not sent anywhere.
 - We do not take your name, phone number, location or photos. This test build has no account, no usage statistics, no ads and no purchases.
-- Two things leave your phone: the App asking whether there is a new version, and Google's handwriting feature downloading its reading tool and telling Google how well it is working. Your handwriting is not part of it.
+- Only one thing leaves your phone: the App asking whether there is a new version. The letters you type are not part of it.
 - The email you sent to join the test is deleted 30 days after the official launch.
 - If you have a question or want something deleted, email hello@mongmang.ink. If you are under 14, please ask a parent or guardian to help.
 
 ## 1. What the test build sends off your phone
 
-The only information this test build sends to our server or to other companies is described in 1-1 and 1-2. Usage statistics, Share by link and cloud backup (Keep it safe) are turned off in this build, so no account is created and no game record goes to a server. Before releasing an update that turns on more features, we will update this policy first and let you know in the App.
+The only information this test build sends to our server or to other companies is described in 1-1. Usage statistics, Share by link and cloud backup (Keep it safe) are turned off in this build, so no account is created and no game record goes to a server. Before releasing an update that turns on more features, we will update this policy first and let you know in the App.
 
 ### 1-1. App update checks (every tester)
 
@@ -30,18 +30,11 @@ The only information this test build sends to our server or to other companies i
 - A downloaded update is applied the next time the App starts fresh; it never changes while you are using the App.
 - **Purpose and legal basis**: to provide the test build and deliver bug fixes (performance of our agreement for your use of the App, Korea's Personal Information Protection Act, Article 15(1)(4)). Counting IP addresses briefly in memory to block excessive requests is for our legitimate interest in running the service safely (Article 15(1)(6)). Because this does not rely on consent, it works the same way regardless of age.
 
-### 1-2. Handwriting recognition (every tester)
-
-- Your word of the day is read **on your device** by Google's ML Kit Digital Ink Recognition. The first time you write, the App downloads a recognition model for your language (about 20 MB) from Google's servers, which uses your IP address.
-- **Your handwriting (strokes) and the recognition result are not sent to Google or to us.** If the model cannot be downloaded, you can type instead.
-- While it works, the handwriting recognition feature sends Google diagnostic data: device information (manufacturer, model, operating system version and build, available ML hardware accelerators), app information (package name and app version), per-installation identifiers, performance metrics (such as latency), feature configuration, the configured recognition language, input and output size, feature version, event type, and error codes. Google uses this data for ML Kit diagnostics and usage analytics. We do not receive or see it. Details are in Google's ML Kit data disclosure (https://developers.google.com/ml-kit/android-data-disclosure).
-- **Purpose and legal basis**: downloading the recognition model is needed to provide handwriting (performance of our agreement for your use of the App, Article 15(1)(4) of the same Act). The ML Kit diagnostic data is not something we receive or hand to anyone: Google collects it directly from your device through its own component inside the App and uses it for its own purposes (diagnostics and usage analytics). So it is not processing on our behalf, and Google handles it under its own policies.
-
 ## 2. Information stored only on your device
 
 The following is stored only on your device and is not sent to us. It is deleted when you uninstall the App.
 
-- The stroke coordinates of the word of the day you write with the brush and the category the word falls into; coordinates, timing and pressure of the strokes you draw; how much ink you ground on the inkstone
+- The word-grain value (category) your typed word of the day falls into (the typed letters themselves are not stored); coordinates, timing and pressure of the strokes you draw; how much ink you ground on the inkstone
 - Sleep and morning time settings, when your Mongmangi slept and woke, device time zone, game progress (your Mongmangi's name, chosen ink, days together and so on)
 - Usual visit hours (which hours of the day you open the App), time away, last visit time, install time — used so your Mongmangi can seem to recognize you
 - Settings (notifications, sound, reduced motion and so on); when the App was first launched and when it last tried to check for updates; whether it was closed normally and how many times in a row it ended abnormally
@@ -78,26 +71,24 @@ Electronic files are deleted so they cannot be recovered.
 
 ## 6. Service providers and international transfers
 
-We use the following providers. Because they are foreign companies or use facilities abroad, we also disclose them as international transfers. These transfers are outsourcing and storage needed to provide the test build and run the test, made after disclosing the items below, under Article 28-8(1)3 of Korea's Personal Information Protection Act. The ML Kit row, however, is not information we outsource or hand over but information Google collects directly through a component inside the App, so it is not a transfer by us on that basis; because the information goes abroad, we list it with the same items.
+We use the following providers. Because they are foreign companies or use facilities abroad, we also disclose them as international transfers. These transfers are outsourcing and storage needed to provide the test build and run the test, made after disclosing the items below, under Article 28-8(1)3 of Korea's Personal Information Protection Act.
 
 | Recipient (contact) | Country | Items | When and how | Purpose | Retention |
 |---|---|---|---|---|---|
 | Google LLC (https://support.google.com/policies?p=privpol_privts) — Cloud Run, Cloud Logging | United States (company). Processed and stored in the Seoul region. The encrypted connection may be handled at a Google network edge location in a country near you | Request data in 1-1 (IP, User-Agent, request path, time) | During update checks; TLS | Running the update server, server records | Our app and error logs 7 days (no IP or User-Agent). Request access logs not received (at most 7 days, only while investigating an outage) |
 | Google LLC — Firebase Hosting | Countries near where you connect (worldwide delivery network) | IP address, update checks and update files | During update checks; TLS | Passing on update requests, delivering files | No logs kept by us; per Google's policy |
-| Google LLC — ML Kit (handwriting recognition) | United States (company) | Diagnostic data in 1-2, IP address when downloading the model | When the model is downloaded and while recognition runs; TLS | Model delivery, ML Kit diagnostics and usage analytics | Per Google's policy |
 | Google LLC — Google Play Console | United States (company) | Tester email address | When you are added as a tester | Managing the closed test's testers | Removed from the list 30 days after the official launch |
 | Google LLC — Google Groups | United States (company) | Tester email address | When you join the tester group; TLS | Managing the closed test's testers | Group deleted 30 days after the official launch |
 | Google LLC — Google Forms and Sheets | United States (company) | Email address and answers you leave when asking to join the test or for a launch notice | When you submit the form; TLS | Receiving requests, sending one launch notice | Deleted after the launch notice is sent (test-request answers: 30 days after the official launch) |
 | Cloudflare, Inc. (privacyquestions@cloudflare.com) — Email Routing | United States | Sender's email address, the email (forwarded only; content not stored) | When you email us; TLS | Forwarding to the operator's mailbox | Content not stored |
 | Google LLC — Gmail | United States (company) | Email address, message content | When you email us; TLS | Sending test information, handling questions | Deleted 30 days after the official launch |
 
-- How to refuse and its effect: update checks and handwriting recognition are needed for the test build to work and cannot be refused separately. If you do not want them, leave the test and uninstall the App. If you do not send an email asking to join, none is processed.
-- Handwriting recognition diagnostics are sent directly to Google by the Google ML Kit component inside the App. We do not receive or see them, so we do not provide them to Google; and because Google also uses them for its own purposes (usage analytics), we do not list them as processing on our behalf either. Because we put this component in the App, we disclose the recipient, items, purpose and retention in the table above and in 1-2.
+- How to refuse and its effect: update checks are needed for the test build to work and cannot be refused separately. If you do not want them, leave the test and uninstall the App. If you do not send an email asking to join, none is processed.
 
 ## 7. Children under 14
 
 - Only people aged 14 or older can ask to join the test, and features that create an account and usage statistics are not turned on in the test build.
-- The update checks in 1-1 and the recognition model download in 1-2 rely on performing our agreement for your use of the App, not on consent, so they work the same way regardless of age. Handwriting recognition diagnostics are collected by Google directly through a component inside the App (section 6).
+- The update checks in 1-1 rely on performing our agreement for your use of the App, not on consent, so they work the same way regardless of age.
 - If we learn that we received a test request email from a child under 14, we delete it without delay.
 
 ## 8. Your rights and how to use them
