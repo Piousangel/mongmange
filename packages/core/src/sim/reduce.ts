@@ -36,6 +36,7 @@ import {
   visitRelation,
   currentInk,
   INK_CHANGES_MAX,
+  INK_IDS,
   type BirthInput,
   type InkId,
 } from './pillars';
@@ -448,6 +449,8 @@ export function reduce(state: State, e: Event, hint?: WakeHint): Step {
       break;
     }
     case 'chooseInk':
+      // 모르는 먹 id는 무시 — 받아 두면 세이브 검증(pillars)이 다음 실행에 세이브를 거부한다(V18 관찰, 12-16)
+      if (!(INK_IDS as readonly unknown[]).includes(e.ink)) break;
       s = { ...s, ink: chooseInk(s, e.ink, at, !!e.seeded) };
       break;
     case 'setName': {
