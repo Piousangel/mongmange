@@ -12,13 +12,13 @@
 | Q1 설치 후 눈이 열리는 순간 10초 | 없음(시간 실측) | 실기기 콜드 스타트 스톱워치(iOS·Android 각), 저사양 기기 | 없음 | 실측 자체. 자동 몫 없음(첫 열림에 서버·네트워크를 기다리지 않음은 `r5-q5-offline-slow` 정적 시험이 같이 본다) |
 | Q2 먹 고르기 완료율 90% | 이벤트가 정의대로 한 번씩만 나가는지(`first_tap`·`ink_chosen` 평생 1회) | 소프트런칭 집계 비율(`ink_chosen` ÷ `first_tap`) | `net-ping`, `packages/contract/test/contract.test.ts`(13종 고정), 서버 `ping*.e2e.test.ts` | 비율 판정은 집계 몫 |
 | Q3 첫 아침 카드 도달 80% | `first_night`·`first_card` 평생 1회·오프라인 아웃박스에서 안 잃음 | 첫 밤 넘긴 유저 중 비율(집계) | `net-ping`, `c13-scenarios`(통계 오프라인) | 비율 판정은 집계 몫 |
-| Q4 공유 2탭 이하 | 공유 입구가 이름·몽망이 노출 없이 열리는지(런타임) | 아침 카드 → OS 공유 시트까지 **탭 수** 세기(실기기) | `m2-share`, `a2-share-target`, `v3-share-no-mong`, `v3-grief-share`, `v45-share-fold`, `c4-grief-share-omit` | 탭 수를 코드로 세는 시험 없음(화면 구조상 가능하나 미작성) |
+| Q4 공유 2탭 이하 | 공유 입구가 이름·몽망이 노출 없이 열리는지(런타임) | 아침 카드 → OS 공유 시트까지 **탭 수** 세기(실기기) | `m2-share`, `a2-share-target`, `v3-share-no-mong`, `v3-grief-share`, `v45-share-fold`, `c4-grief-share-omit` | R5b: `q4-share-taps`(7)가 탭 수를 구조로 센다 — 아침 카드 → 공유 버튼 1탭 → `shareAsync`, 확인 창·접힘 0(1탭 ≤ 2). V15(공유물 글자 0)는 위 기존 시험이 덮는다. **남은 몫(기기)**: 실기기에서 탭 수·시트 뜨는 시간 눈으로 확인 |
 | **Q5 오프라인·느린 서버** | 서버 차단 7일·300ms~5.1s 지연·반쯤 성공한 업로드에서 아침 지연 0, 세이브 안 깨짐 | 실제 불안정 망(toxiproxy L6, 기기 비행기 모드 7일) | `c13-scenarios`(오프라인 7일·10~30초 지연), `c13-sync-property`, `cloud`(커밋 뒤 끊김), `net-ping`(재시도), **[새] `r5-q5-offline-slow`** | 서버 쪽 L6(toxiproxy)는 서버 시험 몫. 아웃박스 반쪽 판 6시간 치우기는 서버 |
 | **Q6 평점 요청** | 이레 공유 다음 아침 이후 1회만, 돌아온 날(72h)·애도·잠든 동안 0, 요청 전 기록 | OS가 창을 실제로 띄우는지(할당량) | `build1`, `morningAsk`, `i265-light-return`, core `i265-light-return`, **[새] `r5-q6-review-once`**(28일 시간표 24개, 실제 core 사건열) | OS 쪽 창 표시는 기기 몫 |
 | Q7 아이콘·첫 스크린샷 | 없음 | 외부 5명 중 4명 '얼굴' | `i18n-brand`(이름·표기만) | 판정 자체 |
 | **Q8 알림** | 실제 OS 예약 문구(아침 꿈·벼루 소식) 관계·재촉 문구 0, 알림 둘뿐·반복 없음·푸시 토큰 0 | 실기기 알림 도착·채널 이름 | `first-day`(R8 금지 목록), `v29-meal-nudge`(밥 알림 문구·예약 한 곳), `v3-jeong`(정 자막 문구), **[새] `r5-q8-notif-copy`** | OS 표시 모양·잠금 화면은 기기 몫 |
 | **Q9 몽망이 분실** | 기기 이동·충돌·미래 버전·되찾기 자동 시나리오 ×24 시드(iOS·Android 로직 공통) | iOS·Android 실기기 이동 각 20회, TestFlight 분실 문의 0 | `c13-scenarios`, `c13-sync-property`(무작위 불변식 ①~⑥), `cloud`, `cloud-v3`, `cloud-restore`, core `v3-cloud`·`v3-rollback-gate`, **[새] `r5-q9-device-move`** | 실기기 이동(OS 백업 복원·세션 이동)은 기기 몫 |
-| Q10 공유 링크 | 링크 받기·공개 페이지 계약·앱 링크 범위(AASA·assetlinks) | 카카오톡·X·iMessage 실제 미리보기, 인앱 브라우저 3종 첫 페인트 1초, 유니버설·앱 링크 열림(**사람·기기 몫**) | `net-link`, `c10-native`, `apps/web-static/test/*.mjs`(build·site·live-fixes), 서버 `m-html.test` | 실제 미리보기·페인트 시간은 기기 몫 |
+| Q10 공유 링크 | 링크 받기·공개 페이지 계약·앱 링크 범위(AASA·assetlinks) | 카카오톡·X·iMessage 실제 미리보기, 인앱 브라우저 3종 첫 페인트 1초, 유니버설·앱 링크 열림(**사람·기기 몫**) | `net-link`, `c10-native`, `apps/web-static/test/*.mjs`(build·site·live-fixes), 서버 `m-html.test` | R5b: `web-static/test/q10-share-static`(27)=정적 페이지 8개 OG·Twitter 메타·그림 실제 크기 일치·첫 HTML 바이트 상한(홈 20KB·방침 30KB, 실측 13.2·19.9KB)·막는 스크립트/웹폰트/크기 없는 그림 0·AASA `/m/*`·assetlinks·app.json 선언; `server/test/q10-m-first-paint`(9)=`/m/{code}` 본 페이지 og:title·image·크기·twitter:card·상한 12KB(실측 7.0KB)·막는 자원 0. **남은 몫**: 카카오톡·X·iMessage 실제 미리보기 표시, 인앱 브라우저 3종 첫 페인트 1초 실측, 유니버설·앱 링크 열림, 배포 뒤 AASA·assetlinks 응답 확인(서버·오너, APPLE_TEAM_ID·인증서 지문 주입 후) — 이 시험의 AASA·assetlinks는 시험용 값으로 만든 빌드 결과다. 사라진 링크 페이지는 og:image·twitter:card 없음(현 동작 고정) |
 | Q11 웹 품질 | 없음 | 앱 캡처와 나란히 4점 이상(외부 5명, **사람 몫**) | 없음 | 판정 자체 |
 | Q12 안전 바닥 | 숨김 시점·캐시 상한·삭제 흐름(서버 시험) | 외부 서비스 카드·브라우저 캐시(범위 밖), 운영자 7일 확인 | 서버 `b3`·`b5`·`b6a`·`db`·`web-edge.e2e`·`v25-inactive`, web-static `build.test`(s-maxage), 앱 `cloud-mydata` | 이 브랜치는 서버 시험을 새로 쓰지 않았다(범위 밖) |
 | **Q13 개인정보** | 업로드 본문 칸 ↔ 방침, 서버로 나가는 길 3곳·주소 빈 문, 방침 사건 수, SDK 0 | 실기기 프록시 캡처로 네트워크 기록 대조(W8), 14세·장기 미사용·백업 7일 고지 문구 검수 | `cloud-v3`('처리방침 3-5·2절 ↔ 실제 올리는 칸'), `v15-privacy`, `metrics-consent`, `cloud-mydata`, `net-gate`, contract `contract.test`, **[새] `r5-q13-network-inventory`** | 실제 네트워크 캡처, 법률 검토 |
@@ -46,6 +46,6 @@
 
 ## 4. 남은 빈 칸(이번에 쓰지 않은 것)
 
-- Q4 탭 수를 화면 구조에서 세는 시험, Q10 공개 페이지 첫 페인트 예산(바이트·요청 수) 시험, Q12 서버 시험은 범위 밖으로 두었다.
+- (R5b로 Q4 탭 수·Q10 첫 페인트 예산 대리 지표는 시험이 생겼다. Q12 서버 시험은 여전히 범위 밖.)
 - Q9의 '되찾기 글귀'(복구 글귀 입력·끝 네 자 확인)는 기존 `cloud`·`cloud-restore` 시험이 덮는다. 새 시험은 되찾기 후 이동·되돌리기에 집중했다.
 - D1이 제안한 Q15~Q17(블라인드 '무슨 말', 위기 놓침 0, 인식 실패·오프라인에서 의례 완료)은 이 지도에 넣지 않았다. Q17의 오프라인 의례 완료는 `r5-q5-offline-slow`의 7일 차단 시험이 아침 흐름만 본다.
