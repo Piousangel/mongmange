@@ -2,6 +2,7 @@
 // 기존 몸짓 재료만 쓴다: 고개(tilt)·뜀(hop)·눈(eyeB·eyeMix)·시선(gx·gy)·빗(angle·wobble)·번짐 고리(bleed). **몸 크기·비율(sx·sy·s)은 건드리지 않는다**(QA-3 R8·R9).
 // 밥 한 숟갈·작은 것(D-27)도 같은 마시기를 쓰고, 오물오물·^ ^·꾸벅으로 대답한다(부풂 없음, 숟갈 수에 따라 크기 같음 — R7).
 // RN·reanimated를 불러오지 않는 순수 모듈(앱 시험이 직접 부른다) — clock.ts 대신 clamp01을 여기 둔다
+import { BUSY_CUE, BUSY_RUN_MS, TURN_MS, busyPoseOf, isBusyCue } from './busyTurn';
 import { wobble } from './idle';
 
 function clamp01(t: number): number {
@@ -47,6 +48,11 @@ export const CUE = {
   /** 정 7 이름 대답: closeness ≥ 0 = 유저 쪽으로 다가오듯 기울임(이동 0 — 몸 자리 그대로), < 0 = 제자리에서 빗만 크게 두 번 */
   replyNear: 21,
   replyFar: 22,
+  // ── I-262 하던 일 하다 돌아보기(열림 직후 1.2초 안, busyTurn.ts) — 시선·눈·숨·꼬리 자세만, 마시기 없음 ──
+  busyTail: BUSY_CUE.tail,
+  busyDrop: BUSY_CUE.drop,
+  busyYawn: BUSY_CUE.yawn,
+  busyTurn: BUSY_CUE.turn,
 } as const;
 export type CueKind = (typeof CUE)[keyof typeof CUE];
 
@@ -83,6 +89,10 @@ export const GREET_MS: Record<number, number> = {
   [CUE.offerSpot]: 1800,
   [CUE.replyNear]: 1600,
   [CUE.replyFar]: 1600,
+  [CUE.busyTail]: BUSY_RUN_MS,
+  [CUE.busyDrop]: BUSY_RUN_MS,
+  [CUE.busyYawn]: BUSY_RUN_MS,
+  [CUE.busyTurn]: TURN_MS,
 };
 
 /** 마시기(먹 방울)가 있는 대답인가 — 반김·정 몸짓은 마시지 않는다 */
@@ -150,6 +160,8 @@ export function greetPose(c: CueValue, dt: number, rm: boolean): AnswerPose {
   'worklet';
   const total = GREET_MS[c.kind] ?? 0;
   if (dt < 0 || dt > total || total === 0) return REST;
+  // I-262 하던 일·돌아봄: 시선·눈·숨만(모션 줄이기 = 눈 정면 정지). 빗·귀·몸 크기는 쓰지 않는다
+  if (isBusyCue(c.kind)) return { ...REST, ...busyPoseOf(c.kind, dt, rm) };
   const u = dt / total;
   const env = Math.sin(Math.PI * u);
   const lean = c.intensity >= 3 ? 'near' : c.intensity <= 1 ? 'alone' : 'mid';

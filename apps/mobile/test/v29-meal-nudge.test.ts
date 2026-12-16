@@ -391,6 +391,18 @@ describe('켜기: 사전 문구 화면·공방 노트·원격 mealNudgeOffer', (
     expect(note).toMatch(/t\('note\.mealNudge'\)/);
     expect(note).toMatch(/onMealNudge/);
   });
+  it('노트에서 켤 때 권한 경로는 onNotif와 같은 규칙, 끌 때는 예약을 바로 지운다(정적)', () => {
+    const app = src('game/GameApp.tsx');
+    const fn = app.slice(app.indexOf('const onMealNudge = '), app.indexOf('const onNotif = '));
+    expect(fn.length).toBeGreaterThan(200);
+    expect(fn).toMatch(/dispatch\(\{ type: 'mealNudge', on \}\)/);
+    expect(fn).toMatch(/if \(!on\) \{\s*void cancelMealNudge\(\);\s*return;/);
+    expect(fn).toMatch(/permission\(\)\.then/);
+    expect(fn).toMatch(/p === 'undetermined'[^]*requestPermission\(\)/);
+    expect(fn).toMatch(/p === 'granted'\) recordNotifOk\(\)/);
+    expect(fn).toMatch(/p === 'denied'[^]*flash\(t\('line\.notifDenied'\)\)[^]*openSettings\(\)/);
+    expect(app).toMatch(/onMealNudge=\{onMealNudge\}/);
+  });
   it('mealNudge 이벤트가 v3 세이브 nudgeOptIn만 바꾼다', () => {
     optIn();
     expect(getV3()!.v3.meal.nudgeOptIn).toBe(true);

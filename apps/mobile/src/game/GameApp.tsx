@@ -31,9 +31,9 @@ import { useLater } from '../lib/useLater';
 import { syncWidgetValue } from '../widget/sync';
 import { DevPanel } from './DevPanel';
 import { INTERNAL_TEST, devMenuMode } from '../buildKind';
-import { cancelMorning, openSettings, permission, requestPermission, scheduleMorning } from './notify';
+import { cancelMealNudge, cancelMorning, openSettings, permission, requestPermission, scheduleMorning } from './notify';
 import { cancelMealNudgeOnOpen, syncMealNudgeOnBackground } from './mealNudgeFlow';
-import { boot, dispatch, getSnapshot, getV3, goBackground, goForeground, install, isV3Mode, now, onEffects, setMeta, takeBootGreeting, tickNow, tzOffsetNow, useGame } from './store';
+import { boot, dispatch, getSnapshot, getV3, goBackground, goForeground, install, isV3Mode, now, onEffects, readBusyOpenNow, saveBusyOpenNow, setMeta, takeBootGreeting, tickNow, tzOffsetNow, useGame } from './store';
 import { InkstoneSheet, WordSheet, type WordPick } from '../screens/V3Sheets';
 import { CUE, DRINK_MS, ECHO_MS, cueLength } from '../render/answer';
 import type { V3Home } from '../screens/GameHome';
@@ -54,6 +54,7 @@ import {
   type GreetQueue,
 } from './v3Flow';
 import { GREET_MS } from '../render/answer';
+import { BUSY_CUE, busyScheduleOf, planBusy, type BusyPlan } from '../render/busyTurn';
 import { A11Y_GRIND_MS, WORD_SHEET_INITIAL, answerA11yText, answerSoundPlan, obsCaptionKey, type ObsKey, dropperPlan, cueOf, firstObjectCue, handoverEvent, homeMournOf, shareOmitNights, sheetGrindMode, sheetGrindOn, sheetGrindStep, wordSheetClose, wordSheetOnAppState, WORD_CHIP_KEYS, chipsThatFit, tomorrowNoteShown, wordChipsShown, type SheetGrindEvent, type V3Cue } from './v3Flow';
 import { rejectText } from './text';
 import { requestReview } from './review';
@@ -143,6 +144,9 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
   const [caption, setCaption] = useState<{ text: string; key: number } | null>(null);
   const captionBusyUntil = useRef(0);
   /** 72h 이상·기다림: 첫 터치에 이어질 몸짓(메모리에만 — 앱을 닫으면 다음 돌아옴이 새로 정한다) */
+  /** I-262 하던 일 하다 돌아보기: 열림 직후 1.2초 안의 하던 일 → 돌아봄 → 반김. 메모리에만(터치·앱 닫기·깸에서 거둔다) */
+  const busyRun = useRef<{ plan: BusyPlan; openAt: number; timers: ReturnType<typeof setTimeout>[]; greet: () => void } | null>(null);
+  const sysReduceMotion = useRef(false);
   const firstTouch = useRef<{ cue: GreetCue; intensity: number; notBefore: number } | null>(null);
   /** 낮 홈이 아닐 때(아침 카드·인트로) 난 반김은 낮 홈에 들어갈 때 보인다 — 반김은 마지막 한 번만(리뷰 L2) */
   const greetQueue = useRef<GreetQueue<() => void>>(emptyGreetQueue());
@@ -260,12 +264,60 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
     };
   }, [sheetGrind]);
 
+  // I-262: 시스템 모션 줄이기(하던 일 0 · 눈 정면 정지 0.4초)
+  useEffect(() => {
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((on) => {
+        sysReduceMotion.current = on;
+      })
+      .catch(() => {});
+    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', (on) => {
+      sysReduceMotion.current = on;
+    });
+    return () => sub.remove();
+  }, []);
+
   // ── sim 효과 → 소리·문구·알림 ──
   useEffect(() => {
     /** 반김 몸짓 하나(마시기 없음). 강도 칸 = closeness 구간 */
     const greetCue = (g: GreetCue, intensity: number, spot = 0) => {
       const kind = { glance: CUE.greetGlance, joy: CUE.greetJoy, wait: CUE.greetWait, big: CUE.greetBig, hesitate: CUE.hesitate }[g];
       setCue({ kind, intensity, net: false, fromX: spot, fromY: 0, key: ++cueSeq.current });
+    };
+    /** I-262: 하던 일을 거두고(타이머 해제) 반김을 지금 시작한다 */
+    const finishBusy = () => {
+      const r = busyRun.current;
+      if (!r) return;
+      busyRun.current = null;
+      r.timers.forEach(clearTimeout);
+      r.greet();
+    };
+    const dropBusy = () => {
+      busyRun.current?.timers.forEach(clearTimeout);
+      busyRun.current = null;
+    };
+    /**
+     * 열림 직후 반김 앞에 하던 일 한 가지(72h 이상 쉼·애도·위기·모션 줄이기면 0 → 곧장 반김). 처음 터치하거나 1.2초가 지나면 돌아보고 이어서 반김.
+     * 정 값은 보지 않는다(반김 계획 greet만 받아 그대로 부른다)
+     */
+    const startBusyThen = (greet: () => void, longAway: boolean) => {
+      dropBusy();
+      const b = getSnapshot().v3;
+      const st = getSnapshot().state;
+      const mourn = b && st ? homeMournOf(st.cards, v3.cardScenes({ sim: st, v3: b })) : false;
+      const open = readBusyOpenNow();
+      const plan = planBusy({ lightReturn: longAway, mourn, crisis: false, reduceMotion: PARAMS.rm || sysReduceMotion.current, seed: open.seed, prev: open.prev });
+      if (!plan) return greet();
+      if (plan.busy) saveBusyOpenNow(open.seed, plan.busy);
+      const openAt = Date.now();
+      const sched = busyScheduleOf(plan, openAt, null);
+      const mk = (kind: number) => setCue({ kind, intensity: 2, net: false, fromX: 0, fromY: 0, key: ++cueSeq.current });
+      const timers: ReturnType<typeof setTimeout>[] = [];
+      if (plan.busy) mk(BUSY_CUE[plan.busy]);
+      else mk(BUSY_CUE.turn);
+      if (plan.busy && sched.turnAt !== null) timers.push(setTimeout(() => mk(BUSY_CUE.turn), sched.turnAt - openAt));
+      timers.push(setTimeout(finishBusy, sched.greetAt - openAt));
+      busyRun.current = { plan, openAt, timers, greet };
     };
     /** 낮 홈에서만 몸짓·자막을 보인다(아침 카드 위에 겹치지 않게) */
     const onDayGreet = (f: () => void) => (kindRef.current === 'day' ? f() : (greetQueue.current = queueGreet(greetQueue.current, f)));
@@ -319,7 +371,8 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
               if (!jeongOn) break;
               const plan = greetPlan(e, { hesitation: isOn('hesitation') });
               const intensity = leanIntensity(e.lean);
-              onDayGreet(() => {
+              const longAway = v3.lightReturnOf([e]);
+              onDayGreet(() => startBusyThen(() => {
                 // 새 반김은 앞 반김의 조용한 구간을 덮는다(72h가 아니면 푼다 — 리뷰 2차 H2)
                 quiet.current = quietStep(quiet.current, { type: 'greet', plan, now: Date.now() });
                 if (quiet.current.waitingTouch) {
@@ -331,7 +384,7 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
                 greetCue(plan.open, intensity);
                 // 머뭇거림과 물방울(첫 터치)은 같은 프레임에 겹치지 않는다 — 큰 반김은 머뭇거림이 끝난 뒤에
                 firstTouch.current = plan.firstTouch ? { cue: plan.firstTouch, intensity, notBefore: Date.now() + (plan.open === 'hesitate' ? GREET_MS[CUE.hesitate]! : 0) } : null;
-              });
+              }, longAway));
               break;
             }
             case 'jeongSignal': {
@@ -487,13 +540,19 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
             }
           }, Math.max(0, f.notBefore - Date.now()));
         }
+        // I-262 하던 일 중 처음 터치 = 즉시 반김(위 첫 터치 몸짓과 한 터치로 겹치지 않게 맨 뒤에). 앱을 닫으면 하던 일을 거둔다
+        if (ev?.type === 'tap') finishBusy();
+        else if (ev?.type === 'appBackground') dropBusy();
     };
     const off = onEffects(handle);
     // 콜드 스타트의 반김은 구독 전에 났다 — 한 번 꺼내 같은 길로 보낸다
     const booted = takeBootGreeting();
     const st0 = getSnapshot().state;
     if (booted.length > 0 && st0) handle(booted, null, st0);
-    return off;
+    return () => {
+      dropBusy();
+      off();
+    };
   }, [flash, announce, later, width, height]);
 
 
@@ -517,6 +576,24 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
       if (p === 'granted') recordNotifOk();
       const st = getSnapshot().state;
       if (p === 'granted' && st?.phase === 'asleep') void scheduleMorning(wakeAtReal(st));
+    });
+  };
+  /** 공방 노트 밥 알림 토글(V29): 켤 때는 onNotif와 같은 권한 규칙, 끌 때는 예약을 바로 지운다. 예약 자체는 다음 백그라운드 때 건다 */
+  const onMealNudge = (on: boolean) => {
+    dispatch({ type: 'mealNudge', on });
+    if (!on) {
+      void cancelMealNudge();
+      return;
+    }
+    void permission().then(async (p) => {
+      if (p === 'undetermined') {
+        p = await requestPermission();
+        if (p === 'granted') recordNotifOk();
+      }
+      if (p === 'denied') {
+        flash(t('line.notifDenied'));
+        openSettings();
+      }
     });
   };
   /** 공방 노트 알림 토글: 끄면 예약 취소, 켜면 권한 확인(영구 거절이면 기기 설정 안내) */
@@ -1036,7 +1113,7 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
           }}
           onNotif={onNotif}
           mealNudge={full ? { on: full.v3.meal.nudgeOptIn, offer: mealOfferOn } : undefined}
-          onMealNudge={(on) => dispatch({ type: 'mealNudge', on })}
+          onMealNudge={onMealNudge}
           onTimes={(b, m) => dispatch({ type: 'setTimes', bedtimeLocalMin: b, morningLocalMin: m })}
           onInkChange={() => {
             setNoteOpen(false);

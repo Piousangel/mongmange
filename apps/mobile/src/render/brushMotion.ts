@@ -3,13 +3,17 @@
 // 위기 판정은 화면에 드러내지 않는다(answer.ts M2) — 홈은 'normal' 또는 애도 날(README 7절 — T3만 · 움직임 0, PM 12-03: 홈에도 적용).
 import { TAIL_T3, m1Alpha, m1At, tailPoseAt, type TailPose } from '@mong/core';
 import { CUE, type CueValue } from './answer';
+import { BUSY_RUN_MS, TAP_AT_MS, busyTailSwing } from './busyTurn';
 
 /** 가장 최근 T1 계기 뒤 ms(없으면 −1) */
-export function lastT1Since(t: number, enterAt: number, flickAt: number, c: CueValue): number {
+export function lastT1Since(t: number, enterAt: number, flickAt: number, c: CueValue, rm = false): number {
   'worklet';
   let at = enterAt;
   if (flickAt > at && flickAt <= t) at = flickAt;
   if ((c.kind === CUE.greetJoy || c.kind === CUE.greetBig) && c.at > at && c.at <= t) at = c.at;
+  // I-262 돌아봄: 눈 정면 뒤 꼬리 끝 톡(T1 세움 한 번). 모션 줄이기는 꼬리도 정지
+  const busyTap = c.at + TAP_AT_MS;
+  if (!rm && c.kind === CUE.busyTurn && busyTap > at && busyTap <= t) at = busyTap;
   return at > -1e8 && at <= t ? t - at : -1;
 }
 
@@ -21,7 +25,13 @@ export function homeBrushField(on: boolean, t: number, enterAt: number, flickAt:
   'worklet';
   if (!on) return {};
   if (mourn) return { tail: TAIL_T3 };
-  return { tail: tailPoseAt(t, lastT1Since(t, enterAt, flickAt, c), night, 'normal', rm) };
+  const tail = tailPoseAt(t, lastT1Since(t, enterAt, flickAt, c, rm), night, 'normal', rm);
+  // I-262 하던 일(꼬리 훑기): 꼬리 끝이 한 번 왼쪽에서 오른쪽으로 훑는다. 쉬는 흔들림에서 부드럽게 이어 들고 난다(빗·귀·몸은 쓰지 않는다)
+  const dt = t - c.at;
+  if (rm || c.kind !== CUE.busyTail || night > 0 || dt < 0 || dt > BUSY_RUN_MS) return { tail };
+  const sw = busyTailSwing(dt);
+  const angle = (1 - sw.env) * tail.sway * Math.sin(2 * Math.PI * tail.phase) + sw.env * sw.angle;
+  return { tail: { ...tail, sway: Math.abs(angle), phase: angle >= 0 ? 0.25 : 0.75 } };
 }
 
 /** 래스터 꼬리 회전 상한(도) — 뿌리 축으로 이보다 돌면 붓대가 옆으로 눕거나 처져 보인다 */
