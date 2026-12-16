@@ -58,7 +58,8 @@ describe('화면 연결(정적 검사 — 앱 시험에 RN 렌더러가 없다)'
   it('플래그의 출처: 아침 shapeLock ← volume ← GameApp v3On(snap.v3), 홈 v3On ← v3 ← v3Home(snap.v3 있을 때만)', () => {
     const app = src('game/GameApp.tsx');
     expect(app).toMatch(/const v3On = !!snap\.v3;/);
-    expect(app).toMatch(/<MorningScreen\b[^>]*\bvolume=\{v3On\}/);
+    // 요소 안 화살표 함수(=>)가 있어도 요소 끝(/>)까지 본다(V45 onFold, 12-16)
+    expect(app).toMatch(/<MorningScreen\b(?:(?!\/>)[^])*\bvolume=\{v3On\}/);
     expect(src('screens/MorningScreen.tsx')).toMatch(/^\s*const shapeLock = !!volume;\s*$/m);
     expect(app).toMatch(/const full = state && snap\.v3 \? /);
     expect(app).toMatch(/const v3Home: V3Home \| null = full\s*\?/);
