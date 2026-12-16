@@ -647,6 +647,8 @@ export const ko = {
   'v3.obs.days.out.song': '노래 한 방울이 스며 박자를 탔어요',
   'v3.obs.days.out.outing': '나들이 한 방울이 스며 먼 데로 몸이 기울었어요',
   'v3.inkstone.sheet': '벼루 시트 열기, 한 숟갈과 작은 것',
+  'v3.inkstone.spoonAct': '한 숟갈 주기',
+  'v3.inkstone.treatAct': '작은 것 주기',
   'v3.night': '{n}번째 밤',
   'v3.day': '{n}번째 날',
   'v3.morning': '{n}번째 밤 뒤 아침',

@@ -53,6 +53,8 @@ export const CUE = {
   busyDrop: BUSY_CUE.drop,
   busyYawn: BUSY_CUE.yawn,
   busyTurn: BUSY_CUE.turn,
+  // ── V28 부탁 몸짓(밥 때 깸의 방문당 1번, 반김 끝 30초 뒤): 벼루 쪽 흘끗 + 오물. 마시기·기쁨 호 없음 ──
+  mealAsk: 27,
 } as const;
 export type CueKind = (typeof CUE)[keyof typeof CUE];
 
@@ -93,6 +95,7 @@ export const GREET_MS: Record<number, number> = {
   [CUE.busyDrop]: BUSY_RUN_MS,
   [CUE.busyYawn]: BUSY_RUN_MS,
   [CUE.busyTurn]: TURN_MS,
+  [CUE.mealAsk]: 2400,
 };
 
 /** 마시기(먹 방울)가 있는 대답인가 — 반김·정 몸짓은 마시지 않는다 */
@@ -167,6 +170,13 @@ export function greetPose(c: CueValue, dt: number, rm: boolean): AnswerPose {
   const lean = c.intensity >= 3 ? 'near' : c.intensity <= 1 ? 'alone' : 'mid';
   // 유저 쪽 = 정면(시선 0). gy를 아래로 주면 웹·기기 캡처에서 눈이 내리깐 모양(졸림·풀 죽음)으로 읽혀 반김에는 쓰지 않는다(M4 캡처 판정)
   const front = 0;
+  if (c.kind === CUE.mealAsk) {
+    // 벼루(왼쪽 칸) 쪽을 한 번 흘끗(시선만, 0.4초 들고 나기) → 제자리에서 시선 끄덕 두 번(오물) → 돌아옴. 눈은 뜬 그대로, 몸·빗·귀·기쁨 호 없음.
+    // 모션 줄이기: 흘끗만(끄덕 0)
+    const look = clamp01(dt / 400) * clamp01((total - dt) / 400);
+    const chew = rm ? 0 : 0.25 * Math.abs(Math.sin(2 * Math.PI * clamp01((dt - 700) / 1000))) * (dt > 700 && dt < 1700 ? 1 : 0);
+    return { ...REST, gx: 0 - 0.4 * look, gy: chew };
+  }
   if (rm) {
     // 모션 줄이기: 눈·빗만(0.4초 들고 나기)
     const k = clamp01(dt / 400) * clamp01((total - dt) / 400);

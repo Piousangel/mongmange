@@ -77,7 +77,7 @@ describe('store v3 경로', () => {
     install({ x: 0, y: 0 });
     expect(v3.writeBlock(getV3()!)).toBeNull(); // V8: 안 갈아도 1자(D-05)
     // 벼루 접근성 동작의 두 번 탭(activate) = 먹 갈기
-    const acts = inkstoneA11yActions({ grind: 'g', sheet: 's' });
+    const acts = inkstoneA11yActions({ grind: 'g', sheet: 's', spoon: 'p', treat: 'r' });
     expect(acts[0]).toEqual({ name: 'activate', label: 'g' });
     t += 1000;
     dispatch({ type: 'grind', durationMs: A11Y_GRIND_MS });
