@@ -482,7 +482,7 @@ describe('check() — 출시 전 판을 고장 내면 잡는다', () => {
     expect(breaks((b) => edit(b, 'facts/index.html', `<p>${FACTS.ko.faq[2][1]}</p>`, '<p>무료예요.</p>'))).toMatch(/FAQ 구조화 데이터 '무료인가요\?'/);
   });
   it('느낌표·이모지가 들어오면 실패(몽망이 톤)', () => {
-    expect(breaks((b) => edit(b, 'index.html', '아직 만들고 있어요</h2>', '아직 만들고 있어요!</h2>'))).toMatch(/느낌표/);
+    expect(breaks((b) => edit(b, 'index.html', '하지 않는 것</h2>', '하지 않는 것!</h2>'))).toMatch(/느낌표/);
     expect(breaks((b) => edit(b, 'en/press/index.html', 'Press kit</h1>', 'Press kit \u{1F3A8}</h1>'))).toMatch(/이모지/);
   });
   it('sitemap에서 페이지가 빠지거나, robots가 색인 페이지를 막거나 Sitemap 줄이 없거나, llms.txt가 엉뚱한 곳을 가리키면 실패', () => {
