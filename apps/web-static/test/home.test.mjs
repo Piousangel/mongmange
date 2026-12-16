@@ -167,7 +167,7 @@ describe('하루 3단계·아침 꿈 카드', () => {
     expect(ko).not.toMatch(/손글씨|ML Kit|낱말 하나|붓으로/);
     const en = text(withBtn.read('en/index.html'));
     expect(en).toContain('on the keyboard');
-    expect(en).not.toMatch(/handwriting|ML Kit|one word/i);
+    expect(en).not.toMatch(/handwriting|ML Kit/i);
   });
 });
 

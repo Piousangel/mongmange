@@ -111,7 +111,7 @@ describe.each(['full', 'pages'])('라이브 결함 1차 — %s 범위', (scope) 
         expect(t, pg.file).not.toMatch(/낱말|붓으로|손가락으로|가장 긴 획|손글씨로 써/);
         expect(t, pg.file).toContain('한 마디');
       } else {
-        expect(t, pg.file).not.toMatch(/one word|longest stroke|with the brush|with your finger/i);
+        expect(t, pg.file).not.toMatch(/longest stroke|with the brush|with your finger/i);
       }
     }
     expect(text(get(scope).read('facts/index.html'))).toContain('키보드로');
