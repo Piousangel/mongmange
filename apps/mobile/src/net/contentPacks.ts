@@ -1,20 +1,21 @@
 // 원격 콘텐츠 `content/v1.json`(매니페스트) + 모티프·사전 팩 로더(C11 — architecture 3-7-2·3-10, B4 보고 3절 7·8).
+// 받는 쪽 스키마는 읽기용(contentManifestReadSchema·motifFileReadSchema): 서명·해시 검사가 끝난 뒤에만 모르는 칸을 지운다(앞으로 호환).
 // - 매니페스트: signedDoc.ts(서명 필수 `verifyRemoteDocStrict`만·만료·되감기 막기·ETag·max-age) + 사전 팩 (언어, 판) 불변 —
 //   이 기기가 본 적 있는 `lang-lexVer → sha256`(lexSeen)과 다른 값이 있으면(`lexImmutableViolations`) 그 매니페스트를 통째로 쓰지 않는다.
 // - 팩 파일: 매니페스트 항목의 bytes·sha256(`sha256Hex`)과 맞을 때만 기기에 둔다. 틀리면 `cache: 'reload'`로 한 번만 다시 받는다
-//   (기기 HTTP 캐시에 깨진 immutable 파일이 남지 않게). 모티프는 motifFileSchema, 사전은 머리 lexPackHeaderSchema·lexPackMatchesEntry.
+//   (기기 HTTP 캐시에 깨진 immutable 파일이 남지 않게). 모티프는 motifFileReadSchema, 사전은 머리 lexPackHeaderSchema·lexPackMatchesEntry.
 // - 크래시 루프 탈출 중(escaping): 원격 모티프를 새로 내지 않고(번들 25 + 보름 3), 사전은 `pickLexPack(…, {escaping:true})` 고정 판만.
 // - 이 모듈은 원격 플래그 `remoteMotifs`가 켜졌을 때만 refresh한다(net/index.ts). 지금 읽는 곳은 없다 — 꿈 풀·V5d 사전이 연결할 자리.
 import type { KV } from '@mong/core';
 import {
   CONFIG_TTL_MAX_SEC,
-  contentManifestSchema,
+  contentManifestReadSchema,
   lexHashIndex,
   lexImmutableViolations,
   lexPackHeaderSchema,
   lexPackMatchesEntry,
   LEX_LANGS,
-  motifFileSchema,
+  motifFileReadSchema,
   pickLexPack,
   REMOTE_BUNDLE_FLOOR,
   sha256Hex,
@@ -79,7 +80,7 @@ export function createContentPacks(deps: ContentPacksDeps) {
     fetch: deps.fetch,
     now: deps.now,
     parse: (raw) => {
-      const m = contentManifestSchema.safeParse(raw);
+      const m = contentManifestReadSchema.safeParse(raw);
       return m.success ? m.data : null;
     },
     accept: (m) => lexImmutableViolations(readSeen(), m).length === 0,
@@ -116,7 +117,7 @@ export function createContentPacks(deps: ContentPacksDeps) {
 
   function parseMotif(text: string): MotifFile | null {
     try {
-      const r = motifFileSchema.safeParse(JSON.parse(text));
+      const r = motifFileReadSchema.safeParse(JSON.parse(text));
       return r.success ? r.data : null;
     } catch {
       return null;

@@ -625,7 +625,8 @@ export type LexLang = (typeof LEX_LANGS)[number];
 export const LEX_VER_MAX = 1_000_000;
 /** 팩 하나 상한(ko 5천 낱말 [팀 추정] 수백 KB — 넘으면 판을 나누지 말고 형식을 줄인다) */
 export const LEX_PACK_MAX_BYTES = 1024 * 1024;
-export const lexPackEntrySchema = z.strictObject({
+const makeLexPackEntrySchema = (o: typeof z.strictObject) =>
+  o({
   lang: z.enum(LEX_LANGS),
   lexVer: int(1, LEX_VER_MAX),
   minAppBuild: buildNo,
@@ -633,6 +634,7 @@ export const lexPackEntrySchema = z.strictObject({
   sha256: sha256HexStr,
   bytes: int(1, LEX_PACK_MAX_BYTES),
 });
+export const lexPackEntrySchema = makeLexPackEntrySchema(z.strictObject);
 export type LexPackEntry = z.infer<typeof lexPackEntrySchema>;
 /** 팩 파일 머리(본문 칸은 V5d가 정한다 — 그래서 loose). 앱은 매니페스트 항목과 언어·판이 같은지 본다 */
 export const lexPackHeaderSchema = z.looseObject({ schema: z.literal(1), lang: z.enum(LEX_LANGS), lexVer: int(1, LEX_VER_MAX) });
@@ -641,15 +643,15 @@ export function lexPackMatchesEntry(h: Pick<LexPackHeader, 'lang' | 'lexVer'>, e
   return h.lang === e.lang && h.lexVer === e.lexVer;
 }
 
-export const contentManifestSchema = z
-  .strictObject({
+const makeContentManifestSchema = (o: typeof z.strictObject, lexEntry: typeof lexPackEntrySchema) =>
+  o({
     v: z.literal(1),
     /** 바뀌었을 때만 앱이 새 파일을 받는다 */
     seq: int(0),
     motifs: z.array(
       z.discriminatedUnion('kind', [
-        z.strictObject({ id: motifIdSchema, kind: z.literal('weekly'), from: isoDate, ...entryCommon }),
-        z.strictObject({
+        o({ id: motifIdSchema, kind: z.literal('weekly'), from: isoDate, ...entryCommon }),
+        o({
           id: str(/^moon-(0[1-9]|1[0-2])$/),
           kind: z.literal('moon'),
           month: int(1, 12),
@@ -660,9 +662,9 @@ export const contentManifestSchema = z
     /** 새 카드에서만 뽑지 않는다(이미 현상한 카드는 그대로) */
     revoked: z.array(motifIdSchema),
     /** 원격 사전 팩(D-26, V5d — 같은 매니페스트를 다시 쓴다). 빠지면 [] */
-    lex: z._default(z.array(lexPackEntrySchema), () => []),
+    lex: z._default(z.array(lexEntry), () => []),
     /** 크래시 루프 탈출 때 쓸 사전 판(언어별). 0 또는 빠짐 = 번들 사전. 값은 이 매니페스트의 lex 항목이어야 한다 */
-    escape: z._default(z.strictObject({ lexVer: z.partialRecord(z.enum(LEX_LANGS), int(0, LEX_VER_MAX)) }), () => ({ lexVer: {} })),
+    escape: z._default(o({ lexVer: z.partialRecord(z.enum(LEX_LANGS), int(0, LEX_VER_MAX)) }), () => ({ lexVer: {} })),
     expiresAt: z.optional(str(REMOTE_EXPIRES_RE)),
     sig: z.optional(remoteSigSchema),
   })
@@ -688,6 +690,14 @@ export const contentManifestSchema = z
       if (!e.url.startsWith(`/content/motifs/${e.id}.`)) ctx.addIssue({ code: 'custom', path: ['motifs', i, 'url'], message: 'url이 id와 다르다' });
     }
   }));
+
+/** 서버가 문서를 만들·서명할 때 쓰는 엄격 판(모르는 칸 = 실패). 시험·remote-cli가 쓴다 */
+export const contentManifestSchema = makeContentManifestSchema(z.strictObject, lexPackEntrySchema);
+/**
+ * 앱이 읽는 판(앞으로 호환): 서명 검증이 **원문 전체**로 끝난 뒤에만 쓴다. 모르는 칸은 지우고(strip) 아는 칸의 형·범위는 그대로 엄격하다.
+ * 중첩(motifs 항목·lex 항목·escape)의 모르는 칸도 같다.
+ */
+export const contentManifestReadSchema = makeContentManifestSchema(z.object as unknown as typeof z.strictObject, makeLexPackEntrySchema(z.object as unknown as typeof z.strictObject));
 export type ContentManifest = z.infer<typeof contentManifestSchema>;
 
 /**
@@ -772,17 +782,17 @@ const motifText = (lim: { title: number; line: number; scene: number }) =>
 const pathData = str(/^[MLHVCSQTAZmlhvcsqtaz0-9eE.,\s-]+$/).check(z.maxLength(4000));
 
 /** 모티프 파일 스키마 1(dreams-30days v1.1 5-2). zone·family 정식, scene 필수, line ko 22·en 45 */
-export const motifFileSchema = z
-  .strictObject({
+const makeMotifFileSchema = (o: typeof z.strictObject) =>
+  o({
     schema: z.literal(1),
     id: motifIdSchema,
     zone: z.enum(MOTIF_ZONES),
     family: str(/^[a-z]+(?:-[a-z]+)*$/).check(z.maxLength(16)),
-    paths: z.array(z.strictObject({ d: pathData, w: num(0.1, 8), layer: z.enum(['ink', 'gold', 'wash']) })).check(z.minLength(1), z.maxLength(64)),
+    paths: z.array(o({ d: pathData, w: num(0.1, 8), layer: z.enum(['ink', 'gold', 'wash']) })).check(z.minLength(1), z.maxLength(64)),
     /** 앱에 있는 셰이더의 파라미터만(새 셰이더 소스 금지) */
-    shader: z.strictObject({ bleed: num(0, 1), grain: num(0, 1), tone: z.enum(['day', 'night']) }),
+    shader: o({ bleed: num(0, 1), grain: num(0, 1), tone: z.enum(['day', 'night']) }),
     /** 언어가 없으면 그 언어에서 풀 제외(기계 번역 금지, D-17) — 최소 한 언어 */
-    text: z.strictObject({ ko: z.optional(motifText(MOTIF_TEXT_LIMITS.ko)), en: z.optional(motifText(MOTIF_TEXT_LIMITS.en)) }).check(
+    text: o({ ko: z.optional(motifText(MOTIF_TEXT_LIMITS.ko)), en: z.optional(motifText(MOTIF_TEXT_LIMITS.en)) }).check(
       z.superRefine((t, ctx) => {
         if (!t.ko && !t.en) ctx.addIssue({ code: 'custom', message: '언어가 하나도 없다' });
       }),
@@ -795,6 +805,11 @@ export const motifFileSchema = z
       if (isMoon !== (m.zone === 'moon')) ctx.addIssue({ code: 'custom', path: ['zone'], message: '보름 모티프만 zone moon' });
     }),
   );
+
+/** 엄격 판(모티프를 만드는 쪽·시험) */
+export const motifFileSchema = makeMotifFileSchema(z.strictObject);
+/** 앱이 읽는 판: 모르는 칸은 지우고 아는 칸은 엄격하다(해시는 서명된 매니페스트가 이미 보증한다) */
+export const motifFileReadSchema = makeMotifFileSchema(z.object as unknown as typeof z.strictObject);
 export type MotifFile = z.infer<typeof motifFileSchema>;
 
 // ───────────────────────── 맡겨 두기·계정·삭제(B2 — architecture.md v2.2 3-2·3-3·3-4·3-4-1·3-8) ─────────────────────────
