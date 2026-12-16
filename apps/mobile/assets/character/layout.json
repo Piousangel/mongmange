@@ -1,25 +1,14 @@
 {
- "src": "v9-front-clean.png",
+ "src": "k0-tail (v9-front-clean 몸 + 귀 + 감·두 가닥 없음, make_k0_app.py)",
  "body": {
   "size": [
-   1200,
-   853
+   1024,
+   1154
   ],
   "bodyW": 984.38,
   "cx": 510.51,
-  "top": 155.73,
-  "bottom": 830.77
- },
- "kaki": {
-  "size": [
-   520,
-   387
-  ],
-  "wOfBody": 0.4001,
-  "hOfBody": 0.2978,
-  "dx": 0.0122,
-  "sink": 0.0773,
-  "topMargin": 34
+  "top": 456.73,
+  "bottom": 1131.77
  },
  "aspect": 1.4582,
  "eyes": {
@@ -32,5 +21,9 @@
   "height": 0.2684,
   "dy": -0.0333,
   "alpha": 0.146
+ },
+ "ears": {
+  "riseW": 0.1623,
+  "roundW": 0.06
  }
 }

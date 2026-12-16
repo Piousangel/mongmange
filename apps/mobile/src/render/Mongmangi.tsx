@@ -63,13 +63,9 @@ import {
   type StrokeRecord,
   CHAR2,
   CHAR2_RASTER,
-  KAKI,
   TAIL_REST,
   TAIL_T3,
   eyeSizeK,
-  kakiAnchor,
-  kakiShape,
-  kakiTone,
   m1Strokes,
   tailBrush,
   type TailPose,
@@ -177,7 +173,7 @@ interface Props {
    */
   volume?: boolean;
   /**
-   * 애도 날(캐릭터 정본 v2 몸만): 감 = 먹색으로 엷게, 꼬리 = T3 정지, 고임 한 단계 엷게. 없거나 false = 평소.
+   * 애도 날(캐릭터 정본 v2 몸만): 귀 안쪽 담채 없음(먹색), 꼬리 = T3 정지, 고임 한 단계 엷게. 없거나 false = 평소.
    * 공유 이미지 경로는 이 값을 넘기지 않는다(G4)
    */
   mourn?: boolean;
@@ -187,12 +183,10 @@ interface Props {
 
 /** 붓 꼬리 래스터: 뿌리를 원점으로 둔 상자(W, 몸 래스터와 같은 축척) */
 const TAIL_IDS = ['front', 't1', 't2', 't3'] as const;
-/** char2 없음(v2 운영)일 때 감 · 꼬리 파생 값이 돌려줄 상수(프레임을 읽지 않음 — 리뷰 7) */
+/** char2 없음(v2 운영)일 때 귀 담채 · 꼬리 파생 값이 돌려줄 상수(프레임을 읽지 않음 — 리뷰 7) */
 const TAIL_IDLE = { w: [0, 0, 0, 0], a1: 0, a2: 0 };
 const IDENTITY_MATRIX = [1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0];
-const NO_XF = [{ translateX: 0 }];
 const NO_PATH = Skia.Path.Make();
-const KAKI_COL_IDLE = { fruit: Float32Array.of(0, 0, 0, 1), shade: Float32Array.of(0, 0, 0, 1), leaf: Float32Array.of(0, 0, 0, 1), leafDark: Float32Array.of(0, 0, 0, 1) };
 const TAIL_RECT = Object.fromEntries(
   TAIL_IDS.map((id) => {
     const t = CHAR2_RASTER.tails[id];
@@ -200,28 +194,6 @@ const TAIL_RECT = Object.fromEntries(
     return [id, { x: -t.root[0] / k, y: -t.root[1] / k, width: t.size[0] / k, height: t.size[1] / k }];
   }),
 ) as Record<(typeof TAIL_IDS)[number], { x: number; y: number; width: number; height: number }>;
-
-/** 감 모양(W, 감 바닥 가운데 원점) — 경로는 한 번만 만든다 */
-let KAKI_PATHS: { fruit: ReturnType<typeof polyPathOf>; leaves: ReturnType<typeof polyPathOf>; stem: ReturnType<typeof polyPathOf> } | null = null;
-function polyPathOf(flats: readonly (readonly number[])[]) {
-  const p = Skia.PathBuilder.Make();
-  for (const o of flats) {
-    p.moveTo(o[0]!, o[1]!);
-    for (let i = 2; i < o.length; i += 2) p.lineTo(o[i]!, o[i + 1]!);
-    p.close();
-  }
-  return p.build();
-}
-function kakiPaths() {
-  if (!KAKI_PATHS) {
-    const k = kakiShape();
-    KAKI_PATHS = { fruit: polyPathOf([k.fruit]), leaves: polyPathOf(k.leaves), stem: polyPathOf([k.stem]) };
-  }
-  return KAKI_PATHS;
-}
-const KAKI_DAY = kakiTone('day');
-const KAKI_NIGHT = kakiTone('night');
-const KAKI_GRIEF = kakiTone('grief');
 
 const LIGHT_DIR = bodyLightDir();
 const LIGHT_DAY = hexToRgb(BODY_LIGHT.lightDay);
@@ -375,10 +347,10 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
   const coreKU = shape.coreKU;
   const shapeKey = `${shape.aspect}|${shape.combRatios.join(',')}`;
   const CORE_PATH = useMemo(() => corePathOf(shape), [shape]);
-  // 캐릭터 정본 v2(shape.char2): 눈 간격 0.38 · 높이 0.44 · 지름 0.11, 두 가닥 · 감 · 붓 꼬리 · 얇은 고임. 없으면 지금 몸 그대로
+  // 캐릭터 정본 v2(shape.char2): 눈 간격 0.38 · 높이 0.44 · 지름 0.11, 귀 둘 · 붓 꼬리 · 얇은 고임(감 · 두 가닥 없음, 오너 12-17 k0-tail). 없으면 지금 몸 그대로
   const char2 = shape.char2;
   const EYE_C = useMemo(() => eyeCenters(shape.core, shape.char2), [shape]);
-  // 정본 레이어 래스터(몸 + 두 가닥 · 질감 · 감). 들어오기 전 · 후보 B 모드는 벡터 몸(실측 윤곽)
+  // 정본 레이어 래스터(몸 + 귀 둘 · 질감 · 귀 안쪽 담채). 들어오기 전 · 후보 B 모드는 벡터 몸(실측 윤곽)
   const ras = useCharRasters(!!char2);
   const rasOn = !!ras && mode === 'A';
   // 붓 꼬리 래스터(정면 붓끝 · T1 · T2 · T3): 있으면 벡터 꼬리 대신 — 몸 뒤에 회전 · 교체
@@ -494,7 +466,7 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
     if (prev.key === key) return prev;
     const mask: Ribbon[] = [];
     const ink: Ribbon[] = [];
-    // 래스터 몸이면 두 가닥은 래스터에 들어 있다(벡터 가닥 0)
+    // 캐릭터 정본 v2(k0-tail)는 가닥 0(core combStrands가 빈 배열) — 래스터 몸에도 없다. v2 운영(char2 없음) 벡터 몸만 옛 세 가닥
     if (c.grow > 0.001 && !rasOn) {
       const strands = combStrands(f.combN, f.s, c, shape);
       const pad = (2 * OVERLAY_PAD_PT) / f.wpx;
@@ -895,9 +867,6 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
   const rasRimOpacity = useDerivedValue(() => (char2 ? NIGHT_BODY_V3.rimAlpha * Math.min(1, Math.max(0, frame.value.night)) * frame.value.ink : 0));
   // 밤 테 두께 = 1.6pt(벡터 밤 몸 테와 같은 굵기) — 몸 좌표 단위로
   const rasRimR = useDerivedValue(() => (char2 ? 1.6 / Math.max(frame.value.wpx * frame.value.s, 1) : 0));
-  // 감 래스터 상자: 감 자리(kakiAnchor = 정수리 + KAKI.sink)에서 실측 가로 자리 · 내려앉음만큼
-  const KR = CHAR2_RASTER.kaki;
-  const kakiRect = { x: KR.dx - KR.wOfBody / 2, y: KR.sink - KAKI.sink - KR.hOfBody, width: KR.wOfBody, height: KR.hOfBody };
   // 붓 꼬리 래스터 자세: 가중(정면 · T1 · T2 · T3)과 회전(도 — 뿌리 축). 애도 날 = T3만 · 움직임 0, 자세 값이 없으면 정면 붓끝
   // 64pt 아래는 흔들림 끔 · 가중 × 먹 농도(인트로 낙하 전 꼬리만 허공에 뜨지 않게, 리뷰 2). char2 없음(v2 운영) = 상수 — 프레임을 읽지 않아 다시 돌지 않는다
   const tailState = useDerivedValue(() => {
@@ -934,15 +903,8 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
     const lb = 0.0722 * (1 - sat);
     return [(lr + sat) * br, lg * br, lb * br, 0, 0, lr * br, (lg + sat) * br, lb * br, 0, 0, lr * br, lg * br, (lb + sat) * br, 0, 0, 0, 0, 0, 1, 0];
   });
-  // 애도 날 감 = 채도 0 + 루미넌스 보존(gray = gain·Y + bias): 명암 · 꼭지 윤곽이 남는 먹색. 알파는 그대로
-  const kakiGriefMatrix = (() => {
-    const g = KAKI.griefRaster.gain;
-    const b = KAKI.griefRaster.bias;
-    const r = [0.2126 * g, 0.7152 * g, 0.0722 * g];
-    return [r[0]!, r[1]!, r[2]!, 0, b, r[0]!, r[1]!, r[2]!, 0, b, r[0]!, r[1]!, r[2]!, 0, b, 0, 0, 0, 1, 0];
-  })();
-  // 밤 감 = 채도를 낮추고 어둡게(night로 연속): 회색축으로 0.55만큼, 밝기 ×0.62
-  const kakiMatrix = useDerivedValue(() => {
+  // 귀 안쪽 엷은 분홍(k0-tail): 낮 그대로, 밤은 몸처럼 채도를 낮추고 어둡게(night로 연속), 애도 날은 그리지 않는다(주홍 · 색 0 — 귀는 몸 먹 그대로)
+  const earInnerMatrix = useDerivedValue(() => {
     if (!char2) return IDENTITY_MATRIX;
     const n = Math.min(1, Math.max(0, frame.value.night));
     const sat = 1 - 0.55 * n;
@@ -952,6 +914,7 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
     const lb = 0.0722 * (1 - sat);
     return [(lr + sat) * br, lg * br, lb * br, 0, 0, lr * br, (lg + sat) * br, lb * br, 0, 0, lr * br, lg * br, (lb + sat) * br, 0, 0, 0, 0, 0, 1, 0];
   });
+  const earInnerOpacity = useDerivedValue(() => (char2 && !mournOn ? frame.value.ink : 0));
 
   // ── M1 반가움 두 획(README 4절): 몸과 같은 먹, 끝이 둥근 짧은 획 둘, 머리 왼쪽 위. 애도 날 0(공유 카드는 Mongmangi를 쓰지 않음) ──
   const m1Path = useMemo(() => {
@@ -966,34 +929,6 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
   const markOpacity = useDerivedValue(() => (char2 && !mournOn ? Math.min(1, Math.max(0, frame.value.mark ?? 0)) * frame.value.ink : 0));
   const markBleedBlur = useDerivedValue(() => (char2 ? maskSigmaW(0.016, frame.value.wpx, dpr) : 0));
   const markBlur = useDerivedValue(() => (char2 ? maskSigmaW(0.006, frame.value.wpx, dpr) : 0));
-
-  // ── 감(캐릭터 정본 v2): 정수리 가운데에 얹힘, 크기·자리 고정, 몸짓 기울기를 따름(몸 변환 안). 애도 날 먹색 엷게, 밤 낮은 채도 ──
-  const kaki = char2 ? kakiPaths() : null;
-  const kakiT = useDerivedValue(() => {
-    if (!char2) return NO_XF;
-    const f = frame.value;
-    const a = kakiAnchor(f.s, shape);
-    return [{ translateX: a.x }, { translateY: a.y }, { scale: f.s }];
-  });
-  const kakiCol = useDerivedValue(() => {
-    if (!char2) return KAKI_COL_IDLE;
-    const n = Math.min(1, Math.max(0, frame.value.night));
-    const mix = (k: 'fruit' | 'shade' | 'leaf' | 'leafDark') => {
-      if (mournOn) return hexToRgb(KAKI_GRIEF[k]);
-      const d = hexToRgb(KAKI_DAY[k]);
-      const m = hexToRgb(KAKI_NIGHT[k]);
-      return [d[0]! + (m[0]! - d[0]!) * n, d[1]! + (m[1]! - d[1]!) * n, d[2]! + (m[2]! - d[2]!) * n];
-    };
-    const c = (v: number[]) => Float32Array.of(v[0]!, v[1]!, v[2]!, 1);
-    return { fruit: c(mix('fruit')), shade: c(mix('shade')), leaf: c(mix('leaf')), leafDark: c(mix('leafDark')) };
-  });
-  const kakiFruit = useDerivedValue(() => kakiCol.value.fruit);
-  const kakiShade = useDerivedValue(() => kakiCol.value.shade);
-  const kakiLeaf = useDerivedValue(() => kakiCol.value.leaf);
-  const kakiLeafDark = useDerivedValue(() => kakiCol.value.leafDark);
-  const kakiOpacity = useDerivedValue(() => (char2 ? (mournOn ? KAKI_GRIEF.alpha : 1) * frame.value.ink : 0));
-  const kakiRasterOpacity = useDerivedValue(() => (char2 ? frame.value.ink : 0));
-  const kakiBlur = useDerivedValue(() => (char2 ? maskSigmaW(0.004, frame.value.wpx, dpr) : 0));
 
   return (
     <Group>
@@ -1115,6 +1050,11 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
                   </SkImageNode>
                 </Group>
                 {ras.tex && <SkImageNode image={ras.tex} rect={rasRect} fit="fill" opacity={rasTexOpacity} blendMode="srcATop" />}
+                {ras.earInner && !mournOn && (
+                  <SkImageNode image={ras.earInner} rect={rasRect} fit="fill" opacity={earInnerOpacity} blendMode="srcATop">
+                    <ColorMatrix matrix={earInnerMatrix} />
+                  </SkImageNode>
+                )}
               </Group>
             </Group>
           </Group>
@@ -1190,37 +1130,6 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
               <Path path={m1Path.path} style="stroke" strokeWidth={m1Path.w} strokeCap="round" color={bleedColor}>
                 <BlurMask blur={markBlur} style="solid" />
               </Path>
-            </Group>
-          </Group>
-        </Group>
-      )}
-      {kaki && ras?.kaki && (
-        <Group transform={base}>
-          <Group transform={anim}>
-            <Group transform={kakiT} opacity={kakiRasterOpacity}>
-              <SkImageNode image={ras.kaki} rect={kakiRect} fit="fill">
-                <ColorMatrix matrix={mournOn ? kakiGriefMatrix : kakiMatrix} />
-              </SkImageNode>
-            </Group>
-          </Group>
-        </Group>
-      )}
-      {kaki && !ras?.kaki && (
-        <Group transform={base}>
-          <Group transform={anim}>
-            <Group transform={kakiT} opacity={kakiOpacity}>
-              <Path path={kaki.fruit} color={kakiFruit}>
-                <BlurMask blur={kakiBlur} style="solid" />
-              </Path>
-              {/* 수채 번짐 테: 열매 안쪽 아래로 짙은 띠(광택 0) */}
-              <Group clip={kaki.fruit}>
-                <Path path={kaki.fruit} style="stroke" strokeWidth={0.03} color={kakiShade} opacity={0.7}>
-                  <BlurMask blur={0.01} style="normal" />
-                </Path>
-              </Group>
-              <Path path={kaki.stem} color={kakiLeafDark} />
-              <Path path={kaki.leaves} color={kakiLeaf} />
-              <Path path={kaki.leaves} style="stroke" strokeWidth={0.008} color={kakiLeafDark} opacity={0.8} />
             </Group>
           </Group>
         </Group>

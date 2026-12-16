@@ -1,5 +1,5 @@
 // 캐릭터 정본 v2(2026-12-03 오너 최종 확정, docs/design/character/README.md 1절 실측표)를 core 수치로 고정한다.
-// A 몸 비율 · B 눈 · C 두 가닥 · D 감 · E 붓 꼬리 · F 고임. 꺼짐(v2 운영)은 옛 값 그대로인지도 본다.
+// A 몸 비율 · B 눈 · (C 두 가닥 · D 감 = 없음) · E 붓 꼬리 · F 고임. 꺼짐(v2 운영)은 옛 값 그대로인지도 본다.
 import { describe, expect, it } from 'vitest';
 import {
   BASE_SHAPE,
@@ -10,30 +10,21 @@ import {
   CHAR2_RASTER,
   COMB_REST,
   EYE,
-  KAKI,
   TAIL,
   TAIL_T3,
   TAIL_T1,
   coreSdf,
   tailBrush,
-  angleOf,
   char2ShapeOf,
   clampTailPose,
   combStrands,
   coreOutline,
-  coreRadius1,
   coreScale,
   crownRadius,
   eyeCenters,
   eyeShape,
   eyeSizeK,
-  hexRgb,
-  isForbidden,
-  kakiAnchor,
-  kakiShape,
-  kakiTone,
   lookOf,
-  mongExtentW,
   tailPoseAt,
   tailSpine,
   type TailPose,
@@ -138,101 +129,10 @@ describe('B 눈(지름 0.11 · 간격 0.38 · 몸 높이의 0.41)', () => {
   });
 });
 
-describe('C 두 가닥(오른쪽 · 붓 획 · 위 42° 아래 12° · 끝 둥금 · 돌출 0.27W)', () => {
-  const st = (n: number) => combStrands(n, 1, COMB_REST, CHAR2_SHAPE);
-
-  it('정확히 두 가닥, 몸 오른쪽 위에서 나온다', () => {
-    const s = st(0);
-    expect(s).toHaveLength(2);
-    for (const g of s) {
-      const th = angleOf(g.pts[1]!.x, g.pts[1]!.y);
-      expect(th).toBeGreaterThan(30 * DEG); // 1~2시
-      expect(th).toBeLessThan(75 * DEG);
-    }
-    // 위 가닥 뿌리가 아래 가닥보다 위
-    expect(s[0]!.pts[1]!.y).toBeLessThan(s[1]!.pts[1]!.y);
-  });
-
-  it('붓 획 굵기: 끝 = 위 0.135W · 아래 0.15W(아래가 굵음), 뿌리는 끝보다 굵음, 끝 폭 비 1.0 — 획 수로 자라지 않음', () => {
-    const s = st(0);
-    for (let k = 0; k < 2; k++) {
-      const w = s[k]!.widths;
-      expect(w[w.length - 1]).toBeCloseTo(CHAR2.comb.thicks[k]!, 9);
-      expect(w[1]! / w[w.length - 1]!).toBeGreaterThanOrEqual(1.1);
-    }
-    expect(CHAR2.comb.thicks[1]).toBeGreaterThan(CHAR2.comb.thicks[0]);
-    expect(st(0)).toEqual(st(7));
-    expect(st(0)).toEqual(st(30));
-  });
-
-  it('방향: 위 42° · 아래 12°(±3°, 정본 가운데선 실측)', () => {
-    const s = st(0);
-    const dir = (g: (typeof s)[number]) => {
-      const a = g.pts[1]!;
-      const b = g.pts[g.pts.length - 1]!;
-      return Math.atan2(a.y - b.y, b.x - a.x) / DEG;
-    };
-    expect(Math.abs(dir(s[0]!) - CHAR2.comb.angles[0])).toBeLessThan(3);
-    expect(Math.abs(dir(s[1]!) - CHAR2.comb.angles[1])).toBeLessThan(3);
-  });
-
-  it('돌출: 위 가닥 표면 출구에서 둥근 끝 바깥까지 0.27W(±0.01), 아래 가닥은 그보다 짧다', () => {
-    const reach = (g: ReturnType<typeof st>[number]) => {
-      const e = g.pts[1]!;
-      const t = g.pts[g.pts.length - 1]!;
-      return Math.hypot(t.x - e.x, t.y - e.y) + g.widths[g.widths.length - 1]! / 2;
-    };
-    const s = st(0);
-    expect(Math.abs(reach(s[0]!) - CHAR2.comb.protrude)).toBeLessThan(0.01);
-    expect(reach(s[1]!)).toBeLessThan(reach(s[0]!) - 0.02);
-  });
-
-  it('금지 자리 ①이 두 가닥 뿌리를 덮는다(획이 가닥 위에 붙지 않음)', () => {
-    for (const th of CHAR2.comb.rootThetas) expect(isForbidden(th * DEG, CHAR2_SHAPE.forbidden)).toBe(true);
-  });
-
-  it('꺼짐: 옛 세 가닥 그대로', () => {
+describe('C 두 가닥 · D 감 — 없다(오너 12-17 k0-tail, 상세는 char-k0.test.ts)', () => {
+  it('가닥 0 · 금지 자리 ①(옛 가닥 뿌리)은 그대로 둬 세이브·획 자리 규칙이 바뀌지 않는다', () => {
+    expect(combStrands(0, 1, COMB_REST, CHAR2_SHAPE)).toHaveLength(0);
     expect(combStrands(0, 1, COMB_REST)).toHaveLength(3);
-    expect(combStrands(0, 1, COMB_REST, BASE_SHAPE)).toHaveLength(3);
-  });
-});
-
-describe('D 감(정수리 가운데 · 0.32W · 크기·자리 고정 · 애도 먹색)', () => {
-  it('감 폭 0.32W · 높이 0.2W(꼭지 포함)', () => {
-    const k = kakiShape();
-    const all = [...k.fruit, ...k.leaves.flat(), ...k.stem];
-    const b = bbox(all);
-    expect(b.w).toBeCloseTo(KAKI.width, 3);
-    expect(b.h).toBeCloseTo(KAKI.height, 2);
-    expect(b.y1).toBeCloseTo(0, 6); // 바닥 = 원점
-  });
-
-  it('자리: 정수리 꼭대기 가운데(몸 위에 얹힘 — 바닥이 정수리보다 0.012W만 내려앉음)', () => {
-    const a = kakiAnchor(1, CHAR2_SHAPE);
-    const p = CHAR2_SHAPE.core;
-    expect(Math.abs(a.x)).toBeLessThan(0.06); // 정수리 가운데(앞 기울기 보정만큼)
-    const crownY = -coreRadius1(0, p);
-    expect(a.y - crownY).toBeGreaterThan(0);
-    expect(a.y - crownY).toBeLessThan(0.03);
-  });
-
-  it('크기는 입력과 무관하게 고정(R8) — 같은 핵 크기면 같은 값, 정수리보다 위가 감', () => {
-    expect(kakiAnchor(1, CHAR2_SHAPE)).toEqual(kakiAnchor(1, CHAR2_SHAPE));
-    const e = mongExtentW(1, 0, CHAR2_SHAPE);
-    const a = kakiAnchor(1, CHAR2_SHAPE);
-    expect(e.top).toBeCloseTo(a.y - a.h, 9);
-  });
-
-  it('애도 날 = 먹색으로 엷게(주홍 0 — 채도 거의 없음, 알파 < 1), 낮은 주홍, 밤은 낮보다 채도 낮음', () => {
-    const chroma = (h: string) => {
-      const [r, g, b] = hexRgb(h);
-      return Math.max(r, g, b) - Math.min(r, g, b);
-    };
-    const g = kakiTone('grief');
-    expect(chroma(g.fruit)).toBeLessThan(16);
-    expect(g.alpha).toBeLessThan(1);
-    expect(chroma(kakiTone('day').fruit)).toBeGreaterThan(100);
-    expect(chroma(kakiTone('night').fruit)).toBeLessThan(chroma(kakiTone('day').fruit) / 2);
   });
 });
 
@@ -309,20 +209,16 @@ describe('E 붓 꼬리(길이 0.5W 고정 · 처진 자세 없음 · T1 · T2 ·
 });
 
 describe('레이어 래스터 기준(layout.json 대조)', () => {
-  it('core CHAR2_RASTER = tools/character/cut_layers.py 산출 layout.json', () => {
+  it('core CHAR2_RASTER = docs/design/character/k0-app/make_k0_app.py 산출 layout.json', () => {
     const raw = Object.values(import.meta.glob<string>('../../../apps/mobile/assets/character/layout.json', { query: '?raw', import: 'default', eager: true }))[0]!;
     const lay = JSON.parse(raw);
     expect(lay.body.size).toEqual([...CHAR2_RASTER.body.size]);
     for (const k of ['bodyW', 'cx', 'top', 'bottom'] as const) expect(lay.body[k]).toBeCloseTo(CHAR2_RASTER.body[k], 6);
-    expect(lay.kaki.size).toEqual([...CHAR2_RASTER.kaki.size]);
-    expect(lay.kaki.wOfBody).toBeCloseTo(CHAR2_RASTER.kaki.wOfBody, 6);
     expect(lay.aspect).toBeCloseTo(CHAR2_RASTER.aspect, 6);
     expect(lay.eyes.spacing).toBeCloseTo(CHAR2_RASTER.eyes.spacing, 6);
     expect(lay.eyes.heightFrac).toBeCloseTo(CHAR2_RASTER.eyes.heightFrac, 6);
     // 정본 눈 간격(0.38)과 래스터 실측이 같다
     expect(CHAR2_RASTER.eyes.spacing).toBeCloseTo(CHAR2.eye.spacing, 2);
-    expect(lay.kaki.dx).toBeCloseTo(CHAR2_RASTER.kaki.dx, 6);
-    expect(lay.kaki.sink).toBeCloseTo(CHAR2_RASTER.kaki.sink, 6);
     for (const k of ['width', 'height', 'dy', 'alpha'] as const) expect(lay.ring[k]).toBeCloseTo(CHAR2_RASTER.ring[k], 6);
     // 래스터 긴 변 ≥ 1024
     expect(Math.max(...CHAR2_RASTER.body.size)).toBeGreaterThanOrEqual(1024);
@@ -365,7 +261,7 @@ describe('F 얇은 회색 고임(정본 실측 폭 고정 · 알파 ≤ 0.18)', 
     expect(BASE_SHAPE.ringWidth).toBe(1.3);
   });
 
-  it('v3 몸 핵 크기 고정과 함께: 획 수가 늘어도 감·가닥·고임 값이 같다', () => {
+  it('v3 몸 핵 크기 고정과 함께: 획 수가 늘어도 귀·가닥(0)·고임 값이 같다', () => {
     void coreScale;
     expect(combStrands(0, 1, COMB_REST, CHAR2_SHAPE)).toEqual(combStrands(28, 1, COMB_REST, CHAR2_SHAPE));
   });

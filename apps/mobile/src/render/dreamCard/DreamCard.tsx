@@ -67,13 +67,8 @@ import {
   type CardMongSpec,
   TAIL_T3,
   eyeSizeK,
-  kakiAnchor,
-  kakiShape,
-  kakiTone,
   tailBrush,
-  type KakiMode,
   CHAR2_RASTER,
-  KAKI,
 } from '@mong/core';
 import { charRasters, useCharRasters } from '../charRasters';
 import { Image as SkImageNode } from '@shopify/react-native-skia';
@@ -349,7 +344,7 @@ function bodyGeometry(nStrokes: number, s: number, comb = true, shape?: BodyShap
   if (c2 && !charRasters()?.tails) {
     for (const tl of tailBrush(s, TAIL_T3, c2)) combs.push(buildRibbon(tl.pts, { widths: combScale === 1 ? tl.widths : tl.widths.map((w) => w * combScale), roundStart: true, roundEnd: true }));
   }
-  const kaki = c2 ? kakiGeo(s, c2) : null;
+  const rb = c2 ? rasterGeo(s, c2) : null;
   const eyeScale = eyeScale0 * eyeSizeK(shape?.char2);
   const ec = eyeCenters(shape?.core, shape?.char2);
   const sh0 = eyeShape('closed');
@@ -360,11 +355,11 @@ function bodyGeometry(nStrokes: number, s: number, comb = true, shape?: BodyShap
     for (let i = 2; i < sh.length; i += 2) ep.lineTo(cx + sh[i]!, ec.y * s + sh[i + 1]!);
     ep.close();
   }
-  return { core, combs: toVerts(combs), eyes: ep.build(), kaki };
+  return { core, combs: toVerts(combs), eyes: ep.build(), rb };
 }
 
-/** 밤 감 색 행렬(채도 0.45 · 밝기 0.62 — Mongmangi night = 1과 같은 값) */
-const KAKI_NIGHT_MATRIX = (() => {
+/** 귀 안쪽 담채 밤 색 행렬(채도 0.45 · 밝기 0.62 — Mongmangi night = 1과 같은 값) */
+const EAR_NIGHT_MATRIX = (() => {
   const sat = 0.45;
   const br = 0.62;
   const lr = 0.2126 * (1 - sat);
@@ -373,22 +368,8 @@ const KAKI_NIGHT_MATRIX = (() => {
   return [(lr + sat) * br, lg * br, lb * br, 0, 0, lr * br, (lg + sat) * br, lb * br, 0, 0, lr * br, lg * br, (lb + sat) * br, 0, 0, 0, 0, 0, 1, 0];
 })();
 
-/** 감 경로(몸 기하 좌표 — 핵 중심 원점, W × s). 크기·자리 고정(core kakiAnchor) */
-function kakiGeo(s: number, shape: BodyShape) {
-  const a = kakiAnchor(s, shape);
-  const k = kakiShape();
-  const mv = (o: readonly number[]) => o.map((v, i) => (i % 2 === 0 ? a.x + v * s : a.y + v * s));
-  const leaves = Skia.PathBuilder.Make();
-  for (const lf of k.leaves) {
-    const o = mv(lf);
-    leaves.moveTo(o[0]!, o[1]!);
-    for (let i = 2; i < o.length; i += 2) leaves.lineTo(o[i]!, o[i + 1]!);
-    leaves.close();
-  }
-  // 정본 래스터 감 상자(감 바닥 가운데 = 자리)
-  const R = CHAR2_RASTER.kaki;
-  const sink = (R.sink - KAKI.sink) * s;
-  const rect = { x: a.x + (R.dx - R.wOfBody / 2) * s, y: a.y + sink - R.hOfBody * s, width: R.wOfBody * s, height: R.hOfBody * s };
+/** 정본 래스터 상자(몸 기하 좌표 — 핵 중심 원점, W × s). 크기·자리 고정 */
+function rasterGeo(s: number, shape: BodyShape) {
   // 붓 꼬리 T3(감음 — 꿈꾸는 몸 = 잠, 애도 날도 같음) 래스터 상자: 뿌리 = 몸 뒤 왼쪽 아래
   const T = CHAR2_RASTER.tails.t3;
   const kw = CHAR2_RASTER.body.bodyW;
@@ -397,11 +378,11 @@ function kakiGeo(s: number, shape: BodyShape) {
   const B = CHAR2_RASTER.body;
   const sy = shape.core.h / ((B.bottom - B.top) / B.bodyW);
   const body = { x: (-B.cx / B.bodyW) * s, y: (-shape.core.h / 2 - (B.top / B.bodyW) * sy) * s, width: (B.size[0] / B.bodyW) * s, height: (B.size[1] / B.bodyW) * sy * s };
-  return { fruit: polyPath(mv(k.fruit)), leaves: leaves.build(), stem: polyPath(mv(k.stem)), s, rect, body, tail };
+  return { s, body, tail };
 }
 
-/** 정본 래스터 몸(몸 + 두 가닥) — 색을 입혀 그린다. 래스터가 없으면 null(벡터 몸) */
-function RasterBody({ k, color, rim = 0 }: { k: NonNullable<BodyGeo['kaki']>; color: string; /** > 0 = 테 판(몸 · 꼬리를 이만큼 부풀려 한 색으로 — 밤 달빛 테) */ rim?: number }) {
+/** 정본 래스터 몸(몸 + 귀 둘) — 색을 입혀 그린다. 래스터가 없으면 null(벡터 몸) */
+function RasterBody({ k, color, rim = 0 }: { k: NonNullable<BodyGeo['rb']>; color: string; /** > 0 = 테 판(몸 · 꼬리를 이만큼 부풀려 한 색으로 — 밤 달빛 테) */ rim?: number }) {
   const r = charRasters();
   if (!r) return null;
   if (rim > 0) {
@@ -431,32 +412,14 @@ function RasterBody({ k, color, rim = 0 }: { k: NonNullable<BodyGeo['kaki']>; co
   );
 }
 
-/** 감 그림(낮 주홍 · 밤 낮은 채도 · 애도 먹색 엷게). 몸을 그린 뒤 몸 변환 안에서 */
-function KakiArt({ k, mode }: { k: NonNullable<BodyGeo['kaki']>; mode: KakiMode }) {
-  const tone = kakiTone(mode);
+/** 귀 안쪽 엷은 분홍(낮 그대로 · 밤 채도 낮게 · 애도 날 없음 — 귀는 몸 먹). 몸을 그린 뒤 몸 변환 안에서 */
+function EarInnerArt({ k, mode }: { k: NonNullable<BodyGeo['rb']>; mode: 'day' | 'night' | 'grief' }) {
   const r = charRasters();
-  if (r?.kaki) {
-    // 정본 래스터 감: 낮 그대로 · 밤 채도 낮게 · 애도 먹색 엷게
-    return (
-      <Group opacity={tone.alpha}>
-        <SkImageNode image={r.kaki} rect={k.rect} fit="fill">
-          {mode === 'grief' ? <BlendColor color={tone.fruit} mode="srcIn" /> : mode === 'night' ? <ColorMatrix matrix={KAKI_NIGHT_MATRIX} /> : null}
-        </SkImageNode>
-      </Group>
-    );
-  }
+  if (!r?.earInner || mode === 'grief') return null;
   return (
-    <Group opacity={tone.alpha}>
-      <Path path={k.fruit} color={tone.fruit} />
-      <Group clip={k.fruit}>
-        <Path path={k.fruit} style="stroke" strokeWidth={0.03 * k.s} color={tone.shade} opacity={0.7}>
-          <BlurMask blur={0.01 * k.s} style="normal" />
-        </Path>
-      </Group>
-      <Path path={k.stem} color={tone.leafDark} />
-      <Path path={k.leaves} color={tone.leaf} />
-      <Path path={k.leaves} style="stroke" strokeWidth={0.008 * k.s} color={tone.leafDark} opacity={0.8} />
-    </Group>
+    <SkImageNode image={r.earInner} rect={k.body} fit="fill">
+      {mode === 'night' ? <ColorMatrix matrix={EAR_NIGHT_MATRIX} /> : null}
+    </SkImageNode>
   );
 }
 
@@ -958,14 +921,14 @@ function InkBody({ t, geo, color, s, matte }: { t: object[]; geo: BodyGeo; color
   const unit = s / 100;
   const b = geo.core.getBounds();
   const y0 = b.y + b.height * e.pool.from;
-  if (geo.kaki && charRasters()) {
+  if (geo.rb && charRasters()) {
     // 정본 래스터 몸: 질감 · 번진 가장자리가 그림에 있다(벡터 테 · 물듦 대신). 꼬리(T3)는 몸 뒤 벡터, 눈 = 감은 호
     return (
       <Group transform={t as never}>
         <Vertices vertices={geo.combs.vertices} indices={geo.combs.indices} mode="triangles" color={color} />
-        <RasterBody k={geo.kaki} color={color} />
+        <RasterBody k={geo.rb} color={color} />
         <Path path={geo.eyes} color={PALETTE.day.bg} />
-        <KakiArt k={geo.kaki} mode={matte ? 'grief' : 'day'} />
+        <EarInnerArt k={geo.rb} mode={matte ? 'grief' : 'day'} />
       </Group>
     );
   }
@@ -985,7 +948,7 @@ function InkBody({ t, geo, color, s, matte }: { t: object[]; geo: BodyGeo; color
       </Group>
       <Vertices vertices={geo.combs.vertices} indices={geo.combs.indices} mode="triangles" color={color} />
       <Path path={geo.eyes} color={PALETTE.day.bg} />
-      {geo.kaki && <KakiArt k={geo.kaki} mode={matte ? 'grief' : 'day'} />}
+      {geo.rb && <EarInnerArt k={geo.rb} mode={matte ? 'grief' : 'day'} />}
     </Group>
   );
 }
@@ -1194,18 +1157,18 @@ function Companion({ t, blob, hold = null, night = false }: { t: object[]; blob:
 }
 
 function Drop({ t, geo, color = PALETTE.day.body, eyes = true, night = false, grief = false }: { t: object[]; geo: BodyGeo; color?: string; eyes?: boolean; night?: boolean; /** 애도 날(캐릭터 정본 v2 감 = 먹색 엷게) */ grief?: boolean }) {
-  const kakiMode: KakiMode = grief ? 'grief' : night ? 'night' : 'day';
-  if (night && geo.kaki && charRasters()) {
+  const earMode: 'day' | 'night' | 'grief' = grief ? 'grief' : night ? 'night' : 'day';
+  if (night && geo.rb && charRasters()) {
     // 밤 카드 · 래스터 몸(리뷰 1): 벡터 가닥 · 꼬리가 빠졌으므로 래스터로 — 달빛 테(같은 알파를 테 굵기 절반만큼 부풀림) → 몸
     return (
       <Group transform={t as never}>
         <Group opacity={0.9}>
-          <RasterBody k={geo.kaki} color={NIGHT_MOON_RIM.color} rim={(NIGHT_MOON_RIM.width / 2) * geo.kaki.s} />
+          <RasterBody k={geo.rb} color={NIGHT_MOON_RIM.color} rim={(NIGHT_MOON_RIM.width / 2) * geo.rb.s} />
         </Group>
         <Vertices vertices={geo.combs.vertices} indices={geo.combs.indices} mode="triangles" color={color} />
-        <RasterBody k={geo.kaki} color={color} />
+        <RasterBody k={geo.rb} color={color} />
         {eyes && <Path path={geo.eyes} color={PALETTE.day.bg} />}
-        <KakiArt k={geo.kaki} mode={kakiMode} />
+        <EarInnerArt k={geo.rb} mode={earMode} />
       </Group>
     );
   }
@@ -1219,17 +1182,17 @@ function Drop({ t, geo, color = PALETTE.day.body, eyes = true, night = false, gr
         <Path path={geo.core} color={color} />
         <Vertices vertices={geo.combs.vertices} indices={geo.combs.indices} mode="triangles" color={color} />
         {eyes && <Path path={geo.eyes} color={PALETTE.day.bg} />}
-        {geo.kaki && <KakiArt k={geo.kaki} mode={kakiMode} />}
+        {geo.rb && <EarInnerArt k={geo.rb} mode={earMode} />}
       </Group>
     );
   }
-  if (geo.kaki && charRasters()) {
+  if (geo.rb && charRasters()) {
     return (
       <Group transform={t as never}>
         <Vertices vertices={geo.combs.vertices} indices={geo.combs.indices} mode="triangles" color={color} />
-        <RasterBody k={geo.kaki} color={color} />
+        <RasterBody k={geo.rb} color={color} />
         {eyes && <Path path={geo.eyes} color={PALETTE.day.bg} />}
-        <KakiArt k={geo.kaki} mode={kakiMode} />
+        <EarInnerArt k={geo.rb} mode={earMode} />
       </Group>
     );
   }
@@ -1238,7 +1201,7 @@ function Drop({ t, geo, color = PALETTE.day.body, eyes = true, night = false, gr
       <Path path={geo.core} color={color} />
       <Vertices vertices={geo.combs.vertices} indices={geo.combs.indices} mode="triangles" color={color} />
       {eyes && <Path path={geo.eyes} color={PALETTE.day.bg} />}
-      {geo.kaki && <KakiArt k={geo.kaki} mode={kakiMode} />}
+      {geo.rb && <EarInnerArt k={geo.rb} mode={earMode} />}
     </Group>
   );
 }

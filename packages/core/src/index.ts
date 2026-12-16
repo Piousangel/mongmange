@@ -29,7 +29,6 @@ export * from './visual/dreamBg';
 export * from './visual/ireScroll';
 export * from './visual/seal';
 export * from './visual/charV2';
-export * from './visual/kaki';
 export * from './visual/marks';
 export * from './geometry/types';
 export * from './geometry/core';
