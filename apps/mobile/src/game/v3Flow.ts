@@ -319,10 +319,11 @@ export function homeMournOf(cards: readonly { night: number }[], scenes: Readonl
  * 이레 공유본(영상 카드 줄·두루마리 이미지)에서 뺄 카드의 밤(C4, G4 '애도 날 공유본 제외'): 꿈 공책 차림이 애도인 날.
  * 앱 안 보기(아침 카드·꿈 공책·크게 보기)는 이 값을 쓰지 않는다. 뺄 날이 없으면 undefined — 공유 쪽은 옛 동작 그대로.
  */
-export function shareOmitNights(scenes: ReadonlyMap<number, { grief: boolean }> | null | undefined): ReadonlySet<number> | undefined {
-  if (!scenes) return undefined;
+export function shareOmitNights(scenes: ReadonlyMap<number, { grief: boolean }> | null | undefined, folded?: ReadonlySet<number>): ReadonlySet<number> | undefined {
   const out = new Set<number>();
-  for (const [night, sc] of scenes) if (sc.grief) out.add(night);
+  if (scenes) for (const [night, sc] of scenes) if (sc.grief) out.add(night);
+  // V45 접어 두기: 유저가 접은 날(모든 날 같은 기능)도 같은 중립 omitNights로 합친다 — 공유 쪽은 이유를 모른다
+  if (folded) for (const n of folded) out.add(n);
   return out.size > 0 ? out : undefined;
 }
 

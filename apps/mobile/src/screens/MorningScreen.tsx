@@ -42,12 +42,17 @@ export function MorningScreen({
   cardMong,
   volume,
   omitNights,
+  folded = false,
+  onFold,
   lightReturn = false,
 }: {
   /** v3 몸 양감 v4.1 + 확정 밤 몸(Mongmangi volume). 없으면 지금 몸 그대로 */
   volume?: boolean;
   /** 이레 공유본에서 뺄 카드의 밤(GameApp shareOmitNights). 앱 안 보기에는 쓰지 않는다 */
   omitNights?: ReadonlySet<number>;
+  /** V45 접어 두기: 모든 날 카드에 같은 자리·같은 모양(날 종류를 보지 않는다). 접은 날은 보내는 그림에서 빠진다 */
+  folded?: boolean;
+  onFold?: (on: boolean) => void;
   /** I-265 돌아온 날: 합친 밤 수 줄을 보이지 않는다(밀린 것 0) */
   lightReturn?: boolean;
   state: sim.State;
@@ -269,6 +274,11 @@ export function MorningScreen({
           </KText>
           {!lightReturn && developed.card.nightsMerged > 1 && <KText style={styles.sub}>{t('morning.merged', { n: developed.card.nightsMerged })}</KText>}
           {labels && <ShareBar input={{ card: developed.card, strokes: cardStrokes, labels, look, sealSeed }} owner={state} ireState={developed.line.kind === 'seven-day' ? state : null} omitNights={omitNights} />}
+          {onFold && (
+            <Pressable style={styles.foldLink} onPress={() => onFold(!folded)} accessibilityRole="button" accessibilityLabel={folded ? t('morning.unfold.a11y') : t('morning.fold.a11y')} accessibilityState={{ selected: folded }} testID="card-fold" hitSlop={8}>
+              <KText style={styles.linkText} maxFontSizeMultiplier={1.5}>{folded ? t('morning.unfold') : t('morning.fold')}</KText>
+            </Pressable>
+          )}
         </Animated.View>
       )}
       {developed && (
@@ -299,6 +309,7 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   sheet: { position: 'absolute', borderRadius: 3, overflow: 'hidden' },
   link: { position: 'absolute', alignSelf: 'center', minHeight: 44, minWidth: 88, paddingHorizontal: 12, justifyContent: 'center', alignItems: 'center' },
+  foldLink: { minHeight: 44, minWidth: 88, paddingHorizontal: 12, justifyContent: 'center', alignItems: 'center', alignSelf: 'center' },
   linkText: { fontFamily: SANS, fontSize: 14, color: PALETTE.day.textSub, textDecorationLine: 'underline' },
   btn: {
     position: 'absolute',

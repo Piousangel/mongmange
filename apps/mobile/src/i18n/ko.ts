@@ -127,6 +127,10 @@ export const ko = {
   'morning.lift': '물 위의 한지를 위로 건져 올려요',
   'morning.develop': '꿈 꺼내기',
   'morning.merged': '긴 잠 · 밤 {n}개를 한 장에',
+  'morning.fold': '접어 두기',
+  'morning.fold.a11y': '이 카드 접어 두기, 보내는 그림에서 빠져요',
+  'morning.unfold': '펼치기',
+  'morning.unfold.a11y': '이 카드 펼치기, 다시 보내는 그림에 들어가요',
   'morning.done': '낮으로',
   'morning.done.a11y': '낮으로, 몽망이와 하루 시작하기',
 

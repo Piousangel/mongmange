@@ -697,6 +697,8 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
   }, [developed, v3On]); // eslint-disable-line react-hooks/exhaustive-deps -- v3On은 fullRef 안의 v3 유무 신호(리뷰 L4)
   // 꿈 공책(앨범·크게 보기): 카드마다 처음부터 다시 세지 않게 한 번에 센다. 카드·말이 바뀔 때만 다시
   const cardScenes = useMemo(() => (state && snap.v3 ? v3.cardScenes({ sim: state, v3: snap.v3 }) : null), [state, snap.v3]);
+  // V45 접어 둔 밤(기기 전용 칸) — 공유 제외와 아침 카드 '접어 두기' 표시에 쓴다
+  const foldedNights = useMemo(() => (state && snap.v3 ? v3.foldedNights({ sim: state, v3: snap.v3 }) : new Set<number>()), [state, snap.v3]);
   // V48: 애도 날(홈 애도 = 마지막 꿈 카드 차림이 애도, v3Flow homeMournOf)은 햅틱 0. 소리는 그대로. 보수안 — 위기 날은 판정 신호가 아직 없다
   const mournNow = homeMournOf(state?.cards ?? [], cardScenes);
   useEffect(() => {
@@ -770,7 +772,9 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
         state={state}
         developed={developed}
         cardMong={cardMong}
-        omitNights={shareOmitNights(cardScenes)}
+        omitNights={shareOmitNights(cardScenes, foldedNights)}
+        folded={developed ? foldedNights.has(developed.card.night) : false}
+        onFold={developed ? (on) => dispatch({ type: 'fold', night: developed.card.night, on }) : undefined}
         lightReturn={lightReturn.current}
         volume={v3On}
         look={look}
