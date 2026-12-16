@@ -51,6 +51,12 @@ export interface Meta {
   nameAsk: sim.NameAskLog;
   /** '이름을 눌러 불러 보세요' 한 번 안내를 보였는가 */
   callHintShown: boolean;
+  /**
+   * V15 '쓴 말 보이기'(기본 끔). 켜면 한 마디 시트의 입력칸에 쓰는 글자가 그대로 보이고, 끄면 글자 수만큼 먹점으로 가린다(어깨너머 방지).
+   * 닿는 곳은 그 입력칸 하나뿐이다 — 1.0은 쓴 글자를 저장하지 않으므로 공유물·맡겨 두기·핑·링크에 실을 글자가 없고, 이 스위치도 거기에 닿지 않는다.
+   * 세이브(v3) 칸이 아니라 앱 메타라 세이브 판·되찾기·업로드에 영향이 없다(옛 메타는 칸이 없어 꺼짐으로 읽는다).
+   */
+  showWritten: boolean;
 }
 
 export const HOUR_MS = 3_600_000;
@@ -71,6 +77,7 @@ export const DEFAULT_META: Meta = {
   nameVisible: false,
   nameAsk: sim.EMPTY_NAME_ASK,
   callHintShown: false,
+  showWritten: false,
 };
 
 export interface Snapshot {
@@ -133,7 +140,7 @@ function loadMeta(): Meta {
     const lang: LanguagePref = m.lang === 'ko' || m.lang === 'en' ? m.lang : 'system';
     const ask = m.nameAsk;
     const nameAsk = ask && Number.isInteger(ask.count) && Number.isInteger(ask.lastDay) ? { count: ask.count, lastDay: ask.lastDay } : sim.EMPTY_NAME_ASK;
-    return { ...DEFAULT_META, ...m, lang, nameAsk, nameVisible: m.nameVisible === true, sound: { ...DEFAULT_SOUND_SETTINGS, ...(m.sound ?? {}) } };
+    return { ...DEFAULT_META, ...m, lang, nameAsk, nameVisible: m.nameVisible === true, showWritten: m.showWritten === true, sound: { ...DEFAULT_SOUND_SETTINGS, ...(m.sound ?? {}) } };
   } catch {
     return DEFAULT_META;
   }
