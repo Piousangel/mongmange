@@ -42,11 +42,14 @@ export function MorningScreen({
   cardMong,
   volume,
   omitNights,
+  lightReturn = false,
 }: {
   /** v3 몸 양감 v4.1 + 확정 밤 몸(Mongmangi volume). 없으면 지금 몸 그대로 */
   volume?: boolean;
   /** 이레 공유본에서 뺄 카드의 밤(GameApp shareOmitNights). 앱 안 보기에는 쓰지 않는다 */
   omitNights?: ReadonlySet<number>;
+  /** I-265 돌아온 날: 합친 밤 수 줄을 보이지 않는다(밀린 것 0) */
+  lightReturn?: boolean;
   state: sim.State;
   /** v3 아침 꿈 카드 몽망이(core cardMongSpec — 크기·자리·먹, 애도 날 볕). 없으면 지금 카드 그대로 */
   cardMong?: CardMongSpec;
@@ -135,7 +138,7 @@ export function MorningScreen({
   const moonOn = useFeature('moonNight');
   const caption = developed ? visibleCaption(developed.card, { dream: dreamOn, moon: moonOn }) : null;
   const firstDream = developed && dreamOn ? firstDreamText(state.cards, developed.card) : null;
-  const a11y = developed ? cardA11y(developed.card, text, [caption, firstDream], cardMong) : '';
+  const a11y = developed ? cardA11y(lightReturn ? { ...developed.card, nightsMerged: 1 } : developed.card, text, [caption, firstDream], cardMong) : '';
   const cardStrokes = useMemo(() => (developed ? strokesForCard(state.strokes, developed.card) : []), [developed, state.strokes]);
   // M2: 앱 안 카드의 이름 줄은 이름(공개 설정과 무관), 낙관은 그 아이의 인장. 공유는 ShareBar(owner)가 공유 이름으로 다시 쓴다
   const namingOn = useFeature('naming');
@@ -264,7 +267,7 @@ export function MorningScreen({
           <KText style={[styles.lineText, { maxWidth: Math.min(width - 32, cardW + 40) }]} maxFontSizeMultiplier={1.5} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
             {text}
           </KText>
-          {developed.card.nightsMerged > 1 && <KText style={styles.sub}>{t('morning.merged', { n: developed.card.nightsMerged })}</KText>}
+          {!lightReturn && developed.card.nightsMerged > 1 && <KText style={styles.sub}>{t('morning.merged', { n: developed.card.nightsMerged })}</KText>}
           {labels && <ShareBar input={{ card: developed.card, strokes: cardStrokes, labels, look, sealSeed }} owner={state} ireState={developed.line.kind === 'seven-day' ? state : null} omitNights={omitNights} />}
         </Animated.View>
       )}
