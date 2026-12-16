@@ -21,7 +21,7 @@ import { inkPickerOpen } from '../game/look';
 import { BUSY_RUN_MS, busyDropPath } from '../render/busyTurn';
 import { CUE, DRINK_MS, NO_CUE, answerDt, answerPose, drinks, skipCue, type CueValue } from '../render/answer';
 import { homeBrushField, homeMarkAlpha } from '../render/brushMotion';
-import { CAPTION_FADE_MS, CAPTION_HOLD_MS, NIGHT_TITLE_K, inkstoneA11yActions, nightTitleChange, v3HomeTitle } from '../game/v3Flow';
+import { CAPTION_FADE_MS, CAPTION_HOLD_MS, NIGHT_TITLE_K, inkstoneA11yActions, inkstoneGesture, nightTitleChange, v3HomeTitle } from '../game/v3Flow';
 
 const RM = PARAMS.rm;
 const TIDE_MS = RM ? 400 : 2400;
@@ -60,16 +60,15 @@ export interface V3Home {
   ink: number;
   /** 대답 신호(key가 바뀔 때마다 한 번) */
   cue: (Omit<CueValue, 'at'> & { key: number }) | null;
-  /** 벼루 탭(300ms 미만) */
+  /** 벼루 탭(8pt 미만·300ms 미만) */
   onInkstoneTap: () => void;
+  /** 스크린리더 벼루 동작: 한 숟갈 주기·작은 것 주기(시트를 열지 않고 바로) */
+  onInkstoneFeed: (kind: 'meal' | 'treat') => void;
   /** 스크린리더 두 번 탭·목록 보기 = 먹 갈기(길게 누르기 대신, 리뷰 H1) */
   onGrindA11y: () => void;
   /** M4 정 자막 한 줄(관찰자 3인칭, 화면 아래 자막 띠 — 1.6초 뒤 흐려짐). key가 바뀔 때마다 한 번. null = 없음 */
   caption?: { text: string; key: number } | null;
 }
-/** 벼루 탭 판정(care-rituals 2-1: 300ms 미만) */
-const INKSTONE_TAP_MS = 300;
-
 /** 첫 30초 뒤 사물이 차례로 나온다(아트 11절, 리뷰 U6): 'first' = 첫 획 전(붓만), 'all' = 그 뒤 */
 export type RevealStage = 'first' | 'all';
 
@@ -310,6 +309,7 @@ export function GameHome({
     gaze.value = { x, y, at: clock.value, holdMs };
   };
   const grindT = useRef(0);
+  const grindAt = useRef({ x: 0, y: 0 });
   // 세로 이름 자리(바라보기 대상). 레이아웃 전에는 제목이 놓이는 대략의 자리
   const titleAt = useRef({ x: width / 2, y: insets.top + height * 0.16 });
   // 제목 아래 끝: 안내 한 줄은 늘 그 아래에 놓는다(세로 제목 길이·글자 크기와 상관없이 겹침 0)
@@ -390,16 +390,18 @@ export function GameHome({
         { id: 'dropper', name: t('obj.dropper'), label: t('obj.dropper.label'), a11y: sleepy ? t('obj.dropper.a11ySleepy') : t('obj.dropper.a11y') },
       ];
   const grindHandlers = {
-    onPressIn: () => {
+    onPressIn: (e: GestureResponderEvent) => {
       grindT.current = Date.now();
+      grindAt.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };
       look(xs[1]!, L.objectsY, 1e9);
       actions.onGrindStart();
     },
-    onPressOut: () => {
+    onPressOut: (e: GestureResponderEvent) => {
       look(xs[1]!, L.objectsY, 600);
       const ms = Date.now() - grindT.current;
-      // v3: 짧게 누름(300ms 미만) = 벼루 시트(갈기·한 숟갈·작은 것). 갈기는 길게 누를 때만(D-27 PM 결정)
-      if (v3 && ms < INKSTONE_TAP_MS) {
+      const movePt = Math.hypot(e.nativeEvent.pageX - grindAt.current.x, e.nativeEvent.pageY - grindAt.current.y);
+      // v3: 짧게 누름(움직임 8pt 미만·300ms 미만) = 벼루 시트(갈기·한 숟갈·작은 것). 갈기는 길게 누르거나 움직일 때만(D-27 PM 결정)
+      if (v3 && inkstoneGesture(ms, movePt) === 'tap') {
         actions.onGrindEnd(0);
         v3.onInkstoneTap();
         return;
@@ -410,8 +412,14 @@ export function GameHome({
   // 벼루 접근성 동작: 두 번 탭 = 먹 갈기, 동작 목록 = 벼루 시트
   const inkstoneA11y = v3
     ? {
-        accessibilityActions: inkstoneA11yActions({ grind: t('v3.inkstone.grind'), sheet: t('v3.inkstone.sheet') }),
-        onAccessibilityAction: (e: { nativeEvent: { actionName: string } }) => (e.nativeEvent.actionName === 'activate' ? v3.onGrindA11y() : v3.onInkstoneTap()),
+        accessibilityActions: inkstoneA11yActions({ grind: t('v3.inkstone.grind'), sheet: t('v3.inkstone.sheet'), spoon: t('v3.inkstone.spoonAct'), treat: t('v3.inkstone.treatAct') }),
+        onAccessibilityAction: (e: { nativeEvent: { actionName: string } }) => {
+          const a = e.nativeEvent.actionName;
+          if (a === 'activate') v3.onGrindA11y();
+          else if (a === 'spoon') v3.onInkstoneFeed('meal');
+          else if (a === 'treat') v3.onInkstoneFeed('treat');
+          else v3.onInkstoneTap();
+        },
       }
     : {};
   // 마시기: 먹 방울이 사물(붓·벼루)에서 몸으로 빨려 든다(1.2초)

@@ -644,6 +644,8 @@ export const en: Messages = {
   'v3.obs.days.out.song': 'A drop of song soaks in, and it keeps the beat',
   'v3.obs.days.out.outing': 'A drop of outing soaks in, and the body leans toward far away',
   'v3.inkstone.sheet': 'Open the inkstone sheet, a spoonful and a little something',
+  'v3.inkstone.spoonAct': 'Give a spoonful',
+  'v3.inkstone.treatAct': 'Give a little something',
   'v3.night': 'Night {n}',
   'v3.day': 'Day {n}',
   'v3.morning': 'Morning after night {n}',

@@ -54,6 +54,7 @@ import {
 } from './v3Flow';
 import { GREET_MS } from '../render/answer';
 import { BUSY_CUE, busyScheduleOf, planBusy, type BusyPlan } from '../render/busyTurn';
+import { useMealAsk } from './useMealAsk';
 import { A11Y_GRIND_MS, WORD_SHEET_INITIAL, answerA11yText, answerSoundPlan, obsCaptionKey, type ObsKey, dropperPlan, cueOf, firstObjectCue, handoverEvent, homeMournOf, shareOmitNights, sheetGrindMode, sheetGrindOn, sheetGrindStep, wordSheetClose, wordSheetOnAppState, WORD_CHIP_KEYS, chipsThatFit, tomorrowNoteShown, wordChipsShown, type SheetGrindEvent, type V3Cue } from './v3Flow';
 import { rejectText } from './text';
 import { requestReview } from './review';
@@ -201,6 +202,16 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
 
   useSoundSettings(meta.sound);
   const later = useLater();
+  // V28 부탁 몸짓: 밥 때인 깸 방문당 1번(반김 끝 + 30초). 규칙은 v3Flow mealAskDue
+  const mealAsk = useMealAsk({
+    inputs: () => {
+      const f = getV3();
+      if (!f || kindRef.current !== 'day' || (AppState.currentState !== 'active' && AppState.currentState != null)) return null;
+      return { spoons: f.v3.meal.spoons, hasWord: v3.todaysWord(f) !== null, mourn: homeMournOf(f.sim.cards, v3.cardScenes(f)), asleep: f.sim.phase === 'asleep' };
+    },
+    ask: () => setCue({ kind: CUE.mealAsk, intensity: 2, net: false, fromX: 0, fromY: 0, key: ++cueSeq.current }),
+  });
+  useEffect(() => mealAsk.arm(0), [mealAsk]);
 
   /** 스크린리더 알림도 머뭇거림~큰 반김 동안 0(리뷰 H1·M1) */
   const announce = useCallback((text: string) => {
@@ -234,6 +245,7 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
       sheetGrind({ type: 'appState', state: st, at: Date.now() });
       if (st === 'active') {
         goForeground();
+        mealAsk.arm(0);
         reviewAsker.onActive();
         sound.resume();
         setNowT(now());
@@ -242,6 +254,7 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
         quiet.current = quietStep(quiet.current, { type: 'background' });
         firstTouch.current = null;
         goBackground();
+        mealAsk.reset();
         sound.suspend();
         scheduleForBackground();
       }
@@ -255,7 +268,7 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
       sub.remove();
       clearInterval(iv);
     };
-  }, [sheetGrind]);
+  }, [sheetGrind, mealAsk]);
 
   // I-262: 시스템 모션 줄이기(하던 일 0 · 눈 정면 정지 0.4초)
   useEffect(() => {
@@ -365,6 +378,7 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
               const plan = greetPlan(e, { hesitation: isOn('hesitation') });
               const intensity = leanIntensity(e.lean);
               const longAway = v3.lightReturnOf([e]);
+              mealAsk.arm(1200 + (GREET_MS[plan.open === 'glance' ? CUE.greetGlance : plan.open === 'joy' ? CUE.greetJoy : plan.open === 'wait' ? CUE.greetWait : plan.open === 'big' ? CUE.greetBig : CUE.hesitate] ?? 0) + (plan.firstTouch ? GREET_MS[CUE.greetBig]! : 0));
               onDayGreet(() => startBusyThen(() => {
                 // 새 반김은 앞 반김의 조용한 구간을 덮는다(72h가 아니면 푼다 — 리뷰 2차 H2)
                 quiet.current = quietStep(quiet.current, { type: 'greet', plan, now: Date.now() });
@@ -779,6 +793,14 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
         ink: v3.inkCells(full),
         cue,
         onInkstoneTap: () => setInkSheetOpen(true),
+        // 스크린리더 벼루 동작: 시트를 열지 않고 첫 열린 종류를 바로 건넨다. 못 건네는 때는 시트와 같은 한 줄만 읽어 준다
+        onInkstoneFeed: (kind) => {
+          const sh = v3.mealSheet(full);
+          const block = kind === 'meal' ? sh.spoon : sh.treat;
+          if (block !== 'ok') return announce(block === 'noInk' ? t('v3.inkstone.spoonNoInk') : t(kind === 'meal' ? 'v3.inkstone.again' : 'v3.inkstone.treatAgain'));
+          if (kind === 'meal' && sh.meals[0]) dispatch({ type: 'offer', kind: 'meal', item: sh.meals[0] });
+          if (kind === 'treat' && sh.treats[0]) dispatch({ type: 'offer', kind: 'treat', item: sh.treats[0] });
+        },
         onGrindA11y: () => grindForA11y(),
         caption,
         mourn: homeMournOf(state?.cards ?? [], cardScenes),

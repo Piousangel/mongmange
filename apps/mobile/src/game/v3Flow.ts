@@ -86,13 +86,37 @@ export function sheetGrindStep(baseMs: number, elapsedMs: number): { cells: numb
   return { cells: v3.inkCellsOfMs(Math.max(0, baseMs) + addMs), addMs, done: addMs >= room };
 }
 
-/** 벼루의 접근성 동작: 두 번 탭(activate) = 먹 갈기, 그 밖 = 벼루 시트(한 숟갈·작은 것) */
-export type InkstoneA11yAction = 'activate' | 'sheet';
-export function inkstoneA11yActions(labels: { grind: string; sheet: string }): { name: InkstoneA11yAction; label: string }[] {
+/** 벼루 탭 판정(D-27 PM 11-25): 움직임 8pt 미만 그리고 300ms 미만. 원 그리기(갈기)는 첫 움직임에서, 길게 누르기는 300ms 넘어서 갈라진다 */
+export const INKSTONE_TAP_MS = 300;
+export const INKSTONE_TAP_MOVE_PT = 8;
+export function inkstoneGesture(ms: number, movePt: number): 'tap' | 'press' {
+  return ms < INKSTONE_TAP_MS && movePt < INKSTONE_TAP_MOVE_PT ? 'tap' : 'press';
+}
+
+/** 벼루의 접근성 동작(D-27): 두 번 탭(activate) = 먹 갈기, 한 숟갈 주기, 작은 것 주기, 벼루 시트 열기 */
+export type InkstoneA11yAction = 'activate' | 'spoon' | 'treat' | 'sheet';
+export function inkstoneA11yActions(labels: { grind: string; sheet: string; spoon: string; treat: string }): { name: InkstoneA11yAction; label: string }[] {
   return [
     { name: 'activate', label: labels.grind },
+    { name: 'spoon', label: labels.spoon },
+    { name: 'treat', label: labels.treat },
     { name: 'sheet', label: labels.sheet },
   ];
+}
+
+/** 부탁 몸짓(D-27): 반김이 끝나고 30초 뒤. 시각은 저장하지 않는다(메모리 ref만) */
+export const MEAL_ASK_AFTER_GREET_MS = 30_000;
+/** 반김 시작 시각 + 반김 길이 = 끝, 거기서 30초 뒤 = 부탁 몸짓이 나올 수 있는 때 */
+export function mealAskAt(greetStartAt: number, greetMs: number): number {
+  return greetStartAt + greetMs + MEAL_ASK_AFTER_GREET_MS;
+}
+/**
+ * 부탁 몸짓을 낼 때인가. 밥 때 = 그 깸에 아직 한 숟갈도 안 줬을 때(spoons 0). 방문당 1번(asked), 그 깸에 한 마디(word)가 있으면 0, 애도 날 0.
+ * 간식·시트 상태·정은 입력이 아니다 — 간식에는 부탁이 없다
+ */
+export function mealAskDue(a: { spoons: number; hasWord: boolean; mourn: boolean; asked: boolean; asleep: boolean; now: number; greetEndAt: number }): boolean {
+  if (a.asked || a.hasWord || a.mourn || a.asleep || a.spoons > 0) return false;
+  return a.now >= mealAskAt(a.greetEndAt, 0);
 }
 
 /** 시트 갈기 사건: 누름(시작·멈춤) / 0.1초 tick(6칸 자동 멈춤) / 시트 숨김 / 앱 상태 */
