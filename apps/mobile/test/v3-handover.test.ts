@@ -61,7 +61,7 @@ describe('화면: 긋기 단계 없음', () => {
     const ko = messages('ko') as Record<string, string>;
     const en = messages('en') as Record<string, string>;
     expect(ko['v3.word.next']).toBe('몽망이에게 건네기');
-    expect(ko['v3.word.hint']).toBe('낱말 하나를 적어 몽망이에게 건네요');
+    expect(ko['v3.word.hint']).toBe('한 마디를 적어 몽망이에게 건네요');
     for (const m of [ko, en]) expect(m['v3.word.strokePrompt']).toBeUndefined();
     expect(en['v3.word.next']).not.toMatch(/stroke/i);
     expect(en['v3.word.hint']).not.toMatch(/stroke/i);

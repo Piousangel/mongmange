@@ -112,6 +112,31 @@ describe('언어 표', () => {
   });
 });
 
+describe('V14 문구 — 표현은 \'한 마디\'(영어 one phrase), 손글씨·획·낱말 표현 0(DECISIONS 12-08·12-16)', () => {
+  const ko = messages('ko') as Record<string, string>;
+  const en = messages('en') as Record<string, string>;
+  // v3 흐름에서 유저가 만나는 문구: v3.* 전부 + v3에서도 보이는 v2 이름 키(공방 노트 상태줄·이레 아침 줄)
+  const v3Keys = Object.keys(ko).filter((k) => k.startsWith('v3.') || ['note.strokeUsed', 'note.strokeLeft', 'poem.sevenDay'].includes(k));
+  const plain = (s: string) => s.replace(/\{[^}]*\}/g, ''); // 변수 이름({word})은 유저에게 보이지 않는다
+  const BAN_KO = /낱말|한 낱말|한 획|하루 한 획|획|붓으로|글씨|쓰기|써 주세요|썼어요|써요/;
+  const BAN_EN = /\bwords?\b|\bstrokes?\b|\bhandwrit|\bwrite\b|\bwritten\b|\bwith the brush\b/i;
+  it('v3 문구에 금지 표현이 0개(ko·en)', () => {
+    expect(v3Keys.length).toBeGreaterThan(40);
+    for (const k of v3Keys) {
+      expect(plain(ko[k]!), `ko ${k}`).not.toMatch(BAN_KO);
+      expect(plain(en[k]!), `en ${k}`).not.toMatch(BAN_EN);
+    }
+  });
+  it('첫 30초 안내·첫 말 프롬프트에 한 마디(영어 phrase)가 있다', () => {
+    for (const k of ['v3.firstPrompt', 'v3.word.title', 'v3.word.hint', 'v3.brush.a11y', 'v3.tomorrow.note']) {
+      expect(ko[k], `ko ${k}`).toContain('한 마디');
+      expect(en[k], `en ${k}`).toMatch(/phrase/i);
+    }
+    expect(ko['v3.brush.label']).toBe('한 마디');
+    expect(en['v3.brush.label']).toBe('Phrase');
+  });
+});
+
 describe('언어 고르기', () => {
   it('기기 태그 → 언어(한국어가 아니면 영어)', () => {
     expect(localeFromTag('ko-KR')).toBe('ko');
