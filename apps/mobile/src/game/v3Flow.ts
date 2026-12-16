@@ -1,7 +1,8 @@
 // 새 컨셉 v3 앱 흐름의 순수 규칙(RN·Expo 모듈 없음 — 앱 시험이 직접 부른다).
 // ① 판정 → 대답 신호 ② 스크린리더·목록 보기·벼루 시트의 먹 갈기 ③ 한 마디 시트의 앱 전환 처리(쓴 글자 남기지 않기).
 import { v3 } from '@mong/core';
-import { CUE, type CueValue } from '../render/answer';
+import type { MessageKey } from '../i18n';
+import { CUE, DRINK_MS, type CueValue } from '../render/answer';
 
 export type V3Cue = Omit<CueValue, 'at'> & { key: number };
 
@@ -37,6 +38,29 @@ export function cueOf(a: v3.Interpretation, fromX: number, fromY: number, key: n
   if (a.hunger) return { ...base, kind: CUE.look, intensity: a.intensity };
   const fam = v3.familyOf(a.sense);
   return { ...base, kind: fam ? CUE[fam] : CUE.unknown, intensity: a.intensity, net: a.net };
+}
+
+/**
+ * V7 관찰 자막: 이 대답에 자막 키를 보일까(heart-grain 5-1). 말결(sense)일 때만 — 곁 대답·부르기·모르는 말은 자막이 없다(8-0 x.stay).
+ * due = core `obsCaptionDue`(그 말결을 아직 세 번 안 보임). 애도 날(홈 애도)은 보이지 않고 횟수도 쓰지 않는다 — 호출부가 보인 뒤에만 `obsCaption`을 보낸다
+ */
+export type ObsKey = Extract<MessageKey, `v3.obs.${string}`>;
+export function obsCaptionKey(a: v3.Interpretation, o: { due: boolean; mourn: boolean }): ObsKey | null {
+  if (a.kind !== 'sense' || !o.due || o.mourn) return null;
+  return `v3.obs.${a.sense}` as ObsKey;
+}
+
+/** 스크린리더가 읽을 대답 한 줄: 자막이 나온 대답(처음 세 번)은 그 문장, 그 뒤·곁 대답은 모든 대답이 같은 한 줄(위기 판정이 읽히지 않게, 리뷰 M2) */
+export function answerA11yText(caption: string | null, generic: string): string {
+  return caption ?? generic;
+}
+
+/**
+ * 대답 소리: 먹이 몸에 닿는 때(마시기 끝) 먹 방울 소리 한 번. 말결·곁 대답·모르는 말이 모두 같다(소리로 위기 판정이 드러나지 않게).
+ * 이름을 쓴 대답(call)은 M2 가락 자리라 여기서 소리를 더하지 않는다. 소리 끔은 엔진(soundEnabled)이 막고, 같은 소리 스로틀이 겹침을 막는다
+ */
+export function answerSoundPlan(a: v3.Interpretation): { event: 'inkDropLand'; atMs: number }[] {
+  return a.kind === 'call' ? [] : [{ event: 'inkDropLand', atMs: DRINK_MS }];
 }
 
 /**
