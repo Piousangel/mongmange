@@ -1535,7 +1535,7 @@
 - 사이트: '스크립트 0' → '자체 스크립트만, 외부 자원 0, 추적 0'(CSP script-src 'self'; 스크립트 없이도 내용 다 보임, 동작 줄이기 따름). 주 버튼은 테스터 모집 중 [Android 테스트에 함께하기]. 표현은 '한 마디'.
 - 버린 안: 12-19 빌드에 낮 놀이 억지로 넣기(JS라 RC1로 충분), 위젯 타깃을 동결 전에 서둘러 넣기(01-26 스토어 업데이트와 같은 바이너리가 맞음).
 
-## 2026-12-17 사이트 라이브 결함 1차 수정 (feat/site-live-fixes, 12-16 회의 D절 ①) [잠정 — 재배포 전 리뷰]
+## 2026-12-16 사이트 라이브 결함 1차 수정 (feat/site-live-fixes, 12-16 회의 D절 ①) [잠정 — 재배포 전 리뷰]
 - 고친 것: favicon 404(임시 그림 = 기존 Play 아이콘 `store-assets/play-icon-512.png` 축소, 캐릭터 그림은 바꾸지 않음·정식 아이콘은 오너 선택 뒤 교체) · `og:image` 크기·형식 태그와 `twitter:image` · JSON-LD `offers` 삭제(web-press.md 기준, 시험을 문서에 맞춤) · '겨울에 만나요' → '아직 만들고 있어요' · 페이지마다 다른 description · 내비·푸터 링크 눌리는 높이 44px · 입력 방법을 키보드로(1.0 = 키보드, 12-08 결정; '붓으로 쓴다'·'가장 긴 획은 몸에 남아요' 삭제) · '낱말 하나' → '한 마디'(영어 'one word' → 'one phrase') · CSP에 `script-src 'self'` 추가(스크립트는 아직 더하지 않음, 검사가 `script-src` 밖 출처·unsafe-*를 막음).
 - 끝 슬래시: **pages 범위(Cloudflare Pages)는 폴더 주소의 정본 꼴을 끝 `/`로**(canonical·hreflang·og:url·sitemap·llms.txt·JSON-LD·내부 링크 모두 `urlOf`), **full 범위(Firebase, trailingSlash false)는 끝 `/` 없음 그대로**. 12-13 결정 1의 Play 방침 주소 `/privacy`(308 한 번)는 canonical이 아니라 입구라 그대로 둔다. B6로 Firebase로 옮길 때는 SITE_SCOPE=full 빌드가 끝 `/` 없는 꼴로 나가므로 되돌릴 것이 없다.
 - 그대로 둔 것: 문의 메일은 글자(`mailto:` 없음), 본문 `<!--email_off-->`는 확인만. 첫 화면 구조(버튼 하나 등)는 개편 2번.
