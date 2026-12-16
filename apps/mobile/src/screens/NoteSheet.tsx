@@ -32,6 +32,8 @@ export function NoteSheet({
   saveError,
   onMeta,
   onNotif,
+  mealNudge,
+  onMealNudge,
   onTimes,
   onInkChange,
   onName,
@@ -53,6 +55,9 @@ export function NoteSheet({
   onMeta: (p: Partial<Meta>) => void;
   /** 알림 켬/끔(끄면 예약 취소, 켜면 권한 확인은 GameApp) */
   onNotif: (on: boolean) => void;
+  /** V29 밥 알림 줄: on = 지금 켜짐(v3 세이브 nudgeOptIn), offer = 원격 mealNudgeOffer. 없으면(v2) 줄 없음. 제안이 숨겨져도 이미 켠 사람은 끌 수 있다 */
+  mealNudge?: { on: boolean; offer: boolean };
+  onMealNudge?: (on: boolean) => void;
   onTimes: (bedtimeLocalMin: number, morningLocalMin: number) => void;
   /** M1 '먹 바꾸기'(첫 밤 뒤, 새 획에만): 노트를 닫고 벼루 옆에 네 자루를 놓는다 */
   onInkChange?: () => void;
@@ -130,6 +135,7 @@ export function NoteSheet({
 
       <KText style={styles.section} serif="title">{t('note.notifSection')}</KText>
       <Row label={t('note.notif')} value={meta.notifEnabled} onChange={onNotif} />
+      {mealNudge && onMealNudge && (mealNudge.offer || mealNudge.on) && <Row label={t('note.mealNudge')} value={mealNudge.on} onChange={onMealNudge} />}
 
       <KText style={styles.section} serif="title">{t('note.timesSection')}</KText>
       <Stepper label={t('note.bedtime')} value={clockTime(state.bedtimeLocalMin)} onMinus={() => onTimes(shift(state.bedtimeLocalMin, -30), state.morningLocalMin)} onPlus={() => onTimes(shift(state.bedtimeLocalMin, 30), state.morningLocalMin)} />

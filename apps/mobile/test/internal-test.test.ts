@@ -167,7 +167,7 @@ describe('시험판에서만 새 컨셉 v3·v3 개발 메뉴 켜짐(운영·prev
   });
   it('M4 jeong·hesitation·jeongCaptions도 conceptV3와 같은 규칙(운영 꺼짐, 개발·시험판 켜짐) — 소스로 고정', () => {
     const src = readFileSync(join(root, 'src/features.ts'), 'utf8');
-    for (const id of ['conceptV3', 'jeong', 'hesitation', 'jeongCaptions'])
+    for (const id of ['conceptV3', 'jeong', 'hesitation', 'jeongCaptions', 'mealNudgeOffer'])
       expect(src, id).toMatch(new RegExp(`\\n  ${id}: conceptV3Default\\(\\{ dev: typeof __DEV__ !== 'undefined' && __DEV__ === true, internalTest: INTERNAL_TEST, closedTest: CLOSED_TEST \\}\\),`));
     expect(FEATURE_DEFAULTS.jeong).toBe(false); // 시험 환경(Node) = 운영과 같은 값
   });

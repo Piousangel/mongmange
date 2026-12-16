@@ -119,6 +119,10 @@ export const ko = {
   'notif.title': '몽망이',
   'notif.body': '간밤의 꿈이 현상됐어요',
   'notif.channel': '아침 꿈',
+  // V29 밥 알림(D-27): 3인칭 관찰·먹 낱말만, QA-3 R5 승인 후보 3번. 낱말 금지 목록은 시험 v29-meal-nudge
+  'notif.meal.body': '벼루에서 먹 향이 은은하게 번져요',
+  'notif.meal.channel': '벼루 소식',
+  'notif.mealOffer': '몽망이가 벼루 쪽을 볼 때도 알려 주세요',
 
   // ── 아침 현상 ──
   'morning.sheet.a11y': '물 위에 뜬 한지',
@@ -191,6 +195,7 @@ export const ko = {
   'note.haptics': '진동',
   'note.notifSection': '알림',
   'note.notif': '아침 꿈 알림 · 하루 한 번',
+  'note.mealNudge': '벼루 쪽을 볼 때도 알림',
   'note.timesSection': '잠과 아침',
   'note.bedtime': '잠 시각',
   'note.morning': '아침 시각',

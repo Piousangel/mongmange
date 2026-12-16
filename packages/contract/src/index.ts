@@ -507,6 +507,8 @@ export const REMOTE_FLAG_KEYS = [
   'moonNight',
   'widget',
   'hesitation',
+  /** V29 밥 알림 켜기 제안(사전 문구·노트 줄). 꺼도 이미 켠 사람은 유지 — 끌 수만 있는 안전 플래그(기본 켜짐) */
+  'mealNudgeOffer',
 ] as const;
 export type RemoteFlagKey = (typeof REMOTE_FLAG_KEYS)[number];
 
