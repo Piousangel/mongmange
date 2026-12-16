@@ -185,7 +185,7 @@ describe('되찾은 본문 읽기 = 말 복원 규칙(결정적)', () => {
       expect(v3.jeongOf(b)).toBe(v3.jeongOf(a));
       expect(body(b)).toBe(body(a));
     }
-  });
+  }, 30_000); // 속성 시험: 기기 부하에 따라 4~10초 — 기본 5초 제한에서 흔들려 명시(12-16)
   it('v2 본문·손상 본문은 v3로 읽지 않는다, 새 판은 FutureV3Error', () => {
     expect(() => v3.parseUploadV3(sim.serializeState(fresh().sim, SAVED))).toThrow(/옛 세이브/);
     const o = JSON.parse(body(fresh())) as Record<string, any>;
@@ -257,7 +257,7 @@ describe("'쌓이기만' 병합 — 공방 합집합·정 최댓값(V27b)", () =
         cur = next;
       }
     }
-  });
+  }, 30_000); // 속성 시험: 기기 부하에 따라 4~10초 — 기본 5초 제한에서 흔들려 명시(12-16)
   it('정 자막 횟수(기기 전용)는 같은 몽망이일 때 칸마다 큰 쪽 — 이 기기에서 보인 횟수가 줄지 않음', () => {
     const s = days(2);
     const local = { ...s, v3: { ...s.v3, captionsShown: [3, 0, 1, 0] } };
