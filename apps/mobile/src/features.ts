@@ -11,6 +11,12 @@ export const FEATURE_DEFAULTS = {
   share: true,
   /** 이레 아침 평점 요청 1회 */
   review: true,
+  /**
+   * V29 밥 알림 켜기 제안(원격 플래그와 같은 이름, D-27). 밥은 v3 경로에만 있어 기본값은 `jeong`·`hesitation`과 같게 둔다
+   * (conceptV3를 켜는 빌드에서 켜짐). 설문 통과선(care-rituals 6절)을 넘으면 원격이 끈다(제안만 숨김, 이미 켠 사람은 유지).
+   * 알림 자체는 v3 세이브의 선택값(nudgeOptIn)이 정한다
+   */
+  mealNudgeOffer: conceptV3Default({ dev: typeof __DEV__ !== 'undefined' && __DEV__ === true, internalTest: INTERNAL_TEST, closedTest: CLOSED_TEST }),
   // ── 빌드 2(12-10): M1~M4 ──
   /** M1 타고남(체형·빗 모양) 렌더 */
   birthTraits: false,

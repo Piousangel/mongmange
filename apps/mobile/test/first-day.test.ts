@@ -89,7 +89,10 @@ describe('R8 알림 문구 금지 목록', () => {
     expect(M('en')['notif.body']).toBe('Last night’s dream has surfaced');
   });
   it('예약은 한 곳·고정 id·예약 전 취소 — 하루 1통 이하', () => {
-    const n = src('game/notify.ts');
+    // 아침 꿈 알림 한 곳(밥 알림 `scheduleMealNudge`는 v29-meal-nudge 시험이 같은 규칙으로 따로 본다)
+    const all = src('game/notify.ts');
+    expect(all.match(/scheduleNotificationAsync\(/g)).toHaveLength(2);
+    const n = all.slice(0, all.indexOf('/**\n * 밥 알림(V29'));
     expect(n.match(/scheduleNotificationAsync\(/g)).toHaveLength(1);
     expect(n).toMatch(/const ID = 'mong-morning'/);
     expect(n).toMatch(/identifier: ID/);

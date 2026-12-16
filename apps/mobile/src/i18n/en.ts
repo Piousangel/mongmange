@@ -122,6 +122,9 @@ export const en: Messages = {
   'notif.title': M,
   'notif.body': 'Last night’s dream has surfaced',
   'notif.channel': 'Morning dream',
+  'notif.meal.body': 'A faint scent of ink drifts from the inkstone',
+  'notif.meal.channel': 'Inkstone',
+  'notif.mealOffer': 'Also let me know when Mongmang looks toward the inkstone',
 
   // ── morning ──
   'morning.sheet.a11y': 'Paper floating on the water',
@@ -193,6 +196,7 @@ export const en: Messages = {
   'note.haptics': 'Vibration',
   'note.notifSection': 'Notifications',
   'note.notif': 'Morning dream · once a day',
+  'note.mealNudge': 'Also when it looks toward the inkstone',
   'note.timesSection': 'Sleep & morning',
   'note.bedtime': 'Bedtime',
   'note.morning': 'Morning',

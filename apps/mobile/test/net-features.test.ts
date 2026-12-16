@@ -30,7 +30,7 @@ describe('원격 층', () => {
     expect(asked).toEqual([]);
   });
   it('탈출 계산에 넘기는 번들 값 = FEATURE_DEFAULTS 중 원격 키와 이름이 같은 것(cloud·moonNight·hesitation·jeongCaptions — M4)', () => {
-    expect(remoteBundled()).toEqual({ cloud: FEATURE_DEFAULTS.cloud, moonNight: FEATURE_DEFAULTS.moonNight, hesitation: FEATURE_DEFAULTS.hesitation, jeongCaptions: FEATURE_DEFAULTS.jeongCaptions });
+    expect(remoteBundled()).toEqual({ cloud: FEATURE_DEFAULTS.cloud, moonNight: FEATURE_DEFAULTS.moonNight, hesitation: FEATURE_DEFAULTS.hesitation, jeongCaptions: FEATURE_DEFAULTS.jeongCaptions, mealNudgeOffer: FEATURE_DEFAULTS.mealNudgeOffer }); // V29 밥 알림 켜기 제안
   });
 });
 

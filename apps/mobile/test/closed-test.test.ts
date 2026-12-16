@@ -171,10 +171,10 @@ describe('앱 쪽(buildKind·features)', () => {
     expect(devMenuMode({ dev: false, internalTest: false, closedTest: true })).toBeNull();
     expect(devMenuMode({ dev: true, internalTest: false, closedTest: true })).toBe('full');
   });
-  it('features.ts: conceptV3·jeong·hesitation·jeongCaptions 모두 closedTest를 받는다', () => {
+  it('features.ts: conceptV3·jeong·hesitation·jeongCaptions·mealNudgeOffer 모두 closedTest를 받는다', () => {
     const src = readFileSync(join(root, 'src/features.ts'), 'utf8');
     const calls = src.match(/conceptV3Default\(\{[^}]*\}\)/g) ?? [];
-    expect(calls).toHaveLength(4);
+    expect(calls).toHaveLength(5);
     for (const c of calls) expect(c).toContain('closedTest: CLOSED_TEST');
     expect(CLOSED_TEST).toBe(false); // 시험 환경(Node) = 비공개 테스트 바이너리 아님
     expect(FEATURE_DEFAULTS.conceptV3).toBe(false);

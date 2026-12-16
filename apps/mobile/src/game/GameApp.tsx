@@ -31,7 +31,8 @@ import { useLater } from '../lib/useLater';
 import { syncWidgetValue } from '../widget/sync';
 import { DevPanel } from './DevPanel';
 import { INTERNAL_TEST, devMenuMode } from '../buildKind';
-import { cancelMorning, openSettings, permission, requestPermission, scheduleMorning } from './notify';
+import { cancelMealNudge, cancelMorning, openSettings, permission, requestPermission, scheduleMorning } from './notify';
+import { cancelMealNudgeOnOpen, syncMealNudgeOnBackground } from './mealNudgeFlow';
 import { boot, dispatch, getSnapshot, getV3, goBackground, goForeground, install, isV3Mode, now, onEffects, readBusyOpenNow, saveBusyOpenNow, setMeta, takeBootGreeting, tickNow, tzOffsetNow, useGame } from './store';
 import { InkstoneSheet, WordSheet, type WordPick } from '../screens/V3Sheets';
 import { CUE, DRINK_MS, ECHO_MS, cueLength } from '../render/answer';
@@ -169,6 +170,9 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
   washOpenRef.current = washOpen;
   const [strokeKey, setStrokeKey] = useState(0);
   const [notifPrompt, setNotifPrompt] = useState(false);
+  // V29 사전 문구 화면의 '벼루 쪽을 볼 때도' 선택(기본 꺼짐, D-15·D-27)
+  const [mealOpt, setMealOpt] = useState(false);
+  const mealOfferOn = useFeature('mealNudgeOffer');
   const [screenReader, setScreenReader] = useState(false);
   /** V8 연적 풀림 연출 중(오늘 말이 물에 풀리는 2초). 끝나면 재운다 */
   const [release, setRelease] = useState<{ key: number; strokeId: string; motion: 'water' | 'fade' } | null>(null);
@@ -228,11 +232,13 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
 
   // ── 앱 앞/뒤 전환 → sim. 백그라운드는 sim에 알린 뒤 저장(store). 돌아오면 엔진이 환경음을 되살린다 ──
   useEffect(() => {
+    void cancelMealNudgeOnOpen(); // 콜드 스타트로 열려도 남은 밥 알림을 치운다
     const sub = AppState.addEventListener('change', (st) => {
       setWordSheet((cur) => wordSheetOnAppState(cur, st));
       // 시트 갈기는 background에서 멈춰 그 깸에 남긴다(sim에 백그라운드를 알리기 전, 다음 깸으로 넘어가지 않게)
       sheetGrind({ type: 'appState', state: st, at: Date.now() });
       if (st === 'active') {
+        void cancelMealNudgeOnOpen();
         goForeground();
         reviewAsker.onActive();
         sound.resume();
@@ -244,6 +250,7 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
         goBackground();
         sound.suspend();
         scheduleForBackground();
+        void syncMealNudgeOnBackground();
       }
     });
     const iv = setInterval(() => {
@@ -564,10 +571,29 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
       return;
     }
     setMeta({ notifAsked: true });
+    if (mealOpt && v3On) dispatch({ type: 'mealNudge', on: true });
     void requestPermission().then((p) => {
       if (p === 'granted') recordNotifOk();
       const st = getSnapshot().state;
       if (p === 'granted' && st?.phase === 'asleep') void scheduleMorning(wakeAtReal(st));
+    });
+  };
+  /** 공방 노트 밥 알림 토글(V29): 켤 때는 onNotif와 같은 권한 규칙, 끌 때는 예약을 바로 지운다. 예약 자체는 다음 백그라운드 때 건다 */
+  const onMealNudge = (on: boolean) => {
+    dispatch({ type: 'mealNudge', on });
+    if (!on) {
+      void cancelMealNudge();
+      return;
+    }
+    void permission().then(async (p) => {
+      if (p === 'undetermined') {
+        p = await requestPermission();
+        if (p === 'granted') recordNotifOk();
+      }
+      if (p === 'denied') {
+        flash(t('line.notifDenied'));
+        openSettings();
+      }
     });
   };
   /** 공방 노트 알림 토글: 끄면 예약 취소, 켜면 권한 확인(영구 거절이면 기기 설정 안내) */
@@ -1052,6 +1078,14 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
         <View style={[styles.prompt, { bottom: insets.bottom + 28 }]} accessibilityViewIsModal testID="notif-prompt">
           <KText style={styles.promptText}>{t('notif.ask')}</KText>
           <KText style={styles.promptSub}>{t('notif.askSub')}</KText>
+          {v3On && mealOfferOn && (
+            <Pressable onPress={() => setMealOpt((v) => !v)} style={styles.promptBtn} accessibilityRole="checkbox" accessibilityState={{ checked: mealOpt }} accessibilityLabel={t('notif.mealOffer')} testID="notif-meal-opt">
+              <View style={styles.mealOptRow}>
+                <View style={[styles.mealOptBox, mealOpt && styles.mealOptBoxOn]} />
+                <KText style={[styles.promptSub, { marginTop: 0 }]}>{t('notif.mealOffer')}</KText>
+              </View>
+            </Pressable>
+          )}
           <View style={styles.promptRow}>
             <Pressable onPress={() => answerPrompt(false)} style={styles.promptBtn} accessibilityRole="button" accessibilityLabel={t('notif.no')} testID="notif-no">
               <KText style={styles.promptBtnText}>{t('notif.no')}</KText>
@@ -1078,6 +1112,8 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
             if (p.lang !== undefined && getSnapshot().meta.notifEnabled && st?.phase === 'asleep') void scheduleMorning(wakeAtReal(st));
           }}
           onNotif={onNotif}
+          mealNudge={full ? { on: full.v3.meal.nudgeOptIn, offer: mealOfferOn } : undefined}
+          onMealNudge={onMealNudge}
           onTimes={(b, m) => dispatch({ type: 'setTimes', bedtimeLocalMin: b, morningLocalMin: m })}
           onInkChange={() => {
             setNoteOpen(false);
@@ -1210,6 +1246,9 @@ const styles = StyleSheet.create({
   prompt: { position: 'absolute', left: 20, right: 20, paddingVertical: 18, paddingHorizontal: 18, borderRadius: 12, backgroundColor: 'rgba(13,17,32,0.82)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(233,226,210,0.35)' },
   promptText: { fontFamily: SERIF, fontSize: 16, color: PALETTE.night.text, textAlign: 'center', letterSpacing: track.serif(16) },
   promptSub: { marginTop: 6, fontFamily: SANS, fontSize: 13, color: PALETTE.night.textSub, textAlign: 'center' },
+  mealOptRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  mealOptBox: { width: 16, height: 16, borderRadius: 3, borderWidth: 1, borderColor: 'rgba(233,226,210,0.6)' },
+  mealOptBoxOn: { backgroundColor: 'rgba(233,226,210,0.85)' },
   promptRow: { marginTop: 12, flexDirection: 'row', justifyContent: 'center', gap: 24 },
   promptBtn: { minHeight: 44, minWidth: 88, justifyContent: 'center', alignItems: 'center' },
   promptBtnText: { fontFamily: SANS, fontSize: 15, color: PALETTE.night.textSub },

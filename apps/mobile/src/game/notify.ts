@@ -6,24 +6,32 @@
 import { subscribeLocale, t } from '../i18n';
 
 type ExpoNotifications = typeof import('expo-notifications');
-const loaded: ExpoNotifications | null = (() => {
+let loaded: ExpoNotifications | null = (() => {
   try {
     return require('expo-notifications') as ExpoNotifications;
   } catch {
     return null;
   }
 })();
-const Notifications: ExpoNotifications =
-  loaded ??
-  (new Proxy({} as ExpoNotifications, {
-    get() {
-      throw new Error('expo-notifications native module missing');
-    },
-  }));
+const missing = new Proxy({} as ExpoNotifications, {
+  get() {
+    throw new Error('expo-notifications native module missing');
+  },
+});
+let Notifications: ExpoNotifications = loaded ?? missing;
 import { Linking, Platform } from 'react-native';
+import { MEAL_NUDGE_ID, mealNudgeBodyKey } from './mealNudge';
+
+/** 시험 전용: 지연 로드(require)에는 vi.mock이 닿지 않아 가짜 모듈을 직접 꽂는다(null = 되돌림) */
+export function __setNotificationsForTest(m: ExpoNotifications | null): void {
+  loaded = m;
+  Notifications = m ?? missing;
+  ready = false;
+}
 
 const CHANNEL = 'morning';
 const ID = 'mong-morning';
+const MEAL_CHANNEL = 'meal-nudge';
 let ready = false;
 let queue: Promise<unknown> = Promise.resolve();
 
@@ -43,6 +51,7 @@ function setup() {
 
 function setChannel() {
   Notifications.setNotificationChannelAsync(CHANNEL, { name: t('notif.channel'), importance: Notifications.AndroidImportance.DEFAULT }).catch(() => {});
+  Notifications.setNotificationChannelAsync(MEAL_CHANNEL, { name: t('notif.meal.channel'), importance: Notifications.AndroidImportance.LOW }).catch(() => {});
 }
 
 function enqueue<T>(job: () => Promise<T>, fallback: T): Promise<T> {
@@ -90,6 +99,35 @@ export function scheduleMorning(at: number): Promise<NotifyResult> {
     });
     return 'scheduled';
   }, 'off');
+}
+
+/**
+ * 밥 알림(V29, D-27): 늘 하나만. 먼저 같은 id를 지우고 건다(Android 재부팅 복구 저장소에 둘이 남지 않게).
+ * 권한이 이미 있을 때만(묻지 않는다). id 고정·data 비움·반복 없음. 문구 고르기는 깸 번호·난수뿐(말과 무관).
+ */
+export function scheduleMealNudge(at: number): Promise<NotifyResult> {
+  setup();
+  return enqueue(async (): Promise<NotifyResult> => {
+    await Notifications.cancelScheduledNotificationAsync(MEAL_NUDGE_ID).catch(() => {});
+    const p = await Notifications.getPermissionsAsync();
+    if (!p.granted) return 'denied';
+    // 지난 시각 거름은 계산(mealNudgeAt, 앱 시계)이 이미 했다
+    await Notifications.scheduleNotificationAsync({
+      identifier: MEAL_NUDGE_ID,
+      content: { body: t(mealNudgeBodyKey(Math.floor(at / 86_400_000))), data: {} },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at, channelId: MEAL_CHANNEL },
+    });
+    return 'scheduled';
+  }, 'off');
+}
+
+/** 예약과 알림 센터에 남은 밥 알림을 id로만 지운다(꿈 알림을 함께 지우지 않는다) */
+export function cancelMealNudge(): Promise<void> {
+  setup();
+  return enqueue(async () => {
+    await Notifications.cancelScheduledNotificationAsync(MEAL_NUDGE_ID).catch(() => {});
+    await Notifications.dismissNotificationAsync(MEAL_NUDGE_ID).catch(() => {});
+  }, undefined);
 }
 
 export function cancelMorning(): Promise<void> {
