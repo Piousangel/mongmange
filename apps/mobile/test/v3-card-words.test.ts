@@ -42,7 +42,8 @@ describe('카드 말(스크린리더·앨범 캡션)', () => {
   it('화면 연결: 아침·크게 보기의 cardA11y와 앨범 캡션·설명이 그 카드의 mong을 넘긴다(정적 검사)', () => {
     const src = (p: string) => readFileSync(path.join(__dirname, '../src', p), 'utf8');
     const note = src('screens/NoteSheet.tsx');
-    expect(src('screens/MorningScreen.tsx')).toMatch(/cardA11y\(developed\.card, text, \[caption, firstDream\], cardMong\)/);
+    // I-265(12-16): 돌아온 날은 합친 밤 줄을 읽지 않게 카드만 감싸 넘긴다 — mong을 넘기는 것은 그대로
+    expect(src('screens/MorningScreen.tsx')).toMatch(/cardA11y\((?:lightReturn \? \{ \.\.\.developed\.card, nightsMerged: 1 \} : )?developed\.card, text, \[caption, firstDream\], cardMong\)/);
     expect(note).toMatch(/cardA11y\(card, line, \[caption\], mong\)/);
     expect(note).toMatch(/cardA11y\(c, pastLine\(c\), \[\], cardMongOf\?\.\(c\)\)/);
     expect(note).toMatch(/motif: cardWords\(c, cardMongOf\?\.\(c\)\)\.motif/);

@@ -36,7 +36,7 @@
 
 - **판정 규칙(D-06)**: `name-test-survey.md` 1부의 "첫인상 단어 한 개" 자유응답에서 **피부병·mange 연상이 10명 중 1명 이상이면 탈락**. 남은 후보 중 발음 일치율이 높은 것을 고른다. 확정 직후 상표 검색(KIPRIS, USPTO, EUIPO)을 출시·정책 담당이 한다.
 - ": A Drop of Ink" 꼬리는 세 후보 공통이다. 이름만으로 무엇인지 모르는 문제를 덜고 'ink'로 검색에 걸린다. v3에서도 '먹 한 방울'은 그대로다(D-26은 동사만 바꿈).
-- App Store 부제: **`Raise it with one phrase a day`(30자)** 권장(aso-geo 1-2). 대안 `One word in ink, 28 nights`(26자 — FACTS 태그라인을 숫자로 줄인 것, 숫자 표기는 원어민 검수 때 판단). v2 안 `Draw one stroke a day`는 버림(D-26).
+- App Store 부제: **`Raise it with one word a day`(28자)** 권장(aso-geo 1-2). 대안 `One word in ink, 28 nights`(26자 — FACTS 태그라인을 숫자로 줄인 것, 숫자 표기는 원어민 검수 때 판단). v2 안 `Draw one stroke a day`는 버림(D-26).
 
 ---
 
@@ -45,9 +45,9 @@
 | 자리 | 언어 | 문구 | 글자 수 |
 |---|---|---|---|
 | Play 짧은 설명 | 한국어 | **먹으로 쓴 한 마디, 스물여덟 밤. 날마다 한 마디를 건네면 몽망이가 몸으로 대답해요.** | 48 |
-| Play 짧은 설명 | 영어 | **One phrase in ink, twenty-eight nights. Type a phrase; it answers with its body.** | 80 |
+| Play 짧은 설명 | 영어 | **One word in ink, twenty-eight nights. Type a word; it answers with its body.** | 76 |
 | App Store 홍보 문구 | 한국어 | 먹으로 쓴 한 마디, 스물여덟 밤. 날마다 한 마디를 건네면 몽망이가 그 글자를 마시고 몸으로 대답해요. | 58 |
-| App Store 홍보 문구 | 영어 | One phrase in ink, twenty-eight nights. Type one phrase each day, and it drinks the letters and answers with its body. | 118 |
+| App Store 홍보 문구 | 영어 | One word in ink, twenty-eight nights. Type one word each day, and it drinks the letters and answers with its body. | 114 |
 
 - 첫 문장은 FACTS F1 태그라인, 둘째 문장은 F2 요약을 줄인 것이다. 사이트·스토어·SNS가 같은 한 줄을 반복해 한 대상으로 묶이게 한다(aso-geo 0-2).
 - 영어 짧은 설명은 'a day'를 넣으면 83자로 넘쳐 뺐다(aso-geo 1-2). 영어 홍보 문구는 영문명이 확정되기 전이라 이름 대신 'it'을 썼다.
@@ -106,13 +106,13 @@ A single drop of ink falls onto hanji paper.
 Touch it, and the ink parts to open two small eyes.
 
 Mongmangi is a tiny, round drop of ink.
-Each day, hand Mongmangi one phrase. Mongmangi drinks the letters and answers with its body.
+Each day, hand Mongmangi one word. Mongmangi drinks the letters and answers with its body.
 That is how it grows, over twenty-eight nights.
 
 - Inkstone, brush, water dropper
 Grind ink on the inkstone. How long you grind sets how much ink there is and how dark it is.
-Type the phrase of the day and hand it to Mongmangi.
-At night, let a drop of water fall from the water dropper to put it to sleep. The water loosens the phrase into that night's dream.
+Type the word of the day and hand it to Mongmangi.
+At night, let a drop of water fall from the water dropper to put it to sleep. The water loosens the word into that night's dream.
 In the morning, lift the paper from the water and keep last night's dream as a card.
 
 - It grows from the words you write
@@ -333,9 +333,9 @@ A brush, an inkstone, a water dropper, and a single drop of ink. A story of twen
 | 1 | 다 자란 몽망이(낙관) + 아침 꿈 카드 | 쓴 말로 자란 몽망이 | Grown from the words you wrote |
 | 2 | 첫 터치, 눈이 열리는 순간 | 손끝이 닿으면 눈을 떠요 | Touch it, and it opens its eyes |
 | 3 | 벼루에 먹을 가는 중 | 벼루에 먹을 갈아요 | Grind ink on the inkstone |
-| 4 | 한 마디를 적어 건네는 중 | 오늘의 한 마디를 건네요 | Hand over the phrase of the day |
+| 4 | 한 마디를 적어 건네는 중 | 오늘의 한 마디를 건네요 | Hand over the word of the day |
 | 5 | 글자를 마시고 몸짓으로 대답하는 순간 | 글자를 마시고 몸으로 대답해요 | It drinks the letters and answers with its body |
-| 6 | 밤, 연적의 물 위에서 잠든 몽망이 | 물이 말을 풀어 꿈이 돼요 | The water loosens the phrase into a dream |
+| 6 | 밤, 연적의 물 위에서 잠든 몽망이 | 물이 말을 풀어 꿈이 돼요 | The water loosens the word into a dream |
 | 7 | 아침, 물 위의 한지를 건져 올림 | 아침마다 간밤의 꿈 한 장 | Each morning, last night's dream |
 
 - 규격은 03 문서 6-2·6-3절(Apple iPhone medium 필수, Google 9:16 세로 3장 이상, 피처 그래픽 1024×500, 미리보기 영상 25초 안팎 1편).

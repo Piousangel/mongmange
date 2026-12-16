@@ -60,7 +60,7 @@ describe('출시 전 판 페이지', () => {
     expect(ko).toContain('<html lang="ko">');
     expect(en).toContain('<html lang="en">');
     expect(text(ko)).toContain('먹으로 쓴 한 마디, 스물여덟 밤.');
-    expect(text(en)).toContain('One phrase in ink, twenty-eight nights.');
+    expect(text(en)).toContain('One word in ink, twenty-eight nights.');
     expect(text(ko)).toContain('아직 만들고 있어요');
     expect(text(en)).toContain('Still in the making'); // 계절 없는 말(영문 검수 H2 — NZ·PH)
     expect(text(ko)).toContain('정식 출시 30일 뒤 지워요');
@@ -131,7 +131,7 @@ describe('출시 전 판 페이지', () => {
     for (const s of [...FACTS.en.day, ...FACTS.en.privacyNow, ...FACTS.en.privacyPlan, ...FACTS.en.not]) expect(en).toContain(s);
   });
 
-  it('영문 검수 11-25 반영: 오역·계절·v2 내부어 없음, 하루 셋째 줄은 스토어 v0.5와 같은 문장, \'지금\'은 빌드 2 테스터판 1-1·1-2와 같은 사실', () => {
+  it('영문 검수 11-25 반영: 오역·계절·v2 내부어 없음, 하루 셋째 줄은 스토어 v0.5와 같은 문장, \'지금\'은 빌드 2 테스터판 1-1과 같은 사실', () => {
     const { read } = built();
     const en = [read('en/index.html'), read('en/facts/index.html'), read('en/press/index.html')].map(text).join(' ');
     const ko = [read('index.html'), read('facts/index.html')].map(text).join(' ');
@@ -141,10 +141,12 @@ describe('출시 전 판 페이지', () => {
     expect(FACTS.ko.day[2]).toBe('밤에는 연적에서 물 한 방울을 떨어뜨려 재워요. 물이 말을 풀어 그날 밤 꿈이 돼요.');
     const facts = { ko: text(read('facts/index.html')), en: text(read('en/facts/index.html')) };
     expect(`${facts.ko} ${facts.en}`).not.toMatch(/테스트 신청 메일뿐|The only personal information we receive now/);
-    expect(facts.ko).toMatch(/두 번째 실행부터 하루 한 번[^.]*업데이트 서버/);
-    expect(facts.ko).toMatch(/ML Kit으로 기기 안에서 읽어요[^]*진단 정보/);
-    expect(facts.en).toMatch(/From its second launch[^.]*update server once a day/);
-    expect(facts.en).toMatch(/ML Kit[^.]*\. It downloads a recognition model[^.]*diagnostic data/);
+    expect(facts.ko).toMatch(/업데이트 확인 요청을 보내지 않아요/);
+    expect(facts.ko).toMatch(/한 마디는 키보드로 적어요[^]*저장하지 않고/);
+    expect(facts.en).toMatch(/does not send update checks/);
+    expect(facts.en).toMatch(/type your word of the day on the keyboard[^.]*not stored/);
+    // 1.0은 키보드 입력 — ML Kit·손글씨 인식 문장은 사이트(사실·FAQ)에 0
+    expect(`${facts.ko} ${facts.en}`).not.toMatch(/ML Kit|손글씨|handwriting|recognition model|diagnostic data/i);
     for (const t of Object.values(facts)) expect(t).toMatch(/30일 뒤 지워요|30 days after the official launch/);
   });
 
@@ -176,11 +178,11 @@ describe('출시 전 판 페이지', () => {
 });
 
 describe('/privacy 두 모드(PM 11-25 웹 리뷰 결정)', () => {
-  it('W1·W5 출시 전 모드(기본): /privacy·/en/privacy = 빌드 2 테스터판 방침 — 1-1 업데이트 확인·1-2 손글씨 인식 문장, \'지금 받는 것 = 메일뿐\' 문장 없음, 외부 링크는 Google 문서 두 곳만', () => {
+  it('W1·W5 출시 전 모드(기본): /privacy·/en/privacy = 빌드 2 테스터판 방침 — 1-1 업데이트 확인 요청 없음·ML Kit 문장 0, \'지금 받는 것 = 메일뿐\' 문장 없음, 외부 링크는 Google 문서 한 곳만', () => {
     const { read, r } = built();
     const want = {
-      ko: { h1: '몽망이 키우기 테스트 빌드 개인정보처리방침', s11: '두 번째 실행부터 기기 날짜로 하루 한 번', s12: '쓴 글씨(획)와 인식 결과는 Google이나 운영자에게 보내지 않습니다', mail: 'Cloudflare 이메일 라우팅을 거쳐 운영자의 Gmail로 전달됩니다', d30: '정식 출시 30일 뒤' },
-      en: { h1: 'Privacy Policy for the Mongmangi Test Build', s11: "once a day by your device's calendar, starting from the second launch", s12: 'Your handwriting (strokes) and the recognition result are not sent to Google or to us.', mail: 'Cloudflare Email Routing', d30: '30 days after the official launch' },
+      ko: { h1: '몽망이 키우기 테스트 빌드 개인정보처리방침', s11: '이 테스트 빌드는 업데이트 확인 요청을 보내지 않습니다', mail: 'Cloudflare 이메일 라우팅을 거쳐 운영자의 Gmail로 전달됩니다', d30: '정식 출시 30일 뒤' },
+      en: { h1: 'Privacy Policy for the Mongmangi Test Build', s11: 'This test build does not send update checks', mail: 'Cloudflare Email Routing', d30: '30 days after the official launch' },
     };
     for (const [f, lang] of [['privacy/index.html', 'ko'], ['en/privacy/index.html', 'en']]) {
       const h = read(f);
@@ -188,13 +190,14 @@ describe('/privacy 두 모드(PM 11-25 웹 리뷰 결정)', () => {
       const w = want[lang];
       expect(h).toContain(`<h1>${w.h1}</h1>`);
       expect(h).toMatch(/id="s-1-1"/);
-      expect(h).toMatch(/id="s-1-2"/);
-      for (const s of [w.s11, w.s12, w.mail, w.d30, CONTACT, OFFICER]) expect(t, `${lang}: ${s}`).toContain(s);
-      // 옛 출시 전 안내의 '지금 받는 것 = 테스트 신청 메일뿐' 문장은 빌드 2가 업데이트 확인·ML Kit을 보내므로 사실이 아니다
+      expect(h).not.toMatch(/id="s-1-2"/);
+      expect(t, `${lang}: ML Kit·손글씨 인식 문장 0`).not.toMatch(/ML Kit|손글씨 인식|Digital Ink|handwriting recognition/i);
+      for (const s of [w.s11, w.mail, w.d30, CONTACT, OFFICER]) expect(t, `${lang}: ${s}`).toContain(s);
+      // 옛 출시 전 안내의 '지금 받는 것 = 테스트 신청 메일뿐' 문장은 빌드 2는 서버로 보내는 것이 없고 기기 안 정보를 설명하므로 이 문장은 쓰지 않는다
       expect(t).not.toMatch(/테스트 신청 메일뿐|Only email asking to join|The only personal information we receive now/);
       expect(h).not.toMatch(/id="s-1[4-9]"|id="s-17"/);
       const ext = [...h.matchAll(/href="(https?:\/\/[^"]+)"/g)].map((m) => m[1]).filter((u) => !u.startsWith(ORIGIN));
-      expect([...new Set(ext)].sort(), lang).toEqual(['https://developers.google.com/ml-kit/android-data-disclosure', 'https://support.google.com/policies?p=privpol_privts']);
+      expect([...new Set(ext)].sort(), lang).toEqual(['https://support.google.com/policies?p=privpol_privts']);
     }
     // 정본에는 메모·기입 칸이 남아 있다 → 경고(출시 모드면 실패한다는 안내)
     expect(r.warnings.join('\n')).toMatch(/내부 메모·오너 기입 칸 \d+곳 — 출시 모드/);
@@ -482,7 +485,7 @@ describe('check() — 출시 전 판을 고장 내면 잡는다', () => {
     expect(breaks((b) => edit(b, 'facts/index.html', `<p>${FACTS.ko.faq[2][1]}</p>`, '<p>무료예요.</p>'))).toMatch(/FAQ 구조화 데이터 '무료인가요\?'/);
   });
   it('느낌표·이모지가 들어오면 실패(몽망이 톤)', () => {
-    expect(breaks((b) => edit(b, 'index.html', '아직 만들고 있어요</h2>', '아직 만들고 있어요!</h2>'))).toMatch(/느낌표/);
+    expect(breaks((b) => edit(b, 'index.html', '하지 않는 것</h2>', '하지 않는 것!</h2>'))).toMatch(/느낌표/);
     expect(breaks((b) => edit(b, 'en/press/index.html', 'Press kit</h1>', 'Press kit \u{1F3A8}</h1>'))).toMatch(/이모지/);
   });
   it('sitemap에서 페이지가 빠지거나, robots가 색인 페이지를 막거나 Sitemap 줄이 없거나, llms.txt가 엉뚱한 곳을 가리키면 실패', () => {

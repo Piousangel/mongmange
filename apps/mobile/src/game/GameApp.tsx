@@ -34,7 +34,7 @@ import { INTERNAL_TEST, devMenuMode } from '../buildKind';
 import { cancelMorning, openSettings, permission, requestPermission, scheduleMorning } from './notify';
 import { boot, dispatch, getSnapshot, getV3, goBackground, goForeground, install, isV3Mode, now, onEffects, setMeta, takeBootGreeting, tickNow, tzOffsetNow, useGame } from './store';
 import { InkstoneSheet, WordSheet, type WordPick } from '../screens/V3Sheets';
-import { CUE, cueLength } from '../render/answer';
+import { CUE, DRINK_MS, ECHO_MS, cueLength } from '../render/answer';
 import type { V3Home } from '../screens/GameHome';
 import {
   CAPTION_FADE_MS,
@@ -53,7 +53,7 @@ import {
   type GreetQueue,
 } from './v3Flow';
 import { GREET_MS } from '../render/answer';
-import { A11Y_GRIND_MS, WORD_SHEET_INITIAL, dropperPlan, cueOf, firstObjectCue, handoverEvent, homeMournOf, shareOmitNights, sheetGrindMode, sheetGrindOn, sheetGrindStep, wordSheetClose, wordSheetOnAppState, WORD_CHIP_KEYS, chipsThatFit, tomorrowNoteShown, wordChipsShown, type SheetGrindEvent, type V3Cue } from './v3Flow';
+import { A11Y_GRIND_MS, WORD_SHEET_INITIAL, answerA11yText, answerSoundPlan, obsCaptionKey, type ObsKey, dropperPlan, cueOf, firstObjectCue, handoverEvent, homeMournOf, shareOmitNights, sheetGrindMode, sheetGrindOn, sheetGrindStep, wordSheetClose, wordSheetOnAppState, WORD_CHIP_KEYS, chipsThatFit, tomorrowNoteShown, wordChipsShown, type SheetGrindEvent, type V3Cue } from './v3Flow';
 import { rejectText } from './text';
 import { requestReview } from './review';
 import { createReviewAsker, firstDayNotifOf } from './reviewPolicy';
@@ -290,6 +290,18 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
         if (Platform.OS === 'ios') announce(text);
       }, wait);
     };
+    /** V7 관찰 자막: 따라 하기가 끝날 즈음 같은 자막 띠에 한 줄. 보인 순간에만 횟수를 센다(애도 날·건너뛴 경우는 세지 않음) */
+    const showObsCaption = (key: ObsKey, sense: string, delay: number) => {
+      const wait = Math.max(delay, captionBusyUntil.current - Date.now());
+      captionBusyUntil.current = Date.now() + wait + CAPTION_HOLD_MS + CAPTION_FADE_MS + 200;
+      later(() => {
+        if (kindRef.current !== 'day' || !textAllowed(Date.now(), quiet.current.until)) return;
+        const text = t(key);
+        setCaption({ text, key: ++cueSeq.current });
+        // 스크린리더: 대답 알림(announce)이 이미 이 문장을 읽는다 — 여기서 다시 읽지 않는다
+        dispatch({ type: 'obsCaption', sense });
+      }, wait);
+    };
     const handle = (effects: v3.V3Effect[], ev: Parameters<Parameters<typeof onEffects>[0]>[1], st: sim.State) => {
         setNowT(now());
         lightReturn.current = v3.returnDayStep(lightReturn.current, effects, ev);
@@ -340,9 +352,15 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
                 // R11: 애도 날(홈 애도)·곁 대답(그물)이 아니고 첫 7밤이면, 대답 몸짓이 끝난 뒤 '내일 꿈' 한 줄
                 const b = getSnapshot().v3;
                 const mourn = b ? homeMournOf(st.cards, v3.cardScenes({ sim: st, v3: b })) : false;
+                // V7: 관찰 자막(그 말결 처음 세 번, 애도 날 제외) → 다음에 '내일 꿈' 한 줄. 같은 띠라 자막이 먼저 자리를 잡는다
+                const due = pick.interpretation.kind === 'sense' && !!b && v3.obsCaptionDue({ sim: st, v3: b }, pick.interpretation.sense);
+                const obsKey = obsCaptionKey(pick.interpretation, { due, mourn });
+                if (obsKey && pick.interpretation.kind === 'sense') showObsCaption(obsKey, pick.interpretation.sense, DRINK_MS + ECHO_MS);
                 if (tomorrowNoteShown({ cards: st.cards.length, mourn, net: answer.net })) showTomorrowNote(cueLength(answer.kind) + 300);
-                // 모든 대답에 같은 알림 한 줄(곁 대답만 다르면 위기 판정이 들린다, 리뷰 M2)
-                announce(t('v3.answer.a11y'));
+                // 소리: 먹이 몸에 닿을 때 한 번(소리 끔은 엔진이 막는다)
+                for (const snd of answerSoundPlan(pick.interpretation)) later(() => sound.play(snd.event), snd.atMs);
+                // 대답 알림 한 줄: 자막이 나오는 대답은 그 문장, 나머지는 모두 같은 줄(곁 대답만 다르면 위기 판정이 들린다, 리뷰 M2)
+                announce(answerA11yText(obsKey ? t(obsKey) : null, t('v3.answer.a11y')));
               }
               if (st.strokesTotal === 1) later(() => flash(t('v3.line.firstWord'), 4000), 4400);
               break;
@@ -679,6 +697,8 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
   }, [developed, v3On]); // eslint-disable-line react-hooks/exhaustive-deps -- v3On은 fullRef 안의 v3 유무 신호(리뷰 L4)
   // 꿈 공책(앨범·크게 보기): 카드마다 처음부터 다시 세지 않게 한 번에 센다. 카드·말이 바뀔 때만 다시
   const cardScenes = useMemo(() => (state && snap.v3 ? v3.cardScenes({ sim: state, v3: snap.v3 }) : null), [state, snap.v3]);
+  // V45 접어 둔 밤(기기 전용 칸) — 공유 제외와 아침 카드 '접어 두기' 표시에 쓴다
+  const foldedNights = useMemo(() => (state && snap.v3 ? v3.foldedNights({ sim: state, v3: snap.v3 }) : new Set<number>()), [state, snap.v3]);
   // V48: 애도 날(홈 애도 = 마지막 꿈 카드 차림이 애도, v3Flow homeMournOf)은 햅틱 0. 소리는 그대로. 보수안 — 위기 날은 판정 신호가 아직 없다
   const mournNow = homeMournOf(state?.cards ?? [], cardScenes);
   useEffect(() => {
@@ -752,7 +772,9 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
         state={state}
         developed={developed}
         cardMong={cardMong}
-        omitNights={shareOmitNights(cardScenes)}
+        omitNights={shareOmitNights(cardScenes, foldedNights)}
+        folded={developed ? foldedNights.has(developed.card.night) : false}
+        onFold={developed ? (on) => dispatch({ type: 'fold', night: developed.card.night, on }) : undefined}
         lightReturn={lightReturn.current}
         volume={v3On}
         look={look}

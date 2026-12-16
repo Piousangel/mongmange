@@ -292,7 +292,7 @@ export function dispatch(input: EventInput): Effect[] {
     applyV3(step, ev, true);
     return step.effects;
   }
-  if (ev.type === 'write' || ev.type === 'offer' || ev.type === 'mealNudge' || ev.type === 'call' || ev.type === 'jeongCaption') return [];
+  if (ev.type === 'write' || ev.type === 'offer' || ev.type === 'mealNudge' || ev.type === 'call' || ev.type === 'jeongCaption' || ev.type === 'obsCaption' || ev.type === 'fold') return [];
   const step = sim.reduce(s, ev);
   apply(step, ev, true);
   return step.effects;

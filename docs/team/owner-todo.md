@@ -81,3 +81,9 @@
 7. 알림 권한 허용 → 다음 날 아침 알림이 하루 1통만 오는지(R8, 다음 날 확인)
 8. 공유 버튼 → 시스템 공유 창이 열리는지(인스타·스레드·카톡 직접 공유는 플래그 꺼짐이라 이번에는 안 보이는 게 정상)
 이상한 곳은 화면 녹화나 캡처 한 장과 번호만 주시면 된다.
+
+## 12-16 밤 추가 (처리방침 대조, `docs/release/privacy-crosscheck-2026-12-16.md`)
+- `eas env`로 `closed-test` 환경에 `EXPO_PUBLIC_API_BASE`·`STATIC_BASE`·`SUPABASE_*`가 없는지 확인(팀은 EAS 환경 변수를 읽지 않음). 있으면 테스터판 방침 '보내는 것 0'이 틀어진다.
+- 게시용 방침 v3.3의 ML Kit 항목: 지울지 '1.x 이월'로 둘지(법률 확인).
+- Data safety·App Privacy 답안: 지금 코드 기준 '수집 안 함·공유 안 함' 초안 — W8 네트워크 캡처 뒤 확정, Play Console 입력은 오너.
+- `expo-notifications`가 Android에서 Firebase 설치 id를 만드는지(AAB 매니페스트·네트워크 캡처로 확인).

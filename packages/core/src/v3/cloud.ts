@@ -231,10 +231,27 @@ export function stackV3(target: V3State, other: V3State | null): V3State {
     const a = target.v3.captionsShown ?? other.v3.captionsShown.map(() => 0);
     captionsShown = a.map((n, i) => Math.max(n, other.v3.captionsShown![i] ?? 0));
   }
+  let obsShown = target.v3.obsShown;
+  if (same && other.v3.obsShown) {
+    const a = target.v3.obsShown ?? {};
+    obsShown = { ...a };
+    for (const [k, n] of Object.entries(other.v3.obsShown)) obsShown[k] = Math.max(a[k] ?? 0, n);
+  }
+  // V45 접어 둔 밤(기기 전용): 같은 몽망이면 합집합(칸마다 큰 쪽) — 접은 날이 되찾기로 다시 공유물에 들어가지 않게
+  let folded = target.v3.folded;
+  if (same && other.v3.folded) {
+    const a = target.v3.folded ?? {};
+    folded = { ...a };
+    for (const [k, n] of Object.entries(other.v3.folded)) folded[k] = Math.max(a[k] ?? 0, n);
+  }
+  const foldSame = JSON.stringify(folded ?? null) === JSON.stringify(target.v3.folded ?? null);
+  const obsSame = JSON.stringify(obsShown ?? null) === JSON.stringify(target.v3.obsShown ?? null);
   const capSame = (captionsShown ?? []).join() === (target.v3.captionsShown ?? []).join() && (captionsShown === undefined) === (target.v3.captionsShown === undefined);
-  if (sim === target.sim && samePantry(pantry, target.v3.pantry) && capSame) return target;
+  if (sim === target.sim && samePantry(pantry, target.v3.pantry) && capSame && obsSame && foldSame) return target;
   const v3: V3Block = { ...target.v3, pantry };
   if (captionsShown !== undefined) v3.captionsShown = captionsShown;
+  if (obsShown !== undefined) v3.obsShown = obsShown;
+  if (folded !== undefined) v3.folded = folded;
   return { sim, v3 };
 }
 

@@ -70,6 +70,8 @@ export const FACTS = {
   ko: {
     name: '몽망이 키우기',
     tagline: '먹으로 쓴 한 마디, 스물여덟 밤.', // F1 D-26
+    lead: '날마다 한 마디를 키보드로 적으면 몽망이가 그 말을 마시고 몸으로 대답해요.', // F2의 둘째 문장(첫 화면 부제)
+    morning: '아침마다 꿈 카드가 한 장 남아요.', // F14 첫 답의 뒷절(하루 3단계의 '돌아오는 것')
     summary: '한지 위의 먹 한 방울, 몽망이를 키우는 모바일 게임이에요. 날마다 한 마디를 키보드로 적으면 몽망이가 그 말을 마시고 몸으로 대답해요. 스물여덟 밤 동안 그렇게 자라요.', // F2 D-26
     day: ['벼루에 먹을 갈아요. 간 만큼 먹의 양과 진하기가 정해져요.', '키보드로 오늘의 한 마디를 적어요. 몽망이가 그 말을 마시고 몸으로 대답해요.', '밤에는 연적에서 물 한 방울을 떨어뜨려 재워요. 물이 말을 풀어 그날 밤 꿈이 돼요.'], // F3 D-26 (스토어 v0.5 3-1과 같은 문장)
     rows: [
@@ -81,11 +83,11 @@ export const FACTS = {
       ['만든 사람', '1인 개발'], // F10
       ['문의', CONTACT], // F11
     ],
-    // F12: 지금 사실(이 사이트·빌드 2 테스터판 방침 1-1·1-2·4절). 사이트 게시일 = 빌드 2 배포일 전제
+    // F12: 지금 사실(이 사이트·빌드 2 테스터판 방침 1-1·4절). 사이트 게시일 = 빌드 2 배포일 전제
     privacyNow: [
       '이 사이트는 쿠키와 분석 도구를 쓰지 않아요.',
-      'Android 테스트 빌드는 두 번째 실행부터 하루 한 번 운영자의 업데이트 서버에 새 버전이 있는지 물어요. 이 요청으로는 설치나 기기를 구별할 수 없어요.',
-      '테스트 빌드는 손글씨를 Google ML Kit으로 기기 안에서 읽어요. 처음 쓸 때 인식 모델을 Google에서 내려받고, 기능이 도는 동안 Google에 진단 정보가 가요. 쓴 글씨와 인식 결과는 Google이나 운영자에게 보내지 않아요.',
+      '테스트 빌드는 업데이트 확인 요청을 보내지 않아요. 새 버전은 Google Play로 받아요.',
+      '한 마디는 키보드로 적어요. 적은 글자는 저장하지 않고 Google이나 운영자에게도 보내지 않아요.',
       '이용 통계, 링크로 공유, 맡겨 두기는 테스트 빌드에서 꺼져 있어 계정이 만들어지지 않아요.',
       '테스트 신청 메일은 테스터 등록과 연락에만 쓰고, 정식 출시 30일 뒤 지워요.',
     ],
@@ -101,7 +103,7 @@ export const FACTS = {
       ['언제 나오나요?', '준비 중이에요. 날짜는 테스트를 마친 뒤 정해요. 지금은 Android 비공개 테스트를 준비하고 있어요.'],
       ['무료인가요?', '무료로 내려받아요. 확률형 아이템과 화면을 가리는 광고는 넣지 않아요.'],
       ['어떤 기기에서 할 수 있나요?', 'iPhone(iOS)과 Android 폰이에요. 한국어와 영어를 지원해요.'],
-      ['제가 쓴 글씨가 서버로 가나요?', '아니요. 테스트 빌드는 글씨를 Google ML Kit으로 기기 안에서 읽고, 쓴 글씨와 인식 결과는 Google이나 운영자에게 보내지 않아요. 정식 출시판의 내용은 출시 때 개인정보처리방침에 적어요.'],
+      ['제가 적은 글자가 서버로 가나요?', '아니요. 한 마디는 키보드로 적고, 적은 글자는 저장하지 않으며 Google이나 운영자에게도 보내지 않아요. 정식 출시판의 내용은 출시 때 개인정보처리방침에 적어요.'],
       ['AI가 그림을 그려 주나요?', '아니요. 몽망이의 몸과 꿈은 앱이 정해진 규칙으로 그려요.'],
       ['몇 살부터 할 수 있나요?', '만 14세 이상을 대상으로 만들어요.'],
       ['누가 만드나요?', '혼자 만들고 있어요. 문의는 hello@mongmang.ink로 보내 주세요.'],
@@ -109,9 +111,11 @@ export const FACTS = {
   },
   en: {
     name: 'Mongmangi',
-    tagline: 'One phrase in ink, twenty-eight nights.',
-    summary: 'A mobile game about raising Mongmangi, a drop of ink on paper. Each day you type one phrase on the keyboard, and Mongmangi drinks it in and answers with its body. It grows this way over twenty-eight nights.',
-    day: ['Grind ink on the inkstone. How long you grind sets how much ink there is and how dark it is.', 'Type the phrase of the day on the keyboard. Mongmangi drinks it in and answers with its body.', 'At night, let a drop of water fall from the water dropper to put it to sleep. The water loosens the word into that night’s dream.'],
+    tagline: 'One word in ink, twenty-eight nights.',
+    lead: 'Each day you type one word on the keyboard, and Mongmangi drinks it in and answers with its body.',
+    morning: 'Each morning leaves a dream card.',
+    summary: 'A mobile game about raising Mongmangi, a drop of ink on paper. Each day you type one word on the keyboard, and Mongmangi drinks it in and answers with its body. It grows this way over twenty-eight nights.',
+    day: ['Grind ink on the inkstone. How long you grind sets how much ink there is and how dark it is.', 'Type the word of the day on the keyboard. Mongmangi drinks it in and answers with its body.', 'At night, let a drop of water fall from the water dropper to put it to sleep. The water loosens the word into that night’s dream.'],
     rows: [
       ['Platforms', 'iOS, Android'],
       ['Languages', 'Korean, English'],
@@ -123,8 +127,8 @@ export const FACTS = {
     ],
     privacyNow: [
       'This site uses no cookies and no analytics tools.',
-      'From its second launch, the Android test build asks our update server once a day whether a new version exists. An update check cannot tell installations or devices apart.',
-      'The test build reads handwriting on your device with Google’s ML Kit. It downloads a recognition model from Google the first time you write, and the feature sends Google diagnostic data while it works. Your handwriting and the recognition result are not sent to Google or to us.',
+      'The test build does not send update checks. New versions come through Google Play.',
+      'You type your word of the day on the keyboard. The letters you type are not stored and are not sent to Google or to us.',
       'Usage statistics, Share by link and Keep it safe are off in the test build, so no account is created.',
       'Test sign-up email is used only to register and contact testers, and is deleted 30 days after the official launch.',
     ],
@@ -135,11 +139,11 @@ export const FACTS = {
     ],
     not: ['Loot boxes', 'Ads that cover the screen', 'Energy limits', 'Selling looks or growth (its body, ink or nature)', 'A feed of strangers’ drawings', 'Generative AI making pictures or text in the app'],
     faq: [
-      ['What is Mongmangi?', 'A mobile game about raising a drop of ink on paper for twenty-eight nights. Each day you type one phrase on the keyboard, Mongmangi drinks it in and answers with its body, and each morning leaves a dream card.'],
+      ['What is Mongmangi?', 'A mobile game about raising a drop of ink on paper for twenty-eight nights. Each day you type one word on the keyboard, Mongmangi drinks it in and answers with its body, and each morning leaves a dream card.'],
       ['When does it come out?', 'It is in development. The date is set after testing. Right now we are preparing a closed test on Android.'],
       ['Is it free?', 'It is free to download. We do not put in loot boxes or ads that cover the screen.'],
       ['Which devices does it run on?', 'iPhone (iOS) and Android phones. It is available in Korean and English.'],
-      ['Does my handwriting go to a server?', 'No. The test build reads your handwriting on your device with Google’s ML Kit, and your handwriting and the recognition result are not sent to Google or to us. The details for the full release will be in the Privacy Policy at launch.'],
+      ['Do the letters I type go to a server?', 'No. You type your word of the day on the keyboard; the letters are not stored and are not sent to Google or to us. The details for the full release will be in the Privacy Policy at launch.'],
       ['Does AI draw the pictures?', 'No. The app draws Mongmangi’s body and dreams by fixed rules.'],
       ['What age is it for?', 'It is made for people aged 14 and over.'],
       ['Who makes it?', 'One person makes it. Please write to hello@mongmang.ink.'],
@@ -155,6 +159,9 @@ const UI = {
     real: '실제 앱 화면',
     winter: '아직 만들고 있어요', winterBody: '테스트를 마치면 스토어에서 만날 수 있어요.',
     testerH: '테스트에 함께해 주세요',
+    btn: 'Android 테스트에 함께하기', cond: 'Android 폰 · 무료로 내려받아요 · 14일 동안 앱을 지우지 않고 두면 돼요',
+    steps: ['내가 하는 일', '기다림', '돌아오는 것'], faqMore: '질문 전체 보기',
+    testerBtn: '버튼을 누르거나 아래 주소로 메일을 보내 주세요. 받은 주소는 테스터 등록과 연락에만 쓰고, 정식 출시 30일 뒤 지워요.',
     tester: ['Android 비공개 테스트에 함께할 분을 찾고 있어요. 14일 동안 앱을 지우지 않고 두면 돼요. 하루 한 번 열어 주면 더 좋아요.', '만 14세 이상이고, Android 폰과 Google Play에 로그인된 Gmail 주소가 있으면 돼요.', '아래 주소로 테스트에 함께하고 싶다고 메일을 보내 주세요. 받은 주소는 테스터 등록과 연락에만 쓰고, 정식 출시 30일 뒤 지워요.'],
     iphone: 'iPhone 테스트는 아직 열지 않았어요.',
     more: '더 보기', delete: '맡겨 둔 것 지우기',
@@ -172,13 +179,16 @@ const UI = {
     real: 'Actual app screen',
     winter: 'Still in the making', winterBody: 'Once testing is done, it will be on the stores.',
     testerH: 'Help us test',
+    btn: 'Join the Android test', cond: 'Android phone · Free to download · Keep the app installed for 14 days',
+    steps: ['What I do', 'Waiting', 'What comes back'], faqMore: 'See all questions',
+    testerBtn: 'Press the button or email the address below. We use your address only to register you as a tester and to contact you, and delete it 30 days after the official launch.',
     tester: ['We are looking for people to join a closed test on Android. Keep the app installed for 14 days. Opening it once a day helps even more.', 'You need to be 14 or over, with an Android phone and a Gmail address signed in to Google Play.', 'Email the address below to say you would like to join. We use your address only to register you as a tester and to contact you, and delete it 30 days after the official launch.'],
     iphone: 'Testing on iPhone has not opened yet.',
     more: 'More', delete: 'Delete what you stored',
     factsH: 'Facts about Mongmangi', checked: 'Last checked', what: 'What it is', how: 'How a day goes', howNote: 'After 28 nights, you have a Mongmangi grown from the words you wrote. No scores or numbers appear on screen. It is still in development, so the details are being refined through testing.', basics: 'Basics', privacyH: 'Privacy', privacyNowH: 'Now', privacyPlanH: 'Principles we are building to', privacyMore: 'Read the test build privacy policy', privacyMoreLaunch: 'Read the Privacy Policy', notH: 'What it does not have', faqH: 'Frequently asked questions', source: 'The facts on this page come from our development records. When a fact changes, this page is updated first.',
     pressH: 'Press kit', pressLead: 'Materials for articles and features, in one place.', shots: 'Screenshots', shotsNote: 'All are actual app screens. Select an image to download the original.', logoH: 'Logo and icon', logoBody: 'In preparation. The icon will be posted here after it is chosen in testing.', videoH: 'Video', videoBody: 'In preparation.', makerH: 'Who makes it', makerBody: 'One independent developer.', contactH: 'Contact', contactBody: 'Send interview and material requests to the address below.',
     toc: 'Contents',
-    descHome: 'A mobile game about raising Mongmangi, a drop of ink on paper. Type one phrase a day for twenty-eight nights.',
+    descHome: 'A mobile game about raising Mongmangi, a drop of ink on paper. Type one word a day for twenty-eight nights.',
     descFacts: 'Facts about Mongmangi: how a day goes, the basics, privacy, what it will not do, and the FAQ.',
     download: 'Download original',
     footer: 'Mongmangi',
@@ -229,6 +239,19 @@ th, td { border-top: 1px solid var(--line); padding: .5rem .5rem .5rem 0; text-a
 th { color: var(--ink); }
 code { font-family: ui-monospace, Menlo, monospace; font-size: .875em; overflow-wrap: anywhere; }
 blockquote { margin: 1rem 0; padding: 0 0 0 1rem; border-left: 3px solid var(--line); }
+/* 첫 화면(개편 2번). 버튼은 먹색 바탕 + 종이색 글자(대비 약 14:1), 눌리는 높이 44px 이상. 움직임은 쓰지 않는다 */
+.hero figure { margin: .5rem 0 1rem; }
+.hero figure img { max-height: 15rem; object-fit: contain; }
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0 1.5rem; background: var(--ink); color: var(--paper); border-radius: 2.75rem; font-weight: 700; text-decoration: none; }
+.btn:focus-visible { outline: 3px solid #8a6d3b; outline-offset: 3px; }
+.cond { font-size: .9375rem; margin: -.25rem 0 0; }
+.steps { padding-left: 1.25rem; }
+.steps li { margin-bottom: .75rem; }
+section figure img { max-width: 22rem; margin: 0 auto; }
+.links { list-style: none; padding: 0; margin: 1.5rem 0 0; }
+.links a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+main section p a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
 footer { padding-bottom: 2.5rem; border-top: 1px solid var(--line); padding-top: 1.25rem; font-size: .9375rem; color: var(--soft); }
 footer ul { list-style: none; padding: 0; margin: .5rem 0 0; display: flex; flex-wrap: wrap; gap: 0 .75rem; }
 `;
@@ -344,21 +367,52 @@ const fig = (key, lang, { caption = true, eager = false, link = false } = {}) =>
 const factsDl = (lang) => `<dl>${FACTS[lang].rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v === CONTACT ? `<span class="mailtext">${v}</span>` : esc(v)}</dd>`).join('')}</dl>`;
 const p = (path, lang, scope = 'full') => urlOf(lang === 'ko' ? path : `/en${path === '/' ? '' : path}`, scope);
 
-function home(lang, scope = 'full') {
+/** 테스터 버튼: 빌드 값(TESTER_JOIN_URL)이 있을 때만 그린다 — 없으면 자리째 비운다(그룹 권한이 고쳐지기 전엔 값이 없다) */
+const joinBtn = (u, url) => (url ? `<p><a class="btn" href="${esc(url)}" rel="noopener">${esc(u.btn)}</a></p>` : '');
+
+/**
+ * 첫 화면(개편 2번): 그림 한 장 → 한 줄 → 부제 한 줄 → [버튼 + 조건 한 줄] → 하루 3단계(+ 아침 꿈 카드) → 개인정보 3줄 → 하지 않는 것 → 짧은 FAQ → 끝(버튼 한 번 더, 메일, 지금 상태).
+ * 모든 문장은 FACTS·UI에서 온다(새 사실 0). 개인정보 3줄은 privacyNow의 0·3·4번 — 손글씨(ML Kit) 문장은 1.0이 키보드라 홈에 올리지 않는다.
+ */
+function home(lang, scope = 'full', testerJoinUrl = '') {
   const f = FACTS[lang];
   const u = UI[lang];
-  return `<h1>${esc(f.name)}</h1>
+  const sentences = f.day.map((d) => d.split(/(?<=[.])\s+/));
+  // 내가 하는 일 → 기다림 → 돌아오는 것
+  const steps = [
+    [sentences[0][0], sentences[1][0]],
+    [sentences[1][1], sentences[2][0]],
+    [sentences[2][1], f.morning],
+  ];
+  const faqPick = [1, 2, 3, 6].map((i) => f.faq[i]);
+  const line = (t) => `<li>${esc(t)}</li>`;
+  return `<section id="top" aria-labelledby="top-h" class="hero">
+${fig('face', lang, { eager: true, caption: false })}
+<h1 id="top-h">${esc(f.name)}</h1>
 <p class="tagline">${esc(f.tagline)}</p>
-<p>${esc(f.summary)}</p>
-${fig('face', lang, { eager: true })}
+<p>${esc(f.lead)}</p>
+${testerJoinUrl ? `${joinBtn(u, testerJoinUrl)}\n<p class="cond">${esc(u.cond)}</p>` : ''}
+</section>
+<section id="how" aria-labelledby="how-h"><h2 id="how-h">${esc(u.how)}</h2>
+<ol class="steps">${steps.map((st, i) => `<li><strong>${esc(u.steps[i])}</strong> ${esc(st.join(' '))}</li>`).join('')}</ol>
 ${fig('ire', lang)}
-<section aria-labelledby="winter"><h2 id="winter">${esc(u.winter)}</h2><p>${esc(u.winterBody)}</p></section>
-<section aria-labelledby="tester"><h2 id="tester">${esc(u.testerH)}</h2>
-${u.tester.map((t) => `<p>${esc(t)}</p>`).join('\n')}
+</section>
+<section id="privacy" aria-labelledby="privacy-h"><h2 id="privacy-h">${esc(u.privacyH)}</h2>
+<ul>${[0, 3, 4].map((i) => line(f.privacyNow[i])).join('')}</ul>
+<p><a href="${p('/privacy', lang, scope)}">${esc(u.privacyMore)}</a></p></section>
+<section id="not" aria-labelledby="not-h"><h2 id="not-h">${esc(u.notH)}</h2>
+<ul>${f.not.map(line).join('')}</ul></section>
+<section id="faq" aria-labelledby="faq-h"><h2 id="faq-h">${esc(u.faqH)}</h2>
+${faqPick.map(([q, a]) => `<h3>${esc(q)}</h3>\n<p>${esc(a)}</p>`).join('\n')}
+<p><a href="${p('/facts', lang, scope)}#faq">${esc(u.faqMore)}</a></p></section>
+<section id="join" aria-labelledby="join-h"><h2 id="join-h">${esc(u.testerH)}</h2>
+<p>${esc(u.winter)}. ${esc(u.winterBody)}</p>
+<p>${esc(u.tester[0])}</p>
+<p>${esc(u.tester[1])}</p>
+${testerJoinUrl ? `${joinBtn(u, testerJoinUrl)}\n<p>${esc(u.testerBtn)}</p>` : `<p>${esc(u.tester[2])}</p>`}
 <p class="mail">${CONTACT}</p>
-<p class="note">${esc(u.iphone)}</p></section>
-<section aria-labelledby="more"><h2 id="more">${esc(u.more)}</h2>
-<ul><li><a href="${p('/facts', lang, scope)}">${esc(u.factsH)}</a></li><li><a href="${p('/press', lang, scope)}">${esc(u.pressH)}</a></li><li><a href="${p('/privacy', lang, scope)}">${esc(u.nav[3][1])}</a></li>${scope === 'pages' ? '' : `<li><a href="/delete">${esc(u.delete)}</a></li>`}</ul></section>`;
+<p class="note">${esc(u.iphone)}</p>
+<ul class="links"><li><a href="${p('/facts', lang, scope)}">${esc(u.factsH)}</a></li><li><a href="${p('/press', lang, scope)}">${esc(u.pressH)}</a></li><li><a href="${p('/privacy', lang, scope)}">${esc(u.nav[3][1])}</a></li>${scope === 'pages' ? '' : `<li><a href="/delete">${esc(u.delete)}</a></li>`}</ul></section>`;
 }
 
 function facts(lang, mode, scope = 'full') {
@@ -446,7 +500,7 @@ ${html}
  * 생성 페이지 전부. @returns {Record<string,string>} public/ 상대 경로 → 내용
  * @param {{ origin: string, privacyMd: { ko: string, en: string, tester: { ko: string, en: string } }, mode?: 'prelaunch'|'launch', scope?: 'full'|'pages' }} o
  */
-export function renderSite({ origin, privacyMd, mode = 'prelaunch', scope = 'full' }) {
+export function renderSite({ origin, privacyMd, mode = 'prelaunch', scope = 'full', testerJoinUrl = '' }) {
   if (!MODES.includes(mode)) throw new Error(`SITE_MODE는 ${MODES.join('·')} 중 하나`);
   if (!SCOPES.includes(scope)) throw new Error(`SITE_SCOPE는 ${SCOPES.join('·')} 중 하나`);
   if (scope === 'pages' && mode === 'launch') throw new Error('SITE_SCOPE=pages는 출시 전 전용이다(SITE_MODE=launch와 함께 쓸 수 없다)');
@@ -485,7 +539,7 @@ export function renderSite({ origin, privacyMd, mode = 'prelaunch', scope = 'ful
     } else {
       title = `${f.name} · ${f.tagline}`;
       description = u.descHome;
-      body = home(lang, scope);
+      body = home(lang, scope, testerJoinUrl);
       ld = jsonLd('home', lang, origin, scope);
     }
     out[page.file] = layout({ page, title, description, body, ld, origin, scope });
