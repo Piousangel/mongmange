@@ -233,10 +233,11 @@ export function stackV3(target: V3State, other: V3State | null): V3State {
   }
   let obsShown = target.v3.obsShown;
   if (same && other.v3.obsShown) {
-    const a = target.v3.obsShown ?? other.v3.obsShown.map(() => 0);
-    obsShown = a.map((n, i) => Math.max(n, other.v3.obsShown![i] ?? 0));
+    const a = target.v3.obsShown ?? {};
+    obsShown = { ...a };
+    for (const [k, n] of Object.entries(other.v3.obsShown)) obsShown[k] = Math.max(a[k] ?? 0, n);
   }
-  const obsSame = (obsShown ?? []).join() === (target.v3.obsShown ?? []).join() && (obsShown === undefined) === (target.v3.obsShown === undefined);
+  const obsSame = JSON.stringify(obsShown ?? null) === JSON.stringify(target.v3.obsShown ?? null);
   const capSame = (captionsShown ?? []).join() === (target.v3.captionsShown ?? []).join() && (captionsShown === undefined) === (target.v3.captionsShown === undefined);
   if (sim === target.sim && samePantry(pantry, target.v3.pantry) && capSame && obsSame) return target;
   const v3: V3Block = { ...target.v3, pantry };

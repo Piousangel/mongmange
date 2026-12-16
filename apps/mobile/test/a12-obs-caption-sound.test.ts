@@ -32,6 +32,9 @@ describe('관찰 자막 — 보일 조건', () => {
       }
       expect(ko[key]).toMatch(/한 (방울이|송이가) 스며/);
       expect(ko[key]).not.toMatch(/화났|슬퍼|기뻐|속상/);
+      // 오너 방향(12-13)·캐릭터 c1: 빗(오른쪽 두 가닥) 없음
+      expect(ko[key]).not.toMatch(/빗|가닥/);
+      expect((en as Record<string, string>)[key]).not.toMatch(/comb|strand|tuft/i);
     }
   });
 });
