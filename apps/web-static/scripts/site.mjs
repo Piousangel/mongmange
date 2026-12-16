@@ -55,7 +55,7 @@ export const pagesOf = (scope = 'full') => PAGES.filter((pg) => (scope === 'page
 
 /** 실제 렌더 캡처(D-04). 원본은 docs/app/ — 출처는 geo-v1.md 4절 */
 export const IMAGES = {
-  face: { w: 780, h: 520, ko: '한지 위의 작은 먹 방울 몽망이가 두 눈을 뜨고 있다. 머리 위로 짧은 획 세 개가 뻗어 있다', en: 'Mongmangi, a small drop of ink on paper, with both eyes open and three short strokes on its head' },
+  face: { w: 780, h: 520, ko: '한지 위의 몽망이. 세모 귀 둘과 둥근 흰 눈 둘이 있는 작은 먹 덩어리이고, 몸 뒤로 붓 꼬리가 솟아 있다', en: 'Mongmangi on paper: a small blob of ink with two pointed ears and two round white eyes, and a brush for a tail rising behind it' },
   ire: {
     w: 724,
     h: 1200,
