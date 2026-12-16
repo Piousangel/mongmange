@@ -612,7 +612,7 @@ export const ko = {
   'v3.obs.spiky.in.stuffy': '답답한 한 방울이 스며 \'푸\' 하고 번졌어요',
   'v3.obs.spiky.in.scared': '놀란 한 방울이 스며 움찔했어요',
   'v3.obs.low.out.longing': '그리운 한 방울이 스며 먼 데를 보았어요',
-  'v3.obs.low.out.hurt': '속상한 한 방울이 스며 몸이 손 쪽으로 기울었어요',
+  'v3.obs.low.out.hurt': '아린 한 방울이 스며 몸이 손 쪽으로 기울었어요',
   'v3.obs.low.out.lonely': '쓸쓸한 한 방울이 스며 손 곁으로 왔어요',
   'v3.obs.low.in.sad': '슬픈 한 방울이 스며 먹이 넓게 번졌어요',
   'v3.obs.low.in.weary': '무거운 한 방울이 스며 길게 숨을 내쉬었어요',
