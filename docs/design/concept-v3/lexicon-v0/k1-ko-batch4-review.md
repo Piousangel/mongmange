@@ -10,6 +10,48 @@
 - 앞 묶음에서 배운 것을 지켰다: 표면형에는 같은 뜻의 활용·표기 변형만(2-2절 마지막 줄). kin 다섯 결에는 사람·관계·동물 자체만(헤어진 사람·동물 새끼·아이돌 호칭 0). 인사 중 부르는 말·작별 말 0. 무망감·체념 쪽 말 0. 48결에 맞지 않는 무리는 넣지 않고 2-3절에 새로 찾은 것만 적었다.
 - 교차 판정(다른 모델 눈가림)은 이 묶음에는 아직 하지 않았다. PM이 앞 묶음과 같은 방법으로 돌리면 0절 형식으로 더한다.
 
+## 0. 교차 판정 결과 (12-18 새벽, 다른 모델 눈가림)
+
+- 방법: 앞 묶음과 같다(표제어마다 표면형 하나 무작위, `senses.json`만 보여 줌, `claude-sonnet-5-5`, 정답표는 PM만).
+- 결과: **결 정확 일치 400/430 = 93.0%**(목표 80%), 판정자 대안까지 415/430 = 96.5%, 같은 가족 97.2%. 위기 판정 0(`심멎`은 설렘 과장으로 봄).
+- 아래 30개를 이 묶음 사람 검수에서 **가장 먼저** 본다. 판정자 확신 high 5개가 맨 위다 — `버퍼링`·`렉걸려`(짜증 vs 답답)처럼 같은 갈래가 둘씩 묶여 있어 한 번 정하면 같이 고칠 수 있다.
+
+| id | 표제어 (판정자가 본 표면형) | 초안 결 | 판정자 결 | 비고 |
+|---|---|---|---|---|
+| ko.1515 | 방긋 (`방긋방긋`) | `bright.in.joy` | `bright.out.laugh` | 판정자 확신 high |
+| ko.1574 | 퍼져있어 (`퍼졌어`) | `warm.in.languid` | `low.in.weary` | 판정자 확신 high |
+| ko.1577 | 내일할래 (`내일할게`) | `warm.in.languid` | `days.in.time` | 판정자 확신 high |
+| ko.1615 | 렉걸려 (`렉걸려`) | `spiky.out.irritated` | `spiky.in.stuffy` | 판정자 확신 high |
+| ko.1616 | 버퍼링 (`버퍼링`) | `spiky.out.irritated` | `spiky.in.stuffy` | 판정자 확신 high |
+| ko.1513 | 희희낙락 (`희희낙락`) | `bright.in.joy` | `bright.out.glee` | 판정자 확신 low |
+| ko.1553 | 하잉 (`하잉`) | `bright.out.welcome` | `warm.out.tender` | 판정자 확신 low |
+| ko.1554 | 좋은하루 (`좋은하루`) | `bright.out.welcome` | `bright.in.joy` | 판정자 확신 low |
+| ko.1576 | 미루기 (`미루기`) | `warm.in.languid` | `low.in.bored` | 판정자 확신 low |
+| ko.1596 | 어화둥둥 (`어화둥둥`) | `warm.out.tender` | `kin.out.baby` | 판정자 확신 low |
+| ko.1677 | 왕년 (`왕년`) | `low.out.longing` | `bright.in.pride` | 판정자 확신 low |
+| ko.1693 | 안놀아줘 (`안놀아줘`) | `low.out.lonely` | `low.out.hurt` | 판정자 확신 low |
+| ko.1718 | 질렸어 (`질려`) | `low.in.bored` | `spiky.out.irritated` | 판정자 확신 low |
+| ko.1719 | 시들해 (`시들하다`) | `low.in.bored` | `low.in.weary` | 판정자 확신 low |
+| ko.1933 | 온천 (`온천`) | `days.out.outing` | `warm.in.still` | 판정자 확신 low |
+| ko.1516 | 여행전날 (`여행전날`) | `bright.in.flutter` | `days.out.outing` | 대안으로 일치 |
+| ko.1562 | 마음편해 (`마음편해`) | `warm.in.still` | `warm.out.relief` | 대안으로 일치 |
+| ko.1571 | 이불밖위험 (`이불밖위험`) | `warm.in.languid` | `home.out.house` | 대안으로 일치 |
+| ko.1588 | 귀염뽀짝 (`귀염뽀짝`) | `warm.out.tender` | `kin.out.baby` | 대안으로 일치 |
+| ko.1644 | 혼날까봐 (`혼날까봐`) | `spiky.in.worry` | `spiky.in.scared` | 대안으로 일치 |
+| ko.1660 | 주차난 (`주차난`) | `spiky.in.stuffy` | `spiky.out.irritated` | 대안으로 일치 |
+| ko.1683 | 찬밥신세 (`찬밥신세`) | `low.out.hurt` | `low.out.lonely` | 대안으로 일치 |
+| ko.1704 | 히잉 (`히잉`) | `low.in.sad` | `low.out.hurt` | 대안으로 일치 |
+| ko.1804 | 장독대 (`장독대`) | `home.out.house` | `home.out.thing` | 대안으로 일치 |
+| ko.1814 | 텀블러 (`텀블러`) | `home.out.thing` | `home.in.drink` | 대안으로 일치 |
+| ko.1850 | 집사람 (`집사람`) | `kin.in.beloved` | `kin.in.family` | 대안으로 일치 |
+| ko.1851 | 안사람 (`안사람`) | `kin.in.beloved` | `kin.in.family` | 대안으로 일치 |
+| ko.1882 | 막내둥이 (`막내둥이`) | `kin.out.baby` | `kin.in.family` | 대안으로 일치 |
+| ko.1891 | 종강 (`종강`) | `days.in.study` | `warm.out.relief` | 대안으로 일치 |
+| ko.1896 | 자소서 (`자소서`) | `days.in.work` | `days.in.study` | 대안으로 일치 |
+
+- PM 확인: `왕따`·`은따`(외로움 결)는 K3 확인 요청(남은 1.0 K3 줄). 앞 묶음 표면형에 짝말이 섞인 것(이모/고모, 남편/아내·와이프, 중간고사/기말고사, 꺄/꺅)은 결이 같아 대답은 같지만 표면형 원칙(같은 낱말의 활용·표기)에 어긋나므로 사람 검수에서 표제어로 갈라낸다.
+- 판정자가 정의가 애매하다고 한 곳: 기쁨↔신남(기분째져·가보자고), 집↔물건↔가족(본가·장독대·집사람), 답답↔심심↔일(지옥철·그게그거·미루기), 심심↔고요↔나른(고만고만·세월아네월아), 억울↔짜증(내로남불·민폐). 네 묶음 내내 같은 쌍이 되풀이된다 — PL-2 경계 예 작업(셋째 묶음 0절)이 검수 전 가장 값진 일.
+
 ## 1. 먼저 볼 애매한 항목 (확신 낮음 9개 + 동음이의 2개 + 판단을 본 항목)
 
 kin 다섯 결(`kin.in.family`·`friend`·`beloved`·`kin.out.furry`·`baby`)은 애도 판정(`GRIEF_SENSES`)에 들어가고, low 다섯 결은 넓은 그물(곁으로 와서 붙어 앉기)을 탄다. 그래서 이 결들이 걸린 갈래를 앞에 두었다.
