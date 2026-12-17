@@ -18,7 +18,7 @@ import {
   parsePublicSnapshot,
   polarToLocal,
   type PublicSnapshot,
-} from '@mong/core';
+} from '@mong/core/src/viewer'; // 본 입구는 v3 사전을 끌어온다 — 뷰어 전용 입구(packages/core/src/viewer.ts)
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- CanvasKit 타입 패키지를 들이지 않는다(번들 밖 전역 스크립트, 쓰는 API 몇 개뿐)
 type CK = any;

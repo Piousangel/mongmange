@@ -650,6 +650,8 @@ export function check(out, v) {
     if (v.live.liveGzip > LIVE_GZIP_BUDGET) problems.push(`live.js gzip ${v.live.liveGzip}B가 예산 ${LIVE_GZIP_BUDGET}B를 넘는다`);
     const js = readFileSync(join(out, v.live.live.slice(1)), 'utf8');
     if (/innerHTML|document\.write|sendBeacon|localStorage|document\.cookie/.test(js)) problems.push('w/live.*.js: 금지 API(innerHTML·write·비콘·저장소·쿠키)');
+    // 뷰어는 낱말 사전을 쓰지 않는다 — @mong/core 본 입구로 가져오면 v3 사전 JSON이 통째로 딸려 온다(12-18, packages/core/src/viewer.ts)
+    if (/\b(ko|en)\.0001\b/.test(js)) problems.push('w/live.*.js: 낱말 사전(ko·en)이 들어 있다 — @mong/core/src/viewer에서 가져올 것');
   }
   checkPages(out, v, problems);
   if (problems.length) throw new BuildError(problems);

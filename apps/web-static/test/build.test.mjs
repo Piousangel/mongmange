@@ -113,7 +113,7 @@ describe('정상 빌드', () => {
     ]);
   });
 
-  it('/w 웹 뷰어(B3): manifest → live.<내용 해시>.js + CanvasKit, live.js gzip 예산 안, 금지 API 없음, 정적 /m 없음', () => {
+  it('/w 웹 뷰어(B3): manifest → live.<내용 해시>.js + CanvasKit, live.js gzip 예산 안, 금지 API 없음, 낱말 사전 없음, 정적 /m 없음', () => {
     const { o, r, read } = out();
     const mf = JSON.parse(read('w/manifest.json'));
     expect(mf).toEqual({ live: r.live.live, ck: `/w/ck/${CK_VERSION}/` });
@@ -122,6 +122,8 @@ describe('정상 빌드', () => {
     expect(existsSync(join(o, `w/ck/${CK_VERSION}/canvaskit.wasm`))).toBe(true);
     expect(r.live.liveGzip).toBeLessThanOrEqual(LIVE_GZIP_BUDGET);
     expect(js.toString()).not.toMatch(/innerHTML|sendBeacon|localStorage/);
+    expect(js.toString(), '뷰어 번들에 낱말 사전이 없다(12-18 K1 — 본 입구 대신 viewer 입구)').not.toMatch(/\b(ko|en)\.0001\b/);
+    expect(r.live.liveGzip, '사전이 빠진 뒤 실측 약 7KB — 사전이 다시 들어오면 수십 KB로 뛴다').toBeLessThan(20 * 1024);
     expect(existsSync(join(o, 'm'))).toBe(false);
   });
 

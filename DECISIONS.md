@@ -1613,3 +1613,9 @@
 - 첫 묶음 원칙: 결마다 12~13개로 고르게(지침 19는 더하지 않음). 곁 대답·위기 표지·섭식 행동·배고픔 표지·몸·체중 말은 0. kin 다섯 결은 애도 판정(`GRIEF_SENSES`)에 들어가므로 사람·관계를 가리키는 말만 두고, 행사·활동 말(결혼·덕질·데이트)은 다른 결에 둔다.
 - 시험 고침: v3-state `LEX_VER` 기대값, v3-objects 그리움 개수(ko 5 → 13), v3-jeong의 M4 이전 고정본 비교는 고정본을 만든 판(`ko0.1.1+en0.1.1+r0.4.0`)으로 lexVer를 고정한다.
 - 버린 안: 묶음마다 minor 올림(기존 결을 바꾸지 않으니 README 규칙상 patch), 외부 API를 기다림. 검수 안내 `lexicon-v0/k1-ko-batch1-review.md`.
+
+## 2026-12-18 웹 뷰어(/w)는 core 뷰어 전용 입구에서만 가져온다 [PM, CI 고침]
+- 맥락: K1 셋째 묶음 병합(c3325a5) 뒤 CI `ci`가 빨개졌다 — `live.js` gzip 62,363B가 예산 61,440B를 넘음. 원인은 `live.ts`가 `@mong/core` 본 입구에서 가져와, 본 입구의 `export * as v3`가 낱말 사전 JSON(ko 498KB)을 뷰어 번들에 통째로 끌어온 것(뷰어는 사전을 쓰지 않는다). PM 병합 리뷰가 core·mobile 시험만 돌리고 web-static 빌드를 건너뛰어 놓쳤다.
+- 선택: `packages/core/src/viewer.ts`(뷰어가 쓰는 그림·스냅숏 이름만 내보냄)를 두고 `live.ts`는 `@mong/core/src/viewer`에서 가져온다. 결과 live.js 594KB → 15KB, gzip 62KB → 6.8KB. `build.mjs` check에 '뷰어 번들에 사전(ko·en.0001) 없음'을, `build.test`에 같은 단언과 gzip 20KB 미만을 더했다.
+- 버린 안: 예산 올리기(사전 3천이면 다시 넘고, 뷰어가 쓰지 않는 500KB를 내려받게 됨). core `package.json`에 `sideEffects: false`(서버 번들 등 다른 esbuild 소비자까지 바뀌어 위험이 넓음).
+- 규칙: 사전·core를 바꾸는 병합 전에는 `node scripts/verify.mjs`(CI와 같은 7단계) 한 번 — 관련 패키지 시험만으로는 web-static 빌드 예산을 못 본다.
