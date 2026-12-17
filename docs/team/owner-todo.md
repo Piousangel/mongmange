@@ -23,8 +23,8 @@
 | 귀 끝 둥글기·3/4 돌림 판 귀 | 고른 그림보다 조금만 둥글게, 전후 비교 한 장. 3/4 판은 정면과 같은 귀 | 1 | 진행(feat/char-k0-tail) |
 | 낮과 꿈 잇기 | 잇지 않음(12-16 결정 유지), 1.x에서 다시 봄 | 1 | 진행 |
 | 12-20 회의 안건(V31 마실, 이레 그림 자리 등) | 회의에서 팀 추천으로 정하고 총괄에 알림 | 1 | 12-20 |
-| 사이트 재배포(Cloudflare Pages 새 배포) | 오늘. 폴더 `~/Developer/mongmange-site-builds/2026-12-17-no-button` | 2 | 총괄 |
-| Cloudflare 분석 끄기·구글 그룹 회원 목록 소유자만·hello@ 시험 메일 | 그대로 | 2 | 총괄 |
+| 사이트 재배포(Cloudflare Pages 새 배포) | 테스터 버튼 판(`2026-12-17-with-button`)으로 올림 | 2 | **완료 12-17 21:30**(총괄 배포·팀 curl 틀린 곳 0) |
+| Cloudflare 분석 끄기·구글 그룹 회원 목록 소유자만·hello@ 시험 메일 | 그대로 | 2 | 총괄 · **hello@ 도착 확인 12-17**(메일 전달 기록 Forwarded) · 분석: 페이지 태그 0, Web Analytics 목록에 mongmang.ink 항목 없음(12-17) · 그룹 회원 목록은 미확인 |
 | 테스터 버튼 켜기 | 그룹 권한 고친 뒤. 주소 = 구글 폼 A 미리 채운 링크(src=site). 총괄이 주소를 주면 팀이 버튼판을 빌드 | 2 | 그룹 권한 뒤 |
 | 테스터 모집 글 채널별 게시(`tester-recruit/posts.md`) | 1차(지인·카페 일반 소개)는 지금, 품앗이 2차는 트랙 게시 날. 묶음 `tester-recruit/wave-2026-12-17.md` | 2 | **1차 묶음 총괄에 보냄 12-17**(msg_b22276424e68) · 그룹 권한 완료 12-17 |
 | Play Console 앱 만들기·비공개 트랙 AAB·검토 제출, 처리방침 URL·Data safety | 대본 `release/play-closed-test-walkthrough.md`. 본인 확인이 끝나야 함 | 2 | 본인 확인 뒤 |

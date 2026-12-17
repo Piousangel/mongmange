@@ -95,3 +95,12 @@ Play Console 개인정보처리방침 칸에는 `https://mongmang.ink/privacy` �
 - 임시 주소 `https://mongmang-site.pages.dev`에 12-13 총괄이 올렸다(15개). `/`·`/privacy/`·`/en/privacy/` 200, 시행일 확인.
 - **Play Console 처리방침 주소 = `https://mongmang.ink/privacy`(끝 슬래시 없음).** 사이트의 canonical·sitemap·B6 뒤 Firebase(`trailingSlash: false`)와 같은 주소다. Cloudflare Pages에서는 308로 `/privacy/`에 한 번 넘어간 뒤 200이며, Play 검토는 이 넘어감을 따라간다.
 - **404:** Cloudflare Pages는 맨 위에 `404.html`이 없으면 없는 주소(`/delete`·`/m/…`·`/.well-known/assetlinks.json`)에 첫 화면을 200으로 준다. 그래서 페이지만 모드가 noindex 한·영 `404.html`을 만든다(16개). 다시 올린 뒤 `curl -sI …/delete`가 404인지 본다.
+
+## 12-17 다시 올린 뒤 확인 (팀 curl, 12-17 21:5x)
+- 총괄이 12-17 21:30에 `~/Developer/mongmange-site-builds/2026-12-17-with-button`(19개)을 `mongmang-site`에 Production으로 올렸다. 오너가 Cloudflare에 로그인했다.
+- 두 주소(`mongmang-site.pages.dev`, `mongmang.ink`)에서 17개 경로가 모두 200이다. 끝 슬래시 없는 경로는 308 한 번 뒤 200이다. `/delete`·`/m/abc`·`/.well-known/assetlinks.json`·없는 주소는 404이고, 404 페이지는 noindex다.
+- pages.dev의 17개 응답은 빌드 파일과 md5가 같다. `mongmang.ink`의 HTML 8개만 다른데, 차이는 페이지마다 `<!--email_off-->`·`<!--/email_off-->` 주석 두 줄이 빈 줄로 바뀐 것뿐이다(Cloudflare 이메일 난독화 처리). **md5 대조는 pages.dev 주소로 한다.**
+- 보안 헤더 넷(nosniff·no-referrer·`frame-ancestors 'none'`·`X-Frame-Options: DENY`)이 `/privacy`(308)와 `/privacy/`(200) 모두에 있다. `/llms.txt`는 `text/plain; charset=utf-8`이다.
+- 방침 제목은 '테스트 빌드'/'Test Build'이고, 시행일은 2026-12-17이다. 방침 본문이 12-16에 바뀌어(5b44ca8 ML Kit 문장 삭제, 7a8601d OTA 문구) 새 날짜가 규칙에 맞다. `hello@mongmang.ink`가 한·영 방침에 6번씩 나오고 `__cf_email__`은 0이다.
+- 테스터 버튼(`entry.1933707440=site`)은 한·영 첫 화면에 2개씩 있다. 분석 스크립트(cloudflareinsights·beacon·gtag)는 0이다. sitemap·robots·llms에 `/delete`는 없다.
+- 알아 둘 것: `mongmang.ink`의 그림 캐시는 `max-age=14400`으로 나간다. `_headers`의 3600은 pages.dev에서만 보인다. 영역 단위 브라우저 캐시 설정이 덮는 것으로 보인다[추정]. 해는 없어 그대로 둔다. `www.mongmang.ink`는 apex로 넘기지 않고 같은 내용을 200으로 준다(총괄 확인).
