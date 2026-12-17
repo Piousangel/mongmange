@@ -56,6 +56,7 @@ import {
 import { GREET_MS } from '../render/answer';
 import { BUSY_CUE, busyScheduleOf, planBusy, type BusyPlan } from '../render/busyTurn';
 import { useMealAsk } from './useMealAsk';
+import { dragEnabled, slidePlan, validDrop } from './mealDrop';
 import { A11Y_GRIND_MS, WORD_SHEET_INITIAL, answerA11yText, answerSoundPlan, obsCaptionKey, type ObsKey, dropperPlan, cueOf, firstObjectCue, handoverEvent, homeMournOf, shareOmitNights, sheetGrindMode, sheetGrindOn, sheetGrindStep, wordSheetClose, wordSheetOnAppState, WORD_CHIP_KEYS, chipsThatFit, tomorrowNoteShown, wordChipsShown, type SheetGrindEvent, type V3Cue } from './v3Flow';
 import { rejectText } from './text';
 import { requestReview } from './review';
@@ -139,6 +140,9 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
   /** 판정이 끝난 한 마디(글자는 이미 버림) — 붓 한 획을 기다린다. 메모리에만 */
   const pendingWord = useRef<WordPick | null>(null);
   const [cue, setCue] = useState<V3Cue | null>(null);
+  /** I-230: 끌어 놓은 자리(메모리에만, 저장 0). offer가 받아들여지는 순간 'received'가 가져간다 */
+  const mealDrop = useRef<{ x: number; y: number } | null>(null);
+  const [mealSlide, setMealSlide] = useState<NonNullable<V3Home['mealSlide']> | null>(null);
   const cueSeq = useRef(0);
   // ── M4 반김·정 자막(플래그 jeong, v3만) ──
   /** 정 자막 띠 한 줄(key가 바뀔 때마다 한 번). 메모리에만 — 보인 횟수는 core captionsShown(세이브) */
@@ -448,7 +452,18 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
               break;
             case 'received': {
               const w = layout(width, height);
-              setCue({ kind: e.kind === 'treat' ? CUE.treat : e.bow ? CUE.mealBow : CUE.meal, intensity: 2, net: false, fromX: width * 0.2, fromY: w.objectsY, key: ++cueSeq.current }); // v3 벼루 = 왼쪽 칸
+              const cueKind = e.kind === 'treat' ? CUE.treat : e.bow ? CUE.mealBow : CUE.meal;
+              const drop = mealDrop.current;
+              mealDrop.current = null;
+              if (drop) {
+                // I-230: 놓은 자리로 가로 이동 → 도착하면 같은 대답(먹 방울은 놓은 자리에서). 같은 offer 규칙을 탔으므로 정·꿈·먹 양에 새로 쓰는 것 0
+                const plan = slidePlan({ dropX: drop.x, width, cueMs: cueLength(cueKind), rm: PARAMS.rm || sysReduceMotion.current });
+                const key = ++cueSeq.current;
+                setMealSlide({ key, x: drop.x, y: drop.y, item: e.item, ...plan });
+                // 다 돌아오면 비운다: 붓 화면에 다녀와 홈이 다시 마운트돼도 지난 이동·놓은 점을 다시 재생하지 않는다(PM 리뷰)
+                later(() => setMealSlide((cur) => (cur && cur.key === key ? null : cur)), plan.moveMs + plan.holdMs + plan.returnMs);
+                later(() => setCue({ kind: cueKind, intensity: 2, net: false, fromX: drop.x, fromY: drop.y, key: ++cueSeq.current }), plan.moveMs);
+              } else setCue({ kind: cueKind, intensity: 2, net: false, fromX: width * 0.2, fromY: w.objectsY, key: ++cueSeq.current }); // v3 벼루 = 왼쪽 칸
               announce(t('v3.fed.a11y', { item: t(`v3.item.${e.item}`) }));
               break;
             }
@@ -818,6 +833,7 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
         complete: v3.isComplete(full),
         ink: v3.inkCells(full),
         cue,
+        mealSlide,
         onInkstoneTap: () => setInkSheetOpen(true),
         // 스크린리더 벼루 동작: 시트를 열지 않고 첫 열린 종류를 바로 건넨다. 못 건네는 때는 시트와 같은 한 줄만 읽어 준다
         onInkstoneFeed: (kind) => {
@@ -1092,6 +1108,20 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
               setInkSheetOpen(false);
               dispatch({ type: 'offer', kind: 'treat', item });
             }}
+            // I-230: 끌기는 스크린리더·애도 날·위기 날에 끈다(탭만). 위기 날은 아직 판정 신호가 없다(planBusy와 같은 보수안 — crisis: false)
+            onDrop={
+              dragEnabled({ screenReader, mourn: mournNow, crisis: false })
+                ? (pick, at) => {
+                    const w = layout(width, height);
+                    if (!validDrop({ ...at, width, height, insetTop: insets.top, insetBottom: insets.bottom, objectsY: w.objectsY })) return false;
+                    mealDrop.current = { x: at.x, y: at.y };
+                    setInkSheetOpen(false);
+                    dispatch({ type: 'offer', ...pick });
+                    mealDrop.current = null; // 받아들여지지 않았으면(규칙 그대로) 남기지 않는다
+                    return true;
+                  }
+                : undefined
+            }
           />
         </>
       )}

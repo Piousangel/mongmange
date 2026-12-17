@@ -2,7 +2,7 @@ import { Canvas, Circle, Group, Path, Rect, Shader } from '@shopify/react-native
 import { BASE_LOOK, COMB_REST, EYE, PALETTE, bodyScaleOf, grammarOf, sim, type MongLook, type v3 as core3 } from '@mong/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions, type GestureResponderEvent } from 'react-native';
-import Animated, { runOnJS, useAnimatedReaction, useAnimatedStyle, useDerivedValue, useSharedValue } from 'react-native-reanimated';
+import Animated, { Easing, cancelAnimation, runOnJS, useAnimatedReaction, useAnimatedStyle, useDerivedValue, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PARAMS, clamp01, clock, ease, easeOut } from '../render/clock';
 import { lockShape, petResponse } from '../render/shapeLock';
@@ -21,6 +21,8 @@ import { inkPickerOpen } from '../game/look';
 import { BUSY_RUN_MS, busyDropPath } from '../render/busyTurn';
 import { CUE, DRINK_MS, NO_CUE, answerDt, answerPose, drinks, skipCue, type CueValue } from '../render/answer';
 import { homeBrushField, homeMarkAlpha } from '../render/brushMotion';
+import type { SlidePlan } from '../game/mealDrop';
+import { ITEM_DOT } from './V3Sheets';
 import { CAPTION_FADE_MS, CAPTION_HOLD_MS, NIGHT_TITLE_K, inkstoneA11yActions, inkstoneGesture, nightTitleChange, v3HomeTitle } from '../game/v3Flow';
 
 const RM = PARAMS.rm;
@@ -68,6 +70,11 @@ export interface V3Home {
   onGrindA11y: () => void;
   /** M4 정 자막 한 줄(관찰자 3인칭, 화면 아래 자막 띠 — 1.6초 뒤 흐려짐). key가 바뀔 때마다 한 번. null = 없음 */
   caption?: { text: string; key: number } | null;
+  /**
+   * I-230 밥 끌기: 놓은 자리로 몽망이가 가로로만 옮겨 앉았다가 돌아온다(key가 바뀔 때마다 한 번, 저장 0). x·y = 놓은 창 좌표(한지에 남는 점 자리).
+   * 몸 모양·크기는 그대로 — 움직임은 자리(ox)뿐. 모션 줄이기(mode 'fade')는 옅어졌다 나타나며 옮겨 앉는다
+   */
+  mealSlide?: ({ key: number; x: number; y: number; item: core3.PantryItem } & SlidePlan) | null;
 }
 /** 첫 30초 뒤 사물이 차례로 나온다(아트 11절, 리뷰 U6): 'first' = 첫 획 전(붓만), 'all' = 그 뒤 */
 export type RevealStage = 'first' | 'all';
@@ -138,7 +145,18 @@ export function GameHome({
   // 조수: 마운트 때 이미 자고 있으면 다 찬 상태, 낮 → 밤으로 바뀌면 그때부터 2400ms
   const tideAt = useSharedValue(asleep ? -1e9 : 1e12);
   const nightAt = useSharedValue(asleep ? clock.value : 1e12);
+  // I-230: 몸 중심의 가로 오프셋 공유값 하나(frame·시선·방울·몸 누르는 칸이 같이 따라간다) + 모션 줄이기용 몸 농도
+  const slide = useSharedValue(0);
+  const bodyInk = useSharedValue(1);
   const wasAsleep = useRef(asleep);
+  useEffect(() => {
+    if (asleep) {
+      cancelAnimation(slide);
+      cancelAnimation(bodyInk);
+      slide.value = 0;
+      bodyInk.value = 1;
+    }
+  }, [asleep, slide, bodyInk]);
   useEffect(() => {
     if (asleep && !wasAsleep.current) {
       tideAt.value = clock.value;
@@ -210,7 +228,8 @@ export function GameHome({
     const ac = habit ?? cue.value;
     const ap = answerPose(ac, answerDt(ac, t), RM);
     const b = RM ? 0 : breathAt(t, ap.breathMs > 0 ? ap.breathMs : nk > 0.5 ? 4400 : 3200);
-    const g = gazeOffset(gaze.value, t, ox, oy, L.wpx);
+    const oxLive = ox + slide.value;
+    const g = gazeOffset(gaze.value, t, oxLive, oy, L.wpx);
     // 대답 시선은 gazeMax 비율(몸 크기·비율은 건드리지 않는다 — QA-3 R8·R9)
     const agx = Math.max(-1, Math.min(1, ap.gx)) * EYE.gazeMax;
     const agy = Math.max(-1, Math.min(1, ap.gy)) * EYE.gazeMax;
@@ -234,7 +253,8 @@ export function GameHome({
     const answering = ap.eyeMix > 0 && nk === 0 && rub === 0;
     return {
       ...REST_FRAME,
-      ox,
+      ox: oxLive,
+      ink: bodyInk.value,
       oy: oy - bob * L.wpx + ap.settle * L.wpx,
       wpx: L.wpx,
       s,
@@ -308,6 +328,28 @@ export function GameHome({
   const look = (x: number, y: number, holdMs = 1500) => {
     gaze.value = { x, y, at: clock.value, holdMs };
   };
+  // I-230: 놓은 자리로 가로 이동(→ 대답 → 복귀). 점은 먹는 순간(도착) 사라진다
+  const [placed, setPlaced] = useState<{ x: number; y: number; item: core3.PantryItem } | null>(null);
+  const slideKey = v3?.mealSlide?.key ?? -1;
+  useEffect(() => {
+    const m = v3?.mealSlide;
+    if (!m || asleep) return;
+    setPlaced({ x: m.x, y: m.y, item: m.item });
+    look(m.x, m.y, m.moveMs);
+    const timer = setTimeout(() => setPlaced(null), m.moveMs);
+    const inOut = Easing.inOut(Easing.cubic);
+    if (m.mode === 'slide') {
+      bodyInk.value = 1;
+      slide.value = withSequence(withTiming(m.dx, { duration: m.moveMs, easing: inOut }), withDelay(m.holdMs, withTiming(0, { duration: m.returnMs, easing: inOut })));
+    } else {
+      const h = m.moveMs / 2;
+      const r = m.returnMs / 2;
+      bodyInk.value = withSequence(withTiming(0, { duration: h }), withTiming(1, { duration: h }), withDelay(m.holdMs, withTiming(0, { duration: r })), withTiming(1, { duration: r }));
+      slide.value = withSequence(withDelay(h, withTiming(m.dx, { duration: 1 })), withDelay(h + m.holdMs + r - 1, withTiming(0, { duration: 1 })));
+    }
+    return () => clearTimeout(timer);
+  }, [slideKey]); // eslint-disable-line react-hooks/exhaustive-deps -- key가 바뀔 때만 한 번(같은 신호로 다시 그릴 때 재생하지 않는다)
+  const bodyHitSt = useAnimatedStyle(() => ({ transform: [{ translateX: slide.value }] }));
   const grindT = useRef(0);
   const grindAt = useRef({ x: 0, y: 0 });
   // 세로 이름 자리(바라보기 대상). 레이아웃 전에는 제목이 놓이는 대략의 자리
@@ -429,12 +471,12 @@ export function GameHome({
     // I-262 하던 일(먹 방울 좇기): 방울이 몸 앞을 건너가고 눈이 따라간다(마시기 아님 — 몸으로 빨려 들지 않는다). 모션 줄이기는 하던 일 0
     if (!RM && c.kind === CUE.busyDrop && dt >= 0 && dt < BUSY_RUN_MS) {
       const bp = busyDropPath(dt / BUSY_RUN_MS);
-      return { x: ox + bp.x * L.wpx, y: oy + bp.y * L.wpx, r: 8, o: bp.o };
+      return { x: ox + slide.value + bp.x * L.wpx, y: oy + bp.y * L.wpx, r: 8, o: bp.o };
     }
     // 모션 줄이기면 먹 방울이 날아가지 않는다(리뷰 L7)
     if (RM || !drinks(c.kind) || dt < 0 || dt >= DRINK_MS) return { x: -99, y: -99, r: 0, o: 0 };
     const e = ease(dt / DRINK_MS);
-    return { x: c.fromX + (ox - c.fromX) * e, y: c.fromY + (oy - c.fromY) * e - Math.sin(Math.PI * e) * L.wpx * 0.6, r: 9 * (1 - 0.65 * e), o: 0.85 * (1 - 0.3 * e) };
+    return { x: c.fromX + (ox + slide.value - c.fromX) * e, y: c.fromY + (oy - c.fromY) * e - Math.sin(Math.PI * e) * L.wpx * 0.6, r: 9 * (1 - 0.65 * e), o: 0.85 * (1 - 0.3 * e) };
   });
   const dropX = useDerivedValue(() => drop.value.x);
   const dropY = useDerivedValue(() => drop.value.y);
@@ -493,9 +535,9 @@ export function GameHome({
       />
 
       {/* 몽망이: 탭 = 쓰다듬기, 길게 누르기 = 문지르기(sim holdMinMs) */}
-      <View
+      <Animated.View
         testID="mong-body"
-        style={{ position: 'absolute', left: ox - bodyR * 1.3, top: oy - bodyR, width: bodyR * 2.6, height: bodyR * 2 }}
+        style={[{ position: 'absolute', left: ox - bodyR * 1.3, top: oy - bodyR, width: bodyR * 2.6, height: bodyR * 2 }, bodyHitSt]}
         accessible
         accessibilityRole="button"
         accessibilityLabel={t('home.mong.a11y', { day: v3Label ?? dayName(state.dayIndex), state: asleep ? 'asleep' : sleepy ? 'sleepy' : 'awake' })}
@@ -506,10 +548,10 @@ export function GameHome({
         ]}
         onAccessibilityAction={(e) => {
           if (asleep) return;
-          if (e.nativeEvent.actionName === 'longpress') actions.onPet(ox, oy, HOLD_MIN_MS * 2, 0);
+          if (e.nativeEvent.actionName === 'longpress') actions.onPet(ox + slide.value, oy, HOLD_MIN_MS * 2, 0);
           else {
             petAt.value = clock.value;
-            actions.onPet(ox, oy, 0, 0);
+            actions.onPet(ox + slide.value, oy, 0, 0);
           }
         }}
         onStartShouldSetResponder={() => true}
@@ -518,6 +560,13 @@ export function GameHome({
         onResponderRelease={onBodyRelease}
         onResponderTerminate={onBodyRelease}
       />
+
+      {/* I-230 놓은 칸: 한지에 작은 점으로 남았다가 먹는 순간 사라진다(저장 0) */}
+      {placed && (
+        <View pointerEvents="none" style={{ position: 'absolute', left: placed.x - 10, top: placed.y - 10, width: 20, height: 20, alignItems: 'center', justifyContent: 'center', transform: [{ scale: 0.6 }] }} testID="meal-placed">
+          <View style={ITEM_DOT[placed.item]} />
+        </View>
+      )}
 
       {/* 사물 3개(D-08). 밤에는 흐릿하게 잠김. 라벨은 한 줄, 상태는 그림과 스크린리더 문구로 */}
       {!listView &&
