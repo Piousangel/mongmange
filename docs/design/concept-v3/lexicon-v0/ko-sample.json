@@ -1,9 +1,9 @@
 {
- "lexVer": "0.1.1",
+ "lexVer": "0.1.2",
  "lang": "ko",
  "sensesVer": "0.1.0",
  "lengthLimit": 6,
- "generated": "2026-11-24",
+ "generated": "2026-12-18",
  "entries": [
   {
    "id": "ko.0001",
@@ -5651,6 +5651,5360 @@
     "by": []
    },
    "note": "V26 후속 갈래 B: 몸·체중·다이어트 말 — 중립(모르는 말과 같은 대답, 결 0, 익은 말 영구 제외, QA-3 R4-2·4-4)"
+  },
+  {
+   "id": "ko.0334",
+   "lemma": "기분좋아",
+   "forms": [
+    "기분좋다",
+    "기분좋음",
+    "기분최고",
+    "기분짱"
+   ],
+   "sense": "bright.in.joy",
+   "intensity": 2,
+   "flags": [],
+   "pos": "phrase",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0335",
+   "lemma": "흐뭇",
+   "forms": [
+    "흐뭇해",
+    "흐뭇하다"
+   ],
+   "sense": "bright.in.joy",
+   "intensity": 1,
+   "flags": [],
+   "pos": "adj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0336",
+   "lemma": "만족",
+   "forms": [
+    "만족해",
+    "만족함",
+    "대만족",
+    "만족스러워"
+   ],
+   "sense": "bright.in.joy",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0337",
+   "lemma": "감동",
+   "forms": [
+    "감동이야",
+    "감동했어",
+    "감동적",
+    "감동받았어"
+   ],
+   "sense": "bright.in.joy",
+   "intensity": 3,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18 · 확신 낮음(low) · 대안 warm.out.thanks"
+   }
+  },
+  {
+   "id": "ko.0338",
+   "lemma": "행운",
+   "forms": [
+    "행운이야",
+    "럭키",
+    "운좋아",
+    "운좋다"
+   ],
+   "sense": "bright.in.joy",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0339",
+   "lemma": "좋은일",
+   "forms": [
+    "좋은일있어"
+   ],
+   "sense": "bright.in.joy",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0340",
+   "lemma": "상쾌",
+   "forms": [
+    "상쾌해",
+    "상쾌하다"
+   ],
+   "sense": "bright.in.joy",
+   "intensity": 1,
+   "flags": [],
+   "pos": "adj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18 · 확신 낮음(low) · 대안 warm.out.relief"
+   }
+  },
+  {
+   "id": "ko.0341",
+   "lemma": "콩닥",
+   "forms": [
+    "콩닥콩닥",
+    "콩닥거려"
+   ],
+   "sense": "bright.in.flutter",
+   "intensity": 2,
+   "flags": [],
+   "pos": "interj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0342",
+   "lemma": "기다려져",
+   "forms": [
+    "기다려진다"
+   ],
+   "sense": "bright.in.flutter",
+   "intensity": 2,
+   "flags": [],
+   "pos": "verb",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0343",
+   "lemma": "손꼽아",
+   "forms": [
+    "손꼽아기다려"
+   ],
+   "sense": "bright.in.flutter",
+   "intensity": 2,
+   "flags": [],
+   "pos": "phrase",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0344",
+   "lemma": "첫만남",
+   "forms": [],
+   "sense": "bright.in.flutter",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0345",
+   "lemma": "데이트",
+   "forms": [
+    "데이트해",
+    "데이트날"
+   ],
+   "sense": "bright.in.flutter",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18 · 확신 낮음(low) · 대안 kin.in.beloved"
+   }
+  },
+  {
+   "id": "ko.0346",
+   "lemma": "소개팅",
+   "forms": [
+    "소개팅날"
+   ],
+   "sense": "bright.in.flutter",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18 · 확신 낮음(low) · 대안 kin.in.beloved"
+   }
+  },
+  {
+   "id": "ko.0347",
+   "lemma": "심쿵",
+   "forms": [
+    "심쿵해",
+    "심쿵했어"
+   ],
+   "sense": "bright.in.flutter",
+   "intensity": 3,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0348",
+   "lemma": "잘했어",
+   "forms": [
+    "잘했다",
+    "잘했네",
+    "잘함",
+    "참잘했어"
+   ],
+   "sense": "bright.in.pride",
+   "intensity": 2,
+   "flags": [],
+   "pos": "phrase",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0349",
+   "lemma": "장하다",
+   "forms": [
+    "장해",
+    "장하네"
+   ],
+   "sense": "bright.in.pride",
+   "intensity": 2,
+   "flags": [],
+   "pos": "adj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0350",
+   "lemma": "우승",
+   "forms": [
+    "우승했어",
+    "일등",
+    "1등"
+   ],
+   "sense": "bright.in.pride",
+   "intensity": 3,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0351",
+   "lemma": "완성",
+   "forms": [
+    "완성했어"
+   ],
+   "sense": "bright.in.pride",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0352",
+   "lemma": "통과",
+   "forms": [
+    "통과했어"
+   ],
+   "sense": "bright.in.pride",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0353",
+   "lemma": "자랑",
+   "forms": [
+    "자랑해",
+    "자랑이야",
+    "자랑스러워"
+   ],
+   "sense": "bright.in.pride",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0354",
+   "lemma": "백점",
+   "forms": [
+    "백점이야",
+    "100점",
+    "만점"
+   ],
+   "sense": "bright.in.pride",
+   "intensity": 3,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0355",
+   "lemma": "꺄",
+   "forms": [
+    "꺄아",
+    "꺅"
+   ],
+   "sense": "bright.out.glee",
+   "intensity": 2,
+   "flags": [],
+   "pos": "interj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18 · 확신 낮음(low) · 대안 spiky.in.scared"
+   },
+   "note": "비명 '꺅'(놀람)과 겹침. 한 마디로는 들뜬 소리가 기본"
+  },
+  {
+   "id": "ko.0356",
+   "lemma": "오예",
+   "forms": [
+    "앗싸"
+   ],
+   "sense": "bright.out.glee",
+   "intensity": 2,
+   "flags": [],
+   "pos": "interj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0357",
+   "lemma": "들떠",
+   "forms": [
+    "들떴어",
+    "들뜬다",
+    "들뜸"
+   ],
+   "sense": "bright.out.glee",
+   "intensity": 2,
+   "flags": [],
+   "pos": "verb",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0358",
+   "lemma": "흥나",
+   "forms": [
+    "흥난다",
+    "흥겨워",
+    "흥겹다"
+   ],
+   "sense": "bright.out.glee",
+   "intensity": 2,
+   "flags": [],
+   "pos": "adj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   },
+   "note": "'흥'(삐짐)과 다른 말"
+  },
+  {
+   "id": "ko.0359",
+   "lemma": "축제",
+   "forms": [
+    "축제다",
+    "페스티벌"
+   ],
+   "sense": "bright.out.glee",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0360",
+   "lemma": "만세",
+   "forms": [],
+   "sense": "bright.out.glee",
+   "intensity": 2,
+   "flags": [],
+   "pos": "interj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0361",
+   "lemma": "결혼",
+   "forms": [
+    "결혼식"
+   ],
+   "sense": "bright.out.glee",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18 · 확신 낮음(low) · 대안 kin.in.beloved"
+   },
+   "note": "행사 말. 사람·관계 말(애도 판정 GRIEF_SENSES)로 보내지 않으려고 신남 쪽에 둠"
+  },
+  {
+   "id": "ko.0362",
+   "lemma": "빵터짐",
+   "forms": [
+    "빵터졌어",
+    "빵터져"
+   ],
+   "sense": "bright.out.laugh",
+   "intensity": 2,
+   "flags": [],
+   "pos": "phrase",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0363",
+   "lemma": "깔깔",
+   "forms": [
+    "낄낄",
+    "킥킥",
+    "키득키득"
+   ],
+   "sense": "bright.out.laugh",
+   "intensity": 1,
+   "flags": [],
+   "pos": "interj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0364",
+   "lemma": "장난",
+   "forms": [
+    "장난이야",
+    "장난꾸러기"
+   ],
+   "sense": "bright.out.laugh",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0365",
+   "lemma": "웃음",
+   "forms": [
+    "웃어",
+    "웃자",
+    "웃었어"
+   ],
+   "sense": "bright.out.laugh",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0366",
+   "lemma": "푸하하",
+   "forms": [
+    "ㅍㅎㅎ",
+    "풉",
+    "푸핫"
+   ],
+   "sense": "bright.out.laugh",
+   "intensity": 2,
+   "flags": [],
+   "pos": "interj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0367",
+   "lemma": "웃프다",
+   "forms": [
+    "웃퍼",
+    "웃프네"
+   ],
+   "sense": "bright.out.laugh",
+   "intensity": 1,
+   "flags": [],
+   "pos": "adj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18 · 확신 낮음(low) · 대안 low.in.sad"
+   },
+   "note": "웃기면서 슬픔. 웃음 쪽을 기본으로 둠"
+  },
+  {
+   "id": "ko.0368",
+   "lemma": "헬로",
+   "forms": [
+    "헬로우"
+   ],
+   "sense": "bright.out.welcome",
+   "intensity": 1,
+   "flags": [],
+   "pos": "interj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0369",
+   "lemma": "오랜만",
+   "forms": [
+    "오랜만이야",
+    "오랜만이다",
+    "오랫만",
+    "오랜만에"
+   ],
+   "sense": "bright.out.welcome",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0370",
+   "lemma": "다녀왔습니다",
+   "forms": [],
+   "sense": "bright.out.welcome",
+   "intensity": 1,
+   "flags": [],
+   "pos": "phrase",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0371",
+   "lemma": "마중",
+   "forms": [
+    "마중나와",
+    "마중나왔어"
+   ],
+   "sense": "bright.out.welcome",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0372",
+   "lemma": "환영",
+   "forms": [
+    "환영해",
+    "환영합니다"
+   ],
+   "sense": "bright.out.welcome",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0373",
+   "lemma": "방가",
+   "forms": [
+    "방가방가"
+   ],
+   "sense": "bright.out.welcome",
+   "intensity": 1,
+   "flags": [],
+   "pos": "interj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0374",
+   "lemma": "안부",
+   "forms": [
+    "잘지냈어"
+   ],
+   "sense": "bright.out.welcome",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0375",
+   "lemma": "평온",
+   "forms": [
+    "평온해",
+    "평온하다"
+   ],
+   "sense": "warm.in.still",
+   "intensity": 2,
+   "flags": [],
+   "pos": "adj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0376",
+   "lemma": "잔잔",
+   "forms": [
+    "잔잔해",
+    "잔잔하다"
+   ],
+   "sense": "warm.in.still",
+   "intensity": 1,
+   "flags": [],
+   "pos": "adj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0377",
+   "lemma": "여유",
+   "forms": [
+    "여유로워",
+    "여유롭다",
+    "여유있어"
+   ],
+   "sense": "warm.in.still",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0378",
+   "lemma": "힐링",
+   "forms": [
+    "힐링돼",
+    "힐링중",
+    "힐링이야"
+   ],
+   "sense": "warm.in.still",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0379",
+   "lemma": "명상",
+   "forms": [
+    "명상중"
+   ],
+   "sense": "warm.in.still",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0380",
+   "lemma": "따뜻해",
+   "forms": [
+    "따뜻하다",
+    "따듯해",
+    "따뜻함"
+   ],
+   "sense": "warm.in.still",
+   "intensity": 2,
+   "flags": [],
+   "pos": "adj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18 · 확신 낮음(low) · 대안 warm.out.tender"
+   },
+   "note": "마음이 따뜻함 기본. 날씨 뜻(하늘)도 있음"
+  },
+  {
+   "id": "ko.0381",
+   "lemma": "늘어져",
+   "forms": [
+    "늘어진다",
+    "축늘어져"
+   ],
+   "sense": "warm.in.languid",
+   "intensity": 2,
+   "flags": [],
+   "pos": "verb",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0382",
+   "lemma": "게으름",
+   "forms": [
+    "게을러",
+    "게으르다"
+   ],
+   "sense": "warm.in.languid",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0383",
+   "lemma": "빈둥",
+   "forms": [
+    "빈둥빈둥",
+    "빈둥거려"
+   ],
+   "sense": "warm.in.languid",
+   "intensity": 1,
+   "flags": [],
+   "pos": "adj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0384",
+   "lemma": "노곤",
+   "forms": [
+    "노곤해",
+    "노곤하다",
+    "노곤노곤"
+   ],
+   "sense": "warm.in.languid",
+   "intensity": 2,
+   "flags": [],
+   "pos": "adj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0385",
+   "lemma": "딩굴",
+   "forms": [
+    "딩굴딩굴"
+   ],
+   "sense": "warm.in.languid",
+   "intensity": 1,
+   "flags": [],
+   "pos": "verb",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   },
+   "note": "'뒹굴'(ko.0043)을 소리 나는 대로 쓴 꼴"
+  },
+  {
+   "id": "ko.0386",
+   "lemma": "누워있어",
+   "forms": [
+    "누워있다",
+    "눕고싶어"
+   ],
+   "sense": "warm.in.languid",
+   "intensity": 1,
+   "flags": [],
+   "pos": "phrase",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0387",
+   "lemma": "귀차니즘",
+   "forms": [],
+   "sense": "warm.in.languid",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0388",
+   "lemma": "늦잠",
+   "forms": [
+    "늦잠잤어"
+   ],
+   "sense": "warm.in.sleepy",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0389",
+   "lemma": "꿀잠",
+   "forms": [
+    "꿀잠잤어",
+    "꿀잠자"
+   ],
+   "sense": "warm.in.sleepy",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0390",
+   "lemma": "쿨쿨",
+   "forms": [
+    "새근새근",
+    "드르렁"
+   ],
+   "sense": "warm.in.sleepy",
+   "intensity": 1,
+   "flags": [],
+   "pos": "interj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0391",
+   "lemma": "졸음",
+   "forms": [
+    "졸음와",
+    "꾸벅꾸벅",
+    "꾸벅"
+   ],
+   "sense": "warm.in.sleepy",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0392",
+   "lemma": "비몽사몽",
+   "forms": [],
+   "sense": "warm.in.sleepy",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0393",
+   "lemma": "꿈나라",
+   "forms": [],
+   "sense": "warm.in.sleepy",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0394",
+   "lemma": "쓰담",
+   "forms": [
+    "쓰담쓰담",
+    "쓰다듬어"
+   ],
+   "sense": "warm.out.tender",
+   "intensity": 2,
+   "flags": [],
+   "pos": "verb",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0395",
+   "lemma": "토닥",
+   "forms": [
+    "토닥토닥",
+    "토닥여"
+   ],
+   "sense": "warm.out.tender",
+   "intensity": 2,
+   "flags": [],
+   "pos": "verb",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0396",
+   "lemma": "죄송",
+   "forms": [
+    "죄송해",
+    "죄송해요",
+    "죄송합니다"
+   ],
+   "sense": "warm.out.tender",
+   "intensity": 1,
+   "flags": [],
+   "pos": "adj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   },
+   "note": "사과는 다정으로 받는다(ko.0057과 같음). 초성 'ㅈㅅ'은 넣지 않는다(곁 대답 soft 유지)"
+  },
+  {
+   "id": "ko.0397",
+   "lemma": "힘내",
+   "forms": [
+    "힘내요",
+    "힘내자"
+   ],
+   "sense": "warm.out.tender",
+   "intensity": 2,
+   "flags": [],
+   "pos": "verb",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18 · 확신 낮음(low) · 대안 bright.in.pride"
+   },
+   "note": "응원을 건넴"
+  },
+  {
+   "id": "ko.0398",
+   "lemma": "화이팅",
+   "forms": [
+    "파이팅",
+    "홧팅",
+    "화팅",
+    "아자아자"
+   ],
+   "sense": "warm.out.tender",
+   "intensity": 2,
+   "flags": [],
+   "pos": "interj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18 · 확신 낮음(low) · 대안 bright.out.glee"
+   },
+   "note": "스스로에게 쓰면 신남 쪽일 수도"
+  },
+  {
+   "id": "ko.0399",
+   "lemma": "고맙습니다",
+   "forms": [],
+   "sense": "warm.out.thanks",
+   "intensity": 2,
+   "flags": [],
+   "pos": "phrase",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0400",
+   "lemma": "생큐",
+   "forms": [
+    "쌩큐",
+    "쌩유",
+    "땡유"
+   ],
+   "sense": "warm.out.thanks",
+   "intensity": 1,
+   "flags": [],
+   "pos": "interj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0401",
+   "lemma": "신세",
+   "forms": [
+    "신세졌어"
+   ],
+   "sense": "warm.out.thanks",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0402",
+   "lemma": "보답",
+   "forms": [
+    "보답할게"
+   ],
+   "sense": "warm.out.thanks",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0403",
+   "lemma": "답례",
+   "forms": [],
+   "sense": "warm.out.thanks",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0404",
+   "lemma": "덕택",
+   "forms": [
+    "덕택에"
+   ],
+   "sense": "warm.out.thanks",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0405",
+   "lemma": "은인",
+   "forms": [],
+   "sense": "warm.out.thanks",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0406",
+   "lemma": "복받으세요",
+   "forms": [
+    "복받을거야"
+   ],
+   "sense": "warm.out.thanks",
+   "intensity": 1,
+   "flags": [],
+   "pos": "phrase",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0407",
+   "lemma": "홀가분",
+   "forms": [
+    "홀가분해",
+    "홀가분하다"
+   ],
+   "sense": "warm.out.relief",
+   "intensity": 2,
+   "flags": [],
+   "pos": "adj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0408",
+   "lemma": "후련",
+   "forms": [
+    "후련해",
+    "속후련",
+    "속시원해"
+   ],
+   "sense": "warm.out.relief",
+   "intensity": 2,
+   "flags": [],
+   "pos": "adj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0409",
+   "lemma": "개운",
+   "forms": [
+    "개운해",
+    "개운하다"
+   ],
+   "sense": "warm.out.relief",
+   "intensity": 1,
+   "flags": [],
+   "pos": "adj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18 · 확신 낮음(low) · 대안 warm.in.still"
+   },
+   "note": "몸이 개운함(씻은 뒤·잔 뒤)"
+  },
+  {
+   "id": "ko.0410",
+   "lemma": "한숨돌렸어",
+   "forms": [
+    "한숨돌림"
+   ],
+   "sense": "warm.out.relief",
+   "intensity": 2,
+   "flags": [],
+   "pos": "phrase",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0411",
+   "lemma": "무사",
+   "forms": [
+    "무사해",
+    "무사히",
+    "무사하다"
+   ],
+   "sense": "warm.out.relief",
+   "intensity": 2,
+   "flags": [],
+   "pos": "adj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0412",
+   "lemma": "안도",
+   "forms": [
+    "안도했어",
+    "안도감"
+   ],
+   "sense": "warm.out.relief",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0413",
+   "lemma": "다나았어",
+   "forms": [
+    "나았어",
+    "다나음"
+   ],
+   "sense": "warm.out.relief",
+   "intensity": 2,
+   "flags": [],
+   "pos": "phrase",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0414",
+   "lemma": "거슬려",
+   "forms": [
+    "거슬린다",
+    "거슬림"
+   ],
+   "sense": "spiky.out.irritated",
+   "intensity": 2,
+   "flags": [],
+   "pos": "verb",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0415",
+   "lemma": "신경질",
+   "forms": [
+    "신경질나"
+   ],
+   "sense": "spiky.out.irritated",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0416",
+   "lemma": "어이없어",
+   "forms": [
+    "어이없네",
+    "어이없다",
+    "어이상실",
+    "어처구니없어"
+   ],
+   "sense": "spiky.out.irritated",
+   "intensity": 2,
+   "flags": [],
+   "pos": "adj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18 · 확신 낮음(low) · 대안 spiky.out.wronged"
+   }
+  },
+  {
+   "id": "ko.0417",
+   "lemma": "잔소리",
+   "forms": [
+    "잔소리해"
+   ],
+   "sense": "spiky.out.irritated",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0418",
+   "lemma": "약올라",
+   "forms": [
+    "약오른다",
+    "약올리지마"
+   ],
+   "sense": "spiky.out.irritated",
+   "intensity": 2,
+   "flags": [],
+   "pos": "verb",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0419",
+   "lemma": "화딱지",
+   "forms": [
+    "화딱지나"
+   ],
+   "sense": "spiky.out.angry",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0420",
+   "lemma": "열불",
+   "forms": [
+    "열불나",
+    "열불난다"
+   ],
+   "sense": "spiky.out.angry",
+   "intensity": 3,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0421",
+   "lemma": "부글부글",
+   "forms": [
+    "부글"
+   ],
+   "sense": "spiky.out.angry",
+   "intensity": 2,
+   "flags": [],
+   "pos": "interj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0422",
+   "lemma": "성질나",
+   "forms": [
+    "성질나네",
+    "성질난다"
+   ],
+   "sense": "spiky.out.angry",
+   "intensity": 2,
+   "flags": [],
+   "pos": "verb",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0423",
+   "lemma": "뚜껑열려",
+   "forms": [
+    "뚜껑열림",
+    "뚜껑열린다"
+   ],
+   "sense": "spiky.out.angry",
+   "intensity": 3,
+   "flags": [],
+   "pos": "phrase",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0424",
+   "lemma": "버럭",
+   "forms": [
+    "버럭버럭"
+   ],
+   "sense": "spiky.out.angry",
+   "intensity": 2,
+   "flags": [],
+   "pos": "interj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0425",
+   "lemma": "분하다",
+   "forms": [
+    "분해",
+    "분함"
+   ],
+   "sense": "spiky.out.wronged",
+   "intensity": 2,
+   "flags": [
+    "homonym"
+   ],
+   "pos": "adj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   },
+   "note": "'분해'(나누어 해체)와 겹침. 한 마디로는 분한 마음이 기본"
+  },
+  {
+   "id": "ko.0426",
+   "lemma": "누명",
+   "forms": [
+    "누명썼어"
+   ],
+   "sense": "spiky.out.wronged",
+   "intensity": 3,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0427",
+   "lemma": "오해",
+   "forms": [
+    "오해야",
+    "오해했어",
+    "오해받았어"
+   ],
+   "sense": "spiky.out.wronged",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0428",
+   "lemma": "내탓아냐",
+   "forms": [
+    "내잘못아냐",
+    "나아니야"
+   ],
+   "sense": "spiky.out.wronged",
+   "intensity": 2,
+   "flags": [],
+   "pos": "phrase",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0429",
+   "lemma": "차별",
+   "forms": [
+    "차별해"
+   ],
+   "sense": "spiky.out.wronged",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0430",
+   "lemma": "억까",
+   "forms": [
+    "억까당함"
+   ],
+   "sense": "spiky.out.wronged",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0431",
+   "lemma": "말도안돼",
+   "forms": [
+    "말도안된다",
+    "말이돼"
+   ],
+   "sense": "spiky.out.wronged",
+   "intensity": 2,
+   "flags": [],
+   "pos": "phrase",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18 · 확신 낮음(low) · 대안 spiky.out.irritated"
+   }
+  },
+  {
+   "id": "ko.0432",
+   "lemma": "조마조마",
+   "forms": [
+    "조마조마해"
+   ],
+   "sense": "spiky.in.worry",
+   "intensity": 2,
+   "flags": [],
+   "pos": "adj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0433",
+   "lemma": "고민",
+   "forms": [
+    "고민돼",
+    "고민중",
+    "고민이야"
+   ],
+   "sense": "spiky.in.worry",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0434",
+   "lemma": "신경쓰여",
+   "forms": [
+    "신경쓰인다"
+   ],
+   "sense": "spiky.in.worry",
+   "intensity": 2,
+   "flags": [],
+   "pos": "verb",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0435",
+   "lemma": "심란",
+   "forms": [
+    "심란해",
+    "심란하다"
+   ],
+   "sense": "spiky.in.worry",
+   "intensity": 2,
+   "flags": [],
+   "pos": "adj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0436",
+   "lemma": "큰일",
+   "forms": [
+    "큰일났다",
+    "큰일났어",
+    "큰일이다"
+   ],
+   "sense": "spiky.in.worry",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0437",
+   "lemma": "안절부절",
+   "forms": [],
+   "sense": "spiky.in.worry",
+   "intensity": 2,
+   "flags": [],
+   "pos": "adj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0438",
+   "lemma": "차막혀",
+   "forms": [
+    "차막힘",
+    "길막혀"
+   ],
+   "sense": "spiky.in.stuffy",
+   "intensity": 2,
+   "flags": [],
+   "pos": "phrase",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0439",
+   "lemma": "복잡해",
+   "forms": [
+    "복잡하다",
+    "머리복잡해"
+   ],
+   "sense": "spiky.in.stuffy",
+   "intensity": 2,
+   "flags": [],
+   "pos": "adj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0440",
+   "lemma": "꼬였어",
+   "forms": [
+    "꼬임",
+    "다꼬였어"
+   ],
+   "sense": "spiky.in.stuffy",
+   "intensity": 2,
+   "flags": [],
+   "pos": "verb",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0441",
+   "lemma": "망했다",
+   "forms": [
+    "망했어",
+    "망함",
+    "폭망"
+   ],
+   "sense": "spiky.in.stuffy",
+   "intensity": 2,
+   "flags": [],
+   "pos": "verb",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18 · 확신 낮음(low) · 대안 low.in.sad"
+   }
+  },
+  {
+   "id": "ko.0442",
+   "lemma": "멘붕",
+   "forms": [
+    "멘탈붕괴",
+    "멘붕와"
+   ],
+   "sense": "spiky.in.stuffy",
+   "intensity": 3,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18 · 확신 낮음(low) · 대안 spiky.in.worry"
+   }
+  },
+  {
+   "id": "ko.0443",
+   "lemma": "노답",
+   "forms": [
+    "노답이다"
+   ],
+   "sense": "spiky.in.stuffy",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0444",
+   "lemma": "골치",
+   "forms": [
+    "골치아파",
+    "골아파"
+   ],
+   "sense": "spiky.in.stuffy",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0445",
+   "lemma": "두려워",
+   "forms": [
+    "두렵다",
+    "두려움"
+   ],
+   "sense": "spiky.in.scared",
+   "intensity": 2,
+   "flags": [],
+   "pos": "adj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0446",
+   "lemma": "오싹",
+   "forms": [
+    "오싹해",
+    "으스스"
+   ],
+   "sense": "spiky.in.scared",
+   "intensity": 2,
+   "flags": [],
+   "pos": "interj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0447",
+   "lemma": "헉",
+   "forms": [
+    "허걱",
+    "헐"
+   ],
+   "sense": "spiky.in.scared",
+   "intensity": 1,
+   "flags": [],
+   "pos": "interj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18 · 확신 낮음(low) · 대안 spiky.out.irritated"
+   },
+   "note": "놀람 감탄. '헐'은 어이없음 쪽으로도 씀"
+  },
+  {
+   "id": "ko.0448",
+   "lemma": "악몽",
+   "forms": [
+    "악몽꿨어"
+   ],
+   "sense": "spiky.in.scared",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0449",
+   "lemma": "쫄았어",
+   "forms": [
+    "쫄아",
+    "쫄보"
+   ],
+   "sense": "spiky.in.scared",
+   "intensity": 2,
+   "flags": [],
+   "pos": "verb",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0450",
+   "lemma": "벌레",
+   "forms": [
+    "바퀴벌레",
+    "거미"
+   ],
+   "sense": "spiky.in.scared",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18 · 확신 낮음(low) · 대안 kin.out.wing"
+   },
+   "note": "한 마디로는 무서움·싫음이 흔함"
+  },
+  {
+   "id": "ko.0451",
+   "lemma": "고향",
+   "forms": [
+    "고향생각"
+   ],
+   "sense": "low.out.longing",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0452",
+   "lemma": "그시절",
+   "forms": [
+    "그때그시절"
+   ],
+   "sense": "low.out.longing",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0453",
+   "lemma": "회상",
+   "forms": [],
+   "sense": "low.out.longing",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0454",
+   "lemma": "사무쳐",
+   "forms": [
+    "사무치다"
+   ],
+   "sense": "low.out.longing",
+   "intensity": 3,
+   "flags": [],
+   "pos": "verb",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0455",
+   "lemma": "기다릴게",
+   "forms": [
+    "기다릴께"
+   ],
+   "sense": "low.out.longing",
+   "intensity": 2,
+   "flags": [],
+   "pos": "verb",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0456",
+   "lemma": "아련",
+   "forms": [
+    "아련해",
+    "아련하다"
+   ],
+   "sense": "low.out.longing",
+   "intensity": 2,
+   "flags": [],
+   "pos": "adj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0457",
+   "lemma": "어릴적",
+   "forms": [
+    "어릴때",
+    "어렸을때"
+   ],
+   "sense": "low.out.longing",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0458",
+   "lemma": "집에가고싶어",
+   "forms": [
+    "집가고싶다",
+    "집가고싶어"
+   ],
+   "sense": "low.out.longing",
+   "intensity": 2,
+   "flags": [],
+   "pos": "phrase",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18 · 확신 낮음(low) · 대안 home.out.house"
+   },
+   "note": "학교·일터에서 쓰는 '집에 가고 싶다'. 지침 쪽 해석도 가능"
+  },
+  {
+   "id": "ko.0459",
+   "lemma": "상처",
+   "forms": [
+    "상처받았어",
+    "상처받음",
+    "상처야"
+   ],
+   "sense": "low.out.hurt",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   },
+   "note": "마음의 상처 기본"
+  },
+  {
+   "id": "ko.0460",
+   "lemma": "토라져",
+   "forms": [
+    "토라졌어",
+    "토라짐"
+   ],
+   "sense": "low.out.hurt",
+   "intensity": 2,
+   "flags": [],
+   "pos": "verb",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0461",
+   "lemma": "실망",
+   "forms": [
+    "실망했어",
+    "실망이야",
+    "실망스러워"
+   ],
+   "sense": "low.out.hurt",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0462",
+   "lemma": "무시",
+   "forms": [
+    "무시당했어",
+    "무시해",
+    "무시함"
+   ],
+   "sense": "low.out.hurt",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0463",
+   "lemma": "마상",
+   "forms": [],
+   "sense": "low.out.hurt",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   },
+   "note": "'마음의 상처' 줄임말"
+  },
+  {
+   "id": "ko.0464",
+   "lemma": "배신",
+   "forms": [
+    "배신감",
+    "배신했어"
+   ],
+   "sense": "low.out.hurt",
+   "intensity": 3,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0465",
+   "lemma": "혼났어",
+   "forms": [
+    "혼남",
+    "혼나"
+   ],
+   "sense": "low.out.hurt",
+   "intensity": 2,
+   "flags": [],
+   "pos": "verb",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18 · 확신 낮음(low) · 대안 spiky.out.wronged"
+   }
+  },
+  {
+   "id": "ko.0466",
+   "lemma": "싸웠어",
+   "forms": [
+    "싸움",
+    "다퉜어"
+   ],
+   "sense": "low.out.hurt",
+   "intensity": 2,
+   "flags": [],
+   "pos": "verb",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18 · 확신 낮음(low) · 대안 spiky.out.angry"
+   }
+  },
+  {
+   "id": "ko.0467",
+   "lemma": "고독",
+   "forms": [
+    "고독해",
+    "고독하다"
+   ],
+   "sense": "low.out.lonely",
+   "intensity": 2,
+   "flags": [],
+   "pos": "adj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0468",
+   "lemma": "허전",
+   "forms": [
+    "허전해",
+    "허전하다"
+   ],
+   "sense": "low.out.lonely",
+   "intensity": 2,
+   "flags": [],
+   "pos": "adj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0469",
+   "lemma": "적적",
+   "forms": [
+    "적적해"
+   ],
+   "sense": "low.out.lonely",
+   "intensity": 1,
+   "flags": [],
+   "pos": "adj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0470",
+   "lemma": "외톨이",
+   "forms": [],
+   "sense": "low.out.lonely",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0471",
+   "lemma": "소외",
+   "forms": [
+    "소외감"
+   ],
+   "sense": "low.out.lonely",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0472",
+   "lemma": "혼밥",
+   "forms": [
+    "혼밥중"
+   ],
+   "sense": "low.out.lonely",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18 · 확신 낮음(low) · 대안 home.in.meal"
+   },
+   "note": "혼자 먹는 밥. 생활 말로도 흔함"
+  },
+  {
+   "id": "ko.0473",
+   "lemma": "아무도없어",
+   "forms": [
+    "아무도없다"
+   ],
+   "sense": "low.out.lonely",
+   "intensity": 2,
+   "flags": [],
+   "pos": "phrase",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0474",
+   "lemma": "공허",
+   "forms": [
+    "공허해",
+    "공허하다"
+   ],
+   "sense": "low.out.lonely",
+   "intensity": 2,
+   "flags": [],
+   "pos": "adj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18 · 확신 낮음(low) · 대안 low.in.sad"
+   }
+  },
+  {
+   "id": "ko.0475",
+   "lemma": "솔로",
+   "forms": [
+    "모태솔로",
+    "솔로야"
+   ],
+   "sense": "low.out.lonely",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18 · 확신 낮음(low) · 대안 kin.in.beloved"
+   }
+  },
+  {
+   "id": "ko.0476",
+   "lemma": "울적",
+   "forms": [
+    "울적해",
+    "울적하다"
+   ],
+   "sense": "low.in.sad",
+   "intensity": 2,
+   "flags": [],
+   "pos": "adj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0477",
+   "lemma": "서글퍼",
+   "forms": [
+    "서글프다"
+   ],
+   "sense": "low.in.sad",
+   "intensity": 2,
+   "flags": [],
+   "pos": "adj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0478",
+   "lemma": "훌쩍",
+   "forms": [
+    "훌쩍훌쩍"
+   ],
+   "sense": "low.in.sad",
+   "intensity": 1,
+   "flags": [
+    "homonym"
+   ],
+   "pos": "interj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   },
+   "note": "'훌쩍'(갑자기·가볍게 뛰는 모양)과 겹침. 한 마디로는 우는 소리가 기본"
+  },
+  {
+   "id": "ko.0479",
+   "lemma": "흑흑",
+   "forms": [
+    "흑",
+    "흐윽"
+   ],
+   "sense": "low.in.sad",
+   "intensity": 1,
+   "flags": [],
+   "pos": "interj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0480",
+   "lemma": "울컥",
+   "forms": [
+    "울컥해",
+    "울컥했어"
+   ],
+   "sense": "low.in.sad",
+   "intensity": 2,
+   "flags": [],
+   "pos": "interj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18 · 확신 낮음(low) · 대안 spiky.out.angry"
+   },
+   "note": "눈물이 치밀 때와 화가 치밀 때 둘 다 씀"
+  },
+  {
+   "id": "ko.0481",
+   "lemma": "꿀꿀해",
+   "forms": [
+    "꿀꿀하다",
+    "기분꿀꿀"
+   ],
+   "sense": "low.in.sad",
+   "intensity": 1,
+   "flags": [],
+   "pos": "adj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0482",
+   "lemma": "마음아파",
+   "forms": [
+    "마음이아파",
+    "가슴아파"
+   ],
+   "sense": "low.in.sad",
+   "intensity": 2,
+   "flags": [],
+   "pos": "phrase",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0483",
+   "lemma": "지겨워",
+   "forms": [
+    "지겹다",
+    "지겨움"
+   ],
+   "sense": "low.in.bored",
+   "intensity": 2,
+   "flags": [],
+   "pos": "adj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0484",
+   "lemma": "따분",
+   "forms": [
+    "따분해",
+    "따분하다"
+   ],
+   "sense": "low.in.bored",
+   "intensity": 1,
+   "flags": [],
+   "pos": "adj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0485",
+   "lemma": "무료해",
+   "forms": [
+    "무료하다"
+   ],
+   "sense": "low.in.bored",
+   "intensity": 1,
+   "flags": [],
+   "pos": "adj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   },
+   "note": "'무료'(값없음) 단독은 넣지 않음"
+  },
+  {
+   "id": "ko.0486",
+   "lemma": "시시",
+   "forms": [
+    "시시해",
+    "시시하다"
+   ],
+   "sense": "low.in.bored",
+   "intensity": 1,
+   "flags": [],
+   "pos": "adj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0487",
+   "lemma": "재미없어",
+   "forms": [
+    "재미없다",
+    "재미없음",
+    "노재미"
+   ],
+   "sense": "low.in.bored",
+   "intensity": 2,
+   "flags": [],
+   "pos": "adj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0488",
+   "lemma": "그저그래",
+   "forms": [
+    "그냥그래",
+    "쏘쏘"
+   ],
+   "sense": "low.in.bored",
+   "intensity": 1,
+   "flags": [],
+   "pos": "phrase",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18 · 확신 낮음(low) · 대안 warm.in.still"
+   }
+  },
+  {
+   "id": "ko.0489",
+   "lemma": "맨날똑같아",
+   "forms": [
+    "똑같은하루"
+   ],
+   "sense": "low.in.bored",
+   "intensity": 1,
+   "flags": [],
+   "pos": "phrase",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0490",
+   "lemma": "뭐하지",
+   "forms": [
+    "뭐할까",
+    "뭐하고놀지"
+   ],
+   "sense": "low.in.bored",
+   "intensity": 1,
+   "flags": [],
+   "pos": "phrase",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0491",
+   "lemma": "이슬비",
+   "forms": [
+    "보슬비",
+    "가랑비",
+    "부슬비"
+   ],
+   "sense": "nature.in.rain",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0492",
+   "lemma": "폭우",
+   "forms": [
+    "호우",
+    "집중호우"
+   ],
+   "sense": "nature.in.rain",
+   "intensity": 3,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0493",
+   "lemma": "주룩주룩",
+   "forms": [
+    "추적추적",
+    "주륵주륵"
+   ],
+   "sense": "nature.in.rain",
+   "intensity": 1,
+   "flags": [],
+   "pos": "interj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0494",
+   "lemma": "빗방울",
+   "forms": [],
+   "sense": "nature.in.rain",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0495",
+   "lemma": "우비",
+   "forms": [
+    "비옷"
+   ],
+   "sense": "nature.in.rain",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0496",
+   "lemma": "태풍",
+   "forms": [],
+   "sense": "nature.in.rain",
+   "intensity": 3,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18 · 확신 낮음(low) · 대안 nature.out.sky"
+   },
+   "note": "비바람. 바람(하늘) 쪽도 가능"
+  },
+  {
+   "id": "ko.0497",
+   "lemma": "함박눈",
+   "forms": [],
+   "sense": "nature.in.snow",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0498",
+   "lemma": "눈송이",
+   "forms": [],
+   "sense": "nature.in.snow",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0499",
+   "lemma": "눈싸움",
+   "forms": [],
+   "sense": "nature.in.snow",
+   "intensity": 2,
+   "flags": [
+    "homonym"
+   ],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18 · 확신 낮음(low) · 대안 days.out.play"
+   },
+   "note": "'눈싸움'(눈 마주보기 겨루기)과 겹침. 놀이 쪽도 가능"
+  },
+  {
+   "id": "ko.0500",
+   "lemma": "영하",
+   "forms": [],
+   "sense": "nature.in.snow",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0501",
+   "lemma": "쌀쌀",
+   "forms": [
+    "쌀쌀해",
+    "쌀쌀하다"
+   ],
+   "sense": "nature.in.snow",
+   "intensity": 1,
+   "flags": [],
+   "pos": "adj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0502",
+   "lemma": "추위",
+   "forms": [],
+   "sense": "nature.in.snow",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0503",
+   "lemma": "썰매",
+   "forms": [
+    "눈썰매"
+   ],
+   "sense": "nature.in.snow",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18 · 확신 낮음(low) · 대안 days.out.play"
+   }
+  },
+  {
+   "id": "ko.0504",
+   "lemma": "장미",
+   "forms": [],
+   "sense": "nature.in.plant",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0505",
+   "lemma": "해바라기",
+   "forms": [],
+   "sense": "nature.in.plant",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0506",
+   "lemma": "민들레",
+   "forms": [
+    "홀씨"
+   ],
+   "sense": "nature.in.plant",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0507",
+   "lemma": "화분",
+   "forms": [
+    "식물",
+    "다육이"
+   ],
+   "sense": "nature.in.plant",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0508",
+   "lemma": "낙엽",
+   "forms": [
+    "나뭇잎"
+   ],
+   "sense": "nature.in.plant",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0509",
+   "lemma": "숲",
+   "forms": [
+    "숲속"
+   ],
+   "sense": "nature.in.plant",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0510",
+   "lemma": "해변",
+   "forms": [
+    "바닷가",
+    "해수욕장"
+   ],
+   "sense": "nature.out.sea",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0511",
+   "lemma": "모래",
+   "forms": [
+    "모래사장",
+    "백사장"
+   ],
+   "sense": "nature.out.sea",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0512",
+   "lemma": "조개",
+   "forms": [
+    "조개껍데기"
+   ],
+   "sense": "nature.out.sea",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0513",
+   "lemma": "폭포",
+   "forms": [],
+   "sense": "nature.out.sea",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0514",
+   "lemma": "물결",
+   "forms": [
+    "잔물결",
+    "출렁출렁"
+   ],
+   "sense": "nature.out.sea",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0515",
+   "lemma": "물놀이",
+   "forms": [],
+   "sense": "nature.out.sea",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18 · 확신 낮음(low) · 대안 days.out.play"
+   }
+  },
+  {
+   "id": "ko.0516",
+   "lemma": "맑음",
+   "forms": [
+    "맑아",
+    "맑다",
+    "화창해",
+    "쨍쨍"
+   ],
+   "sense": "nature.out.sky",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0517",
+   "lemma": "일출",
+   "forms": [
+    "해돋이"
+   ],
+   "sense": "nature.out.sky",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0518",
+   "lemma": "날씨",
+   "forms": [
+    "날씨좋아",
+    "날씨좋다"
+   ],
+   "sense": "nature.out.sky",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0519",
+   "lemma": "흐림",
+   "forms": [
+    "흐려",
+    "흐리다",
+    "흐린날"
+   ],
+   "sense": "nature.out.sky",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18 · 확신 낮음(low) · 대안 nature.in.rain"
+   }
+  },
+  {
+   "id": "ko.0520",
+   "lemma": "초승달",
+   "forms": [
+    "그믐달"
+   ],
+   "sense": "nature.out.night",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0521",
+   "lemma": "별자리",
+   "forms": [],
+   "sense": "nature.out.night",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0522",
+   "lemma": "한밤중",
+   "forms": [
+    "한밤"
+   ],
+   "sense": "nature.out.night",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0523",
+   "lemma": "달빛",
+   "forms": [
+    "달밤"
+   ],
+   "sense": "nature.out.night",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0524",
+   "lemma": "유성",
+   "forms": [
+    "유성우"
+   ],
+   "sense": "nature.out.night",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0525",
+   "lemma": "깜깜해",
+   "forms": [
+    "캄캄해",
+    "깜깜하다"
+   ],
+   "sense": "nature.out.night",
+   "intensity": 1,
+   "flags": [],
+   "pos": "adj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18 · 확신 낮음(low) · 대안 spiky.in.scared"
+   }
+  },
+  {
+   "id": "ko.0526",
+   "lemma": "우주선",
+   "forms": [
+    "로켓"
+   ],
+   "sense": "nature.out.night",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0527",
+   "lemma": "김밥",
+   "forms": [
+    "삼각김밥"
+   ],
+   "sense": "home.in.meal",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0528",
+   "lemma": "피자",
+   "forms": [],
+   "sense": "home.in.meal",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0529",
+   "lemma": "짜장면",
+   "forms": [
+    "자장면",
+    "짜장"
+   ],
+   "sense": "home.in.meal",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0530",
+   "lemma": "마라탕",
+   "forms": [],
+   "sense": "home.in.meal",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0531",
+   "lemma": "급식",
+   "forms": [],
+   "sense": "home.in.meal",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0532",
+   "lemma": "점심",
+   "forms": [
+    "점심시간",
+    "점심먹자"
+   ],
+   "sense": "home.in.meal",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0533",
+   "lemma": "붕어빵",
+   "forms": [
+    "잉어빵"
+   ],
+   "sense": "home.in.sweet",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0534",
+   "lemma": "탕후루",
+   "forms": [],
+   "sense": "home.in.sweet",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0535",
+   "lemma": "주스",
+   "forms": [
+    "쥬스"
+   ],
+   "sense": "home.in.drink",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0536",
+   "lemma": "코코아",
+   "forms": [
+    "핫초코"
+   ],
+   "sense": "home.in.drink",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0537",
+   "lemma": "콜라",
+   "forms": [
+    "탄산"
+   ],
+   "sense": "home.in.drink",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0538",
+   "lemma": "보리차",
+   "forms": [],
+   "sense": "home.in.drink",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0539",
+   "lemma": "버블티",
+   "forms": [
+    "밀크티"
+   ],
+   "sense": "home.in.drink",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0540",
+   "lemma": "아메리카노",
+   "forms": [],
+   "sense": "home.in.drink",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0541",
+   "lemma": "식혜",
+   "forms": [],
+   "sense": "home.in.drink",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0542",
+   "lemma": "베개",
+   "forms": [],
+   "sense": "home.out.house",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0543",
+   "lemma": "소파",
+   "forms": [
+    "쇼파"
+   ],
+   "sense": "home.out.house",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0544",
+   "lemma": "이사",
+   "forms": [
+    "이사했어",
+    "이삿날"
+   ],
+   "sense": "home.out.house",
+   "intensity": 2,
+   "flags": [
+    "homonym"
+   ],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   },
+   "note": "'이사'(회사 직함)와 겹침. 한 마디로는 집 옮기기가 기본"
+  },
+  {
+   "id": "ko.0545",
+   "lemma": "청소",
+   "forms": [
+    "대청소",
+    "방청소"
+   ],
+   "sense": "home.out.house",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0546",
+   "lemma": "빨래",
+   "forms": [
+    "빨래해"
+   ],
+   "sense": "home.out.house",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0547",
+   "lemma": "거실",
+   "forms": [],
+   "sense": "home.out.house",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0548",
+   "lemma": "집순이",
+   "forms": [
+    "집돌이"
+   ],
+   "sense": "home.out.house",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0549",
+   "lemma": "방콕",
+   "forms": [
+    "방콕중"
+   ],
+   "sense": "home.out.house",
+   "intensity": 1,
+   "flags": [
+    "homonym"
+   ],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18 · 확신 낮음(low) · 대안 warm.in.languid"
+   },
+   "note": "'방에 콕 박힘'. 도시 이름(방콕)과 겹침"
+  },
+  {
+   "id": "ko.0550",
+   "lemma": "일기",
+   "forms": [
+    "일기장",
+    "일기써"
+   ],
+   "sense": "home.out.thing",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0551",
+   "lemma": "가방",
+   "forms": [
+    "책가방"
+   ],
+   "sense": "home.out.thing",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0552",
+   "lemma": "색연필",
+   "forms": [
+    "물감"
+   ],
+   "sense": "home.out.thing",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0553",
+   "lemma": "사진",
+   "forms": [
+    "카메라"
+   ],
+   "sense": "home.out.thing",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0554",
+   "lemma": "택배",
+   "forms": [
+    "택배왔다",
+    "택배와"
+   ],
+   "sense": "home.out.thing",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18 · 확신 낮음(low) · 대안 bright.in.flutter"
+   },
+   "note": "기다리던 물건 — 설렘 쪽도 가능"
+  },
+  {
+   "id": "ko.0555",
+   "lemma": "잠옷",
+   "forms": [],
+   "sense": "home.out.wear",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0556",
+   "lemma": "원피스",
+   "forms": [
+    "치마"
+   ],
+   "sense": "home.out.wear",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0557",
+   "lemma": "바지",
+   "forms": [
+    "청바지"
+   ],
+   "sense": "home.out.wear",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0558",
+   "lemma": "목도리",
+   "forms": [
+    "장갑"
+   ],
+   "sense": "home.out.wear",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0559",
+   "lemma": "패딩",
+   "forms": [
+    "롱패딩",
+    "점퍼"
+   ],
+   "sense": "home.out.wear",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0560",
+   "lemma": "꾸미기",
+   "forms": [
+    "꾸며",
+    "꾸밈"
+   ],
+   "sense": "home.out.wear",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0561",
+   "lemma": "안경",
+   "forms": [],
+   "sense": "home.out.wear",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0562",
+   "lemma": "파마",
+   "forms": [
+    "염색"
+   ],
+   "sense": "home.out.wear",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0563",
+   "lemma": "이모",
+   "forms": [
+    "고모"
+   ],
+   "sense": "kin.in.family",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0564",
+   "lemma": "부모님",
+   "forms": [],
+   "sense": "kin.in.family",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0565",
+   "lemma": "동창",
+   "forms": [],
+   "sense": "kin.in.friend",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0566",
+   "lemma": "단짝",
+   "forms": [],
+   "sense": "kin.in.friend",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0567",
+   "lemma": "우정",
+   "forms": [],
+   "sense": "kin.in.friend",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0568",
+   "lemma": "반친구",
+   "forms": [],
+   "sense": "kin.in.friend",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0569",
+   "lemma": "이웃",
+   "forms": [],
+   "sense": "kin.in.friend",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0570",
+   "lemma": "선배",
+   "forms": [
+    "후배"
+   ],
+   "sense": "kin.in.friend",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18 · 확신 낮음(low) · 대안 days.in.work"
+   }
+  },
+  {
+   "id": "ko.0571",
+   "lemma": "친해",
+   "forms": [
+    "친하다",
+    "친해졌어"
+   ],
+   "sense": "kin.in.friend",
+   "intensity": 2,
+   "flags": [],
+   "pos": "adj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0572",
+   "lemma": "찐친",
+   "forms": [
+    "짱친"
+   ],
+   "sense": "kin.in.friend",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   },
+   "note": "'찐'은 굳은 말이라 접두로 벗기지 않는다(표면형 완전 일치가 먼저)"
+  },
+  {
+   "id": "ko.0573",
+   "lemma": "썸",
+   "forms": [
+    "썸타",
+    "썸탐",
+    "썸남",
+    "썸녀"
+   ],
+   "sense": "kin.in.beloved",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0574",
+   "lemma": "첫사랑",
+   "forms": [],
+   "sense": "kin.in.beloved",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18 · 확신 낮음(low) · 대안 low.out.longing"
+   }
+  },
+  {
+   "id": "ko.0575",
+   "lemma": "커플",
+   "forms": [
+    "커플링"
+   ],
+   "sense": "kin.in.beloved",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0576",
+   "lemma": "연애",
+   "forms": [
+    "연애중"
+   ],
+   "sense": "kin.in.beloved",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0577",
+   "lemma": "자기야",
+   "forms": [],
+   "sense": "kin.in.beloved",
+   "intensity": 2,
+   "flags": [],
+   "pos": "interj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0578",
+   "lemma": "여보",
+   "forms": [
+    "여봉"
+   ],
+   "sense": "kin.in.beloved",
+   "intensity": 2,
+   "flags": [],
+   "pos": "interj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0579",
+   "lemma": "남편",
+   "forms": [
+    "아내",
+    "와이프"
+   ],
+   "sense": "kin.in.beloved",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18 · 확신 낮음(low) · 대안 kin.in.family"
+   },
+   "note": "배우자. 가족 쪽 해석도 가능"
+  },
+  {
+   "id": "ko.0580",
+   "lemma": "다람쥐",
+   "forms": [],
+   "sense": "kin.out.furry",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0581",
+   "lemma": "판다",
+   "forms": [
+    "팬더"
+   ],
+   "sense": "kin.out.furry",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0582",
+   "lemma": "여우",
+   "forms": [],
+   "sense": "kin.out.furry",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0583",
+   "lemma": "호랑이",
+   "forms": [
+    "어흥"
+   ],
+   "sense": "kin.out.furry",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0584",
+   "lemma": "코알라",
+   "forms": [],
+   "sense": "kin.out.furry",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0585",
+   "lemma": "수달",
+   "forms": [],
+   "sense": "kin.out.furry",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0586",
+   "lemma": "반려동물",
+   "forms": [
+    "반려견",
+    "반려묘"
+   ],
+   "sense": "kin.out.furry",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0587",
+   "lemma": "고슴도치",
+   "forms": [],
+   "sense": "kin.out.furry",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0588",
+   "lemma": "비둘기",
+   "forms": [],
+   "sense": "kin.out.wing",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0589",
+   "lemma": "까치",
+   "forms": [],
+   "sense": "kin.out.wing",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0590",
+   "lemma": "갈매기",
+   "forms": [],
+   "sense": "kin.out.wing",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0591",
+   "lemma": "거북이",
+   "forms": [
+    "거북"
+   ],
+   "sense": "kin.out.wing",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0592",
+   "lemma": "돌고래",
+   "forms": [],
+   "sense": "kin.out.wing",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0593",
+   "lemma": "상어",
+   "forms": [],
+   "sense": "kin.out.wing",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0594",
+   "lemma": "부엉이",
+   "forms": [
+    "올빼미"
+   ],
+   "sense": "kin.out.wing",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0595",
+   "lemma": "신생아",
+   "forms": [
+    "갓난아기"
+   ],
+   "sense": "kin.out.baby",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0596",
+   "lemma": "꼬마",
+   "forms": [
+    "꼬맹이",
+    "꼬꼬마"
+   ],
+   "sense": "kin.out.baby",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0597",
+   "lemma": "아가야",
+   "forms": [],
+   "sense": "kin.out.baby",
+   "intensity": 1,
+   "flags": [],
+   "pos": "interj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0598",
+   "lemma": "유모차",
+   "forms": [],
+   "sense": "kin.out.baby",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0599",
+   "lemma": "기저귀",
+   "forms": [],
+   "sense": "kin.out.baby",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0600",
+   "lemma": "막내",
+   "forms": [
+    "막둥이"
+   ],
+   "sense": "kin.out.baby",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18 · 확신 낮음(low) · 대안 kin.in.family"
+   }
+  },
+  {
+   "id": "ko.0601",
+   "lemma": "아장아장",
+   "forms": [],
+   "sense": "kin.out.baby",
+   "intensity": 1,
+   "flags": [],
+   "pos": "interj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0602",
+   "lemma": "옹알이",
+   "forms": [],
+   "sense": "kin.out.baby",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0603",
+   "lemma": "응애",
+   "forms": [
+    "응애응애"
+   ],
+   "sense": "kin.out.baby",
+   "intensity": 1,
+   "flags": [],
+   "pos": "interj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0604",
+   "lemma": "중간고사",
+   "forms": [
+    "기말고사",
+    "기말"
+   ],
+   "sense": "days.in.study",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0605",
+   "lemma": "수행평가",
+   "forms": [],
+   "sense": "days.in.study",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0606",
+   "lemma": "성적",
+   "forms": [
+    "성적표"
+   ],
+   "sense": "days.in.study",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0607",
+   "lemma": "수업",
+   "forms": [
+    "수업중",
+    "수업시간"
+   ],
+   "sense": "days.in.study",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0608",
+   "lemma": "개학",
+   "forms": [],
+   "sense": "days.in.study",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   },
+   "note": "접두 예외(개학)라 '개'를 벗기지 않는다. '개강'은 README 경계 시범(모르는 말)이라 이번에 넣지 않음"
+  },
+  {
+   "id": "ko.0609",
+   "lemma": "수학",
+   "forms": [
+    "국어",
+    "과학",
+    "영어"
+   ],
+   "sense": "days.in.study",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0610",
+   "lemma": "졸업",
+   "forms": [
+    "졸업식"
+   ],
+   "sense": "days.in.study",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0611",
+   "lemma": "회의",
+   "forms": [
+    "미팅"
+   ],
+   "sense": "days.in.work",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0612",
+   "lemma": "월급",
+   "forms": [
+    "월급날"
+   ],
+   "sense": "days.in.work",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0613",
+   "lemma": "마감",
+   "forms": [
+    "마감임박"
+   ],
+   "sense": "days.in.work",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0614",
+   "lemma": "보고서",
+   "forms": [],
+   "sense": "days.in.work",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0615",
+   "lemma": "면접",
+   "forms": [],
+   "sense": "days.in.work",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0616",
+   "lemma": "출장",
+   "forms": [],
+   "sense": "days.in.work",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0617",
+   "lemma": "재택",
+   "forms": [
+    "재택근무"
+   ],
+   "sense": "days.in.work",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0618",
+   "lemma": "어제",
+   "forms": [],
+   "sense": "days.in.time",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0619",
+   "lemma": "금요일",
+   "forms": [],
+   "sense": "days.in.time",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0620",
+   "lemma": "새해",
+   "forms": [
+    "설날"
+   ],
+   "sense": "days.in.time",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0621",
+   "lemma": "연말",
+   "forms": [],
+   "sense": "days.in.time",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0622",
+   "lemma": "추석",
+   "forms": [
+    "한가위"
+   ],
+   "sense": "days.in.time",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0623",
+   "lemma": "수영",
+   "forms": [
+    "수영장"
+   ],
+   "sense": "days.out.play",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0624",
+   "lemma": "줄넘기",
+   "forms": [],
+   "sense": "days.out.play",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0625",
+   "lemma": "술래잡기",
+   "forms": [
+    "얼음땡"
+   ],
+   "sense": "days.out.play",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0626",
+   "lemma": "퍼즐",
+   "forms": [],
+   "sense": "days.out.play",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0627",
+   "lemma": "놀이터",
+   "forms": [
+    "그네",
+    "미끄럼틀"
+   ],
+   "sense": "days.out.play",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0628",
+   "lemma": "종이접기",
+   "forms": [],
+   "sense": "days.out.play",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0629",
+   "lemma": "덕질",
+   "forms": [
+    "덕후"
+   ],
+   "sense": "days.out.play",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18 · 확신 낮음(low) · 대안 kin.in.beloved"
+   },
+   "note": "최애를 좋아하는 일(활동). 사람 말이 아니라 애도 판정 밖에 둠"
+  },
+  {
+   "id": "ko.0630",
+   "lemma": "피아노",
+   "forms": [
+    "바이올린"
+   ],
+   "sense": "days.out.song",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0631",
+   "lemma": "흥얼흥얼",
+   "forms": [
+    "흥얼",
+    "콧노래"
+   ],
+   "sense": "days.out.song",
+   "intensity": 1,
+   "flags": [],
+   "pos": "interj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0632",
+   "lemma": "댄스",
+   "forms": [],
+   "sense": "days.out.song",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0633",
+   "lemma": "플레이리스트",
+   "forms": [
+    "플리"
+   ],
+   "sense": "days.out.song",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0634",
+   "lemma": "휘파람",
+   "forms": [],
+   "sense": "days.out.song",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0635",
+   "lemma": "둠칫",
+   "forms": [
+    "둠칫둠칫"
+   ],
+   "sense": "days.out.song",
+   "intensity": 2,
+   "flags": [],
+   "pos": "interj",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0636",
+   "lemma": "악기",
+   "forms": [
+    "리코더"
+   ],
+   "sense": "days.out.song",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0637",
+   "lemma": "캠핑",
+   "forms": [],
+   "sense": "days.out.outing",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0638",
+   "lemma": "드라이브",
+   "forms": [],
+   "sense": "days.out.outing",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0639",
+   "lemma": "놀이공원",
+   "forms": [
+    "놀이동산"
+   ],
+   "sense": "days.out.outing",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0640",
+   "lemma": "등산",
+   "forms": [],
+   "sense": "days.out.outing",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0641",
+   "lemma": "동물원",
+   "forms": [
+    "수족관"
+   ],
+   "sense": "days.out.outing",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0642",
+   "lemma": "나들이",
+   "forms": [],
+   "sense": "days.out.outing",
+   "intensity": 1,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
+  },
+  {
+   "id": "ko.0643",
+   "lemma": "휴가",
+   "forms": [
+    "휴가다"
+   ],
+   "sense": "days.out.outing",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18 · 확신 낮음(low) · 대안 days.in.time"
+   }
+  },
+  {
+   "id": "ko.0644",
+   "lemma": "현장학습",
+   "forms": [
+    "체험학습",
+    "견학"
+   ],
+   "sense": "days.out.outing",
+   "intensity": 2,
+   "flags": [],
+   "pos": "noun",
+   "source": "llm",
+   "review": {
+    "status": "draft",
+    "by": [],
+    "notes": "팀 에이전트 초안, 사람 검수 전 · model claude-opus-5-5 · promptVer A-v0(llm-expansion 1·2절) · batch k1-ko-b1 · 2026-12-18"
+   }
   }
  ]
 }
