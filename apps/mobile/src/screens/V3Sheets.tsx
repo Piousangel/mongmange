@@ -3,13 +3,19 @@
 //    손글씨 인식(V2·V3 인식부)은 11-30 뒤에 붙는다. 그때까지 이 칸이 같은 자리를 맡는다(버릴 것 없음).
 //    R8: 자동 고침·맞춤법 끔. 쓴 글자는 이 화면 밖으로 나가지 않는다 — 판정(core interpretWord) 직후 버리고 말결만 넘긴다.
 // ② 벼루 하위 시트(D-27 · care-rituals 2-1): 먹 갈기 / 한 숟갈(먹을 한 칸 이상 갈았을 때) / 작은 것. 숫자·게이지 없음(QA-3 R7).
+//    I-230 밥 끌기: 줄을 길게 잡았다가 끌면 시트 판이 걷히고 집은 칸이 손을 따라간다. 놓는 자리 판정·먹이기는 부모(onDrop)가 한다. 탭은 그대로 먹인다.
 //    '먹 갈기'는 스크린리더면 한 번에 6칸(H1), 그 밖에는 눌러 시작·눌러 멈춤으로 길게 누르기와 같은 속도로 칸이 차오른다(리뷰 2차 L-d).
 import { PALETTE, v3 } from '@mong/core';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, TextInput, View, type ViewStyle } from 'react-native';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
+import Animated, { runOnJS, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { t, getLocale } from '../i18n';
 import { BottomSheet } from '../ui/BottomSheet';
 import { KText, SANS, SERIF, track } from '../ui/type';
+
+/** 끌어 낸 줄(밥 또는 작은 것) — offer 이벤트와 같은 모양 */
+export type DropPick = { kind: 'meal'; item: v3.MealItem } | { kind: 'treat'; item: v3.TreatItem };
 
 export interface WordPick {
   interpretation: v3.Interpretation;
@@ -123,6 +129,7 @@ export function InkstoneSheet({
   onGrindRow,
   onSpoon,
   onTreat,
+  onDrop,
   onClose,
 }: {
   visible: boolean;
@@ -136,13 +143,58 @@ export function InkstoneSheet({
   onGrindRow: () => void;
   onSpoon: (item: v3.MealItem) => void;
   onTreat: (item: v3.TreatItem) => void;
+  /**
+   * I-230 끌기: 집은 칸을 놓았다(창 좌표 = 손가락 위로 들린 칸의 중심). 받아들여 먹였으면 true(부모가 시트를 닫는다),
+   * 무효면 false(시트가 다시 올라온다). 없으면 끌기 꺼짐(스크린리더·애도 날·위기 날 — 탭만)
+   */
+  onDrop?: (pick: DropPick, at: { x: number; y: number; startX: number; startY: number }) => boolean;
   onClose: () => void;
 }) {
+  const [lifted, setLifted] = useState<v3.PantryItem | null>(null);
+  const fx = useSharedValue(0);
+  const fy = useSharedValue(0);
+  const start = useSharedValue({ x: 0, y: 0 });
+  const dropRef = useRef(onDrop);
+  dropRef.current = onDrop;
+  useEffect(() => {
+    if (!visible) setLifted(null);
+  }, [visible]);
+  const dragFor = (pick: DropPick): RowDrag | undefined =>
+    onDrop
+      ? {
+          fx,
+          fy,
+          start,
+          onLift: () => setLifted(pick.item),
+          onRelease: (canceled, x, y, sx, sy) => {
+            const accepted = !canceled && !!dropRef.current?.(pick, { x, y, startX: sx, startY: sy });
+            if (!accepted) setLifted(null); // 무효 낙하·끊김: 조용히 시트가 다시 올라온다(문구 0)
+          },
+        }
+      : undefined;
+  const chipSt = useAnimatedStyle(() => ({ transform: [{ translateX: fx.value - CHIP_HALF }, { translateY: fy.value - CHIP_HALF }] }));
   const spoonNote = sheet.spoon === 'noInk' ? t('v3.inkstone.spoonNoInk') : sheet.spoon === 'cap' ? t('v3.inkstone.again') : '';
   const treatNote = sheet.treat === 'cap' ? t('v3.inkstone.treatAgain') : '';
   const grindNote = grindMode === 'all' ? t('v3.inkstone.grindHint') : grinding ? t('v3.inkstone.grinding') : t('v3.inkstone.grindTap');
   return (
-    <BottomSheet visible={visible} onClose={onClose} title={t('v3.inkstone.title')} theme="day" contentContainerStyle={styles.content} testID="v3-inkstone-sheet">
+    <BottomSheet
+      visible={visible}
+      onClose={onClose}
+      title={t('v3.inkstone.title')}
+      theme="day"
+      contentContainerStyle={styles.content}
+      stowed={lifted !== null}
+      // 집은 칸은 시트가 걷힌 같은 창(Modal) 안에서 손을 따라간다. 손에 붙어 있는 동안만 낙하 판정(한지 톡·쓸기와 섞이지 않음)
+      overlay={
+        lifted !== null ? (
+          <Animated.View pointerEvents="none" style={[styles.liftedChip, chipSt]} testID="v3-sheet-lifted">
+            <View style={ITEM_DOT[lifted]} />
+          </Animated.View>
+        ) : undefined
+      }
+      onOverlayBack={noop}
+      testID="v3-inkstone-sheet"
+    >
       <Row label={grinding ? t('v3.inkstone.grindStop') : t('v3.inkstone.grind')} note={grindNote} onPress={onGrindRow} testID="v3-sheet-grind" />
       {grinding && (
         <View style={styles.cells} accessible accessibilityLabel={t('v3.word.ink', { n: grindCells })} accessibilityLiveRegion="polite" testID="v3-sheet-grind-cells">
@@ -152,10 +204,10 @@ export function InkstoneSheet({
         </View>
       )}
       {sheet.meals.map((item) => (
-        <Row key={item} label={`${t('v3.inkstone.spoon')} · ${t(`v3.item.${item}`)}`} note={spoonNote} disabled={grinding || sheet.spoon !== 'ok'} onPress={() => onSpoon(item)} testID={item === 'clear' ? 'v3-sheet-spoon' : `v3-sheet-spoon-${item}`} dot={item} />
+        <Row key={item} label={`${t('v3.inkstone.spoon')} · ${t(`v3.item.${item}`)}`} note={spoonNote} disabled={grinding || sheet.spoon !== 'ok'} onPress={() => onSpoon(item)} testID={item === 'clear' ? 'v3-sheet-spoon' : `v3-sheet-spoon-${item}`} dot={item} drag={dragFor({ kind: 'meal', item })} />
       ))}
       {sheet.treats.map((item) => (
-        <Row key={item} label={`${t('v3.inkstone.treat')} · ${t(`v3.item.${item}`)}`} note={treatNote} disabled={grinding || sheet.treat !== 'ok'} onPress={() => onTreat(item)} testID={item === 'pattern' ? 'v3-sheet-treat' : `v3-sheet-treat-${item}`} dot={item} />
+        <Row key={item} label={`${t('v3.inkstone.treat')} · ${t(`v3.item.${item}`)}`} note={treatNote} disabled={grinding || sheet.treat !== 'ok'} onPress={() => onTreat(item)} testID={item === 'pattern' ? 'v3-sheet-treat' : `v3-sheet-treat-${item}`} dot={item} drag={dragFor({ kind: 'treat', item })} />
       ))}
     </BottomSheet>
   );
@@ -163,8 +215,53 @@ export function InkstoneSheet({
 
 const noop = () => {};
 
-function Row({ label, note, disabled, onPress, testID, dot }: { label: string; note: string; disabled?: boolean; onPress: () => void; testID: string; dot?: v3.PantryItem }) {
-  return (
+/** 길게 잡은 뒤 끌기를 시작하는 시간(ms): 이보다 먼저 움직이면 시트 쪽 끌기·스크롤이 이긴다 */
+const LIFT_HOLD_MS = 180;
+/** 집은 칸 중심을 손가락 위로 띄우는 높이(pt): 손가락이 칸을 가리지 않게. 놓는 자리 = 칸 중심 */
+const LIFT_PT = 36;
+const CHIP = 44;
+const CHIP_HALF = CHIP * 0.5;
+/** 시트 → 줄로 내려 주는 끌기 연결(I-230) */
+interface RowDrag {
+  fx: SharedValue<number>;
+  fy: SharedValue<number>;
+  start: SharedValue<{ x: number; y: number }>;
+  onLift: () => void;
+  onRelease: (canceled: boolean, x: number, y: number, startX: number, startY: number) => void;
+}
+
+function Row({ label, note, disabled, onPress, testID, dot, drag }: { label: string; note: string; disabled?: boolean; onPress: () => void; testID: string; dot?: v3.PantryItem; drag?: RowDrag }) {
+  const fx = drag?.fx;
+  const fy = drag?.fy;
+  const start = drag?.start;
+  const onLift = drag?.onLift;
+  const onRelease = drag?.onRelease;
+  // 막힌 줄(noInk·cap·갈기 중)은 끌리지 않는다. 길게 잡은 뒤 4pt만 움직이면 시작 — 시트 끌기(8pt)보다 먼저 잡는다
+  const pan = usePanGesture({
+    enabled: !!drag && !disabled,
+    activateAfterLongPress: LIFT_HOLD_MS,
+    minDistance: 4,
+    onActivate: (e) => {
+      'worklet';
+      if (!fx || !fy || !start || !onLift) return;
+      start.value = { x: e.absoluteX - e.translationX, y: e.absoluteY - e.translationY };
+      fx.value = e.absoluteX;
+      fy.value = e.absoluteY - LIFT_PT;
+      runOnJS(onLift)();
+    },
+    onUpdate: (e) => {
+      'worklet';
+      if (!fx || !fy) return;
+      fx.value = e.absoluteX;
+      fy.value = e.absoluteY - LIFT_PT;
+    },
+    onDeactivate: (e) => {
+      'worklet';
+      if (!fx || !fy || !start || !onRelease) return;
+      runOnJS(onRelease)(e.canceled, e.absoluteX, e.absoluteY - LIFT_PT, start.value.x, start.value.y);
+    },
+  });
+  const body = (
     <Pressable
       onPress={() => !disabled && onPress()}
       style={[styles.row, disabled && styles.dim]}
@@ -179,6 +276,13 @@ function Row({ label, note, disabled, onPress, testID, dot }: { label: string; n
         {note !== '' && <KText style={styles.sub}>{note}</KText>}
       </View>
     </Pressable>
+  );
+  return drag ? (
+    <GestureDetector gesture={pan}>
+      <View collapsable={false}>{body}</View>
+    </GestureDetector>
+  ) : (
+    body
   );
 }
 
@@ -204,6 +308,7 @@ const styles = StyleSheet.create({
   btnText: { fontFamily: SANS, fontSize: 15, color: PALETTE.day.textSub, textAlign: 'center', letterSpacing: track.sans },
   row: { flexDirection: 'row', alignItems: 'center', minHeight: 56, gap: 14, paddingVertical: 6 },
   rowIcon: { width: 36, alignItems: 'center' },
+  liftedChip: { position: 'absolute', left: 0, top: 0, width: CHIP, height: CHIP, borderRadius: CHIP_HALF, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(239,232,218,0.92)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(43,42,40,0.25)' },
   rowText: { flex: 1, gap: 2 },
   rowLabel: { fontFamily: SERIF, fontSize: 16, color: PALETTE.day.text, letterSpacing: track.serif(16) },
   dotStone: { width: 28, height: 18, borderRadius: 9, backgroundColor: 'rgba(43,42,40,0.75)' },
@@ -217,7 +322,7 @@ const styles = StyleSheet.create({
 });
 
 /** 종류별 임시 점 — 공방에 열릴 수 있는 여섯 가지 전부(빠지면 타입 오류) */
-const ITEM_DOT: Record<v3.PantryItem, ViewStyle> = {
+export const ITEM_DOT: Record<v3.PantryItem, ViewStyle> = {
   clear: styles.dotClear,
   pattern: styles.dotPattern,
   pine: styles.dotPine,

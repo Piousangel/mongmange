@@ -91,6 +91,8 @@ export type BottomSheetProps = {
   /** 시트 위에 겹칠 것(같은 Modal 안, 예: 카드 크게 보기). 있으면 시트는 스크린리더에서 숨고 뒤로 가기·Esc는 onOverlayBack */
   overlay?: ReactNode;
   onOverlayBack?: () => void;
+  /** I-230: 시트 판만 아래로 걷어 둔다(Modal·배경 그대로, onClose 없음). 걷힌 동안 그 위에 `overlay`를 그릴 수 있다. false로 돌리면 원래 자리로 올라온다 */
+  stowed?: boolean;
   /** 시트 `testID`. 닫기 버튼 `${testID}-close`, 손잡이 `-handle`, 스크롤 `-scroll`, 배경 `-backdrop`, 웹 크기 조절 `-size` */
   testID?: string;
 };
@@ -107,6 +109,7 @@ export function BottomSheet({
   contentContainerStyle,
   overlay,
   onOverlayBack,
+  stowed = false,
   testID,
 }: BottomSheetProps) {
   const C = PALETTE[theme];
@@ -158,7 +161,8 @@ export function BottomSheet({
       const positions = detentPositions(resolveDetents(snaps, container, sheetH), sheetH);
       const last = positions.length - 1;
       const k = snapIdx.value >= 0 ? Math.min(last, snapIdx.value) : initialSnap === undefined ? 0 : last - Math.max(0, Math.min(last, initialSnap));
-      const target = positions[k]!;
+      // 걷힌 동안(I-230)은 닫힌 자리 그대로(sheetH) — 레이아웃이 다시 재져도 올라오지 않는다
+      const target = stowed ? sheetH : positions[k]!;
       setLevel(last - k + 1);
       if (pos.value >= OFFSCREEN) pos.value = sheetH; // 처음 잰 순간: 닫힌 자리에서 출발
       cancelAnimation(pos);
@@ -182,7 +186,7 @@ export function BottomSheet({
         if (done) runOnJS(unmount)();
       });
     }
-  }, [visible, mounted, sheetH, container, snaps, initialSnap, rm, pos, snapIdx, open, drag]);
+  }, [visible, mounted, sheetH, container, snaps, initialSnap, rm, stowed, pos, snapIdx, open, drag]);
 
   // 첫 포커스 = 제목(리뷰 M3). Modal이 첫 요소(배경)로 포커스를 옮긴 뒤 덮어쓴다. 웹은 DOM 포커스(tabIndex -1)
   const ready = mounted && visible && sheetH > 0;
