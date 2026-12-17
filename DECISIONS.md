@@ -1587,3 +1587,8 @@
   - ③ **RC1 01-05와 개발 일정은 그대로 둔다.** 늘어난 날은 앱 품질(실기기 확인·아트 판정·en 검수)에 쓴다(오너 12-12 '앱이 진짜 잘 만들어져야').
   - ④ iOS는 14일 규칙이 없다. 다만 Apple Developer 가입(오너 결제, 3)과 iPhone 실기기가 먼저 있어야 한다. 가입은 01-07 TestFlight 계획에도 필요하므로 지금 하기를 추천한다. 01-12에 iOS만 먼저 열지는 12-20 회의 안건으로 둔다.
 - 모집: 1차(그룹에 모아 두기)는 그대로 한다. 2차 품앗이 글은 트랙 Published 날 올리고, Reddit은 다른 팀과 날짜를 맞춘다(총괄 조율).
+
+## 2026-12-17 C8 쓰다듬기 꼬리 떨림
+- 맥락: k0-tail 몸은 빗이 없어 petResponse의 combWobble이 안 보인다. 기획실 31-M 3번 줄 = 꼬리 T2 sway ×1.6 · 1.4초 감쇠 · 최대 14°, 모션 줄이기 0, 애도 날 0.
+- 선택: 앱 쪽 `petTail.ts`(petTailSwing: env·angle)로 곡선을 만들고, `homeBrushField`가 쉬는 흔들림과 env로 섞은 차이를 `tailExtra`(도)로 내보내 `rasterTailState`가 래스터 회전에 더한다. core TailPose·쉬는 sway(≤7)·8° 상한·busyTail·T1 각은 그대로. rm·mourn·night>0·64pt 아래·범위 밖은 0, busyTail 훑기 중에는 훑기가 이긴다. 꼬리 회전만 바꿔 몸 크기·모양(R8·R9)은 불변.
+- 버린 안: ① core TailPose에 칸 추가·swayDeg 상한 확대 — 벡터 꼬리까지 받지만 core 변경이 쉬는 각·시험 전반에 번지고 worktree에서 core가 본 저장소로 링크돼 검증이 어렵다. ② sway·phase를 덮어쓰기(busyTail 방식) — 8° 상한에 잘려 14°가 안 나온다. ③ T1 세운 동안에도 떨림 — 세운 꼬리(a1)는 흔들림이 없는 자세라 RC1에서 제외.

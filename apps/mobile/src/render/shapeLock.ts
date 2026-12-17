@@ -36,5 +36,6 @@ export function petResponse(pd: number, rm: boolean, lock: boolean): PetResponse
   const pk = pd < 100 ? pd / 100 : 1 - springStep(pd - 100);
   if (!lock) return { sx: 1 + (rm ? 0.03 : 0.05) * pk, sy: 1 - (rm ? 0.06 : 0.1) * pk, tilt: 0, bleed: 1, combWobble: 0 };
   const sway = rm ? 0 : wobble(pd, 2.4, 3.2);
+  // combWobble은 v2 몸 호환. char2(k0-tail) 몸에서는 빗이 없어 꼬리가 대신 받는다(petTail.ts · brushMotion homeBrushField)
   return { sx: 1, sy: 1, tilt: 0.05 * sway, bleed: 1 + 0.1 * pk, combWobble: rm ? 0 : 6 * sway };
 }

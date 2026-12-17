@@ -283,7 +283,7 @@ export function GameHome({
       // 첫날 먹 고르기 = 이미 그은 획이 고른 먹으로 다시 스민다: 짧은 번짐 1200ms 한 번(아트 판정 항목, 모션 줄이기면 없음)
       fresh: records.map(() => soakK),
       // 붓 꼬리(README 3절): T1 세움 → T2 천천히 흔듦(대기) → 밤 T3 감음
-      ...homeBrushField(brushOn, t, enterAt.value, flickAt.value, cue.value, nk, RM, mournHome),
+      ...homeBrushField(brushOn, t, enterAt.value, flickAt.value, cue.value, nk, RM, mournHome, petAt.value),
       // M1 반가움 두 획: 꼬리 T1과 같은 계기 · 10초 안 다시 띄우지 않음 · 애도 0
       mark: homeMarkAlpha(brushOn, t, enterAt.value, flickAt.value, cue.value, RM, mournHome) * (1 - nk),
     };
