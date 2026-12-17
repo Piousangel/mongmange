@@ -139,6 +139,11 @@ export const en: Messages = {
   'morning.unfold.a11y': 'Unfold this card — it can go back into what you send',
   'morning.done': 'Into the day',
   'morning.done.a11y': `Into the day — begin the day with ${M}`,
+  // A16 이레 그림 한 장 — en은 원어민 검수 전 초안(D-17). 제목은 기존 'v3.ire'
+  'ire.morning.line': `${M} drew the seven nights on one page`,
+  'ire.morning.send': 'Send the drawing',
+  'ire.morning.send.a11y': 'Send the seven-night drawing, as a scroll of the seven dream cards',
+  'ire.morning.sketch.a11y': 'Seven-night page {n}: the things from the seven nights, drawn on one page',
 
   // ── dream card ──
   'card.name': `${M} · {day}`,
@@ -158,8 +163,6 @@ export const en: Messages = {
   'share.card.a11y': 'Share the dream card as a 4:5 image',
   'share.story': 'Share for stories',
   'share.story.a11y': 'Share the dream card as a tall 9:16 image',
-  'share.ire': 'Share the seven-night scroll',
-  'share.ire.a11y': 'Share a scroll of all seven dream cards',
   'share.busy': 'Developing the print',
   'share.failed': 'Couldn’t share it. Try again in a moment',
   'share.saved': 'Image saved',

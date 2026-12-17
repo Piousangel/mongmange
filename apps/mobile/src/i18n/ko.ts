@@ -137,6 +137,11 @@ export const ko = {
   'morning.unfold.a11y': '이 카드 펼치기, 다시 보내는 그림에 들어가요',
   'morning.done': '낮으로',
   'morning.done.a11y': '낮으로, 몽망이와 하루 시작하기',
+  // A16 이레 그림 한 장(7번째 아침 카드 뒤). 제목은 기존 'v3.ire'
+  'ire.morning.line': '몽망이가 일곱 밤을 한 장에 그렸어요',
+  'ire.morning.send': '이레 그림 보내기',
+  'ire.morning.send.a11y': '이레 그림 보내기, 일곱 밤의 꿈 카드를 이은 두루마리 이미지로 보내요',
+  'ire.morning.sketch.a11y': '{n}번째 이레, 일곱 밤에 놓인 사물을 한 장에 그린 그림',
 
   // ── 인화 카드 ──
   'card.name': '몽망이·{day}',
@@ -156,8 +161,6 @@ export const ko = {
   'share.card.a11y': '꿈 카드를 4:5 이미지로 보내기',
   'share.story': '세로로 보내기',
   'share.story.a11y': '꿈 카드를 9:16 세로 이미지로 보내기',
-  'share.ire': '이레 두루마리 보내기',
-  'share.ire.a11y': '일곱 밤의 꿈 카드를 이은 두루마리 이미지 보내기',
   'share.busy': '인화하는 중이에요',
   'share.failed': '보내지 못했어요. 잠시 뒤 다시 해 볼까요',
   'share.saved': '이미지를 내려받았어요',
