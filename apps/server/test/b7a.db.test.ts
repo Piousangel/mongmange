@@ -120,20 +120,27 @@ describe('비콘 합계 오차 0', () => {
   it('하루 경계: flush 전에 UTC 날짜가 바뀌어도 각 조회는 그 조회의 날짜 칸으로', async () => {
     const code = await liveLink();
     const real = clock.now;
+    // 고정 날짜(2026-11-25 …)는 실제 날짜가 지나면 '과거'가 되어, 시계를 되돌릴 때 flush 주기(lastFlushAt)가 낡아 뒤 시험에 배경 flush가 끼어든다
+    // (CI 12-02~ 실패 원인). 그래서 오늘 기준 이틀 뒤 날짜를 쓰고, 끝나면 실제 시각으로 flush를 한 번 해 lastFlushAt을 맞춘다
+    const today = new Date(real());
+    const d1 = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() + 2);
+    const day1 = new Date(d1).toISOString().slice(0, 10);
+    const day2 = new Date(d1 + 86_400_000).toISOString().slice(0, 10);
     try {
-      clock.now = () => Date.parse('2026-11-25T23:59:59Z');
+      clock.now = () => d1 + 86_399_000; // day1 23:59:59Z
       await fresh(http().post(`/m/${code}/seen`)).expect(204);
-      clock.now = () => Date.parse('2026-11-26T00:00:01Z');
+      clock.now = () => d1 + 86_401_000; // day2 00:00:01Z
       await fresh(http().post(`/m/${code}/seen`)).expect(204);
       await fresh(http().post(`/m/${code}/seen`)).expect(204);
       await flushAll();
     } finally {
       clock.now = real;
+      await counter.flush(); // 실제 시각으로 lastFlushAt 재정렬(앞 시험의 시계 흔적을 뒤 시험에 남기지 않는다)
     }
     const rows = await prisma.linkDaily.findMany({ where: { code }, orderBy: { day: 'asc' } });
     expect(rows.map((r) => [r.day.toISOString().slice(0, 10), r.count])).toEqual([
-      ['2026-11-25', 1],
-      ['2026-11-26', 2],
+      [day1, 1],
+      [day2, 2],
     ]);
   });
 });
