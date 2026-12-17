@@ -4,7 +4,7 @@ import path from 'node:path';
 import { SAVE_KEYS, v3, type KV } from '@mong/core';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { setFeature } from '../src/features';
-import { __configureForTest, boot, dispatch, getV3, install } from '../src/game/store';
+import { __configureForTest, boot, dispatch, install } from '../src/game/store';
 import { INKSTONE_TAP_MOVE_PT, INKSTONE_TAP_MS, MEAL_ASK_AFTER_GREET_MS, inkstoneA11yActions, inkstoneGesture, mealAskAt, mealAskDue } from '../src/game/v3Flow';
 import { messages } from '../src/i18n';
 import { CUE, answerPose, cueLength, drinks } from '../src/render/answer';

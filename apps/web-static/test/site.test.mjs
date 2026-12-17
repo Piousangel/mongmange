@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { build, BuildError, check, IMAGE_BYTES_BUDGET, readFirebaseJson, ROOT, visibleText } from '../scripts/build.mjs';
 import { inline, markdownToHtml, stripInternal } from '../scripts/markdown.mjs';
-import { CONTACT, FACTS, fillOfficer, PAGES, pagesOf } from '../scripts/site.mjs';
+import { CONTACT, FACTS, fillOfficer, pagesOf } from '../scripts/site.mjs';
 // 전체 모드(Firebase) 페이지 — 페이지만 모드 전용 404(notFound)는 뺀다(PM 12-13)
 const FULL = pagesOf('full');
 import { CANON_OFFICER_SLOT, cleanDocs as cleanDocsIn, DOCS, filledDocs, keysFile, OFFICER, OFFICER_SLOT, signedSrc } from './helpers.mjs';

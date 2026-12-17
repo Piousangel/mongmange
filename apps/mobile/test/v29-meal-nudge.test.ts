@@ -372,7 +372,7 @@ describe('켜기: 사전 문구 화면·공방 노트·원격 mealNudgeOffer', (
   it('mealNudgeOffer는 원격 키이고 기본값은 conceptV3와 같은 규칙(원격은 끌 수만 있다)', async () => {
     const { REMOTE_FLAG_KEYS } = await import('@mong/contract');
     expect(REMOTE_FLAG_KEYS).toContain('mealNudgeOffer');
-    expect(src('features.ts')).toMatch(/\n  mealNudgeOffer: conceptV3Default\(/);
+    expect(src('features.ts')).toMatch(/\n {2}mealNudgeOffer: conceptV3Default\(/);
     // 개발·시험판에서 conceptV3가 켜질 때 제안도 켜지고, 원격이 false를 주면 숨는다
     setRemoteLayer((k) => (k === 'mealNudgeOffer' ? false : undefined));
     setFeature('mealNudgeOffer', null);

@@ -583,7 +583,7 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
       dropBusy();
       off();
     };
-  }, [flash, announce, later, width, height]);
+  }, [flash, announce, later, width, height, mealAsk]);
 
 
   /** 재우기 직후: 권한이 있으면 바로 예약. 처음이면 묻지 않는다 — 잠든 뒤 ~ 깸 사이 권한 요청 0(V49). 사전 문구는 다음 아침 권함 큐(V50)가 낮 홈에서 띄운다 */

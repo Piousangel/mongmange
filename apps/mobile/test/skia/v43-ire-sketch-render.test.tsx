@@ -37,12 +37,12 @@ const W = 240;
 const SEVEN = ['umbrella', 'crescent', 'persimmon', 'teacup', null, 'kite', 'book'];
 const FEW = ['teacup', 'kite', 'leaf']; // 7개 미만
 
-function useRasters(sketch: import('@mong/core').v3.IreSketch) {
+function loadRasters(sketch: import('@mong/core').v3.IreSketch) {
   for (const it of sketch.items) OR.setObjectRaster(it.id, { ink: dec(`${it.id}.webp`)!, mask: null, red: RED_IDS.includes(it.id) ? dec(`${it.id}.red.webp`) : null });
 }
 
 async function shoot(sketch: import('@mong/core').v3.IreSketch) {
-  useRasters(sketch);
+  loadRasters(sketch);
   const h = Sk as unknown as {
     makeOffscreenSurface(w: number, h: number): import('@shopify/react-native-skia').SkSurface;
     drawOffscreen(s: import('@shopify/react-native-skia').SkSurface, el: React.ReactElement): Promise<import('@shopify/react-native-skia').SkImage>;

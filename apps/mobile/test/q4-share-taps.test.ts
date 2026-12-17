@@ -42,7 +42,7 @@ describe('Q4 구조: 공유 버튼이 아침 화면 첫 층에 있다', () => {
   it('공유 버튼 onPress는 곧바로 run(kind) — 확인 창 없이 한 번에', () => {
     const pill = /const pill = [\s\S]*?<\/Pressable>/.exec(bar)![0];
     expect(pill).toMatch(/onPress=\{\(\) => void run\(kind\)\}/);
-    const run = /const run = async[\s\S]*?\n  \};/.exec(bar)![0];
+    const run = /const run = async[\s\S]*?\n {2}\};/.exec(bar)![0];
     expect(run).not.toMatch(/Alert|confirm|prompt|Modal|ActionSheet/);
     // run 안의 await는 공유 호출(shareDreamCard·shareIre)뿐 — 사용자 입력을 기다리는 단계가 없다
     expect([...run.matchAll(/await (\w+)\(/g)].map((m) => m[1])).toEqual(['shareDreamCard']); // A16: shareIre는 IreMorning으로 옮김

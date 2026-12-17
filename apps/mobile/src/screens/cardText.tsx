@@ -6,7 +6,7 @@ import type { DreamCardInput, DreamCardLabels } from '../render/dreamCard/DreamC
 import { useFeature } from '../features';
 import { cardNameLabel } from '../share/shareName';
 export { cardNameLabel };
-import { shareDreamCard, shareSupported, type ShareResult } from '../share/shareCard';
+import { shareDreamCard, shareSupported } from '../share/shareCard';
 import { appendA11y, cardWords, motifName } from '../game/text';
 import { nightName as nightOf, t } from '../i18n';
 import { KText } from '../ui/type';
