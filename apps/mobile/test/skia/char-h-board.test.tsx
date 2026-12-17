@@ -200,7 +200,9 @@ describe('H 재검수 보드 — 카드 · 이레 · 공유', () => {
     const { createElement } = await import('react');
     const src = { slots: Array.from({ length: 7 }, (_, k) => ({ index: k, strokeIndex: k, strokeId: `s${k}`, day: k, cardIndex: null, longSleep: false, moon: false })), ink: null, label: null };
     for (const [name, i] of [['h-ire-mid', 120], ['h-ire-end', core.irePosterFrame('share')]] as const) {
-      const input = { kind: 'share' as const, width: 360, records: core.day7Records(2).slice(0, 7), cardImages: [], look: core.CHAR2_BASE_LOOK };
+      // v3 건네기(12-02 결정 1)는 획 점열을 비워 보낸다 — 앱의 이레 영상 기록도 raw [] 일곱 개다. v2 손 획(day7Records)을 그대로 쓰면 몸 둘레에 회색 갈고리 유령이 그려진다(12-17 C6 H 재검수)
+      const records = core.day7Records(2).slice(0, 7).map((r) => ({ ...r, raw: [] }));
+      const input = { kind: 'share' as const, width: 360, records, cardImages: [], look: core.CHAR2_BASE_LOOK };
       const { width: w, height: hh } = Art.ireSize('share', 360);
       const img = await h.drawOffscreen(h.makeOffscreenSurface(w, hh), createElement(Art.IreFrameArt, { frame: core.ireFrameAt(src, 'share', i), input }));
       await save(name, img.encodeToBytes());
