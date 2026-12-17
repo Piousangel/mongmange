@@ -5,6 +5,38 @@
 - 검수 기준: `llm-expansion.md` 5절(두 사람이 따로 매겨 같으면 `agreed`, 다르면 `disputed`).
 - 결 배분: 결마다 12~13개가 되게 채웠다. 지침(`low.in.weary`, 19개)에는 더하지 않았다.
 
+## 0. 교차 판정 결과 (12-18 01시, 다른 모델 눈가림)
+
+- 방법: 표제어마다 표면형 **하나만** 무작위로 골라 섞은 311개와 말결 목록(`senses.json`)만 `claude-sonnet-5-5` 에이전트에게 주었다. 사전·정답표·notes는 보이지 않았다(`llm-expansion.md` 프롬프트 B 역할). 정답표는 PM만 가졌다.
+- 결과: **결 정확 일치 290/311 = 93.2%**(목표 80%), 판정자 대안까지 294/311 = 94.5%, 같은 가족 94.5%. 위기 판정 0(새 항목에 위기로 읽힌 말 없음).
+- 아래 21개는 사람 검수에서 **가장 먼저** 본다(1절 목록보다 앞). 판정자가 확신(high)을 두고도 다르게 본 5개를 맨 위에 두었다. `데이트`·`소개팅`은 초안이 애도 판정(kin) 때문에 일부러 설렘으로 보낸 항목이라, 사람이 기준을 정해야 한다.
+
+| id | 표제어 (판정자가 본 표면형) | 초안 결 | 판정자 결 | 비고 |
+|---|---|---|---|---|
+| ko.0345 | 데이트 (`데이트해`) | `bright.in.flutter` | `kin.in.beloved` | 판정자 확신 high |
+| ko.0422 | 성질나 (`성질나네`) | `spiky.out.angry` | `spiky.out.irritated` | 판정자 확신 high |
+| ko.0444 | 골치 (`골아파`) | `spiky.in.stuffy` | `low.in.weary` | 판정자 확신 high |
+| ko.0413 | 다나았어 (`다나음`) | `warm.out.relief` | `x.unknown` | 판정자 확신 high |
+| ko.0346 | 소개팅 (`소개팅`) | `bright.in.flutter` | `kin.in.beloved` | 판정자 확신 high |
+| ko.0629 | 덕질 (`덕후`) | `days.out.play` | `kin.in.beloved` | 대안으로 일치 |
+| ko.0406 | 복받으세요 (`복받을거야`) | `warm.out.thanks` | `bright.in.joy` | 판정자 확신 low |
+| ko.0397 | 힘내 (`힘내자`) | `warm.out.tender` | `bright.out.glee` | 판정자 확신 low |
+| ko.0466 | 싸웠어 (`싸움`) | `low.out.hurt` | `spiky.out.angry` | 판정자 확신 low |
+| ko.0335 | 흐뭇 (`흐뭇해`) | `bright.in.joy` | `bright.in.pride` | 판정자 확신 low |
+| ko.0623 | 수영 (`수영장`) | `days.out.play` | `nature.out.sea` | 대안으로 일치 |
+| ko.0435 | 심란 (`심란`) | `spiky.in.worry` | `spiky.in.stuffy` | 대안으로 일치 |
+| ko.0374 | 안부 (`안부`) | `bright.out.welcome` | `low.out.longing` | 판정자 확신 low |
+| ko.0361 | 결혼 (`결혼식`) | `bright.out.glee` | `kin.in.beloved` | 판정자 확신 low |
+| ko.0441 | 망했다 (`폭망`) | `spiky.in.stuffy` | `low.in.sad` | 판정자 확신 low |
+| ko.0447 | 헉 (`헐`) | `spiky.in.scared` | `x.unknown` | 판정자 확신 low |
+| ko.0458 | 집에가고싶어 (`집가고싶다`) | `low.out.longing` | `home.out.house` | 판정자 확신 low |
+| ko.0398 | 화이팅 (`화이팅`) | `warm.out.tender` | `bright.out.glee` | 판정자 확신 low |
+| ko.0641 | 동물원 (`수족관`) | `days.out.outing` | `kin.out.wing` | 판정자 확신 low |
+| ko.0340 | 상쾌 (`상쾌해`) | `bright.in.joy` | `warm.out.relief` | 대안으로 일치 |
+| ko.0336 | 만족 (`만족함`) | `bright.in.joy` | `bright.in.pride` | 판정자 확신 low |
+
+- 판정자가 말한 결 정의가 애매한 쌍: 슬픔↔서운(울컥·실망·혼났어), 외로움↔그리움↔심심(허전·공허·어릴적·혼밥), 고요↔안도↔뿌듯(후련·개운·흐뭇), 답답↔걱정↔짜증(심란·멘붕·차막힘), 억울↔짜증↔화(어이없다·분함), 가족 걸침(명절·결혼식·남편), 바다↔날개(거북이·수족관), 마실 것↔단것(버블티·핫초코), 일↔집↔놀이(청소·현장학습·수영장). 다음 묶음 전에 PL-2가 `heart-grain-48.md` 정의에 경계 예를 한 줄씩 더하면 갈림이 준다.
+
 ## 1. 먼저 볼 애매한 항목 (결이 두 갈래)
 
 kin 다섯 결(`kin.in.family`·`friend`·`beloved`·`kin.out.furry`·`baby`)은 애도 판정(`GRIEF_SENSES`)에 들어가고, low 다섯 결은 넓은 그물(곁으로 와서 붙어 앉기)을 탄다. 그래서 이 결들이 걸린 갈래를 앞에 두었다.
