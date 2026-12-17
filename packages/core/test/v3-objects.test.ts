@@ -74,7 +74,7 @@ describe('1.0 사물 풀(QA-3 검수 2026-12-08) — 감 제외·팽이 복귀(K
     expect(objectCandidates('low.out.longing')).toEqual(NEUTRAL_POOL_IDS);
     for (const lang of ['ko', 'en'] as const) {
       const entries = (lang === 'ko' ? KO_JSON : EN_JSON as unknown as { entries: { lemma: string; forms: string[]; sense: string }[] }).entries.filter((e) => e.sense === 'low.out.longing');
-      expect(entries.length, lang).toBe(lang === 'ko' ? 13 : 3); // ko 5 → 13: K1 첫 묶음(12-18) 그리움 8개 추가
+      expect(entries.length, lang).toBe(lang === 'ko' ? 22 : 3); // ko 5 → 13 → 22: K1 첫 묶음(12-18) 그리움 8개, 둘째 묶음 9개 추가
       for (const e of entries) for (const w of [e.lemma, ...e.forms]) {
         const sense = v3.storedWordOf(v3.interpretWord(w, lang)).sense;
         if (sense !== 'low.out.longing') continue; // 다른 결로 읽히는 활용형은 건너뜀
