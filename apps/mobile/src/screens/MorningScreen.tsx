@@ -1,5 +1,5 @@
 import { BlurMask, Canvas, Oval, RoundedRect } from '@shopify/react-native-skia';
-import { COMB_REST, PALETTE, bodyScaleOf, grammarOf, sim, type CardMongSpec, type MongLook } from '@mong/core';
+import { COMB_REST, PALETTE, bodyScaleOf, grammarOf, sim, type CardMongSpec, type MongLook, type v3 } from '@mong/core';
 import { useEffect, useMemo, useState } from 'react';
 import { AccessibilityInfo, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -21,6 +21,8 @@ import { Paper, SANS, SERIF, layout, styles as ui } from './ui';
 import { DreamCard } from '../render/dreamCard/DreamCard';
 import { strokesForCard } from '../render/dreamCard/DreamCardThumb';
 import { cardLabels, cardA11y, ShareBar } from './cardText';
+import { IreMorning } from './IreMorning';
+import { morningNext, type MorningStage } from '../game/ireMorning';
 
 const RM = PARAMS.rm;
 /** 물 빠짐 1600ms + 카드 800ms(아트 5·8절). Reduce Motion은 페이드 300ms */
@@ -45,7 +47,10 @@ export function MorningScreen({
   folded = false,
   onFold,
   lightReturn = false,
+  ire,
 }: {
+  /** A16: 7번째 아침이면 카드 뒤에 보일 이레 그림 한 장(GameApp이 core ireSketchLayout으로 만든다). 없으면 7번째여도 바로 낮 */
+  ire?: { week: number; sketch: v3.IreSketch };
   /** v3 몸 양감 v4.1 + 확정 밤 몸(Mongmangi volume). 없으면 지금 몸 그대로 */
   volume?: boolean;
   /** 이레 공유본에서 뺄 카드의 밤(GameApp shareOmitNights). 앱 안 보기에는 쓰지 않는다 */
@@ -74,6 +79,9 @@ export function MorningScreen({
   const dragBase = useSharedValue(0);
   const liftAt = useSharedValue(developed ? -1e9 : 1e12);
   const [lifted, setLifted] = useState(!!developed);
+  const [stage, setStage] = useState<MorningStage>('card');
+  // 이레 그림이 덮인 동안 아래 카드 층(카드·공유 줄·접어 두기)은 읽지 않는다 — iOS는 IreMorning의 accessibilityViewIsModal, Android(TalkBack)는 이것(PM 리뷰)
+  const underIre = stage === 'ire' ? ({ importantForAccessibility: 'no-hide-descendants', accessibilityElementsHidden: true } as const) : {};
   // 라이브 카드(마블링 셰이더 2~3개 + makeDreamArt)는 물 빠짐 연출이 끝난 뒤에 마운트한다 — 셰이더 컴파일이 물 빠짐 프레임을 잡지 않게(v1.2 리뷰 ①)
   const [cardLive, setCardLive] = useState(!!developed);
   useEffect(() => {
@@ -252,12 +260,12 @@ export function MorningScreen({
       )}
 
       {developed && (
-        <Animated.View style={[styles.card, { top: cardTop, left: (width - cardW) / 2, width: cardW, height: cardH }, cardSt]} testID="dream-card">
+        <Animated.View style={[styles.card, { top: cardTop, left: (width - cardW) / 2, width: cardW, height: cardH }, cardSt]} testID="dream-card" {...underIre}>
           {cardLive && <DreamCard card={developed.card} strokes={cardStrokes} labels={labels} width={cardW} a11yLabel={a11y} look={look} sealSeed={sealSeed} mong={cardMong} />}
         </Animated.View>
       )}
       {developed && (
-        <Animated.View style={[styles.cardText, { top: cardTop + cardH + 14 }, textSt]} pointerEvents="box-none" onLayout={(e) => setTextH(Math.ceil(e.nativeEvent.layout.height))}>
+        <Animated.View style={[styles.cardText, { top: cardTop + cardH + 14 }, textSt]} pointerEvents="box-none" {...underIre} onLayout={(e) => setTextH(Math.ceil(e.nativeEvent.layout.height))}>
           {/* 카드 위 글은 인화(공유용)라 작다. 읽는 글은 여기 — 스크린리더는 카드 설명에서 같은 문장을 읽으므로 숨긴다 */}
           {caption && (
             <KText style={[styles.caption, { maxWidth: Math.min(width - 32, cardW + 40) }]} maxFontSizeMultiplier={1.5} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden testID="dream-caption">
@@ -273,7 +281,7 @@ export function MorningScreen({
             {text}
           </KText>
           {!lightReturn && developed.card.nightsMerged > 1 && <KText style={styles.sub}>{t('morning.merged', { n: developed.card.nightsMerged })}</KText>}
-          {labels && <ShareBar input={{ card: developed.card, strokes: cardStrokes, labels, look, sealSeed }} owner={state} ireState={developed.line.kind === 'seven-day' ? state : null} omitNights={omitNights} />}
+          {labels && <ShareBar input={{ card: developed.card, strokes: cardStrokes, labels, look, sealSeed }} owner={state} />}
           {onFold && (
             <Pressable style={styles.foldLink} onPress={() => onFold(!folded)} accessibilityRole="button" accessibilityLabel={folded ? t('morning.unfold.a11y') : t('morning.fold.a11y')} accessibilityState={{ selected: folded }} testID="card-fold" hitSlop={8}>
               <KText style={styles.linkText} maxFontSizeMultiplier={1.5}>{folded ? t('morning.unfold') : t('morning.fold')}</KText>
@@ -281,11 +289,12 @@ export function MorningScreen({
           )}
         </Animated.View>
       )}
-      {developed && (
-        <Pressable style={[styles.link, { bottom: insets.bottom + 18 }]} onPress={onDone} accessibilityRole="button" accessibilityLabel={t('morning.done.a11y')} testID="card-done" hitSlop={8}>
+      {developed && stage === 'card' && (
+        <Pressable style={[styles.link, { bottom: insets.bottom + 18 }]} onPress={() => (morningNext(developed.line.kind, stage, !!ire) === 'ire' ? setStage('ire') : onDone())} accessibilityRole="button" accessibilityLabel={t('morning.done.a11y')} testID="card-done" hitSlop={8}>
           <KText style={styles.linkText}>{t('morning.done')}</KText>
         </Pressable>
       )}
+      {developed && ire && stage === 'ire' && <IreMorning state={state} week={ire.week} sketch={ire.sketch} look={look} omitNights={omitNights} onDone={onDone} />}
     </View>
   );
 }

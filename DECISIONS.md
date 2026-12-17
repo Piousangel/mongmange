@@ -1592,3 +1592,10 @@
 - 맥락: k0-tail 몸은 빗이 없어 petResponse의 combWobble이 안 보인다. 기획실 31-M 3번 줄 = 꼬리 T2 sway ×1.6 · 1.4초 감쇠 · 최대 14°, 모션 줄이기 0, 애도 날 0.
 - 선택: 앱 쪽 `petTail.ts`(petTailSwing: env·angle)로 곡선을 만들고, `homeBrushField`가 쉬는 흔들림과 env로 섞은 차이를 `tailExtra`(도)로 내보내 `rasterTailState`가 래스터 회전에 더한다. core TailPose·쉬는 sway(≤7)·8° 상한·busyTail·T1 각은 그대로. rm·mourn·night>0·64pt 아래·범위 밖은 0, busyTail 훑기 중에는 훑기가 이긴다. 꼬리 회전만 바꿔 몸 크기·모양(R8·R9)은 불변.
 - 버린 안: ① core TailPose에 칸 추가·swayDeg 상한 확대 — 벡터 꼬리까지 받지만 core 변경이 쉬는 각·시험 전반에 번지고 worktree에서 core가 본 저장소로 링크돼 검증이 어렵다. ② sway·phase를 덮어쓰기(busyTail 방식) — 8° 상한에 잘려 14°가 안 나온다. ③ T1 세운 동안에도 떨림 — 세운 꼬리(a1)는 흔들림이 없는 자세라 RC1에서 제외.
+
+## 2026-12-17 이레 그림 자리 = 7번째 아침 카드 뒤 한 장 [PM 추천, 12-20 회의에서 렌더 보고 확정]
+- 맥락: 이레 그림(`IreSketch`·core `ireSketchLayout`)은 컴포넌트·배치·렌더 시험까지 main에 있지만 어느 화면에도 붙어 있지 않았다(A16 V43, 마감 RC1 12-30). 7번째 아침 카드의 ShareBar에는 '이레 두루마리' 알약이 따로 있었다.
+- 선택: 7번째 아침(`line.kind === 'seven-day'`)도 평소처럼 꿈 카드를 먼저 현상한다. 그날만 카드 아래 '낮으로'가 곧장 낮이 아니라 이레 그림 한 장(제목 'N번째 이레' · 그림 · 한 줄 · [이레 그림 보내기] · '낮으로')으로 간다. 그 장의 '낮으로'가 낮으로 보낸다. 분기는 순수 함수 `morningNext`(game/ireMorning.ts). [이레 그림 보내기]는 예전 'ire' 알약과 같은 `shareIre(state, look, { strokeInks, signal, omitNights })` — 무엇을 공유하는지 불변. 카드 ShareBar에서 'ire' 알약은 빼서 한 곳에만 둔다. 애도 날은 같은 자리·같은 모양·권유 문구·반짝임 0(12-02 결정 5), 애도 빛은 IreSketch가 그린다. 새 정·꿈·먹 양·세이브 칸·지표·핑·알림 0, core 변경 0. 움직임은 옅어짐뿐. en 문구는 원어민 검수 전 초안.
+- 버린 안: ① 카드 대신 이레 그림(7번째 아침에 매일 카드 의례가 끊김). ② 몇 번째 탭·공책에만 두기(첫 이레를 못 보고 지나감).
+- 남은 일: 12-20 회의에서 렌더(실기기)로 확정. 다시 보기 자리(첫 이레 이후 어디서 다시 보나)는 이 항목 범위 밖.
+- PM 리뷰(12-17): ① core 'seven-day' 줄은 첫 이레에 **한 번만** 나온다(sim `ire7LineShown`, 건넨 말 7개). 잔 밤 수(`life.slept`)는 연적으로 재운 밤도 세어 말 수보다 앞설 수 있어 '2번째 이레'로 틀어지므로, 이레는 1로 고정하고 첫 이레 스냅숏(`life.snapshots[0]`)이 없으면 그림 없이 바로 낮(`seventhMorningIre`). ② Android TalkBack: 이레 그림이 덮인 동안 아래 카드·공유 줄 층을 `no-hide-descendants`로 숨김(iOS는 `accessibilityViewIsModal`). ③ **2~4번째 이레(14·21·28번째 아침)에는 이 줄이 없어 그림이 안 나온다**(예전 이레 알약도 같았음) — 이레마다 보일지·두 번째부터 채운 버튼을 둘지는 12-20 안건, 기획실 33회차 렌즈 2 '이레마다 이벤트'에서 함께 본다.

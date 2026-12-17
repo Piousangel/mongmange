@@ -4,11 +4,9 @@ import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { DreamCardInput, DreamCardLabels } from '../render/dreamCard/DreamCard';
 import { useFeature } from '../features';
-import { useStrokeInks } from '../game/look';
 import { cardNameLabel } from '../share/shareName';
 export { cardNameLabel };
-import { shareIre, type IreShareResult } from '../share/ireVideo';
-import { shareDreamCard, shareSupported } from '../share/shareCard';
+import { shareDreamCard, shareSupported, type ShareResult } from '../share/shareCard';
 import { appendA11y, cardWords, motifName } from '../game/text';
 import { nightName as nightOf, t } from '../i18n';
 import { KText } from '../ui/type';
@@ -39,25 +37,19 @@ export function cardA11y(card: sim.DreamCard, line: string, extra: readonly (str
   return appendA11y(t('card.a11y', { night: nightName(card), motif, scene, merged, line }).trim(), extra);
 }
 
-type ShareKind = 'card' | 'story' | 'ire';
+type ShareKind = 'card' | 'story';
 const NOTE_MS = 4000;
 
 /**
- * 공유(빌드 1): 꿈 카드 4:5 / 9:16 PNG, 이레 아침에는 두루마리 이미지도. 그리는 동안 버튼에 '인화하는 중', 실패하면 한 줄 안내.
+ * 공유(빌드 1): 꿈 카드 4:5 / 9:16 PNG. 이레 두루마리는 A16부터 이레 그림 화면(IreMorning)에서 보낸다. 그리는 동안 버튼에 '인화하는 중', 실패하면 한 줄 안내.
  * 기능 플래그(share)가 꺼졌거나 네이티브 모듈이 없는 옛 빌드면 아무것도 그리지 않는다(기능만 꺼짐).
  */
 export function ShareBar({
   input,
-  ireState,
-  omitNights,
   owner,
   dark = false,
 }: {
   input: DreamCardInput;
-  /** 있으면 이레 두루마리 버튼 */
-  ireState?: sim.State | null;
-  /** 이레 공유본에서 뺄 카드의 밤(C4). 이유는 이 화면이 모른다 — 뺀 흔적(문구·숫자)을 화면에 내지 않는다 */
-  omitNights?: ReadonlySet<number>;
   /** 이 카드의 몽망이. 공유 이름은 shareDreamCard가 이 값으로 sharedName을 거쳐 정한다(없으면 이름 없음) */
   owner?: Pick<sim.State, 'name'> | null;
   dark?: boolean;
@@ -69,13 +61,9 @@ export function ShareBar({
   // 연타 잠금: state(busy)는 다시 그리기 전까지 옛 값이라 같은 틱의 두 번째 누름을 못 막는다(리뷰 M-4)
   const lock = useRef(false);
   const mounted = useRef(true);
-  // 이레 영상 인코딩(최대 15초) 중에 화면을 떠나면 펌프를 멈추고 시트도 열지 않는다(C7 리뷰 M-2)
-  const abort = useRef<AbortController | null>(null);
-  const strokeInks = useStrokeInks(ireState);
   useEffect(
     () => () => {
       mounted.current = false;
-      abort.current?.abort();
       if (noteTimer.current) clearTimeout(noteTimer.current);
     },
     [],
@@ -86,17 +74,11 @@ export function ShareBar({
     lock.current = true;
     setBusy(kind);
     setNote('');
-    let r: IreShareResult;
-    const ac = new AbortController();
-    abort.current = ac;
+    let r;
     try {
-      r =
-        kind === 'ire' && ireState
-          ? await shareIre(ireState, input.look, { strokeInks, signal: ac.signal, omitNights })
-          : await shareDreamCard(input, kind === 'story' ? '9:16' : '4:5', owner ?? null);
+      r = await shareDreamCard(input, kind === 'story' ? '9:16' : '4:5', owner ?? null);
     } finally {
       lock.current = false;
-      if (abort.current === ac) abort.current = null;
     }
     if (!mounted.current) return;
     setBusy(null);
@@ -127,7 +109,6 @@ export function ShareBar({
         {pill('card', t('share.card'), t('share.card.a11y'))}
         {pill('story', t('share.story'), t('share.story.a11y'))}
       </View>
-      {ireState && <View style={styles.row}>{pill('ire', t('share.ire'), t('share.ire.a11y'))}</View>}
       {note !== '' && (
         <KText style={[styles.note, dark && { color: PALETTE.night.textSub }]} accessibilityLiveRegion="polite" testID="share-note">
           {note}
