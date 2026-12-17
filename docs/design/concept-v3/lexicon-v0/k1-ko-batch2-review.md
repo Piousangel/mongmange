@@ -14,6 +14,47 @@
 - 응원(응원해·파이팅 류), 해결, 난감, 미세먼지·황사, 폭염·무더위, 울보, 하트, 방방처럼 첫 묶음 갈림 쌍에 걸리는 말은 뺐다.
 - 집안일 낱말(설거지·분리수거)은 따로 항목을 만들지 않고 `집안일` 한 항목의 표면형으로 묶어, 집↔일 갈림을 한 곳(1절 9번)에서 보게 했다.
 
+## 0-B. 둘째 묶음 교차 판정 결과 (12-18 새벽, 다른 모델 눈가림)
+
+- 방법: 첫 묶음과 같다(표제어마다 표면형 하나 무작위, `senses.json`만 보여 줌, `claude-sonnet-5-5`, 정답표는 PM만).
+- 결과: **결 정확 일치 402/431 = 93.3%**(목표 80%), 판정자 대안까지 421/431 = 97.7%, 같은 가족 97.7%. 위기 판정 0.
+- 아래 29개를 이 묶음 사람 검수에서 **가장 먼저** 본다. 판정자 확신 high 3개가 맨 위다. `여보세요`는 판정자가 `x.call`(몽망이 이름 부르기)로 봤다 — 부르는 말을 이름 부르기 대답으로 둘지 사람이 정한다.
+
+| id | 표제어 (판정자가 본 표면형) | 초안 결 | 판정자 결 | 비고 |
+|---|---|---|---|---|
+| ko.0679 | 경사났다 (`겹경사`) | `bright.out.glee` | `bright.in.joy` | 판정자 확신 high |
+| ko.0690 | 여보세요 (`여보세요`) | `bright.out.welcome` | `x.call` | 판정자 확신 high |
+| ko.1019 | 손주 (`손녀`) | `kin.out.baby` | `kin.in.family` | 판정자 확신 high |
+| ko.0677 | 얼씨구 (`얼씨구`) | `bright.out.glee` | `spiky.out.irritated` | 판정자 확신 low |
+| ko.0703 | 따스해 (`따스해`) | `warm.in.still` | `warm.out.tender` | 판정자 확신 low |
+| ko.0827 | 연락없어 (`연락없어`) | `low.out.lonely` | `low.out.hurt` | 판정자 확신 low |
+| ko.0862 | 벼락 (`벼락`) | `nature.in.rain` | `nature.out.sky` | 판정자 확신 low |
+| ko.0899 | 언덕 (`언덕`) | `nature.out.sky` | `nature.in.plant` | 판정자 확신 low |
+| ko.0947 | 담요 (`담요`) | `home.out.house` | `home.out.thing` | 판정자 확신 low |
+| ko.0948 | 전기장판 (`전기장판`) | `home.out.house` | `warm.in.languid` | 판정자 확신 low |
+| ko.0652 | 기분업 (`기분업됐어`) | `bright.in.joy` | `bright.out.glee` | 대안으로 일치 |
+| ko.0654 | 설레발 (`설레발`) | `bright.in.flutter` | `bright.out.glee` | 대안으로 일치 |
+| ko.0658 | 디데이 (`디데이`) | `bright.in.flutter` | `days.in.time` | 대안으로 일치 |
+| ko.0698 | 아늑 (`아늑`) | `warm.in.still` | `warm.in.languid` | 대안으로 일치 |
+| ko.0699 | 안락 (`안락`) | `warm.in.still` | `warm.in.languid` | 대안으로 일치 |
+| ko.0702 | 안정 (`안정돼`) | `warm.in.still` | `warm.out.relief` | 대안으로 일치 |
+| ko.0711 | 만사귀찮 (`만사귀찮아`) | `warm.in.languid` | `low.in.weary` | 대안으로 일치 |
+| ko.0818 | 차였어 (`차였다`) | `low.out.hurt` | `low.in.sad` | 대안으로 일치 |
+| ko.0830 | 텅빈 (`텅비었어`) | `low.out.lonely` | `low.in.sad` | 대안으로 일치 |
+| ko.0831 | 적막 (`적막해`) | `low.out.lonely` | `warm.in.still` | 대안으로 일치 |
+| ko.0904 | 행성 (`행성`) | `nature.out.night` | `nature.out.sky` | 대안으로 일치 |
+| ko.0906 | 토성 (`목성`) | `nature.out.night` | `nature.out.sky` | 대안으로 일치 |
+| ko.0908 | 우주인 (`우주비행사`) | `nature.out.night` | `nature.out.sky` | 대안으로 일치 |
+| ko.0951 | 공책 (`노트`) | `home.out.thing` | `days.in.study` | 대안으로 일치 |
+| ko.0958 | 스티커 (`스티커`) | `home.out.thing` | `days.out.play` | 대안으로 일치 |
+| ko.0991 | 전남친 (`전여친`) | `kin.in.beloved` | `low.out.longing` | 대안으로 일치 |
+| ko.0994 | 소울메이트 (`소울메이트`) | `kin.in.beloved` | `kin.in.friend` | 대안으로 일치 |
+| ko.1020 | 쌍둥이 (`쌍둥이`) | `kin.out.baby` | `kin.in.family` | 대안으로 일치 |
+| ko.1034 | 퇴사 (`퇴사하고싶다`) | `days.in.work` | `low.in.weary` | 대안으로 일치 |
+
+- PM 표본 검토(45개)에서 걸린 것: `ko.1048 연휴`의 표면형에 뜻이 반대인 `평일`이 있다(결은 같은 '때'라 대답은 같지만 빼거나 따로 둘지). `ko.0991 전남친`이 `kin.in.beloved`(애도 판정 결)다 — 헤어진 사람을 애도로 읽을 수 있어 대안 `low.out.hurt`와 함께 본다.
+- 판정자가 정의가 애매하다고 한 곳: 졸림↔고요↔나른(아늑·적막·릴렉스), 서운↔억울↔짜증(핀잔·구박·빈정), 걱정↔답답↔무서움(진퇴양난·철렁), 지침↔슬픔↔심심(먹먹·텅비었어·시큰둥). **결이 없는 낱말 무리**: 학용품(볼펜·필통·노트), 우주(행성·블랙홀 — 하늘/달별), 민물(연못·시냇가·갯벌 — 비/바다), **추위·더위**(오들오들·한파·땡볕 — 맞는 결 없음). 48결을 고칠지(1.x)·경계 예를 `heart-grain-48.md`에 더할지는 PL-2 몫.
+
 ## 1. 먼저 볼 애매한 항목 (결이 두 갈래 15개 + 동음이의 4개)
 
 kin 다섯 결(`kin.in.family`·`friend`·`beloved`·`kin.out.furry`·`baby`)은 애도 판정(`GRIEF_SENSES`)에 들어가고, low 다섯 결은 넓은 그물(곁으로 와서 붙어 앉기)을 탄다. 그래서 이 결들이 걸린 갈래를 앞에 두었다.
