@@ -96,6 +96,9 @@ describe('정적 배선', () => {
     expect(app).toMatch(/dragEnabled\(\{[^}]*screenReader[^}]*mourn/);
     expect(app).toMatch(/fromX: drop\.x/);
   });
+  it('앱: 이동 계획이 끝나면 mealSlide를 비운다 — 붓 화면에 다녀와 홈이 다시 마운트돼도 지난 이동·놓은 점을 다시 재생하지 않는다(PM 리뷰)', () => {
+    expect(app).toMatch(/later\(\(\) => setMealSlide\(\(cur\) => \(cur && cur\.key === key \? null : cur\)\), plan\.moveMs \+ plan\.holdMs \+ plan\.returnMs\)/);
+  });
   it('홈: 가로 오프셋 공유값 하나가 frame·시선·방울·몸 누르는 칸에 같이 쓰이고 몸 모양 잠금이 유지된다', () => {
     expect(home).toMatch(/const slide = useSharedValue\(0\)/);
     expect(home).toMatch(/ox \+ slide\.value/);

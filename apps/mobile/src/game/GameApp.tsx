@@ -458,7 +458,10 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
               if (drop) {
                 // I-230: 놓은 자리로 가로 이동 → 도착하면 같은 대답(먹 방울은 놓은 자리에서). 같은 offer 규칙을 탔으므로 정·꿈·먹 양에 새로 쓰는 것 0
                 const plan = slidePlan({ dropX: drop.x, width, cueMs: cueLength(cueKind), rm: PARAMS.rm || sysReduceMotion.current });
-                setMealSlide({ key: ++cueSeq.current, x: drop.x, y: drop.y, item: e.item, ...plan });
+                const key = ++cueSeq.current;
+                setMealSlide({ key, x: drop.x, y: drop.y, item: e.item, ...plan });
+                // 다 돌아오면 비운다: 붓 화면에 다녀와 홈이 다시 마운트돼도 지난 이동·놓은 점을 다시 재생하지 않는다(PM 리뷰)
+                later(() => setMealSlide((cur) => (cur && cur.key === key ? null : cur)), plan.moveMs + plan.holdMs + plan.returnMs);
                 later(() => setCue({ kind: cueKind, intensity: 2, net: false, fromX: drop.x, fromY: drop.y, key: ++cueSeq.current }), plan.moveMs);
               } else setCue({ kind: cueKind, intensity: 2, net: false, fromX: width * 0.2, fromY: w.objectsY, key: ++cueSeq.current }); // v3 벼루 = 왼쪽 칸
               announce(t('v3.fed.a11y', { item: t(`v3.item.${e.item}`) }));
