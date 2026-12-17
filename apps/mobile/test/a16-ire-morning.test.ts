@@ -1,9 +1,9 @@
 // A16 V43: 이레 그림을 7번째 아침 카드 뒤 한 장으로 붙인다(PM 추천안, 12-20 회의에서 렌더 보고 확정).
-// 순수 분기(morningNext·ireMorningWeek·ireScreenPlan) + 정적 배선.
+// 순수 분기(morningNext·seventhMorningIre·ireScreenPlan) + 정적 배선.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ireMorningWeek, ireScreenPlan, morningNext } from '../src/game/ireMorning';
+import { seventhMorningIre, ireScreenPlan, morningNext } from '../src/game/ireMorning';
 import { ko } from '../src/i18n/ko';
 import { en } from '../src/i18n/en';
 
@@ -23,13 +23,19 @@ describe('morningNext — 카드 뒤 어디로', () => {
   });
 });
 
-describe('ireMorningWeek', () => {
-  it('깬 밤 수(slept) → 이레(1~4). 7밤 = 1, 8밤 = 2, 28밤 = 4', () => {
-    expect([1, 7, 8, 14, 15, 28].map(ireMorningWeek)).toEqual([1, 1, 2, 2, 3, 4]);
+describe('seventhMorningIre — seven-day 줄은 첫 이레에 한 번(PM 리뷰)', () => {
+  const at = { night: 7, at: 0 };
+  it('첫 이레(7번째 밤)에 닿았으면 1 — 잔 밤 수가 9여도(연적으로 재운 밤) 2번째 이레로 틀어지지 않는다', () => {
+    expect(seventhMorningIre({ snapshots: [at, null, null, null] })).toBe(1);
+    expect(seventhMorningIre({ snapshots: [at, { night: 14, at: 0 }, null, null] })).toBe(1);
   });
-  it('0·이상한 값은 1', () => {
-    expect(ireMorningWeek(0)).toBe(1);
-    expect(ireMorningWeek(Number.NaN)).toBe(1);
+  it('아직 7번째 밤 전(스냅숏 없음)이면 null → 그림 없이 바로 낮', () => {
+    expect(seventhMorningIre({ snapshots: [null, null, null, null] })).toBeNull();
+  });
+  it('GameApp은 잔 밤 수(slept)로 이레 번호를 세지 않는다', () => {
+    const g = strip(src('game/GameApp.tsx'));
+    expect(g).toMatch(/seventhMorningIre\(full\.v3\.life\)/);
+    expect(g).not.toMatch(/ceil\([^)]*slept/);
   });
 });
 
@@ -83,5 +89,10 @@ describe('정적 배선', () => {
   });
   it('몽망이는 그리지 않는다', () => {
     expect(ire).not.toMatch(/Mongmangi/);
+  });
+  it('이레 그림이 덮인 동안 아래 카드 층은 TalkBack도 읽지 않는다(카드·공유 줄 두 층, PM 리뷰)', () => {
+    expect(morning).toMatch(/stage === 'ire' \? \(\{ importantForAccessibility: 'no-hide-descendants', accessibilityElementsHidden: true \}/);
+    expect(morning).toMatch(/testID="dream-card" \{\.\.\.underIre\}/);
+    expect(morning).toMatch(/pointerEvents="box-none" \{\.\.\.underIre\}/);
   });
 });

@@ -61,7 +61,7 @@ import { A11Y_GRIND_MS, WORD_SHEET_INITIAL, answerA11yText, answerSoundPlan, obs
 import { rejectText } from './text';
 import { requestReview } from './review';
 import { createReviewAsker, firstDayNotifOf } from './reviewPolicy';
-import { ireMorningWeek } from './ireMorning';
+import { seventhMorningIre } from './ireMorning';
 import { isOn, useFeature } from '../features';
 import { useMongLook, useStrokeInks } from './look';
 import { t } from '../i18n';
@@ -817,7 +817,8 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
   // A16 V43: 7번째 아침(seven-day) 카드 뒤 이레 그림 한 장. 애도 날도 같은 그림(애도 빛은 IreSketch) — shared 옵션 안 씀. v3 세이브가 아니면 없음 → 바로 낮
   const ireMorning = useMemo(() => {
     if (!full || developed?.line.kind !== 'seven-day') return undefined;
-    const week = ireMorningWeek(full.v3.life.slept);
+    const week = seventhMorningIre(full.v3.life);
+    if (week === null) return undefined;
     return { week, sketch: v3.ireSketchLayout(week, v3.ireWeekObjects(full, week)) };
   }, [developed, state, snap.v3]); // eslint-disable-line react-hooks/exhaustive-deps -- full은 state·snap.v3에서 만든다
   // V48: 애도 날(홈 애도 = 마지막 꿈 카드 차림이 애도, v3Flow homeMournOf)은 햅틱 0. 소리는 그대로. 보수안 — 위기 날은 판정 신호가 아직 없다

@@ -80,6 +80,8 @@ export function MorningScreen({
   const liftAt = useSharedValue(developed ? -1e9 : 1e12);
   const [lifted, setLifted] = useState(!!developed);
   const [stage, setStage] = useState<MorningStage>('card');
+  // 이레 그림이 덮인 동안 아래 카드 층(카드·공유 줄·접어 두기)은 읽지 않는다 — iOS는 IreMorning의 accessibilityViewIsModal, Android(TalkBack)는 이것(PM 리뷰)
+  const underIre = stage === 'ire' ? ({ importantForAccessibility: 'no-hide-descendants', accessibilityElementsHidden: true } as const) : {};
   // 라이브 카드(마블링 셰이더 2~3개 + makeDreamArt)는 물 빠짐 연출이 끝난 뒤에 마운트한다 — 셰이더 컴파일이 물 빠짐 프레임을 잡지 않게(v1.2 리뷰 ①)
   const [cardLive, setCardLive] = useState(!!developed);
   useEffect(() => {
@@ -258,12 +260,12 @@ export function MorningScreen({
       )}
 
       {developed && (
-        <Animated.View style={[styles.card, { top: cardTop, left: (width - cardW) / 2, width: cardW, height: cardH }, cardSt]} testID="dream-card">
+        <Animated.View style={[styles.card, { top: cardTop, left: (width - cardW) / 2, width: cardW, height: cardH }, cardSt]} testID="dream-card" {...underIre}>
           {cardLive && <DreamCard card={developed.card} strokes={cardStrokes} labels={labels} width={cardW} a11yLabel={a11y} look={look} sealSeed={sealSeed} mong={cardMong} />}
         </Animated.View>
       )}
       {developed && (
-        <Animated.View style={[styles.cardText, { top: cardTop + cardH + 14 }, textSt]} pointerEvents="box-none" onLayout={(e) => setTextH(Math.ceil(e.nativeEvent.layout.height))}>
+        <Animated.View style={[styles.cardText, { top: cardTop + cardH + 14 }, textSt]} pointerEvents="box-none" {...underIre} onLayout={(e) => setTextH(Math.ceil(e.nativeEvent.layout.height))}>
           {/* 카드 위 글은 인화(공유용)라 작다. 읽는 글은 여기 — 스크린리더는 카드 설명에서 같은 문장을 읽으므로 숨긴다 */}
           {caption && (
             <KText style={[styles.caption, { maxWidth: Math.min(width - 32, cardW + 40) }]} maxFontSizeMultiplier={1.5} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden testID="dream-caption">

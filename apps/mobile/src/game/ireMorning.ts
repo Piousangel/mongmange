@@ -1,6 +1,6 @@
 // A16 V43: 이레 그림이 놓이는 자리 — 7번째 아침 카드 뒤 한 장(PM 추천안, 12-20 회의에서 렌더 보고 확정).
 // 순수 함수만(시험 대상). 화면은 screens/IreMorning.tsx, 배선은 MorningScreen·GameApp.
-import { v3, type sim } from '@mong/core';
+import type { sim } from '@mong/core';
 
 /** 아침 화면의 단계: 꿈 카드 → (7번째 아침만) 이레 그림 */
 export type MorningStage = 'card' | 'ire';
@@ -13,9 +13,13 @@ export function morningNext(kind: sim.LineKind, stage: MorningStage, hasIre: boo
   return stage === 'card' && kind === 'seven-day' && hasIre ? 'ire' : 'day';
 }
 
-/** 이 아침에 그릴 이레(1부터): 깬 밤 수(v3.life.slept) 기준. 7밤 = 1, 8밤 = 2. 0·이상한 값은 1 */
-export function ireMorningWeek(slept: number): number {
-  return Number.isFinite(slept) ? Math.max(1, Math.ceil(slept / v3.IRE_NIGHTS)) : 1;
+/**
+ * 7번째 아침(seven-day)에 그릴 이레. core의 'seven-day' 줄은 **첫 이레에 한 번만** 나온다(sim `ire7LineShown`, 건넨 말 7개) — 그래서 항상 1번째 이레다.
+ * 잔 밤 수(`v3.life.slept`)로 세지 않는다: 연적으로 재운 밤도 밤으로 세어 건넨 말 수보다 앞설 수 있어(말 7개가 9번째 밤이면 '2번째 이레'로 틀어짐, PM 리뷰).
+ * 첫 이레(7번째 밤)에 아직 닿지 않았으면(스냅숏 없음) null → 그림 없이 바로 낮. 2~4번째 이레 아침은 이 줄이 없어 그림이 없다(12-20 안건).
+ */
+export function seventhMorningIre(life: { snapshots: readonly (unknown | null)[] }): 1 | null {
+  return life.snapshots[0] != null ? 1 : null;
 }
 
 export interface IreScreenPlan {
