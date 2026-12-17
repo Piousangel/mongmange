@@ -7,6 +7,40 @@
 - 둘째 묶음에서 배운 것을 지켰다: 표면형에는 같은 뜻의 활용·표기 변형만 두었다(동의어·반대말·뜻이 다른 말은 표면형에 넣지 않음 — 2-2절 마지막 줄). 헤어진 사람·끝난 관계 말은 kin 결에 두지 않았다. 인사·부르는 말(여보세요·야·저기 등)은 넣지 않았다. 48결 어디에도 맞지 않는 말은 억지로 넣지 않고 2-3절에 목록으로 두었다.
 - 교차 판정(다른 모델 눈가림)은 이 묶음에는 아직 하지 않았다. PM이 앞 묶음과 같은 방법으로 돌리면 0절 형식으로 더한다.
 
+## 0. 교차 판정 결과 (12-18 새벽, 다른 모델 눈가림)
+
+- 방법: 첫·둘째 묶음과 같다(표제어마다 표면형 하나 무작위, `senses.json`만 보여 줌, `claude-sonnet-5-5`, 정답표는 PM만).
+- 결과: **결 정확 일치 409/431 = 94.9%**(목표 80%), 판정자 대안까지 425/431 = 98.6%, 같은 가족 96.5%. 위기 판정 0.
+- 아래 22개를 이 묶음 사람 검수에서 **가장 먼저** 본다. 판정자 확신 high 2개(반딧불·식목일)가 맨 위다.
+
+| id | 표제어 (판정자가 본 표면형) | 초안 결 | 판정자 결 | 비고 |
+|---|---|---|---|---|
+| ko.1436 | 반딧불이 (`반딧불`) | `kin.out.wing` | `nature.out.night` | 판정자 확신 high |
+| ko.1472 | 식목일 (`식목일`) | `days.in.time` | `nature.in.plant` | 판정자 확신 high |
+| ko.1140 | 물멍 (`물멍`) | `warm.in.languid` | `nature.out.sea` | 판정자 확신 low |
+| ko.1190 | 으휴 (`어휴`) | `spiky.out.irritated` | `low.in.weary` | 판정자 확신 low |
+| ko.1204 | 뒤집어썼어 (`뒤집어씀`) | `spiky.out.wronged` | `home.out.house` | 판정자 확신 low |
+| ko.1451 | 올챙이 (`올챙이`) | `kin.out.baby` | `kin.out.wing` | 판정자 확신 low |
+| ko.1092 | 흥미진진 (`흥미진진해`) | `bright.in.flutter` | `bright.out.glee` | 대안으로 일치 |
+| ko.1109 | 쾌재 (`쾌재`) | `bright.out.glee` | `bright.in.joy` | 대안으로 일치 |
+| ko.1142 | 어슬렁 (`어슬렁`) | `warm.in.languid` | `days.out.outing` | 대안으로 일치 |
+| ko.1162 | 앙증 (`앙증맞다`) | `warm.out.tender` | `kin.out.baby` | 대안으로 일치 |
+| ko.1187 | 찝찝 (`찝찝해`) | `spiky.out.irritated` | `spiky.in.stuffy` | 대안으로 일치 |
+| ko.1220 | 마른침 (`마른침`) | `spiky.in.worry` | `spiky.in.scared` | 대안으로 일치 |
+| ko.1226 | 우왕좌왕 (`우왕좌왕`) | `spiky.in.stuffy` | `spiky.in.worry` | 대안으로 일치 |
+| ko.1229 | 산넘어산 (`산넘어산`) | `spiky.in.stuffy` | `low.in.weary` | 대안으로 일치 |
+| ko.1243 | 학창시절 (`학창시절`) | `low.out.longing` | `days.in.study` | 대안으로 일치 |
+| ko.1249 | 흥칫뿡 (`흥칫뿡`) | `low.out.hurt` | `spiky.out.irritated` | 대안으로 일치 |
+| ko.1250 | 뒤통수맞았어 (`뒤통수맞았어`) | `low.out.hurt` | `spiky.out.wronged` | 대안으로 일치 |
+| ko.1339 | 새벽녘 (`새벽녘`) | `nature.out.night` | `days.in.time` | 대안으로 일치 |
+| ko.1386 | 거울 (`거울`) | `home.out.thing` | `home.out.wear` | 대안으로 일치 |
+| ko.1428 | 나무늘보 (`나무늘보`) | `kin.out.furry` | `warm.in.languid` | 대안으로 일치 |
+| ko.1470 | 어린이날 (`어린이날`) | `days.in.time` | `kin.out.baby` | 대안으로 일치 |
+| ko.1503 | 열기구 (`열기구`) | `days.out.outing` | `nature.out.sky` | 대안으로 일치 |
+
+- PM 표본 검토에서 걸린 것: `ko.1451 올챙이`가 `kin.out.baby`(애도 판정 결) — 동물 새끼를 아기 결에 둘지(판정자는 `kin.out.wing`). `ko.1419 원픽`이 `kin.in.beloved`(애도 판정 결) — 대개 아이돌·물건에 쓰는 말. `ko.1280 병원`이 `low.in.weary`(넓은 그물) — 병원 장면 낱말은 이 묶음에서 일부러 뺐는데 이 하나는 남아 있다.
+- 판정자가 정의가 애매하다고 한 곳: 다정↔외로움(품어줘·감싸줘 — 위로를 청하는 말), 답답↔지침↔심심(제자리걸음·지지부진·쳇바퀴 — 정체감·무기력), 뿌듯↔기쁨↔신남(극복했어·승리·환호), 고요↔안도↔나른(심호흡·담담·평정심), 그리움↔슬픔(안타까워 vs 못잊어). 셋째 묶음까지 세 판정자가 고른 애매한 쌍이 서로 많이 겹친다 → PL-2가 `heart-grain-48.md`에 결마다 '이건 이 결, 저건 저 결' 경계 예 2~3개를 더하면 사람 검수가 빨라진다.
+
 ## 1. 먼저 볼 애매한 항목 (확신 낮음 8개 + 동음이의 1개 + 판단을 본 항목)
 
 kin 다섯 결(`kin.in.family`·`friend`·`beloved`·`kin.out.furry`·`baby`)은 애도 판정(`GRIEF_SENSES`)에 들어가고, low 다섯 결은 넓은 그물(곁으로 와서 붙어 앉기)을 탄다. 그래서 이 결들이 걸린 갈래를 앞에 두었다.
