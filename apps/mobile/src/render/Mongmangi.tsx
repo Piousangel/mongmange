@@ -117,6 +117,8 @@ export interface BodyFrame {
   fresh: number[];
   /** 붓 꼬리 자세(캐릭터 정본 v2 몸에만 그린다 — core tailPoseAt). 없으면 T2 쉬는 자세 */
   tail?: TailPose;
+  /** 쓰다듬기 꼬리 떨림이 쉬는 흔들림에 더하는 래스터 회전(도, C8). 없으면 0 */
+  tailExtra?: number;
   /** M1 반가움 두 획 농도 0..1(캐릭터 정본 v2 몸만 · 애도 날 0 — core m1Alpha). 없으면 0 */
   mark?: number;
 }
@@ -872,7 +874,7 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
   const tailState = useDerivedValue(() => {
     if (!char2) return TAIL_IDLE;
     const f = frame.value;
-    const r = rasterTailState(f.tail, mournOn, f.wpx * f.s < 64);
+    const r = rasterTailState(f.tail, mournOn, f.wpx * f.s < 64, f.tailExtra ?? 0);
     const k = f.ink;
     return { w: [r.w[0] * k, r.w[1] * k, r.w[2] * k, r.w[3] * k], a1: r.a1, a2: r.a2 };
   });
