@@ -12,6 +12,41 @@
 - 처음부터 결별 기존 표면형 목록(1,936 표제어·3,517 표면형)을 펴 놓고 골라, 첫 빌드에서 기존 표면형과의 중복이 0이었다(넷째 묶음 3절 관찰 반영).
 - 교차 판정(다른 모델 눈가림)은 이 묶음에는 아직 하지 않았다. PM이 앞 묶음과 같은 방법으로 돌리면 0절 형식으로 더한다.
 
+## 0. 교차 판정 결과 (12-18 새벽, 다른 모델 눈가림)
+
+- 방법: 앞 묶음과 같다(표제어마다 표면형 하나 무작위, `senses.json`만 보여 줌, `claude-sonnet-5-5`, 정답표는 PM만).
+- 결과: **결 정확 일치 513/536 = 95.7%**(여섯 묶음 중 가장 높음 — 애매한 결 쌍을 피하라는 지시가 먹힘), 판정자 대안까지 528/536 = 98.5%, 같은 가족 97.0%. 위기 판정 0.
+- 아래 23개를 이 묶음 사람 검수에서 **가장 먼저** 본다. 판정자 확신 high는 `승질나네`(화 vs 짜증) 1개.
+
+| id | 표제어 (판정자가 본 표면형) | 초안 결 | 판정자 결 | 비고 |
+|---|---|---|---|---|
+| ko.2089 | 승질나 (`승질나네`) | `spiky.out.angry` | `spiky.out.irritated` | 판정자 확신 high |
+| ko.2002 | 별일없지 (`별일없지`) | `bright.out.welcome` | `warm.out.tender` | 판정자 확신 low |
+| ko.2066 | 찾았다 (`찾았어`) | `warm.out.relief` | `bright.in.joy` | 판정자 확신 low |
+| ko.2170 | 솔크 (`솔크`) | `low.out.lonely` | `x.unknown` | 판정자 확신 low |
+| ko.2198 | 시간아가라 (`시간아가라`) | `low.in.bored` | `days.in.time` | 판정자 확신 low |
+| ko.2321 | 무드등 (`무드등`) | `home.out.thing` | `home.out.house` | 판정자 확신 low |
+| ko.2367 | 남의편 (`남의편`) | `kin.in.beloved` | `kin.in.family` | 판정자 확신 low |
+| ko.2448 | 뜨개질 (`뜨개질`) | `days.out.play` | `home.out.thing` | 판정자 확신 low |
+| ko.1947 | 잘풀려 (`잘풀렸어`) | `bright.in.joy` | `warm.out.relief` | 대안으로 일치 |
+| ko.1972 | 세리머니 (`세리머니`) | `bright.out.glee` | `bright.in.pride` | 대안으로 일치 |
+| ko.1977 | 경축 (`경축`) | `bright.out.glee` | `bright.in.joy` | 대안으로 일치 |
+| ko.1992 | 개구쟁이 (`개구쟁이`) | `bright.out.laugh` | `kin.out.baby` | 대안으로 일치 |
+| ko.2039 | 수고했어 (`수고했어요`) | `warm.out.tender` | `warm.out.thanks` | 대안으로 일치 |
+| ko.2049 | 백허그 (`백허그`) | `warm.out.tender` | `kin.in.beloved` | 대안으로 일치 |
+| ko.2105 | 숟가락얹기 (`숟가락얹기`) | `spiky.out.wronged` | `spiky.out.irritated` | 대안으로 일치 |
+| ko.2138 | 폐가 (`폐가`) | `spiky.in.scared` | `home.out.house` | 대안으로 일치 |
+| ko.2145 | 상사병 (`상사병`) | `low.out.longing` | `kin.in.beloved` | 대안으로 일치 |
+| ko.2155 | 입이댓발 (`입이댓발`) | `low.out.hurt` | `spiky.out.irritated` | 대안으로 일치 |
+| ko.2166 | 허해 (`허해`) | `low.out.lonely` | `home.in.meal` | 대안으로 일치 |
+| ko.2214 | 눈썰매장 (`눈썰매장`) | `nature.in.snow` | `days.out.play` | 대안으로 일치 |
+| ko.2243 | 조약돌 (`조약돌`) | `nature.out.sea` | `home.out.thing` | 대안으로 일치 |
+| ko.2404 | 갓기 (`갓기`) | `kin.out.baby` | `x.unknown` | 대안으로 일치 |
+| ko.2437 | 춘분 (`춘분`) | `days.in.time` | `nature.in.plant` | 대안으로 일치 |
+
+- **K3 확인 권장(PM)**: `ko.2164 고립무원`(외로움)·`ko.2185 만신창이`(지침)·`ko.2121 숨통막혀`(답답) — 판정자는 일상 과장으로 봤지만 고립·몸의 상처·숨 막힘은 위기 신호와 가까운 말이다. 곁 대답으로 올릴지 위기 전문가가 정한다(넷째 묶음 `왕따`·`은따`와 같은 줄).
+- 판정자가 정의가 애매하다고 한 곳: 서운↔억울(야단·냉대·차별), 짜증↔답답(차밀린다·병목), 나른↔지침↔심심(귀찮은날·루즈하다), 다정↔고마움(다정 정의의 '미안함을 건넴' 때문에 사과·수고했어요가 걸림), 일↔지침(일복터졌어·교대근무).
+
 ## 1. 먼저 볼 애매한 항목 (확신 낮음 9개 + 동음이의 3개 + 판단을 본 항목)
 
 kin 다섯 결(`kin.in.family`·`friend`·`beloved`·`kin.out.furry`·`baby`)은 애도 판정(`GRIEF_SENSES`)에 들어가고, low 다섯 결은 넓은 그물(곁으로 와서 붙어 앉기)을 탄다. 그래서 이 결들이 걸린 갈래를 앞에 두었다.
