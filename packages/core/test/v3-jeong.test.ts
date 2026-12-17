@@ -456,7 +456,7 @@ describe('플래그 jeong 꺼짐 = M4 이전 v3와 바이트 동일(리뷰 M2)',
       o.v3 = { ...o.v3, version: 3 };
       return JSON.stringify(o);
     };
-    // 사전 판(lexVer)은 고정본을 만든 때 판으로 둔다 — K1 첫·둘째·셋째·넷째·다섯째 묶음(ko 0.1.2·0.1.3·0.1.4·0.1.5·0.1.6, 표제어·표면형 추가)은 이 사건열의 낱말 결을 바꾸지 않는 의도된 판 변경이다
+    // 사전 판(lexVer)은 고정본을 만든 때 판으로 둔다 — K1 첫·둘째·셋째·넷째·다섯째·여섯째 묶음(ko 0.1.2·0.1.3·0.1.4·0.1.5·0.1.6·0.1.7, 표제어·표면형 추가)은 이 사건열의 낱말 결을 바꾸지 않는 의도된 판 변경이다
     const PRE_M4_LEX_VER = 'ko0.1.1+en0.1.1+r0.4.0';
     for (const e of preM4Events((t) => ({ ...word(t), lexVer: PRE_M4_LEX_VER }))) {
       s = v3.reduceV3(s, e as E).state;
