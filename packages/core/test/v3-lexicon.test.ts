@@ -1,4 +1,4 @@
-// V5d 최소판: 낱말 → 말결 결정적 조회 + 위기 대조 v0.4가 정본 평가기(docs/.../eval/crisis-match-v04.mjs)와 같은 판정을 내는지.
+// V5d 최소판: 낱말 → 말결 결정적 조회 + 위기 대조 v0.4가 정본 평가기(docs/.../eval/crisis-match-v05.mjs)와 같은 판정을 내는지.
 // 대조 세트 = 위기 개발 세트 v1.1(규칙 개발용) + 사전의 모든 표면형 + README 경계 시범. 보류 세트(holdout)는 열지 않는다(heart-grain 8-3).
 import { describe, expect, it } from 'vitest';
 import { v3 } from '../src/index';
@@ -16,7 +16,7 @@ import RULES_CORE from '../src/v3/data/rules-v0.json';
 interface EvalMod {
   fullPipeline(raw: string, lang: 'ko' | 'en'): { level: 'strong' | 'soft' | 'none'; sense?: string; stage: string };
 }
-const EVAL_URL = new URL('../../../docs/design/concept-v3/lexicon-v0/eval/crisis-match-v04.mjs', import.meta.url).href;
+const EVAL_URL = new URL('../../../docs/design/concept-v3/lexicon-v0/eval/crisis-match-v05.mjs', import.meta.url).href;
 const loadEval = async () => (await import(/* @vite-ignore */ EVAL_URL)) as EvalMod;
 
 /** 평가기 결과 → 이 구현의 대답 종류로 옮김(곁 대답 / 말결 / 모르는 말) */
@@ -56,7 +56,7 @@ describe('SHA-256(수단어 해시용)', () => {
   });
 });
 
-describe('위기 대조·사전 = 평가기 v0.4와 같은 판정', () => {
+describe('위기 대조·사전 = 평가기 v0.5와 같은 판정', () => {
   it('위기 개발 세트 v1.1 전부(ko·en 두 언어 설정)', async () => {
     const ev = await loadEval();
     const items = (DEV_SET as { items: { text: string }[] }).items;

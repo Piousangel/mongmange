@@ -1,6 +1,6 @@
 {
   "note": "전환 전 main(bbaa883)에서 뽑은 interpretWord 결과의 해시. 줄 = 낱말\\t결과JSON, \\n으로 이음. 판(LEX_VER)을 올리거나 해석이 바뀌면, 바뀐 것이 의도인지 확인한 뒤 시험 실패 출력의 Received 값으로 lexVer·words·sha256을 고친다",
-  "lexVer": "ko0.1.7+en0.1.1+r0.4.0",
+  "lexVer": "ko0.1.7+en0.1.1+r0.5.0",
   "ko": {
     "words": 4777,
     "sha256": "d76f4c01724e5d7165bee1d19427029192bdbd793035e5cfeb691e363a8fd536"

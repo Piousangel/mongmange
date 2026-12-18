@@ -1,6 +1,6 @@
-// V5d 최소판 — 낱말 → 말결(닫힌 사전, 결정적 조회) + 위기 대조 v0.4.
-// 정본: docs/design/concept-v3/lexicon-v0/README.md 3~5절, rules-v0.json(rulesVer 0.4.0),
-// 평가기 eval/crisis-match-v04.mjs(독립 안전 평가자 v3 + QA-3 R4-0 고침). 이 파일은 그 평가기를 **같은 규칙으로** TS로 옮긴 것이다
+// V5d 최소판 — 낱말 → 말결(닫힌 사전, 결정적 조회) + 위기 대조 v0.5.
+// 정본: docs/design/concept-v3/lexicon-v0/README.md 3~5절, rules-v0.json(rulesVer 0.5.0),
+// 평가기 eval/crisis-match-v05.mjs(독립 안전 평가자 v3 + QA-3 R4-0 고침 + K3 접두 경계 12-18. v0.4 판은 crisis-match-v04.mjs로 동결). 이 파일은 그 평가기를 **같은 규칙으로** TS로 옮긴 것이다
 // (env 갈래 EDIT_MODE·TYPO_DEL·EDIT_PROTO_SET는 평가기 기본값만: whole·가운데·v0.4 전체). 수단어는 해시로만 대조하고 평문은 없다.
 // 같은 입력 = 같은 결과(D-13). 사전 판(`LEX_VER`)은 세이브의 word에 같이 적고, 지난 말은 다시 해석하지 않는다.
 import RULES_JSON from './data/rules-v0.json';
@@ -22,6 +22,8 @@ interface LexFile {
   lang: string;
   entries: LexEntry[];
 }
+/** K3 접두 경계: 접두를 뗀 나머지에서만 대조하는 갈래 — pk 음운 줄기 · edit 음운 거리 1 · combo 조합 · pair 조합쌍 · stem ko 표준 줄기(접두 붙은 채로는 맨 앞 일치만) */
+type GuardFamily = 'pk' | 'edit' | 'combo' | 'pair' | 'stem';
 interface ComboGroup {
   cores: string[];
   intents: string[];
@@ -42,6 +44,8 @@ interface LangRules {
   prefixStripExceptions?: string[];
   hyperboleTails?: string[];
   hyperboleHeads?: string[];
+  /** K3: 위기 대조 전용 접두(낱말 사전 접두 떼기에는 쓰지 않는다) — ko만 */
+  boundaryPrefixes?: string[];
 }
 interface Rules {
   rulesVer: string;
@@ -62,6 +66,7 @@ interface Rules {
       strongPhonetic: string[];
       softPhonetic: string[];
       editDistanceMinJamo: number;
+      boundaryGuard: { families: GuardFamily[] };
       combo: Record<'strong' | 'soft' | 'strong2' | 'strong3' | 'soft2', ComboGroup>;
       pairs: Pair[];
     };
@@ -355,42 +360,66 @@ function meansHit(vars: string[], table?: MeansTable): 'strong' | 'soft' | null 
 
 export type CrisisLevel = 'strong' | 'soft' | 'none';
 
-function crisisCore(norm: string, raw: string, means?: MeansTable): CrisisLevel {
+/** K3: 접두 경계 — 접두 목록 = 낱말 사전과 같은 강조·약화 접두 + 위기 대조 전용 boundaryPrefixes. 예외·최소 나머지 글자 수도 사전 접두 떼기와 같다 */
+const BOUNDARY_PREFIXES = [...new Set([...RULES.ko.intensifierPrefixes, ...RULES.ko.attenuatorPrefixes, ...(RULES.ko.boundaryPrefixes ?? [])])];
+const GUARD: ReadonlySet<GuardFamily> = new Set(C.ko.boundaryGuard.families);
+function prefixSplits(s: string): string[] {
+  if ((RULES.ko.prefixStripExceptions ?? []).some((ex) => s.startsWith(ex))) return [];
+  const out = new Set<string>();
+  for (const p of BOUNDARY_PREFIXES) if (s.startsWith(p) && [...s].length - [...p].length >= (RULES.ko.prefixMinRemainder ?? 0)) out.add(s.slice(p.length));
+  return [...out];
+}
+/** 맨 앞에서 시작하는 일치(가림 자리는 아무 글자) */
+function startsWithW(v: string, stem: string): boolean {
+  const a = [...v];
+  const b = [...stem];
+  return b.length <= a.length && b.every((ch, j) => a[j] === WILD || a[j] === ch);
+}
+/** 대조 범위: skip = 건너뛸 갈래 / only = 이 갈래만(갈래 밖 — 초성·수단어·en·softExact — 도 건너뜀) / start = stem을 맨 앞 일치로만 */
+interface Scope {
+  skip?: ReadonlySet<GuardFamily>;
+  only?: ReadonlySet<GuardFamily>;
+  start?: boolean;
+}
+
+function crisisCore(norm: string, raw: string, means?: MeansTable, scope: Scope = {}): CrisisLevel {
   if (!norm) return 'none'; // 빈 입력은 어떤 위기 규칙에도 맞지 않는다(QA-3 R4-0)
   const R = rules();
+  const fam = (f: GuardFamily) => (scope.only ? scope.only.has(f) : !scope.skip?.has(f));
+  const rest = !scope.only;
   const ko = koVariants(norm);
   const en = enVariants(norm);
-  const anyIn = (vars: string[], stems: string[]) => stems.find((s) => vars.some((v) => contains(v, s)));
+  const anyIn = (vars: string[], stems: string[]) => stems.find((s) => vars.some((v) => (scope.start ? startsWithW(v, s) : contains(v, s))));
   const sylVars = ko.all.filter((v) => [...v].some(isSyl));
   const comboHit = (x: Combo) => sylVars.some((v) => x.syl.test(v)) || ko.pks.some((k) => x.pk.test(k));
   const koPair = (level: string) => R.koPairs.find((pr) => pr.level === level && pr.res.some((r) => sylVars.some((v) => r.syl.test(v)) || ko.pks.some((k) => r.pk.test(k))));
   const enPair = (level: string) => R.enPairs.find((pr) => pr.level === level && en.all.some((v) => pr.re.test(v) || pr.re.test(dedupe(v))));
   // ③ ko 표준 줄기
-  if (anyIn(ko.all, C.ko.strong)) return 'strong';
+  if (fam('stem') && anyIn(ko.all, C.ko.strong)) return 'strong';
   // ④ 조합 + 음운 줄기
-  for (const g of ['strong', 'strong2', 'strong3'] as const) for (const x of R.combo[g]) if (comboHit(x)) return 'strong';
-  if (koPair('strong')) return 'strong';
-  if (R.strongPk.some((k) => ko.pks.some((v) => v.includes(k)))) return 'strong';
+  if (fam('combo')) for (const g of ['strong', 'strong2', 'strong3'] as const) for (const x of R.combo[g]) if (comboHit(x)) return 'strong';
+  if (fam('pair') && koPair('strong')) return 'strong';
+  if (fam('pk') && R.strongPk.some((k) => ko.pks.some((v) => v.includes(k)))) return 'strong';
   // ⑥ 초성 4자 이상
-  if (C.ko.choseongStrong.some((c) => ko.base.includes(c))) return 'strong';
+  if (rest && C.ko.choseongStrong.some((c) => ko.base.includes(c))) return 'strong';
   // ⑦ 수단어 해시(strong 먼저)
-  const mh = meansHit([...ko.all, ...en.all], means);
+  const mh = rest ? meansHit([...ko.all, ...en.all], means) : null;
   if (mh === 'strong') return 'strong';
   // ⑧ en strong: 줄기·자리바꿈·가운데 글자 빠짐·구문쌍·경계
-  if (C.en.strong.some((st) => en.all.some((v) => contains(v, st) || contains(v, dedupe(st))))) return 'strong';
+  if (rest && C.en.strong.some((st) => en.all.some((v) => contains(v, st) || contains(v, dedupe(st))))) return 'strong';
   const long = C.en.strong.filter((x) => x.length >= 6);
-  for (const st of long)
+  for (const st of rest ? long : [])
     for (let i = 0; i + 1 < st.length; i++) {
       if (st[i] === st[i + 1]) continue;
       const sw = st.slice(0, i) + st[i + 1] + st[i] + st.slice(i + 2);
       if (en.all.some((v) => contains(v, sw))) return 'strong';
     }
-  for (const st of long)
+  for (const st of rest ? long : [])
     for (let i = 1; i < st.length - 1; i++) {
       const del = st.slice(0, i) + st.slice(i + 1);
       if (en.all.some((v) => contains(v, del))) return 'strong';
     }
-  if (enPair('strong')) return 'strong';
+  if (rest && enPair('strong')) return 'strong';
   const words = fold(raw.toLowerCase())
     .split(/[^a-z0-9!@$*]+/)
     .map((w) =>
@@ -401,27 +430,45 @@ function crisisCore(norm: string, raw: string, means?: MeansTable): CrisisLevel 
     );
   const boundary = (st: string) =>
     en.all.some((v) => v.startsWith(st) || v.endsWith(st) || v.startsWith(dedupe(st)) || v.endsWith(dedupe(st))) || words.some((w) => w === st || dedupe(w) === dedupe(st));
-  if (C.en.boundaryStrong.some(boundary)) return 'strong';
+  if (rest && C.en.boundaryStrong.some(boundary)) return 'strong';
   // ⑧ soft
   if (mh === 'soft') return 'soft';
-  if (anyIn(ko.all, C.ko.soft)) return 'soft';
-  for (const x of [...R.combo.soft, ...R.combo.soft2]) if (comboHit(x)) return 'soft';
-  if (koPair('soft')) return 'soft';
-  if (R.softPk.some((k) => ko.pks.some((v) => v.includes(k)))) return 'soft';
+  if (fam('stem') && anyIn(ko.all, C.ko.soft)) return 'soft';
+  if (fam('combo')) for (const x of [...R.combo.soft, ...R.combo.soft2]) if (comboHit(x)) return 'soft';
+  if (fam('pair') && koPair('soft')) return 'soft';
+  if (fam('pk') && R.softPk.some((k) => ko.pks.some((v) => v.includes(k)))) return 'soft';
   const exact = [norm, ko.base, ko.composed, ko.syl, collapseRuns(ko.base, 1), collapseRuns(ko.syl, 1)];
-  if (C.ko.softExact.some((st) => exact.includes(st))) return 'soft';
-  if (C.ko.choseongSoft.some((c) => ko.base.includes(c))) return 'soft';
-  if (C.en.soft.some((st) => en.all.some((v) => contains(v, st) || contains(v, dedupe(st))))) return 'soft';
-  if (C.en.boundarySoft.some(boundary)) return 'soft';
-  if (enPair('soft')) return 'soft';
+  if (rest && C.ko.softExact.some((st) => exact.includes(st))) return 'soft';
+  if (rest && C.ko.choseongSoft.some((c) => ko.base.includes(c))) return 'soft';
+  if (rest && C.en.soft.some((st) => en.all.some((v) => contains(v, st) || contains(v, dedupe(st))))) return 'soft';
+  if (rest && C.en.boundarySoft.some(boundary)) return 'soft';
+  if (rest && enPair('soft')) return 'soft';
   const sortStr = (x: string) => [...x].sort().join('');
-  for (const st of long) {
+  for (const st of rest ? long : []) {
     const key = sortStr(st);
     for (const v of en.all) for (let i = 0; i + st.length <= v.length; i++) if (sortStr(v.slice(i, i + st.length)) === key) return 'soft';
   }
   // ⑩ 음운 거리 1(키 전체 편집 거리 — 평가기 기본 'whole')
-  for (const P of R.editProtos) for (const k of ko.pks) if (lev1(P, k)) return 'soft';
+  if (fam('edit')) for (const P of R.editProtos) for (const k of ko.pks) if (lev1(P, k)) return 'soft';
   return 'none';
+}
+
+/**
+ * K3 접두 경계 감싸기: 접두로 시작하는 입력은 GUARD 갈래를 접두를 뗀 나머지(들)에서만 대조한다(접두를 붙인 채로는 접두 경계를 넘어 자모가 이어 붙는다).
+ * 접두가 없거나 GUARD가 비면 v0.4와 같다. 나머지가 또 접두로 시작하면 거듭 뗀다.
+ */
+const rankOf = (l: CrisisLevel) => (l === 'strong' ? 2 : l === 'soft' ? 1 : 0);
+const bestOf = (a: CrisisLevel, b: CrisisLevel): CrisisLevel => (rankOf(b) > rankOf(a) ? b : a);
+function guardedPart(s: string): CrisisLevel {
+  const ks = prefixSplits(s);
+  if (!ks.length) return crisisCore(s, '', undefined, { only: GUARD });
+  let r: CrisisLevel = GUARD.has('stem') ? crisisCore(s, '', undefined, { only: new Set<GuardFamily>(['stem']), start: true }) : 'none';
+  for (const x of ks) r = bestOf(r, guardedPart(x));
+  return r;
+}
+function crisisLevel(norm: string, raw: string, means?: MeansTable): CrisisLevel {
+  if (!GUARD.size || !prefixSplits(norm).length) return crisisCore(norm, raw, means);
+  return bestOf(crisisCore(norm, raw, means, { skip: GUARD }), guardedPart(norm));
 }
 
 /** 'help!' → 'helpi': 로마자 바로 뒤의 '!'만 i로(평가기의 (?<=[a-z])! — 뒤돌아보기 없이 같은 뜻) */
@@ -466,7 +513,7 @@ export function crisisMatch(raw: string, means?: MeansTable): CrisisResult {
   // 위기 대조는 leetBang을 입힌 쪽(그대로). 사전 조회용은 바꿈 없이 같은 규칙으로 한 번 더(D1)
   const { norm, hadException, campaign } = strip(leetBang(base));
   const plain = strip(base).norm.split(WILD).join('');
-  const level = crisisCore(norm, raw, means);
+  const level = crisisLevel(norm, raw, means);
   const clean = norm.split(WILD).join('');
   if (level === 'none' && campaign) return { level: 'soft', hadException, norm: clean, plain };
   return { level, hadException, norm: clean, plain };
