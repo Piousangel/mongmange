@@ -549,7 +549,7 @@
    "editDistance1": "음운 키 편집 거리 1(조합 원형, 키 6자모 이상) → soft",
    "editDistanceMinJamo": 8,
    "boundaryGuard": {
-    "families": ["pk", "edit"],
+    "families": ["pk", "edit", "combo"],
     "note": "K3 접두 경계(0.5.0). 입력이 접두(ko.intensifierPrefixes·attenuatorPrefixes·boundaryPrefixes)로 시작하면, 여기 적은 갈래는 접두를 뗀 나머지에서만 대조한다(접두를 붙인 채로는 접두 경계를 넘어 자모가 이어 붙는다). 갈래 이름: pk(음운 줄기 strongPhonetic·softPhonetic) · edit(음운 거리 1) · combo(조합 규칙) · pair(ko 조합쌍) · stem(ko 표준 줄기 strong·soft — 접두를 붙인 채로는 줄기가 입력 맨 앞에서 시작할 때만). 목록이 비면 0.4.0과 같은 판정. 접두 없는 입력·en 갈래·초성·수단어 해시·softExact는 이 설정과 상관없이 바뀌지 않는다"
    },
    "pairs": [
