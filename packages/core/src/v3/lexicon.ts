@@ -438,7 +438,7 @@ function crisisCore(norm: string, raw: string, means?: MeansTable, scope: Scope 
   if (fam('pair') && koPair('soft')) return 'soft';
   if (fam('pk') && R.softPk.some((k) => ko.pks.some((v) => v.includes(k)))) return 'soft';
   const exact = [norm, ko.base, ko.composed, ko.syl, collapseRuns(ko.base, 1), collapseRuns(ko.syl, 1)];
-  if (rest && C.ko.softExact.some((st) => exact.includes(st))) return 'soft';
+  if ((rest || (scope.only && !scope.start)) && C.ko.softExact.some((st) => exact.includes(st))) return 'soft'; // 접두를 뗀 나머지는 통째 일치(softExact)도 본다
   if (rest && C.ko.choseongSoft.some((c) => ko.base.includes(c))) return 'soft';
   if (rest && C.en.soft.some((st) => en.all.some((v) => contains(v, st) || contains(v, dedupe(st))))) return 'soft';
   if (rest && C.en.boundarySoft.some(boundary)) return 'soft';

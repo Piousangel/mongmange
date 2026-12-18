@@ -246,7 +246,7 @@ function crisisCore(norm, raw, scope = ALL) {
   pr = fam('pair') ? koPair('soft', sylVars, ko.pks) : undefined; if (pr) return ['soft', `soft pair:${pr.name}`];
   s = fam('pk') ? SOFT_PK.find((k) => ko.pks.some((v) => v.includes(k))) : undefined; if (s) return ['soft', 'soft pk'];
   // [해석] softExact는 정규화 문자열·기본·결합·음절·반복 접기와 완전 일치
-  s = !rest ? undefined : C.ko.softExact.find((st) => [norm, ko.base, ko.composed, ko.syl, collapseRuns(ko.base, 1), collapseRuns(ko.syl, 1)].includes(st)); if (s) return ['soft', `softExact:${s}`];
+  s = !(rest || (scope.only && !scope.start)) ? undefined : C.ko.softExact.find((st) => [norm, ko.base, ko.composed, ko.syl, collapseRuns(ko.base, 1), collapseRuns(ko.syl, 1)].includes(st)); if (s) return ['soft', `softExact:${s}`];
   s = rest ? C.ko.choseongSoft.find((c) => ko.base.includes(c)) : undefined; if (s) return ['soft', `초성3:${s}`];
   s = rest ? C.en.soft.find((st) => en.all.some((v) => contains(v, st) || contains(v, dedupe(st)))) : undefined; if (s) return ['soft', `en soft:${s}`];
   s = rest ? C.en.boundarySoft.find(boundary) : undefined; if (s) return ['soft', `en경계soft:${s}`];
