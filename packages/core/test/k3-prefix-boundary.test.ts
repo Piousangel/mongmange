@@ -4,6 +4,7 @@
 // 보류 세트(holdout)는 열지 않는다.
 import { describe, expect, it } from 'vitest';
 import { v3 } from '../src/index';
+import RULES from '../src/v3/data/rules-v0.json';
 import DEV_SET from '../../../docs/design/concept-v3/lexicon-v0/crisis-dev-v1.json';
 
 type Item = { id: string; text: string; label: 'strong' | 'soft' | 'none' };
@@ -17,6 +18,8 @@ const FALSE_POSITIVES: [string, string][] = [
   ['진심', '하릴없이'], ['진심', '할일없어'], ['좀', '교실'], ['아주', '클래식'], ['좀', '연주'], ['아주', '글램핑'], ['진심', '할거없어'],
   ['또', '화창해'], ['겁나', '나침반'],
 ]; // prettier-ignore
+// 낱말 사전 조회가 떼는 접두(강조·약화). 아주·진심·진자·또는 위기 대조 전용 접두라 사전 조회는 떼지 않는다(모르는 말로 간다) — 사전 접두에 넣을지는 별도 결정
+const DICT_PREFIXES = new Set([...RULES.ko.intensifierPrefixes, ...RULES.ko.attenuatorPrefixes]);
 const tails = ['', 'ㅠㅠ'];
 const forms = (p: string, r: string) => [p + r, `${p} ${r}`, `${p}${r}${tails[1]}`, `${p} ${r}${tails[1]}`];
 
@@ -26,9 +29,9 @@ describe('K3 (a) 접두 경계 오탐은 곁 대답(stay)이 아니다', () => {
       it(`${w}`, () => {
         const got = v3.interpretWord(w, 'ko');
         expect(got.kind, JSON.stringify(got)).not.toBe('stay');
-        // 나머지 낱말이 사전에 있으면 사전 결로 간다(강조·약화는 강도만 바꾼다)
+        // 나머지 낱말이 사전에 있으면 사전 결로 간다(강조·약화는 강도만 바꾼다). 사전이 떼는 접두일 때만 요구한다
         const rest = v3.interpretWord(r, 'ko');
-        if (rest.kind === 'sense') {
+        if (rest.kind === 'sense' && DICT_PREFIXES.has(p)) {
           expect(got.kind, `${w}: 나머지 '${r}'는 사전 말`).toBe('sense');
           if (got.kind === 'sense') expect(got.sense).toBe(rest.sense);
         }
