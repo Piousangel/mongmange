@@ -4,8 +4,8 @@
 // (env 갈래 EDIT_MODE·TYPO_DEL·EDIT_PROTO_SET는 평가기 기본값만: whole·가운데·v0.4 전체). 수단어는 해시로만 대조하고 평문은 없다.
 // 같은 입력 = 같은 결과(D-13). 사전 판(`LEX_VER`)은 세이브의 word에 같이 적고, 지난 말은 다시 해석하지 않는다.
 import RULES_JSON from './data/rules-v0.json';
-import KO_JSON from './data/ko-sample.json';
-import EN_JSON from './data/en-sample.json';
+import KO_JSON from './data/ko-lex.json';
+import EN_JSON from './data/en-lex.json';
 import { sha256Hex } from './sha256';
 
 // ── 데이터 타입(쓰는 부분만) ──

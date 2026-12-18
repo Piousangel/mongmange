@@ -2,8 +2,8 @@
 // 전각 영문은 NFKC가 없어 사전·위기 해시에 안 걸렸다. 위기 평문 낱말은 저장소 밖 — 여기서는 가짜 해시를 주입한다(v18-word-crisis와 같은 방식).
 import { describe, expect, it } from 'vitest';
 import { v3 } from '../src/index';
-import KO_DOC from '../src/v3/data/ko-sample.json';
-import EN_DOC from '../src/v3/data/en-sample.json';
+import KO_DOC from '../src/v3/data/ko-lex.json';
+import EN_DOC from '../src/v3/data/en-lex.json';
 
 type Entry = { lemma: string; forms: string[]; sense: string; flags: string[] };
 const KO = (KO_DOC as { entries: Entry[] }).entries;

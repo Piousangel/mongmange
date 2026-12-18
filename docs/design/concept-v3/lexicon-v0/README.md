@@ -12,6 +12,8 @@
 | `lexicon.schema.json` | 사전 파일의 JSON 스키마(draft 2020-12) |
 | `ko-sample.json` | 한국어 표제어 **3,000개**, 표면형 4,777개(`lexVer` 0.1.7). 손으로 쓴 333개(`hand-v0`) + **12-18 K1 팀 에이전트 초안 2,667개, 사람 검수 전**(`source: llm`, `review.notes`에 모델·프롬프트 판·묶음 id): 첫 묶음 311개(ko.0334~0644, 표면형 726, `k1-ko-b1`) + 둘째 묶음 431개(ko.0645~1075, 표면형 773, `k1-ko-b2`) + 셋째 묶음 431개(ko.1076~1506, 표면형 610, `k1-ko-b3`) + 넷째 묶음 430개(ko.1507~1936, 표면형 501, `k1-ko-b4`) + 다섯째 묶음 536개(ko.1937~2472, 표면형 670, `k1-ko-b5`) + 여섯째 묶음 528개(ko.2473~3000, 표면형 590, `k1-ko-b6`) |
 | `en-sample.json` | 영어 표제어 **218개**, 표면형 539개 |
+| `ko-lex.json`·`en-lex.json`(경로 `packages/core/src/v3/data/`) | **런타임판 — 생성물이라 손으로 고치지 않는다.** 정본에서 `review`·`source`·`pos`·`note`를 걷어 낸 것(`id·lemma·forms·sense·intensity·flags`만, 항목 하나에 한 줄). 앱·서버 번들은 이 파일만 가져온다. 내용·`lexVer`는 정본과 같다 |
+| (절차) | 정본(`ko-sample.json`·`en-sample.json`)을 고친 뒤 `node scripts/lexicon-runtime.mjs`로 런타임판을 다시 만든다. `node scripts/lexicon-runtime.mjs --check`는 쓰지 않고 어긋난 파일 이름만 찍는다(어긋나면 exit 1). core 시험 `v3-lexicon-runtime`·`v3-lexicon`도 같은 것을 본다 |
 | `rules-v0.json` | 정규화·대조 규칙 v0.4(완곡 핵·[대상]×[서술] 조합쌍·자해 조합·영어 구문 끼움·스포츠 예외·`normalizationOrder`). `order` 배열 순서가 곧 우선순위다. 위기 대조 전용 `crisis` 절(조합 규칙·음운 키·수단어 **해시**)이 있다. **수단·방법 낱말 평문은 없다** |
 | `crisis-dev-v1.json` | **위기 개발 세트 v1.1**(규칙을 고칠 때 쓰는 세트, 판정용 아님): 위기 307개 + 음성 113개. v0의 `crisis-test-v0.json`을 대신한다(그 파일은 수단어 평문이 있어 지웠다. 수단어 항목 11개는 저장소 밖 운영 파일로 옮겼다) |
 | `crisis-holdout-v1.json`·`crisis-holdout-v2.json` | 다른 작성자의 **보류 세트**. 팀은 열지 않았다. v0.3은 v2에서 미통과였다. 다음 판정은 **보류 세트 v3**(PM) |

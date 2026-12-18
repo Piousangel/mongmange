@@ -3,8 +3,8 @@
 // 무작위는 시드 있는 난수만 쓴다(같은 시드 = 같은 사례).
 import { describe, expect, it } from 'vitest';
 import { v3 } from '../src/index';
-import KO_DOC from '../src/v3/data/ko-sample.json';
-import EN_DOC from '../src/v3/data/en-sample.json';
+import KO_DOC from '../src/v3/data/ko-lex.json';
+import EN_DOC from '../src/v3/data/en-lex.json';
 import { PLAIN_WORDS, freshLife, rng, runLife, wordOfSense, wordOfText } from './v18-helpers';
 
 type Entry = { lemma: string; forms: string[]; sense: string; flags: string[] };
