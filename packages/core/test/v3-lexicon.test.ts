@@ -7,8 +7,10 @@ import EN_DOC from '../../../docs/design/concept-v3/lexicon-v0/en-sample.json';
 import RULES_DOC from '../../../docs/design/concept-v3/lexicon-v0/rules-v0.json';
 import SENSES_DOC from '../../../docs/design/concept-v3/lexicon-v0/senses.json';
 import DEV_SET from '../../../docs/design/concept-v3/lexicon-v0/crisis-dev-v1.json';
-import KO_CORE from '../src/v3/data/ko-sample.json';
-import EN_CORE from '../src/v3/data/en-sample.json';
+import KO_LEX from '../src/v3/data/ko-lex.json';
+import EN_LEX from '../src/v3/data/en-lex.json';
+// @ts-expect-error 순수 mjs 스크립트(타입 선언 없음)
+import { toRuntime } from '../../../scripts/lexicon-runtime.mjs';
 import RULES_CORE from '../src/v3/data/rules-v0.json';
 
 interface EvalMod {
@@ -32,10 +34,10 @@ function expectSame(ev: EvalMod, raw: string, lang: 'ko' | 'en') {
   }
 }
 
-describe('V5d 데이터 = 정본 사본', () => {
-  it('core에 실은 사전·규칙이 docs 정본과 같다(어긋나면 다시 복사)', () => {
-    expect(KO_CORE).toEqual(KO_DOC);
-    expect(EN_CORE).toEqual(EN_DOC);
+describe('V5d 데이터 = 정본(사전은 런타임판)', () => {
+  it('core에 실은 사전 런타임판 = 정본에서 검수 기록을 걷어 낸 것, 규칙은 docs 정본과 같다(어긋나면 node scripts/lexicon-runtime.mjs / 규칙은 다시 복사)', () => {
+    expect(KO_LEX).toEqual(toRuntime(KO_DOC));
+    expect(EN_LEX).toEqual(toRuntime(EN_DOC));
     expect(RULES_CORE).toEqual(RULES_DOC);
   });
   it('말결 48 목록이 senses.json과 같다', () => {

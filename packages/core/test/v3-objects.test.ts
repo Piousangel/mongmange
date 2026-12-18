@@ -1,8 +1,8 @@
 // 사물 48종(DS-1 objects48, 블라인드 3차 통과) — 말결 → 사물 이음 표·덮음률·결정론 선택·배치 규칙·금지 소재.
 // 원문: docs/design/objects48/README.md 7·8절, 규칙: d-decision/README.md 100·102행(한 두루마리에 같은 사물 최대 2번).
 import { describe, expect, it } from 'vitest';
-import EN_JSON from '../src/v3/data/en-sample.json';
-import KO_JSON from '../src/v3/data/ko-sample.json';
+import EN_JSON from '../src/v3/data/en-lex.json';
+import KO_JSON from '../src/v3/data/ko-lex.json';
 import { cardMongSpec as cardMongSpecOf, v3 } from '../src/index';
 
 const {

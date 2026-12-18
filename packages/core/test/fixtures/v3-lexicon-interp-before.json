@@ -1,0 +1,11 @@
+{
+  "note": "전환 전 main(bbaa883)에서 뽑은 interpretWord 결과의 해시. 줄 = 낱말\\t결과JSON, \\n으로 이음",
+  "ko": {
+    "words": 4777,
+    "sha256": "d76f4c01724e5d7165bee1d19427029192bdbd793035e5cfeb691e363a8fd536"
+  },
+  "en": {
+    "words": 539,
+    "sha256": "df148ae73eec1cbbd837e7d2f50a762864236284cdeef4fcf705cfc16e0f0ee8"
+  }
+}
