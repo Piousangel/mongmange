@@ -1619,3 +1619,11 @@
 - 선택: `packages/core/src/viewer.ts`(뷰어가 쓰는 그림·스냅숏 이름만 내보냄)를 두고 `live.ts`는 `@mong/core/src/viewer`에서 가져온다. 결과 live.js 594KB → 15KB, gzip 62KB → 6.8KB. `build.mjs` check에 '뷰어 번들에 사전(ko·en.0001) 없음'을, `build.test`에 같은 단언과 gzip 20KB 미만을 더했다.
 - 버린 안: 예산 올리기(사전 3천이면 다시 넘고, 뷰어가 쓰지 않는 500KB를 내려받게 됨). core `package.json`에 `sideEffects: false`(서버 번들 등 다른 esbuild 소비자까지 바뀌어 위험이 넓음).
 - 규칙: 사전·core를 바꾸는 병합 전에는 `node scripts/verify.mjs`(CI와 같은 7단계) 한 번 — 관련 패키지 시험만으로는 web-static 빌드 예산을 못 본다.
+
+## 2026-12-18 낱말 사전은 정본(docs)과 런타임판(core 생성물)으로 나눈다 [PM, K1 RC1 전 할 일]
+- 맥락: core가 docs 정본 사전의 사본(검수 기록 포함)을 통째로 가져와 앱·서버 번들에 실었다. ko 3천에서 1.13MB인데 런타임은 `id·lemma·forms·sense·intensity·flags`만 쓴다. 12-19 테스터 빌드(빌드 2) 전에 앱 JS 번들과 첫 실행 파싱을 줄인다.
+- 선택: 정본은 docs `lexicon-v0/{ko,en}-sample.json` 하나(사람 검수는 여기를 고친다). core는 `scripts/lexicon-runtime.mjs`가 만든 `v3/data/{ko,en}-lex.json`(항목 하나에 한 줄, 키 순서 고정)만 가져온다. core 안 정본 사본은 지웠다 — 'docs·core 두 사본 바이트 같게'는 '정본을 고친 뒤 생성기 실행'으로 바뀐다.
+- 시험(`core/test/v3-lexicon-runtime.test.ts`): 런타임판 = 정본에서 걷은 것(바이트·객체), 검수 키 0, ko 400KB 미만, 해석 불변(정본 표면형 ko 4,777·en 539의 `interpretWord` 결과 해시가 전환 전 main bbaa883과 같음). 해시 고정값은 `LEX_VER`에 묶었다(PM 보강) — 판을 올리면 바뀐 것이 의도인지 보고 고정값을 다시 뽑는다.
+- 결과: ko 1,133,548B → 319,996B, en 57,923B → 23,648B, core 번들(esbuild min) 1.26MB → 554KB. lexVer·결은 그대로(ko 0.1.7). `node scripts/verify.mjs` 7단계 통과(린트 1건은 PM이 고침).
+- 버린 안: 번들러 변환으로 걷기(metro·서버 esbuild·vitest마다 따로 해야 하고 눈에 안 보임), 검수 기록을 정본에서 따로 빼기(사람 검수 문서·위기 평가기 eval이 정본 모양을 씀).
+- 규칙: 사전 정본을 고치는 병합 전 `node scripts/lexicon-runtime.mjs --check`(어긋나면 exit 1, core 시험도 같은 것을 본다).

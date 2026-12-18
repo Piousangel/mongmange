@@ -35,7 +35,9 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
       let have = null;
       try {
         have = readFileSync(outUrl(lang), 'utf8');
-      } catch {}
+      } catch {
+        // 생성물이 없으면 have = null 그대로 → 어긋남으로 본다
+      }
       if (have !== want) bad.push(`${lang}-lex.json`);
     } else {
       writeFileSync(outUrl(lang), want);

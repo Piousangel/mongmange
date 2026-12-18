@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { RUNTIME_KEYS, serializeRuntime, stripEntry, toRuntime } from '../../../scripts/lexicon-runtime.mjs';
 import KO_DOC from '../../../docs/design/concept-v3/lexicon-v0/ko-sample.json';
 import EN_DOC from '../../../docs/design/concept-v3/lexicon-v0/en-sample.json';
-import { interpretWord, type LexLang } from '../src/v3/lexicon';
+import { interpretWord, LEX_VER, type LexLang } from '../src/v3/lexicon';
 import { sha256Hex } from '../src/v3/sha256';
 import FIXTURE from './fixtures/v3-lexicon-interp-before.json';
 
@@ -47,6 +47,9 @@ describe('런타임판 = 정본에서 걷어 낸 것', () => {
 
 // 해석 불변: 바꾸기 전 main(검수 기록 포함 사전을 그대로 가져오던 때)에서 정본의 모든 표제어·표면형을 interpretWord에 넣은 결과의 SHA-256을 고정값으로 둔다.
 describe('해석 불변(사전 런타임판 전환 전후 같음)', () => {
+  it('고정값은 지금 사전 판에서 뽑은 것이다(판을 올렸으면 고정값을 다시 뽑는다 — 같은 판 = 같은 해석, D-13)', () => {
+    expect(FIXTURE.lexVer).toBe(LEX_VER);
+  });
   for (const lang of ['ko', 'en'] as const) {
     it(`${lang}: 정본의 모든 표제어·표면형 해석이 전환 전과 같다`, () => {
       const words = [...new Set(DOCS[lang].entries.flatMap((e) => [e.lemma as string, ...(e.forms as string[])]))];
