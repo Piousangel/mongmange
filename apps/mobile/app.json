@@ -25,6 +25,8 @@
           "ko"
         ],
         "CFBundleAllowMixedLocalizations": true,
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSPhotoLibraryAddUsageDescription": "Saves your morning card to Photos.",
         "MongAppGroup": "group.com.piousangel.mongmange"
       },
       "associatedDomains": [

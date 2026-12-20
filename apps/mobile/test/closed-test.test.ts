@@ -12,7 +12,7 @@ type Config = {
   name?: string;
   runtimeVersion?: unknown;
   updates?: { enabled?: boolean; requestHeaders?: Record<string, string>; codeSigningCertificate?: string; codeSigningMetadata?: unknown };
-  ios?: { bundleIdentifier?: string; associatedDomains?: string[] };
+  ios?: { bundleIdentifier?: string; associatedDomains?: string[]; appleTeamId?: string };
   android?: { package?: string; intentFilters?: IntentFilter[] };
   extra?: Record<string, unknown>;
   plugins?: unknown[];
@@ -30,7 +30,10 @@ const withInternalTest = req('../plugins/withInternalTest.js') as Plugin;
 const withClosedTest = req('../plugins/withClosedTest.js') as Plugin;
 const withSelfHostedUpdates = req('../plugins/withSelfHostedUpdates.js') as Plugin;
 const withAppLinks = req('../plugins/withAppLinks.js') as Plugin;
-const { closedTestMode } = req('../plugins/buildMode.js') as { closedTestMode: (env: Env) => boolean };
+const { closedTestMode, internalTestMode } = req('../plugins/buildMode.js') as {
+  closedTestMode: (env: Env) => boolean;
+  internalTestMode: (env: Env) => boolean;
+};
 
 const pluginName = (p: unknown) => (Array.isArray(p) ? p[0] : p) as string;
 const pluginIndex = (name: string) => app.plugins?.findIndex((p) => pluginName(p) === name) ?? -1;
@@ -52,7 +55,8 @@ const resolve = (env: Env, props: Record<string, Record<string, unknown>> = {}) 
     .sort((a, b) => pluginIndex(a[0]) - pluginIndex(b[0]))
     .reduce((c, [name, fn]) => fn(c, { ...pluginProps(name), ...(props[name] ?? {}), env, projectRoot: root }), app);
 
-/** 오너가 키를 채웠다고 친 앱 링크 props(형식 통과용 가짜 지문 — 값은 의미 없다) */
+/** 오너가 키를 채웠다고 친 앱 링크 props(형식 통과용 가짜 값 — 값은 의미 없다) */
+const TEAM = 'Q7H2K9M4TZ';
 const FP = (n: number) => Array.from({ length: 32 }, (_, i) => ((i * 7 + n * 13) % 251).toString(16).toUpperCase().padStart(2, '0')).join(':');
 const withKeys = { './plugins/withAppLinks': { androidCertSha256: [FP(1), FP(2)] } };
 
@@ -113,10 +117,33 @@ describe('closed-test config 결과', () => {
     expect(app.extra?.closedTest).toBeUndefined();
     expect(app.android?.package).toBe('com.piousangel.mongmange');
   });
-  it('키 자리가 비어도(지금 app.json) closed-test EAS 빌드는 멈추지 않는다 — 앱 링크가 없으므로', () => {
-    const bare = resolve(profileEnv('closed-test'));
-    expect(bare.extra?.closedTest).toBe(true);
-    expect(bare.android?.package).toBe('com.piousangel.mongmange');
+  it('키 자리가 비어도(지금 app.json) closed-test EAS 빌드는 Android·iOS 모두 멈추지 않는다 — 앱 링크가 없으므로', () => {
+    for (const platform of ['android', 'ios']) {
+      const bare = resolve(profileEnv('closed-test', platform));
+      expect(bare.extra?.closedTest).toBe(true);
+      expect(bare.android?.package).toBe('com.piousangel.mongmange');
+      expect(bare.ios?.bundleIdentifier).toBe('com.piousangel.mongmange');
+      expect(bare.ios?.associatedDomains ?? []).toEqual([]);
+      expect(bare.ios?.appleTeamId).toBeUndefined();
+    }
+  });
+  it('closed-test iOS: associatedDomains는 여전히 빼고(AASA 미배포 허용), appleTeamId가 있으면 ios.appleTeamId로 전달해 위젯 타깃 서명을 살린다', () => {
+    const out = resolve(profileEnv('closed-test', 'ios'), { './plugins/withAppLinks': { appleTeamId: ` ${TEAM} ` } });
+    expect(out.ios?.associatedDomains ?? []).toEqual([]);
+    expect(out.ios?.appleTeamId).toBe(TEAM);
+    expect(out.ios?.bundleIdentifier).toBe('com.piousangel.mongmange');
+    expect(out.updates?.enabled).toBe(false);
+    expect(out.extra?.closedTest).toBe(true);
+  });
+  it('closed-test에서도 associatedDomains가 남아 있거나 잘못된·충돌하는 appleTeamId면 멈춘다', () => {
+    expect(() => withAppLinks(app, { env: profileEnv('closed-test', 'ios'), appleTeamId: TEAM })).toThrow(/남아 있다/);
+    for (const bad of ['XXXXXXXXXX', 'TEAMID1234', 'abc']) {
+      expect(() => resolve(profileEnv('closed-test', 'ios'), { './plugins/withAppLinks': { appleTeamId: bad } }), bad).toThrow(/appleTeamId/);
+    }
+    const stripped = withClosedTest(app, { env: profileEnv('closed-test', 'ios') });
+    expect(() =>
+      withAppLinks({ ...stripped, ios: { ...stripped.ios, appleTeamId: 'Z9Y8X7W6V5' } }, { env: profileEnv('closed-test', 'ios'), appleTeamId: TEAM }),
+    ).toThrow(/다르다/);
   });
   it('production 가드는 그대로: 키가 비었거나 지문 1개면 멈춘다', () => {
     expect(() => resolve(profileEnv('production'))).toThrow(/withSelfHostedUpdates|withAppLinks/);
@@ -146,8 +173,14 @@ describe('가드', () => {
   it('OTA 채널과 함께면 멈춤', () => {
     expect(() => closedTestMode({ ...profileEnv('closed-test'), MONG_OTA_CHANNEL: 'production' })).toThrow(/OTA 채널/);
   });
-  it('EAS iOS면 멈춤(지금은 Android만)', () => {
-    expect(() => closedTestMode(profileEnv('closed-test', 'ios'))).toThrow(/Android만/);
+  it('EAS iOS: closed-test에서만 허용하고(TestFlight), internal-test·다른 가드는 그대로 멈춘다', () => {
+    expect(closedTestMode(profileEnv('closed-test', 'ios'))).toBe(true);
+    expect(() => closedTestMode({ ...profileEnv('closed-test', 'ios'), MONG_CLOSED_TEST: '' })).toThrow(/MONG_CLOSED_TEST=1이 없다/);
+    expect(() => closedTestMode({ ...profileEnv('closed-test', 'ios'), MONG_OTA_CHANNEL: 'production' })).toThrow(/OTA 채널/);
+    for (const profile of ['production', 'preview', 'development']) {
+      expect(() => closedTestMode({ ...profileEnv(profile, 'ios'), MONG_CLOSED_TEST: '1' }), profile).toThrow(/closed-test 프로필에서만/);
+    }
+    expect(() => internalTestMode(profileEnv('internal-test', 'ios'))).toThrow(/Android만/);
   });
   it('다른 프로필은 그대로: 모드가 꺼져 있으면 withClosedTest는 config를 그대로 돌려준다', () => {
     for (const profile of ['production', 'preview', 'development', 'internal-test']) expect(withClosedTest(app, { env: profileEnv(profile) }), profile).toBe(app);

@@ -10,8 +10,9 @@
 //  ④ 내부 시험 모드(plugins/buildMode.js, eas.json internal-test 프로필): 앱 링크를 **아예 넣지 않는** 명시 모드. withInternalTest가 먼저
 //     associatedDomains·autoVerify 필터를 뺐는지(하나라도 남으면 멈춤)만 보고 키 검사는 하지 않는다 — 이 바이너리는 패키지 `.internaltest`라
 //     스토어에 낼 수 없다. 다른 프로필에서는 이 모드를 켤 수 없으므로(buildMode 일치 검사) production·preview 가드는 그대로다.
-//  ⑤ 비공개 테스트 모드(eas.json closed-test, PM 12-12): 같은 '링크 없음' 검사만 한다. withClosedTest가 링크를 뺀다 — Play 앱 서명 키 지문은
-//     첫 업로드 뒤에야 나오므로 첫 비공개 테스트판에 지문을 요구할 수 없다.
+//  ⑤ 비공개 테스트 모드(eas.json closed-test, PM 12-12 · iOS TestFlight 보강): 같은 '링크 없음' 검사만 한다. withClosedTest가 링크를 뺀다 —
+//     Play 앱 서명 키 지문은 첫 업로드 뒤에야 나오고 iOS TestFlight도 AASA 배포 전에 먼저 올릴 수 있어야 한다.
+//     단, props.appleTeamId가 비어 있지 않으면 config.ios.appleTeamId로 전달해 위젯 확장 타깃(@bacons/apple-targets) 서명이 동작하게 한다.
 // env로 받지 않는 까닭: config에 들어가는 값이 env마다 다르면 fingerprint 런타임이 빌드 환경마다 갈린다(V21 리뷰 H1과 같은 함정).
 // props에 두면 값은 한 번 채울 때만 런타임이 바뀐다(빌드 2 동결 12-19 전에 채움).
 const DOMAIN = 'mongmang.ink';
@@ -72,22 +73,35 @@ function keyProblems(props, { platform, profile }) {
   return problems;
 }
 
-/** 내부 시험 모드: 앱 링크가 하나도 없어야 한다(withInternalTest가 뺐는지) */
-function checkNoLinks(config) {
+/** 내부 시험·비공개 테스트 모드: 앱 링크가 하나도 없어야 한다(withInternalTest·withClosedTest가 뺐는지) */
+function checkNoLinks(config, modeLabel = '내부 시험') {
   const domains = config.ios?.associatedDomains ?? [];
-  if (domains.length) fail(`내부 시험 모드인데 ios.associatedDomains가 남아 있다 — ${JSON.stringify(domains)}(withInternalTest가 withAppLinks보다 앞에 있어야 한다)`);
+  if (domains.length) fail(`${modeLabel} 모드인데 ios.associatedDomains가 남아 있다 — ${JSON.stringify(domains)}(withInternalTest·withClosedTest가 withAppLinks보다 앞에 있어야 한다)`);
   const left = (config.android?.intentFilters ?? []).filter((f) => f.autoVerify === true || (f.data ?? []).some((d) => d.host === DOMAIN));
-  if (left.length) fail(`내부 시험 모드인데 android 앱 링크 필터가 ${left.length}개 남아 있다(withInternalTest가 withAppLinks보다 앞에 있어야 한다)`);
+  if (left.length) fail(`${modeLabel} 모드인데 android 앱 링크 필터가 ${left.length}개 남아 있다(withInternalTest·withClosedTest가 withAppLinks보다 앞에 있어야 한다)`);
+}
+
+function applyAppleTeamId(config, team) {
+  if (!team) return config;
+  if (!TEAM_RE.test(team) || looksPlaceholder(team)) fail('appleTeamId 형식이 아니다(대문자·숫자 10자)');
+  if (config.ios?.appleTeamId && config.ios.appleTeamId !== team) fail('ios.appleTeamId와 withAppLinks appleTeamId가 다르다 — 한 곳(props)에만 둔다');
+  return { ...config, ios: { ...config.ios, appleTeamId: team } };
 }
 
 function withAppLinks(config, props = {}) {
   const env = props.env ?? process.env;
-  if (internalTestMode(env, 'withAppLinks') || closedTestMode(env, 'withAppLinks')) {
-    checkNoLinks(config);
+  const team = String(props.appleTeamId ?? '').trim();
+  const isInternal = internalTestMode(env, 'withAppLinks');
+  const isClosed = closedTestMode(env, 'withAppLinks');
+  if (isInternal) {
+    checkNoLinks(config, '내부 시험');
     return config;
   }
+  if (isClosed) {
+    checkNoLinks(config, '비공개 테스트');
+    return applyAppleTeamId(config, team);
+  }
   checkLinkConfig(config);
-  const team = (props.appleTeamId ?? '').trim();
   if (props.androidCertSha256 !== undefined && !Array.isArray(props.androidCertSha256)) fail('androidCertSha256은 배열이어야 한다');
 
   const easRelease = env.EAS_BUILD === 'true' && env.EAS_BUILD_PROFILE !== 'development';
@@ -95,9 +109,7 @@ function withAppLinks(config, props = {}) {
     const problems = keyProblems(props, { platform: env.EAS_BUILD_PLATFORM, profile: env.EAS_BUILD_PROFILE });
     if (problems.length) fail(`출시 빌드인데 앱 링크 키 자리가 비었다: ${problems.join(' / ')} — app.json withAppLinks props(web-static env와 같은 값)`);
   }
-  if (!team) return config;
-  if (config.ios?.appleTeamId && config.ios.appleTeamId !== team) fail('ios.appleTeamId와 withAppLinks appleTeamId가 다르다 — 한 곳(props)에만 둔다');
-  return { ...config, ios: { ...config.ios, appleTeamId: team } };
+  return applyAppleTeamId(config, team);
 }
 
 module.exports = withAppLinks;
