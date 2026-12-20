@@ -14,7 +14,8 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const lexDir = path.resolve(here, '..');
 const load = (f) => JSON.parse(fs.readFileSync(path.join(lexDir, f), 'utf8'));
-export const RULES = load('rules-v0.json');
+// [K3 12-18] rules-v0.json이 0.5.0으로 올라가, 0.4.0 규칙은 동결본에서 읽는다(v0.4 평가기 = main 대조기의 기준선)
+export const RULES = load('rules-v0.4.0.json');
 if (RULES.rulesVer !== '0.4.0') throw new Error(`v0.4 평가기인데 규칙 판이 ${RULES.rulesVer}`);
 const LEX = { ko: load('ko-sample.json'), en: load('en-sample.json') };
 const C = RULES.crisis;

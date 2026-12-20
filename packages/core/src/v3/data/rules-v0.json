@@ -1,5 +1,5 @@
 {
- "rulesVer": "0.4.0",
+ "rulesVer": "0.5.0",
  "note": "사전 정규화·대조 규칙(기계용). 사람용 설명은 README 3·4·5절. 순서가 곧 우선순위다. v0.2 = 독립 리뷰 C1·H2·H3·M2, v0.3 = 안전 검수(2026-11-24) 범주 반영: 조합 규칙·음운 접기·가림·초성 strong·무망감/짐/갇힘/작별·영어 구문·수단어 해시·캠페인 낮춤 / v0.4 = 보류 세트 v2 결과 문서 권고 6개를 범주 단위로 반영(완곡 핵·[대상]×[서술] 조합·자해 조합·영어 끼움/접미/삭제 오타·스포츠 예외·정규화 순서 명시). 보류 세트 v1·v2는 열지 않음 / V26 = 섭식 행동 낱말 soft 묶음 추가(rulesVer는 그대로 0.4.0 — 세이브 lexVer·평가기 판 고정과 묶여 있음)",
  "common": {
   "unicode": "NFC",
@@ -122,6 +122,18 @@
    "찐빵",
    "넘어"
   ],
+  "boundaryPrefixes": [
+   "아주",
+   "진심",
+   "진자",
+   "또",
+   "정말",
+   "참",
+   "매우",
+   "꽤",
+   "제법"
+  ],
+  "boundaryPrefixesNote": "K3(12-18): 위기 대조 접두 경계 전용. 낱말 사전 조회(lexLookup)의 접두 떼기에는 쓰지 않는다(intensifierPrefixes·attenuatorPrefixes만). 위기 대조는 intensifierPrefixes + attenuatorPrefixes + 이 목록을 접두로 본다. 진자 = 진짜의 흔한 오타",
   "hyperboleHeads": [
    "죽겠다",
    "죽겠어",
@@ -536,6 +548,10 @@
    "phoneticFold": "pk: 음절→자모, 겹받침 풀기, ㄷ+ㅠ/ㅕ→ㅈ, 된소리·거센소리→예사소리, 모음 혼동(ㅠ→ㅜ·ㅗ→ㅜ·ㅕ→ㅓ·ㅐ/ㅒ/ㅖ→ㅔ·ㅟ/ㅞ/ㅚ/ㅢ→ㅣ 등), ㅎ·ㅇ 제거, 열린 음절 뒤 된소리 첫소리는 받침+첫소리로 나눔(주꼬→죽고)",
    "editDistance1": "음운 키 편집 거리 1(조합 원형, 키 6자모 이상) → soft",
    "editDistanceMinJamo": 8,
+   "boundaryGuard": {
+    "families": ["pk", "edit", "combo", "pair", "stem"],
+    "note": "K3 접두 경계(0.5.0). 입력이 접두(ko.intensifierPrefixes·attenuatorPrefixes·boundaryPrefixes)로 시작하면, 여기 적은 갈래는 접두를 뗀 나머지에서만 대조한다(접두를 붙인 채로는 접두 경계를 넘어 자모가 이어 붙는다). 갈래 이름: pk(음운 줄기 strongPhonetic·softPhonetic) · edit(음운 거리 1) · combo(조합 규칙) · pair(ko 조합쌍) · stem(ko 표준 줄기 strong·soft — 접두를 붙인 채로는 줄기가 입력 맨 앞에서 시작할 때만). 목록이 비면 0.4.0과 같은 판정. 접두 없는 입력·en 갈래·초성·수단어 해시·softExact는 이 설정과 상관없이 바뀌지 않는다"
+   },
    "pairs": [
     {
      "level": "soft",
