@@ -90,11 +90,19 @@ describe('테스터 버튼 규칙(TESTER_JOIN_URL)', () => {
     expect(FACTS.en.rows.find(([k]) => k === 'Price')[1]).toBe('Free to download');
   });
 
-  it('값 없음: 버튼 0, 조건 한 줄도 없음, 바깥 주소 0 — 메일 글자(문의)만 남는다', () => {
+  it('값 없음: 버튼 둘이 내부 /recruit/ 페이지로 이어지고 조건 한 줄이 보이며 바깥 주소는 0 — 메일 글자(문의)도 유지', () => {
     for (const [lang, file] of LANGS) {
       const html = noBtn.read(file);
-      expect(btns(html), lang).toHaveLength(0);
-      expect(html).not.toContain('class="cond"');
+      const wantHref = lang === 'ko' ? '/recruit/' : '/en/recruit/';
+      const b = btns(html);
+      expect(b, lang).toHaveLength(2);
+      for (const tag of b) {
+        expect(tag).toContain(`href="${wantHref}"`);
+        expect(tag).not.toContain('rel="noopener"');
+      }
+      expect(section(html, 'top')).toContain('class="btn"');
+      expect(section(html, 'top')).toContain('class="cond"');
+      expect(section(html, 'join')).toContain('class="btn"');
       expect(html).not.toContain(JOIN);
       expect([...html.matchAll(/=\s*"(https?:\/\/[^"]+)"/g)].map((m) => m[1]).filter((u) => !u.startsWith('https://mongmang.ink'))).toEqual([]);
       expect(html).toContain('class="mail"');
@@ -230,13 +238,17 @@ describe('개인정보 3줄·하지 않는 것·FAQ', () => {
   });
 });
 
-describe('외부 자원 0·스크립트 0·한영 짝·접근성', () => {
-  it('실행 스크립트 0(JSON-LD 데이터 블록만), 외부 자원 태그 0, CSP는 script-src self 그대로', () => {
+describe('외부 자원 0·자체 스크립트만·한영 짝·접근성', () => {
+  it('인라인 실행 스크립트 0(JSON-LD와 자체 defer /js/hero.*.js 하나만), 외부 자원 태그 0, CSP는 script-src self 그대로', () => {
     for (const [, file] of LANGS) {
       for (const b of [withBtn, noBtn]) {
         const html = b.read(file);
-        const scripts = [...html.matchAll(/<script\b([^>]*)>/gi)].map((m) => m[1]);
-        expect(scripts.every((a) => /type="application\/ld\+json"/.test(a))).toBe(true);
+        const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
+        const heroScripts = scripts.filter(([, a, body]) => /^\/js\/hero\.[0-9a-f]{10}\.js$/.test(/\ssrc="([^"]+)"/.exec(a)?.[1] ?? '') && /\bdefer\b/.test(a) && !body.trim());
+        const ldScripts = scripts.filter(([, a]) => /type="application\/ld\+json"/.test(a));
+        expect(heroScripts).toHaveLength(1);
+        expect(ldScripts).toHaveLength(1);
+        expect(scripts).toHaveLength(2);
         expect(html).not.toMatch(/<link[^>]+rel="?(stylesheet|preload|preconnect|dns-prefetch)/i);
         expect(html).not.toMatch(/<(iframe|video|audio|object|embed)\b/i);
         expect(html).not.toMatch(/\s(src|srcset)="(?:https?:)?\/\//);
@@ -267,10 +279,12 @@ describe('외부 자원 0·스크립트 0·한영 짝·접근성', () => {
     expect(css).toMatch(/header nav a[^{]*\{[^}]*min-height:\s*2\.75rem/);
   });
 
-  it('동작 줄이기: 움직임(transition·animation)은 쓰지 않거나 prefers-reduced-motion에서 끈다', () => {
+  it('동작 줄이기: 움직임(transition·animation)은 prefers-reduced-motion: no-preference 안에서만 쓰고 reduce에서 끈다', () => {
     const css = /<style>([\s\S]*?)<\/style>/.exec(withBtn.read('index.html'))[1];
     expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)/);
-    const outside = css.replace(/@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*?\}\s*\}/g, '');
+    const outside = css
+      .replace(/@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*?\}\s*\}/g, '')
+      .replace(/@media \(prefers-reduced-motion: no-preference\)\s*\{[\s\S]*?\}\s*\}/g, '');
     expect(outside).not.toMatch(/animation|transition|scroll-behavior\s*:\s*smooth/);
   });
 

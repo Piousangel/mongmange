@@ -118,7 +118,7 @@ describe.each(['full', 'pages'])('라이브 결함 1차 — %s 범위', (scope) 
     expect(text(get(scope).read('en/facts/index.html'))).toContain('keyboard');
   });
 
-  it("CSP: 생성 페이지는 default-src 'none' + script-src 'self'(자체 스크립트만, 외부 자원 0) — 스크립트는 아직 더하지 않는다", () => {
+  it("CSP: 생성 페이지는 default-src 'none' + script-src 'self'(자체 스크립트만, 외부 자원 0) — 첫 화면(/·/en/)만 자체 defer hero 스크립트 하나", () => {
     const { pages, read } = get(scope);
     for (const pg of pages) {
       const h = read(pg.file);
@@ -126,7 +126,16 @@ describe.each(['full', 'pages'])('라이브 결함 1차 — %s 범위', (scope) 
       expect(csp, pg.file).toContain("default-src 'none'");
       expect(csp, pg.file).toMatch(/(^|; )script-src 'self'(;|$)/);
       expect(csp, pg.file).not.toMatch(/https?:|\*|unsafe-eval|script-src[^;]*unsafe-inline/);
-      expect(h.match(/<script/g)?.length ?? 0, pg.file).toBe(h.match(/<script type="application\/ld\+json">/g)?.length ?? 0);
+      const scripts = [...h.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
+      const ldCount = scripts.filter(([, a]) => /type="application\/ld\+json"/.test(a)).length;
+      const heroCount = scripts.filter(([, a, body]) => /^\/js\/hero\.[0-9a-f]{10}\.js$/.test(/\ssrc="([^"]+)"/.exec(a)?.[1] ?? '') && /\bdefer\b/.test(a) && !body.trim()).length;
+      if (pg.file === 'index.html' || pg.file === 'en/index.html') {
+        expect(heroCount, pg.file).toBe(1);
+        expect(scripts.length, pg.file).toBe(ldCount + 1);
+      } else {
+        expect(heroCount, pg.file).toBe(0);
+        expect(scripts.length, pg.file).toBe(ldCount);
+      }
     }
   });
 

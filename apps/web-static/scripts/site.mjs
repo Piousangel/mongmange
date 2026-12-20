@@ -159,6 +159,7 @@ const UI = {
   ko: {
     nav: [['/', '소개'], ['/facts', '사실'], ['/press', '프레스킷'], ['/privacy', '개인정보'], ['/recruit', RECRUIT_META.ko.navLabel]],
     other: 'English', skip: '본문으로 건너뛰기', navLabel: '사이트',
+    mongLabel: '몽망이를 눌러 꼬리 흔들기',
     real: '실제 앱 화면',
     winter: '아직 만들고 있어요', winterBody: '테스트를 마치면 스토어에서 만날 수 있어요.',
     testerH: '테스트에 함께해 주세요',
@@ -179,6 +180,7 @@ const UI = {
   en: {
     nav: [['/en', 'About'], ['/en/facts', 'Facts'], ['/en/press', 'Press kit'], ['/en/privacy', 'Privacy'], ['/en/recruit', RECRUIT_META.en.navLabel]],
     other: '한국어', skip: 'Skip to content', navLabel: 'Site',
+    mongLabel: 'Tap Mongmangi to wag its brush tail',
     real: 'Actual app screen',
     winter: 'Still in the making', winterBody: 'Once testing is done, it will be on the stores.',
     testerH: 'Help us test',
@@ -201,40 +203,39 @@ const UI = {
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 const CSS = `
-:root { color-scheme: light; --paper: #EFE8DA; --card: #F6F1E6; --ink: #1B1A18; --soft: #5E584F; --line: #CFC6B4; --seal: #B5432F; }
+:root { color-scheme: light; --paper: #EFE8DA; --paper-deep: #E5DCCB; --card: #F6F1E6; --ink: #1B1A18; --soft: #5E584F; --line: #CFC6B4; --seal: #B5432F; }
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 html, body { margin: 0; background: var(--paper); color: var(--ink); }
-body { font: 1.0625rem/1.75 "Nanum Myeongjo", "Noto Serif KR", "Noto Serif CJK KR", "Source Han Serif K", "AppleMyungjo", "Batang", "Iowan Old Style", Georgia, serif; overflow-wrap: break-word; word-break: keep-all; }
+body { font: 1.0625rem/1.75 "Nanum Myeongjo", "Noto Serif KR", "Noto Serif CJK KR", "Source Han Serif K", "AppleMyungjo", "Batang", "Iowan Old Style", Georgia, serif; background: radial-gradient(120% 70% at 50% 0%, #F5EFE3 0%, var(--paper) 62%, var(--paper-deep) 100%); overflow-wrap: break-word; word-break: keep-all; }
 .skip { position: absolute; left: -9999px; }
 .skip:focus { left: 1rem; top: 1rem; background: var(--ink); color: var(--paper); padding: .5rem .75rem; z-index: 1; }
-header, main, footer { max-width: 40rem; margin: 0 auto; padding: 0 1rem; }
-header { padding-top: .5rem; display: flex; flex-wrap: wrap; gap: 0 1rem; align-items: center; justify-content: space-between; }
-header .home { font-weight: 700; text-decoration: none; }
-nav ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0 .75rem; font-size: .9375rem; }
-/* 눌리는 높이 44px 이상(WCAG 2.5.5 권고, 휴대폰 터치) — 글자 크기는 그대로, 링크 칸만 키운다 */
+header, main, footer { max-width: 42rem; margin: 0 auto; padding: 0 1.25rem; }
+body:has(.hero-stage) header, body:has(.hero-stage) main, body:has(.hero-stage) footer { max-width: 58rem; }
+header { padding-top: .75rem; padding-bottom: .75rem; display: flex; flex-wrap: wrap; gap: 0 1.25rem; align-items: center; justify-content: space-between; border-bottom: 1px solid rgba(207,198,180,.65); }
+header .home { font-weight: 700; text-decoration: none; letter-spacing: -.01em; display: inline-flex; align-items: center; min-height: 2.75rem; }
+nav ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0 .875rem; font-size: .9375rem; }
 header nav a, footer ul a { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 .25rem; }
-header .home { display: inline-flex; align-items: center; min-height: 2.75rem; }
-a { color: var(--ink); text-underline-offset: .2em; }
+a { color: var(--ink); text-underline-offset: .22em; }
 a:focus-visible { outline: 3px solid #8a6d3b; outline-offset: 2px; }
 a[aria-current="page"] { text-decoration-thickness: 2px; }
-main { padding-top: 2rem; padding-bottom: 3rem; }
-h1 { font-size: 1.75rem; line-height: 1.35; margin: 0 0 .75rem; font-weight: 700; letter-spacing: -0.01em; }
-h2 { font-size: 1.25rem; line-height: 1.4; margin: 2.5rem 0 .75rem; font-weight: 700; }
+main { padding-top: 2.25rem; padding-bottom: 4rem; }
+h1 { font-size: clamp(1.875rem, 4.4vw, 2.5rem); line-height: 1.24; margin: 0 0 .85rem; font-weight: 700; letter-spacing: -.02em; }
+h2 { font-size: clamp(1.375rem, 2.8vw, 1.875rem); line-height: 1.32; margin: 2.75rem 0 1rem; font-weight: 700; letter-spacing: -.015em; }
 h3 { font-size: 1.0625rem; margin: 1.75rem 0 .5rem; }
 p, li, dd, td { color: var(--soft); }
 strong { color: var(--ink); }
-.tagline { font-size: 1.375rem; line-height: 1.5; color: var(--ink); margin: 0 0 1rem; }
+.tagline { font-size: clamp(1.25rem, 2.2vw, 1.5rem); line-height: 1.48; color: var(--ink); margin: 0 0 1rem; letter-spacing: -.01em; }
 figure { margin: 1.5rem 0; }
-figure img { display: block; width: 100%; height: auto; background: var(--card); border-radius: .25rem; }
-figcaption { font-size: .875rem; margin-top: .5rem; color: var(--soft); }
-.mail { font-size: 1.125rem; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: .5rem; padding: .75rem 1rem; display: inline-block; user-select: all; -webkit-user-select: all; letter-spacing: .02em; max-width: 100%; overflow-wrap: anywhere; }
+figure img { display: block; width: 100%; height: auto; background: var(--card); border-radius: .375rem; }
+figcaption { font-size: .875rem; margin-top: .625rem; color: var(--soft); }
+.mail { font-size: 1.0625rem; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: .625rem; padding: .75rem 1.125rem; display: inline-block; user-select: all; -webkit-user-select: all; letter-spacing: .02em; max-width: 100%; overflow-wrap: anywhere; }
 .note { font-size: .9375rem; }
 dl { display: grid; grid-template-columns: minmax(6rem, auto) minmax(0, 1fr); gap: .5rem 1rem; margin: 0; }
 dt { color: var(--ink); font-weight: 700; }
 dd { margin: 0; overflow-wrap: anywhere; }
 @media (max-width: 26rem) { dl { grid-template-columns: minmax(0, 1fr); gap: 0 } dd { margin-bottom: .75rem } }
-.box { border: 1px dashed var(--line); border-radius: .5rem; padding: 1rem; background: var(--card); }
+.box { border: 1px dashed var(--line); border-radius: .625rem; padding: 1.125rem 1.25rem; background: var(--card); }
 .shots { display: grid; gap: 1.5rem; }
 .table { overflow-x: auto; margin: 1rem 0; }
 table { border-collapse: collapse; width: 100%; font-size: .9375rem; }
@@ -242,31 +243,75 @@ th, td { border-top: 1px solid var(--line); padding: .5rem .5rem .5rem 0; text-a
 th { color: var(--ink); }
 code { font-family: ui-monospace, Menlo, monospace; font-size: .875em; overflow-wrap: anywhere; }
 blockquote { margin: 1rem 0; padding: 0 0 0 1rem; border-left: 3px solid var(--line); }
-/* 첫 화면(개편 2번). 버튼은 먹색 바탕 + 종이색 글자(대비 약 14:1), 눌리는 높이 44px 이상. 움직임은 쓰지 않는다 */
-.hero figure { margin: .5rem 0 1rem; }
+.hero figure { margin: .5rem 0 1.25rem; }
 .hero figure img { max-height: 15rem; object-fit: contain; }
-.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0 1.5rem; background: var(--ink); color: var(--paper); border-radius: 2.75rem; font-weight: 700; text-decoration: none; }
-.btn:focus-visible { outline: 3px solid #8a6d3b; outline-offset: 3px; }
-.btn-sub { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0 1.25rem; background: var(--card); color: var(--ink); border: 1.5px solid var(--ink); border-radius: 2.75rem; font-weight: 700; text-decoration: none; }
-.btn-sub:focus-visible { outline: 3px solid #8a6d3b; outline-offset: 3px; }
+.hero-home { display: grid; grid-template-columns: minmax(0,1fr); gap: 1.75rem; align-items: center; padding: .75rem 0 3.25rem; }
+.hero-stage { position: relative; margin: 0 auto; width: 100%; max-width: 28rem; aspect-ratio: 3/2; border-radius: 1rem; overflow: hidden; }
+.hero-stage[role="button"] { cursor: pointer; }
+.hero-stage:focus-visible { outline: 3px solid #8a6d3b; outline-offset: 4px; }
+.hero-stage img { display: block; width: 100%; height: 100%; max-height: none; object-fit: contain; background: transparent; border-radius: 0; }
+.hero-stage[data-ready="1"] img { opacity: 0; }
+.hero-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+.hero-copy h1 { font-size: clamp(2.25rem, 5.4vw, 3.375rem); line-height: 1.14; margin: 0 0 1rem; letter-spacing: -.028em; }
+.hero-copy .tagline { font-size: clamp(1.25rem, 2.3vw, 1.5625rem); margin: 0 0 .875rem; }
+.hero-lead { margin: 0 0 1.625rem; max-width: 30rem; }
+.btn { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: .625rem 1.75rem; background: var(--ink); color: var(--paper); border-radius: 2.75rem; font-weight: 700; text-decoration: none; max-width: 100%; text-align: center; }
+.btn:hover { background: #302E2A; }
+.btn:focus-visible, .btn-sub:focus-visible { outline: 3px solid #8a6d3b; outline-offset: 3px; }
+.btn-sub { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: .625rem 1.375rem; background: var(--card); color: var(--ink); border: 1.5px solid var(--ink); border-radius: 2.75rem; font-weight: 700; text-decoration: none; max-width: 100%; text-align: center; }
 .actions { display: flex; flex-wrap: wrap; gap: .75rem; margin: 1.25rem 0 .75rem; }
 .box ul { margin: 0; padding-left: 1.25rem; }
 .box li { margin-bottom: .5rem; }
 .box li:last-child { margin-bottom: 0; }
-.cond { font-size: .9375rem; margin: -.25rem 0 0; }
+.cond { font-size: .9375rem; margin: .625rem 0 0; }
+.home-sec { padding: 3.25rem 0; border-top: 1px solid rgba(207,198,180,.75); }
+.home-sec h2 { margin-top: 0; margin-bottom: 1.5rem; }
 .steps { padding-left: 1.25rem; }
 .steps li { margin-bottom: .75rem; }
+.steps-cards { list-style: none; padding: 0; margin: 0 0 2.5rem; counter-reset: daystep; display: grid; grid-template-columns: minmax(0,1fr); gap: 1rem; }
+.steps-cards li { counter-increment: daystep; background: var(--card); border: 1px solid rgba(207,198,180,.85); border-radius: .875rem; padding: 1.375rem; margin: 0; box-shadow: 0 8px 24px rgba(27,26,24,.035); }
+.steps-cards li::before { content: "0" counter(daystep); display: inline-block; font-size: .8125rem; font-weight: 700; letter-spacing: .08em; color: var(--seal); margin-bottom: .5rem; }
+.steps-cards li strong { display: block; font-size: 1.125rem; margin-bottom: .5rem; color: var(--ink); }
+.ire-frame { background: var(--card); border: 1px solid rgba(207,198,180,.85); border-radius: 1rem; padding: 1.5rem 1.25rem 1.25rem; box-shadow: 0 12px 32px rgba(27,26,24,.045); }
+.ire-frame figure { margin: 0; text-align: center; }
+.ire-frame figure img { max-width: 23rem; margin: 0 auto; border-radius: .375rem; }
+.trust-grid { list-style: none; padding: 0; margin: 0 0 1.25rem; display: grid; grid-template-columns: minmax(0,1fr); gap: .875rem; }
+.trust-grid li { background: var(--card); border: 1px solid rgba(207,198,180,.8); border-radius: .75rem; padding: 1.125rem 1.25rem; color: var(--ink); }
+.not-grid { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: minmax(0,1fr); gap: .625rem 1.5rem; }
+.not-grid li { padding: .625rem 0 .625rem 1.25rem; position: relative; border-bottom: 1px solid rgba(207,198,180,.5); color: var(--ink); }
+.not-grid li::before { content: ""; position: absolute; left: 0; top: 1.25rem; width: .55rem; height: 1.5px; background: var(--seal); }
+.faq-list { border-top: 1px solid rgba(207,198,180,.75); margin-bottom: 1.25rem; }
+.faq-item { padding: 1.25rem 0; border-bottom: 1px solid rgba(207,198,180,.75); }
+.faq-item h3 { margin: 0 0 .5rem; color: var(--ink); }
+.faq-item p { margin: 0; max-width: 44rem; }
+.join-panel { background: var(--card); border: 1px solid rgba(207,198,180,.9); border-radius: 1.125rem; padding: 2rem 1.375rem; margin-top: 2rem; box-shadow: 0 14px 36px rgba(27,26,24,.045); }
+.join-panel h2 { margin-top: 0; }
+.join-lead { font-size: 1.125rem; color: var(--ink); margin: 0 0 1rem; }
+.join-panel .mail { background: var(--paper); }
 section figure img { max-width: 22rem; margin: 0 auto; }
-.links { list-style: none; padding: 0; margin: 1.5rem 0 0; }
+.links { list-style: none; padding: 0; margin: 1.5rem 0 0; display: flex; flex-wrap: wrap; gap: 0 1.25rem; }
 .links a { display: inline-flex; align-items: center; min-height: 2.75rem; }
 main section p a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+@media (min-width: 52rem) {
+  .hero-home { grid-template-columns: minmax(0,1.06fr) minmax(0,.94fr); gap: 3.25rem; padding: 3rem 0 4.75rem; }
+  .hero-stage { max-width: none; }
+  .home-sec { padding: 4.5rem 0; }
+  .steps-cards, .trust-grid { grid-template-columns: repeat(3, minmax(0,1fr)); gap: 1.25rem; }
+  .not-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .ire-frame { padding: 2.25rem; }
+  .join-panel { padding: 3rem 3rem 2.5rem; margin-top: 2.5rem; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .btn { transition: background-color .18s ease, transform .18s ease; }
+  .btn:active { transform: translateY(1px); }
+}
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
-footer { padding-bottom: 2.5rem; border-top: 1px solid var(--line); padding-top: 1.25rem; font-size: .9375rem; color: var(--soft); }
-footer ul { list-style: none; padding: 0; margin: .5rem 0 0; display: flex; flex-wrap: wrap; gap: 0 .75rem; }
+footer { padding-bottom: 3rem; border-top: 1px solid rgba(207,198,180,.85); padding-top: 1.5rem; font-size: .9375rem; color: var(--soft); }
+footer ul { list-style: none; padding: 0; margin: .5rem 0 0; display: flex; flex-wrap: wrap; gap: 0 .875rem; }
 `;
 
-// 12-16 회의 D절: '스크립트 0' → '자체 스크립트만, 외부 자원 0, 추적 0'. script-src 'self'만 열어 두고 스크립트는 아직 더하지 않는다
-// (스크립트가 생겨도 글·그림이 다 보여야 하고, 동작 줄이기를 따르고, 첫 화면 그림이 스크립트를 기다리지 않아야 한다)
+// 12-16 회의 D절: '스크립트 0' → '자체 스크립트만, 외부 자원 0, 추적 0'. 첫 화면(/·/en/)만 자체 k0-tail 캔버스 스크립트(defer)를 붙인다
+// (스크립트가 없어도 face.jpg·글이 다 보이고, 동작 줄이기를 따르며, 첫 화면 그림이 스크립트를 기다리지 않는다)
 export const CSP = "default-src 'none'; script-src 'self'; img-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'";
 
 /** 같은 사실로 만드는 JSON-LD(개인정보 없음 — 사람 이름·주소·전화 없음, 연락은 도메인 메일 하나) */
@@ -307,7 +352,7 @@ export function jsonLd(kind, lang, origin, scope = 'full') {
 
 // 본문 전체를 <!--email_off-->로 감싼다: Cloudflare 이메일 가림(Scrape Shield 기본 켜짐)이 메일 주소를 '[email protected]' +
 // 외부 decode 스크립트로 바꾸는데, 우리 CSP(default-src 'none')가 그 스크립트를 막아 처리방침 문의 메일이 안 보였다(12-13 실서버). Firebase에는 영향 없음
-function layout({ page, title, description, body, ld, origin, scope = 'full' }) {
+function layout({ page, title, description, body, ld, origin, scope = 'full', scriptSrc = '' }) {
   const u = UI[page.lang];
   const pair = PAGES.find((p) => p.path === page.pair);
   const ko = page.lang === 'ko' ? page : pair;
@@ -315,7 +360,7 @@ function layout({ page, title, description, body, ld, origin, scope = 'full' }) 
   const navHtml = u.nav.map(([href, label]) => `<li><a href="${urlOf(href, scope)}"${href === page.path ? ' aria-current="page"' : ''}>${esc(label)}</a></li>`).join('');
   const otherLang = page.lang === 'ko' ? 'en' : 'ko';
   return `<!doctype html>
-<!-- 생성 파일(scripts/site.mjs). 직접 고치지 말 것. 자체 스크립트만(지금은 0), 외부 자원 0, 추적 0 -->
+<!-- 생성 파일(scripts/site.mjs). 직접 고치지 말 것. 자체 스크립트만, 외부 자원 0, 추적 0 -->
 <html lang="${page.lang}">
 <head>
 <meta charset="utf-8">
@@ -347,7 +392,7 @@ function layout({ page, title, description, body, ld, origin, scope = 'full' }) 
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/icon.png" type="image/png" sizes="48x48">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-${ld ? `<script type="application/ld+json">${ld}</script>\n` : ''}<style>${CSS}</style>
+${ld ? `<script type="application/ld+json">${ld}</script>\n` : ''}<style>${CSS}</style>${scriptSrc ? `\n<script src="${esc(scriptSrc)}" defer></script>` : ''}
 </head>
 <body>
 <!--email_off-->
@@ -376,16 +421,19 @@ const fig = (key, lang, { caption = true, eager = false, link = false } = {}) =>
 const factsDl = (lang) => `<dl>${FACTS[lang].rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v === CONTACT ? `<span class="mailtext">${v}</span>` : esc(v)}</dd>`).join('')}</dl>`;
 const p = (path, lang, scope = 'full') => urlOf(lang === 'ko' ? path : `/en${path === '/' ? '' : path}`, scope);
 
-/** 테스터 버튼: 빌드 값(TESTER_JOIN_URL)이 있을 때만 그린다 — 없으면 자리째 비운다(그룹 권한이 고쳐지기 전엔 값이 없다) */
-const joinBtn = (u, url) => (url ? `<p><a class="btn" href="${esc(url)}" rel="noopener">${esc(u.btn)}</a></p>` : '');
+/** 테스터 버튼: TESTER_JOIN_URL이 있으면 그 주소로, 없으면 자체 테스터 모집 페이지(/recruit/ · /en/recruit/)로 잇는다 */
+const joinBtn = (u, url, external = false) => `<p><a class="btn" href="${esc(url)}"${external ? ' rel="noopener"' : ''}>${esc(u.btn)}</a></p>`;
 
 /**
- * 첫 화면(개편 2번): 그림 한 장 → 한 줄 → 부제 한 줄 → [버튼 + 조건 한 줄] → 하루 3단계(+ 아침 꿈 카드) → 개인정보 3줄 → 하지 않는 것 → 짧은 FAQ → 끝(버튼 한 번 더, 메일, 지금 상태).
+ * 첫 화면(개편 3단계): 움직이는 k0-tail 무대(폴백 face.jpg 즉시 로드) · 제목 · 한 줄 · 부제 · CTA(/recruit/ 또는 TESTER_JOIN_URL) + 조건 한 줄
+ * → 하루 3단계(+ 아침 꿈 카드) → 개인정보 3줄 → 하지 않는 것 → 짧은 FAQ → 끝(CTA 한 번 더, 메일, 지금 상태).
  * 모든 문장은 FACTS·UI에서 온다(새 사실 0). 개인정보 3줄은 privacyNow의 0·3·4번 — 손글씨(ML Kit) 문장은 1.0이 키보드라 홈에 올리지 않는다.
  */
 function home(lang, scope = 'full', testerJoinUrl = '') {
   const f = FACTS[lang];
   const u = UI[lang];
+  const ctaUrl = testerJoinUrl || p('/recruit', lang, scope);
+  const ctaExternal = Boolean(testerJoinUrl);
   const sentences = f.day.map((d) => d.split(/(?<=[.])\s+/));
   // 내가 하는 일 → 기다림 → 돌아오는 것
   const steps = [
@@ -395,30 +443,35 @@ function home(lang, scope = 'full', testerJoinUrl = '') {
   ];
   const faqPick = [1, 2, 3, 6].map((i) => f.faq[i]);
   const line = (t) => `<li>${esc(t)}</li>`;
-  return `<section id="top" aria-labelledby="top-h" class="hero">
-${fig('face', lang, { eager: true, caption: false })}
+  const heroImg = `<img src="${imgSrc('face', lang)}" width="${IMAGES.face.w}" height="${IMAGES.face.h}" alt="${esc(IMAGES.face[lang])}" decoding="async" fetchpriority="high">`;
+  return `<section id="top" aria-labelledby="top-h" class="hero hero-home">
+<figure class="hero-stage" data-mongmangi data-lang="${lang}" data-label="${esc(u.mongLabel)}">${heroImg}</figure>
+<div class="hero-copy">
 <h1 id="top-h">${esc(f.name)}</h1>
 <p class="tagline">${esc(f.tagline)}</p>
-<p>${esc(f.lead)}</p>
-${testerJoinUrl ? `${joinBtn(u, testerJoinUrl)}\n<p class="cond">${esc(u.cond)}</p>` : ''}
+<p class="hero-lead">${esc(f.lead)}</p>
+${joinBtn(u, ctaUrl, ctaExternal)}
+<p class="cond">${esc(u.cond)}</p>
+</div>
 </section>
-<section id="how" aria-labelledby="how-h"><h2 id="how-h">${esc(u.how)}</h2>
-<ol class="steps">${steps.map((st, i) => `<li><strong>${esc(u.steps[i])}</strong> ${esc(st.join(' '))}</li>`).join('')}</ol>
-${fig('ire', lang)}
+<section id="how" aria-labelledby="how-h" class="home-sec"><h2 id="how-h">${esc(u.how)}</h2>
+<ol class="steps steps-cards">${steps.map((st, i) => `<li><strong>${esc(u.steps[i])}</strong> ${esc(st.join(' '))}</li>`).join('')}</ol>
+<div class="ire-frame">${fig('ire', lang)}</div>
 </section>
-<section id="privacy" aria-labelledby="privacy-h"><h2 id="privacy-h">${esc(u.privacyH)}</h2>
-<ul>${[0, 3, 4].map((i) => line(f.privacyNow[i])).join('')}</ul>
+<section id="privacy" aria-labelledby="privacy-h" class="home-sec"><h2 id="privacy-h">${esc(u.privacyH)}</h2>
+<ul class="trust-grid">${[0, 3, 4].map((i) => line(f.privacyNow[i])).join('')}</ul>
 <p><a href="${p('/privacy', lang, scope)}">${esc(u.privacyMore)}</a></p></section>
-<section id="not" aria-labelledby="not-h"><h2 id="not-h">${esc(u.notH)}</h2>
-<ul>${f.not.map(line).join('')}</ul></section>
-<section id="faq" aria-labelledby="faq-h"><h2 id="faq-h">${esc(u.faqH)}</h2>
-${faqPick.map(([q, a]) => `<h3>${esc(q)}</h3>\n<p>${esc(a)}</p>`).join('\n')}
+<section id="not" aria-labelledby="not-h" class="home-sec"><h2 id="not-h">${esc(u.notH)}</h2>
+<ul class="not-grid">${f.not.map(line).join('')}</ul></section>
+<section id="faq" aria-labelledby="faq-h" class="home-sec"><h2 id="faq-h">${esc(u.faqH)}</h2>
+<div class="faq-list">${faqPick.map(([q, a]) => `<div class="faq-item"><h3>${esc(q)}</h3>\n<p>${esc(a)}</p></div>`).join('\n')}</div>
 <p><a href="${p('/facts', lang, scope)}#faq">${esc(u.faqMore)}</a></p></section>
-<section id="join" aria-labelledby="join-h"><h2 id="join-h">${esc(u.testerH)}</h2>
-<p>${esc(u.winter)}. ${esc(u.winterBody)}</p>
+<section id="join" aria-labelledby="join-h" class="join-panel"><h2 id="join-h">${esc(u.testerH)}</h2>
+<p class="join-lead">${esc(u.winter)}. ${esc(u.winterBody)}</p>
 <p>${esc(u.tester[0])}</p>
 <p>${esc(u.tester[1])}</p>
-${testerJoinUrl ? `${joinBtn(u, testerJoinUrl)}\n<p>${esc(u.testerBtn)}</p>` : `<p>${esc(u.tester[2])}</p>`}
+${joinBtn(u, ctaUrl, ctaExternal)}
+<p>${esc(u.testerBtn)}</p>
 <p class="mail">${CONTACT}</p>
 <p class="note">${esc(u.iphone)}</p>
 <ul class="links"><li><a href="${p('/facts', lang, scope)}">${esc(u.factsH)}</a></li><li><a href="${p('/press', lang, scope)}">${esc(u.pressH)}</a></li><li><a href="${p('/privacy', lang, scope)}">${esc(u.nav[3][1])}</a></li>${scope === 'pages' ? '' : `<li><a href="/delete">${esc(u.delete)}</a></li>`}</ul></section>`;
@@ -509,7 +562,7 @@ ${html}
  * 생성 페이지 전부. @returns {Record<string,string>} public/ 상대 경로 → 내용
  * @param {{ origin: string, privacyMd: { ko: string, en: string, tester: { ko: string, en: string } }, mode?: 'prelaunch'|'launch', scope?: 'full'|'pages' }} o
  */
-export function renderSite({ origin, privacyMd, mode = 'prelaunch', scope = 'full', testerJoinUrl = '' }) {
+export function renderSite({ origin, privacyMd, mode = 'prelaunch', scope = 'full', testerJoinUrl = '', heroScript = '' }) {
   if (!MODES.includes(mode)) throw new Error(`SITE_MODE는 ${MODES.join('·')} 중 하나`);
   if (!SCOPES.includes(scope)) throw new Error(`SITE_SCOPE는 ${SCOPES.join('·')} 중 하나`);
   if (scope === 'pages' && mode === 'launch') throw new Error('SITE_SCOPE=pages는 출시 전 전용이다(SITE_MODE=launch와 함께 쓸 수 없다)');
@@ -522,6 +575,7 @@ export function renderSite({ origin, privacyMd, mode = 'prelaunch', scope = 'ful
     let description;
     let body;
     let ld = null;
+    let scriptSrc = '';
     if (page.notFound) {
       title = `페이지를 찾을 수 없어요 · ${f.name}`;
       description = '페이지를 찾을 수 없어요';
@@ -555,8 +609,9 @@ export function renderSite({ origin, privacyMd, mode = 'prelaunch', scope = 'ful
       description = u.descHome;
       body = home(lang, scope, testerJoinUrl);
       ld = jsonLd('home', lang, origin, scope);
+      scriptSrc = heroScript;
     }
-    out[page.file] = layout({ page, title, description, body, ld, origin, scope });
+    out[page.file] = layout({ page, title, description, body, ld, origin, scope, scriptSrc });
   }
   out['sitemap.xml'] = sitemap(origin, scope);
   out['llms.txt'] = llms(origin, mode, scope);

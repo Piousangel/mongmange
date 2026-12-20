@@ -42,7 +42,7 @@ describe('페이지만 모드', () => {
     const { o, r } = run();
     for (const rel of ['.well-known', 'delete', 'm', 'w', 'config', 'content']) expect(existsSync(join(o, rel)), rel).toBe(false);
     expect(r.files.filter((f) => /well-known|^delete\/|^m\/|^w\//.test(f))).toEqual([]);
-    expect(readdirSync(o).sort()).toEqual(['404.html', '_headers', 'apple-touch-icon.png', 'en', 'facts', 'favicon.ico', 'icon.png', 'img', 'index.html', 'llms.txt', 'press', 'privacy', 'recruit', 'robots.txt', 'sitemap.xml']);
+    expect(readdirSync(o).sort()).toEqual(['404.html', '_headers', 'apple-touch-icon.png', 'en', 'facts', 'favicon.ico', 'icon.png', 'img', 'index.html', 'js', 'llms.txt', 'press', 'privacy', 'recruit', 'robots.txt', 'sitemap.xml']);
   });
   it('/privacy(ko·en)가 있다', () => {
     const { read } = run();

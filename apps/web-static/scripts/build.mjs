@@ -64,6 +64,31 @@ const require = createRequire(import.meta.url);
 export const CK_VERSION = JSON.parse(readFileSync(require.resolve('canvaskit-wasm/package.json'), 'utf8')).version;
 /** live.js 예산(gzip). 정본 추정 약 40KB(3-5 2) — 넘으면 빌드 실패 */
 export const LIVE_GZIP_BUDGET = 60 * 1024;
+/** 첫 화면 k0-tail 자체 스크립트 예산(gzip). @mong/core/src/viewer 기하만 묶어 초경량 유지 */
+export const HERO_GZIP_BUDGET = 15 * 1024;
+
+/**
+ * 첫 화면(/ · /en/) 살아 있는 k0-tail 몽망이 자체 스크립트: live/hero.ts(+ @mong/core/src/viewer 기하)를 한 파일로 묶어
+ * /js/hero.<sha256 앞 10자>.js로 쓴다. 외부 자원·통신·저장소 0.
+ */
+export function buildHero(outDir) {
+  const r = buildSync({
+    entryPoints: [join(ROOT, 'live/hero.ts')],
+    bundle: true,
+    minify: true,
+    format: 'iife',
+    target: 'es2020',
+    platform: 'browser',
+    legalComments: 'none',
+    write: false,
+    logLevel: 'silent',
+  });
+  const js = Buffer.from(r.outputFiles[0].contents);
+  const hero = `/js/hero.${createHash('sha256').update(js).digest('hex').slice(0, 10)}.js`;
+  mkdirSync(join(outDir, 'js'), { recursive: true });
+  writeFileSync(join(outDir, hero.slice(1)), js);
+  return { hero, heroBytes: js.length, heroGzip: gzipSync(js, { level: 9 }).length };
+}
 
 /**
  * /w 웹 뷰어(B3, 3-5 '페이지' 2·3): live/live.ts(+ @mong/core)를 한 파일로 묶어 /w/live.<sha256 앞 10자>.js,
@@ -137,7 +162,7 @@ export function cloudflareHeaders(firebase) {
   const of = (src) => rules.find((r) => r.source === src)?.headers ?? [];
   const lines = (hs) => hs.map((h) => `  ${h.key}: ${h.value}`).join('\n');
   const all = [...of('**'), ...of('/').filter((h) => h.key !== 'Cache-Control')];
-  return [`/*\n${lines(all)}`, `/img/*\n${lines(of('/img/**'))}`, `/llms.txt\n${lines(of('/llms.txt'))}`].join('\n') + '\n';
+  return [`/*\n${lines(all)}`, `/img/*\n${lines(of('/img/**'))}`, `/js/*\n${lines(of('/js/hero.*.js'))}`, `/llms.txt\n${lines(of('/llms.txt'))}`].join('\n') + '\n';
 }
 
 /** 환경 변수 → 주입 값. 문제는 이름과 이유만(값은 싣지 않음) */
@@ -358,7 +383,8 @@ export function build({
       warnings.push(`PRIVACY_OFFICER를 넣었지만 ${values.mode === 'launch' ? '처리방침 정본 17절' : '테스터판 방침'}에 채울 보호책임자 칸이 없다(이미 채워졌거나 문구가 바뀜)`);
     }
   }
-  const pages = renderSite({ origin: values.origin, privacyMd, mode: values.mode, scope: values.scope, testerJoinUrl: values.testerJoinUrl });
+  const hero = buildHero(outDir);
+  const pages = renderSite({ origin: values.origin, privacyMd, mode: values.mode, scope: values.scope, testerJoinUrl: values.testerJoinUrl, heroScript: hero.hero });
   // 출시 전 모드: 정본은 게시하지 않으니 정본의 내부 메모·기입 칸은 경고만(게시되는 테스터판은 렌더 HTML 검사 ⑦이 실패시킨다, W7).
   // 출시 모드는 정본 렌더 HTML을 ⑦이 실패시킨다(K32)
   if (values.mode === 'prelaunch') {
@@ -384,12 +410,12 @@ export function build({
   let live;
   try {
     live = pagesOnly ? undefined : buildLive(outDir);
-    check(outDir, { ...values, iosBundle, androidPackage, firebaseJson: pagesOnly ? undefined : readFirebaseJson(firebaseJsonPath), live, remoteKeys: remote.keys, now, warnings });
+    check(outDir, { ...values, iosBundle, androidPackage, firebaseJson: pagesOnly ? undefined : readFirebaseJson(firebaseJsonPath), live, hero, remoteKeys: remote.keys, now, warnings });
   } catch (e) {
     rmSync(outDir, { recursive: true, force: true });
     throw e;
   }
-  return { files: files.sort(), warnings, live };
+  return { files: files.sort(), warnings, live, hero };
 }
 
 const read = (out, rel) => readFileSync(join(out, rel), 'utf8');
@@ -557,7 +583,10 @@ export function check(out, v) {
     const rel = relative(out, f);
     const html = read(out, rel);
     const isDelete = rel === 'delete/index.html';
-    if (/<script[^>]+src\s*=/i.test(html)) problems.push(`${rel}: 외부 스크립트`);
+    const isHome = rel === 'index.html' || rel === 'en/index.html';
+    for (const [, src] of html.matchAll(/<script\b[^>]*\ssrc\s*=\s*["']?([^"'\s>]+)/gi)) {
+      if (!(isHome && /^\/js\/hero\.[0-9a-f]{10}\.js$/.test(src))) problems.push(`${rel}: 외부 스크립트`);
+    }
     // 통신·분석 흔적은 '코드'에서만 찾는다(태그·주석·스크립트 본문). 처리방침 본문의 낱말(예: 'usage analytics')은 코드가 아니다
     const code = codeOf(html);
     const comms = isDelete ? /sendBeacon|XMLHttpRequest|gtag|googletagmanager|analytics|<iframe|<link[^>]+rel=["']?(?:stylesheet|preconnect|dns-prefetch)|\sping\s*=|innerHTML/i : /sendBeacon|XMLHttpRequest|fetch\(|gtag|googletagmanager|analytics|<iframe|<link[^>]+rel=["']?(?:stylesheet|preconnect|dns-prefetch)|\sping\s*=/i;
@@ -657,6 +686,24 @@ export function check(out, v) {
     if (/innerHTML|document\.write|sendBeacon|localStorage|document\.cookie/.test(js)) problems.push('w/live.*.js: 금지 API(innerHTML·write·비콘·저장소·쿠키)');
     // 뷰어는 낱말 사전을 쓰지 않는다 — @mong/core 본 입구로 가져오면 v3 사전 JSON이 통째로 딸려 온다(12-18, packages/core/src/viewer.ts)
     if (/\b(ko|en)\.0001\b/.test(js)) problems.push('w/live.*.js: 낱말 사전(ko·en)이 들어 있다 — @mong/core/src/viewer에서 가져올 것');
+  }
+  // ⑥b 첫 화면 k0-tail 자체 스크립트(/js/hero.<hash>.js): 존재·내용 해시·gzip 예산·금지 API 0·외부 URL 0·사전 미포함
+  const jsDir = join(out, 'js');
+  const heroFiles = existsSync(jsDir) ? readdirSync(jsDir).filter((n) => /^hero\.[0-9a-f]{10}\.js$/.test(n)) : [];
+  if (heroFiles.length !== 1) {
+    problems.push(`js/hero.*.js: 첫 화면 자체 스크립트가 정확히 하나 있어야 한다(있음 ${heroFiles.length})`);
+  } else {
+    const hf = heroFiles[0];
+    const hBuf = readFileSync(join(jsDir, hf));
+    const hHex = createHash('sha256').update(hBuf).digest('hex').slice(0, 10);
+    if (hf !== `hero.${hHex}.js`) problems.push(`js/${hf}: 이름의 해시가 내용과 다르다`);
+    const hGzip = gzipSync(hBuf, { level: 9 }).length;
+    if (hGzip > HERO_GZIP_BUDGET) problems.push(`js/${hf}: gzip ${hGzip}B가 예산 ${HERO_GZIP_BUDGET}B를 넘는다`);
+    const hJs = hBuf.toString('utf8');
+    if (/innerHTML|document\.write|sendBeacon|XMLHttpRequest|fetch\(|localStorage|document\.cookie|\beval\(|new Function|https?:\/\//.test(hJs)) {
+      problems.push(`js/${hf}: 금지 API 또는 외부 주소가 들어 있다`);
+    }
+    if (/\b(ko|en)\.0001\b/.test(hJs)) problems.push(`js/${hf}: 낱말 사전(ko·en)이 들어 있다 — @mong/core/src/viewer에서 가져올 것`);
   }
   checkPages(out, v, problems);
   if (problems.length) throw new BuildError(problems);
@@ -831,11 +878,16 @@ function checkPages(out, v, problems) {
     if (pageBytes > PAGE_IMAGE_BUDGET) problems.push(`${rel}: 그림 합 ${pageBytes}B가 페이지 예산 ${PAGE_IMAGE_BUDGET}B를 넘는다`);
 
     if (pg.handwritten) continue;
-    // 생성 페이지: 스크립트는 JSON-LD 데이터 블록만, canonical·hreflang, JSON-LD에 사람 정보 없음, 톤
+    // 생성 페이지: 스크립트는 JSON-LD 데이터 블록과 첫 화면(/·/en/)의 자체 defer 스크립트(/js/hero.<hash>.js)만 허용(인라인 실행 스크립트 0)
     const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
+    const isHomePage = rel === 'index.html' || rel === 'en/index.html';
     for (const [, attrs, body] of scripts) {
       if (!/type="application\/ld\+json"/.test(attrs)) {
-        problems.push(`${rel}: 실행되는 스크립트가 있다(생성 페이지는 스크립트 0)`);
+        const src = /\ssrc="([^"]+)"/.exec(attrs)?.[1] ?? '';
+        if (isHomePage && /^\/js\/hero\.[0-9a-f]{10}\.js$/.test(src) && /\bdefer\b/.test(attrs) && !body.trim()) {
+          continue;
+        }
+        problems.push(`${rel}: 실행되는 스크립트가 있다(허용된 자체 defer 스크립트 외 금지)`);
         continue;
       }
       let ld;
@@ -935,9 +987,10 @@ function checkPages(out, v, problems) {
 // CLI
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   try {
-    const { files, warnings, live } = build();
+    const { files, warnings, live, hero } = build();
     for (const w of warnings) console.warn(`경고: ${w}`);
     console.log(`정적 빌드 완료${live ? '' : '(페이지만 모드)'}: public/ ${files.length}개 원본 파일 — ${files.join(', ')}`);
+    if (hero) console.log(`첫 화면 k0-tail: ${hero.hero} ${hero.heroBytes}B (gzip ${hero.heroGzip}B)`);
     if (live) console.log(`웹 뷰어: ${live.live} ${live.liveBytes}B (gzip ${live.liveGzip}B), CanvasKit ${CK_VERSION} js gzip ${live.ckJsGzip}B · wasm ${live.wasmBytes}B (gzip ${live.wasmGzip}B)`);
   } catch (e) {
     console.error(e instanceof BuildError ? e.message : String(e));

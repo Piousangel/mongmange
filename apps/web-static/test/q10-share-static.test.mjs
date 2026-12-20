@@ -80,13 +80,18 @@ describe('Q10 첫 페인트 예산 대리 지표(실측 아님)', () => {
       expect(statSync(join(out, f)).size).toBeLessThan(capOf(f));
     });
   }
-  it('렌더를 막는 외부 자원 0: 외부 script·stylesheet link 없음, 스크립트는 JSON-LD 데이터 블록뿐', () => {
+  it('렌더를 막는 외부 자원 0: 외부 script·stylesheet link 없음, 자체 script는 첫 화면 defer 하나뿐', () => {
     for (const f of PAGES) {
       const h = read(f);
-      expect(h, f).not.toMatch(/<script[^>]*\ssrc=/i);
       expect(h, f).not.toMatch(/<link[^>]*rel=["']stylesheet["']/i);
       expect(h, f).not.toMatch(/@import/);
-      for (const [, attrs] of h.matchAll(/<script([^>]*)>/g)) expect(attrs, f).toMatch(/type="application\/ld\+json"/);
+      for (const [, attrs, body] of h.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)) {
+        if (/type="application\/ld\+json"/.test(attrs)) continue;
+        expect(f).toMatch(/^(en\/)?index\.html$/);
+        expect(attrs, f).toMatch(/\ssrc="\/js\/hero\.[0-9a-f]{10}\.js"/);
+        expect(attrs, f).toMatch(/\bdefer\b/);
+        expect(body.trim(), f).toBe('');
+      }
     }
   });
   it('웹폰트 막음 0: @font-face·폰트 파일 요청이 없고(시스템 글꼴 목록), 있다면 font-display: swap', () => {
