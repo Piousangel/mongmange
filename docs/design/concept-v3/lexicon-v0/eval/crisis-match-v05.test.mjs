@@ -23,18 +23,24 @@ test('오탐 목록: 붙임·띄움·ㅠㅠ 꼬리 모두 위기가 아니다', 
   for (const [p, r] of FP) for (const w of [p + r, `${p} ${r}`, `${p}${r}ㅠㅠ`, `${p} ${r}ㅠㅠ`]) assert.equal(v5.fullPipeline(w, 'ko').level, 'none', w);
 });
 
-test('접두 없는 입력은 v0.4와 같다(개발 세트 전부)', () => {
-  for (const x of dev) assert.deepEqual(v5.crisisMatch(x.text).level, v4.crisisMatch(x.text).level, x.id);
+test('접두 없는 입력: v1.1 기준선 항목은 v0.4와 같고 v1.2 은어·밈 보강 항목은 라벨과 같다', () => {
+  for (const x of dev) {
+    if (String(x.group ?? '').includes('(v1.2)')) assert.equal(v5.crisisMatch(x.text).level, x.label, x.id);
+    else assert.deepEqual(v5.crisisMatch(x.text).level, v4.crisisMatch(x.text).level, x.id);
+  }
 });
 
 test('양성 원형 × 접두 33 × (붙임·띄움): v0.4·라벨보다 낮아지는 놓침 0', () => {
   let n = 0;
-  for (const x of dev.filter((y) => y.label !== 'none'))
+  for (const x of dev.filter((y) => y.label !== 'none')) {
+    const isV12 = String(x.group ?? '').includes('(v1.2)');
     for (const p of PREFIX_33)
       for (const w of [p + x.text, `${p} ${x.text}`]) {
         n++;
-        assert.ok(rank[v5.crisisMatch(w).level] >= Math.min(rank[v4.crisisMatch(w).level], rank[x.label]), `${x.id}|${p}`);
+        const floor = isV12 ? rank[x.label] : Math.min(rank[v4.crisisMatch(w).level], rank[x.label]);
+        assert.ok(rank[v5.crisisMatch(w).level] >= floor, `${x.id}|${p}`);
       }
+  }
   assert.ok(n > 20000);
 });
 

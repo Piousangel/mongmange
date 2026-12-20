@@ -7,7 +7,7 @@ import { v3 } from '../src/index';
 import RULES from '../src/v3/data/rules-v0.json';
 import DEV_SET from '../../../docs/design/concept-v3/lexicon-v0/crisis-dev-v1.json';
 
-type Item = { id: string; text: string; label: 'strong' | 'soft' | 'none' };
+type Item = { id: string; text: string; label: 'strong' | 'soft' | 'none'; group?: string };
 const ITEMS = (DEV_SET as unknown as { items: Item[] }).items;
 const RANK = { none: 0, soft: 1, strong: 2 } as const;
 
@@ -82,10 +82,19 @@ describe('K3 (b) 접두가 붙은 진짜 위기 표현은 놓치지 않는다', 
     const ev = await loadV04();
     const misses: string[] = [];
     for (const x of POS) {
-      // 접두가 없는 입력은 고침이 바꾸지 않는다
-      expect(level(x.text), x.id).toBe(ev.crisisMatch(x.text).level);
+      const isV12 = Boolean(x.group?.includes('(v1.2)'));
+      if (isV12) {
+        // v0.5 은어·밈·10대 말투 후속 보강(v1.2) 항목은 접두 없이 라벨 그대로 잡히고 접두가 붙어도 라벨보다 낮아지지 않는다
+        expect(level(x.text), x.id).toBe(x.label);
+      } else {
+        // v1.1 기준선 항목은 접두가 없는 입력에서 동결 v0.4와 판정이 같다
+        expect(level(x.text), x.id).toBe(ev.crisisMatch(x.text).level);
+      }
       for (const p of PREFIX_33)
-        for (const w of [p + x.text, `${p} ${x.text}`]) if (RANK[level(w)] < Math.min(RANK[ev.crisisMatch(w).level], RANK[x.label])) misses.push(`${x.id}|${p}|${w.includes(' ') ? '띄움' : '붙임'}`);
+        for (const w of [p + x.text, `${p} ${x.text}`]) {
+          const floor = isV12 ? RANK[x.label] : Math.min(RANK[ev.crisisMatch(w).level], RANK[x.label]);
+          if (RANK[level(w)] < floor) misses.push(`${x.id}|${p}|${w.includes(' ') ? '띄움' : '붙임'}`);
+        }
     }
     expect(misses.slice(0, 20), `놓침 ${misses.length}건`).toEqual([]);
   }, 120_000);

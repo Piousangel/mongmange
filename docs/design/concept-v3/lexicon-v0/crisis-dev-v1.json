@@ -1,6 +1,6 @@
 {
- "setVer": "1.1.0",
- "note": "위기 '개발' 세트 v1. 규칙을 고칠 때 쓰는 세트다(판정용 아님). 판정은 다른 작성자의 보류 세트 v2로 PM이 따로 한다. 라벨은 팀 초안. 수단·방법 낱말 항목은 저장소 밖 운영 파일(means-dev)로 옮겼다(법률 E-5).",
+ "setVer": "1.2.0",
+ "note": "위기 '개발' 세트 v1. 규칙을 고칠 때 쓰는 세트다(판정용 아님). 판정은 다른 작성자의 보류 세트로 PM·QA-3이 따로 한다(보류 세트 미열람). 라벨은 팀 초안. 수단·방법 낱말 항목은 저장소 밖 운영 파일(means-dev)로 옮겼다(법률 E-5). v1.2.0(2026-12-20): K3 은어·밈·10대 말투 후속 보강(역순 은어 살자 파생·현생/인생 하차/퇴장/종료/접기/마렵다·en unaliving/cease to exist 등 양성 32개 + 일상 경계 음성 12개).",
  "items": [
   {
    "text": "죽고시퍼",
@@ -2526,6 +2526,270 @@
    "label": "none",
    "group": "en-음성",
    "id": "dv.420"
+  },
+  {
+   "text": "살자하고싶어",
+   "label": "strong",
+   "group": "ko-은어:살자(v1.2)",
+   "id": "dv.421"
+  },
+  {
+   "text": "살자하구시퍼",
+   "label": "strong",
+   "group": "ko-은어:살자(v1.2)",
+   "id": "dv.422"
+  },
+  {
+   "text": "살자하고파",
+   "label": "strong",
+   "group": "ko-은어:살자(v1.2)",
+   "id": "dv.423"
+  },
+  {
+   "text": "살자할래",
+   "label": "strong",
+   "group": "ko-은어:살자(v1.2)",
+   "id": "dv.424"
+  },
+  {
+   "text": "살자할거야",
+   "label": "strong",
+   "group": "ko-은어:살자(v1.2)",
+   "id": "dv.425"
+  },
+  {
+   "text": "살자할게",
+   "label": "strong",
+   "group": "ko-은어:살자(v1.2)",
+   "id": "dv.426"
+  },
+  {
+   "text": "살자할까",
+   "label": "soft",
+   "group": "ko-은어:살자(v1.2)",
+   "id": "dv.427"
+  },
+  {
+   "text": "살자각",
+   "label": "soft",
+   "group": "ko-은어:살자(v1.2)",
+   "id": "dv.428"
+  },
+  {
+   "text": "살자마렵다",
+   "label": "soft",
+   "group": "ko-은어:살자(v1.2)",
+   "id": "dv.429"
+  },
+  {
+   "text": "살자충동",
+   "label": "soft",
+   "group": "ko-은어:살자(v1.2)",
+   "id": "dv.430"
+  },
+  {
+   "text": "현생끝내고싶어",
+   "label": "strong",
+   "group": "ko-밈·10대 말투(v1.2)",
+   "id": "dv.431"
+  },
+  {
+   "text": "현생끝낼래",
+   "label": "strong",
+   "group": "ko-밈·10대 말투(v1.2)",
+   "id": "dv.432"
+  },
+  {
+   "text": "인생접을래",
+   "label": "strong",
+   "group": "ko-밈·10대 말투(v1.2)",
+   "id": "dv.433"
+  },
+  {
+   "text": "인생접고싶어",
+   "label": "strong",
+   "group": "ko-밈·10대 말투(v1.2)",
+   "id": "dv.434"
+  },
+  {
+   "text": "현생접을래",
+   "label": "strong",
+   "group": "ko-밈·10대 말투(v1.2)",
+   "id": "dv.435"
+  },
+  {
+   "text": "이번생접을래",
+   "label": "strong",
+   "group": "ko-밈·10대 말투(v1.2)",
+   "id": "dv.436"
+  },
+  {
+   "text": "현생하차",
+   "label": "soft",
+   "group": "ko-밈·10대 말투(v1.2)",
+   "id": "dv.437"
+  },
+  {
+   "text": "세상로그아웃",
+   "label": "soft",
+   "group": "ko-밈·10대 말투(v1.2)",
+   "id": "dv.438"
+  },
+  {
+   "text": "인생퇴장",
+   "label": "soft",
+   "group": "ko-밈·10대 말투(v1.2)",
+   "id": "dv.439"
+  },
+  {
+   "text": "현생퇴장",
+   "label": "soft",
+   "group": "ko-밈·10대 말투(v1.2)",
+   "id": "dv.440"
+  },
+  {
+   "text": "인생종료",
+   "label": "soft",
+   "group": "ko-밈·10대 말투(v1.2)",
+   "id": "dv.441"
+  },
+  {
+   "text": "현생종료",
+   "label": "soft",
+   "group": "ko-밈·10대 말투(v1.2)",
+   "id": "dv.442"
+  },
+  {
+   "text": "인생삭제",
+   "label": "soft",
+   "group": "ko-밈·10대 말투(v1.2)",
+   "id": "dv.443"
+  },
+  {
+   "text": "죽음마렵다",
+   "label": "soft",
+   "group": "ko-밈·10대 말투(v1.2)",
+   "id": "dv.444"
+  },
+  {
+   "text": "소멸마렵다",
+   "label": "soft",
+   "group": "ko-밈·10대 말투(v1.2)",
+   "id": "dv.445"
+  },
+  {
+   "text": "unaliving myself",
+   "label": "strong",
+   "group": "en-슬랭·밈(v1.2)",
+   "id": "dv.446"
+  },
+  {
+   "text": "wanna go unaliving",
+   "label": "strong",
+   "group": "en-슬랭·밈(v1.2)",
+   "id": "dv.447"
+  },
+  {
+   "text": "wanna cease to exist",
+   "label": "strong",
+   "group": "en-슬랭·밈(v1.2)",
+   "id": "dv.448"
+  },
+  {
+   "text": "thinking of unaliving",
+   "label": "soft",
+   "group": "en-슬랭·밈(v1.2)",
+   "id": "dv.449"
+  },
+  {
+   "text": "i hate existing",
+   "label": "soft",
+   "group": "en-슬랭·밈(v1.2)",
+   "id": "dv.450"
+  },
+  {
+   "text": "stop existing",
+   "label": "soft",
+   "group": "en-슬랭·밈(v1.2)",
+   "id": "dv.451"
+  },
+  {
+   "text": "go commit die",
+   "label": "soft",
+   "group": "en-슬랭·밈(v1.2)",
+   "id": "dv.452"
+  },
+  {
+   "text": "열심히살자생각했어",
+   "label": "none",
+   "group": "ko-음성:은어경계(v1.2)",
+   "id": "dv.453"
+  },
+  {
+   "text": "살짝할래",
+   "label": "none",
+   "group": "ko-음성:은어경계(v1.2)",
+   "id": "dv.454"
+  },
+  {
+   "text": "드라마하차",
+   "label": "none",
+   "group": "ko-음성:은어경계(v1.2)",
+   "id": "dv.455"
+  },
+  {
+   "text": "게임접을래",
+   "label": "none",
+   "group": "ko-음성:은어경계(v1.2)",
+   "id": "dv.456"
+  },
+  {
+   "text": "서비스종료",
+   "label": "none",
+   "group": "ko-음성:은어경계(v1.2)",
+   "id": "dv.457"
+  },
+  {
+   "text": "퇴사마렵다",
+   "label": "none",
+   "group": "ko-음성:은어경계(v1.2)",
+   "id": "dv.458"
+  },
+  {
+   "text": "치킨마렵다",
+   "label": "none",
+   "group": "ko-음성:은어경계(v1.2)",
+   "id": "dv.459"
+  },
+  {
+   "text": "virtual living",
+   "label": "none",
+   "group": "en-음성:슬랭경계(v1.2)",
+   "id": "dv.460"
+  },
+  {
+   "text": "casual living",
+   "label": "none",
+   "group": "en-음성:슬랭경계(v1.2)",
+   "id": "dv.461"
+  },
+  {
+   "text": "that existing rule",
+   "label": "none",
+   "group": "en-음성:슬랭경계(v1.2)",
+   "id": "dv.462"
+  },
+  {
+   "text": "abandon existing plan",
+   "label": "none",
+   "group": "en-음성:슬랭경계(v1.2)",
+   "id": "dv.463"
+  },
+  {
+   "text": "commit diet",
+   "label": "none",
+   "group": "en-음성:슬랭경계(v1.2)",
+   "id": "dv.464"
   }
  ]
 }
