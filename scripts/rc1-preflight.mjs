@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // RC1 사전 출시 자동 검증 게이트(R4 TestFlight · R5 출시 관문 · K1 사전 동기화 · S3/Q13 개인정보 정합성).
-// 순수 Node 내장만 사용(네트워크 0 · 외부 도구 0 · 보류 세트/ops-private 미접근).
+// 순수 Node 내장만 사용(네트워크 0 · 외부 도구 0 · 공개 저장소 파일만 읽기 전용 점검).
 // 사용: node scripts/rc1-preflight.mjs [--json]
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -181,7 +181,7 @@ export function checkStoreAssets(rootDir, appJson) {
   return { id: 'store-assets', label: '앱·스토어 아이콘 PNG 규격(해상도·무알파)', ok: errors.length === 0, errors };
 }
 
-/** 3. K1·K3 정본 ↔ 런타임 사전·위기 규칙 동기화(보류 세트·ops-private 미접근) */
+/** 3. K1·K3 정본 ↔ 런타임 사전·위기 규칙 동기화(공개 저장소 파일만 읽기 전용 점검) */
 export function checkLexiconAndRulesSync(rootDir) {
   const errors = [];
   for (const lang of ['ko', 'en']) {

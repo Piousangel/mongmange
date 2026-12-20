@@ -134,7 +134,7 @@ describe('위반 변이 탐지(그럴듯한 회귀를 놓치지 않는다)', () 
     assert.equal(checkPrivacyAndSdkHygiene(b).ok, false);
 
     const c = base();
-    c.policyKo = c.policyKo.replace('꿈 카드 장식 기록', '');
+    c.policyKo = c.policyKo.replaceAll('꿈 카드 장식 기록', '');
     assert.equal(checkPrivacyAndSdkHygiene(c).ok, false);
   });
 
