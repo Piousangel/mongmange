@@ -549,11 +549,13 @@ export function mountHero(stage: HTMLElement): MountHandle | null {
 
   let reduced = Boolean(mq?.matches);
   let rafId: number | null = null;
+  let animSec = 0;
+  let lastFrameMs: number | null = null;
   let tapAtSec = -10;
   let reducedTimer: ReturnType<typeof setTimeout> | null = null;
+  let inView = true;
   let gazeX = 0;
   let gazeY = 0;
-  const startMs = performance.now();
 
   canvas.className = 'hero-canvas';
   canvas.setAttribute('aria-hidden', 'true');
@@ -584,10 +586,14 @@ export function mountHero(stage: HTMLElement): MountHandle | null {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   };
 
-  const drawNow = (nowMs: number) => {
-    const t = (nowMs - startMs) / 1000;
-    const since = tapAtSec >= 0 ? t - tapAtSec : -1;
-    const pose = computeHeroPose(t, since, reduced, gazeX, gazeY);
+  const isTabHidden = () =>
+    document.visibilityState === 'hidden' || Boolean(document.hidden);
+
+  const canAnimate = () => !reduced && inView && !isTabHidden();
+
+  const drawFrame = () => {
+    const since = tapAtSec >= 0 ? animSec - tapAtSec : -1;
+    const pose = computeHeroPose(animSec, since, reduced, gazeX, gazeY);
     renderK0Frame(ctx, logicalW, logicalH, geo, pose);
   };
 
@@ -596,33 +602,48 @@ export function mountHero(stage: HTMLElement): MountHandle | null {
       cancelAnimationFrame(rafId);
       rafId = null;
     }
+    lastFrameMs = null;
   };
 
   const tick = (nowMs: number) => {
     rafId = null;
-    if (reduced || document.hidden) return;
-    drawNow(nowMs);
+    if (!canAnimate()) {
+      lastFrameMs = null;
+      return;
+    }
+    if (lastFrameMs !== null) {
+      const dtMs = nowMs - lastFrameMs;
+      if (dtMs > 0) {
+        animSec += Math.min(dtMs, 100) / 1000;
+      }
+    }
+    lastFrameMs = nowMs;
+    drawFrame();
     rafId = requestAnimationFrame(tick);
   };
 
   const startLoop = () => {
-    if (reduced || document.hidden || rafId !== null) return;
+    if (!canAnimate() || rafId !== null) return;
     rafId = requestAnimationFrame(tick);
   };
 
+  const syncLoop = () => {
+    if (canAnimate()) startLoop();
+    else stopLoop();
+  };
+
   const triggerTap = () => {
-    const nowMs = performance.now();
-    tapAtSec = (nowMs - startMs) / 1000;
+    tapAtSec = animSec;
     if (reduced) {
-      drawNow(nowMs);
+      drawFrame();
       if (reducedTimer !== null) clearTimeout(reducedTimer);
       reducedTimer = setTimeout(() => {
         reducedTimer = null;
         tapAtSec = -10;
-        drawNow(performance.now());
+        drawFrame();
       }, 600);
     } else {
-      startLoop();
+      syncLoop();
     }
   };
 
@@ -649,27 +670,54 @@ export function mountHero(stage: HTMLElement): MountHandle | null {
   };
 
   const onVisibility = () => {
-    if (document.hidden) stopLoop();
-    else if (!reduced) startLoop();
+    syncLoop();
   };
 
   const onResize = () => {
     resize();
-    drawNow(performance.now());
+    drawFrame();
   };
 
   const onMotionChange = (e: MediaQueryListEvent) => {
     reduced = e.matches;
     stage.setAttribute('data-motion', reduced ? 'reduced' : 'animated');
+    if (reducedTimer !== null) {
+      clearTimeout(reducedTimer);
+      reducedTimer = null;
+    }
+    tapAtSec = -10;
     if (reduced) {
       stopLoop();
       gazeX = 0;
       gazeY = 0;
-      drawNow(performance.now());
+      drawFrame();
     } else {
-      startLoop();
+      syncLoop();
     }
   };
+
+  const unbindMotion = (() => {
+    if (!mq) return () => {};
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', onMotionChange);
+      return () => mq.removeEventListener?.('change', onMotionChange);
+    }
+    if (typeof mq.addListener === 'function') {
+      mq.addListener(onMotionChange);
+      return () => mq.removeListener?.(onMotionChange);
+    }
+    return () => {};
+  })();
+
+  const io =
+    typeof IntersectionObserver === 'function'
+      ? new IntersectionObserver((entries) => {
+          for (const entry of entries) {
+            inView = entry.isIntersecting;
+          }
+          syncLoop();
+        })
+      : null;
 
   stage.addEventListener('click', triggerTap);
   stage.addEventListener('keydown', onKeyDown);
@@ -677,18 +725,19 @@ export function mountHero(stage: HTMLElement): MountHandle | null {
   stage.addEventListener('pointerleave', onPointerLeave);
   document.addEventListener('visibilitychange', onVisibility);
   window.addEventListener('resize', onResize);
-  mq?.addEventListener?.('change', onMotionChange);
+  io?.observe(stage);
 
   resize();
-  drawNow(performance.now());
+  drawFrame();
   stage.setAttribute('data-ready', '1');
-  if (!reduced) startLoop();
+  syncLoop();
 
   return {
     canvas,
     triggerTap,
     destroy: () => {
       stopLoop();
+      io?.disconnect();
       if (reducedTimer !== null) clearTimeout(reducedTimer);
       stage.removeEventListener('click', triggerTap);
       stage.removeEventListener('keydown', onKeyDown);
@@ -696,7 +745,7 @@ export function mountHero(stage: HTMLElement): MountHandle | null {
       stage.removeEventListener('pointerleave', onPointerLeave);
       document.removeEventListener('visibilitychange', onVisibility);
       window.removeEventListener('resize', onResize);
-      mq?.removeEventListener?.('change', onMotionChange);
+      unbindMotion();
       canvas.remove();
     },
   };

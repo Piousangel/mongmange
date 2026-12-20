@@ -21,14 +21,21 @@ afterAll(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
 });
 
-function createFakeCanvasEnv(reduced) {
+function createFakeCanvasEnv(reduced, { legacyMatchMedia = false, withObserver = true } = {}) {
   let rafCount = 0;
+  let cancelCount = 0;
   let drawCalls = 0;
+  const rafQueue = new Map();
   const listeners = new Map();
   const docListeners = new Map();
   const winListeners = new Map();
+  const mqListeners = new Set();
+  const legacyMqListeners = new Set();
   const attrs = new Map([['data-label', '몽망이를 눌러 꼬리 흔들기']]);
   const children = [];
+  let ioCallback = null;
+  let ioObserved = null;
+  let ioDisconnected = false;
 
   const ctx = {
     clearRect: () => {
@@ -88,25 +95,59 @@ function createFakeCanvasEnv(reduced) {
     removeEventListener: (ev) => listeners.delete(ev),
   };
 
-  vi.stubGlobal('document', {
+  const doc = {
     hidden: false,
+    visibilityState: 'visible',
     readyState: 'complete',
     createElement: (tag) => (tag === 'canvas' ? canvas : null),
     addEventListener: (ev, fn) => docListeners.set(ev, fn),
     removeEventListener: (ev) => docListeners.delete(ev),
-  });
+  };
+
+  const mq = legacyMatchMedia
+    ? {
+        matches: reduced,
+        addListener: (fn) => legacyMqListeners.add(fn),
+        removeListener: (fn) => legacyMqListeners.delete(fn),
+      }
+    : {
+        matches: reduced,
+        addEventListener: (_ev, fn) => mqListeners.add(fn),
+        removeEventListener: (_ev, fn) => mqListeners.delete(fn),
+      };
+
+  vi.stubGlobal('document', doc);
   vi.stubGlobal('window', {
     devicePixelRatio: 2,
-    matchMedia: () => ({
-      matches: reduced,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    }),
+    matchMedia: () => mq,
     addEventListener: (ev, fn) => winListeners.set(ev, fn),
     removeEventListener: (ev) => winListeners.delete(ev),
   });
-  vi.stubGlobal('requestAnimationFrame', () => ++rafCount);
-  vi.stubGlobal('cancelAnimationFrame', () => {});
+  vi.stubGlobal('requestAnimationFrame', (cb) => {
+    const id = ++rafCount;
+    rafQueue.set(id, cb);
+    return id;
+  });
+  vi.stubGlobal('cancelAnimationFrame', (id) => {
+    cancelCount++;
+    rafQueue.delete(id);
+  });
+  if (withObserver) {
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(cb) {
+          ioCallback = cb;
+        }
+        observe(el) {
+          ioObserved = el;
+        }
+        disconnect() {
+          ioDisconnected = true;
+        }
+      },
+    );
+  }
 
   return {
     stage,
@@ -115,7 +156,29 @@ function createFakeCanvasEnv(reduced) {
     children,
     listeners,
     getRafCount: () => rafCount,
+    getCancelCount: () => cancelCount,
+    getPendingRafCount: () => rafQueue.size,
     getDrawCalls: () => drawCalls,
+    stepRaf: (nowMs) => {
+      const entries = [...rafQueue.entries()];
+      rafQueue.clear();
+      for (const [, cb] of entries) cb(nowMs);
+    },
+    setIntersecting: (isIntersecting) => {
+      ioCallback?.([{ isIntersecting }]);
+    },
+    setVisibilityState: (state) => {
+      doc.visibilityState = state;
+      doc.hidden = state === 'hidden';
+      docListeners.get('visibilitychange')?.();
+    },
+    emitMotionChange: (matches) => {
+      mq.matches = matches;
+      for (const fn of mqListeners) fn({ matches });
+      for (const fn of legacyMqListeners) fn({ matches });
+    },
+    getLegacyMqListenerCount: () => legacyMqListeners.size,
+    getIoState: () => ({ ioObserved, ioDisconnected }),
     cleanup: () => vi.unstubAllGlobals(),
   };
 }
@@ -171,6 +234,14 @@ describe('움직이는 k0-tail 기하·동작·prefers-reduced-motion', () => {
       expect(env.getDrawCalls()).toBe(1);
       expect(env.getRafCount()).toBe(0);
 
+      // 스크롤 밖/안·탭 숨김/복귀가 일어나도 정지 포즈를 유지하고 rAF를 시작하지 않는다
+      env.setIntersecting(false);
+      env.setIntersecting(true);
+      env.setVisibilityState('hidden');
+      env.setVisibilityState('visible');
+      expect(env.getDrawCalls()).toBe(1);
+      expect(env.getRafCount()).toBe(0);
+
       // 탭 시에도 rAF 루프 없이 정지 반가움 포즈만 다시 그림
       handle.triggerTap();
       expect(env.getDrawCalls()).toBe(2);
@@ -192,8 +263,75 @@ describe('움직이는 k0-tail 기하·동작·prefers-reduced-motion', () => {
       expect(env.attrs.get('tabindex')).toBe('0');
       expect(env.getDrawCalls()).toBe(1);
       expect(env.getRafCount()).toBe(1);
+      expect(env.getIoState().ioObserved).toBe(env.stage);
       handle.destroy();
+      expect(env.getIoState().ioDisconnected).toBe(true);
       expect(env.children).toHaveLength(0);
+    } finally {
+      env.cleanup();
+    }
+  });
+
+  it('배터리 절약: 화면 밖 스크롤(IntersectionObserver) 또는 탭 숨김(visibilityState) 시 rAF를 멈추고 다시 보일 때만 재개한다', () => {
+    const env = createFakeCanvasEnv(false);
+    try {
+      const handle = mountHero(env.stage);
+      expect(env.getPendingRafCount()).toBe(1);
+
+      // 한 프레임 진행 뒤 화면 밖으로 스크롤 → rAF 취소
+      env.stepRaf(1000);
+      expect(env.getDrawCalls()).toBe(2);
+      expect(env.getPendingRafCount()).toBe(1);
+
+      env.setIntersecting(false);
+      expect(env.getPendingRafCount()).toBe(0);
+      expect(env.getCancelCount()).toBe(1);
+
+      // 화면 밖인 상태에서 탭이 숨겨졌다가 다시 보여도 화면 밖이면 rAF를 재개하지 않는다
+      env.setVisibilityState('hidden');
+      env.setVisibilityState('visible');
+      expect(env.getPendingRafCount()).toBe(0);
+
+      // 다시 화면 안으로 들어오면 자연스럽게 루프 재개
+      env.setIntersecting(true);
+      expect(env.getPendingRafCount()).toBe(1);
+      env.stepRaf(30_000);
+      env.stepRaf(30_016);
+      expect(env.getDrawCalls()).toBe(4);
+
+      // 화면 안이어도 탭이 숨겨지면(visibilityState === 'hidden') 일시정지, 돌아오면 재개
+      env.setVisibilityState('hidden');
+      expect(env.getPendingRafCount()).toBe(0);
+      env.setVisibilityState('visible');
+      expect(env.getPendingRafCount()).toBe(1);
+
+      handle.destroy();
+      expect(env.getPendingRafCount()).toBe(0);
+    } finally {
+      env.cleanup();
+    }
+  });
+
+  it('구형 Safari 폴백: matchMedia에 addEventListener가 없으면 addListener/removeListener로 동작 줄이기 전환을 구독·해제한다', () => {
+    const env = createFakeCanvasEnv(false, { legacyMatchMedia: true });
+    try {
+      const handle = mountHero(env.stage);
+      expect(env.getLegacyMqListenerCount()).toBe(1);
+      expect(env.attrs.get('data-motion')).toBe('animated');
+      expect(env.getPendingRafCount()).toBe(1);
+
+      // 동작 줄이기 켜짐 → 루프 정지 및 정지 포즈 렌더
+      env.emitMotionChange(true);
+      expect(env.attrs.get('data-motion')).toBe('reduced');
+      expect(env.getPendingRafCount()).toBe(0);
+
+      // 동작 줄이기 해제 → 다시 루프 재개
+      env.emitMotionChange(false);
+      expect(env.attrs.get('data-motion')).toBe('animated');
+      expect(env.getPendingRafCount()).toBe(1);
+
+      handle.destroy();
+      expect(env.getLegacyMqListenerCount()).toBe(0);
     } finally {
       env.cleanup();
     }
