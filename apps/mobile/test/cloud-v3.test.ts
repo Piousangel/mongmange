@@ -469,6 +469,7 @@ describe('처리방침 3-5·2절 ↔ 실제 올리는 칸(K11·K33·K35, V27b)',
     tonightCounted: [['게임 진행 값'], ['Game progress']],
     meal: [['숟갈', '작은 것 수', '밥 알림 설정'], ['spoonfuls', 'little things', 'meal reminder setting']],
     pantry: [['열린 종류'], ['unlocked kinds']],
+    cardObjects: [['꿈 카드 장식 기록'], ['dream card ornament records']],
   };
   it('올리는 v3 칸마다 3-5(ko·en)에 그 말이 있고, 표에 없는 칸은 올리지 않는다', () => {
     const o = JSON.parse(v3.uploadBodyV3(lived(3, { touch: true }), clock)) as { v3: Record<string, unknown> };
@@ -502,8 +503,29 @@ describe('처리방침 3-5·2절 ↔ 실제 올리는 칸(K11·K33·K35, V27b)',
     expect(ko35).toContain('마실 날 표시는 올리지 않습니다');
     expect(en35).toContain('stroll day mark is not uploaded');
     expect(sec(ko, /\n## 2\. /)).toContain('나머지 글씨는 기기에만');
-    // C7(dba97e1) 카드 사물 고정도 기기 전용 — 지난 카드 표시용 파생 값이라 방침에 따로 적지 않는다(captionsShown과 같음)
-    expect(v3.V3_DEVICE_ONLY_FIELDS).toEqual(['walk', 'captionsShown', 'obsShown', 'cardObjects', 'folded']); // A12 관찰 자막 횟수·V45 접은 밤(12-16)
+    // S1(2026-12-09 PM 결정): cardObjects는 업로드 허용 목록으로 승격, 기기 전용은 4칸만
+    expect(v3.V3_DEVICE_ONLY_FIELDS).toEqual(['walk', 'captionsShown', 'obsShown', 'folded']);
+  });
+  it('S1·C7 기기 이동 복원: 고정된 카드 사물(사물 풀에서 빠진 id 포함)이 서버 맡겨 두기→새 기기 되찾기 뒤에도 그대로 남는다', async () => {
+    const srv = createFakeServer(sha);
+    let base = lived(3, { touch: true });
+    base = v3.reduceV3(base, { type: 'developCard', at: clock + 1000 }).state;
+    expect(base.sim.cards.length).toBeGreaterThan(0);
+    const pinned: v3.V3State = {
+      ...base,
+      v3: {
+        ...base.v3,
+        cardObjects: (base.v3.cardObjects ?? []).map((p, i) => (i === 0 ? { ...p, id: 'removed-object', pool: false } : p)),
+      },
+    };
+    const a = v3Device(srv, 'A', pinned);
+    const b = v3Device(srv, 'B', null);
+    await enableThenRecover(srv, a, b);
+    const cmp = (await runTask({ t: 'fetch', why: 'restore' }, b.deps)) as { r: string; pick: { rev: number; sha: string } };
+    expect(cmp.r).toBe('compare');
+    expect(await runTask({ t: 'takeServer', server: cmp.pick }, b.deps)).toMatchObject({ r: 'synced' });
+    expect(b.current()!.v3.cardObjects).toEqual(pinned.v3.cardObjects);
+    expect(v3.cardScenes(b.current()!).get(pinned.v3.cardObjects![0]!.night)!.object).toBe('removed-object');
   });
   it('2절 기기 칸 사본 줄(K36)은 서버로 보내지 않는다 — v3 기기 칸·보관함도 요청 본문에 0', async () => {
     expect(sec(ko, /\n## 2\. /)).toContain('서버로 보내지 않습니다');

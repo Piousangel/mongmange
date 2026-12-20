@@ -13,14 +13,20 @@ import { encodeRaw, isFutureSaveError, SCHEMA_VERSION } from '../save/envelope';
 import { parseState, serializeState } from '../sim/save';
 import { SIM_SCHEMA_VERSION } from '../sim/reduce';
 import type { Millis, State as SimState } from '../sim/types';
+import { CARD_OBJECTS_MAX } from './cardScene';
 import { STORED_SENSES } from './lexicon';
 import { MEAL_KINDS, TREAT_KINDS, isPantryItem, likedItemOf, openPantry, type Pantry } from './meal';
-import { boundaryProgress, parseV3, uploadV3, LIFE_NIGHTS, V3_DEVICE_ONLY_FIELDS, V3_MIN_READ_VERSION, V3_UPLOAD_FIELDS, V3_VERSION, type V3Block, type V3State, type Word } from './state';
+import { boundaryProgress, parseV3, uploadV3, LIFE_NIGHTS, V3_DEVICE_ONLY_FIELDS, V3_MIN_READ_VERSION, V3_UPLOAD_FIELDS, V3_VERSION, type CardObjectPin, type V3Block, type V3State, type Word } from './state';
 
 /** 올리는 v3 블록의 키 = 판 + 허용 목록. 이 밖의 키가 있으면 서버·앱 모두 받지 않는다 */
 export const V3_WIRE_KEYS: readonly string[] = ['version', ...V3_UPLOAD_FIELDS];
 /** 올리는 말 하나의 키(R7) */
 export const V3_WIRE_WORD_KEYS: readonly string[] = ['attachStroke', 'sense'];
+/** 올리는 카드 사물 고정 하나의 키(C7·S1) */
+export const V3_WIRE_CARD_OBJECT_KEYS: readonly string[] = ['night', 'id', 'pool'];
+/** 옛 판(판 3·S1 전 판 4) 호환을 위해 본문에 없어도 허용하는 v3 키(새 빌드는 늘 싣는다) */
+const V3_WIRE_OPTIONAL = new Set<string>(['cardObjects']);
+const CARD_OBJECT_ID_RE = /^[a-z0-9-]+$/;
 /** v3 본문의 맨 위 키(리뷰 M-3: 봉투 + v3 블록 밖의 칸은 받지 않는다) */
 export const V3_WIRE_TOP_KEYS: readonly string[] = ['schemaVersion', 'sim', 'strokes', 'v3'];
 /** v3 본문 sim 블록의 키 */
@@ -74,7 +80,10 @@ export function uploadBodyV3(s: V3State, savedAt: Millis): string {
   if (s.v3.words.length !== s.sim.strokes.length || s.v3.words.some((w, i) => index.get(w.strokeId) !== i) || up.words.length !== s.v3.words.length) throw new UploadShapeError('말 없는 획·순서');
   const env = JSON.parse(serializeState(s.sim, savedAt)) as Record<string, unknown>;
   const words = up.words.map((w, i) => ({ attachStroke: i, sense: w.sense }));
-  return JSON.stringify({ ...env, v3: { version: V3_VERSION, words, life: up.life, meal: up.meal, pantry: up.pantry, tonightCounted: up.tonightCounted } });
+  return JSON.stringify({
+    ...env,
+    v3: { version: V3_VERSION, words, life: up.life, meal: up.meal, pantry: up.pantry, tonightCounted: up.tonightCounted, cardObjects: up.cardObjects },
+  });
 }
 
 export type UploadCheck = { kind: 'ok' } | { kind: 'future' } | { kind: 'invalid'; reason: string };
@@ -105,7 +114,10 @@ export function checkUploadBodyV3(json: string): UploadCheck {
   if (b.version > V3_VERSION) return { kind: 'future' };
   // 판 3(건네기 전 빌드가 올린 본)도 받는다 — 모양이 같고, 되찾으면 판 4로 읽는다(롤백 게이트, state V3_VERSION)
   if (!isInt(b.version, V3_MIN_READ_VERSION, V3_VERSION)) return { kind: 'invalid', reason: 'v3_version' };
-  if (!sameKeys(b, V3_WIRE_KEYS)) return { kind: 'invalid', reason: 'v3_keys' };
+  const wireAllowed = new Set<string>(V3_WIRE_KEYS);
+  if (Object.keys(b).some((k) => !wireAllowed.has(k)) || V3_WIRE_KEYS.some((k) => !V3_WIRE_OPTIONAL.has(k) && !(k in b))) {
+    return { kind: 'invalid', reason: 'v3_keys' };
+  }
   // 맨 위·sim 블록·sim.state(리뷰 M-3)
   if (!sameKeys(o, V3_WIRE_TOP_KEYS)) return { kind: 'invalid', reason: 'v3_top' };
   const simB = o.sim;
@@ -125,6 +137,19 @@ export function checkUploadBodyV3(json: string): UploadCheck {
   if (!isObj(pantry) || !sameKeys(pantry, PANTRY_KEYS) || !Array.isArray(pantry.meal) || !Array.isArray(pantry.treat)) return { kind: 'invalid', reason: 'v3_pantry' };
   if (!pantry.meal.every((x) => isPantryItem('meal', x)) || !pantry.treat.every((x) => isPantryItem('treat', x))) return { kind: 'invalid', reason: 'v3_pantry' };
   if (typeof b.tonightCounted !== 'boolean') return { kind: 'invalid', reason: 'v3_tonight' };
+  if (b.cardObjects !== undefined) {
+    const co = b.cardObjects;
+    const okPin = (p: unknown): p is CardObjectPin =>
+      isObj(p) &&
+      sameKeys(p, V3_WIRE_CARD_OBJECT_KEYS) &&
+      isInt(p.night, 1, 100_000) &&
+      (p.id === null || (typeof p.id === 'string' && p.id.length > 0 && p.id.length <= 40 && CARD_OBJECT_ID_RE.test(p.id))) &&
+      typeof p.pool === 'boolean' &&
+      (p.id !== null || p.pool === false);
+    if (!Array.isArray(co) || co.length > CARD_OBJECTS_MAX || !co.every(okPin) || new Set(co.map((p) => p.night)).size !== co.length) {
+      return { kind: 'invalid', reason: 'v3_card_objects' };
+    }
+  }
   if (!Array.isArray(b.words) || b.words.length > LIFE_NIGHTS) return { kind: 'invalid', reason: 'v3_words' };
   for (let i = 0; i < b.words.length; i++) {
     const w = b.words[i] as unknown;
@@ -169,9 +194,10 @@ export function parseUploadV3(json: string): V3State {
   const o = JSON.parse(json) as Record<string, unknown> & { v3?: Record<string, unknown> };
   if (!o.v3) throw new Error('v3 블록이 없다(옛 세이브)');
   const sim = parseState(json);
-  const wire = o.v3 as { words: { sense: string }[]; life: unknown; meal: unknown; pantry: unknown; tonightCounted: unknown };
+  const wire = o.v3 as { words: { sense: string }[]; life: unknown; meal: unknown; pantry: unknown; tonightCounted: unknown; cardObjects?: CardObjectPin[] };
   const words: Word[] = wire.words.map((w, i) => ({ night: Math.min(LIFE_NIGHTS, i + 1), sense: w.sense, intensity: RESTORED_INTENSITY, lexVer: RESTORED_LEX_VER, source: 'keyboard', strokeId: sim.strokes[i]!.id }));
-  const block = { version: V3_VERSION, words, life: wire.life, meal: wire.meal, pantry: wire.pantry, tonightCounted: wire.tonightCounted };
+  const block: Record<string, unknown> = { version: V3_VERSION, words, life: wire.life, meal: wire.meal, pantry: wire.pantry, tonightCounted: wire.tonightCounted };
+  if (Array.isArray(wire.cardObjects) && wire.cardObjects.length > 0) block.cardObjects = wire.cardObjects;
   // 검증·이행은 기기 세이브와 같은 길(parseV3)로 — 규칙이 둘로 갈리지 않게
   return parseV3(JSON.stringify({ ...o, v3: block }));
 }

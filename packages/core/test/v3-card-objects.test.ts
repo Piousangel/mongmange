@@ -163,14 +163,33 @@ describe('C7 카드 사물 고정 — 지난 카드 사물 불변', () => {
     expect(v3.cardScenes(gone).get(gone.v3.cardObjects![0]!.night)!.object).toBe('removed-object');
   });
 
-  it('세이브 판은 그대로(선택 칸), 업로드·서버 본문에는 나가지 않는다(기기 전용)', () => {
-    const s = build(4);
+  it('세이브 판은 그대로(판 4), 업로드·서버 본문에 cardObjects가 실려 새 기기 복원에서도 지난 카드 사물이 불변(S1·C7)', () => {
+    const s = build(6);
     expect(v3.V3_VERSION).toBe(4);
-    expect(v3.V3_DEVICE_ONLY_FIELDS).toContain('cardObjects');
-    expect(JSON.stringify(v3.uploadV3(s))).not.toContain('cardObjects');
-    expect(v3.uploadBodyV3(s, 5)).not.toContain('cardObjects');
-    expect(v3.checkUploadBodyV3(v3.uploadBodyV3(s, 5)).kind).toBe('ok');
-    // 카드 없는 세이브는 칸을 만들지 않는다(바이트 그대로)
+    expect(v3.V3_UPLOAD_FIELDS).toContain('cardObjects');
+    expect(v3.V3_DEVICE_ONLY_FIELDS).not.toContain('cardObjects');
+    expect(v3.uploadV3(s).cardObjects).toEqual(s.v3.cardObjects);
+    const body = v3.uploadBodyV3(s, 5);
+    expect(v3.checkUploadBodyV3(body)).toEqual({ kind: 'ok' });
+    // 규칙이 바뀐 새 기기에서 서버 본을 복원해도 지난 카드 사물이 그대로 남는다
+    const before = objectsOf(s);
+    withChangedRules(SENSES, () => {
+      const restored = v3.parseUploadV3(body);
+      expect(restored.v3.cardObjects).toEqual(s.v3.cardObjects);
+      expect(objectsOf(restored)).toEqual(before);
+    });
+    // 사물 목록에서 빠진 id도 업로드→복원 왕복에서 그대로 보존된다
+    const withGone: S = { ...s, v3: { ...s.v3, cardObjects: s.v3.cardObjects!.map((p, i) => (i === 0 ? { ...p, id: 'removed-object', pool: false } : p)) } };
+    const goneBody = v3.uploadBodyV3(withGone, 5);
+    expect(v3.checkUploadBodyV3(goneBody)).toEqual({ kind: 'ok' });
+    const restoredGone = v3.parseUploadV3(goneBody);
+    expect(restoredGone.v3.cardObjects![0]!.id).toBe('removed-object');
+    expect(v3.cardScenes(restoredGone).get(restoredGone.v3.cardObjects![0]!.night)!.object).toBe('removed-object');
+    // 카드 없는 기기 세이브는 칸을 만들지 않는다(바이트 그대로), 업로드 본문은 빈 배열로 싣고 복원 시 불필요한 빈 칸을 만들지 않는다
     expect(v3.serializeV3(fresh(), 1)).not.toContain('cardObjects');
+    const emptyBody = v3.uploadBodyV3(fresh(), 1);
+    expect(v3.checkUploadBodyV3(emptyBody)).toEqual({ kind: 'ok' });
+    expect((JSON.parse(emptyBody) as { v3: { cardObjects: unknown } }).v3.cardObjects).toEqual([]);
+    expect(v3.parseUploadV3(emptyBody).v3.cardObjects).toBeUndefined();
   });
 });

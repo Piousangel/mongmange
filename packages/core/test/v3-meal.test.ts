@@ -356,8 +356,8 @@ describe('세이브 v3 이행 — 세로 조각 세이브가 유실 없이 이�
 });
 
 describe('업로드 허용 목록 — 맡겨 두기·핑(care 2-3·4-1, M6)', () => {
-  it('맡겨 두기 = words(획 + 말결)·life·meal·pantry·tonightCounted. walk는 넣지 않는다', () => {
-    expect([...v3.V3_UPLOAD_FIELDS].sort()).toEqual(['life', 'meal', 'pantry', 'tonightCounted', 'words']);
+  it('맡겨 두기 = words(획 + 말결)·life·meal·pantry·tonightCounted·cardObjects. walk는 넣지 않는다', () => {
+    expect([...v3.V3_UPLOAD_FIELDS].sort()).toEqual(['cardObjects', 'life', 'meal', 'pantry', 'tonightCounted', 'words']);
     expect(v3.V3_DEVICE_ONLY_FIELDS).toContain('walk');
     expect(v3.V3_UPLOAD_FIELDS as readonly string[]).not.toContain('walk');
   });

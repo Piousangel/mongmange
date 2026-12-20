@@ -20,6 +20,9 @@ import {
   creatureInfoSchema,
   REPORT_REASONS,
   reportRequestSchema,
+  SAVE_V3_CARD_OBJECT_KEYS,
+  SAVE_V3_KEYS,
+  SAVE_V3_WORD_KEYS,
 } from '../src/index';
 
 const okPing = {
@@ -246,5 +249,13 @@ describe('신고 계약(B5) — 사유 코드 하나뿐, 자유 글·신고자 �
     // 삭제 대기 알림 칸도 반드시 있다(B5 리뷰 H1)
     const { deletionPendingUntil: _d, ...noPending } = { ...base, nameBlocked: false };
     expect(creatureInfoSchema.safeParse(noPending).success).toBe(false);
+  });
+});
+
+describe('세이브 v3 업로드 계약(S1·C7)', () => {
+  it('SAVE_V3_KEYS는 cardObjects를 포함하고 항목 키는 SAVE_V3_CARD_OBJECT_KEYS로 고정된다', () => {
+    expect([...SAVE_V3_KEYS]).toEqual(['version', 'words', 'life', 'meal', 'pantry', 'tonightCounted', 'cardObjects']);
+    expect([...SAVE_V3_WORD_KEYS]).toEqual(['attachStroke', 'sense']);
+    expect([...SAVE_V3_CARD_OBJECT_KEYS]).toEqual(['night', 'id', 'pool']);
   });
 });

@@ -117,6 +117,12 @@ describe('본문 검사(서버·가짜 서버·앱 마지막 문이 같이 씀)'
     ['완성 표지 밤이 범위 밖(리뷰 L-4)', (o: Record<string, any>) => (o.v3.life.final = { night: 29, at: 1 }), 'v3_life'],
     ['완성 표지에 다른 칸', (o: Record<string, any>) => (o.v3.life.final = { night: 28, at: 1, word: 'x' }), 'v3_life'],
     ['모르는 공방 종류', (o: Record<string, any>) => o.v3.pantry.meal.push('cake'), 'v3_pantry'],
+    ['cardObjects가 배열이 아님', (o: Record<string, any>) => (o.v3.cardObjects = 'x'), 'v3_card_objects'],
+    ['cardObjects 항목에 낯선 칸(글자 끼워 넣기)', (o: Record<string, any>) => (o.v3.cardObjects = [{ night: 1, id: 'teacup', pool: false, word: '비' }]), 'v3_card_objects'],
+    ['cardObjects id에 자유 글자(한글·공백)', (o: Record<string, any>) => (o.v3.cardObjects = [{ night: 1, id: '할머니', pool: false }]), 'v3_card_objects'],
+    ['cardObjects 애도(null)에 pool=true', (o: Record<string, any>) => (o.v3.cardObjects = [{ night: 1, id: null, pool: true }]), 'v3_card_objects'],
+    ['cardObjects 중복 night', (o: Record<string, any>) => (o.v3.cardObjects = [{ night: 1, id: 'teacup', pool: false }, { night: 1, id: 'sprout', pool: false }]), 'v3_card_objects'],
+    ['cardObjects 상한 초과', (o: Record<string, any>) => (o.v3.cardObjects = Array.from({ length: v3.CARD_OBJECTS_MAX + 1 }, (_, i) => ({ night: i + 1, id: 'teacup', pool: false }))), 'v3_card_objects'],
   ])('%s → invalid', (_n, f, reason) => {
     expect(mutate(f)).toEqual({ kind: 'invalid', reason });
   });
@@ -130,6 +136,17 @@ describe('본문 검사(서버·가짜 서버·앱 마지막 문이 같이 씀)'
     o.sim.state.relation.jeongDays = o.sim.state.dayIndex + 1 + v3.JEONG_SLACK;
     o.v3.life.final = { night: 28, at: 5 };
     expect(v3.checkUploadBodyV3(JSON.stringify(o))).toEqual({ kind: 'ok' });
+  });
+  it('옛 판(판 3·S1 전 판 4) 호환: cardObjects 키가 없는 본문도 받고 복원 시 지금 규칙으로 채운다', () => {
+    let s = days(2);
+    s = play(s, [{ type: 'developCard', at: kst(11, 28, 9) }]);
+    expect(s.sim.cards.length).toBeGreaterThan(0);
+    const o = JSON.parse(body(s)) as Record<string, any>;
+    delete o.v3.cardObjects;
+    const legacyJson = JSON.stringify(o);
+    expect(v3.checkUploadBodyV3(legacyJson)).toEqual({ kind: 'ok' });
+    const restored = v3.parseUploadV3(legacyJson);
+    expect(restored.v3.cardObjects).toEqual(s.v3.cardObjects);
   });
   it('블록 판이 더 크면 future, v3 블록 없는 옛 본(v2)은 이 검사의 대상이 아님(ok)', () => {
     expect(mutate((o) => (o.v3.version = v3.V3_VERSION + 1))).toEqual({ kind: 'future' });

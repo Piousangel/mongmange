@@ -7,6 +7,7 @@
     "lint": "eslint . --max-warnings 0",
     "test": "pnpm -r run test",
     "verify": "node scripts/verify.mjs",
+    "preflight:rc1": "node scripts/rc1-preflight.mjs",
     "web": "pnpm --filter mobile web",
     "spike:capture": "node scripts/spike-capture.mjs"
   },

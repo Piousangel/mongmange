@@ -102,10 +102,10 @@ describe('판정은 남지 않는다', () => {
     const ja = v3.serializeV3(a.state, 1);
     expect(ja).not.toMatch(/grief|mourn|애도/i);
     expect(JSON.stringify(v3.uploadV3(a.state))).not.toMatch(/grief|mourn|애도/i);
-    // C7: 기기 세이브의 cardObjects(고정된 사물 — 애도 카드는 id null)는 기기 전용 칸이라 빼고 센다. 업로드는 이 칸이 없어 그대로 같다(아래 둘째 줄)
+    // C7·S1: cardObjects(고정된 사물 — 애도 카드는 id null)를 빼고 세면 기기 세이브·업로드 모두 말결만 다르고 길이가 같다(애도 표지 0)
     const noPins = (j: string) => j.replace(/,"cardObjects":\[[^\]]*\]/, '').replace(/"sense":"[^"]+"/g, '');
     expect(noPins(ja).length).toBe(noPins(v3.serializeV3(b.state, 1)).length);
-    expect(JSON.stringify(v3.uploadV3(a.state)).replace(/"sense":"[^"]+"/g, '').length).toBe(JSON.stringify(v3.uploadV3(b.state)).replace(/"sense":"[^"]+"/g, '').length);
+    expect(noPins(JSON.stringify(v3.uploadV3(a.state))).length).toBe(noPins(JSON.stringify(v3.uploadV3(b.state))).length);
   });
 });
 

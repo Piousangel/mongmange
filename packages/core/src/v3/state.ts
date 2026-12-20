@@ -119,8 +119,9 @@ export interface V3Block {
    */
   obsShown?: Record<string, number>;
   /**
-   * C7 카드 사물 고정(night 오름차순). 기기 전용(업로드 안 함 — V3_DEVICE_ONLY_FIELDS). 선택 칸이라 세이브 판은 올리지 않는다:
-   * 칸이 없는 세이브는 읽을 때 지금 규칙으로 한 번 채우고(validateV3), 옛 빌드는 모르는 칸을 그대로 지나 다시 쓴다(블록을 펼쳐 쓴다)
+   * C7 카드 사물 고정(night 오름차순). 선택 칸이라 세이브 판은 올리지 않는다:
+   * 칸이 없는 세이브는 읽을 때 지금 규칙으로 한 번 채우고(validateV3), 옛 빌드는 모르는 칸을 그대로 지나 다시 쓴다(블록을 펼쳐 쓴다).
+   * S1(2026-12-09 PM 결정): 새 기기 서버 복원에서도 지난 카드 사물이 바뀌지 않게 업로드 허용 목록(V3_UPLOAD_FIELDS)에 포함한다
    */
   cardObjects?: CardObjectPin[];
   /**
@@ -607,9 +608,9 @@ export function uploadWords(s: V3State): UploadWord[] {
  * - walk(마실 날, V31)는 기기 전용 — 다음 아침 연출 뒤 지우고 올리지 않는다(M6).
  * - 집계 핑에는 밥·간식·공방·마실 신호를 싣지 않는다(care 2-3 '위젯·집계') — 핑 사건 목록(@mong/contract PING_EVENTS)은 앱 시험이 고정한다.
  */
-export const V3_UPLOAD_FIELDS = ['words', 'life', 'meal', 'pantry', 'tonightCounted'] as const;
+export const V3_UPLOAD_FIELDS = ['words', 'life', 'meal', 'pantry', 'tonightCounted', 'cardObjects'] as const;
 /** 기기에만 두는 v3 칸(블록에 생겨도 업로드에 들어가지 않는다) */
-export const V3_DEVICE_ONLY_FIELDS = ['walk', 'captionsShown', 'obsShown', 'cardObjects', 'folded'] as const;
+export const V3_DEVICE_ONLY_FIELDS = ['walk', 'captionsShown', 'obsShown', 'folded'] as const;
 
 export interface V3Upload {
   words: UploadWord[];
@@ -617,6 +618,7 @@ export interface V3Upload {
   meal: Meal;
   pantry: Pantry;
   tonightCounted: boolean;
+  cardObjects: CardObjectPin[];
 }
 
 export function uploadV3(s: V3State): V3Upload {
@@ -627,6 +629,7 @@ export function uploadV3(s: V3State): V3Upload {
     meal: { spoons: b.meal.spoons, treats: b.meal.treats, nudgeOptIn: b.meal.nudgeOptIn },
     pantry: { meal: [...b.pantry.meal], treat: [...b.pantry.treat] },
     tonightCounted: b.tonightCounted,
+    cardObjects: (b.cardObjects ?? []).map((p) => ({ night: p.night, id: p.id, pool: p.pool })).sort((a, b) => a.night - b.night),
   };
 }
 

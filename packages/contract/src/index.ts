@@ -870,8 +870,9 @@ export const SAVE_V3_BLOCK_VERSION = 4;
  * 건네기 전 빌드가 올리는 판 3 본문도 그대로 받는다. 배포 순서: 서버(판 4를 아는 core)를 앱보다 먼저 — 옛 서버는 판 4를 +1 future로 원문 보관만 한다.
  */
 export const SAVE_V3_BLOCK_MIN_VERSION = 3;
-export const SAVE_V3_KEYS = ['version', 'words', 'life', 'meal', 'pantry', 'tonightCounted'] as const;
+export const SAVE_V3_KEYS = ['version', 'words', 'life', 'meal', 'pantry', 'tonightCounted', 'cardObjects'] as const;
 export const SAVE_V3_WORD_KEYS = ['attachStroke', 'sense'] as const;
+export const SAVE_V3_CARD_OBJECT_KEYS = ['night', 'id', 'pool'] as const;
 
 /**
  * `PUT /saves/main`(헤더 `If-Match: <rev>` 또는 처음은 `If-None-Match: *`).
