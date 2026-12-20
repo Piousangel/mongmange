@@ -24,20 +24,33 @@ export function handoverEvent(
   };
 }
 
+const OUT_CUE: Record<v3.FamilyId, number> = {
+  bright: CUE.brightOut,
+  warm: CUE.warmOut,
+  spiky: CUE.spikyOut,
+  low: CUE.lowOut,
+  nature: CUE.natureOut,
+  home: CUE.homeOut,
+  kin: CUE.kinOut,
+  days: CUE.daysOut,
+};
+
 /**
- * 판정 → 대답 신호(V7 최소판).
- * - 곁 대답(위기)은 넓은 그물 가라앉음 대답과 **같은 모양**(가라앉음 몸짓 + 곁으로 와서 붙어 앉기, 강도 1)이다. 위기만의 몸짓·숨·알림이 없다(리뷰 M2, heart-grain 8-0 E3).
+ * 판정 → 대답 신호(V6c 3초 몸짓 16: 8가족 × in/out + 특수 3).
+ * - 곁 대답(위기)은 넓은 그물 가라앉음(low.out.lonely) 대답과 **같은 모양**(강도 1, 곁으로 와서 붙어 앉기)이다. 위기만의 몸짓·숨·알림이 없다(리뷰 M2, heart-grain 8-0 E3).
  * - 배고픔 낱말(사전 표지 hunger: 배고파·꼬르륵·hungry…)은 기쁨 호 없이 제자리에서 유저를 본다(QA-3 R4-3, 리뷰 M1).
- *   음식·맛 낱말(밥·치킨·맛있어·yummy)은 home 결 그대로 기쁨을 유지한다(care-rituals 2-5, 리뷰 2차 L-a).
+ *   음식·맛 낱말(밥·치킨·맛있어·yummy)은 home.in 결 그대로 기쁨을 유지한다(care-rituals 2-5, 리뷰 2차 L-a).
  */
 export function cueOf(a: v3.Interpretation, fromX: number, fromY: number, key: number): V3Cue {
   const base = { intensity: 2, net: false, fromX, fromY, key };
-  if (a.kind === 'stay') return { ...base, kind: CUE.low, intensity: 1, net: true };
+  if (a.kind === 'stay') return { ...base, kind: CUE.lowOut, intensity: 1, net: true };
   if (a.kind === 'call') return { ...base, kind: CUE.call };
   if (a.kind === 'unknown') return { ...base, kind: CUE.unknown };
   if (a.hunger) return { ...base, kind: CUE.look, intensity: a.intensity };
   const fam = v3.familyOf(a.sense);
-  return { ...base, kind: fam ? CUE[fam] : CUE.unknown, intensity: a.intensity, net: a.net };
+  if (!fam) return { ...base, kind: CUE.unknown, intensity: a.intensity, net: a.net };
+  const kind = v3.directionOf(a.sense) === 'out' ? OUT_CUE[fam] : CUE[fam];
+  return { ...base, kind, intensity: a.intensity, net: a.net };
 }
 
 /**

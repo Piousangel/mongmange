@@ -55,6 +55,15 @@ export const CUE = {
   busyTurn: BUSY_CUE.turn,
   // ── V28 부탁 몸짓(밥 때 깸의 방문당 1번, 반김 끝 30초 뒤): 벼루 쪽 흘끗 + 오물. 마시기·기쁨 호 없음 ──
   mealAsk: 27,
+  // ── V6c 3초 몸짓 16(8가족 × 2 방향: bright..days = in, 아래 8개 = out). 모두 마시기 + 3초 대답 ──
+  brightOut: 28,
+  warmOut: 29,
+  spikyOut: 30,
+  lowOut: 31,
+  natureOut: 32,
+  homeOut: 33,
+  kinOut: 34,
+  daysOut: 35,
 } as const;
 export type CueKind = (typeof CUE)[keyof typeof CUE];
 
@@ -101,7 +110,7 @@ export const GREET_MS: Record<number, number> = {
 /** 마시기(먹 방울)가 있는 대답인가 — 반김·정 몸짓은 마시지 않는다 */
 export function drinks(kind: number): boolean {
   'worklet';
-  return kind >= CUE.bright && kind <= CUE.treat;
+  return (kind >= CUE.bright && kind <= CUE.treat) || (kind >= CUE.brightOut && kind <= CUE.daysOut);
 }
 
 export function cueLength(kind: number): number {
@@ -237,44 +246,120 @@ export function answerPose(c: CueValue, dt: number, rm: boolean): AnswerPose {
   const back: Partial<AnswerPose> = c.net ? { settle: rm ? 0 : 0.05 * backEnv, gy: 0.2 * backEnv } : { gy: 0.12 * backEnv };
   if (rm) {
     const k = clamp01(t / 400) * clamp01((ECHO_MS + BACK_MS - t) / 400);
-    const eyes = c.kind === CUE.bright || c.kind === CUE.kin || c.kind === CUE.treat || c.kind === CUE.meal || c.kind === CUE.mealBow || c.kind === CUE.home ? 'joy' : c.kind === CUE.warm || c.kind === CUE.low ? 'sleepy' : c.kind === CUE.unknown ? 'surprised' : 'open';
-    const ang = c.kind === CUE.bright ? 14 : c.kind === CUE.low ? -8 : c.kind === CUE.unknown ? 10 : 0;
-    return { ...REST, eyeB: eyes, eyeMix: 0.8 * k, combAngle: ang * k };
+    const eyes =
+      c.kind === CUE.bright ||
+      c.kind === CUE.brightOut ||
+      c.kind === CUE.warmOut ||
+      c.kind === CUE.kin ||
+      c.kind === CUE.kinOut ||
+      c.kind === CUE.daysOut ||
+      c.kind === CUE.treat ||
+      c.kind === CUE.meal ||
+      c.kind === CUE.mealBow ||
+      c.kind === CUE.home
+        ? 'joy'
+        : c.kind === CUE.warm || c.kind === CUE.low || c.kind === CUE.lowOut || c.kind === CUE.natureOut
+          ? 'sleepy'
+          : c.kind === CUE.unknown || c.kind === CUE.spikyOut
+            ? 'surprised'
+            : 'open';
+    const ang =
+      c.kind === CUE.bright
+        ? 14
+        : c.kind === CUE.brightOut
+          ? 18
+          : c.kind === CUE.warmOut
+            ? 6
+            : c.kind === CUE.spiky
+              ? -4
+              : c.kind === CUE.spikyOut
+                ? -6
+                : c.kind === CUE.low
+                  ? -8
+                  : c.kind === CUE.lowOut
+                    ? -6
+                    : c.kind === CUE.nature
+                      ? 6
+                      : c.kind === CUE.natureOut
+                        ? 8
+                        : c.kind === CUE.homeOut
+                          ? 5
+                          : c.kind === CUE.kinOut
+                            ? 10
+                            : c.kind === CUE.days
+                              ? -4
+                              : c.kind === CUE.daysOut
+                                ? 8
+                                : c.kind === CUE.unknown
+                                  ? 10
+                                  : 0;
+    return { ...REST, eyeB: eyes, eyeMix: eyes === 'open' ? 0 : 0.8 * k, combAngle: ang * k };
   }
   let p: AnswerPose = { ...REST, ...back };
   switch (c.kind) {
     case CUE.bright:
-      // 통통 두 번 뛰고 눈 ^ ^, 빗 위로(스프링은 기쁨에만)
+      // bright.in(기쁨·설렘·뿌듯): 통통 두 번 뛰고 눈 ^ ^, 빗 위로(스프링은 기쁨에만)
       p = { ...p, hop: echo ? 0.1 * A * Math.abs(Math.sin(2 * Math.PI * e)) : 0, eyeB: 'joy', eyeMix: echo ? 1 : 1 - b, combAngle: 20 * A * env + 6 * backEnv, combWobble: echo ? 6 * wobble(t, 3, 2) : 0 };
       break;
+    case CUE.brightOut:
+      // bright.out(신남·웃음·반가움): 좌우로 세 번 흔들리며 가볍게 한 번 뜸, 눈 ^ ^, 고리 퍼짐
+      p = { ...p, tilt: echo ? 0.07 * A * Math.sin(3 * Math.PI * e) * env : 0, hop: echo ? 0.06 * A * env : 0, eyeB: 'joy', eyeMix: echo ? 1 : 1 - b, combAngle: 16 * A * env, combWobble: echo ? 8 * A * wobble(t, 4, 2) : 0, bleed: 1 + 0.12 * A * env };
+      break;
     case CUE.warm:
-      // 눈이 스르르 감기고 숨이 길어지며 번짐이 부드럽게 넓어진다
+      // warm.in(고요·나른·졸림): 눈이 스르르 감기고 숨이 길어지며 번짐이 부드럽게 넓어진다
       p = { ...p, eyeB: 'sleepy', eyeMix: 0.8 * A * (echo ? env : 0.4 * backEnv), tilt: 0.04 * A * Math.sin(Math.PI * e), bleed: 1 + 0.18 * A * env, breathMs: 4800 };
       break;
+    case CUE.warmOut:
+      // warm.out(다정·고마움·안심): 유저 쪽으로 부드럽게 기울여 꾸벅 + 기쁨 호 + 느린 숨·넓은 번짐
+      p = { ...p, tilt: 0.08 * A * env, gy: (p.gy ?? 0) + 0.2 * A * env, eyeB: 'joy', eyeMix: 0.75 * A * (echo ? env : 0.5 * backEnv), combAngle: 6 * A * env, bleed: 1 + 0.14 * A * env, breathMs: 4400 };
+      break;
     case CUE.spiky:
-      // 빗이 곧게 서고 고개를 짧게 턴다(놀람 눈)
-      p = { ...p, tilt: echo ? 0.08 * A * wobble(t, 4, 3) : 0, eyeB: 'surprised', eyeMix: 0.7 * A * env, combAngle: -6 * A * env, combWobble: echo ? 10 * A * wobble(t, 5, 3) : 0 };
+      // spiky.in(걱정·답답·무서움): 가늘게 오래 떨림 + '푸' 번짐 내뱉기(놀람 눈, 몸 크기 변화 없음)
+      p = { ...p, tilt: echo ? 0.045 * A * wobble(t, 6, 2) : 0, gy: (p.gy ?? 0) + 0.15 * A * env, eyeB: 'surprised', eyeMix: 0.65 * A * env, combAngle: -4 * A * env, combWobble: echo ? 7 * A * wobble(t, 6, 2) : 0, bleed: 1 + 0.16 * A * (echo && e > 0.3 ? Math.sin(Math.PI * ((e - 0.3) / 0.7)) : 0) };
+      break;
+    case CUE.spikyOut:
+      // spiky.out(짜증·화·억울): 빗이 곤두서고 고개를 짧게 두 번 저음 + 놀람 눈 + 번짐 짧게 튐
+      p = { ...p, tilt: echo ? 0.09 * A * wobble(t, 4, 3) : 0, eyeB: 'surprised', eyeMix: 0.75 * A * env, combAngle: -6 * A * env, combWobble: echo ? 10 * A * wobble(t, 5, 3) : 0, bleed: 1 + 0.12 * A * (echo ? Math.max(0, Math.sin(2 * Math.PI * e)) : 0) };
       break;
     case CUE.low:
-      // 시선이 아래로, 빗 끝이 부드럽게 늘어지고(−8°까지, 처짐 아님) 번짐이 깊어진다
+      // low.in(슬픔·지침·심심): 시선이 아래로, 빗 끝이 부드럽게 늘어지고(−8°까지, 처짐 아님) 번짐이 깊어진다
       p = { ...p, gy: (p.gy ?? 0) + 0.35 * A * env, eyeB: 'sleepy', eyeMix: 0.45 * A * env, combAngle: -8 * A * env, bleed: 1 + 0.22 * A * env };
       break;
+    case CUE.lowOut:
+      // low.out(그리움·서운·외로움 — 위기 곁 대답과 동일): 먼 쪽을 바라보며 작게 기울임 → 곁으로 와서 붙어 앉기(back net)
+      p = { ...p, gx: 0.35 * A * env, tilt: 0.04 * A * env, eyeB: 'sleepy', eyeMix: 0.35 * A * env, combAngle: -6 * A * env, bleed: 1 + 0.16 * A * env };
+      break;
     case CUE.nature:
-      // 하늘 쪽을 올려다보고 빗이 바람에 흔들린다
-      p = { ...p, gy: (p.gy ?? 0) - 0.5 * A * env, gx: 0.2 * A * Math.sin(2 * Math.PI * e), combWobble: 8 * A * Math.sin(2 * Math.PI * 2 * e) };
+      // nature.in(비·눈·풀꽃): 위를 올려다보고 빗 끝이 빗방울 맞듯 톡톡 떨린다
+      p = { ...p, gy: (p.gy ?? 0) - 0.5 * A * env, gx: 0.2 * A * Math.sin(2 * Math.PI * e), tilt: 0.03 * A * Math.sin(2 * Math.PI * e), combWobble: 8 * A * Math.sin(2 * Math.PI * 2 * e) };
+      break;
+    case CUE.natureOut:
+      // nature.out(바다·하늘·달별): 너울처럼 좌우로 출렁이며 먼 하늘을 올려다본다(살짝 뜸)
+      p = { ...p, tilt: 0.07 * A * Math.sin(2 * Math.PI * e) * env, gx: 0.35 * A * env, gy: (p.gy ?? 0) - 0.25 * A * env, hop: echo ? 0.04 * A * env : 0, combWobble: 6 * A * Math.sin(2 * Math.PI * e), bleed: 1 + 0.14 * A * env };
       break;
     case CUE.home:
-      // 오물오물 두 번(작게 끄덕) → 눈 ^ ^. 받침·몸 비율은 그대로
-      // 몸은 움직이지 않고 시선만 두 번 끄덕 — 받침 띠의 폭·위치 그대로(QA-3 R9)
+      // home.in(밥·단것·마실 것): 오물오물 두 번(시선만 끄덕) → 눈 ^ ^. 받침·몸 비율·번짐은 그대로(QA-3 R9)
       p = { ...p, gy: (p.gy ?? 0) + (echo ? 0.3 * A * Math.abs(Math.sin(2 * Math.PI * e)) : 0), eyeB: 'joy', eyeMix: echo ? e : 1 - b };
       break;
+    case CUE.homeOut:
+      // home.out(집·물건·옷·꾸밈 — #34 home.out.house 포함): 제자리에서 갸웃 살피고 빗을 가지런히. 몸 윤곽·받침 띠·번짐·자리 불변(QA-3 R9-1)
+      p = { ...p, tilt: echo ? 0.07 * A * Math.sin(2 * Math.PI * e) * env : 0, gx: echo ? 0.22 * A * Math.sin(2 * Math.PI * e) : 0, combAngle: 5 * A * env, combWobble: echo ? 5 * A * wobble(t, 2.5, 2) : 0 };
+      break;
     case CUE.kin:
-      // 유저 쪽을 보며 반기는 작은 기울임
+      // kin.in(가족·친구·좋아하는 사람): 유저 쪽을 보며 반기는 작은 기울임
       p = { ...p, gy: (p.gy ?? 0) + 0.2 * env, tilt: 0.06 * A * Math.sin(2 * Math.PI * e), eyeB: 'joy', eyeMix: env };
       break;
+    case CUE.kinOut:
+      // kin.out(털 동물·날개·아기): 빗을 쫑긋·펄럭이며 살짝 떴다 흔들림
+      p = { ...p, hop: echo ? 0.05 * A * env : 0, tilt: echo ? 0.05 * A * Math.sin(2 * Math.PI * e) * env : 0, eyeB: 'joy', eyeMix: 0.75 * env, combAngle: 14 * A * env, combWobble: echo ? 9 * A * Math.sin(4 * Math.PI * e) : 0 };
+      break;
     case CUE.days:
-      // 박자 — 좌우로 네 번 똑딱
-      p = { ...p, tilt: 0.05 * A * Math.sign(Math.sin(4 * Math.PI * e)) * env, combAngle: 4 * A * env };
+      // days.in(공부·일·때): 앞을 고요히 집중해 보고 길게 한 번 숨을 고른다
+      p = { ...p, gy: (p.gy ?? 0) + 0.18 * A * env, tilt: 0.04 * A * env, combAngle: -4 * A * env, breathMs: 4200 };
+      break;
+    case CUE.daysOut:
+      // days.out(놀이·노래·나들이): 박자를 타며 좌우로 네 번 똑딱 + 작게 콩콩
+      p = { ...p, tilt: echo ? 0.06 * A * Math.sin(4 * Math.PI * e) * env : 0, hop: echo ? 0.045 * A * Math.abs(Math.sin(3 * Math.PI * e)) * env : 0, eyeB: 'joy', eyeMix: 0.8 * env, combAngle: 8 * A * env, combWobble: echo ? 5 * A * Math.sin(4 * Math.PI * e) : 0 };
       break;
     case CUE.unknown:
       // 갸웃 한 번, 빗 끝이 물음표처럼 말림

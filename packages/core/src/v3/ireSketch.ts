@@ -9,7 +9,7 @@
 // - 세이브 칸 0: 사물·애도 여부는 카드 차림(cardScenes)에서 다시 센다(ireWeekObjects).
 import { cardScenes } from './cardScene';
 import { FORBIDDEN_OBJECT_IDS, FORBIDDEN_OBJECT_WORDS } from './objects';
-import { IRE_NIGHTS, type V3State } from './state';
+import { IRE_NIGHTS, foldedNights, type V3State } from './state';
 
 /** 종이 높이(폭 1 기준). 400×500 시안과 같은 4:5 */
 export const IRE_SKETCH_H = 1.25;
@@ -236,15 +236,17 @@ export function ireSketchLayout(week: number, objects7: readonly (string | null)
 }
 
 /**
- * 세이브에서 그 주(1부터)의 밤 순서 사물: 카드 차림의 사물 id, 애도 날 = null. 아직 카드가 없는 밤은 빠진다(마지막 주·쉰 밤).
- * 세이브 칸 0 — cardScenes가 저장된 카드·말결·고정 사물에서 다시 센다
+ * 세이브에서 그 주(1부터)의 밤 순서 사물: 카드 차림의 사물 id, 애도 날 = null. 아직 카드가 없는 밤(마지막 주·쉰 밤)과
+ * 유저가 접어 둔 밤(G3·G5: 애도 날 빛 점·일반 날 사물 모두 이레 그림에서 빠진다)은 건너뛴다.
+ * 세이브 칸 0 — cardScenes·foldedNights가 저장된 상태에서만 다시 센다
  */
 export function ireWeekObjects(s: V3State, week: number): (string | null)[] {
   const scenes = cardScenes(s);
+  const folded = foldedNights(s);
   const out: (string | null)[] = [];
   for (let n = (week - 1) * IRE_NIGHTS + 1; n <= week * IRE_NIGHTS; n++) {
     const sc = scenes.get(n);
-    if (!sc) continue;
+    if (!sc || folded.has(n)) continue;
     if (sc.grief) out.push(null);
     else if (sc.object !== null) out.push(sc.object);
   }

@@ -633,6 +633,8 @@ function senseOf(e: LexEntry, boost: number): Interpretation {
 // ── 말결 48 + 특수 2(저장 가능) ──
 export const FAMILIES = ['bright', 'warm', 'spiky', 'low', 'nature', 'home', 'kin', 'days'] as const;
 export type FamilyId = (typeof FAMILIES)[number];
+export const DIRECTIONS = ['in', 'out'] as const;
+export type DirectionId = (typeof DIRECTIONS)[number];
 /** senses.json(sensesVer 0.1.0)의 48칸 — 시험이 원본과 같은지 대조한다 */
 export const SENSE_IDS: readonly string[] = [
   'bright.in.joy', 'bright.in.flutter', 'bright.in.pride', 'bright.out.glee', 'bright.out.laugh', 'bright.out.welcome',
@@ -652,6 +654,11 @@ export const STILL_SENSE = 'warm.in.still';
 export function familyOf(sense: string): FamilyId | null {
   const f = sense.split('.')[0] as FamilyId;
   return (FAMILIES as readonly string[]).includes(f) ? f : null;
+}
+
+export function directionOf(sense: string): DirectionId | null {
+  const d = sense.split('.')[1] as DirectionId;
+  return (DIRECTIONS as readonly string[]).includes(d) ? d : null;
 }
 
 /** 대답 → 세이브에 적는 말결·강도. 곁 대답은 고요·강도 1(9-1), 부르기·모르는 말은 그 특수 id·강도 1 */

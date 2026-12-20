@@ -97,3 +97,45 @@ describe('접어 두기 — 세이브(앞으로 호환·기기 전용)', () => {
     expect(v3.foldedNights(m).has(a.card.night)).toBe(true);
   });
 });
+
+describe('접어 두기 — 이레 그림 빛 점 제외(G5)', () => {
+  const weekRun = (texts: readonly string[]): S => texts.reduce((st, tx, d) => morning(st, d, tx).state, fresh());
+
+  it('애도 날을 접지 않으면 이레 그림에 빛 한 점이 있고, 접어 두면 빛 점도 빠진다(G5)', () => {
+    const s = weekRun(['비', '행복해', '밥', '할머니', '고마워', '별', '산책']);
+    const before = v3.ireWeekObjects(s, 1);
+    expect(before).toHaveLength(7);
+    expect(before[3]).toBeNull();
+    expect(v3.ireSketchLayout(1, before).grief).not.toBeNull();
+
+    const f = fold(s, 4, true);
+    const after = v3.ireWeekObjects(f, 1);
+    expect(after).toHaveLength(6);
+    expect(after).not.toContain(null);
+    const sk = v3.ireSketchLayout(1, after);
+    expect(sk.grief).toBeNull();
+    expect(sk.items).toHaveLength(6);
+
+    // 다시 펼치면 원래 빛 점이 그대로 돌아온다(결정적, 세이브 칸 추가 0)
+    expect(v3.ireWeekObjects(fold(f, 4, false), 1)).toEqual(before);
+  });
+
+  it('애도 날이 둘인 주에서 하나만 접으면 빛 한 점이 남고, 둘 다 접으면 빛 0', () => {
+    const s = weekRun(['비', '할머니', '밥', '엄마', '고마워', '별', '산책']);
+    const one = fold(s, 2, true);
+    expect(v3.ireSketchLayout(1, v3.ireWeekObjects(one, 1)).grief).not.toBeNull();
+    const both = fold(one, 4, true);
+    expect(v3.ireSketchLayout(1, v3.ireWeekObjects(both, 1)).grief).toBeNull();
+  });
+
+  it('모든 날 같은 기능(G3): 일반 날을 접어도 이레 그림에서 그날 사물이 빠지고, 카드·차림은 그대로 남는다', () => {
+    const s = weekRun(['비', '행복해', '밥', '고마워', '별', '산책', '눈']);
+    const before = v3.ireWeekObjects(s, 1);
+    const f = fold(s, 1, true);
+    const after = v3.ireWeekObjects(f, 1);
+    expect(after).toHaveLength(before.length - 1);
+    expect(after).toEqual(before.slice(1));
+    expect(f.sim.cards).toEqual(s.sim.cards);
+    expect([...v3.cardScenes(f)]).toEqual([...v3.cardScenes(s)]);
+  });
+});

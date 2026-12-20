@@ -39,10 +39,11 @@ describe('shareOmitNights(애도 날 + 접어 둔 날)', () => {
 });
 
 describe('배선(정적 검사)', () => {
-  it('GameApp이 접어 둔 밤을 공유 제외에 넘기고, 접기 이벤트를 MorningScreen에 연결한다', () => {
+  it('GameApp이 접어 둔 밤을 공유 제외에 넘기고, 접기 이벤트를 MorningScreen에 연결하며, 이레 그림도 full(folded 포함)에서 만든다(G5)', () => {
     const g = src('game/GameApp.tsx');
     expect(g).toMatch(/shareOmitNights\(cardScenes, [^)]*oldedNights/);
     expect(g).toMatch(/type: 'fold'/);
+    expect(g).toMatch(/v3\.ireSketchLayout\(week, v3\.ireWeekObjects\(full, week\)\)/);
   });
   it('MorningScreen에 모든 날 같은 자리의 접어 두기 링크(애도 분기 없음)', () => {
     const m = src('screens/MorningScreen.tsx');

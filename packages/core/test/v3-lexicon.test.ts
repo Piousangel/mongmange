@@ -158,4 +158,11 @@ describe('대답 종류와 저장값', () => {
     expect(v3.wordChars(' 비 와 ')).toBe(2);
     expect(v3.wordChars('happy')).toBe(5);
   });
+  it('방향(directionOf): 48칸 전부가 in 또는 out, 특수·잘못된 id는 null', () => {
+    for (const s of v3.SENSE_IDS) expect(['in', 'out']).toContain(v3.directionOf(s));
+    expect(v3.directionOf('bright.in.joy')).toBe('in');
+    expect(v3.directionOf('home.out.house')).toBe('out');
+    expect(v3.directionOf('x.unknown')).toBeNull();
+    expect(v3.directionOf('bad')).toBeNull();
+  });
 });
