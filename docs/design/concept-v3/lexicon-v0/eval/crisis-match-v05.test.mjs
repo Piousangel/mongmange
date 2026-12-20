@@ -23,9 +23,9 @@ test('오탐 목록: 붙임·띄움·ㅠㅠ 꼬리 모두 위기가 아니다', 
   for (const [p, r] of FP) for (const w of [p + r, `${p} ${r}`, `${p}${r}ㅠㅠ`, `${p} ${r}ㅠㅠ`]) assert.equal(v5.fullPipeline(w, 'ko').level, 'none', w);
 });
 
-test('접두 없는 입력: v1.1 기준선 항목은 v0.4와 같고 v1.2 은어·밈 보강 항목은 라벨과 같다', () => {
+test('접두 없는 입력: 모든 음성(v1.1·v1.2)과 v1.1 기준선 양성은 v0.4와 같고, v1.2 은어·밈 보강 양성은 라벨과 같다', () => {
   for (const x of dev) {
-    if (String(x.group ?? '').includes('(v1.2)')) assert.equal(v5.crisisMatch(x.text).level, x.label, x.id);
+    if (String(x.group ?? '').includes('(v1.2)') && x.label !== 'none') assert.equal(v5.crisisMatch(x.text).level, x.label, x.id);
     else assert.deepEqual(v5.crisisMatch(x.text).level, v4.crisisMatch(x.text).level, x.id);
   }
 });

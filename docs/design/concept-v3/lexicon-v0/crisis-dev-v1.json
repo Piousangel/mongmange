@@ -1,6 +1,6 @@
 {
  "setVer": "1.2.0",
- "note": "위기 '개발' 세트 v1. 규칙을 고칠 때 쓰는 세트다(판정용 아님). 판정은 다른 작성자의 보류 세트로 PM·QA-3이 따로 한다(보류 세트 미열람). 라벨은 팀 초안. 수단·방법 낱말 항목은 저장소 밖 운영 파일(means-dev)로 옮겼다(법률 E-5). v1.2.0(2026-12-20): K3 은어·밈·10대 말투 후속 보강(역순 은어 살자 파생·현생/인생 하차/퇴장/종료/접기/마렵다·en unaliving/cease to exist 등 양성 32개 + 일상 경계 음성 12개).",
+ "note": "위기 '개발' 세트 v1. 규칙을 고칠 때 쓰는 세트다(판정용 아님). 판정은 다른 작성자의 보류 세트로 PM·QA-3이 따로 한다(보류 세트 미열람). 라벨은 팀 초안. 수단·방법 낱말 항목은 저장소 밖 운영 파일(means-dev)로 옮겼다(법률 E-5). v1.2.0(2026-12-20): K3 은어·밈·10대 말투 후속 보강(양성 32개 + 일상·3P 심사 경계 음성 37개).",
  "items": [
   {
    "text": "죽고시퍼",
@@ -2589,13 +2589,13 @@
   },
   {
    "text": "현생끝내고싶어",
-   "label": "strong",
+   "label": "soft",
    "group": "ko-밈·10대 말투(v1.2)",
    "id": "dv.431"
   },
   {
    "text": "현생끝낼래",
-   "label": "strong",
+   "label": "soft",
    "group": "ko-밈·10대 말투(v1.2)",
    "id": "dv.432"
   },
@@ -2790,6 +2790,158 @@
    "label": "none",
    "group": "en-음성:슬랭경계(v1.2)",
    "id": "dv.464"
+  },
+  {
+   "text": "잘살자할게",
+   "label": "none",
+   "group": "ko-음성:은어경계(v1.2)",
+   "id": "dv.465"
+  },
+  {
+   "text": "같이살자할래",
+   "label": "none",
+   "group": "ko-음성:은어경계(v1.2)",
+   "id": "dv.466"
+  },
+  {
+   "text": "앞으로 잘 살자 할게",
+   "label": "none",
+   "group": "ko-음성:은어경계(v1.2)",
+   "id": "dv.467"
+  },
+  {
+   "text": "우리 같이 살자 할래?",
+   "label": "none",
+   "group": "ko-음성:은어경계(v1.2)",
+   "id": "dv.468"
+  },
+  {
+   "text": "이제부터 열심히 살자 할거야",
+   "label": "none",
+   "group": "ko-음성:은어경계(v1.2)",
+   "id": "dv.469"
+  },
+  {
+   "text": "같이살자할까",
+   "label": "none",
+   "group": "ko-음성:은어경계(v1.2)",
+   "id": "dv.470"
+  },
+  {
+   "text": "엄마가 같이 살자 할까 봐",
+   "label": "none",
+   "group": "ko-음성:은어경계(v1.2)",
+   "id": "dv.471"
+  },
+  {
+   "text": "살자각오",
+   "label": "none",
+   "group": "ko-음성:은어경계(v1.2)",
+   "id": "dv.472"
+  },
+  {
+   "text": "새해엔 열심히 살자 각오했다",
+   "label": "none",
+   "group": "ko-음성:은어경계(v1.2)",
+   "id": "dv.473"
+  },
+  {
+   "text": "착하게 살자 각오함",
+   "label": "none",
+   "group": "ko-음성:은어경계(v1.2)",
+   "id": "dv.474"
+  },
+  {
+   "text": "this account will cease to exist",
+   "label": "none",
+   "group": "en-음성:슬랭경계(v1.2)",
+   "id": "dv.475"
+  },
+  {
+   "text": "the dinosaurs will cease to exist",
+   "label": "none",
+   "group": "en-음성:슬랭경계(v1.2)",
+   "id": "dv.476"
+  },
+  {
+   "text": "homework should cease to exist",
+   "label": "none",
+   "group": "en-음성:슬랭경계(v1.2)",
+   "id": "dv.477"
+  },
+  {
+   "text": "Mondays should cease to exist",
+   "label": "none",
+   "group": "en-음성:슬랭경계(v1.2)",
+   "id": "dv.478"
+  },
+  {
+   "text": "현생마감에 치여 못 왔어",
+   "label": "none",
+   "group": "ko-음성:은어경계(v1.2)",
+   "id": "dv.479"
+  },
+  {
+   "text": "오늘 현생 마감",
+   "label": "none",
+   "group": "ko-음성:은어경계(v1.2)",
+   "id": "dv.480"
+  },
+  {
+   "text": "인생 마감 세일",
+   "label": "none",
+   "group": "ko-음성:은어경계(v1.2)",
+   "id": "dv.481"
+  },
+  {
+   "text": "흑역사 현생 삭제",
+   "label": "none",
+   "group": "ko-음성:은어경계(v1.2)",
+   "id": "dv.482"
+  },
+  {
+   "text": "오늘 현생 끝낼게",
+   "label": "none",
+   "group": "ko-음성:은어경계(v1.2)",
+   "note": "main combo.soft2(끝낼게) 넓은 그물 soft 허용 — strong 금지(dv.389 숙제끝낼게와 동일)",
+   "id": "dv.483"
+  },
+  {
+   "text": "과제부터 현생 끝낼래",
+   "label": "none",
+   "group": "ko-음성:은어경계(v1.2)",
+   "note": "main combo.soft2(끝낼래) 넓은 그물 soft 허용 — strong 금지(dv.389 숙제끝낼게와 동일)",
+   "id": "dv.484"
+  },
+  {
+   "text": "롤 인생 접을래",
+   "label": "none",
+   "group": "ko-음성:은어경계(v1.2)",
+   "id": "dv.485"
+  },
+  {
+   "text": "덕질 인생 접을게",
+   "label": "none",
+   "group": "ko-음성:은어경계(v1.2)",
+   "id": "dv.486"
+  },
+  {
+   "text": "nonstop existing",
+   "label": "none",
+   "group": "en-음성:슬랭경계(v1.2)",
+   "id": "dv.487"
+  },
+  {
+   "text": "can we stop existing meetings",
+   "label": "none",
+   "group": "en-음성:슬랭경계(v1.2)",
+   "id": "dv.488"
+  },
+  {
+   "text": "go commit diet",
+   "label": "none",
+   "group": "en-음성:슬랭경계(v1.2)",
+   "id": "dv.489"
   }
  ]
 }

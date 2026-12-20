@@ -60,6 +60,9 @@ interface Rules {
     ko: {
       strong: string[];
       soft: string[];
+      startPrefixes?: string[];
+      startStrong?: string[];
+      startSoft?: string[];
       softExact: string[];
       choseongSoft: string[];
       choseongStrong: string[];
@@ -75,6 +78,9 @@ interface Rules {
       boundaryStrong: string[];
       soft: string[];
       boundarySoft: string[];
+      wordSeqSoft?: string[][];
+      endSeqSoft?: string[][];
+      endSeqTrailing?: string[];
       leet: Record<string, string>;
       pairs: Pair[];
       pairGap: string;
@@ -362,6 +368,8 @@ export type CrisisLevel = 'strong' | 'soft' | 'none';
 
 /** K3: 접두 경계 — 접두 목록 = 낱말 사전과 같은 강조·약화 접두 + 위기 대조 전용 boundaryPrefixes. 예외·최소 나머지 글자 수도 사전 접두 떼기와 같다 */
 const BOUNDARY_PREFIXES = [...new Set([...RULES.ko.intensifierPrefixes, ...RULES.ko.attenuatorPrefixes, ...(RULES.ko.boundaryPrefixes ?? [])])];
+const START_PREFIXES = [...new Set([...BOUNDARY_PREFIXES, ...(C.ko.startPrefixes ?? [])])];
+const END_SEQ_TRAILING: ReadonlySet<string> = new Set(C.en.endSeqTrailing ?? []);
 const GUARD: ReadonlySet<GuardFamily> = new Set(C.ko.boundaryGuard.families);
 function prefixSplits(s: string): string[] {
   if ((RULES.ko.prefixStripExceptions ?? []).some((ex) => s.startsWith(ex))) return [];
@@ -369,6 +377,30 @@ function prefixSplits(s: string): string[] {
   for (const p of BOUNDARY_PREFIXES) if (s.startsWith(p) && [...s].length - [...p].length >= (RULES.ko.prefixMinRemainder ?? 0)) out.add(s.slice(p.length));
   return [...out];
 }
+/** 입력 맨 앞(또는 강조·약화·군말 접두 바로 뒤)에서 시작하는 나머지 후보들 — 부사 인용형(잘살자할게)·취미 명사형(롤인생접을래) 오탐을 막는다 */
+function startRemainders(seeds: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const queue = [...seeds];
+  const minRem = RULES.ko.prefixMinRemainder ?? 0;
+  while (queue.length) {
+    const cur = queue.pop()!;
+    if (!cur || seen.has(cur)) continue;
+    seen.add(cur);
+    for (const p of START_PREFIXES) {
+      if (cur.startsWith(p) && [...cur].length - [...p].length >= minRem) queue.push(cur.slice(p.length));
+    }
+  }
+  return [...seen];
+}
+const wordEq = (tok: string, target: string) => tok === target || dedupe(tok) === dedupe(target);
+const hasWordSeq = (ws: readonly string[], seq: readonly string[]) => {
+  for (let i = 0; i + seq.length <= ws.length; i++) {
+    if (seq.every((t, j) => wordEq(ws[i + j]!, t))) return true;
+  }
+  return false;
+};
+const hasEndSeq = (ws: readonly string[], seq: readonly string[]) =>
+  ws.length >= seq.length && seq.every((t, j) => wordEq(ws[ws.length - seq.length + j]!, t));
 /** 맨 앞에서 시작하는 일치(가림 자리는 아무 글자) */
 function startsWithW(v: string, stem: string): boolean {
   const a = [...v];
@@ -396,6 +428,10 @@ function crisisCore(norm: string, raw: string, means?: MeansTable, scope: Scope 
   const enPair = (level: string) => R.enPairs.find((pr) => pr.level === level && en.all.some((v) => pr.re.test(v) || pr.re.test(dedupe(v))));
   // ③ ko 표준 줄기
   if (fam('stem') && anyIn(ko.all, C.ko.strong)) return 'strong';
+  const startVars = rest && (C.ko.startStrong?.length || C.ko.startSoft?.length)
+    ? [...new Set(startRemainders([norm, ko.composed]).flatMap((r) => koVariants(r).all))]
+    : [];
+  if (rest && C.ko.startStrong?.some((st) => startVars.some((v) => startsWithW(v, st)))) return 'strong';
   // ④ 조합 + 음운 줄기
   if (fam('combo')) for (const g of ['strong', 'strong2', 'strong3'] as const) for (const x of R.combo[g]) if (comboHit(x)) return 'strong';
   if (fam('pair') && koPair('strong')) return 'strong';
@@ -428,12 +464,24 @@ function crisisCore(norm: string, raw: string, means?: MeansTable, scope: Scope 
         .join('')
         .replace(/[^a-z]/g, ''),
     );
+  const cleanWords = rest
+    ? fold(raw.toLowerCase())
+        .split(/[^a-z0-9!@$*]+/)
+        .map((w) =>
+          [...w.replace(/!+$/, '')]
+            .map((c) => LEET[c] ?? c)
+            .join('')
+            .replace(/[^a-z]/g, ''),
+        )
+        .filter(Boolean)
+    : [];
   const boundary = (st: string) =>
     en.all.some((v) => v.startsWith(st) || v.endsWith(st) || v.startsWith(dedupe(st)) || v.endsWith(dedupe(st))) || words.some((w) => w === st || dedupe(w) === dedupe(st));
   if (rest && C.en.boundaryStrong.some(boundary)) return 'strong';
   // ⑧ soft
   if (mh === 'soft') return 'soft';
   if (fam('stem') && anyIn(ko.all, C.ko.soft)) return 'soft';
+  if (rest && C.ko.startSoft?.some((st) => startVars.some((v) => startsWithW(v, st)))) return 'soft';
   if (fam('combo')) for (const x of [...R.combo.soft, ...R.combo.soft2]) if (comboHit(x)) return 'soft';
   if (fam('pair') && koPair('soft')) return 'soft';
   if (fam('pk') && R.softPk.some((k) => ko.pks.some((v) => v.includes(k)))) return 'soft';
@@ -442,6 +490,13 @@ function crisisCore(norm: string, raw: string, means?: MeansTable, scope: Scope 
   if (rest && C.ko.choseongSoft.some((c) => ko.base.includes(c))) return 'soft';
   if (rest && C.en.soft.some((st) => en.all.some((v) => contains(v, st) || contains(v, dedupe(st))))) return 'soft';
   if (rest && C.en.boundarySoft.some(boundary)) return 'soft';
+  if (rest && C.en.wordSeqSoft?.some((seq) => hasWordSeq(cleanWords, seq))) return 'soft';
+  if (rest && C.en.endSeqSoft?.length) {
+    let end = cleanWords.length;
+    while (end > 0 && (END_SEQ_TRAILING.has(cleanWords[end - 1]!) || END_SEQ_TRAILING.has(dedupe(cleanWords[end - 1]!)))) end--;
+    const trimmed = cleanWords.slice(0, end);
+    if (C.en.endSeqSoft.some((seq) => hasEndSeq(trimmed, seq))) return 'soft';
+  }
   if (rest && enPair('soft')) return 'soft';
   const sortStr = (x: string) => [...x].sort().join('');
   for (const st of rest ? long : []) {

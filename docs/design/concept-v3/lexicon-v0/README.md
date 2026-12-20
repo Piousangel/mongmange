@@ -15,7 +15,7 @@
 | `ko-lex.json`·`en-lex.json`(경로 `packages/core/src/v3/data/`) | **런타임판 — 생성물이라 손으로 고치지 않는다.** 정본에서 `review`·`source`·`pos`·`note`를 걷어 낸 것(`id·lemma·forms·sense·intensity·flags`만, 항목 하나에 한 줄). 앱·서버 번들은 이 파일만 가져온다. 내용·`lexVer`는 정본과 같다 |
 | (절차) | 정본(`ko-sample.json`·`en-sample.json`)을 고친 뒤 `node scripts/lexicon-runtime.mjs`로 런타임판을 다시 만든다. `node scripts/lexicon-runtime.mjs --check`는 쓰지 않고 어긋난 파일 이름만 찍는다(어긋나면 exit 1). core 시험 `v3-lexicon-runtime`·`v3-lexicon`도 같은 것을 본다 |
 | `rules-v0.json` | 정규화·대조 규칙 **v0.5(`rulesVer` `0.5.0`)**(v0.4 완곡 핵·[대상]×[서술] 조합쌍·자해 조합·영어 구문 끼움·스포츠 예외·`normalizationOrder` + V26 섭식 soft 묶음 + **v0.5 K3 한국어 접두 경계 `ko.boundaryPrefixes`·`crisis.ko.boundaryGuard`**; `0.4.0` 동결본은 `rules-v0.4.0.json`). `order` 배열 순서가 곧 우선순위다. 위기 대조 전용 `crisis` 절(조합 규칙·음운 키·접두 경계·수단어 **해시**)이 있다. **수단·방법 낱말 평문은 없다** |
-| `crisis-dev-v1.json` | **위기 개발 세트 v1.2**(규칙을 고칠 때 쓰는 세트, 판정용 아님): 위기 339개(v1.1 307 + K3 은어·밈·10대 말투 후속 32) + 음성 125개(v1.1 113 + 은어 경계 12). v0의 `crisis-test-v0.json`을 대신한다(그 파일은 수단어 평문이 있어 지웠다. 수단어 항목 11개는 저장소 밖 운영 파일로 옮겼다) |
+| `crisis-dev-v1.json` | **위기 개발 세트 v1.2**(규칙을 고칠 때 쓰는 세트, 판정용 아님): 위기 339개(v1.1 307 + K3 은어·밈·10대 말투 후속 32) + 음성 150개(v1.1 113 + 은어·3P 심사 경계 37). v0의 `crisis-test-v0.json`을 대신한다(그 파일은 수단어 평문이 있어 지웠다. 수단어 항목 11개는 저장소 밖 운영 파일로 옮겼다) |
 | `crisis-holdout-v1.json`·`crisis-holdout-v2.json` | 다른 작성자의 **보류 세트**. 팀은 열지 않았다. v0.3은 v2에서 미통과였다. 다음 판정은 **보류 세트 v3**(PM) |
 | `eval/` | 안전 검수의 재구현·측정 스크립트(node). v0.4 동결 평가기(`crisis-match-v04.mjs`, `rules-v0.4.0.json`)와 v0.5 접두 경계 평가기(`crisis-match-v05.mjs`, `rules-v0.json` `0.5.0`)·측정기(`measure-k3.mjs`·`run-holdout-v05.mjs`)를 함께 둔다 |
 | `llm-expansion.md` | 5천 어로 넓힐 때 쓸 LLM 프롬프트 설계와 검수 기준(호출하지 않음) |
