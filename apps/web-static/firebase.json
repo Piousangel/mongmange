@@ -304,6 +304,40 @@
             "value": "public, max-age=300"
           }
         ]
+      },
+      {
+        "source": "/recruit",
+        "headers": [
+          {
+            "key": "Content-Security-Policy",
+            "value": "frame-ancestors 'none'"
+          },
+          {
+            "key": "X-Frame-Options",
+            "value": "DENY"
+          },
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=300"
+          }
+        ]
+      },
+      {
+        "source": "/en/recruit",
+        "headers": [
+          {
+            "key": "Content-Security-Policy",
+            "value": "frame-ancestors 'none'"
+          },
+          {
+            "key": "X-Frame-Options",
+            "value": "DENY"
+          },
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=300"
+          }
+        ]
       }
     ],
     "rewrites": [
@@ -352,6 +386,14 @@
       {
         "source": "/en/privacy",
         "destination": "/en/privacy/index.html"
+      },
+      {
+        "source": "/recruit",
+        "destination": "/recruit/index.html"
+      },
+      {
+        "source": "/en/recruit",
+        "destination": "/en/recruit/index.html"
       }
     ]
   }

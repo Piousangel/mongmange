@@ -10,6 +10,7 @@
 // 두 모드 모두 내부 메모·기입 칸([ … ])이 렌더 HTML에 남으면 빌드 실패(build.mjs ⑦, W7·K32).
 import { readFileSync } from 'node:fs';
 import { markdownToHtml, stripInternal } from './markdown.mjs';
+import { RECRUIT_META, renderRecruitBody } from './recruit.mjs';
 
 /** 사실을 마지막으로 정본과 대조한 날(sitemap lastmod·facts '마지막 확인') */
 export const FACTS_CHECKED = '2026-11-25';
@@ -36,6 +37,8 @@ export const PAGES = [
   { path: '/en/press', file: 'en/press/index.html', lang: 'en', index: true, pair: '/press' },
   { path: '/privacy', file: 'privacy/index.html', lang: 'ko', index: true, pair: '/en/privacy' },
   { path: '/en/privacy', file: 'en/privacy/index.html', lang: 'en', index: true, pair: '/privacy' },
+  { path: '/recruit', file: 'recruit/index.html', lang: 'ko', index: true, pair: '/en/recruit' },
+  { path: '/en/recruit', file: 'en/recruit/index.html', lang: 'en', index: true, pair: '/recruit' },
   // 손으로 쓴 기존 페이지(B2) — 한·영 한 파일
   { path: '/delete', file: 'delete/index.html', lang: 'ko', index: true, handwritten: true, appOnly: true },
   // 페이지만 모드 전용 404(Cloudflare Pages는 맨 위 404.html이 없으면 없는 주소에 첫 화면을 200으로 준다 — 12-13 총괄 curl).
@@ -154,7 +157,7 @@ export const FACTS = {
 /** 화면 문구(사실이 아닌 안내·제목) */
 const UI = {
   ko: {
-    nav: [['/', '소개'], ['/facts', '사실'], ['/press', '프레스킷'], ['/privacy', '개인정보']],
+    nav: [['/', '소개'], ['/facts', '사실'], ['/press', '프레스킷'], ['/privacy', '개인정보'], ['/recruit', RECRUIT_META.ko.navLabel]],
     other: 'English', skip: '본문으로 건너뛰기', navLabel: '사이트',
     real: '실제 앱 화면',
     winter: '아직 만들고 있어요', winterBody: '테스트를 마치면 스토어에서 만날 수 있어요.',
@@ -174,7 +177,7 @@ const UI = {
     footer: '몽망이 키우기',
   },
   en: {
-    nav: [['/en', 'About'], ['/en/facts', 'Facts'], ['/en/press', 'Press kit'], ['/en/privacy', 'Privacy']],
+    nav: [['/en', 'About'], ['/en/facts', 'Facts'], ['/en/press', 'Press kit'], ['/en/privacy', 'Privacy'], ['/en/recruit', RECRUIT_META.en.navLabel]],
     other: '한국어', skip: 'Skip to content', navLabel: 'Site',
     real: 'Actual app screen',
     winter: 'Still in the making', winterBody: 'Once testing is done, it will be on the stores.',
@@ -244,6 +247,12 @@ blockquote { margin: 1rem 0; padding: 0 0 0 1rem; border-left: 3px solid var(--l
 .hero figure img { max-height: 15rem; object-fit: contain; }
 .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0 1.5rem; background: var(--ink); color: var(--paper); border-radius: 2.75rem; font-weight: 700; text-decoration: none; }
 .btn:focus-visible { outline: 3px solid #8a6d3b; outline-offset: 3px; }
+.btn-sub { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0 1.25rem; background: var(--card); color: var(--ink); border: 1.5px solid var(--ink); border-radius: 2.75rem; font-weight: 700; text-decoration: none; }
+.btn-sub:focus-visible { outline: 3px solid #8a6d3b; outline-offset: 3px; }
+.actions { display: flex; flex-wrap: wrap; gap: .75rem; margin: 1.25rem 0 .75rem; }
+.box ul { margin: 0; padding-left: 1.25rem; }
+.box li { margin-bottom: .5rem; }
+.box li:last-child { margin-bottom: 0; }
 .cond { font-size: .9375rem; margin: -.25rem 0 0; }
 .steps { padding-left: 1.25rem; }
 .steps li { margin-bottom: .75rem; }
@@ -529,6 +538,11 @@ export function renderSite({ origin, privacyMd, mode = 'prelaunch', scope = 'ful
       description = `${f.tagline} ${u.pressLead}`;
       body = press(lang, scope);
       ld = jsonLd('press', lang, origin, scope);
+    } else if (page.path.endsWith('/recruit')) {
+      title = `${RECRUIT_META[lang].title} · ${f.name}`;
+      description = RECRUIT_META[lang].description;
+      body = renderRecruitBody({ lang, scope, facts: f, ui: u, contact: CONTACT, fig, pathOf: p });
+      ld = jsonLd('recruit', lang, origin, scope);
     } else if (page.path.endsWith('/privacy')) {
       const md = mode === 'launch' ? privacyMd[lang] : privacyMd.tester?.[lang];
       if (typeof md !== 'string') throw new Error(`${mode === 'launch' ? '처리방침 정본' : '테스터판 방침'}(${lang})이 없다`);
@@ -597,6 +611,8 @@ ${list(ko.rows)}
 - [프레스킷](${origin}${urlOf('/press', scope)}): 한국어 프레스킷
 - [${pv[0]}](${origin}${urlOf('/en/privacy', scope)}): ${mode === 'launch' ? 'privacy policy for the app' : 'privacy policy for the Android closed test build and test sign-up email'}
 - [${pv[1]}](${origin}${urlOf('/privacy', scope)}): ${mode === 'launch' ? '앱 개인정보처리방침' : 'Android 비공개 테스트 빌드와 테스트 신청 메일의 개인정보처리방침'}
+- [Tester recruitment](${origin}${urlOf('/en/recruit', scope)}): how to join the Android closed test, requirements, and privacy notice
+- [테스터 모집](${origin}${urlOf('/recruit', scope)}): Android 비공개 테스트 참여 안내, 신청 링크, 구글 그룹과 개인정보 안내
 ${scope === 'pages' ? '' : `- [Delete your data](${origin}${urlOf('/delete', scope)}): how to delete what you stored on the server
 `}
 ## Optional

@@ -27,12 +27,13 @@
 | Cloudflare 분석 끄기·구글 그룹 회원 목록 소유자만·hello@ 시험 메일 | 그대로 | 2 | 총괄 · **hello@ 도착 확인 12-17**(메일 전달 기록 Forwarded) · 분석: 페이지 태그 0, Web Analytics 목록에 mongmang.ink 항목 없음(12-17) · 그룹 회원 목록은 미확인 |
 | 테스터 버튼 켜기 | 그룹 권한 고친 뒤. 주소 = 구글 폼 A 미리 채운 링크(src=site). 총괄이 주소를 주면 팀이 버튼판을 빌드 | 2 | 그룹 권한 뒤 |
 | 테스터 모집 글 채널별 게시(`tester-recruit/posts.md`) | 1차(지인·카페 일반 소개)는 지금, 품앗이 2차는 트랙 게시 날. 묶음 `tester-recruit/wave-2026-12-17.md` | 2 | **1차 묶음 총괄에 보냄 12-17**(msg_b22276424e68) · 그룹 권한 완료 12-17 · **지인 글 오너가 보냄 12-17 22:2x 이전** · **카페 글은 오너 직접 게시**(총괄 도구가 네이버를 막음, 오너 22:2x 답 올리기 원함 — 글 주소 대기) · 2차 Reddit은 오너 직접 |
+| 테스터 모집 페이지 제작(`/recruit`, `/en/recruit`) | `apps/web-static` 정적 페이지로 제작(확인된 폼 A·구글 그룹·개인정보처리방침 링크 사용, 자리 표시 0) | 2 | **제작·로컬 검증 완료 12-20(미배포)** — 외부 배포·Cloudflare Pages 재배포·네이버 카페 게시 보류 |
 | Play Console 앱 만들기·비공개 트랙 AAB·검토 제출, 처리방침 URL·Data safety | 대본 `release/play-closed-test-walkthrough.md`. 본인 확인이 끝나야 함 | 2 | 본인 확인 뒤 |
 | 스토어 등록정보(아이콘·그래픽·스크린샷) 올리기 | 12-24 새 캐릭터 판으로 | 2 | 12-24 |
 | 프로덕션 접근 신청·스토어 제출·TestFlight 심사·출시 메일·출시 글·보도자료·피처링 추천서 | 각 날짜에 글을 미리 드림 | 2 | 12-30~01-19 |
 | B6 서버 배포의 명령 실행 부분 | `ops/b6-owner-guide.md` | 2 | 로그인 뒤 |
-| Play 본인 확인(신분증·전화 인증) | 가장 긴 길 — 먼저 | 3 | 조치 필요 |
-| Apple Developer 가입(99 USD)·Supabase Pro·게임제작업 등록·Apple Small Business·정산 정보 | 날짜는 순서표 | 3 | 대기 |
+| Play 본인 확인(신분증·전화 인증) | 가장 긴 길 — 먼저 | 3 | **진행 중 12-20** — 1/3 완료, 2/3 제출 화면에서 막힘(Home Chat에서 오너와 해결 중) |
+| Apple Developer 가입(99 USD)·Supabase Pro·게임제작업 등록·Apple Small Business·정산 정보 | 날짜는 순서표 | 3 | **12-20 결정: Apple Developer 이번 주 안에 가입 예정**(iOS 01-07 TestFlight 일정 유지) · 나머지 대기 |
 | B6·OTA의 gcloud 로그인·결제 연결·비밀값 | 대본 있음 | 3 | 대기 |
 | SNS·커뮤니티 계정 만들기, Meta 개발자 앱 | 계정·비밀번호 | 3 | 대기 |
 | 처리방침 확인 4건·게시용 방침 고칠 문장의 사실 확인, 운영자 정보 | `release/privacy-crosscheck-2026-12-16.md` 끝 | 3 | 대기 |
@@ -57,7 +58,7 @@
 
 | # | 언제 | 무엇 | 시간 | 대본·준비물 | 상태 |
 |---|---|---|---|---|---|
-| 0 | **지금(12-12~13), 가장 먼저** | **Play 본인 확인 다시 하기**: Console 홈 '계정 확인' → 공문서 업로드(오너 직접), 전화번호 인증. 올리기 전에 같이 볼 것: 결제 프로필의 이름·주소가 신분증과 글자 하나까지 같은지(앞 시도는 '인증 정보에 문제'로 거절), 사진이 선명한지. 심사에 며칠 걸릴 수 있어 이것이 지금 가장 긴 길이다 | 20분 + 심사 | 총괄 봇 12-12 알림 | **조치 필요** |
+| 0 | **지금(12-12~13), 가장 먼저** | **Play 본인 확인 다시 하기**: Console 홈 '계정 확인' → 공문서 업로드(오너 직접), 전화번호 인증. 올리기 전에 같이 볼 것: 결제 프로필의 이름·주소가 신분증과 글자 하나까지 같은지(앞 시도는 '인증 정보에 문제'로 거절), 사진이 선명한지. 심사에 며칠 걸릴 수 있어 이것이 지금 가장 긴 길이다 | 20분 + 심사 | 총괄 봇 12-12 알림 | **진행 중 12-20**(1/3 완료, 2/3 제출 화면 막힘 — Home Chat 해결 중) |
 | 1 | 12-12 | 확인 질문에 답하기(아래) | 10분 | 이 문서 | 대기 |
 | 2 | 12-13 | 처리방침 기입값 확인(운영자 실명, 연락 이메일, '행복가게' 상호 표기 여부). 가화만사성 `docs/plans/14-launch-checklist.md` U3에 12-03 오너 확정값이 있다. 같은 사업자면 "그 값 그대로 쓸까요"만 확인한다. 팀이 사이트를 빌드하면 **Cloudflare Pages에 같이 올리고 `mongmang.ink`에 붙인다**(지금 도메인에 DNS 기록이 없어 사이트가 안 열림). 오너는 Cloudflare 로그인과 '배포' 버튼 | 10분 + 15분 | `docs/release/site-cloudflare-pages.md`(대본), DECISIONS 12-12 '대본 팀 결정' | **값 확정·빌드 끝(12-12 22:50)** — 오너 답(총괄 경유) '추천대로': 상호 가화 U3 값 그대로, 시행일 2026-12-13. 올릴 폴더 `apps/web-static/public/`(15개 파일, 448KB, `_headers` 포함). **12-13 11:00 `mongmang.ink`·`www` 연결됨(오너), 404 판 재배포됨, 팀 curl 확인: 페이지 8개(308→200)·404 3개·헤더 4종·시행일·상호 OK. 발견: Cloudflare 이메일 가림이 문의 메일을 '[email protected]'로 바꿈 → `<!--email_off-->` 판 재빌드, **재배포는 오너 한 줄 다시 필요(결정함 맨 위 카드)**. 추가 발견(총괄): 브라우저로 열면 Cloudflare Web Analytics 비컨 태그가 자동 삽입됨(CSP가 막아 전송은 없음, /facts '분석 도구 안 씀'과 어긋남) → **끄기 = 오너 한 줄(결정함 카드), 팀 반대 없음**. 사이트 잔여(12-15 점검 의제): favicon 404, 끝 슬래시 308 vs canonical, OG 크기 태그, JSON-LD offers(web-press.md와 시험이 서로 다름), '겨울에 만나요'.** 앞선 기록: 총괄이 `mongmang-site.pages.dev`에 올림(200·시행일 확인). 404.html 넣은 16개 판 다시 올리기는 총괄 안전장치가 막음 → **오너가 총괄 채팅에 "몽망 사이트 재배포해줘" 한 줄**(또는 직접 업로드). **남은 오너 손일: Cloudflare에서 `mongmang.ink`·`www` 도메인 연결(총괄 안전장치가 막음, 결정함 카드)** → 팀 curl·헤더·404·hello@ 메일 확인. Play 처리방침 주소 = `https://mongmang.ink/privacy` |
 | 3 | 12-13 | 구글 그룹 1개와 구글 폼 2개(테스트·알림 / 피드백) 만들기, 미리 채운 링크 받기 | 20분 | `docs/marketing/tester-recruit/owner-setup-12-13.md` | **12-13 10:00 총괄 대행** — 팀 결정값(누구나 가입, 회원 목록·글쓰기 관리자만, 주소 후보 mongmangi-testers 순, 폼 이메일 자동 수집·1회 제한 끔)을 12-12 23:00 총괄에 전달. **12-13: 폼 A·B 만들어짐(같은 구글 계정, 미리 채운 링크 10개는 총괄 보고서). 문구 고침 3곳 반영 완료(10:35 총괄 curl). 남은 오너 손일: 구글 그룹 [만들기] 뒤 reCAPTCHA(결정함 카드), 주소 `mongmangi-testers` 시도 중** → **12-13 10:56 오너가 만듦: `mongmangi-testers@googlegroups.com`(가입 링크 https://groups.google.com/g/mongmangi-testers). 권한 저장값 확인(12-13 총괄 읽기): 가입=누구나 OK, 회원 이메일 보기=관리자 OK, 그런데 **대화 보기·게시·회원 보기가 '그룹 멤버'(결정값은 그룹 소유자) → 오너가 세 줄을 바꾸기 전에는 그룹 링크·폼 A·모집 글을 게시하지 않는다**(총괄 안전장치가 막아 결정함 카드)** |
@@ -69,7 +70,7 @@
 | 9 | 트랙 게시 날 | 본인 폰으로 옵트인·설치 확인, Play 앱 서명 키 SHA-256 두 개를 팀에 알려 주기(공개 값) | 15분 | walkthrough 5단계 | 대기 |
 | 10 | 12-15~17 | B6 서버 배포: 오너가 `gcloud` 로그인·결제 연결·비밀값 입력을 맡고, 나머지 명령은 이 Mac에서 같이 실행한다. 두 번에 나눠도 된다 | 85~135분 | `docs/ops/b6-owner-guide.md` | 대기 |
 | 11 | 12-18 | 위기 낱말 전문가 검수(상담 109 운영 확인) | — | `docs/ops/crisis-resources.md` | 대기 |
-| 12 | 12-19 전 | Apple Developer 가입(연 99 USD), Play Console에 처리방침 URL·Data safety 최종 반영 | 20분 + 심사 | walkthrough 2단계 | 확인 필요 |
+| 12 | 12-19 전 | Apple Developer 가입(연 99 USD), Play Console에 처리방침 URL·Data safety 최종 반영 | 20분 + 심사 | walkthrough 2단계 | **12-20 결정: 이번 주 안에 가입 예정**(iOS 01-07 TestFlight 일정 유지) |
 | 13 | 12-27~01-02 | 사람 테스터 6~8명 시험 일정 잡기(V47) | — | 팀이 모집 | 대기 |
 | 14 | 12-30 전후 | 프로덕션 접근 신청 제출 | 30분 | `tester-recruit/production-access-answers.md` | 대기 |
 | 15 | 01-06 | 스토어 제출(스크린샷이 RC1과 다르면 직전에 한 번 더) | — | store-listing | 대기 |
@@ -111,6 +112,14 @@
 7. 알림 권한 허용 → 다음 날 아침 알림이 하루 1통만 오는지(R8, 다음 날 확인)
 8. 공유 버튼 → 시스템 공유 창이 열리는지(인스타·스레드·카톡 직접 공유는 플래그 꺼짐이라 이번에는 안 보이는 게 정상)
 이상한 곳은 화면 녹화나 캡처 한 장과 번호만 주시면 된다.
+
+## 12-20 09:23 결정보드 반영
+- **Apple Developer**: 오너가 이번 주 안에 가입 예정(몽망이 iOS 01-07 TestFlight 일정 유지).
+- **Play 본인 확인(`makhimupsi`)**: 1/3 완료, 2/3 제출 화면에서 막힘(Home Chat에서 오너와 해결 중).
+- **테스터 모집 페이지**: `apps/web-static`에 `/recruit` · `/en/recruit` 제작·빌드·로컬 검증 완료(미배포 — 외부 배포·Cloudflare Pages 재배포·네이버 카페 게시는 승인 전 보류).
+  - 반영 링크: 신청 폼 A(`entry.1933707440=recruit`), 구글 그룹(`https://groups.google.com/g/mongmangi-testers`), 개인정보 처리방침(`/privacy`, `/en/privacy`), 문의 메일(`hello@mongmang.ink`). Play 옵트인 링크는 비공개 트랙 게시 전이라 넣지 않음.
+- **S25 실기기 설치 요청**: 현재 Mac 연결 기기 0대. EAS 내부 시험 APK versionCode 6 링크(`https://expo.dev/accounts/piousangels-team/projects/mongmange/builds/cb813514-521a-470b-a603-66def03c18fe`)에서 Install 버튼 또는 QR 코드로 S25에 직접 설치(앱 이름 `몽망이 키우기 (시험)`).
+- **임시 파일 정리**: `/Users/hyunseok/projects/mongmang/.playwright-mcp` 임시 로그·캡처 정리 완료(1.4G → 4.0K, `.gitignore` 보존).
 
 ## 12-16 밤 추가 (처리방침 대조, `docs/release/privacy-crosscheck-2026-12-16.md`)
 - `eas env`로 `closed-test` 환경에 `EXPO_PUBLIC_API_BASE`·`STATIC_BASE`·`SUPABASE_*`가 없는지 확인(팀은 EAS 환경 변수를 읽지 않음). 있으면 테스터판 방침 '보내는 것 0'이 틀어진다.

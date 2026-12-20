@@ -52,6 +52,7 @@ import {
 } from '@mong/contract';
 import { buildSync } from 'esbuild';
 import { stripInternal } from './markdown.mjs';
+import { RECRUIT_EXTERNAL_URLS } from './recruit.mjs';
 import { CONTACT, effectiveLabels, hasOfficerSlot, MODES, pagesOf, readPrivacy, renderSite, SCOPES, urlOf } from './site.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -578,6 +579,10 @@ export function check(out, v) {
     // 테스터 버튼 주소(TESTER_JOIN_URL) 하나만, 첫 화면에서만
     // HTML 속성에는 &가 &amp;로 들어간다(구글 폼 미리 채운 링크 등). 형식 검사가 따옴표·꺾쇠를 막으므로 바뀌는 글자는 &뿐이다
     if (v.testerJoinUrl && (rel === 'index.html' || rel === 'en/index.html')) allowed.push(new RegExp(`^${v.testerJoinUrl.replace(/&/g, '&amp;').replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}$`));
+    // 테스터 모집 페이지(/recruit · /en/recruit): 확인된 신청 폼 A와 구글 그룹 링크만 허용
+    if (rel === 'recruit/index.html' || rel === 'en/recruit/index.html') {
+      for (const u of RECRUIT_EXTERNAL_URLS) allowed.push(new RegExp(`^${u.replace(/&/g, '&amp;').replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}$`));
+    }
     // 위험한 스킴(javascript:·data:·vbscript:) 링크·자원 금지(리뷰 L4)
     for (const [, attr, url] of html.matchAll(/\s(href|src|action|formaction|srcset|poster)\s*=\s*["']?\s*((?:javascript|data|vbscript)\s*:[^"'\s>]*)/gi)) {
       problems.push(`${rel}: 위험한 스킴 ${attr}="${url.slice(0, 20)}"`);

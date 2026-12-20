@@ -98,6 +98,7 @@ describe('정상 빌드', () => {
       'en/index.html',
       'en/press/index.html',
       'en/privacy/index.html',
+      'en/recruit/index.html',
       'facts/index.html',
       'favicon.ico',
       'icon.png',
@@ -108,6 +109,7 @@ describe('정상 빌드', () => {
       'llms.txt',
       'press/index.html',
       'privacy/index.html',
+      'recruit/index.html',
       'robots.txt',
       'sitemap.xml',
     ]);
