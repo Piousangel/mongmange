@@ -83,9 +83,19 @@ const ALLOWED_D05_PHRASES_RE = /no\s+ads\s+that\s+cover\s+the\s+screen|화면을
 const STANDALONE_MONETIZATION_PROMISE_RE =
   /광고(?:가|는|은)?\s*없|결제(?:가|는|은)?\s*없|\bno\s+ads\b|\bad[-\s]?free\b|\bno\s+(?:in-app\s+)?(?:payments?|purchases?)\b/i;
 const REVIEW_MLKIT_NEGATED_RE =
-  /(?:(?:\bML\s*Kit\b|Digital\s*Ink|손글씨\s*인식)\s*(?:미포함|제외|없음|사용\s*안\s*함)|(?:모델\s*내려받기|네트워크)(?:[·,\s]*(?:모델\s*내려받기|네트워크))*\s*(?:이|가)?\s*필요하지\s*않(?:다|음|아요|습니다)?|\b(?:(?:ML\s*Kit|Digital\s*Ink|handwriting\s+recognition)\s+(?:is\s+)?not\s+included|(?:no|without)\s+(?:ML\s*Kit|Digital\s*Ink|handwriting\s+recognition|model\s+download)|does\s+not\s+(?:use|include|require|download)\s+(?:ML\s*Kit|Digital\s*Ink|handwriting\s+recognition|(?:a\s+|the\s+)?(?:handwriting\s+|recognition\s+)?model))\b)/gi;
+  /(?:(?:\bML\s*Kit\b|Digital\s*Ink|손글씨\s*인식)\s*(?:미포함|제외|없음|사용\s*안\s*함)|모델\s*내려받기\s*0|(?:모델\s*내려받기|네트워크)(?:[·,\s]*(?:모델\s*내려받기|네트워크))*\s*(?:이|가)?\s*필요하지\s*않(?:다|음|아요|습니다)?|\b(?:(?:ML\s*Kit|Digital\s*Ink|handwriting\s+recognition)\s+(?:is\s+)?not\s+included|(?:no|without)\s+(?:ML\s*Kit|Digital\s*Ink|handwriting\s+recognition|model\s+download)|does\s+not\s+(?:use|include|require|download)\s+(?:ML\s*Kit|Digital\s*Ink|handwriting\s+recognition|(?:a\s+|the\s+)?(?:handwriting\s+|recognition\s+)?model))\b)/gi;
 const REVIEW_MLKIT_MENTION_RE =
   /\bML\s*Kit\b|Digital\s*Ink|손글씨\s*인식|handwriting\s+recognition|모델(?:을)?\s*(?:한\s*번\s*)?내려받|model\s+download|downloads?\s+(?:the\s+|a\s+)?(?:handwriting|recognition|ink)\s+model/i;
+const HANDWRITING_LEFTOVER_RE = /손글씨|글씨의\s*모양|사람마다\s*달라|\bhandwriting\b|No\s+two\s+hands\s+write|shape\s+of\s+your\s+writing/i;
+const FORBIDDEN_IOS_PERMISSIONS = [
+  ['NSPhotoLibraryUsageDescription', '전체 사진첩 읽기'],
+  ['NSMicrophoneUsageDescription', '마이크'],
+  ['NSCameraUsageDescription', '카메라'],
+  ['NSMotionUsageDescription', '모션·걸음 센서'],
+  ['NSLocationWhenInUseUsageDescription', '위치(사용 중)'],
+  ['NSLocationAlwaysAndWhenInUseUsageDescription', '위치(항상)'],
+  ['NSUserTrackingUsageDescription', 'ATT 추적'],
+];
 const FORBIDDEN_SCREEN_NOTE_RE = /위기|10a|stay[-_]?close|이야기\s*나눌\s*곳|알림\s*권한/i;
 
 /** PNG 바이너리 머리(IHDR + tRNS 여부) 읽기. 외부 의존성 0 */
@@ -173,8 +183,13 @@ function findPluginEntry(plugins, name) {
   return null;
 }
 
-/** 1. 스토어·TestFlight·Play 빌드 설정·권한 최소화·위젯 App Group 정합성 */
-export function checkStoreConfig({ appJson, easJson, widgetTargetSrc, launcherPluginSrc }) {
+function findPluginIndex(plugins, name) {
+  if (!Array.isArray(plugins)) return -1;
+  return plugins.findIndex((p) => p === name || (Array.isArray(p) && p[0] === name));
+}
+
+/** 1. 스토어·TestFlight·Play 빌드 설정·권한 최소화·PrivacyInfo·위젯 서명/App Group 정합성 */
+export function checkStoreConfig({ appJson, easJson, widgetTargetSrc, widgetPrivacyPlist, launcherPluginSrc }) {
   const errors = [];
   const expo = appJson?.expo ?? {};
   const ios = expo.ios ?? {};
@@ -193,15 +208,17 @@ export function checkStoreConfig({ appJson, easJson, widgetTargetSrc, launcherPl
     errors.push(`android.package 불일치: ${String(android.package)}`);
   }
 
-  // iOS TestFlight 필수 Info.plist 키·권한 최소화
+  // iOS TestFlight 필수 Info.plist 키·미사용 권한 0
   if (plist.ITSAppUsesNonExemptEncryption !== false) {
     errors.push('ios.infoPlist.ITSAppUsesNonExemptEncryption는 boolean false여야 함(TestFlight 수출 규정)');
   }
   if (typeof plist.NSPhotoLibraryAddUsageDescription !== 'string' || plist.NSPhotoLibraryAddUsageDescription.trim().length < 5) {
     errors.push('ios.infoPlist.NSPhotoLibraryAddUsageDescription 누락 또는 비어 있음');
   }
-  if (plist.NSPhotoLibraryUsageDescription !== undefined) {
-    errors.push('ios.infoPlist.NSPhotoLibraryUsageDescription(전체 사진첩 읽기)이 불필요하게 선언됨');
+  for (const [key, label] of FORBIDDEN_IOS_PERMISSIONS) {
+    if (plist[key] !== undefined) {
+      errors.push(`ios.infoPlist.${key}(${label})이 불필요하게 선언됨`);
+    }
   }
   const locs = Array.isArray(plist.CFBundleLocalizations) ? plist.CFBundleLocalizations : [];
   for (const l of ['en', 'ko']) {
@@ -209,6 +226,43 @@ export function checkStoreConfig({ appJson, easJson, widgetTargetSrc, launcherPl
   }
   if (!launcherPluginSrc.includes('CFBundleDisplayName') || !launcherPluginSrc.includes('NSPhotoLibraryAddUsageDescription')) {
     errors.push('withLauncherName.js에 ko iOS CFBundleDisplayName / NSPhotoLibraryAddUsageDescription 현지화 누락');
+  }
+
+  // Apple Privacy Manifest(ITMS-91053 방지): 본 앱 + iOS 위젯 확장(.appex)
+  const pm = ios.privacyManifests;
+  if (!pm || typeof pm !== 'object' || Array.isArray(pm)) {
+    errors.push('ios.privacyManifests 누락(App Store / TestFlight ITMS-91053 방지)');
+  } else {
+    if (pm.NSPrivacyTracking !== false) {
+      errors.push('ios.privacyManifests.NSPrivacyTracking는 boolean false여야 함');
+    }
+    if (!Array.isArray(pm.NSPrivacyTrackingDomains) || pm.NSPrivacyTrackingDomains.length > 0) {
+      errors.push('ios.privacyManifests.NSPrivacyTrackingDomains는 빈 배열([])이어야 함');
+    }
+    if (!Array.isArray(pm.NSPrivacyCollectedDataTypes)) {
+      errors.push('ios.privacyManifests.NSPrivacyCollectedDataTypes는 배열이어야 함');
+    }
+    const apiTypes = Array.isArray(pm.NSPrivacyAccessedAPITypes) ? pm.NSPrivacyAccessedAPITypes : [];
+    const ud = apiTypes.find((t) => t?.NSPrivacyAccessedAPIType === 'NSPrivacyAccessedAPICategoryUserDefaults');
+    const udReasons = Array.isArray(ud?.NSPrivacyAccessedAPITypeReasons) ? ud.NSPrivacyAccessedAPITypeReasons : [];
+    for (const reason of ['CA92.1', '1C8F.1']) {
+      if (!udReasons.includes(reason)) {
+        errors.push(`ios.privacyManifests UserDefaults 필수 사유 '${reason}' 누락`);
+      }
+    }
+  }
+  if (typeof widgetPrivacyPlist !== 'string' || !widgetPrivacyPlist.trim()) {
+    errors.push('apps/mobile/targets/widget/PrivacyInfo.xcprivacy 누락(위젯 확장 ITMS-91053 방지)');
+  } else {
+    if (!/<key>NSPrivacyTracking<\/key>\s*<false\s*\/>/.test(widgetPrivacyPlist)) {
+      errors.push('targets/widget/PrivacyInfo.xcprivacy에 NSPrivacyTracking=false 누락');
+    }
+    if (
+      !/<key>NSPrivacyAccessedAPIType<\/key>\s*<string>NSPrivacyAccessedAPICategoryUserDefaults<\/string>/.test(widgetPrivacyPlist) ||
+      !widgetPrivacyPlist.includes('<string>1C8F.1</string>')
+    ) {
+      errors.push('targets/widget/PrivacyInfo.xcprivacy에 UserDefaults App Group 사유 1C8F.1 누락');
+    }
   }
 
   // 권한 최소화: 마이크 0, ML Kit 0
@@ -221,7 +275,7 @@ export function checkStoreConfig({ appJson, easJson, widgetTargetSrc, launcherPl
     errors.push('withInkRecognizer는 1.0(키보드판)에서 enabled: false여야 함');
   }
 
-  // iOS 위젯 App Group 정합성
+  // iOS 위젯 App Group·번들 ID·팀 ID 전달 순서 정합성
   const appGroup = plist.MongAppGroup;
   const entGroups = ios.entitlements?.['com.apple.security.application-groups'];
   if (appGroup !== 'group.com.piousangel.mongmange') {
@@ -230,16 +284,38 @@ export function checkStoreConfig({ appJson, easJson, widgetTargetSrc, launcherPl
   if (!Array.isArray(entGroups) || !entGroups.includes(appGroup)) {
     errors.push('ios.entitlements App Group이 infoPlist.MongAppGroup과 일치하지 않음');
   }
-  if (!widgetTargetSrc.includes('com.apple.security.application-groups') || !widgetTargetSrc.includes("deploymentTarget: '16.4'")) {
-    errors.push('targets/widget/expo-target.config.js에 App Group 전달 또는 deploymentTarget 16.4 누락');
+  if (
+    !widgetTargetSrc.includes('com.apple.security.application-groups') ||
+    !widgetTargetSrc.includes("deploymentTarget: '16.4'") ||
+    !widgetTargetSrc.includes("bundleIdentifier: '.widget'")
+  ) {
+    errors.push('targets/widget/expo-target.config.js에 App Group·deploymentTarget 16.4·bundleIdentifier .widget 중 누락');
+  }
+  const idxClosed = findPluginIndex(plugins, './plugins/withClosedTest');
+  const idxUpdates = findPluginIndex(plugins, './plugins/withSelfHostedUpdates');
+  const idxAppLinks = findPluginIndex(plugins, './plugins/withAppLinks');
+  const idxAppleTargets = findPluginIndex(plugins, '@bacons/apple-targets');
+  if (idxClosed < 0 || idxUpdates < 0 || idxAppLinks < 0 || idxAppleTargets < 0) {
+    errors.push('필수 iOS 서명/테스트 플러그인(withClosedTest·withSelfHostedUpdates·withAppLinks·@bacons/apple-targets) 중 누락');
+  } else {
+    if (!(idxClosed < idxUpdates && idxClosed < idxAppLinks)) {
+      errors.push('withClosedTest는 withSelfHostedUpdates·withAppLinks보다 앞에 있어야 함');
+    }
+    if (!(idxAppLinks < idxAppleTargets)) {
+      errors.push('withAppLinks는 @bacons/apple-targets보다 앞에 있어야 appleTeamId가 위젯 서명에 전달됨');
+    }
   }
 
-  // EAS 빌드 프로필 정합성(closed-test · production)
+  // EAS 빌드 프로필 정합성(closed-test · production · 원격 buildNumber 자동 증가)
+  if (easJson?.cli?.appVersionSource !== 'remote') {
+    errors.push(`eas.json cli.appVersionSource는 'remote'여야 함(TestFlight 빌드 번호 충돌 방지): ${String(easJson?.cli?.appVersionSource)}`);
+  }
   const closed = easJson?.build?.['closed-test'];
   if (!closed) {
     errors.push('eas.json에 closed-test 프로필 없음');
   } else {
     if (closed.distribution !== 'store') errors.push(`closed-test.distribution이 store가 아님: ${String(closed.distribution)}`);
+    if (closed.autoIncrement !== true) errors.push('closed-test.autoIncrement는 true여야 함(TestFlight 빌드 번호 자동 증가)');
     if (closed.android?.buildType !== 'app-bundle') errors.push('closed-test.android.buildType은 app-bundle(AAB)이어야 함');
     const cenv = closed.env ?? {};
     if (cenv.MONG_CLOSED_TEST !== '1') errors.push('closed-test.env.MONG_CLOSED_TEST=1 누락');
@@ -253,12 +329,13 @@ export function checkStoreConfig({ appJson, easJson, widgetTargetSrc, launcherPl
   if (!prod) {
     errors.push('eas.json에 production 프로필 없음');
   } else {
+    if (prod.autoIncrement !== true) errors.push('production.autoIncrement는 true여야 함');
     const penv = prod.env ?? {};
     if (penv.MONG_OTA_CHANNEL !== 'production') errors.push('production.env.MONG_OTA_CHANNEL이 production이 아님');
     if (penv.MONG_CLOSED_TEST || penv.MONG_INTERNAL_TEST) errors.push('production.env에 테스트 플래그 금지');
   }
 
-  return { id: 'store-config', label: '스토어·TestFlight·권한·EAS 프로필 정합성', ok: errors.length === 0, errors };
+  return { id: 'store-config', label: '스토어·TestFlight·PrivacyInfo·권한·EAS 프로필 정합성', ok: errors.length === 0, errors };
 }
 
 /** 2. 앱 아이콘·알림 아이콘·스토어 그래픽 PNG 규격(iOS 알파 0·해상도 일치) */
@@ -466,6 +543,11 @@ export function parseStoreListing(rawMd) {
   const sec3Ko = extractSubSection(sec3, '3-1.');
   const sec3En = extractSubSection(sec3, '3-2.');
   const sec4 = extractSection(md, 4);
+  const sec7 = extractSection(md, 7);
+  const sec70 = extractSubSection(sec7, '7-0.');
+  const sec71 = extractSubSection(sec7, '7-1.');
+  const sec72 = extractSubSection(sec7, '7-2.');
+  const sec73 = extractSubSection(sec7, '7-3.');
   const sec8 = extractSection(md, 8);
   const sec9 = extractSection(md, 9);
   const sec11 = extractSection(md, 11);
@@ -539,6 +621,12 @@ export function parseStoreListing(rawMd) {
     longDesc: { ko: extractLong(sec3Ko), en: extractLong(sec3En) },
     keywords: { ko: pickKw('한국어(권장)'), ko3: pickKw('한국어(낱말마다 3자 이상 판)'), en: pickKw('영어') },
     captions,
+    privacyTables: {
+      sec70: parseTableRows(sec70),
+      sec71: parseTableRows(sec71),
+      sec72: parseTableRows(sec72),
+      sec73: parseTableRows(sec73),
+    },
     otherFields,
     summaryTable,
   };
@@ -678,6 +766,55 @@ export function checkStoreMetadata({ storeListingMd, siteFacts, launcherPluginSr
   ];
   for (const [label, text] of publicFields) {
     if (text) checkBannedStoreCopy(label, text, errors);
+  }
+
+  // 1.0 키보드 입력판 정합성: 3·4절에 미포함 손글씨 인식 표현 잔존 금지
+  for (const [label, text] of [
+    ['3-1 긴 설명(ko)', m.longDesc.ko?.text],
+    ['3-2 긴 설명(en)', m.longDesc.en?.text],
+    ['4 키워드(ko 권장)', m.keywords.ko?.text],
+    ['4 키워드(ko 3자 이상 판)', m.keywords.ko3?.text],
+    ['4 키워드(en)', m.keywords.en?.text],
+  ]) {
+    const hit = text ? HANDWRITING_LEFTOVER_RE.exec(text) : null;
+    if (hit) {
+      errors.push(`${label}: 1.0(키보드 입력판) 미포함 손글씨 표현 잔존('${hit[0]}')`);
+    }
+  }
+
+  // 7절(Data safety · App Privacy) 1.0 정합성: ML Kit 능동 수집 선언 금지 + Device ID·진단 = 아니요
+  const sec7Groups = [
+    ['7-0', m.privacyTables.sec70],
+    ['7-1', m.privacyTables.sec71],
+    ['7-2', m.privacyTables.sec72],
+    ['7-3', m.privacyTables.sec73],
+  ];
+  for (const [secLabel, rows] of sec7Groups) {
+    if (!rows.length) {
+      errors.push(`${secLabel} 표 파싱 실패 또는 비어 있음`);
+      continue;
+    }
+    for (const row of rows) {
+      const joined = row.join(' ');
+      const cleaned = joined.replace(REVIEW_MLKIT_NEGATED_RE, '');
+      const mlkitHit = REVIEW_MLKIT_MENTION_RE.exec(cleaned);
+      if (mlkitHit) {
+        errors.push(`${secLabel} 표에 1.0 미포함 ML Kit/손글씨 인식 선언 잔존('${mlkitHit[0]}' — App Privacy 불일치 위험)`);
+      }
+    }
+  }
+  for (const [secLabel, rows, rowPrefix] of [
+    ['7-1 Play Data safety', m.privacyTables.sec71, '기기 또는 기타 ID'],
+    ['7-1 Play Data safety', m.privacyTables.sec71, '앱 정보 및 성능 > **진단**'],
+    ['7-2 Apple App Privacy', m.privacyTables.sec72, 'Identifiers > **Device ID**'],
+    ['7-2 Apple App Privacy', m.privacyTables.sec72, 'Diagnostics > **Performance Data**'],
+  ]) {
+    const row = rows.find((r) => (r[0] ?? '').startsWith(rowPrefix));
+    if (!row) {
+      errors.push(`${secLabel}: '${rowPrefix}' 행 누락`);
+    } else if (!stripMdInline(row[1] ?? '').startsWith('아니요')) {
+      errors.push(`${secLabel} '${rowPrefix}': 1.0(ML Kit 미포함)에서는 수집 여부가 '아니요'여야 함(현재 '${row[1]}')`);
+    }
   }
 
   // 8절 스크린샷 캡션(최소 3장·한영 짝·금지어·위기 화면 계획 제외)
@@ -829,11 +966,15 @@ export function runPreflight(rootDir = DEFAULT_ROOT) {
   const mobilePkg = readJson('apps/mobile/package.json');
   const launcherPluginSrc = readUtf8('apps/mobile/plugins/withLauncherName.js');
 
+  const widgetPrivacyPath = path.join(rootDir, 'apps/mobile/targets/widget/PrivacyInfo.xcprivacy');
+  const widgetPrivacyPlist = existsSync(widgetPrivacyPath) ? readFileSync(widgetPrivacyPath, 'utf8') : '';
+
   const results = [
     checkStoreConfig({
       appJson,
       easJson,
       widgetTargetSrc: readUtf8('apps/mobile/targets/widget/expo-target.config.js'),
+      widgetPrivacyPlist,
       launcherPluginSrc,
     }),
     checkStoreAssets(rootDir, appJson),

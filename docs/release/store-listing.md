@@ -1,6 +1,6 @@
 # 스토어 등록 문구 초안 (Google Play · App Store, 한·영)
 
-- 작성: 출시·정책 담당 / 2026-11-19 / 초안 v0.1 → v0.2(2026-11-20): 6-1·6-3 공유 링크 문항, 7절 데이터 라벨을 서버 도입(D-21·D-23, 서버 아키텍처 v2.1 5절, 처리방침 v2)에 맞춰 갱신 → **v0.5(2026-11-25, 마케팅 ASO·카피): 1~6절·8~9절을 컨셉 v3(D-26 먹으로 쓴 한 마디 × 스물여덟 밤, D-27 밥·간식)에 맞춰 다시 씀. 7절(데이터 안전)은 법률 리뷰 중이라 손대지 않음.** 바꾼 문장별 근거는 10절, 글자 수는 11절, 자체 점검은 12절.
+- 작성: 출시·정책 담당 / 2026-11-19 / 초안 v0.1 → v0.2(2026-11-20): 6-1·6-3 공유 링크 문항, 7절 데이터 라벨을 서버 도입(D-21·D-23, 서버 아키텍처 v2.1 5절, 처리방침 v2)에 맞춰 갱신 → v0.5(2026-11-25, 마케팅 ASO·카피): 1~6절·8~9절을 컨셉 v3(D-26 먹으로 쓴 한 마디 × 스물여덟 밤, D-27 밥·간식)에 맞춰 다시 씀 → **v0.6(2026-12-22, iOS TestFlight·App Store 심사 사전 감사): 1.0 키보드 입력판(`withInkRecognizer.enabled=false`, ML Kit 미포함) 기준으로 3·4·6-2·7절의 잔존 손글씨/ML Kit 표현을 정리하고, iOS `PrivacyInfo.xcprivacy` 선언을 반영.** 바꾼 문장별 근거는 10절, 글자 수는 11절, 자체 점검은 12절.
 - 근거: DECISIONS D-26(컨셉 v3)·D-27(돌봄, 잠정)·D-03(처벌 없음)·D-05(수익 [잠정] — 금지 목록)·D-06(영·한, 만 14세 이상, 아동 카테고리 미참여, 영문명 R5)·D-07(하루 = 잠 한 번)·D-04(스크린샷은 실제 렌더), `apps/web-static/scripts/site.mjs` FACTS(F1~F14, 2026-11-25 확인), 처리방침 ko v3.2(1·2·3-3·3-5·11절), `docs/marketing/launch-4weeks/aso-geo.md`(v3 키워드안·Q1)·`risk-check.md`(1·4절), `docs/design/concept-v3/concept-review.md`(3·5·6절)
 - 정본 순서(aso-geo 머리): 사실은 **FACTS → 이 문서 → 채널 원고**. 이 문서가 FACTS와 다르면 이 문서가 틀린 것이다.
 - **게시 조건**: ① 11-30 컨셉 V0-5에서 손글씨 인식이 떨어져 C′-키보드가 되면 '붓으로 낱말을 쓴다'·'글씨의 가장 긴 획' 문장(1·2·3·8절)을 다시 쓴다(risk-check R11) ② D-27은 잠정이다. 밥·간식이 1.0에서 빠지거나 바뀌면 3절 '밥과 간식' 문단을 고친다 ③ 3절 '글씨와 기록' 문단은 처리방침 v3.2 K9·K11(손글씨 기기 안 인식, 맡겨 두기 업로드 모양)이 RC에서 '일치'가 된 뒤에만 콘솔에 넣는다(처리방침 머리 체크리스트).
@@ -13,7 +13,7 @@
   - 아동 대상 오인: '아이들', '어린이', '키즈', 'kids'(D-06, 03 문서 4-4)
   - 'AI'·'인공지능'(앱 안 생성형 AI 없음, FACTS F13), '방치형', '망(忘)'·'잊음' 해석(D-10)
   - v2 문구: '하루 한 획', '한 획이 옷·결·둘레가 된다', '이레(7일)의 이야기', 'One stroke a day'(D-26 대체)
-  - 정본보다 강한 약속: '광고 없음'·'결제 없음'·'완전 무료'(D-05는 [잠정]이고 1.0 후보에 유료 해금·보상 광고 1곳이 있음 — PM 11-25 '사이트 문구에서 D-05보다 강한 약속 금지'), '어디로도 보내지 않음'·'서버로 절대 안 감'(7-0: 업데이트 확인·ML Kit 진단·맡겨 두기·링크가 있음), 출시 날짜(FACTS F9), 28밤 뒤 '곁에 남음/떠남'(팀 결정 전, FACTS 없음)
+  - 정본보다 강한 약속: '광고 없음'·'결제 없음'·'완전 무료'(D-05는 [잠정]이고 1.0 후보에 유료 해금·보상 광고 1곳이 있음 — PM 11-25 '사이트 문구에서 D-05보다 강한 약속 금지'), '어디로도 보내지 않음'·'서버로 절대 안 감'(7-0: 정식 출시판에는 업데이트 확인·맡겨 두기·링크가 있음), 출시 날짜(FACTS F9), 28밤 뒤 '곁에 남음/떠남'(팀 결정 전, FACTS 없음)
 
 ---
 
@@ -57,7 +57,7 @@
 
 ## 3. 긴 설명 (양 스토어 4000자 이내)
 
-### 3-1. 한국어 (890자)
+### 3-1. 한국어 (870자)
 
 ```
 한지 위에 먹 한 방울이 떨어져요.
@@ -74,7 +74,7 @@
 아침에는 물 위에 뜬 한지를 건져 올려 간밤의 꿈을 카드로 받아요.
 
 ■ 쓴 말로 자라요
-같은 말을 써도 글씨는 사람마다 달라요. 글씨의 모양은 몸에, 말의 뜻은 몸짓과 먹빛과 꿈에 스며요.
+건넨 한 마디의 뜻이 몽망이의 몸짓과 먹빛과 꿈에 스며요.
 이레마다 그 무렵의 모습이 한 장씩 남고, 스물여덟째 아침에는 다 자란 몽망이에게 낙관이 찍혀요.
 화면에 점수나 수치는 보이지 않아요.
 
@@ -90,7 +90,7 @@
 
 ■ 글씨와 기록
 로그인 화면 없이 바로 시작해요.
-쓴 글씨는 기기 안에서 읽어요. '맡겨 두기'를 켜면 날마다 몸에 붙은 한 획과 그 말의 분류만 서버에 보관해요. 자세한 내용은 개인정보처리방침에 있어요.
+적은 한 마디는 기기 안에서만 읽어요. '맡겨 두기'를 켜면 날마다 몸에 붙은 한 획과 그 말의 분류만 서버에 보관해요. 자세한 내용은 개인정보처리방침에 있어요.
 
 ■ 넣지 않은 것
 확률형 아이템, 화면을 가리는 광고, 에너지 제한은 없어요. 키운 결과는 팔지 않아요.
@@ -99,7 +99,7 @@
 붓, 벼루, 연적. 세 가지 사물과 먹 한 방울로 시작하는 스물여덟 밤의 이야기예요.
 ```
 
-### 3-2. English (2,040자)
+### 3-2. English (1,975자)
 
 ```
 A single drop of ink falls onto hanji paper.
@@ -116,7 +116,7 @@ At night, let a drop of water fall from the water dropper to put it to sleep. Th
 In the morning, lift the paper from the water and keep last night's dream as a card.
 
 - It grows from the words you write
-No two hands write the same word alike. The shape of your writing goes into its body; the meaning of the word seeps into how it moves, the shade of its ink, and what it dreams.
+The meaning of the word you type seeps into how it moves, the shade of its ink, and what it dreams.
 Each seven nights leaves a picture of who it is becoming, and on the twenty-eighth morning the grown Mongmangi receives its seal.
 No scores or numbers appear on screen.
 
@@ -132,7 +132,7 @@ You'll hear when a dream has developed. Any other notification comes only if you
 
 - Your writing and your record
 No sign-in screen. Just start.
-Your writing is read on your device. If you turn on Keep it safe, only the one stroke that joined its body each day and the word's category are stored on our server. The Privacy Policy has the details.
+The words you type are read only on your device. If you turn on Keep it safe, only the one stroke that joined its body each day and the word's category are stored on our server. The Privacy Policy has the details.
 
 - What it leaves out
 No loot boxes, no ads that cover the screen, no energy limits. What you raise is not for sale.
@@ -157,9 +157,9 @@ A brush, an inkstone, a water dropper, and a single drop of ink. A story of twen
 
 | 언어 | 키워드 | 글자 수 | 바이트 |
 |---|---|---|---|
-| 한국어(권장) | `가상펫,펫,수묵,한지,붓,서예,손글씨,캘리그라피,낱말,꿈,한글,동양화` | 38 | 92 |
-| 한국어(낱말마다 3자 이상 판) | `가상펫,손글씨,캘리그라피,동양화,수묵화,한글서예,먹그림` | 30 | 78 |
-| 영어 | `virtual pet,calligraphy,brush,handwriting,hangul,korean,inkwash,cozy,dream,hanji,cute,letters,tiny` | 98 | 98 |
+| 한국어(권장) | `가상펫,펫,수묵,한지,붓,서예,캘리그라피,낱말,꿈,한글,동양화,먹그림` | 38 | 92 |
+| 한국어(낱말마다 3자 이상 판) | `가상펫,캘리그라피,동양화,수묵화,한글서예,먹그림,한마디` | 30 | 78 |
+| 영어 | `virtual pet,calligraphy,brush,hangul,korean,inkwash,cozy,dream,hanji,cute,letters,tiny,words` | 92 | 92 |
 
 - **[확인 필요]** Apple 원문의 'each greater than two characters'가 한글 1~2자 낱말(펫·붓·꿈·한지·수묵·서예·낱말)을 거부하는지 콘솔에서 확인한다. 거부되면 '3자 이상 판'을 쓴다.
 - 기존 안에서 뺀 낱말: `하루한획`(D-26 대체), `힐링`·`명상`·`zen`·`relaxing`·`calm`(효능 연상, `calm`은 타사 앱 이름과도 겹침), `루틴`·`일상`(습관 앱으로 읽힘 [팀 추정]), `sumi`(일본 수묵 용어 — 한국 수묵·한지 정체성이 흐려짐, aso-geo 1-2), `doodle`·`drawing`(v2 획 그리기), `daily`(부제에 'a day'), `잔잔한`·`그림`·`손그림`·`캐릭터`·`방울`(바이트 상한 안에서 우선순위 밀림, `방울`은 부제로 옮김).
@@ -203,9 +203,9 @@ A brush, an inkstone, a water dropper, and a single drop of ink. A story of twen
 ### 6-2. Google Play 타깃층·콘텐츠
 | 항목 | 예상 답 |
 |---|---|
-| 타깃 연령 | **콘솔 확인 뒤 결정(PM 11-25, D9 리뷰 2절)** — 권장안 **13~15, 16~17, 18세 이상**. 타깃 만 14세 이상(D-06·D-23)이라 14~15세가 설계 대상 안이고, Play는 타깃을 '앱이 설계된 대상'으로 묻는다(9867159, 2026-11-25 확인). '일부 지역에서 아동을 포함할 수 있다'는 문장은 13~15와 16~17에 똑같이 붙어 있다. 다만 13~15를 고르면 Families 요건이 붙을 수 있어, 오너가 13~15를 체크한 채(저장 전) Families 질문이 뜨는지 캡처한 뒤 정한다 — 절차·요건 표는 `age-rating-answers.md` 2-1·2-2(남는 쟁점은 ML Kit 하나). 법률 질문 I-1에 캡처를 첨부 |
+| 타깃 연령 | **콘솔 확인 뒤 결정(PM 11-25, D9 리뷰 2절)** — 권장안 **13~15, 16~17, 18세 이상**. 타깃 만 14세 이상(D-06·D-23)이라 14~15세가 설계 대상 안이고, Play는 타깃을 '앱이 설계된 대상'으로 묻는다(9867159, 2026-11-25 확인). '일부 지역에서 아동을 포함할 수 있다'는 문장은 13~15와 16~17에 똑같이 붙어 있다. 다만 13~15를 고르면 Families 요건이 붙을 수 있어, 오너가 13~15를 체크한 채(저장 전) Families 질문이 뜨는지 캡처한 뒤 정한다 — 절차·요건 표는 `age-rating-answers.md` 2-1·2-2(1.0은 키보드 입력판·ML Kit 미포함이라 SDK 사전 진단 전송 쟁점 해소). 법률 질문 I-1에 캡처를 첨부 |
 | 아동에게 어필할 수 있는가 | **아니요**(출시 담당 안, 오너 확인) — 콘텐츠 등급(전체이용가·iOS 9+)은 '누가 봐도 되는가'이고, Kids 미참여·타깃 만 14세 이상 선언은 '누구를 겨냥하는가'라 서로 별개다(03 문서 4-4). 캐릭터가 귀여워 Google이 아동 어필로 볼 위험은 남는다(Families 도움말: 아동을 겨냥한 것으로 볼 수 있는 그림·말은 타깃 판단에 영향). 스토어 문구·스크린샷에 아동 대상 표현을 넣지 않고, 스크린샷의 손은 성인 손, 쓰는 낱말은 세상 가족 낱말로 한다(risk-check 2-1) |
-| Families 정책 | **콘솔 확인 뒤 결정** — 13~15를 포함하면 붙을 수 있다. 지금 빌드는 광고·위치·결제 0, 계정 기능은 중립형 연령 확인 뒤라 요건 대부분을 충족한다. ML Kit(연령 확인 전 진단 전송)만 확인 필요(`age-rating-answers.md` 2-2 #5) |
+| Families 정책 | **콘솔 확인 뒤 결정** — 13~15를 포함하면 붙을 수 있다. 지금 빌드는 광고·위치·결제 0, 계정 기능은 중립형 연령 확인 뒤이며 1.0은 키보드 입력판(ML Kit 미포함, `withInkRecognizer.enabled=false`)으로 연령 확인 전 외부 SDK 전송도 0이다(`age-rating-answers.md` 2-2) |
 | 광고 포함 | 아니요(지금 빌드). D-05 1.0 후보(나) '보상 광고 1곳'이 채택되면 '예'로 바꾸고 3절 '넣지 않은 것' 문단도 다시 본다. 그때 14세 미만·연령 미확인 이용자에게는 비맞춤 광고만(처리방침 ko A1) |
 | 건강·의료 앱 여부 | 아니요. 위기 낱말에 몽망이가 곁에 오고 쪽지를 두는 기능은 상담·의료 기능이 아니며 스토어 문구로 소개하지 않는다(처리방침 2절 '몽망이는 상담을 대신하지 않습니다', 법률 검토 E-7 회신 대기) |
 | 정부 앱·금융 등 | 해당 없음 |
@@ -224,31 +224,27 @@ A brush, an inkstone, a water dropper, and a single drop of ink. A story of twen
 
 ---
 
-## 7. 데이터 보안(Google) · App Privacy(Apple) 예상 답 — v0.2 서버 도입판 (v0.3 기기 값 문구 정리 11-24, v0.4 처리방침 v3.2 정합 11-25, v0.5 법률 리뷰 반영 11-25)
+## 7. 데이터 보안(Google) · App Privacy(Apple) 예상 답 — v0.6 1.0 키보드 입력판 정합 (2026-12-22)
 
-> **v0.5(11-25, 처리방침 v3.2 법률 리뷰 `docs/team/reviews/2026-11-25-privacy-v32-review.md` 반영)**: ① H1 — 12-19 빌드 2 제출 때 게시하는 방침은 **테스터판**(`privacy-policy-tester.ko.md`·`en.md`)이다(7-3). ② M2 — 밥 알림 줄의 '예약·발송 기록 0'을 'OS 알림 예약에만 잠시, 게임 기록 0'으로. ③ M6 — Apple Device ID·Diagnostics를 **Linked**로 다시 판정(공식 정의, 7-2). ④ L6 — '공유' 확인 범위를 처리방침 9절 질문 하나로 줄임. ⑤ 광고·결제는 1.0 후보(D-05 잠정)라 지금 답에 넣지 않고, 넣을 때 바뀌는 답은 처리방침 ko '도입 시 개정 목록(광고·결제)' A3에 적어 둠.
+> **v0.6(2026-12-22, 1.0 키보드 입력판·iOS TestFlight 사전 감사 반영)**: ① 1.0은 키보드 입력판(`withInkRecognizer.enabled=false`, ML Kit 미포함)이므로, 기존 초안에서 ML Kit을 유일한 근거로 선언했던 `기기 또는 기타 ID(Device ID)`와 `진단(Diagnostics / Performance Data·Other Diagnostic Data)`을 **아니요**로 정리했다(실제 바이너리·`privacy-policy-tester.ko/en.md`와 일치, App Store 허위/불일치 리젝 사전 차단). ② 빌드 2(`closed-test`, Play 비공개 테스트·iOS TestFlight)는 `MONG_CLOSED_TEST=1`·OTA 꺼짐·서버 기능 꺼짐·외부 SDK 0이므로 테스터판 방침과 같이 **외부 전송 0(Play '수집 안 함' · Apple 'Data Not Collected')**으로 맞춘다. ③ iOS `PrivacyInfo.xcprivacy`(`app.json ios.privacyManifests` + `targets/widget/PrivacyInfo.xcprivacy`)에 `NSPrivacyTracking: false` 및 `NSPrivacyAccessedAPICategoryUserDefaults`(`CA92.1`·`1C8F.1`)를 선언했다.
 
-> **v0.4(11-25, 처리방침 v3.2 정합)**: ① 자체 OTA 확인 요청은 설치 id(`EAS-Client-ID`)·실패한 업데이트 id·오류 텍스트를 **앱이 상수로 덮어 보내지 않는다**(472bcc5:apps/mobile/plugins/withSelfHostedUpdates.js, ota-self-host.md 9·9-1 ④) — '받기만 하고 저장 0'에서 '보내지 않음'으로 근거를 바꿈. Device ID·Crash Data는 OTA 때문에 선언할 필요가 없다(Device ID는 ML Kit 근거로 계속 선언). ② OTA 요청은 Firebase Hosting(전 세계 엣지)을 지나 Cloud Run 서울(18fa723 PM 정정). 확인 시점: 둘째 실행부터 하루 1회 + 크래시 복구 예외(882e87e·b668567). ③ D-27 돌봄 1.0 범위: 밥·간식 값은 세이브(Gameplay Content·기타 사용자 생성 콘텐츠 안)에 들어가고, 밥 알림은 로컬(서버 0)·화면 마실은 권한 0·기기 전용 → **새 데이터 유형·새 권한 없음**(fee671c:docs/design/concept-v3/care-rituals.md). 실제 걸음(01-26 또는 1.1)은 처리방침 ko '01-26 업데이트 전 개정 목록' U6에서 이 절을 고친다. ④ 집계 핑 줄은 **B4 커밋 뒤 대조**(다른 담당 구현 중, 이 판에서 고치지 않음).
-
-> **v0.3(11-24, V22)**: 법률 1차 검토 v1 0-2·C-1과 오너 결정(11-24)에 맞춰 **기기 값 관련 줄만** 고쳤다. ① 맡겨 두기는 기기 값(`saves.device_id`)을 **받지 않는다**(아키텍처 v2.2 3-1·부록 I2, 처리방침 3-5) ② 앱 업데이트는 Expo가 아니라 **우리 서버**(V21)가 받고 설치 id를 저장하지 않는다 ③ 그래서 Device ID 선언의 근거는 **ML Kit 손글씨 인식(Google SDK)의 설치별 식별자**로 바뀐다(처리방침 v3 3-3). 집계 핑은 전 세계 **기본 꺼짐**(오너 결정). 그 밖의 줄(공유·IP 메모·타깃 연령)은 이 판에서 손대지 않았다.
-
-> 근거: 서버 아키텍처 v2.1 5-1·5-4·5-5, 처리방침 v3.2(3·6~8절), 빌드 1 코드 리뷰 #10(⑥). 이 절의 v0.1 답('수집 안 함 / Data Not Collected')은 **빌드 2(12-19) 제출 전에 이 표로 바꾼다**(빌드 2부터 집계 핑·OTA 확인이 모든 설치자에게서 나간다).
+> **이전 이력(v0.3~v0.5 요약)**: 맡겨 두기 `saves.device_id` 미수신(v0.3), 자체 OTA `EAS-Client-ID`·`Expo-Fatal-Error` 상수 덮어쓰기(v0.4, 472bcc5), 밥 알림 로컬 예약·테스터판 방침 우선 게시(v0.5). 정식 출시(서버 기능·집계 핑 플래그 켜기 전) 시점에 아래 7-1·7-2 표의 선택 항목(집계 핑·익명 계정·세이브·공유 링크)을 전체 방침 게시와 함께 선언한다.
 > 원칙: 분류가 애매하면 **넓게(보수적으로) 선언**한다. 실제와 다르면 업데이트 차단·삭제 사유다(03 문서 4-2). 빌드마다 의존성·네트워크 기록을 대조하고(로드맵 B8), 바뀌면 이 절과 처리방침 ko·en을 같은 커밋에 고친다.
-> 시점(11-20 독립 리뷰 반영): **Data safety·App Privacy는 빌드 2(12-19) 제출부터 전부 선언한다.** 맡겨 두기·링크 코드는 빌드 2 바이너리에 이미 들어 있고(플래그 꺼짐) OTA·플래그는 콘솔과 따로 기능을 켜므로, 늦게 선언하면 위반 위험이 크다. **[빌드 2]** = 12-19 제출부터 / **[1.0.x]** = Apple·Google 계정 연결 때.
-> IP 메모: 앱 API 요청 로그에 IP가 7일 남고, Supabase Auth 세션·감사 기록에도 IP·User-Agent가 남을 수 있다 [확인 필요]. Play는 IP를 별도 유형으로 두지 않으나 심사에서 식별자로 볼 수 있다 → 집계 핑은 '앱 상호작용', 계정 쪽은 '사용자 ID'(Linked)로 이미 선언하므로 따로 더하지 않되, Auth 기록이 확인되면 '기기 또는 기타 ID'(Linked) 추가를 다시 본다.
+> 시점 구분: **[테스트 빌드(closed-test / TestFlight)]** = 외부 전송 0(Play '수집 안 함' · Apple 'Data Not Collected') / **[정식 1.0(서버 기능 ON 전)]** = 아래 7-1·7-2 표의 선택 항목 선언 / **[1.0.x]** = Apple·Google 계정 연결 때 이메일 추가.
+> IP 메모: 정식 1.0 앱 API 요청 로그에 IP가 7일 남고, Supabase Auth 세션·감사 기록에도 IP·User-Agent가 남을 수 있다 [확인 필요]. Play는 IP를 별도 유형으로 두지 않으나 심사에서 식별자로 볼 수 있다 → 집계 핑은 '앱 상호작용', 계정 쪽은 '사용자 ID'(Linked)로 이미 선언하므로 따로 더하지 않되, Auth 기록이 확인되면 '기기 또는 기타 ID'(Linked) 추가를 다시 본다.
 
 ### 7-0. 무엇이 어디로 가나(답의 바탕)
 
 | 흐름 | 누구 | 항목 | 식별 | 선택 여부 |
 |---|---|---|---|---|
-| 집계 핑 | **켠 사람만**(기본 꺼짐) [빌드 2] | 코호트 날짜·n일째·플랫폼·버전·언어·`nt`·`wg`·`moon`·이벤트 13종(R6 12-12) | 식별자 없음. 요청 UA는 `Mongmangi` 고정, Cloud Run 요청 로그는 받지 않음(B6) | 선택(켜야 보냄, 14세 확인 통과자만 — 2d08504). B4 대조 완료(3cd00f8) |
-| OTA 확인(**자체 업데이트 서버**, V21·V24) | 모든 설치자, 둘째 실행부터 기기 날짜로 하루 1회(예외: 시작 직후 치명 오류 때 네이티브 1회, 연속 비정상 종료 2회면 즉시) [빌드 2] | 플랫폼·런타임 버전·채널·현재·내장 업데이트 id(같은 판 공통)·IP·UA. `EAS-Client-ID`(설치 id)·실패한 업데이트 id·오류 텍스트는 **앱이 상수로 덮어 보내지 않음**(472bcc5). 받은 값 저장 0·로그 0. 경로: Firebase Hosting(전 세계 엣지) → Cloud Run 서울 | 식별자 없음(IP는 요청 로그 7일, Firebase 경유 플랫폼 기록은 B6 실측) | 끌 수 없음 |
-| ML Kit 손글씨 인식(Google SDK) | 모든 설치자, 첫 쓰기부터 [빌드 2] | 모델 내려받기(IP) + Google로 가는 진단: 기기 정보·앱 정보·**설치별 식별자**·성능 값·설정 언어·입출력 크기·오류 코드. 획·인식 결과는 보내지 않음(V15 네트워크 대조로 확인) | 설치별 식별자(우리 계정과 연결 안 됨) | 끌 수 없음 |
-| 플래그·모티프 정적 파일 | 모든 설치자 [빌드 2] | IP만(Firebase 엣지) | 없음 | 끌 수 없음 |
-| 링크 켜기 | 선택한 사람 [빌드 2] | 익명 계정 id, 연령 확인 통과 기록, 공개 스냅숏(파생 획·타고남 요약·먹·결·날짜·이름 선택), 포스터·OG·루프 | 계정 id로 연결 | 선택 |
-| 맡겨 두기 | 선택한 사람 [빌드 2] | 위 + 저장 시각·해시 + 세이브 전체 — **기기 값은 받지 않음**(아키텍처 v2.2 3-1·부록 I2). 세이브: 쓴 글씨는 **날마다 몸에 붙은 한 획 + 말결 id만**(PM 11-24 ①, 세기·사전 판·나머지 글씨는 올리지 않음), (획 좌표·**시간·필압**, 잠 시각, 정·손 기억, **이용 시간대 패턴·부재 길이·마지막 방문 시각·설치 시각·시간대**, 이름, 밥·간식 `meal{spoons, treats, nudgeOptIn}`·`pantry` — 시각·횟수 없음). **`walk.day`(마실 날)는 올리지 않음**(D-27, 처리방침 K35) | 계정 id로 연결 | 선택 |
+| 한 마디 입력(1.0 키보드판) | 모든 설치자 [1.0] | **외부 전송 0** — ML Kit 미포함(`withInkRecognizer.enabled=false`), 모델 내려받기 0, 기기 안 오프라인 사전으로만 분류(적은 글자 저장 0) | 없음 | 기기 전용 |
+| 집계 핑 | **켠 사람만**(기본 꺼짐) [정식 1.0] | 코호트 날짜·n일째·플랫폼·버전·언어·`nt`·`wg`·`moon`·이벤트 13종(R6 12-12) | 식별자 없음. 요청 UA는 `Mongmangi` 고정, Cloud Run 요청 로그는 받지 않음(B6) | 선택(켜야 보냄, 14세 확인 통과자만 — 2d08504). B4 대조 완료(3cd00f8) |
+| OTA 확인(**자체 업데이트 서버**, V21·V24) | 정식 1.0(`closed-test`에서는 `updates.enabled=false`로 꺼짐), 둘째 실행부터 기기 날짜로 하루 1회(예외: 시작 직후 치명 오류 때 네이티브 1회, 연속 비정상 종료 2회면 즉시) | 플랫폼·런타임 버전·채널·현재·내장 업데이트 id(같은 판 공통)·IP·UA. `EAS-Client-ID`(설치 id)·실패한 업데이트 id·오류 텍스트는 **앱이 상수로 덮어 보내지 않음**(472bcc5). 받은 값 저장 0·로그 0. 경로: Firebase Hosting(전 세계 엣지) → Cloud Run 서울 | 식별자 없음(IP는 요청 로그 7일, Firebase 경유 플랫폼 기록은 B6 실측) | 정식 1.0에서 끌 수 없음(`closed-test`는 0) |
+| 플래그·모티프 정적 파일 | 정식 1.0(`closed-test`는 API 주소 비어 있어 0) | IP만(Firebase 엣지) | 없음 | 정식 1.0에서 끌 수 없음 |
+| 링크 켜기 | 선택한 사람 [정식 1.0] | 익명 계정 id, 연령 확인 통과 기록, 공개 스냅숏(파생 획·타고남 요약·먹·결·날짜·이름 선택), 포스터·OG·루프 | 계정 id로 연결 | 선택 |
+| 맡겨 두기 | 선택한 사람 [정식 1.0] | 위 + 저장 시각·해시 + 세이브 전체 — **기기 값은 받지 않음**(아키텍처 v2.2 3-1·부록 I2). 세이브: 쓴 글씨는 **날마다 몸에 붙은 한 획 + 말결 id만**(PM 11-24 ①, 세기·사전 판·나머지 글씨는 올리지 않음), (획 좌표·**시간·필압**, 잠 시각, 정·손 기억, **이용 시간대 패턴·부재 길이·마지막 방문 시각·설치 시각·시간대**, 이름, 밥·간식 `meal{spoons, treats, nudgeOptIn}`·`pantry` — 시각·횟수 없음, 꿈 카드 장식 기록 `cardObjects`). **`walk.day`(마실 날)는 올리지 않음**(D-27, 처리방침 K35) | 계정 id로 연결 | 선택 |
 | 링크 손님(웹) | 앱 밖 | 페이지 로드 수, 신고 가명 값 7일 | — | 앱 라벨 대상 아님 [팀 추정] |
-| 위젯 | — | 서버로 보내는 것 없음 | — | — |
+| 위젯 | — | 서버로 보내는 것 없음(iOS App Group `UserDefaults`만 사용, `1C8F.1` 선언) | — | — |
 | 밥 알림(D-27) | 켠 사람만(기본 꺼짐) [RC] | 기기 안 로컬 예약(expo-notifications), 푸시 토큰 0. 예약은 울리거나 취소될 때까지 OS 알림 예약(Android 재부팅 복구용 저장소 포함)에만 잠시 있고 앱을 열면 지움, 게임 기록(세이브)에는 0 — 서버로 보내는 것 없음(기기 안 처리라 Data safety 대상 아님) | — | 선택 |
 | 화면 안 마실(D-27) | 모든 설치자 [RC] | 화면 터치만, 권한 0. '마실 날' 예/아니오 기기 전용(다음 아침 삭제) — 서버로 보내는 것 없음 | — | — |
 
@@ -258,25 +254,25 @@ A brush, an inkstone, a water dropper, and a single drop of ink. A story of twen
 
 | 질문 | 예상 답 | 메모 |
 |---|---|---|
-| 필수 사용자 데이터 유형을 수집하거나 공유하는가 | **예(수집)** | v0.1 '아니요'에서 바뀜 |
-| 수집하는 모든 사용자 데이터가 전송 중 암호화되는가 | **예** | 앱 API·자체 OTA·Firebase·Supabase·ML Kit 모두 HTTPS |
+| 필수 사용자 데이터 유형을 수집하거나 공유하는가 | **아니요(closed-test) / 예(정식 1.0 서버 기능 ON 시)** | closed-test 빌드는 외부 전송 0(테스터판 방침과 일치). 정식 1.0에서 집계 핑·링크·맡겨 두기 플래그를 켜기 전에 '예(수집)'로 넓힘 |
+| 수집하는 모든 사용자 데이터가 전송 중 암호화되는가 | **예** | 정식 1.0 앱 API·자체 OTA·Firebase·Supabase 모두 HTTPS |
 | 사용자가 데이터 삭제를 요청할 수 있는가 | **예** | 앱 안 '서버에 맡긴 것 지우기' + 웹 `https://mongmang.ink/delete`(링크 코드 + 되찾기 글귀). 계정 삭제 웹 URL 입력란에도 같은 주소. 설명란에 '식별자 없는 집계 통계는 사람별로 찾을 수 없어 삭제 대상이 아님'을 적는다 |
-| 공유(제3자 전송) | **아니요** | 수탁사(Supabase·Google·메일 서비스, 도입 시 Cloudflare) 전송은 — v0.3에서 Expo 빠짐 — '서비스 제공자'라 공유가 아니고, 링크 공개는 사용자가 시작한 전송이라 공유가 아니라고 본다. ML Kit: Google 공개 문서가 'ML Kit does not transfer this data to third-parties'라고 적고, Play 정의상 SDK의 서비스 제공자 전송은 공유가 아니다(v0.5, 법률 리뷰 L6). 남는 질문은 처리방침 9절의 위탁 대 제3자 제공 하나(`legal-review-questions.md` H-1) — 제3자 제공으로 회신되면 이 칸을 다시 본다 |
+| 공유(제3자 전송) | **아니요** | 수탁사(Supabase·Google·메일 서비스, 도입 시 Cloudflare) 전송은 '서비스 제공자'라 공유가 아니고, 링크 공개는 사용자가 시작한 전송이라 공유가 아니라고 본다. 1.0은 ML Kit 미포함. 남는 질문은 처리방침 9절의 위탁 대 제3자 제공 하나(`legal-review-questions.md` H-1) — 제3자 제공으로 회신되면 이 칸을 다시 본다 |
 | 독립 보안 검토(MASA) | 아니요 | |
 | Families 정책 | 해당 없음(예상) — 6-2 '아동 어필' 결정 대기 | 타깃 연령에 13세 미만 없음 |
-| 개인정보처리방침 URL | [URL — 오너 게시 후 기입] | 처리방침 v3.2(이후 판)를 빌드 2(12-19) 제출 전 게시 |
+| 개인정보처리방침 URL | `https://mongmang.ink/privacy` | 빌드 2(closed-test)는 테스터판, 정식 출시 시 전체 방침 게시 |
 
-**데이터 유형별**
+**데이터 유형별 (정식 1.0 서버 기능 ON 기준 — closed-test는 전부 '아니요')**
 
 | 데이터 유형(Play 분류) | 수집 | 공유 | 처리 방식 | 필수/선택 | 목적 | 근거 흐름 | 메모 |
 |---|---|---|---|---|---|---|---|
-| 앱 활동 > **앱 상호작용** | 예 [빌드 2] | 아니요 | 일시적 아님 | **선택**(기본 꺼짐, 켜야 보냄 — 오너 결정 11-24) | 분석 | 집계 핑 | 식별자 없는 집계라 '수집' 대상인지 [확인 필요] → 보수적으로 선언 |
-| 기기 또는 기타 ID | **예** [빌드 2] | 아니요 | 일시적 아님 | **필수** | 분석(Google의 SDK 진단) | ML Kit 손글씨 인식이 Google로 보내는 **설치별 식별자**(Google ML Kit 데이터 공개 문서) | **맡겨 두기 기기 값(`saves.device_id`)은 받지 않으므로 근거에서 뺌**(v0.3). 자체 OTA는 앱이 `EAS-Client-ID`를 **모든 설치 같은 상수로 덮어 보내므로** 설치 id가 나가지 않음 → 이 항목의 근거가 아님(v0.4, 472bcc5) [확인 필요: V15 실측·OTA 리허설에서 헤더 값 확인]. 처리방침 3-2·3-3과 일치 |
-| 개인 정보 > **사용자 ID** | 예 [빌드 2] | 아니요 | 일시적 아님 | 선택 | 앱 기능, 계정 관리 | 링크·맡겨 두기의 익명 계정 id | 이메일·이름은 수집 안 함 |
-| 앱 활동 > **기타 사용자 생성 콘텐츠** | 예 [빌드 2] | 아니요 | 일시적 아님 | 선택 | 앱 기능 | 공개 스냅숏·포스터·OG·루프, 세이브의 획·이름 | |
-| 앱 활동 > **기타 작업(Other actions)** | 예 [빌드 2] | 아니요 | 일시적 아님 | 선택 | 앱 기능 | 세이브 안의 **이용 시간대 패턴·부재 길이·마지막 방문·설치 시각**, 잠 시각, 획 시간·필압 | 빌드 1 리뷰 #10. 서버 아키텍처는 '기타 앱 활동'으로 적음 — Play 분류 이름 원문 확인 [확인 필요] |
+| 앱 활동 > **앱 상호작용** | 예 [정식 1.0] | 아니요 | 일시적 아님 | **선택**(기본 꺼짐, 켜야 보냄 — 오너 결정 11-24) | 분석 | 집계 핑 | 식별자 없는 집계라 '수집' 대상인지 [확인 필요] → 보수적으로 선언 |
+| 기기 또는 기타 ID | **아니요** | — | — | — | — | 1.0은 ML Kit 미포함(`withInkRecognizer.enabled=false`) | 맡겨 두기 기기 값(`saves.device_id`) 미수신(v0.3), 자체 OTA `EAS-Client-ID` 상수 덮어쓰기(v0.4, 472bcc5) → 기기·설치 식별자 전송 0 |
+| 개인 정보 > **사용자 ID** | 예 [정식 1.0] | 아니요 | 일시적 아님 | 선택 | 앱 기능, 계정 관리 | 링크·맡겨 두기의 익명 계정 id | 이메일·이름은 수집 안 함 |
+| 앱 활동 > **기타 사용자 생성 콘텐츠** | 예 [정식 1.0] | 아니요 | 일시적 아님 | 선택 | 앱 기능 | 공개 스냅숏·포스터·OG·루프, 세이브의 획·이름·꿈 카드 장식 기록 | |
+| 앱 활동 > **기타 작업(Other actions)** | 예 [정식 1.0] | 아니요 | 일시적 아님 | 선택 | 앱 기능 | 세이브 안의 **이용 시간대 패턴·부재 길이·마지막 방문·설치 시각**, 잠 시각, 획 시간·필압 | 빌드 1 리뷰 #10. 서버 아키텍처는 '기타 앱 활동'으로 적음 — Play 분류 이름 원문 확인 [확인 필요] |
 | 사진·동영상 | 아니요 | — | — | — | — | 포스터·루프는 앱이 그린 게임 화면이지 사용자 사진이 아님 | [확인 필요: 앱이 렌더한 이미지를 '사진·동영상'으로 보는지] |
-| 앱 정보 및 성능 > **진단** | **예** [빌드 2] | 아니요 | 일시적 아님 | 필수 | 분석(Google의 SDK 진단) | ML Kit 진단(기기 정보·성능 값·오류 코드) | 비정상 종료 로그는 **아니요** — 크래시 SDK 없음, OTA 요청의 오류 텍스트(`Expo-Fatal-Error`)는 앱이 `-`로 덮어 보내지 않음(v0.4, 472bcc5). 앱이 기기에 세는 연속 비정상 종료 수(`mong.ota`)는 기기 밖으로 나가지 않음. 크래시 SDK를 넣으면 처리방침 16절 약속대로 먼저 갱신 |
+| 앱 정보 및 성능 > **진단** | **아니요** | — | — | — | — | 1.0은 ML Kit 미포함, 크래시 SDK 없음 | 비정상 종료 로그도 **아니요** — 크래시 SDK 없음, OTA 요청의 오류 텍스트(`Expo-Fatal-Error`)는 앱이 `-`로 덮어 보내지 않음(v0.4, 472bcc5). 앱이 기기에 세는 연속 비정상 종료 수(`mong.ota`)는 기기 밖으로 나가지 않음 |
 | 위치(대략·정확) | 아니요 | — | — | — | — | IP로 위치를 추정·저장하지 않음 | |
 | 개인 정보 > 이메일 | 아니요 [1.0.x에 예] | — | — | 선택 | 계정 관리 | Apple·Google 계정 연결 | 1.0.x 때 다시 제출 |
 | 그 밖(연락처·금융·건강·메시지·검색 기록·설치된 앱·웹 기록·오디오·파일) | 아니요 | | | | | | |
@@ -285,27 +281,31 @@ A brush, an inkstone, a water dropper, and a single drop of ink. A story of twen
 
 | 질문 | 예상 답 | 메모 |
 |---|---|---|
-| 데이터 수집 여부 | **예**(v0.1 'Data Not Collected'에서 바뀜) | iOS는 1.0 기능을 켠 상태로 심사받으므로(서버 아키텍처 3-11) 빌드 2 TestFlight부터 이 답으로 |
-| Tracking | **없음** → ATT 동의 창 불필요(03 문서 4-3) | 다른 회사 데이터와 연결·광고 없음 |
-| Privacy Policy URL | [URL — 오너 기입] (필수) | |
+| 데이터 수집 여부 | **아니요(TestFlight closed-test = Data Not Collected) / 예(정식 1.0 심사 시)** | closed-test 빌드는 서버·OTA·통계 꺼짐 + 외부 SDK 0(테스터판 방침과 일치). 정식 1.0 심사(서버 기능 ON)부터 아래 표 선언 |
+| Tracking | **없음** → ATT 동의 창 불필요(03 문서 4-3) | 다른 회사 데이터와 연결·광고 없음, `PrivacyInfo.xcprivacy` `NSPrivacyTracking: false` |
+| Privacy Policy URL | `https://mongmang.ink/privacy` (필수) | |
 
-**데이터 유형별**
+**데이터 유형별 (정식 1.0 서버 기능 ON 기준 — closed-test TestFlight는 Data Not Collected)**
 
 | Apple 분류 | 수집 | Linked to You | Tracking | 목적 | 근거 흐름 | 메모 |
 |---|---|---|---|---|---|---|
-| Usage Data > **Product Interaction** | 예 | **Not Linked** | 아니요 | Analytics | 집계 핑 | B4 대조 완료(3cd00f8) — 식별자 칸 없음 |
-| Identifiers > **Device ID** | **예** | **Linked**(v0.5) | 아니요 | Analytics(SDK 진단) | ML Kit 설치별 식별자(Google SDK, 우리 계정과 연결 안 됨) | **v0.5 재판정(법률 리뷰 M6)**: Apple App Privacy Details는 개인 데이터를 수집 전에 비식별·익명화하는 보호 조치(직접 식별자 제거 등)가 없으면 '연결된 데이터'로 본다고 적는다. ML Kit은 설치별 식별자를 그대로 Google에 보내고 운영자가 수집 전에 지울 수 없으므로 Linked로 선언한다(Tracking 아님 → ATT 불필요, 비용은 라벨 한 칸). v0.3: 맡겨 두기 기기 값은 받지 않음. v0.4: 자체 OTA는 앱이 설치 id를 상수로 덮어 **보내지 않음**(472bcc5) — Apple '수집' 정의 질문이 사라짐 [확인 필요: V15 실측]. 처리방침 3-2·3-3·3-5와 일치 |
-| Identifiers > **User ID** | 예 | Linked | 아니요 | App Functionality | 익명 계정 id | |
-| User Content > **Other User Content** | 예 | Linked | 아니요 | App Functionality | 획·이름·공개 스냅숏·포스터·루프 | |
-| **Gameplay Content** | 예 | Linked | 아니요 | App Functionality | 세이브(게임 진행) | |
-| Usage Data > **Other Usage Data** | 예 [확인 필요: 분류] | Linked | 아니요 | App Functionality | 세이브 안 이용 시간대 패턴·부재 길이·방문·설치 시각 | Product Interaction(Linked)로도 볼 수 있음 — 넓게 둘 다 선언 검토 |
+| Usage Data > **Product Interaction** | 예 [정식 1.0] | **Not Linked** | 아니요 | Analytics | 집계 핑 | B4 대조 완료(3cd00f8) — 식별자 칸 없음 |
+| Identifiers > **Device ID** | **아니요** | — | — | — | 1.0은 ML Kit 미포함 | 맡겨 두기 기기 값 미수신(v0.3), 자체 OTA `EAS-Client-ID` 상수 덮어쓰기(v0.4, 472bcc5) → 기기·설치 식별자 전송 0 |
+| Identifiers > **User ID** | 예 [정식 1.0] | Linked | 아니요 | App Functionality | 익명 계정 id | |
+| User Content > **Other User Content** | 예 [정식 1.0] | Linked | 아니요 | App Functionality | 획·이름·공개 스냅숏·포스터·OG·루프·꿈 카드 장식 기록 | |
+| **Gameplay Content** | 예 [정식 1.0] | Linked | 아니요 | App Functionality | 세이브(게임 진행) | |
+| Usage Data > **Other Usage Data** | 예 [정식 1.0, 분류 확인] | Linked | 아니요 | App Functionality | 세이브 안 이용 시간대 패턴·부재 길이·방문·설치 시각 | Product Interaction(Linked)로도 볼 수 있음 — 넓게 둘 다 선언 검토 |
 | Contact Info > Email | 아니요 [1.0.x에 예] | Linked | 아니요 | App Functionality | 계정 연결 | |
-| Diagnostics > **Performance Data**·**Other Diagnostic Data** | **예** | **Linked**(v0.5) | 아니요 | Analytics | ML Kit 진단(성능 값·오류 코드) — 같은 요청에 설치별 식별자가 붙어 가므로 Device ID와 같이 Linked(법률 리뷰 M6) | Crash Data는 아니요(크래시 SDK 없음, OTA 오류 텍스트는 앱이 보내지 않음 — v0.4) |
+| Diagnostics > **Performance Data**·**Other Diagnostic Data** | **아니요** | — | — | — | 1.0은 ML Kit 미포함, 크래시 SDK 없음 | Crash Data도 아니요(크래시 SDK 없음, OTA 오류 텍스트 `-` 덮어쓰기 — v0.4) |
 | Location·Contacts·Health·Financial·Browsing·Search·Sensitive Info | 아니요 | | | | | 획 시간·필압의 'Sensitive Info' 여부는 법률 검토 B-6 결과로 다시 본다. 1.0 화면 마실은 센서·걸음을 읽지 않아 Health & Fitness 아님(D-27). 실제 걸음은 처리방침 ko 01-26 개정 목록 U6 |
 
-- '선택적 공개(optional disclosure)' 예외로 링크·맡겨 두기를 빼는 길은 쓰지 않는다 — 두 기능이 1.0의 주요 기능이기 때문이다 [팀 추정].
+- '선택적 공개(optional disclosure)' 예외로 링크·맡겨 두기를 빼는 길은 쓰지 않는다 — 두 기능이 정식 1.0의 주요 기능이기 때문이다 [팀 추정].
 
-**권한 사용 설명(Info.plist)**: 알림은 앱 내 요청 문구(D-27: 같은 사전 문구 화면에 '밥 알림'(기본 꺼짐) 선택 한 줄 — 새 OS 권한 아님). 1.0에는 움직임·걸음 권한(`NSMotionUsageDescription`·`ACTIVITY_RECOGNITION`)이 **없어야** 한다(화면 마실은 권한 0). 사진 저장을 쓰면 `NSPhotoLibraryAddUsageDescription` — 한 "아침 인화 카드를 사진 앱에 저장해요." / 영 "Saves your morning card to Photos." [구현 확인 필요]
+**권한 사용 설명(Info.plist) 및 Apple Privacy Manifest(`PrivacyInfo.xcprivacy`)**:
+- 알림은 앱 내 요청 문구(D-27: 같은 사전 문구 화면에 '밥 알림'(기본 꺼짐) 선택 한 줄 — 새 OS 권한 아님).
+- 1.0에는 움직임·걸음·마이크·카메라·위치·ATT·전체 사진첩 읽기 권한(`NSMotionUsageDescription`, `NSMicrophoneUsageDescription`, `NSCameraUsageDescription`, `NSLocation*`, `NSUserTrackingUsageDescription`, `NSPhotoLibraryUsageDescription`, `ACTIVITY_RECOGNITION`)이 **없다**(자동 게이트 검증).
+- 사진 저장 권한은 쓰기 전용 `NSPhotoLibraryAddUsageDescription`만 선언 완료(`apps/mobile/app.json` 영 "Saves your morning card to Photos." · `apps/mobile/plugins/withLauncherName.js` 한 "아침 인화 카드를 사진 앱에 저장해요.").
+- Apple Privacy Manifest(`PrivacyInfo.xcprivacy`): 본 앱(`apps/mobile/app.json` `ios.privacyManifests`)에 `NSPrivacyTracking: false` 및 `NSPrivacyAccessedAPICategoryUserDefaults`(`CA92.1`·`1C8F.1`), iOS 위젯 확장(`apps/mobile/targets/widget/PrivacyInfo.xcprivacy`)에 `NSPrivacyTracking: false` 및 `NSPrivacyAccessedAPICategoryUserDefaults`(`1C8F.1`) 선언 완료.
 
 ### 7-3. 콘솔 답을 바꾸는 순서(체크)
 
@@ -313,9 +313,9 @@ A brush, an inkstone, a water dropper, and a single drop of ink. A story of twen
 |---|---|---|
 | 12-05 | 법률 검토 회신(`legal-review-questions.md`) 반영 → 처리방침 v3.2·이 절 확정 | 출시·정책·오너 |
 | 12-15 | **12-19 전 게시본 = 테스터판 방침**(`privacy-policy-tester.ko.md`·`en.md`, 법률 리뷰 H1·PM 11-25). web-static 출시 전 모드 `/privacy`가 이 판을 보여 주게 함(`docs/release/README.md` 작업 목록 W1~W6) | 출시·정책·web-static |
-| 빌드 2 제출 전 | 테스터판 URL(`https://mongmang.ink/privacy`)을 Play Console에 기입. 전체 방침 v3.3(이후 판)은 메모가 모두 풀린 뒤(소프트런칭 OTA·플래그 전) 출시 모드로 게시 | 오너 |
-| 12-19 빌드 2 제출 전 | **7-1·7-2 표 전부 선언**(앱 상호작용·기기 ID·사용자 ID·사용자 생성 콘텐츠·기타 작업 / Product Interaction·Device ID·User ID·User Content·Gameplay·Other Usage Data), 삭제 URL 입력, 6-1 '예'. **[PM 판정 11-25 — 11-20 결정 대체]** 빌드 2는 테스터판 방침과 같은 범위(기기 ID·진단 — ML Kit)만 선언한다. Play는 테스트 트랙을 포함해 배포 중인 모든 판의 합을 늘 정확히 신고해야 하므로, **OTA·원격 플래그를 포함한 모든 배포 전에** 데이터 흐름이 늘어나면 Data safety와 게시 방침을 먼저 넓힌다(아래 '플래그 켜기 전' 행에서 전체 방침 게시와 함께) | 출시·정책 |
-| 맡겨 두기·링크 플래그 켜기 전(게이트) | 콘솔 답이 위와 같은지, `/delete`·`/privacy`가 살아 있는지 확인. 아니면 플래그를 켜지 않는다 | 출시·정책(승인 오너) |
+| 빌드 2 제출 전 | 테스터판 URL(`https://mongmang.ink/privacy`)을 Play Console·App Store Connect에 기입. 전체 방침은 메모가 모두 풀린 뒤(소프트런칭 OTA·플래그 전) 출시 모드로 게시 | 오너 |
+| 빌드 2(closed-test · TestFlight) 제출 전 | 1.0은 키보드 입력판(ML Kit 미포함)이고 closed-test는 서버·OTA·통계가 모두 꺼져 있으므로, **테스터판 방침과 동일하게 외부 전송 0(Play '수집 안 함' · Apple 'Data Not Collected')**으로 선언한다. **OTA·원격 플래그를 포함한 모든 배포 전에** 데이터 흐름이 늘어나면 Data safety·App Privacy와 게시 방침을 먼저 넓힌다(아래 '플래그 켜기 전' 행에서 전체 방침 게시와 함께) | 출시·정책 |
+| 맡겨 두기·링크 플래그 켜기 전(게이트) | 콘솔 답이 7-1·7-2 정식 1.0 표와 같은지, `/delete`·`/privacy`가 살아 있는지 확인. 아니면 플래그를 켜지 않는다 | 출시·정책(승인 오너) |
 | Cloudflare Worker·R2 도입 전 | 처리방침 7·8절·3-6, 이 절 공유 메모 갱신 | 출시·정책·서버 |
 | 1.0.x 계정 연결 전 | 이메일 추가 | 출시·정책 |
 
@@ -398,8 +398,8 @@ A brush, an inkstone, a water dropper, and a single drop of ink. A story of twen
 | Apple 부제 | 30자 | 18 (대안 18) | 28 (대안 26) | 통과 |
 | Play 짧은 설명 | 80자 | 48 | 76 | 통과 |
 | Apple 홍보 문구 | 170자 | 58 | 114 | 통과 |
-| 긴 설명(양 스토어) | 4000자 | 890 | 2,040 | 통과 |
-| Apple 키워드 | **100바이트** | 92B(38자) / 3자 이상 판 78B(30자) | 98B | 통과 — 낱말 '2자 초과' 문구는 [확인 필요] |
+| 긴 설명(양 스토어) | 4000자 | 870 | 1,975 | 통과 |
+| Apple 키워드 | **100바이트** | 92B(38자) / 3자 이상 판 78B(30자) | 92B | 통과 — 낱말 '2자 초과' 문구는 [확인 필요] |
 
 - 공식 출처: Apple App Store Connect 도움말 'Platform version information'(홍보 문구 170자, 설명 4000자, 키워드 100바이트·다른 앱/회사 이름 금지) https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information · 'App information'(이름 30자, 부제 30자) https://developer.apple.com/help/app-store-connect/reference/app-information/app-information · Google Play Console 도움말 9859152(앱 이름 30자, 짧은 설명 80자, 자세한 설명 4000자, 전각·반각 같은 수) https://support.google.com/googleplay/android-developer/answer/9859152
 - 센 방법: 이 절의 문구를 그대로 문자열로 넣어 `len(s)`·`len(s.encode('utf-8'))`. 긴 설명은 코드 블록 안 본문(끝 줄바꿈 제외).

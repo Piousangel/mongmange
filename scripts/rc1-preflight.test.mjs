@@ -79,6 +79,7 @@ describe('위반 변이 탐지(그럴듯한 회귀를 놓치지 않는다)', () 
     appJson: readJson('apps/mobile/app.json'),
     easJson: readJson('apps/mobile/eas.json'),
     widgetTargetSrc: readUtf8('apps/mobile/targets/widget/expo-target.config.js'),
+    widgetPrivacyPlist: readUtf8('apps/mobile/targets/widget/PrivacyInfo.xcprivacy'),
     launcherPluginSrc: readUtf8('apps/mobile/plugins/withLauncherName.js'),
   });
 
@@ -110,15 +111,59 @@ describe('위반 변이 탐지(그럴듯한 회귀를 놓치지 않는다)', () 
     assert.equal(checkStoreConfig(c).ok, false);
   });
 
-  it('금지 권한(마이크·ML Kit) 및 위젯 App Group 불일치를 잡는다', () => {
+  it('금지 권한(마이크·모션·ATT·ML Kit)·위젯 App Group/번들 ID/플러그인 순서·PrivacyInfo·EAS autoIncrement 누락을 잡는다', () => {
     const a = baseStore();
     const audio = a.appJson.expo.plugins.find((p) => Array.isArray(p) && p[0] === 'expo-audio');
     audio[1].microphonePermission = true;
-    assert.equal(checkStoreConfig(a).ok, false);
+    a.appJson.expo.ios.infoPlist.NSMotionUsageDescription = 'steps';
+    a.appJson.expo.ios.infoPlist.NSUserTrackingUsageDescription = 'track';
+    const ra = checkStoreConfig(a);
+    assert.equal(ra.ok, false);
+    assert.ok(ra.errors.some((e) => /NSMotionUsageDescription/.test(e)), ra.errors.join('\n'));
+    assert.ok(ra.errors.some((e) => /NSUserTrackingUsageDescription/.test(e)), ra.errors.join('\n'));
 
     const b = baseStore();
     b.appJson.expo.ios.entitlements['com.apple.security.application-groups'] = ['group.wrong'];
-    assert.equal(checkStoreConfig(b).ok, false);
+    b.widgetTargetSrc = b.widgetTargetSrc.replace("bundleIdentifier: '.widget'", "bundleIdentifier: '.other'");
+    const rb = checkStoreConfig(b);
+    assert.equal(rb.ok, false);
+    assert.ok(rb.errors.some((e) => /bundleIdentifier \.widget/.test(e)), rb.errors.join('\n'));
+
+    // 본 앱 Privacy Manifest 누락·추적 활성화·1C8F.1 누락
+    const c = baseStore();
+    delete c.appJson.expo.ios.privacyManifests;
+    assert.ok(checkStoreConfig(c).errors.some((e) => /ios\.privacyManifests 누락/.test(e)));
+
+    const d = baseStore();
+    d.appJson.expo.ios.privacyManifests.NSPrivacyTracking = true;
+    d.appJson.expo.ios.privacyManifests.NSPrivacyAccessedAPITypes[0].NSPrivacyAccessedAPITypeReasons = ['CA92.1'];
+    const rd = checkStoreConfig(d);
+    assert.equal(rd.ok, false);
+    assert.ok(rd.errors.some((e) => /NSPrivacyTracking/.test(e)), rd.errors.join('\n'));
+    assert.ok(rd.errors.some((e) => /1C8F\.1/.test(e)), rd.errors.join('\n'));
+
+    // 위젯 PrivacyInfo.xcprivacy 누락·1C8F.1 누락
+    const e1 = baseStore();
+    e1.widgetPrivacyPlist = '';
+    assert.ok(checkStoreConfig(e1).errors.some((e) => /targets\/widget\/PrivacyInfo\.xcprivacy 누락/.test(e)));
+
+    const e2 = baseStore();
+    e2.widgetPrivacyPlist = e2.widgetPrivacyPlist.replace('1C8F.1', 'CA92.1');
+    assert.ok(checkStoreConfig(e2).errors.some((e) => /1C8F\.1 누락/.test(e)));
+
+    // 플러그인 순서 위반(withAppLinks가 @bacons/apple-targets 뒤) & EAS 원격 빌드 번호/autoIncrement 누락
+    const f = baseStore();
+    const plugins = f.appJson.expo.plugins;
+    const idxLinks = plugins.findIndex((p) => Array.isArray(p) && p[0] === './plugins/withAppLinks');
+    const [linksEntry] = plugins.splice(idxLinks, 1);
+    plugins.push(linksEntry);
+    f.easJson.cli.appVersionSource = 'local';
+    f.easJson.build['closed-test'].autoIncrement = false;
+    const rf = checkStoreConfig(f);
+    assert.equal(rf.ok, false);
+    assert.ok(rf.errors.some((e) => /withAppLinks는 @bacons\/apple-targets보다 앞/.test(e)), rf.errors.join('\n'));
+    assert.ok(rf.errors.some((e) => /appVersionSource/.test(e)), rf.errors.join('\n'));
+    assert.ok(rf.errors.some((e) => /closed-test\.autoIncrement/.test(e)), rf.errors.join('\n'));
   });
 
   it('개인정보처리방침 ML Kit 잔존·cardObjects 문구 누락·금지 SDK 추가를 잡는다', () => {
@@ -317,8 +362,8 @@ describe('스토어 메타데이터 검증(store-listing.md)', () => {
   it('Apple 키워드 100바이트 초과·공백·중복·짧은 토큰을 잡는다', () => {
     const a = baseMeta();
     a.storeListingMd = a.storeListingMd.replace(
-      '`가상펫,펫,수묵,한지,붓,서예,손글씨,캘리그라피,낱말,꿈,한글,동양화`',
-      '`가상펫,펫,수묵,한지,붓,서예,손글씨,캘리그라피,낱말,꿈,한글,동양화,수묵화`',
+      '`가상펫,펫,수묵,한지,붓,서예,캘리그라피,낱말,꿈,한글,동양화,먹그림`',
+      '`가상펫,펫,수묵,한지,붓,서예,캘리그라피,낱말,꿈,한글,동양화,먹그림,수묵화`',
     );
     const ra = checkStoreMetadata(a);
     assert.equal(ra.ok, false);
@@ -326,7 +371,7 @@ describe('스토어 메타데이터 검증(store-listing.md)', () => {
 
     const b = baseMeta();
     b.storeListingMd = b.storeListingMd.replace(
-      '`virtual pet,calligraphy,brush,handwriting,hangul,korean,inkwash,cozy,dream,hanji,cute,letters,tiny`',
+      '`virtual pet,calligraphy,brush,hangul,korean,inkwash,cozy,dream,hanji,cute,letters,tiny,words`',
       '`virtual pet, calligraphy,brush,brush,hi`',
     );
     const rb = checkStoreMetadata(b);
@@ -347,10 +392,10 @@ describe('스토어 메타데이터 검증(store-listing.md)', () => {
     assert.ok(ra.errors.some((e) => /상한 80자 초과/.test(e)), ra.errors.join('\n'));
 
     const b = baseMeta();
-    b.storeListingMd = b.storeListingMd.replace('### 3-1. 한국어 (890자)', '### 3-1. 한국어 (915자)');
+    b.storeListingMd = b.storeListingMd.replace('### 3-1. 한국어 (870자)', '### 3-1. 한국어 (915자)');
     const rb = checkStoreMetadata(b);
     assert.equal(rb.ok, false);
-    assert.ok(rb.errors.some((e) => /문서 표기 글자 수\(915\) ≠ 실제\(890\)/.test(e)), rb.errors.join('\n'));
+    assert.ok(rb.errors.some((e) => /문서 표기 글자 수\(915\) ≠ 실제\(870\)/.test(e)), rb.errors.join('\n'));
   });
 
   it('금지어(느낌표·이모지·효능·아동·타사 상표·단독 광고/결제·위기 번호/용어)와 심사 메모 ML Kit 변형을 잡는다', () => {
@@ -374,8 +419,8 @@ describe('스토어 메타데이터 검증(store-listing.md)', () => {
     const koD05Ok = baseMeta();
     koD05Ok.storeListingMd = koD05Ok.storeListingMd
       .replace('확률형 아이템, 화면을 가리는 광고, 에너지 제한은 없어요.', '화면을 가리는 광고는 없어요. 확률형 아이템과 에너지 제한도 없어요.')
-      .replace('### 3-1. 한국어 (890자)', '### 3-1. 한국어 (895자)')
-      .replace('| 긴 설명(양 스토어) | 4000자 | 890 | 2,040 | 통과 |', '| 긴 설명(양 스토어) | 4000자 | 895 | 2,040 | 통과 |');
+      .replace('### 3-1. 한국어 (870자)', '### 3-1. 한국어 (875자)')
+      .replace('| 긴 설명(양 스토어) | 4000자 | 870 | 1,975 | 통과 |', '| 긴 설명(양 스토어) | 4000자 | 875 | 1,975 | 통과 |');
     assert.equal(checkStoreMetadata(koD05Ok).ok, true, checkStoreMetadata(koD05Ok).errors.join('\n'));
 
     const b = baseMeta();
@@ -418,6 +463,28 @@ describe('스토어 메타데이터 검증(store-listing.md)', () => {
       '1.0 uses keyboard input only (ML Kit not included; no model download required).',
     );
     assert.equal(checkStoreMetadata(cEnNegOk).ok, true, checkStoreMetadata(cEnNegOk).errors.join('\n'));
+  });
+
+  it('3·4절 1.0 미포함 손글씨 표현 잔존 및 7절 Data safety/App Privacy ML Kit 능동 선언을 잡는다', () => {
+    const a = baseMeta();
+    a.storeListingMd = a.storeListingMd
+      .replace('건넨 한 마디의 뜻이 몽망이의 몸짓과 먹빛과 꿈에 스며요.', '글씨의 모양은 몸에, 말의 뜻은 몸짓과 먹빛과 꿈에 스며요.')
+      .replace('`가상펫,펫,수묵,한지,붓,서예,캘리그라피,낱말,꿈,한글,동양화,먹그림`', '`가상펫,펫,수묵,한지,붓,서예,손글씨,캘리그라피,낱말,꿈,한글,동양화`')
+      .replace('`virtual pet,calligraphy,brush,hangul,korean,inkwash,cozy,dream,hanji,cute,letters,tiny,words`', '`virtual pet,calligraphy,brush,handwriting,hangul,korean,inkwash,cozy,dream,hanji,cute,letters,tiny`');
+    const ra = checkStoreMetadata(a);
+    assert.equal(ra.ok, false);
+    assert.ok(ra.errors.some((e) => /3-1 긴 설명\(ko\).*손글씨 표현 잔존/.test(e)), ra.errors.join('\n'));
+    assert.ok(ra.errors.some((e) => /4 키워드\(ko 권장\).*손글씨 표현 잔존/.test(e)), ra.errors.join('\n'));
+    assert.ok(ra.errors.some((e) => /4 키워드\(en\).*손글씨 표현 잔존/.test(e)), ra.errors.join('\n'));
+
+    const b = baseMeta();
+    b.storeListingMd = b.storeListingMd
+      .replace('| Identifiers > **Device ID** | **아니요** |', '| Identifiers > **Device ID** | **예** |')
+      .replace('1.0은 ML Kit 미포함(`withInkRecognizer.enabled=false`)', 'ML Kit 손글씨 인식이 Google로 보내는 설치별 식별자');
+    const rb = checkStoreMetadata(b);
+    assert.equal(rb.ok, false);
+    assert.ok(rb.errors.some((e) => /7-1 표에 1\.0 미포함 ML Kit/.test(e)), rb.errors.join('\n'));
+    assert.ok(rb.errors.some((e) => /7-2 Apple App Privacy.*아니요/.test(e)), rb.errors.join('\n'));
   });
 
   it('정상 편집 탄력성: 영문명 확정 4열 표·임시 대안 제거·부제 공백·9절 접두 키 변경을 허용한다', () => {
