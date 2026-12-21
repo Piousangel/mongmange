@@ -146,7 +146,7 @@ const styles = StyleSheet.create({
   // 간 쪽(아래 끝): 벼루에 갈린 자국 = 조금 더 짙은 띠
   ground: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 5, backgroundColor: PALETTE.day.body, opacity: 0.35 },
   kept: { position: 'absolute', width: STICK_W, height: STICK_H },
-  listBtn: { minHeight: 52, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 10, backgroundColor: 'rgba(43,42,40,0.07)' },
+  listBtn: { minHeight: 52, justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 10, backgroundColor: 'rgba(43,42,40,0.07)' },
   listRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  listText: { fontFamily: SANS, fontSize: 15, color: PALETTE.day.text },
+  listText: { fontFamily: SANS, fontSize: 15, color: PALETTE.day.text, flexShrink: 1 },
 });

@@ -3,8 +3,8 @@ import { inkChangeAvailable, useMongLook, useStrokeInks } from '../game/look';
 import { displayName } from '../game/naming';
 import { NameTag } from './NameTag';
 import { useFeature } from '../features';
-import { useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { AccessibilityInfo, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cardWords, morningLine, visibleCaption } from '../game/text';
@@ -78,12 +78,24 @@ export function NoteSheet({
   const [viewing, setViewing] = useState<number | null>(null);
   const [tagOpen, setTagOpen] = useState(false);
   const strokeInks = useStrokeInks(state);
+  const announcedSaveErr = useRef<string | null>(null);
   useEffect(() => {
     if (!visible) {
       setViewing(null);
       setTagOpen(false);
     }
   }, [visible]);
+  // iOS VoiceOver는 accessibilityLiveRegion(Android 전용)을 읽지 않는다 → 저장 오류가 새로 뜰 때 1회 읽어 준다
+  useEffect(() => {
+    if (!visible || saveError === null) {
+      announcedSaveErr.current = null;
+      return;
+    }
+    if (Platform.OS === 'ios' && announcedSaveErr.current !== saveError) {
+      announcedSaveErr.current = saveError;
+      AccessibilityInfo.announceForAccessibility(t('note.saveError'));
+    }
+  }, [visible, saveError]);
   const myName = displayName(state);
   const viewer = viewing !== null && state.cards[viewing] ? <CardViewer card={state.cards[viewing]!} strokes={state.strokes} look={look} owner={state} mong={cardMongOf?.(state.cards[viewing]!)} onClose={() => setViewing(null)} /> : null;
   const s = meta.sound;

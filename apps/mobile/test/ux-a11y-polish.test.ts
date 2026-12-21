@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { MORNING_MONG_BAND, morningCardLayout } from '../src/screens/morningLift';
 
 const SRC = path.join(__dirname, '../src');
 const read = (rel: string) => readFileSync(path.join(SRC, rel), 'utf8');
@@ -28,17 +29,38 @@ describe('320×568 · 200% 큰 글씨 · 노치 잘림/겹침 방지', () => {
     expect(viewer).toContain('testID="card-viewer-scroll"');
     expect(viewer).toContain('onAccessibilityEscape={onClose}');
     expect(viewer).toMatch(/viewerActions:\s*\{[^}]*flexWrap:\s*'wrap'/);
-    // saveError 경고 접근성 + 좁은 화면 행 줄바꿈
+    // saveError 경고 접근성(Android liveRegion + iOS VoiceOver 1회 알림) + 좁은 화면 행 줄바꿈
     expect(note).toMatch(/testID="note-save-error"/);
     expect(note).toMatch(/accessibilityRole="alert"\s+accessibilityLiveRegion="polite"\s+testID="note-save-error"/);
+    expect(note).toContain("AccessibilityInfo.announceForAccessibility(t('note.saveError'))");
+    expect(note).toContain('announcedSaveErr.current !== saveError');
     expect(note).toMatch(/style=\{\[styles\.row,\s*styles\.rowWrap\]\}\s+onPress=\{cloud\.open\}/);
     expect(note).toMatch(/style=\{\[styles\.row,\s*styles\.rowWrap\]\}\s+onPress=\{metrics\.open\}/);
   });
 
-  it('MorningScreen과 IreMorning은 320×568·큰 글씨에서도 하단 낮으로(card-done) 버튼과 겹치지 않게 스크롤한다', () => {
+  it('MorningScreen과 IreMorning은 320×568·큰 글씨에서도 몽망이 띠(MONG_BAND)와 하단 낮으로(card-done)를 침범하지 않고 카드 폭과 글 폭을 분리한다', () => {
+    // 320×568·200% 긴 글(textH=340): ScrollView 상한이 MONG_BAND+8을 비우고 textBottom이 Math.min(textH, maxTextH)로 고정
+    const se200 = morningCardLayout({ width: 320, height: 568, insetTop: 0, insetBottom: 0, textH: 340 });
+    expect(se200.cardW).toBe(140);
+    expect(se200.maxTextH).toBe(se200.linkTop - se200.cardTextTop - MORNING_MONG_BAND - 8);
+    expect(se200.textBottom).toBe(se200.cardTextTop + Math.min(340, se200.maxTextH));
+    expect(se200.free).toBeGreaterThanOrEqual(MORNING_MONG_BAND);
+    expect(se200.cardTextTop + se200.maxTextH + MORNING_MONG_BAND).toBeLessThanOrEqual(se200.linkTop);
+
+    // 390×844 일반 화면(노치 47/34, textH=110): 기존 넉넉한 카드 폭과 몽망이 띠를 그대로 유지
+    const phone = morningCardLayout({ width: 390, height: 844, insetTop: 47, insetBottom: 34, textH: 110 });
+    expect(phone.cardW).toBe(350);
+    expect(phone.textBottom).toBe(phone.cardTextTop + 110);
+    expect(phone.free).toBeGreaterThan(MORNING_MONG_BAND);
+
     const morning = read('screens/MorningScreen.tsx');
+    expect(morning).toContain('morningCardLayout({');
     expect(morning).toContain('testID="morning-card-scroll"');
-    expect(morning).toMatch(/maxHeight:\s*Math\.max\(80,\s*linkTop\s*-\s*\(cardTop\s*\+\s*cardH\s*\+\s*14\)\s*-\s*8\)/);
+    expect(morning).toContain('maxHeight: maxTextH');
+    // caption·lineText maxWidth가 cardW에 의존하지 않아 onContentSizeChange ↔ cardW 양성 피드백 축소 루프가 없다
+    expect(morning).not.toContain('cardW + 40');
+    expect(morning).toContain('maxWidth: width - 32');
+    expect(morning).toMatch(/if \(next > 0\) setTextH\(\(prev\) => \(Math\.abs\(next - prev\) >= 2 \? next : prev\)\)/);
 
     const ire = read('screens/IreMorning.tsx');
     expect(ire).toContain('testID="ire-morning-scroll"');
@@ -67,12 +89,18 @@ describe('320×568 · 200% 큰 글씨 · 노치 잘림/겹침 방지', () => {
     expect(name).toMatch(/\bbtn:\s*\{[^}]*paddingVertical:/);
   });
 
-  it('GameHome 목록 보기(listView)와 IntroScreen 첫 안내 문장은 320×568·200%에서 잘리거나 겹치지 않는다', () => {
+  it('GameHome 목록 보기(listView)·InkList와 IntroScreen 첫 안내 문장은 320×568·200%에서 잘림·겹침·스크롤 중 오갈기를 막는다', () => {
     const home = read('screens/GameHome.tsx');
     expect(home).toContain('testID="home-list"');
     expect(home).toMatch(/testID="home-list"[\s\S]*?<InkList/);
     expect(home).toMatch(/<ScrollView[\s\S]*?maxHeight:\s*Math\.max\(160/);
+    expect(home).toContain('onScrollBeginDrag={() => {');
+    expect(home).toContain('if (listScrolling.current) return;');
     expect(home).toMatch(/pointerEvents="none"\s+accessibilityLiveRegion="polite"\s+testID="home-line"/);
+
+    const sticks = read('screens/InkSticks.tsx');
+    expect(sticks).toMatch(/listBtn:\s*\{[^}]*paddingVertical:\s*8/);
+    expect(sticks).toMatch(/listText:\s*\{[^}]*flexShrink:\s*1/);
 
     const intro = read('screens/IntroScreen.tsx');
     expect(intro).toContain('useSafeAreaInsets');

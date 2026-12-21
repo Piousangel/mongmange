@@ -352,6 +352,8 @@ export function GameHome({
   const bodyHitSt = useAnimatedStyle(() => ({ transform: [{ translateX: slide.value }] }));
   const grindT = useRef(0);
   const grindAt = useRef({ x: 0, y: 0 });
+  const grindActive = useRef(false);
+  const listScrolling = useRef(false);
   // 세로 이름 자리(바라보기 대상). 레이아웃 전에는 제목이 놓이는 대략의 자리
   const titleAt = useRef({ x: width / 2, y: insets.top + height * 0.16 });
   // 제목 아래 끝: 안내 한 줄은 늘 그 아래에 놓는다(세로 제목 길이·글자 크기와 상관없이 겹침 0)
@@ -433,12 +435,16 @@ export function GameHome({
       ];
   const grindHandlers = {
     onPressIn: (e: GestureResponderEvent) => {
+      if (listScrolling.current) return;
+      grindActive.current = true;
       grindT.current = Date.now();
       grindAt.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };
       look(xs[1]!, L.objectsY, 1e9);
       actions.onGrindStart();
     },
     onPressOut: (e: GestureResponderEvent) => {
+      if (!grindActive.current) return;
+      grindActive.current = false;
       look(xs[1]!, L.objectsY, 600);
       const ms = Date.now() - grindT.current;
       const movePt = Math.hypot(e.nativeEvent.pageX - grindAt.current.x, e.nativeEvent.pageY - grindAt.current.y);
@@ -604,6 +610,20 @@ export function GameHome({
           contentContainerStyle={styles.listContent}
           bounces={false}
           showsVerticalScrollIndicator={false}
+          onScrollBeginDrag={() => {
+            listScrolling.current = true;
+            if (grindActive.current) {
+              grindActive.current = false;
+              look(xs[1]!, L.objectsY, 600);
+              actions.onGrindEnd(0);
+            }
+          }}
+          onScrollEndDrag={() => {
+            listScrolling.current = false;
+          }}
+          onMomentumScrollEnd={() => {
+            listScrolling.current = false;
+          }}
           onLayout={(e) => setListTop(e.nativeEvent.layout.y)}
           testID="home-list"
         >

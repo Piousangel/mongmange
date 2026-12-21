@@ -83,7 +83,7 @@ const ALLOWED_D05_PHRASES_RE = /no\s+ads\s+that\s+cover\s+the\s+screen|화면을
 const STANDALONE_MONETIZATION_PROMISE_RE =
   /광고(?:가|는|은)?\s*없|결제(?:가|는|은)?\s*없|\bno\s+ads\b|\bad[-\s]?free\b|\bno\s+(?:in-app\s+)?(?:payments?|purchases?)\b/i;
 const REVIEW_MLKIT_NEGATED_RE =
-  /(?:(?:\bML\s*Kit\b|Digital\s*Ink|손글씨\s*인식)\s*(?:미포함|제외|없음|사용\s*안\s*함)|모델\s*내려받기\s*0|(?:모델\s*내려받기|네트워크)(?:[·,\s]*(?:모델\s*내려받기|네트워크))*\s*(?:이|가)?\s*필요하지\s*않(?:다|음|아요|습니다)?|\b(?:(?:ML\s*Kit|Digital\s*Ink|handwriting\s+recognition)\s+(?:is\s+)?not\s+included|(?:no|without)\s+(?:ML\s*Kit|Digital\s*Ink|handwriting\s+recognition|model\s+download)|does\s+not\s+(?:use|include|require|download)\s+(?:ML\s*Kit|Digital\s*Ink|handwriting\s+recognition|(?:a\s+|the\s+)?(?:handwriting\s+|recognition\s+)?model))\b)/gi;
+  /(?:(?:\bML\s*Kit\b|Digital\s*Ink|손글씨\s*인식)(?:(?:을|를|은|는)?\s*(?:미포함|미사용|제외|없음|사용\s*안\s*함|사용하지\s*않(?:다|는다|음|아요|습니다)?|포함하지\s*않(?:다|는다|음|아요|습니다)?))|모델\s*내려받기\s*0|(?:모델\s*내려받기|네트워크)(?:[·,\s]*(?:모델\s*내려받기|네트워크))*\s*(?:이|가)?\s*필요하지\s*않(?:다|음|아요|습니다)?|\b(?:(?:ML\s*Kit|Digital\s*Ink|handwriting\s+recognition)\s+(?:is\s+)?not\s+(?:included|used)|(?:no|without)\s+(?:ML\s*Kit|Digital\s*Ink|handwriting\s+recognition|model\s+download)|does\s+not\s+(?:use|include|require|download)\s+(?:ML\s*Kit|Digital\s*Ink|handwriting\s+recognition|(?:a\s+|the\s+)?(?:handwriting\s+|recognition\s+)?model))\b)/gi;
 const REVIEW_MLKIT_MENTION_RE =
   /\bML\s*Kit\b|Digital\s*Ink|손글씨\s*인식|handwriting\s+recognition|모델(?:을)?\s*(?:한\s*번\s*)?내려받|model\s+download|downloads?\s+(?:the\s+|a\s+)?(?:handwriting|recognition|ink)\s+model/i;
 const HANDWRITING_LEFTOVER_RE = /손글씨|글씨의\s*모양|사람마다\s*달라|\bhandwriting\b|No\s+two\s+hands\s+write|shape\s+of\s+your\s+writing/i;
@@ -188,6 +188,47 @@ function findPluginIndex(plugins, name) {
   return plugins.findIndex((p) => p === name || (Array.isArray(p) && p[0] === name));
 }
 
+/** plist XML에서 특정 `<key>keyName</key>` 뒤의 `<array>...</array>` 본문을 중첩 깊이를 맞춰 추출 */
+function extractPlistArrayAfterKey(xml, keyName) {
+  const escaped = keyName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const startRe = new RegExp(`<key>${escaped}<\\/key>\\s*<array\\b[^>]*>`, 'i');
+  const m = startRe.exec(xml);
+  if (!m) return null;
+  if (/\/>\s*$/.test(m[0])) return '';
+  const bodyStart = m.index + m[0].length;
+  const tagRe = /<\/?array\b[^>]*>/gi;
+  tagRe.lastIndex = bodyStart;
+  let depth = 1;
+  let tag;
+  while ((tag = tagRe.exec(xml)) !== null) {
+    if (/^<\/array/i.test(tag[0])) {
+      depth -= 1;
+      if (depth === 0) return xml.slice(bodyStart, tag.index);
+    } else if (!/\/>\s*$/.test(tag[0])) {
+      depth += 1;
+    }
+  }
+  return null;
+}
+
+/** 위젯 PrivacyInfo.xcprivacy의 NSPrivacyAccessedAPITypes 안에 단일 <dict>로 UserDefaults + 1C8F.1이 선언돼 있는지 확인(키 순서 무관) */
+function hasWidgetUserDefaultsReason(xml, reasonCode) {
+  const apiArray = extractPlistArrayAfterKey(xml, 'NSPrivacyAccessedAPITypes');
+  if (!apiArray) return false;
+  const dictRe = /<dict>([\s\S]*?)<\/dict>/gi;
+  const reasonRe = new RegExp(`<string>${reasonCode.replace(/\./g, '\\.')}<\\/string>`);
+  let d;
+  while ((d = dictRe.exec(apiArray)) !== null) {
+    const entry = d[1];
+    if (!/<key>NSPrivacyAccessedAPIType<\/key>\s*<string>NSPrivacyAccessedAPICategoryUserDefaults<\/string>/.test(entry)) {
+      continue;
+    }
+    const reasonsArray = extractPlistArrayAfterKey(entry, 'NSPrivacyAccessedAPITypeReasons');
+    if (reasonsArray && reasonRe.test(reasonsArray)) return true;
+  }
+  return false;
+}
+
 /** 1. 스토어·TestFlight·Play 빌드 설정·권한 최소화·PrivacyInfo·위젯 서명/App Group 정합성 */
 export function checkStoreConfig({ appJson, easJson, widgetTargetSrc, widgetPrivacyPlist, launcherPluginSrc }) {
   const errors = [];
@@ -263,11 +304,7 @@ export function checkStoreConfig({ appJson, easJson, widgetTargetSrc, widgetPriv
     if (!/<key>NSPrivacyCollectedDataTypes<\/key>\s*(?:<array\s*\/>|<array>\s*<\/array>)/.test(widgetPrivacyPlist)) {
       errors.push('targets/widget/PrivacyInfo.xcprivacy에 NSPrivacyCollectedDataTypes 빈 배열 누락');
     }
-    if (
-      !/<key>NSPrivacyAccessedAPITypes<\/key>\s*<array>[\s\S]*?<key>NSPrivacyAccessedAPIType<\/key>\s*<string>NSPrivacyAccessedAPICategoryUserDefaults<\/string>[\s\S]*?<key>NSPrivacyAccessedAPITypeReasons<\/key>\s*<array>[\s\S]*?<string>1C8F\.1<\/string>/.test(
-        widgetPrivacyPlist,
-      )
-    ) {
+    if (!hasWidgetUserDefaultsReason(widgetPrivacyPlist, '1C8F.1')) {
       errors.push('targets/widget/PrivacyInfo.xcprivacy에 UserDefaults App Group 사유 1C8F.1 누락');
     }
   }
@@ -814,7 +851,10 @@ export function checkStoreMetadata({ storeListingMd, siteFacts, launcherPluginSr
   if (m.privacySectionText) {
     const sec7Prose = m.privacySectionText
       .split('\n')
-      .filter((line) => !line.trim().startsWith('|'))
+      .filter((line) => {
+        const trimmed = line.trim();
+        return !(trimmed.startsWith('|') && trimmed.endsWith('|'));
+      })
       .join('\n');
     const cleanedProse = sec7Prose.replace(REVIEW_MLKIT_NEGATED_RE, '');
     const proseHit = REVIEW_MLKIT_MENTION_RE.exec(cleanedProse);
