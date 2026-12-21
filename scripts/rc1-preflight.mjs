@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// RC1 사전 출시 자동 검증 게이트(R4 TestFlight · R5 출시 관문 · K1 사전 동기화 · S3/Q13 개인정보 정합성).
+// RC1 사전 출시 자동 검증 게이트(R4 TestFlight · R5 출시 관문 · 스토어 메타/스크린샷 규격 · K1 동기화 · S3/Q13 개인정보 정합성).
 // 순수 Node 내장만 사용(네트워크 0 · 외부 도구 0 · 공개 저장소 파일만 읽기 전용 점검).
 // 사용: node scripts/rc1-preflight.mjs [--json]
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { CONTACT, FACTS } from '../apps/web-static/scripts/site.mjs';
 import { serializeRuntime } from './lexicon-runtime.mjs';
 
 const DEFAULT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -12,6 +13,80 @@ const PNG_SIG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const BANNED_SDK_RE =
   /sentry|firebase|crashlytics|analytics|amplitude|mixpanel|segment|adjust|appsflyer|branch|admob|google-mobile-ads|applovin|unity-ads|facebook|onesignal|posthog|ml-?kit/i;
 const TESTER_MLKIT_RE = /\bML\s*Kit\b|Digital\s*Ink|손글씨\s*인식/i;
+const FORBIDDEN_SCREENSHOT_NAME_RE = /stay[-_]?close|crisis|(?:^|[-_/])10a(?:[-_.]|$)/i;
+const SCREENSHOT_IGNORED_FILES = new Set(['.DS_Store', 'README.md']);
+
+/** 공식 스토어 스크린샷 규격(03-store-release.md 6-2·6-3, Play 도움말 1078870, Apple Screenshot Specifications) */
+export const SCREENSHOT_PROFILES = {
+  'play-phone': {
+    minCount: 2,
+    maxCount: 8,
+    minSide: 320,
+    maxSide: 3840,
+    maxAspectRatio: 2,
+    maxBytes: 8 * 1024 * 1024,
+    noAlpha: true,
+  },
+  'play-game-featured': {
+    minCount: 3,
+    maxCount: 8,
+    maxSide: 3840,
+    minLong: 1920,
+    minShort: 1080,
+    targetRatio: 16 / 9,
+    ratioTolerance: 0.03,
+    maxBytes: 8 * 1024 * 1024,
+    noAlpha: true,
+  },
+  'ios-iphone-medium': {
+    minCount: 1,
+    maxCount: 10,
+    allowedSizes: [
+      [1179, 2556],
+      [2556, 1179],
+      [1206, 2622],
+      [2622, 1206],
+    ],
+    noAlpha: true,
+  },
+  'ios-ipad-13': {
+    minCount: 1,
+    maxCount: 10,
+    allowedSizes: [
+      [2064, 2752],
+      [2752, 2064],
+      [2048, 2732],
+      [2732, 2048],
+    ],
+    noAlpha: true,
+  },
+};
+
+/** 공개 스토어 문구(1~4·8절) 금지 규칙(store-listing.md 머리·12절, risk-check.md 1·4절) */
+const STORE_COPY_BANNED_RULES = [
+  { label: '느낌표 금지', re: /[!！]/ },
+  { label: '이모지 금지', re: /\p{Extended_Pictographic}/u },
+  {
+    label: '효능·정신건강 표현 금지',
+    re: /힐링|치유|(?<![가-힣])위로(?:하|해|했|합|받|되|됨|될|된|가|를|의|와|\s*$|,)|명상|마음\s*건강|스트레스|불안|우울|감정|일기|\bzen\b|\brelax(?:ing|ation)?\b|\btherapy\b|\bmental\s+health\b|\bmood\b|\bjournal(?:ing)?\b/i,
+  },
+  { label: '아동 대상 표현 금지', re: /아이들|어린이|키즈|친구들아|\bkids\b|\bchildren\b/i },
+  { label: '타사 상표·앱 이름 금지', re: /다마고치|\btamagotchi\b|\bfinch\b|\bcalm\b/i },
+  { label: 'AI·방치형·v2 문구 금지', re: /인공지능|\bAI\b|방치형|하루\s*한\s*획|이레\s*\(7일\)|one\s+stroke\s+a\s+day|stroke\s+a\s+day/i },
+  { label: '과장·단독 무료 약속 금지', re: /최초|유일|1위|최고의|완전\s*무료|어디로도|\bnever\b/i },
+  {
+    label: '위기 기능 공개 소개 금지',
+    re: /이야기\s*나눌\s*곳|곁에\s*와\s*주는\s*말|위기\s*(?:대응|상담|지원|쪽지)|자살|자해|findahelpline|(?<!\d)(?:109|1388|1393|9-?8-?8|1737|1553|112|119|911)(?!\d)|\b(?:suicide|self-?harm|helpline|crisis|hotline|lifeline)\b/i,
+  },
+];
+const ALLOWED_D05_PHRASES_RE = /no\s+ads\s+that\s+cover\s+the\s+screen|화면을\s*가리는\s*광고(?:(?:가|는|은)?\s*없(?:어요|습니다|음)?)?/gi;
+const STANDALONE_MONETIZATION_PROMISE_RE =
+  /광고(?:가|는|은)?\s*없|결제(?:가|는|은)?\s*없|\bno\s+ads\b|\bad[-\s]?free\b|\bno\s+(?:in-app\s+)?(?:payments?|purchases?)\b/i;
+const REVIEW_MLKIT_NEGATED_RE =
+  /(?:(?:\bML\s*Kit\b|Digital\s*Ink|손글씨\s*인식)\s*(?:미포함|제외|없음|사용\s*안\s*함)|(?:모델\s*내려받기|네트워크)(?:[·,\s]*(?:모델\s*내려받기|네트워크))*\s*(?:이|가)?\s*필요하지\s*않(?:다|음|아요|습니다)?|\b(?:(?:ML\s*Kit|Digital\s*Ink|handwriting\s+recognition)\s+(?:is\s+)?not\s+included|(?:no|without)\s+(?:ML\s*Kit|Digital\s*Ink|handwriting\s+recognition|model\s+download)|does\s+not\s+(?:use|include|require|download)\s+(?:ML\s*Kit|Digital\s*Ink|handwriting\s+recognition|(?:a\s+|the\s+)?(?:handwriting\s+|recognition\s+)?model))\b)/gi;
+const REVIEW_MLKIT_MENTION_RE =
+  /\bML\s*Kit\b|Digital\s*Ink|손글씨\s*인식|handwriting\s+recognition|모델(?:을)?\s*(?:한\s*번\s*)?내려받|model\s+download|downloads?\s+(?:the\s+|a\s+)?(?:handwriting|recognition|ink)\s+model/i;
+const FORBIDDEN_SCREEN_NOTE_RE = /위기|10a|stay[-_]?close|이야기\s*나눌\s*곳|알림\s*권한/i;
 
 /** PNG 바이너리 머리(IHDR + tRNS 여부) 읽기. 외부 의존성 0 */
 export function parsePngHeader(buf) {
@@ -35,6 +110,58 @@ export function parsePngHeader(buf) {
   }
   const hasAlpha = colorType === 4 || colorType === 6 || hasTrns;
   return { width, height, bitDepth, colorType, hasAlpha };
+}
+
+function charLen(str) {
+  return [...str].length;
+}
+
+function utf8Bytes(str) {
+  return Buffer.byteLength(str, 'utf8');
+}
+
+function stripMdInline(str) {
+  return str.trim().replace(/^\*\*|\*\*$/g, '').replace(/^`|`$/g, '').trim();
+}
+
+function parseIntCell(str) {
+  const m = String(str ?? '').replace(/,/g, '').match(/\d+/);
+  return m ? Number(m[0]) : null;
+}
+
+function extractSection(md, num) {
+  const startRe = new RegExp(`^##\\s+${num}\\.\\s.*$`, 'm');
+  const startMatch = startRe.exec(md);
+  if (!startMatch) return '';
+  const rest = md.slice(startMatch.index);
+  const nextRe = /\n##\s+\d+\.\s/;
+  const nextMatch = nextRe.exec(rest.slice(1));
+  return nextMatch ? rest.slice(0, nextMatch.index + 1) : rest;
+}
+
+function extractSubSection(section, headingPrefix) {
+  const escaped = headingPrefix.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const startRe = new RegExp(`^###\\s+${escaped}.*$`, 'm');
+  const startMatch = startRe.exec(section);
+  if (!startMatch) return '';
+  const rest = section.slice(startMatch.index);
+  const nextMatch = /\n###\s+/.exec(rest.slice(1));
+  return nextMatch ? rest.slice(0, nextMatch.index + 1) : rest;
+}
+
+function parseTableRows(mdBlock) {
+  const rows = [];
+  for (const rawLine of mdBlock.split('\n')) {
+    const line = rawLine.trim();
+    if (!line.startsWith('|') || !line.endsWith('|')) continue;
+    const cells = line
+      .slice(1, -1)
+      .split('|')
+      .map((c) => c.trim());
+    if (cells.every((c) => /^:?-{2,}:?$/.test(c))) continue;
+    rows.push(cells);
+  }
+  return rows.slice(1);
 }
 
 function findPluginEntry(plugins, name) {
@@ -181,7 +308,446 @@ export function checkStoreAssets(rootDir, appJson) {
   return { id: 'store-assets', label: '앱·스토어 아이콘 PNG 규격(해상도·무알파)', ok: errors.length === 0, errors };
 }
 
-/** 3. K1·K3 정본 ↔ 런타임 사전·위기 규칙 동기화(공개 저장소 파일만 읽기 전용 점검) */
+/** 스크린샷 목록을 스토어 프로필 규격(play-phone · play-game-featured · ios-iphone-medium · ios-ipad-13)으로 검증 */
+export function validateScreenshotEntries(entries, profileName, label = profileName) {
+  const profile = SCREENSHOT_PROFILES[profileName];
+  if (!profile) return [`${label}: 알 수 없는 스크린샷 프로필 '${profileName}'`];
+
+  const errors = [];
+  if (entries.length < profile.minCount || entries.length > profile.maxCount) {
+    errors.push(`${label}: 스크린샷 개수 ${entries.length}장이 규격 범위(${profile.minCount}~${profile.maxCount}장) 밖임`);
+  }
+
+  for (const entry of entries) {
+    const tag = `${label}/${entry.name}`;
+    if (FORBIDDEN_SCREENSHOT_NAME_RE.test(entry.name)) {
+      errors.push(`${tag}: 위기 대응 화면은 스토어 스크린샷에 넣을 수 없음(risk-check 1-1)`);
+    }
+    if (!entry.name.toLowerCase().endsWith('.png')) {
+      errors.push(`${tag}: PNG 파일만 허용됨`);
+      continue;
+    }
+    if (!entry.header) {
+      errors.push(`${tag}: 유효한 PNG 헤더가 아님`);
+      continue;
+    }
+    const { width: w, height: h, hasAlpha } = entry.header;
+    if (profile.noAlpha && hasAlpha) {
+      errors.push(`${tag}: 알파 채널(투명도) 포함 — 스토어 제출 거절 위험`);
+    }
+    if (profile.maxBytes && entry.bytes > profile.maxBytes) {
+      errors.push(`${tag}: 파일 크기 ${entry.bytes}B가 상한 ${profile.maxBytes}B(8MiB) 초과`);
+    }
+    if (profile.minSide !== undefined && (w < profile.minSide || h < profile.minSide)) {
+      errors.push(`${tag}: 해상도 ${w}×${h}가 최소 변 길이(${profile.minSide}px) 미달`);
+    }
+    if (profile.maxSide !== undefined && (w > profile.maxSide || h > profile.maxSide)) {
+      errors.push(`${tag}: 해상도 ${w}×${h}가 최대 변 길이(${profile.maxSide}px) 초과`);
+    }
+    if (profile.maxAspectRatio !== undefined) {
+      const longSide = Math.max(w, h);
+      const shortSide = Math.min(w, h);
+      if (shortSide === 0 || longSide > shortSide * profile.maxAspectRatio) {
+        errors.push(`${tag}: 화면비 ${(longSide / Math.max(1, shortSide)).toFixed(2)}:1이 상한 ${profile.maxAspectRatio}:1 초과(Play 거절 위험)`);
+      }
+    }
+    if (profile.targetRatio !== undefined) {
+      const longSide = Math.max(w, h);
+      const shortSide = Math.min(w, h);
+      const ratio = shortSide ? longSide / shortSide : 0;
+      if (longSide < profile.minLong || shortSide < profile.minShort) {
+        errors.push(`${tag}: 해상도 ${w}×${h}가 게임 추천 최소 규격(${profile.minShort}×${profile.minLong} 이상) 미달`);
+      }
+      if (Math.abs(ratio - profile.targetRatio) > profile.ratioTolerance) {
+        errors.push(`${tag}: 화면비 ${ratio.toFixed(3)}:1이 16:9(9:16) 규격(${profile.targetRatio.toFixed(3)}±${profile.ratioTolerance}) 밖임`);
+      }
+    }
+    if (profile.allowedSizes) {
+      const matched = profile.allowedSizes.some(([aw, ah]) => aw === w && ah === h);
+      if (!matched) {
+        const expected = profile.allowedSizes.map(([aw, ah]) => `${aw}×${ah}`).join(' / ');
+        errors.push(`${tag}: 해상도 ${w}×${h}가 공식 허용 규격(${expected})과 불일치`);
+      }
+    }
+  }
+
+  return errors;
+}
+
+function readScreenshotFilesRecursive(dirPath, prefix = '') {
+  const names = readdirSync(dirPath)
+    .filter((n) => !SCREENSHOT_IGNORED_FILES.has(n))
+    .sort();
+  const entries = [];
+  for (const name of names) {
+    const full = path.join(dirPath, name);
+    const st = statSync(full);
+    const relName = prefix ? `${prefix}/${name}` : name;
+    if (st.isDirectory()) {
+      entries.push(...readScreenshotFilesRecursive(full, relName));
+    } else if (st.isFile()) {
+      const buf = readFileSync(full);
+      entries.push({ name: relName, bytes: buf.length, header: parsePngHeader(buf) });
+    }
+  }
+  return entries;
+}
+
+/** 평면 구조 또는 로케일 하위 폴더(ko/, en/ 등)별 스크린샷 세트 수집 */
+function readScreenshotSets(dirPath, baseLabel) {
+  const names = readdirSync(dirPath)
+    .filter((n) => !SCREENSHOT_IGNORED_FILES.has(n))
+    .sort();
+  const rootFiles = [];
+  const subDirs = [];
+  for (const name of names) {
+    const full = path.join(dirPath, name);
+    const st = statSync(full);
+    if (st.isDirectory()) subDirs.push(name);
+    else if (st.isFile()) {
+      const buf = readFileSync(full);
+      rootFiles.push({ name, bytes: buf.length, header: parsePngHeader(buf) });
+    }
+  }
+  if (!subDirs.length) return [{ label: baseLabel, entries: rootFiles }];
+  const sets = [];
+  if (rootFiles.length) sets.push({ label: baseLabel, entries: rootFiles });
+  for (const sub of subDirs) {
+    sets.push({ label: `${baseLabel}/${sub}`, entries: readScreenshotFilesRecursive(path.join(dirPath, sub)) });
+  }
+  return sets;
+}
+
+/** 3. 스토어 스크린샷 디렉터리 규격(개수·해상도·2:1 비율·무알파·8MiB·위기 화면 제외) */
+export function checkStoreScreenshots(rootDir, appJson) {
+  const errors = [];
+  const baseDir = path.join(rootDir, 'docs/release/store-assets');
+  const mainDir = path.join(baseDir, 'screens');
+
+  if (!existsSync(mainDir)) {
+    errors.push('docs/release/store-assets/screens 디렉터리 없음');
+  } else {
+    for (const set of readScreenshotSets(mainDir, 'store-assets/screens')) {
+      errors.push(...validateScreenshotEntries(set.entries, 'play-phone', set.label));
+    }
+  }
+
+  // R1(12-24) 정식 스크린샷 세트가 추가되면 같은 게이트로 자동 검증(평면 및 ko/en 하위 폴더 모두 지원)
+  const optionalDirs = [
+    ['screens-play-featured', 'play-game-featured'],
+    ['screens-ios', 'ios-iphone-medium'],
+    ['screens-ipad', 'ios-ipad-13'],
+  ];
+  for (const [sub, profile] of optionalDirs) {
+    const dir = path.join(baseDir, sub);
+    if (existsSync(dir)) {
+      for (const set of readScreenshotSets(dir, `store-assets/${sub}`)) {
+        errors.push(...validateScreenshotEntries(set.entries, profile, set.label));
+      }
+    }
+  }
+
+  // Apple App Store 규칙: ios.supportsTablet=true이면 iPad 13" 스크린샷이 필수
+  if (existsSync(path.join(baseDir, 'screens-ios')) && appJson?.expo?.ios?.supportsTablet === true && !existsSync(path.join(baseDir, 'screens-ipad'))) {
+    errors.push('ios.supportsTablet=true 상태에서 screens-ios는 있으나 필수 iPad 13" 스크린샷 디렉터리(store-assets/screens-ipad)가 없음');
+  }
+
+  return { id: 'store-screenshots', label: '스토어 스크린샷 규격(해상도·비율·무알파·위기 화면 제외)', ok: errors.length === 0, errors };
+}
+
+/** docs/release/store-listing.md 구조화 파서 */
+export function parseStoreListing(rawMd) {
+  const md = String(rawMd ?? '').replace(/\r\n/g, '\n');
+  const sec1 = extractSection(md, 1);
+  const sec1Ko = extractSubSection(sec1, '1-1.');
+  const sec1En = extractSubSection(sec1, '1-2.');
+  const sec2 = extractSection(md, 2);
+  const sec3 = extractSection(md, 3);
+  const sec3Ko = extractSubSection(sec3, '3-1.');
+  const sec3En = extractSubSection(sec3, '3-2.');
+  const sec4 = extractSection(md, 4);
+  const sec8 = extractSection(md, 8);
+  const sec9 = extractSection(md, 9);
+  const sec11 = extractSection(md, 11);
+
+  const koNameRows = parseTableRows(sec1Ko);
+  const pickRow = (rows, prefix) => rows.find((r) => r[0]?.startsWith(prefix));
+  const rowTextCount = (row) => (row ? { text: stripMdInline(row[1] ?? ''), declaredChars: parseIntCell(row[2]) } : null);
+
+  const enTableRows = parseTableRows(sec1En);
+  const enNameCandidates = enTableRows
+    .map((r) => {
+      const col0 = r[0] ?? '';
+      const col1 = stripMdInline(r[1] ?? '');
+      // 1) 후보 3열 표: | ① | **Mongmangi: A Drop of Ink** (24자) | 1순위 |
+      const candMatch = /^(.+?)\s*\((\d+)자\)$/.exec(col1);
+      if (candMatch) return { name: stripMdInline(candMatch[1]), declaredChars: Number(candMatch[2]) };
+      // 2) 확정 후 4열 표(1-1과 동일 구조): | 앱 이름(양 스토어) | **Mongmangi: A Drop of Ink** | 24 | 근거 |
+      if (r.length >= 3 && /^(?:앱 이름|대안)/.test(col0)) {
+        return { name: col1, declaredChars: parseIntCell(r[2]) };
+      }
+      return null;
+    })
+    .filter(Boolean);
+
+  const enSubMatch = /App Store 부제:\s*(?:\*\*)?`([^`]+)`\s*\((\d+)자\)(?:\*\*)?/.exec(sec1En);
+  const enSubAltMatch = /대안\s*(?:\*\*)?`([^`]+)`\s*\((\d+)자/.exec(sec1En);
+  const enSubTableRow = pickRow(enTableRows, 'App Store 부제');
+  const enSubAltTableRow = pickRow(enTableRows, '부제 대안');
+  const enSubtitle = enSubMatch
+    ? { text: enSubMatch[1], declaredChars: Number(enSubMatch[2]) }
+    : rowTextCount(enSubTableRow);
+  const enSubtitleAlt = enSubAltMatch
+    ? { text: enSubAltMatch[1], declaredChars: Number(enSubAltMatch[2]) }
+    : rowTextCount(enSubAltTableRow);
+
+  const sec2Rows = parseTableRows(sec2);
+  const pickSec2 = (slot, lang) => {
+    const r = sec2Rows.find((row) => row[0] === slot && row[1] === lang);
+    return r ? { text: stripMdInline(r[2] ?? ''), declaredChars: parseIntCell(r[3]) } : null;
+  };
+
+  const extractLong = (sub) => {
+    const h = /^###\s+[^\n]*\(([\d,]+)자\)/m.exec(sub);
+    const code = /```\n([\s\S]*?)\n```/.exec(sub);
+    return code ? { text: code[1], declaredChars: h ? parseIntCell(h[1]) : null } : null;
+  };
+
+  const kwRows = parseTableRows(sec4);
+  const pickKw = (prefix) => {
+    const r = kwRows.find((row) => row[0]?.startsWith(prefix));
+    return r ? { text: stripMdInline(r[1] ?? ''), declaredChars: parseIntCell(r[2]), declaredBytes: parseIntCell(r[3]) } : null;
+  };
+
+  const captions = parseTableRows(sec8)
+    .filter((r) => /^\d+$/.test(r[0] ?? ''))
+    .map((r) => ({ index: Number(r[0]), screen: r[1] ?? '', ko: stripMdInline(r[2] ?? ''), en: stripMdInline(r[3] ?? '') }));
+
+  const otherFields = Object.fromEntries(parseTableRows(sec9).map((r) => [r[0], r[1] ?? '']));
+  const summaryTable = Object.fromEntries(parseTableRows(sec11).map((r) => [r[0], { limit: r[1] ?? '', ko: r[2] ?? '', en: r[3] ?? '', verdict: r[4] ?? '' }]));
+
+  return {
+    koName: rowTextCount(pickRow(koNameRows, '앱 이름')),
+    koNameAlt: rowTextCount(pickRow(koNameRows, '대안')),
+    koSubtitle: rowTextCount(pickRow(koNameRows, 'App Store 부제')),
+    koSubtitleAlt: rowTextCount(pickRow(koNameRows, '부제 대안')),
+    enNameCandidates,
+    enSubtitle,
+    enSubtitleAlt,
+    shortDesc: { ko: pickSec2('Play 짧은 설명', '한국어'), en: pickSec2('Play 짧은 설명', '영어') },
+    promoText: { ko: pickSec2('App Store 홍보 문구', '한국어'), en: pickSec2('App Store 홍보 문구', '영어') },
+    longDesc: { ko: extractLong(sec3Ko), en: extractLong(sec3En) },
+    keywords: { ko: pickKw('한국어(권장)'), ko3: pickKw('한국어(낱말마다 3자 이상 판)'), en: pickKw('영어') },
+    captions,
+    otherFields,
+    summaryTable,
+  };
+}
+
+function checkBannedStoreCopy(label, text, errors) {
+  for (const rule of STORE_COPY_BANNED_RULES) {
+    const m = rule.re.exec(text);
+    if (m) errors.push(`${label}: ${rule.label} ('${m[0]}')`);
+  }
+  const withoutAllowedD05 = text.replace(ALLOWED_D05_PHRASES_RE, '');
+  const monMatch = STANDALONE_MONETIZATION_PROMISE_RE.exec(withoutAllowedD05);
+  if (monMatch) {
+    errors.push(`${label}: 단독 광고·결제 없음 약속 금지('${monMatch[0]}' — D-05 범위 '화면을 가리는 광고'/'no ads that cover the screen'만 허용)`);
+  }
+}
+
+function findOtherField(otherFields, prefix) {
+  const hit = Object.entries(otherFields ?? {}).find(([k]) => k.startsWith(prefix));
+  return hit ? hit[1] : '';
+}
+
+function checkLengthAndDeclared(label, field, maxChars, errors, minChars = 1) {
+  if (!field || !field.text) {
+    errors.push(`${label}: 항목 파싱 실패 또는 비어 있음`);
+    return;
+  }
+  const actual = charLen(field.text);
+  if (actual < minChars) errors.push(`${label}: 글자 수 ${actual}자가 최소 ${minChars}자 미만`);
+  if (actual > maxChars) errors.push(`${label}: 글자 수 ${actual}자가 스토어 상한 ${maxChars}자 초과`);
+  if (field.declaredChars !== null && field.declaredChars !== actual) {
+    errors.push(`${label}: 문서 표기 글자 수(${field.declaredChars}) ≠ 실제(${actual})`);
+  }
+}
+
+/** 4. 스토어 메타데이터(한·영 글자/바이트 상한·금지어·FACTS/런처 정합성·심사 메모 1.0 일치) */
+export function checkStoreMetadata({ storeListingMd, siteFacts, launcherPluginSrc }) {
+  const errors = [];
+  const m = parseStoreListing(storeListingMd);
+
+  // 공식 글자 수 상한 + 문서 내 표기 수치 동기화(임시 대안 행은 존재할 때만 검증)
+  checkLengthAndDeclared('1-1 ko 앱 이름', m.koName, 30, errors);
+  if (m.koNameAlt) checkLengthAndDeclared('1-1 ko 대안 이름', m.koNameAlt, 30, errors);
+  checkLengthAndDeclared('1-1 ko App Store 부제', m.koSubtitle, 30, errors);
+  if (m.koSubtitleAlt) checkLengthAndDeclared('1-1 ko 부제 대안', m.koSubtitleAlt, 30, errors);
+  if (!m.enNameCandidates.length) {
+    errors.push('1-2 en 앱 이름 후보 파싱 실패');
+  } else {
+    for (const c of m.enNameCandidates) {
+      checkLengthAndDeclared(`1-2 en 이름 후보(${c.name})`, { text: c.name, declaredChars: c.declaredChars }, 30, errors);
+    }
+  }
+  checkLengthAndDeclared('1-2 en App Store 부제', m.enSubtitle, 30, errors);
+  if (m.enSubtitleAlt) checkLengthAndDeclared('1-2 en 부제 대안', m.enSubtitleAlt, 30, errors);
+  checkLengthAndDeclared('2 Play 짧은 설명(ko)', m.shortDesc.ko, 80, errors);
+  checkLengthAndDeclared('2 Play 짧은 설명(en)', m.shortDesc.en, 80, errors);
+  checkLengthAndDeclared('2 App Store 홍보 문구(ko)', m.promoText.ko, 170, errors);
+  checkLengthAndDeclared('2 App Store 홍보 문구(en)', m.promoText.en, 170, errors);
+  checkLengthAndDeclared('3-1 긴 설명(ko)', m.longDesc.ko, 4000, errors, 100);
+  checkLengthAndDeclared('3-2 긴 설명(en)', m.longDesc.en, 4000, errors, 100);
+
+  // App Store 키워드: UTF-8 100바이트 상한 · 쉼표 공백/중복/빈 토큰 금지 · 3자 이상 규격(ko3 대안은 존재할 때만)
+  for (const [key, label, minTokenLen, optional] of [
+    ['ko', '4 키워드(ko 권장)', 1, false],
+    ['ko3', '4 키워드(ko 3자 이상 판)', 3, true],
+    ['en', '4 키워드(en)', 3, false],
+  ]) {
+    const kw = m.keywords[key];
+    if (!kw || !kw.text) {
+      if (!optional) errors.push(`${label}: 파싱 실패 또는 비어 있음`);
+      continue;
+    }
+    const chars = charLen(kw.text);
+    const bytes = utf8Bytes(kw.text);
+    if (bytes > 100) errors.push(`${label}: UTF-8 ${bytes}바이트가 Apple 상한 100바이트 초과`);
+    if (kw.declaredChars !== null && kw.declaredChars !== chars) {
+      errors.push(`${label}: 문서 표기 글자 수(${kw.declaredChars}) ≠ 실제(${chars})`);
+    }
+    if (kw.declaredBytes !== null && kw.declaredBytes !== bytes) {
+      errors.push(`${label}: 문서 표기 바이트(${kw.declaredBytes}) ≠ 실제(${bytes})`);
+    }
+    if (/\s,|,\s/.test(kw.text)) errors.push(`${label}: 쉼표 앞뒤 공백 금지(바이트 낭비)`);
+    const tokens = kw.text.split(',');
+    const seen = new Set();
+    for (const tok of tokens) {
+      if (!tok) {
+        errors.push(`${label}: 빈 키워드 토큰 포함`);
+        continue;
+      }
+      const low = tok.toLowerCase();
+      if (seen.has(low)) errors.push(`${label}: 중복 키워드 '${tok}'`);
+      seen.add(low);
+      if (charLen(tok) < minTokenLen) {
+        errors.push(`${label}: 키워드 '${tok}' 길이(${charLen(tok)}자)가 최소 ${minTokenLen}자 미만`);
+      }
+    }
+  }
+
+  // 11절 요약 표와 실제 글자 수 동기화
+  const checkSummaryRow = (rowName, koActual, enActual) => {
+    const row = m.summaryTable[rowName];
+    if (!row) {
+      errors.push(`11절 글자 수 표에 '${rowName}' 행 없음`);
+      return;
+    }
+    const koNum = parseIntCell(row.ko);
+    const enNum = parseIntCell(row.en);
+    if (koActual !== null && koNum !== koActual) {
+      errors.push(`11절 '${rowName}' ko 표기(${koNum}) ≠ 실제(${koActual})`);
+    }
+    if (enActual !== null && enNum !== enActual) {
+      errors.push(`11절 '${rowName}' en 표기(${enNum}) ≠ 실제(${enActual})`);
+    }
+  };
+  checkSummaryRow('Play 짧은 설명', m.shortDesc.ko ? charLen(m.shortDesc.ko.text) : null, m.shortDesc.en ? charLen(m.shortDesc.en.text) : null);
+  checkSummaryRow('Apple 홍보 문구', m.promoText.ko ? charLen(m.promoText.ko.text) : null, m.promoText.en ? charLen(m.promoText.en.text) : null);
+  checkSummaryRow('긴 설명(양 스토어)', m.longDesc.ko ? charLen(m.longDesc.ko.text) : null, m.longDesc.en ? charLen(m.longDesc.en.text) : null);
+
+  // 공개 스토어 문구 전체(1~4·8절) 금지어·톤 검사
+  const publicFields = [
+    ['1-1 ko 앱 이름', m.koName?.text],
+    ['1-1 ko 대안 이름', m.koNameAlt?.text],
+    ['1-1 ko App Store 부제', m.koSubtitle?.text],
+    ['1-1 ko 부제 대안', m.koSubtitleAlt?.text],
+    ...m.enNameCandidates.map((c) => [`1-2 en 이름 후보(${c.name})`, c.name]),
+    ['1-2 en App Store 부제', m.enSubtitle?.text],
+    ['1-2 en 부제 대안', m.enSubtitleAlt?.text],
+    ['2 Play 짧은 설명(ko)', m.shortDesc.ko?.text],
+    ['2 Play 짧은 설명(en)', m.shortDesc.en?.text],
+    ['2 App Store 홍보 문구(ko)', m.promoText.ko?.text],
+    ['2 App Store 홍보 문구(en)', m.promoText.en?.text],
+    ['3-1 긴 설명(ko)', m.longDesc.ko?.text],
+    ['3-2 긴 설명(en)', m.longDesc.en?.text],
+    ['4 키워드(ko 권장)', m.keywords.ko?.text],
+    ['4 키워드(ko 3자 이상 판)', m.keywords.ko3?.text],
+    ['4 키워드(en)', m.keywords.en?.text],
+  ];
+  for (const [label, text] of publicFields) {
+    if (text) checkBannedStoreCopy(label, text, errors);
+  }
+
+  // 8절 스크린샷 캡션(최소 3장·한영 짝·금지어·위기 화면 계획 제외)
+  if (m.captions.length < 3) {
+    errors.push(`8절 스크린샷 캡션이 3장 미만(${m.captions.length}장)`);
+  }
+  for (const cap of m.captions) {
+    if (!cap.ko || !cap.en) errors.push(`8절 캡션 #${cap.index}: ko/en 문구 누락`);
+    if (FORBIDDEN_SCREEN_NOTE_RE.test(cap.screen)) {
+      errors.push(`8절 캡션 #${cap.index}: 금지 화면('${cap.screen}')이 스크린샷 계획에 포함됨`);
+    }
+    if (cap.ko) checkBannedStoreCopy(`8절 캡션 #${cap.index}(ko)`, cap.ko, errors);
+    if (cap.en) checkBannedStoreCopy(`8절 캡션 #${cap.index}(en)`, cap.en, errors);
+  }
+
+  // 14세 이상 대상 고지(D-06)
+  if (m.longDesc.ko?.text && !m.longDesc.ko.text.includes('만 14세 이상')) {
+    errors.push('3-1 긴 설명(ko)에 만 14세 이상 대상 고지 누락');
+  }
+  if (m.longDesc.en?.text && !/aged 14 and over/i.test(m.longDesc.en.text)) {
+    errors.push('3-2 긴 설명(en)에 aged 14 and over 대상 고지 누락');
+  }
+
+  // 정본 교차 정합성(site.mjs FACTS · withLauncherName.js · 9절 필수 URL/이메일/심사 메모)
+  if (siteFacts) {
+    if (m.koName?.text && m.koName.text !== siteFacts.ko.name) {
+      errors.push(`1-1 ko 앱 이름('${m.koName.text}') ≠ site.mjs FACTS.ko.name('${siteFacts.ko.name}')`);
+    }
+    if (m.shortDesc.ko?.text && !m.shortDesc.ko.text.startsWith(siteFacts.ko.tagline)) {
+      errors.push('2 Play 짧은 설명(ko)이 정본 FACTS.ko.tagline으로 시작하지 않음');
+    }
+    if (m.promoText.ko?.text && !m.promoText.ko.text.startsWith(siteFacts.ko.tagline)) {
+      errors.push('2 App Store 홍보 문구(ko)가 정본 FACTS.ko.tagline으로 시작하지 않음');
+    }
+    if (m.shortDesc.en?.text && !m.shortDesc.en.text.startsWith(siteFacts.en.tagline)) {
+      errors.push('2 Play 짧은 설명(en)이 정본 FACTS.en.tagline으로 시작하지 않음');
+    }
+    if (m.promoText.en?.text && !m.promoText.en.text.startsWith(siteFacts.en.tagline)) {
+      errors.push('2 App Store 홍보 문구(en)가 정본 FACTS.en.tagline으로 시작하지 않음');
+    }
+    const emailRow = findOtherField(m.otherFields, '개발자 이메일');
+    if (!emailRow.includes(siteFacts.contact)) {
+      errors.push(`9절 개발자 이메일 행에 정본 연락처(${siteFacts.contact}) 누락`);
+    }
+  }
+  if (m.koName?.text && launcherPluginSrc && !launcherPluginSrc.includes(`'${m.koName.text}'`)) {
+    errors.push(`withLauncherName.js 한국어 런처 이름이 store-listing 앱 이름('${m.koName.text}')과 불일치`);
+  }
+
+  const privacyRow = findOtherField(m.otherFields, '개인정보처리방침 URL');
+  const deleteRow = findOtherField(m.otherFields, '계정 삭제 URL');
+  const marketingRow = findOtherField(m.otherFields, '마케팅 URL');
+  const reviewNotes = findOtherField(m.otherFields, '심사 메모');
+  if (!privacyRow.includes('https://mongmang.ink/privacy')) errors.push('9절 개인정보처리방침 URL에 https://mongmang.ink/privacy 누락');
+  if (!deleteRow.includes('https://mongmang.ink/delete')) errors.push('9절 계정 삭제 URL에 https://mongmang.ink/delete 누락');
+  if (!marketingRow.includes('https://mongmang.ink')) errors.push('9절 마케팅 URL에 https://mongmang.ink 누락');
+  if (!reviewNotes) {
+    errors.push('9절 심사 메모(App Review Information) 누락');
+  } else {
+    const reviewWithoutNegations = reviewNotes.replace(REVIEW_MLKIT_NEGATED_RE, '');
+    const mlkitHit = REVIEW_MLKIT_MENTION_RE.exec(reviewWithoutNegations);
+    if (mlkitHit) {
+      errors.push(`9절 심사 메모에 1.0 미포함 손글씨 인식/ML Kit 안내 잔존('${mlkitHit[0]}' — Apple 심사 불일치 위험)`);
+    }
+  }
+
+  return { id: 'store-metadata', label: '스토어 메타데이터(한·영 상한·금지어·정본 정합성)', ok: errors.length === 0, errors };
+}
+
+/** 5. K1·K3 정본 ↔ 런타임 사전·위기 규칙 동기화(공개 저장소 파일만 읽기 전용 점검) */
 export function checkLexiconAndRulesSync(rootDir) {
   const errors = [];
   for (const lang of ['ko', 'en']) {
@@ -237,7 +803,7 @@ export function checkLexiconAndRulesSync(rootDir) {
   return { id: 'lexicon-rules-sync', label: 'K1·K3 사전·규칙·위기 연락처 정본 ↔ 런타임 동기화', ok: errors.length === 0, errors };
 }
 
-/** 4. S3·Q13 개인정보처리방침 정합성 및 금지 SDK 0 검사 */
+/** 6. S3·Q13 개인정보처리방침 정합성 및 금지 SDK 0 검사 */
 export function checkPrivacyAndSdkHygiene({ mobilePkg, testerKo, testerEn, policyKo, policyEn }) {
   const errors = [];
   const deps = Object.keys({ ...(mobilePkg?.dependencies ?? {}), ...(mobilePkg?.devDependencies ?? {}) });
@@ -261,15 +827,22 @@ export function runPreflight(rootDir = DEFAULT_ROOT) {
   const appJson = readJson('apps/mobile/app.json');
   const easJson = readJson('apps/mobile/eas.json');
   const mobilePkg = readJson('apps/mobile/package.json');
+  const launcherPluginSrc = readUtf8('apps/mobile/plugins/withLauncherName.js');
 
   const results = [
     checkStoreConfig({
       appJson,
       easJson,
       widgetTargetSrc: readUtf8('apps/mobile/targets/widget/expo-target.config.js'),
-      launcherPluginSrc: readUtf8('apps/mobile/plugins/withLauncherName.js'),
+      launcherPluginSrc,
     }),
     checkStoreAssets(rootDir, appJson),
+    checkStoreScreenshots(rootDir, appJson),
+    checkStoreMetadata({
+      storeListingMd: readUtf8('docs/release/store-listing.md'),
+      siteFacts: { ko: FACTS.ko, en: FACTS.en, contact: CONTACT },
+      launcherPluginSrc,
+    }),
     checkLexiconAndRulesSync(rootDir),
     checkPrivacyAndSdkHygiene({
       mobilePkg,

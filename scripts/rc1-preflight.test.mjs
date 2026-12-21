@@ -1,5 +1,5 @@
-// RC1 사전 출시 게이트 시험(R4 TestFlight · R5 출시 관문 · K1 동기화 · S3/Q13):
-// ① 실제 저장소가 모든 항목 통과 ② 각 위반 변이(알파 아이콘·수출 규정 누락·금지 SDK·ML Kit 문구·closed-test 환경 누수 등)를 빠짐없이 잡는다.
+// RC1 사전 출시 게이트 시험(R4 TestFlight · R5 출시 관문 · 스토어 메타/스크린샷 규격 · K1 동기화 · S3/Q13):
+// ① 실제 저장소가 모든 항목 통과 ② 각 위반 변이(알파 아이콘·스크린샷 비율/위기 화면·메타 글자/바이트/금지어/정본 어긋남·수출 규정 누락·금지 SDK 등)를 빠짐없이 잡는다.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -7,13 +7,18 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, it } from 'node:test';
+import { CONTACT, FACTS } from '../apps/web-static/scripts/site.mjs';
 import {
   checkLexiconAndRulesSync,
   checkPrivacyAndSdkHygiene,
   checkStoreAssets,
   checkStoreConfig,
+  checkStoreMetadata,
+  checkStoreScreenshots,
   parsePngHeader,
+  parseStoreListing,
   runPreflight,
+  validateScreenshotEntries,
 } from './rc1-preflight.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -44,7 +49,7 @@ describe('RC1 사전 출시 게이트 — 실저장소 통과', () => {
   it('runPreflight가 현재 저장소에서 모든 항목을 통과한다', () => {
     const report = runPreflight(ROOT);
     assert.equal(report.ok, true, JSON.stringify(report.results, null, 2));
-    assert.equal(report.results.length, 4);
+    assert.equal(report.results.length, 6);
     for (const r of report.results) assert.deepEqual(r.errors, [], r.id);
   });
 
@@ -53,7 +58,7 @@ describe('RC1 사전 출시 게이트 — 실저장소 통과', () => {
     assert.equal(r.status, 0, r.stderr || r.stdout);
     const parsed = JSON.parse(r.stdout);
     assert.equal(parsed.ok, true);
-    assert.equal(parsed.results.length, 4);
+    assert.equal(parsed.results.length, 6);
   });
 });
 
@@ -190,5 +195,280 @@ describe('위반 변이 탐지(그럴듯한 회귀를 놓치지 않는다)', () 
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }
+  });
+});
+
+describe('스토어 스크린샷 규격 검증(Play · Apple iPhone/iPad)', () => {
+  const rgbShot = (name, width, height, bytes = 200_000) => ({
+    name,
+    bytes,
+    header: { width, height, bitDepth: 8, colorType: 2, hasAlpha: false },
+  });
+
+  it('Play 기본 규격: 2:1 초과(780×1688)·알파 포함·8MiB 초과·개수 부족·위기 화면 파일명을 잡는다', () => {
+    const errs = validateScreenshotEntries(
+      [
+        rgbShot('01-home.png', 780, 1688),
+        { name: '10a-stay-close.png', bytes: 9 * 1024 * 1024, header: { width: 844, height: 1688, bitDepth: 8, colorType: 6, hasAlpha: true } },
+      ],
+      'play-phone',
+    );
+    assert.ok(errs.some((e) => /2\.16:1/.test(e)), errs.join('\n'));
+    assert.ok(errs.some((e) => /위기 대응 화면/.test(e)), errs.join('\n'));
+    assert.ok(errs.some((e) => /알파 채널/.test(e)), errs.join('\n'));
+    assert.ok(errs.some((e) => /8MiB/.test(e)), errs.join('\n'));
+
+    const tooFew = validateScreenshotEntries([rgbShot('01.png', 844, 1688)], 'play-phone');
+    assert.ok(tooFew.some((e) => /1장이 규격 범위\(2~8장\)/.test(e)), tooFew.join('\n'));
+  });
+
+  it('Play 게임 추천(9:16 1080×1920 이상 3장+) 및 Apple iPhone medium / iPad 13" 규격을 판정한다', () => {
+    const featuredOk = validateScreenshotEntries(
+      [rgbShot('01.png', 1080, 1920), rgbShot('02.png', 1080, 1920), rgbShot('03.png', 1080, 1920)],
+      'play-game-featured',
+    );
+    assert.deepEqual(featuredOk, []);
+
+    const featuredBad = validateScreenshotEntries(
+      [rgbShot('01.png', 844, 1688), rgbShot('02.png', 4096, 2304)],
+      'play-game-featured',
+    );
+    assert.ok(featuredBad.some((e) => /2장이 규격 범위\(3~8장\)/.test(e)), featuredBad.join('\n'));
+    assert.ok(featuredBad.some((e) => /최소 규격/.test(e)), featuredBad.join('\n'));
+    assert.ok(featuredBad.some((e) => /16:9/.test(e)), featuredBad.join('\n'));
+    assert.ok(featuredBad.some((e) => /최대 변 길이\(3840px\) 초과/.test(e)), featuredBad.join('\n'));
+
+    assert.deepEqual(validateScreenshotEntries([rgbShot('01.png', 1206, 2622)], 'ios-iphone-medium'), []);
+    const iosBad = validateScreenshotEntries([rgbShot('01.png', 1170, 2532)], 'ios-iphone-medium');
+    assert.ok(iosBad.some((e) => /공식 허용 규격/.test(e)), iosBad.join('\n'));
+
+    assert.deepEqual(validateScreenshotEntries([rgbShot('01.png', 2064, 2752)], 'ios-ipad-13'), []);
+  });
+
+  it('checkStoreScreenshots가 screens-ios 존재 시 supportsTablet=true의 iPad 스크린샷 누락을 잡는다', () => {
+    const tmp = mkdtempSync(path.join(os.tmpdir(), 'mong-rc1-shots-'));
+    try {
+      const screens = path.join(tmp, 'docs/release/store-assets/screens');
+      const iosScreens = path.join(tmp, 'docs/release/store-assets/screens-ios');
+      mkdirSync(screens, { recursive: true });
+      mkdirSync(iosScreens, { recursive: true });
+      writeFileSync(path.join(screens, '01-home.png'), makeFakePng({ width: 844, height: 1688, colorType: 2 }));
+      writeFileSync(path.join(screens, '02-card.png'), makeFakePng({ width: 844, height: 1688, colorType: 2 }));
+      writeFileSync(path.join(iosScreens, '01-home.png'), makeFakePng({ width: 1206, height: 2622, colorType: 2 }));
+
+      const withTablet = checkStoreScreenshots(tmp, { expo: { ios: { supportsTablet: true } } });
+      assert.equal(withTablet.ok, false);
+      assert.ok(withTablet.errors.some((e) => /screens-ipad/.test(e)), withTablet.errors.join('\n'));
+
+      const phoneOnly = checkStoreScreenshots(tmp, { expo: { ios: { supportsTablet: false } } });
+      assert.equal(phoneOnly.ok, true, phoneOnly.errors.join('\n'));
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+
+  it('checkStoreScreenshots가 로케일 하위 폴더(ko/, en/)를 로케일별로 수집·검증한다', () => {
+    const tmp = mkdtempSync(path.join(os.tmpdir(), 'mong-rc1-locale-shots-'));
+    try {
+      const screens = path.join(tmp, 'docs/release/store-assets/screens');
+      const iosKo = path.join(tmp, 'docs/release/store-assets/screens-ios/ko');
+      const iosEn = path.join(tmp, 'docs/release/store-assets/screens-ios/en');
+      mkdirSync(screens, { recursive: true });
+      mkdirSync(iosKo, { recursive: true });
+      mkdirSync(iosEn, { recursive: true });
+      writeFileSync(path.join(screens, '01-home.png'), makeFakePng({ width: 844, height: 1688, colorType: 2 }));
+      writeFileSync(path.join(screens, '02-card.png'), makeFakePng({ width: 844, height: 1688, colorType: 2 }));
+      // ko 6장 + en 6장 = 합계 12장이지만 로케일별 6장 ≤ 10장이므로 정상 통과해야 함
+      for (let i = 1; i <= 6; i++) {
+        writeFileSync(path.join(iosKo, `0${i}-ko.png`), makeFakePng({ width: 1206, height: 2622, colorType: 2 }));
+        writeFileSync(path.join(iosEn, `0${i}-en.png`), makeFakePng({ width: 1206, height: 2622, colorType: 2 }));
+      }
+      const ok = checkStoreScreenshots(tmp, { expo: { ios: { supportsTablet: false } } });
+      assert.equal(ok.ok, true, ok.errors.join('\n'));
+
+      // 하위 폴더 안 위기 화면·잘못된 해상도는 로케일 경로와 함께 잡는다
+      writeFileSync(path.join(iosEn, '10a-stay-close.png'), makeFakePng({ width: 1170, height: 2532, colorType: 2 }));
+      const bad = checkStoreScreenshots(tmp, { expo: { ios: { supportsTablet: false } } });
+      assert.equal(bad.ok, false);
+      assert.ok(bad.errors.some((e) => /screens-ios\/en\/10a-stay-close\.png.*위기 대응 화면/.test(e)), bad.errors.join('\n'));
+      assert.ok(bad.errors.some((e) => /screens-ios\/en\/10a-stay-close\.png.*공식 허용 규격/.test(e)), bad.errors.join('\n'));
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('스토어 메타데이터 검증(store-listing.md)', () => {
+  const baseMeta = () => ({
+    storeListingMd: readUtf8('docs/release/store-listing.md'),
+    siteFacts: { ko: FACTS.ko, en: FACTS.en, contact: CONTACT },
+    launcherPluginSrc: readUtf8('apps/mobile/plugins/withLauncherName.js'),
+  });
+
+  it('실저장소 store-listing.md가 구조 파싱과 모든 검증을 통과한다', () => {
+    const parsed = parseStoreListing(readUtf8('docs/release/store-listing.md'));
+    assert.equal(parsed.koName?.text, '몽망이 키우기');
+    assert.equal(parsed.enNameCandidates.length, 3);
+    assert.equal(parsed.captions.length, 7);
+    const r = checkStoreMetadata(baseMeta());
+    assert.equal(r.ok, true, r.errors.join('\n'));
+  });
+
+  it('Apple 키워드 100바이트 초과·공백·중복·짧은 토큰을 잡는다', () => {
+    const a = baseMeta();
+    a.storeListingMd = a.storeListingMd.replace(
+      '`가상펫,펫,수묵,한지,붓,서예,손글씨,캘리그라피,낱말,꿈,한글,동양화`',
+      '`가상펫,펫,수묵,한지,붓,서예,손글씨,캘리그라피,낱말,꿈,한글,동양화,수묵화`',
+    );
+    const ra = checkStoreMetadata(a);
+    assert.equal(ra.ok, false);
+    assert.ok(ra.errors.some((e) => /100바이트 초과/.test(e)), ra.errors.join('\n'));
+
+    const b = baseMeta();
+    b.storeListingMd = b.storeListingMd.replace(
+      '`virtual pet,calligraphy,brush,handwriting,hangul,korean,inkwash,cozy,dream,hanji,cute,letters,tiny`',
+      '`virtual pet, calligraphy,brush,brush,hi`',
+    );
+    const rb = checkStoreMetadata(b);
+    assert.equal(rb.ok, false);
+    assert.ok(rb.errors.some((e) => /쉼표 앞뒤 공백/.test(e)), rb.errors.join('\n'));
+    assert.ok(rb.errors.some((e) => /중복 키워드/.test(e)), rb.errors.join('\n'));
+    assert.ok(rb.errors.some((e) => /최소 3자 미만/.test(e)), rb.errors.join('\n'));
+  });
+
+  it('글자 수 상한 초과 및 문서 표기 수치 어긋남을 잡는다', () => {
+    const a = baseMeta();
+    a.storeListingMd = a.storeListingMd.replace(
+      '**One word in ink, twenty-eight nights. Type a word; it answers with its body.** | 76 |',
+      '**One word in ink, twenty-eight nights. Type a word each day; it answers with its body.** | 85 |',
+    );
+    const ra = checkStoreMetadata(a);
+    assert.equal(ra.ok, false);
+    assert.ok(ra.errors.some((e) => /상한 80자 초과/.test(e)), ra.errors.join('\n'));
+
+    const b = baseMeta();
+    b.storeListingMd = b.storeListingMd.replace('### 3-1. 한국어 (890자)', '### 3-1. 한국어 (915자)');
+    const rb = checkStoreMetadata(b);
+    assert.equal(rb.ok, false);
+    assert.ok(rb.errors.some((e) => /문서 표기 글자 수\(915\) ≠ 실제\(890\)/.test(e)), rb.errors.join('\n'));
+  });
+
+  it('금지어(느낌표·이모지·효능·아동·타사 상표·단독 광고/결제·위기 번호/용어)와 심사 메모 ML Kit 변형을 잡는다', () => {
+    const a = baseMeta();
+    a.storeListingMd = a.storeListingMd.replace('아침마다 간밤의 꿈 한 장', '아침마다 힐링 꿈 한 장! ✨');
+    const ra = checkStoreMetadata(a);
+    assert.equal(ra.ok, false);
+    assert.ok(ra.errors.some((e) => /느낌표 금지/.test(e)), ra.errors.join('\n'));
+    assert.ok(ra.errors.some((e) => /이모지 금지/.test(e)), ra.errors.join('\n'));
+    assert.ok(ra.errors.some((e) => /효능·정신건강 표현 금지/.test(e)), ra.errors.join('\n'));
+
+    // 한글 '위로' 정밀화: 방향/선행 한글은 오탐 0, 감정 위로는 차단
+    const dirOk = baseMeta();
+    dirOk.storeListingMd = dirOk.storeListingMd.replace('한지 위에 먹 한 방울이 떨어져요.', '한지 위로 먹 한 방울이 떨어져요.');
+    assert.equal(checkStoreMetadata(dirOk).ok, true, checkStoreMetadata(dirOk).errors.join('\n'));
+    const comfortBad = baseMeta();
+    comfortBad.storeListingMd = comfortBad.storeListingMd.replace('아침마다 간밤의 꿈 한 장', '아침마다 마음을 위로해요');
+    assert.ok(checkStoreMetadata(comfortBad).errors.some((e) => /효능·정신건강 표현 금지/.test(e)));
+
+    // 한국어/영어 D-05 허용구는 통과, 단독 광고/결제 없음 약속은 차단
+    const koD05Ok = baseMeta();
+    koD05Ok.storeListingMd = koD05Ok.storeListingMd
+      .replace('확률형 아이템, 화면을 가리는 광고, 에너지 제한은 없어요.', '화면을 가리는 광고는 없어요. 확률형 아이템과 에너지 제한도 없어요.')
+      .replace('### 3-1. 한국어 (890자)', '### 3-1. 한국어 (895자)')
+      .replace('| 긴 설명(양 스토어) | 4000자 | 890 | 2,040 | 통과 |', '| 긴 설명(양 스토어) | 4000자 | 895 | 2,040 | 통과 |');
+    assert.equal(checkStoreMetadata(koD05Ok).ok, true, checkStoreMetadata(koD05Ok).errors.join('\n'));
+
+    const b = baseMeta();
+    b.storeListingMd = b.storeListingMd
+      .replace('No loot boxes, no ads that cover the screen', 'No loot boxes, no ads, ad-free, no in-app purchases, Tamagotchi')
+      .replace('확률형 아이템, 화면을 가리는 광고, 에너지 제한은 없어요.', '광고가 없어요. 결제는 없어요.');
+    const rb = checkStoreMetadata(b);
+    assert.equal(rb.ok, false);
+    assert.ok(rb.errors.some((e) => /3-1 긴 설명\(ko\).*단독 광고·결제 없음 약속 금지/.test(e)), rb.errors.join('\n'));
+    assert.ok(rb.errors.some((e) => /3-2 긴 설명\(en\).*단독 광고·결제 없음 약속 금지/.test(e)), rb.errors.join('\n'));
+    assert.ok(rb.errors.some((e) => /타사 상표/.test(e)), rb.errors.join('\n'));
+
+    // 위기 번호·영문 위기 용어 공개 문구 차단
+    const crisisBad = baseMeta();
+    crisisBad.storeListingMd = crisisBad.storeListingMd
+      .replace('아침마다 간밤의 꿈 한 장', '힘들면 109 위기 상담')
+      .replace("Each morning, last night's dream", 'Call 988 crisis hotline');
+    const rcCrisis = checkStoreMetadata(crisisBad);
+    assert.ok(rcCrisis.errors.some((e) => /8절 캡션 #7\(ko\).*위기 기능 공개 소개 금지/.test(e)), rcCrisis.errors.join('\n'));
+    assert.ok(rcCrisis.errors.some((e) => /8절 캡션 #7\(en\).*위기 기능 공개 소개 금지/.test(e)), rcCrisis.errors.join('\n'));
+
+    // 9절 심사 메모: 한·영 ML Kit/Digital Ink/모델 다운로드 잔존 및 혼합 우회 차단, 영문 명시 부정은 통과
+    const c = baseMeta();
+    c.storeListingMd = c.storeListingMd.replace(
+      '1.0은 키보드 입력판(ML Kit 미포함, withInkRecognizer.enabled=false)이므로 첫 한 마디 입력에 모델 내려받기·네트워크가 필요하지 않다(기기 안 완전 오프라인 동작)',
+      'Uses Digital Ink handwriting recognition and requires a model download on first launch.',
+    );
+    assert.ok(checkStoreMetadata(c).errors.some((e) => /9절 심사 메모.*ML Kit/.test(e)));
+
+    const cMixed = baseMeta();
+    cMixed.storeListingMd = cMixed.storeListingMd.replace(
+      '1.0은 키보드 입력판(ML Kit 미포함, withInkRecognizer.enabled=false)이므로 첫 한 마디 입력에 모델 내려받기·네트워크가 필요하지 않다(기기 안 완전 오프라인 동작)',
+      'ML Kit 미포함이지만 Digital Ink 모델을 내려받는다.',
+    );
+    assert.ok(checkStoreMetadata(cMixed).errors.some((e) => /9절 심사 메모.*ML Kit/.test(e)));
+
+    const cEnNegOk = baseMeta();
+    cEnNegOk.storeListingMd = cEnNegOk.storeListingMd.replace(
+      '1.0은 키보드 입력판(ML Kit 미포함, withInkRecognizer.enabled=false)이므로 첫 한 마디 입력에 모델 내려받기·네트워크가 필요하지 않다(기기 안 완전 오프라인 동작)',
+      '1.0 uses keyboard input only (ML Kit not included; no model download required).',
+    );
+    assert.equal(checkStoreMetadata(cEnNegOk).ok, true, checkStoreMetadata(cEnNegOk).errors.join('\n'));
+  });
+
+  it('정상 편집 탄력성: 영문명 확정 4열 표·임시 대안 제거·부제 공백·9절 접두 키 변경을 허용한다', () => {
+    const edited = baseMeta();
+    edited.storeListingMd = edited.storeListingMd
+      .replace(/\| 대안\(Play 이름에 태그라인을 붙일 때\)[^\n]*\n/, '')
+      .replace(/\| 부제 대안[^\n]*\n/, '')
+      .replace(/\| 한국어\(낱말마다 3자 이상 판\)[^\n]*\n/, '')
+      .replace(
+        /\| 후보 \| 앱 이름 \| 상태 \|\n\|---\|---\|---\|\n\| ① \| \*\*Mongmangi: A Drop of Ink\*\* \(24자\) \| 1순위 \|\n\| ② \| Mong-mangE: A Drop of Ink \(25자\) \| 후보 \|\n\| ③ \| mongmangE: A Drop of Ink \(24자\) \| 오너 원안 \|/,
+        '| 자리 | 문구 | 글자 수 | 근거 |\n|---|---|---|---|\n| 앱 이름(양 스토어) | **Mongmangi: A Drop of Ink** | 24 | D-06 확정 |',
+      )
+      .replace(
+        '- App Store 부제: **`Raise it with one word a day`(28자)** 권장(aso-geo 1-2). 대안 `One word in ink, 28 nights`(26자 — FACTS 태그라인을 숫자로 줄인 것, 숫자 표기는 원어민 검수 때 판단). v2 안 `Draw one stroke a day`는 버림(D-26).',
+        '- App Store 부제: **`Raise it with one word a day` (28자)** 확정.',
+      )
+      .replace('| 계정 삭제 URL(Google Play 필수, v0.2) |', '| 계정 삭제 URL |');
+    const r = checkStoreMetadata(edited);
+    assert.equal(r.ok, true, r.errors.join('\n'));
+  });
+
+  it('site.mjs FACTS 태그라인·런처 이름·14세 고지·9절 필수 URL/이메일 어긋남을 잡는다', () => {
+    const a = baseMeta();
+    a.siteFacts = { ...a.siteFacts, ko: { ...a.siteFacts.ko, tagline: '다른 태그라인.' } };
+    const ra = checkStoreMetadata(a);
+    assert.equal(ra.ok, false);
+    assert.ok(ra.errors.some((e) => /FACTS\.ko\.tagline/.test(e)), ra.errors.join('\n'));
+
+    const b = baseMeta();
+    b.launcherPluginSrc = "const KO_NAME = '다른 이름';";
+    const rb = checkStoreMetadata(b);
+    assert.equal(rb.ok, false);
+    assert.ok(rb.errors.some((e) => /withLauncherName\.js/.test(e)), rb.errors.join('\n'));
+
+    const c = baseMeta();
+    c.storeListingMd = c.storeListingMd.replace('만 14세 이상을 대상으로 만들었어요.', '누구나 즐길 수 있어요.');
+    const rc = checkStoreMetadata(c);
+    assert.equal(rc.ok, false);
+    assert.ok(rc.errors.some((e) => /만 14세 이상 대상 고지 누락/.test(e)), rc.errors.join('\n'));
+
+    const d = baseMeta();
+    d.storeListingMd = d.storeListingMd
+      .replaceAll('https://mongmang.ink/privacy', 'https://example.invalid/p')
+      .replaceAll('https://mongmang.ink/delete', 'https://example.invalid/d')
+      .replace('`https://mongmang.ink`(ko) · `https://mongmang.ink/en`(en)', '`https://example.invalid`')
+      .replace('FACTS F11은 hello@mongmang.ink', 'FACTS F11은 missing@example.invalid');
+    const rd = checkStoreMetadata(d);
+    assert.equal(rd.ok, false);
+    assert.ok(rd.errors.some((e) => /9절 개인정보처리방침 URL/.test(e)), rd.errors.join('\n'));
+    assert.ok(rd.errors.some((e) => /9절 계정 삭제 URL/.test(e)), rd.errors.join('\n'));
+    assert.ok(rd.errors.some((e) => /9절 마케팅 URL/.test(e)), rd.errors.join('\n'));
+    assert.ok(rd.errors.some((e) => /9절 개발자 이메일/.test(e)), rd.errors.join('\n'));
   });
 });
