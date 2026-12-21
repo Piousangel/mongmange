@@ -5,7 +5,7 @@
 // - 접근성(D-08): 모달, 머리글, 입력 라벨·힌트, 오류는 live region, 버튼 44pt, 글자 200%(웹 ?fs=2)에서 스크롤.
 import { PALETTE, sim } from '@mong/core';
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, BackHandler, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '../i18n';
@@ -50,6 +50,15 @@ export function NameSheet({
   useEffect(() => {
     if (Platform.OS === 'ios' && errMsg) AccessibilityInfo.announceForAccessibility(t(errMsg));
   }, [errMsg]);
+  // Modal이 아닌 전체 덮개 View라 Android 하드웨어 뒤로 가기를 직접 받아 닫는다(인장 찍힘 중 제외)
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!lock.current) onClose(false);
+      return true;
+    });
+    return () => sub.remove();
+  }, [onClose]);
   const canConfirm = st.ok && !unchanged && !stamped;
   const stampAt = useSharedValue(-1e9);
   const sealSt = useAnimatedStyle(() => {
@@ -79,7 +88,12 @@ export function NameSheet({
   const inputW = Math.min(300, width - 48);
   const inputSize = 24 * Math.min(Platform.OS === 'web' ? fs : 1, 2);
   return (
-    <View style={[StyleSheet.absoluteFill, styles.root]} accessibilityViewIsModal testID="name-sheet">
+    <View
+      style={[StyleSheet.absoluteFill, styles.root]}
+      accessibilityViewIsModal
+      onAccessibilityEscape={() => !stamped && onClose(false)}
+      testID="name-sheet"
+    >
       <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'web' ? undefined : 'padding'}>
         <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 48, paddingBottom: insets.bottom + 24 }]} keyboardShouldPersistTaps="handled">
           <KText style={styles.ask} serif="title" accessibilityRole="header">
@@ -98,6 +112,7 @@ export function NameSheet({
               autoCapitalize="words"
               returnKeyType="done"
               maxLength={24}
+              maxFontSizeMultiplier={2}
               style={[styles.input, { fontSize: inputSize, lineHeight: inputSize * 1.35 }]}
               accessibilityLabel={t('name.input.a11y')}
               accessibilityHint={t('name.input.hint')}
@@ -151,7 +166,7 @@ const styles = StyleSheet.create({
   err: { color: PALETTE.day.text },
   seal: { marginTop: 10 },
   actions: { marginTop: 18, alignItems: 'center', gap: 6 },
-  btn: { minHeight: 48, minWidth: 180, paddingHorizontal: 20, justifyContent: 'center', alignItems: 'center', borderRadius: 24 },
+  btn: { minHeight: 48, minWidth: 180, maxWidth: '100%', paddingHorizontal: 20, paddingVertical: 10, justifyContent: 'center', alignItems: 'center', borderRadius: 24 },
   primary: { backgroundColor: PALETTE.day.text },
   dim: { opacity: 0.35 },
   btnText: { fontFamily: SANS, fontSize: 15, color: PALETTE.day.textSub, textAlign: 'center' },

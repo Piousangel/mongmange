@@ -226,7 +226,7 @@ A brush, an inkstone, a water dropper, and a single drop of ink. A story of twen
 
 ## 7. 데이터 보안(Google) · App Privacy(Apple) 예상 답 — v0.6 1.0 키보드 입력판 정합 (2026-12-22)
 
-> **v0.6(2026-12-22, 1.0 키보드 입력판·iOS TestFlight 사전 감사 반영)**: ① 1.0은 키보드 입력판(`withInkRecognizer.enabled=false`, ML Kit 미포함)이므로, 기존 초안에서 ML Kit을 유일한 근거로 선언했던 `기기 또는 기타 ID(Device ID)`와 `진단(Diagnostics / Performance Data·Other Diagnostic Data)`을 **아니요**로 정리했다(실제 바이너리·`privacy-policy-tester.ko/en.md`와 일치, App Store 허위/불일치 리젝 사전 차단). ② 빌드 2(`closed-test`, Play 비공개 테스트·iOS TestFlight)는 `MONG_CLOSED_TEST=1`·OTA 꺼짐·서버 기능 꺼짐·외부 SDK 0이므로 테스터판 방침과 같이 **외부 전송 0(Play '수집 안 함' · Apple 'Data Not Collected')**으로 맞춘다. ③ iOS `PrivacyInfo.xcprivacy`(`app.json ios.privacyManifests` + `targets/widget/PrivacyInfo.xcprivacy`)에 `NSPrivacyTracking: false` 및 `NSPrivacyAccessedAPICategoryUserDefaults`(`CA92.1`·`1C8F.1`)를 선언했다.
+> **v0.6(2026-12-22, 1.0 키보드 입력판·iOS TestFlight 사전 감사 반영)**: ① 1.0은 키보드 입력판(`withInkRecognizer.enabled=false`, ML Kit 미포함)이므로, 기존 초안에서 외부 인식 SDK를 유일한 근거로 선언했던 `기기 또는 기타 ID(Device ID)`와 `진단(Diagnostics / Performance Data·Other Diagnostic Data)`을 **아니요**로 정리했다(실제 바이너리·`privacy-policy-tester.ko/en.md`와 일치, App Store 허위/불일치 리젝 사전 차단). ② 빌드 2(`closed-test`, Play 비공개 테스트·iOS TestFlight)는 `MONG_CLOSED_TEST=1`·OTA 꺼짐·서버 기능 꺼짐·외부 SDK 0이므로 테스터판 방침과 같이 **외부 전송 0(Play '수집 안 함' · Apple 'Data Not Collected')**으로 맞춘다. ③ iOS `PrivacyInfo.xcprivacy`(`app.json ios.privacyManifests` + `targets/widget/PrivacyInfo.xcprivacy`)에 `NSPrivacyTracking: false` 및 `NSPrivacyAccessedAPICategoryUserDefaults`(`CA92.1`·`1C8F.1`)를 선언했다.
 
 > **이전 이력(v0.3~v0.5 요약)**: 맡겨 두기 `saves.device_id` 미수신(v0.3), 자체 OTA `EAS-Client-ID`·`Expo-Fatal-Error` 상수 덮어쓰기(v0.4, 472bcc5), 밥 알림 로컬 예약·테스터판 방침 우선 게시(v0.5). 정식 출시(서버 기능·집계 핑 플래그 켜기 전) 시점에 아래 7-1·7-2 표의 선택 항목(집계 핑·익명 계정·세이브·공유 링크)을 전체 방침 게시와 함께 선언한다.
 > 원칙: 분류가 애매하면 **넓게(보수적으로) 선언**한다. 실제와 다르면 업데이트 차단·삭제 사유다(03 문서 4-2). 빌드마다 의존성·네트워크 기록을 대조하고(로드맵 B8), 바뀌면 이 절과 처리방침 ko·en을 같은 커밋에 고친다.
@@ -389,7 +389,7 @@ A brush, an inkstone, a water dropper, and a single drop of ink. A story of twen
 
 ---
 
-## 11. 글자 수 표 (2026-11-25, python `len()` = 글자, UTF-8 = 바이트, 공백·문장부호 포함)
+## 11. 글자 수 표 (2026-12-22, python `len()` = 글자, UTF-8 = 바이트, 공백·문장부호 포함)
 
 | 자리 | 상한(공식) | 한국어 | 영어 | 판정 |
 |---|---|---|---|---|
@@ -413,12 +413,12 @@ A brush, an inkstone, a water dropper, and a single drop of ink. A story of twen
 | 느낌표·이모지 | 1~4·8절 문구 | 0 |
 | 금지어(힐링·치유·위로·명상·감정·일기·마음 건강·스트레스·불안·우울·zen·relax·calm·therapy·mental·mood·journal·AI·인공지능·kids·아이들·어린이·키즈·방치형·다마고치·Tamagotchi·최초·유일·1위·최고·완전 무료·광고 없·no ads·never·어디로도) | 1~4·8절 문구 | 0. '광고'는 D-05 범위 문장('화면을 가리는 광고'·'no ads that cover the screen') 한 곳씩만 — 'no ads'로 끝나는 단독 약속 아님 (설명 문장·10절 근거 표의 '이전' 칸은 규칙을 설명하느라 포함 — 제외) |
 | v2 문구('한 획' 동사, '하루 한 획', '이레(7일)', 'stroke a day') | 1~4·8절 문구 | 0. '획'은 '글씨의 가장 긴 획'(D-26 '획은 글씨 안의 획으로 남음')과 맡겨 두기 '한 획'(처리방침 3-5)에만 남음 |
-| 사실과 다른 약속 | 3절 | '어디로도 보내지 않음' → '쓴 글씨는 기기 안에서 읽음 + 맡겨 두기는 한 획·분류만'(처리방침 1·3-3·3-5와 같은 범위). '광고 없음' → D-05 금지 목록 범위('화면을 가리는 광고')로 좁힘. '무료' 문구는 쓰지 않음(가격 칸이 말함) |
+| 사실과 다른 약속 | 3절 | '어디로도 보내지 않음' → '적은 한 마디는 기기 안에서만 읽음 + 맡겨 두기는 한 획·분류만'(처리방침 1·3-3·3-5와 같은 범위). '광고 없음' → D-05 금지 목록 범위('화면을 가리는 광고')로 좁힘. '무료' 문구는 쓰지 않음(가격 칸이 말함) |
 | 아직 정해지지 않은 것을 사실처럼 | 3절 | 28밤 뒤 처리·출시일·실제 걸음·보름 기능은 쓰지 않음. 밥·간식(D-27 잠정)은 머리 '게시 조건 ②'로 묶음 |
-| 과장 | 3·8절 | '모두 다른'·'세상에 하나뿐' 같은 유일성 주장 없음. '같은 말을 써도 글씨는 사람마다 달라요'는 손글씨 사실 진술(D-12 '모양은 손') |
+| 과장 | 3·8절 | '모두 다른'·'세상에 하나뿐' 같은 유일성 주장 없음. 1.0 키보드 입력판 전환에 맞춰 손글씨 고유성 문구도 제거 |
 | 감정 단정 | 3·8절 | '기뻐해요'·'행복해해요' 없음. '반겨요'만 — D-03 '돌아오면 반긴다' 정본 문장 |
 | 위기·정신건강 소재 | 전체 | 위기 대응 기능은 6-2 '건강·의료 앱 여부' 메모(콘솔 답 근거)에만 있고 공개 문구 0 |
 | 아동 대상 | 전체 | 아동 말 0, '만 14세 이상' 명시, 스크린샷 성인 손 |
 | 타사 상표 | 4절 키워드 | 0(`calm` 뺌) |
 
-- 남은 위험 [확인 필요]: ① 'answers with its body'·'receives its seal'의 영어 자연스러움(원어민 검수) ② 부제 '붓글씨'가 실물 붓 게임으로 읽힐 여지 — 스크린샷 4번이 손가락 쓰기를 보여 줘 막는다(risk-check 4절 형식 B 주의와 같은 취지) ③ 처리방침 ko v3.2 1절은 '광고·추적·결제가 없습니다'로 이 문서·FACTS(D-05 범위)보다 강하다 — 처리방침 담당에게 넘김(이 작업에서 고치지 않음).
+- 남은 위험 [확인 필요]: ① 'answers with its body'·'receives its seal'의 영어 자연스러움(원어민 검수) ② 부제 '붓글씨'가 실물 붓 게임으로 읽힐 여지 — 1.0 키보드 입력판에서는 스크린샷 4번이 한 마디 입력 화면을 보여 줘 막는다(risk-check 4절 형식 B 주의와 같은 취지) ③ 처리방침 ko v3.2 1절은 '광고·추적·결제가 없습니다'로 이 문서·FACTS(D-05 범위)보다 강하다 — 처리방침 담당에게 넘김(이 작업에서 고치지 않음).

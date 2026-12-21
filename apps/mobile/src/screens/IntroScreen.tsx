@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { GestureDetector, useTapGesture } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedReaction, useAnimatedStyle, useDerivedValue, useSharedValue } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PARAMS, clamp01, clock, ease, easeOut, springStep } from '../render/clock';
 import { NO_GAZE, gazeOffset, type Gaze } from '../render/gaze';
 import { blinkAt, blinkShape, breathAt, wobble } from '../render/idle';
@@ -11,7 +12,7 @@ import { Mongmangi, REST_FRAME, type BodyFrame } from '../render/Mongmangi';
 import { lockShape, petResponse } from '../render/shapeLock';
 import { Caption, Paper, SERIF, layout, styles as ui } from './ui';
 import { t } from '../i18n';
-import { KText } from '../ui/type';
+import { KText, useFontScale } from '../ui/type';
 
 const RM = PARAMS.rm;
 const GRAMMAR = grammarOf(PARAMS.grammar);
@@ -51,6 +52,8 @@ export function IntroScreen({
   const pet = (x: number, y: number) => hooks?.onPet?.(x, y);
   const done = () => hooks?.onDone?.();
   const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const fs = useFontScale();
   const L = layout(width, height);
   // 새 컨셉 v3(shapeLock)는 캐릭터 정본 v2 몸(1.46 · 두 가닥 · 감 · 붓 꼬리) — 바닥선을 그 몸 높이로 맞춘다
   const look = shapeLock ? CHAR2_BASE_LOOK : undefined;
@@ -262,10 +265,12 @@ export function IntroScreen({
     },
   );
 
+  // 큰 글씨(200%)·소형 화면(320×568)에서도 안내 문장이 몽망이 머리·노치와 겹치지 않게 위로 비킨다
+  const askTop = Math.max(insets.top + 24, oy - L.wpx * 0.95 - Math.max(0, Math.min(fs, 2) - 1) * 28);
   const askStyle = useAnimatedStyle(() => {
     const t = clock.value;
     const show = openAt.value >= NEVER && t >= t0.value + 6000 ? clamp01((t - t0.value - 6000) / 400) : 0;
-    return { opacity: show, top: oy - L.wpx * 0.95 };
+    return { opacity: show, top: askTop };
   });
 
   return (

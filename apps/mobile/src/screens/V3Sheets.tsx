@@ -7,12 +7,12 @@
 //    '먹 갈기'는 스크린리더면 한 번에 6칸(H1), 그 밖에는 눌러 시작·눌러 멈춤으로 길게 누르기와 같은 속도로 칸이 차오른다(리뷰 2차 L-d).
 import { PALETTE, v3 } from '@mong/core';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View, type ViewStyle } from 'react-native';
+import { AccessibilityInfo, Platform, Pressable, StyleSheet, TextInput, View, type ViewStyle } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { t, getLocale } from '../i18n';
 import { BottomSheet } from '../ui/BottomSheet';
-import { KText, SANS, SERIF, track } from '../ui/type';
+import { KText, SANS, SERIF, track, useFontScale } from '../ui/type';
 
 /** 끌어 낸 줄(밥 또는 작은 것) — offer 이벤트와 같은 모양 */
 export type DropPick = { kind: 'meal'; item: v3.MealItem } | { kind: 'treat'; item: v3.TreatItem };
@@ -41,6 +41,7 @@ export function WordSheet({
   /** R7: 첫 3밤만 넘기는 예시 칩 낱말(탭하면 입력칸에 채워진다, 바로 건네지 않음) */
   chips?: readonly string[];
 }) {
+  const fs = useFontScale();
   const [raw, setRaw] = useState('');
   // 시트가 숨겨지면(닫기·잠·아침·앱 전환) 확정하지 않은 글자를 바로 버린다(리뷰 H2)
   useEffect(() => {
@@ -49,6 +50,11 @@ export function WordSheet({
   const chars = v3.wordChars(raw);
   const over = chars > ink;
   const ok = chars >= 1 && !over;
+  // iOS VoiceOver는 accessibilityLiveRegion(Android 전용)을 읽지 않는다 → 글자 수 초과 시 직접 읽어 준다
+  useEffect(() => {
+    if (visible && over && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(t('v3.word.tooLong', { n: ink }));
+  }, [visible, over, ink]);
+  const inputSize = 26 * Math.min(Platform.OS === 'web' ? fs : 1, 2);
   const close = () => {
     setRaw('');
     onClose();
@@ -89,7 +95,8 @@ export function WordSheet({
           autoCapitalize="none"
           returnKeyType="done"
           maxLength={24}
-          style={styles.input}
+          maxFontSizeMultiplier={2}
+          style={[styles.input, { fontSize: inputSize, lineHeight: Math.round(inputSize * 1.38) }]}
           accessibilityLabel={t('v3.word.input.a11y')}
           accessibilityHint={t('v3.word.hint')}
           testID="v3-word-input"
@@ -287,22 +294,22 @@ function Row({ label, note, disabled, onPress, testID, dot, drag }: { label: str
 }
 
 const styles = StyleSheet.create({
-  content: { paddingHorizontal: 20, paddingBottom: 12, gap: 10 },
+  content: { paddingBottom: 12, gap: 10 },
   cells: { flexDirection: 'row', justifyContent: 'center', gap: 8, marginTop: 4 },
   cell: { width: 22, height: 22, borderRadius: 4, borderWidth: 1, borderColor: 'rgba(43,42,40,0.25)' },
   cellInk: { backgroundColor: 'rgba(43,42,40,0.28)' },
   cellDry: { backgroundColor: 'transparent' },
   cellUsed: { backgroundColor: PALETTE.day.text },
   cover: { backgroundColor: PALETTE.day.bg },
-  inputRow: { alignSelf: 'center', width: 240, borderBottomWidth: 1, borderColor: PALETTE.day.textSub },
+  inputRow: { alignSelf: 'center', width: '100%', maxWidth: 260, borderBottomWidth: 1, borderColor: PALETTE.day.textSub },
   input: { fontFamily: SERIF, fontSize: 26, lineHeight: 36, color: PALETTE.day.text, textAlign: 'center', paddingVertical: 8, minHeight: 52 },
   chips: { flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: 8 },
-  chip: { minHeight: 44, minWidth: 64, paddingHorizontal: 16, justifyContent: 'center', alignItems: 'center', borderRadius: 22, borderWidth: 1, borderColor: PALETTE.day.textSub },
+  chip: { minHeight: 44, minWidth: 64, paddingHorizontal: 16, paddingVertical: 8, justifyContent: 'center', alignItems: 'center', borderRadius: 22, borderWidth: 1, borderColor: PALETTE.day.textSub },
   chipText: { fontFamily: SERIF, fontSize: 16, color: PALETTE.day.text, textAlign: 'center' },
   sub: { fontFamily: SANS, fontSize: 13, lineHeight: 19, color: PALETTE.day.textSub, textAlign: 'center' },
   warn: { color: PALETTE.day.text },
   actions: { marginTop: 6, alignItems: 'center', gap: 4 },
-  btn: { minHeight: 48, minWidth: 180, paddingHorizontal: 20, justifyContent: 'center', alignItems: 'center', borderRadius: 24 },
+  btn: { minHeight: 48, minWidth: 180, maxWidth: '100%', paddingHorizontal: 20, paddingVertical: 10, justifyContent: 'center', alignItems: 'center', borderRadius: 24 },
   primary: { backgroundColor: PALETTE.day.text },
   dim: { opacity: 0.4 },
   btnText: { fontFamily: SANS, fontSize: 15, color: PALETTE.day.textSub, textAlign: 'center', letterSpacing: track.sans },

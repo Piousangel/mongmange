@@ -1,7 +1,7 @@
 import { BlurMask, Canvas, Oval, RoundedRect } from '@shopify/react-native-skia';
 import { COMB_REST, PALETTE, bodyScaleOf, grammarOf, sim, type CardMongSpec, type MongLook, type v3 } from '@mong/core';
 import { useEffect, useMemo, useState } from 'react';
-import { AccessibilityInfo, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { gazeOffset, type Gaze } from '../render/gaze';
 import { blinkAt, breathAt } from '../render/idle';
@@ -10,7 +10,7 @@ import { Mongmangi, REST_FRAME, type BodyFrame } from '../render/Mongmangi';
 import { KText, track, useFontScale } from '../ui/type';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedStyle, useDerivedValue, useSharedValue, withSpring, cancelAnimation } from 'react-native-reanimated';
-import { SHEET_RETURN, sheetDrag, sheetRelease } from './morningLift';
+import { SHEET_RETURN, morningCardLayout, sheetDrag, sheetRelease } from './morningLift';
 import { firstDreamText, morningLine, visibleCaption } from '../game/text';
 import { useFeature } from '../features';
 import { displayName } from '../game/naming';
@@ -135,16 +135,17 @@ export function MorningScreen({
   const sheetW = Math.min(width * 0.5, 240, height * 0.24);
   const sheetH = sheetW * 1.25;
   const sheetTop = insets.top + height * 0.17;
-  // 인화 카드(4:5): 문장·버튼 자리(약 150pt)를 남기고 가장 크게
-  const cardTop = insets.top + 20;
   // 카드 아래 글 덩이(문장·긴 잠·보내기)의 실제 높이를 재서 카드 크기를 정한다 — 글자 200%·영어에서 문장이 3줄이 되면
   // 카드를 줄이고, 남은 띠(글 덩이 아래 ~ '낮으로' 위)에 몽망이를 맞춰 앉힌다(리뷰 P1-3: 320×568·200% 겹침)
   const fs = Math.min(useFontScale(), 1.5);
   const [textH, setTextH] = useState(110 + (fs - 1) * 120);
-  const linkTop = height - insets.bottom - 18 - 44;
-  const MONG_BAND = 64;
-  const cardW = Math.max(140, Math.min(width - 40, 360, (linkTop - cardTop - 14 - textH - MONG_BAND) / 1.25));
-  const cardH = cardW * 1.25;
+  const { cardTop, cardW, cardH, cardTextTop, maxTextH, textBottom, free } = morningCardLayout({
+    width,
+    height,
+    insetTop: insets.top,
+    insetBottom: insets.bottom,
+    textH,
+  });
   const text = developed ? morningLine(developed.line, developed.card) : '';
   // 꿈 콘텐츠(C6): 카드 캡션 + '처음 꾼 꿈'. 아침 문장과 별개의 카드 아래 줄이다(dreams-30days 3-2·1-7). 보름 캡션은 moonNight만으로도. 둘 다 꺼짐이면 빌드 1 그대로
   const dreamOn = useFeature('dreamContent');
@@ -178,8 +179,6 @@ export function MorningScreen({
   const grammar = useMemo(() => grammarOf(PARAMS.grammar), []);
   // v3: 몸 핵 크기 고정(획 수 무관), v2: 획 수로 자람
   const s = bodyScaleOf(state.strokes.length, shapeLock);
-  const textBottom = cardTop + cardH + 14 + textH;
-  const free = linkTop - textBottom;
   // 현상 뒤: 글 덩이와 '낮으로' 사이 띠에 맞춘다(넉넉하면 원래 자리·크기 그대로)
   const fitK = developed ? Math.max(0.4, Math.min(1, free / (1.5 * L.wpx * 0.8))) : 1;
   const mongY = developed ? Math.min(height * 0.83, textBottom + Math.max(free, 0) * 0.58) : height * 0.83;
@@ -265,28 +264,43 @@ export function MorningScreen({
         </Animated.View>
       )}
       {developed && (
-        <Animated.View style={[styles.cardText, { top: cardTop + cardH + 14 }, textSt]} pointerEvents="box-none" {...underIre} onLayout={(e) => setTextH(Math.ceil(e.nativeEvent.layout.height))}>
-          {/* 카드 위 글은 인화(공유용)라 작다. 읽는 글은 여기 — 스크린리더는 카드 설명에서 같은 문장을 읽으므로 숨긴다 */}
-          {caption && (
-            <KText style={[styles.caption, { maxWidth: Math.min(width - 32, cardW + 40) }]} maxFontSizeMultiplier={1.5} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden testID="dream-caption">
-              {caption}
+        <Animated.View
+          style={[styles.cardText, { top: cardTextTop, maxHeight: maxTextH }, textSt]}
+          pointerEvents="box-none" {...underIre}
+        >
+          <ScrollView
+            style={styles.cardTextScroll}
+            contentContainerStyle={styles.cardTextContent}
+            bounces={false}
+            showsVerticalScrollIndicator={false}
+            onContentSizeChange={(_, h) => {
+              const next = Math.ceil(h);
+              if (next > 0) setTextH((prev) => (Math.abs(next - prev) >= 2 ? next : prev));
+            }}
+            testID="morning-card-scroll"
+          >
+            {/* 카드 위 글은 인화(공유용)라 작다. 읽는 글은 여기 — 스크린리더는 카드 설명에서 같은 문장을 읽으므로 숨긴다 */}
+            {caption && (
+              <KText style={[styles.caption, { maxWidth: width - 32 }]} maxFontSizeMultiplier={1.5} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden testID="dream-caption">
+                {caption}
+              </KText>
+            )}
+            {firstDream && (
+              <KText style={[styles.sub, { marginTop: 0, marginBottom: 8 }]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden testID="dream-first">
+                {firstDream}
+              </KText>
+            )}
+            <KText style={[styles.lineText, { maxWidth: width - 32 }]} maxFontSizeMultiplier={1.5} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+              {text}
             </KText>
-          )}
-          {firstDream && (
-            <KText style={[styles.sub, { marginTop: 0, marginBottom: 8 }]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden testID="dream-first">
-              {firstDream}
-            </KText>
-          )}
-          <KText style={[styles.lineText, { maxWidth: Math.min(width - 32, cardW + 40) }]} maxFontSizeMultiplier={1.5} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-            {text}
-          </KText>
-          {!lightReturn && developed.card.nightsMerged > 1 && <KText style={styles.sub}>{t('morning.merged', { n: developed.card.nightsMerged })}</KText>}
-          {labels && <ShareBar input={{ card: developed.card, strokes: cardStrokes, labels, look, sealSeed }} owner={state} />}
-          {onFold && (
-            <Pressable style={styles.foldLink} onPress={() => onFold(!folded)} accessibilityRole="button" accessibilityLabel={folded ? t('morning.unfold.a11y') : t('morning.fold.a11y')} accessibilityState={{ selected: folded }} testID="card-fold" hitSlop={8}>
-              <KText style={styles.linkText} maxFontSizeMultiplier={1.5}>{folded ? t('morning.unfold') : t('morning.fold')}</KText>
-            </Pressable>
-          )}
+            {!lightReturn && developed.card.nightsMerged > 1 && <KText style={styles.sub}>{t('morning.merged', { n: developed.card.nightsMerged })}</KText>}
+            {labels && <ShareBar input={{ card: developed.card, strokes: cardStrokes, labels, look, sealSeed }} owner={state} />}
+            {onFold && (
+              <Pressable style={styles.foldLink} onPress={() => onFold(!folded)} accessibilityRole="button" accessibilityLabel={folded ? t('morning.unfold.a11y') : t('morning.fold.a11y')} accessibilityState={{ selected: folded }} testID="card-fold" hitSlop={8}>
+                <KText style={styles.linkText} maxFontSizeMultiplier={1.5}>{folded ? t('morning.unfold') : t('morning.fold')}</KText>
+              </Pressable>
+            )}
+          </ScrollView>
         </Animated.View>
       )}
       {developed && stage === 'card' && (
@@ -337,7 +351,9 @@ const styles = StyleSheet.create({
   btnInline: { position: 'relative', bottom: 0, marginTop: 20, backgroundColor: 'rgba(43,42,40,0.06)', borderColor: 'rgba(43,42,40,0.25)' },
   btnText: { fontFamily: SANS, fontSize: 15, color: PALETTE.day.textSub, letterSpacing: 1 },
   card: { position: 'absolute', borderRadius: 3, overflow: 'hidden' },
-  cardText: { position: 'absolute', left: 0, right: 0, alignItems: 'center', paddingHorizontal: 16 },
+  cardText: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
+  cardTextScroll: { width: '100%' },
+  cardTextContent: { alignItems: 'center', paddingHorizontal: 16 },
   lineText: { marginTop: 0, textAlign: 'center', fontFamily: SERIF, fontSize: 16, lineHeight: 26, color: PALETTE.day.text, letterSpacing: track.serif(16) },
   /** 꿈 캡션(dreams-30days 3-2: text-sub, 명조) — 아침 문장보다 한 단계 옅고 작게 */
   caption: { marginBottom: 6, textAlign: 'center', fontFamily: SERIF, fontSize: 14, lineHeight: 22, color: PALETTE.day.textSub, letterSpacing: track.serif(14) },

@@ -2,7 +2,7 @@
 // ① 실제 저장소가 모든 항목 통과 ② 각 위반 변이(알파 아이콘·스크린샷 비율/위기 화면·메타 글자/바이트/금지어/정본 어긋남·수출 규정 누락·금지 SDK 등)를 빠짐없이 잡는다.
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -59,6 +59,21 @@ describe('RC1 사전 출시 게이트 — 실저장소 통과', () => {
     const parsed = JSON.parse(r.stdout);
     assert.equal(parsed.ok, true);
     assert.equal(parsed.results.length, 6);
+  });
+
+  it('CLI 진입이 심볼릭 링크 경로로 실행돼도 realpathSync로 정상 동작한다', () => {
+    const tmp = mkdtempSync(path.join(os.tmpdir(), 'mong-rc1-cli-link-'));
+    try {
+      const linkPath = path.join(tmp, 'rc1-preflight-link.mjs');
+      symlinkSync(CLI, linkPath);
+      const r = spawnSync(process.execPath, [linkPath, '--json'], { encoding: 'utf8', timeout: 10_000 });
+      assert.equal(r.status, 0, r.stderr || r.stdout);
+      const parsed = JSON.parse(r.stdout);
+      assert.equal(parsed.ok, true);
+      assert.equal(parsed.results.length, 6);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
   });
 });
 
@@ -142,7 +157,7 @@ describe('위반 변이 탐지(그럴듯한 회귀를 놓치지 않는다)', () 
     assert.ok(rd.errors.some((e) => /NSPrivacyTracking/.test(e)), rd.errors.join('\n'));
     assert.ok(rd.errors.some((e) => /1C8F\.1/.test(e)), rd.errors.join('\n'));
 
-    // 위젯 PrivacyInfo.xcprivacy 누락·1C8F.1 누락
+    // 위젯 PrivacyInfo.xcprivacy 누락·4키(NSPrivacyTrackingDomains/NSPrivacyCollectedDataTypes/1C8F.1) 변조 탐지
     const e1 = baseStore();
     e1.widgetPrivacyPlist = '';
     assert.ok(checkStoreConfig(e1).errors.some((e) => /targets\/widget\/PrivacyInfo\.xcprivacy 누락/.test(e)));
@@ -150,6 +165,48 @@ describe('위반 변이 탐지(그럴듯한 회귀를 놓치지 않는다)', () 
     const e2 = baseStore();
     e2.widgetPrivacyPlist = e2.widgetPrivacyPlist.replace('1C8F.1', 'CA92.1');
     assert.ok(checkStoreConfig(e2).errors.some((e) => /1C8F\.1 누락/.test(e)));
+
+    const e3 = baseStore();
+    e3.widgetPrivacyPlist = e3.widgetPrivacyPlist
+      .replace('<key>NSPrivacyTrackingDomains</key>\n  <array/>', '<key>NSPrivacyTrackingDomains</key>\n  <array><string>track.example.com</string></array>')
+      .replace('<key>NSPrivacyCollectedDataTypes</key>\n  <array/>', '<key>NSPrivacyCollectedDataTypes</key>\n  <array><dict/></array>');
+    const re3 = checkStoreConfig(e3);
+    assert.equal(re3.ok, false);
+    assert.ok(re3.errors.some((e) => /NSPrivacyTrackingDomains 빈 배열 누락/.test(e)), re3.errors.join('\n'));
+    assert.ok(re3.errors.some((e) => /NSPrivacyCollectedDataTypes 빈 배열 누락/.test(e)), re3.errors.join('\n'));
+
+    // 단일 <dict> 안에서는 키 순서가 바뀌어도 통과하고, 서로 다른 <dict>에 쪼개진 UserDefaults/1C8F.1은 실패해야 함
+    const e4 = baseStore();
+    e4.widgetPrivacyPlist = `<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+  <key>NSPrivacyTracking</key><false/>
+  <key>NSPrivacyTrackingDomains</key><array></array>
+  <key>NSPrivacyCollectedDataTypes</key><array/>
+  <key>NSPrivacyAccessedAPITypes</key><array><dict>
+    <key>NSPrivacyAccessedAPITypeReasons</key><array><string>1C8F.1</string></array>
+    <key>NSPrivacyAccessedAPIType</key><string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+  </dict></array>
+</dict></plist>`;
+    assert.equal(checkStoreConfig(e4).ok, true, checkStoreConfig(e4).errors.join('\n'));
+
+    const e5 = baseStore();
+    e5.widgetPrivacyPlist = `<?xml version="1.0" encoding="UTF-8"?>
+<plist version="1.0"><dict>
+  <key>NSPrivacyTracking</key><false/>
+  <key>NSPrivacyTrackingDomains</key><array/>
+  <key>NSPrivacyCollectedDataTypes</key><array/>
+  <key>NSPrivacyAccessedAPITypes</key><array>
+    <dict>
+      <key>NSPrivacyAccessedAPIType</key><string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+      <key>NSPrivacyAccessedAPITypeReasons</key><array><string>CA92.1</string></array>
+    </dict>
+    <dict>
+      <key>NSPrivacyAccessedAPIType</key><string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
+      <key>NSPrivacyAccessedAPITypeReasons</key><array><string>1C8F.1</string></array>
+    </dict>
+  </array>
+</dict></plist>`;
+    assert.ok(checkStoreConfig(e5).errors.some((e) => /1C8F\.1 누락/.test(e)));
 
     // 플러그인 순서 위반(withAppLinks가 @bacons/apple-targets 뒤) & EAS 원격 빌드 번호/autoIncrement 누락
     const f = baseStore();
@@ -485,6 +542,30 @@ describe('스토어 메타데이터 검증(store-listing.md)', () => {
     assert.equal(rb.ok, false);
     assert.ok(rb.errors.some((e) => /7-1 표에 1\.0 미포함 ML Kit/.test(e)), rb.errors.join('\n'));
     assert.ok(rb.errors.some((e) => /7-2 Apple App Privacy.*아니요/.test(e)), rb.errors.join('\n'));
+
+    // 7절 표 바깥 본문·불릿에 ML Kit 능동 표현이 섞여도 잡는다(표 행이 아닌 '|' 시작 줄 포함), 정상 부정 표현은 통과
+    const c = baseMeta();
+    c.storeListingMd = c.storeListingMd.replace(
+      "- '선택적 공개(optional disclosure)' 예외로 링크·맡겨 두기를 빼는 길은 쓰지 않는다",
+      "- ML Kit Digital Ink 손글씨 인식 모델을 내려받아 쓴다\n- '선택적 공개(optional disclosure)' 예외로 링크·맡겨 두기를 빼는 길은 쓰지 않는다",
+    );
+    const rc = checkStoreMetadata(c);
+    assert.equal(rc.ok, false);
+    assert.ok(rc.errors.some((e) => /7절 본문에 1\.0 미포함 ML Kit/.test(e)), rc.errors.join('\n'));
+
+    const cPipe = baseMeta();
+    cPipe.storeListingMd = cPipe.storeListingMd.replace(
+      "- '선택적 공개(optional disclosure)' 예외로 링크·맡겨 두기를 빼는 길은 쓰지 않는다",
+      "| ML Kit 손글씨 인식을 사용한다\n- '선택적 공개(optional disclosure)' 예외로 링크·맡겨 두기를 빼는 길은 쓰지 않는다",
+    );
+    assert.ok(checkStoreMetadata(cPipe).errors.some((e) => /7절 본문에 1\.0 미포함 ML Kit/.test(e)));
+
+    const cNegOk = baseMeta();
+    cNegOk.storeListingMd = cNegOk.storeListingMd.replace(
+      "- '선택적 공개(optional disclosure)' 예외로 링크·맡겨 두기를 빼는 길은 쓰지 않는다",
+      "- 1.0은 ML Kit 미사용이며 손글씨 인식을 사용하지 않는다.\n- '선택적 공개(optional disclosure)' 예외로 링크·맡겨 두기를 빼는 길은 쓰지 않는다",
+    );
+    assert.equal(checkStoreMetadata(cNegOk).ok, true, checkStoreMetadata(cNegOk).errors.join('\n'));
   });
 
   it('정상 편집 탄력성: 영문명 확정 4열 표·임시 대안 제거·부제 공백·9절 접두 키 변경을 허용한다', () => {

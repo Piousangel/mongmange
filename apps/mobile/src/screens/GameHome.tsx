@@ -1,7 +1,7 @@
 import { Canvas, Circle, Group, Path, Rect, Shader } from '@shopify/react-native-skia';
 import { BASE_LOOK, COMB_REST, EYE, PALETTE, bodyScaleOf, grammarOf, sim, type MongLook, type v3 as core3 } from '@mong/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions, type GestureResponderEvent } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type GestureResponderEvent } from 'react-native';
 import Animated, { Easing, cancelAnimation, runOnJS, useAnimatedReaction, useAnimatedStyle, useDerivedValue, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PARAMS, clamp01, clock, ease, easeOut } from '../render/clock';
@@ -352,6 +352,8 @@ export function GameHome({
   const bodyHitSt = useAnimatedStyle(() => ({ transform: [{ translateX: slide.value }] }));
   const grindT = useRef(0);
   const grindAt = useRef({ x: 0, y: 0 });
+  const grindActive = useRef(false);
+  const listScrolling = useRef(false);
   // 세로 이름 자리(바라보기 대상). 레이아웃 전에는 제목이 놓이는 대략의 자리
   const titleAt = useRef({ x: width / 2, y: insets.top + height * 0.16 });
   // 제목 아래 끝: 안내 한 줄은 늘 그 아래에 놓는다(세로 제목 길이·글자 크기와 상관없이 겹침 0)
@@ -433,12 +435,16 @@ export function GameHome({
       ];
   const grindHandlers = {
     onPressIn: (e: GestureResponderEvent) => {
+      if (listScrolling.current) return;
+      grindActive.current = true;
       grindT.current = Date.now();
       grindAt.current = { x: e.nativeEvent.pageX, y: e.nativeEvent.pageY };
       look(xs[1]!, L.objectsY, 1e9);
       actions.onGrindStart();
     },
     onPressOut: (e: GestureResponderEvent) => {
+      if (!grindActive.current) return;
+      grindActive.current = false;
       look(xs[1]!, L.objectsY, 600);
       const ms = Date.now() - grindT.current;
       const movePt = Math.hypot(e.nativeEvent.pageX - grindAt.current.x, e.nativeEvent.pageY - grindAt.current.y);
@@ -597,9 +603,30 @@ export function GameHome({
       )}
       {keptInk && !listView && <KeptStick ink={keptInk} x={xs[1]! + Math.min(objW / 2, 40)} y={objTop + 8} />}
 
-      {/* 목록으로 보기(D-08): 사물 UI 대신 평범한 버튼 */}
+      {/* 목록으로 보기(D-08): 사물 UI 대신 평범한 버튼. 320×568·200%에서 먹 네 자루가 함께 열려도 위 제목을 덮지 않게 스크롤 상한을 둔다 */}
       {listView && !asleep && (
-        <View style={[styles.list, { bottom: insets.bottom + 24 }]} onLayout={(e) => setListTop(e.nativeEvent.layout.y)}>
+        <ScrollView
+          style={[styles.list, { bottom: insets.bottom + 24, maxHeight: Math.max(160, height - insets.top - insets.bottom - 140) }]}
+          contentContainerStyle={styles.listContent}
+          bounces={false}
+          showsVerticalScrollIndicator={false}
+          onScrollBeginDrag={() => {
+            listScrolling.current = true;
+            if (grindActive.current) {
+              grindActive.current = false;
+              look(xs[1]!, L.objectsY, 600);
+              actions.onGrindEnd(0);
+            }
+          }}
+          onScrollEndDrag={() => {
+            listScrolling.current = false;
+          }}
+          onMomentumScrollEnd={() => {
+            listScrolling.current = false;
+          }}
+          onLayout={(e) => setListTop(e.nativeEvent.layout.y)}
+          testID="home-list"
+        >
           {pickInk && <InkList current={currentInk} onChoose={actions.onChooseInk!} />}
           {objs.map((o, i) => (
             <Pressable
@@ -616,7 +643,7 @@ export function GameHome({
               <KText style={styles.listText}>{t(i === 1 ? 'obj.list.hold' : 'obj.list', { name: o.name, label: o.label })}</KText>
             </Pressable>
           ))}
-        </View>
+        </ScrollView>
       )}
 
       {!asleep && title !== '' && !naming && (
@@ -676,7 +703,7 @@ export function GameHome({
       )}
       {!asleep && v3?.caption && <CaptionBand key={v3.caption.key} text={v3.caption.text} top={captionTop} />}
       {line !== '' && (
-        <KText style={[ui.line, { top: asleep ? height * 0.3 : lineTop, color: asleep ? PALETTE.night.textSub : PALETTE.day.textSub }]} accessibilityLiveRegion="polite" testID="home-line">
+        <KText style={[ui.line, { top: asleep ? height * 0.3 : lineTop, color: asleep ? PALETTE.night.textSub : PALETTE.day.textSub }]} pointerEvents="none" accessibilityLiveRegion="polite" testID="home-line">
           {line}
         </KText>
       )}
@@ -733,8 +760,9 @@ const styles = StyleSheet.create({
   obj: { position: 'absolute', minHeight: 88, alignItems: 'center' },
   objLabel: { fontFamily: SANS, fontSize: 13, letterSpacing: track.sans, textAlign: 'center' },
   breath: { width: 52, height: 52, borderRadius: 26, backgroundColor: PALETTE.day.wash },
-  list: { position: 'absolute', left: 16, right: 16, gap: 8 },
-  listBtn: { minHeight: 52, justifyContent: 'center', paddingHorizontal: 16, borderRadius: 10, backgroundColor: 'rgba(43,42,40,0.07)' },
+  list: { position: 'absolute', left: 16, right: 16 },
+  listContent: { gap: 8 },
+  listBtn: { minHeight: 52, justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 10, backgroundColor: 'rgba(43,42,40,0.07)' },
   listText: { fontFamily: SANS, fontSize: 15, color: PALETTE.day.text },
   ire: { position: 'absolute', left: 0, right: 0, textAlign: 'center', fontFamily: SERIF, fontSize: 13, letterSpacing: track.serif(13) },
   seal: { position: 'absolute', right: 22, width: 30, height: 30, backgroundColor: PALETTE.day.accent, borderRadius: 3 },

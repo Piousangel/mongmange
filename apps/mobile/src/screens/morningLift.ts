@@ -17,3 +17,35 @@ export function sheetDrag(base: number, ty: number): number {
   'worklet';
   return Math.min(0, base + ty);
 }
+
+/** 현상 뒤 카드 아래 몽망이가 앉는 최소 띠 높이(pt) */
+export const MORNING_MONG_BAND = 64;
+
+/**
+ * 현상 뒤 카드·글 덩이(ScrollView)·몽망이 띠 배치.
+ * 320×568·200% 큰 글씨에서도 글 덩이 상한(maxTextH)이 몽망이 띠(MORNING_MONG_BAND)와 '낮으로'(linkTop)를 침범하지 않고,
+ * 몽망이 배치용 textBottom도 실제 표시 상자 높이(Math.min(textH, maxTextH))를 쓴다.
+ */
+export function morningCardLayout({
+  width,
+  height,
+  insetTop,
+  insetBottom,
+  textH,
+}: {
+  width: number;
+  height: number;
+  insetTop: number;
+  insetBottom: number;
+  textH: number;
+}) {
+  const cardTop = insetTop + 20;
+  const linkTop = height - insetBottom - 18 - 44;
+  const cardW = Math.max(140, Math.min(width - 40, 360, (linkTop - cardTop - 14 - textH - MORNING_MONG_BAND) / 1.25));
+  const cardH = cardW * 1.25;
+  const cardTextTop = cardTop + cardH + 14;
+  const maxTextH = Math.max(80, linkTop - cardTextTop - MORNING_MONG_BAND - 8);
+  const textBottom = cardTextTop + Math.min(textH, maxTextH);
+  const free = linkTop - textBottom;
+  return { cardTop, linkTop, cardW, cardH, cardTextTop, maxTextH, textBottom, free };
+}
