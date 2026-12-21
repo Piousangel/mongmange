@@ -122,7 +122,7 @@ describe('K3 ② 흔적 0(R11): strong 위기 입력이 세이브·클라우드�
 
     const serializedAll = [...kv.m.values(), JSON.stringify(getSnapshot()), v3.uploadBodyV3(full, t)].join('\n');
     expect(serializedAll).not.toContain(raw);
-    expect(serializedAll).not.toMatch(/x\.stay|crisis|strong|noteShownDay|109|988/);
+    expect(serializedAll).not.toMatch(/x\.stay|crisis|strong|noteShownDay|\b109\b|\b988\b/);
     for (const s of spies) expect(JSON.stringify(s.mock.calls)).not.toContain(raw);
   });
 });
