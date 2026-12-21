@@ -96,7 +96,9 @@ export function createRemoteConfig(deps: RemoteConfigDeps) {
   function readJson<T>(key: string): T | null {
     try {
       const raw = kv.getString(key);
-      return raw ? (JSON.parse(raw) as T) : null;
+      if (!raw) return null;
+      const o: unknown = JSON.parse(raw);
+      return o && typeof o === 'object' && !Array.isArray(o) ? (o as T) : null;
     } catch {
       return null;
     }
@@ -153,7 +155,7 @@ export function createRemoteConfig(deps: RemoteConfigDeps) {
       return;
     }
     const stored = readJson<{ v?: unknown; flags?: unknown }>(CONFIG_KEYS.escape);
-    if (stored && typeof stored.v === 'number' && stored.flags && typeof stored.flags === 'object') {
+    if (stored && typeof stored.v === 'number' && Number.isFinite(stored.v) && stored.flags && typeof stored.flags === 'object' && !Array.isArray(stored.flags)) {
       if (a.v <= stored.v) {
         escape = { kind: 'escaping', v: stored.v, flags: escapeFlags(stored.flags as Record<RemoteFlagKey, boolean>, null, []) };
         return;
@@ -161,7 +163,7 @@ export function createRemoteConfig(deps: RemoteConfigDeps) {
       write(CONFIG_KEYS.escape, null); // 더 큰 판이 이미 캐시에 있다 → 풀림
     }
     const mark = readJson<BootMark>(CONFIG_KEYS.boot);
-    const crashes = mark && mark.v === a.v && !mark.healthy && Number.isInteger(mark.crashes) ? mark.crashes + 1 : 0;
+    const crashes = mark && mark.v === a.v && !mark.healthy && Number.isInteger(mark.crashes) && mark.crashes >= 0 ? mark.crashes + 1 : 0;
     if (crashes >= escapeThresholds(a.c.escape).afterCrashes) {
       const last: Partial<Record<RemoteFlagKey, boolean>> = {};
       for (const k of REMOTE_FLAG_KEYS) {
@@ -226,7 +228,7 @@ export function createRemoteConfig(deps: RemoteConfigDeps) {
     /** 이번 실행은 건강하다(문턱 시간을 넘김·백그라운드로 감) — 크래시 수를 0으로 */
     markHealthy(): void {
       const m = readJson<BootMark>(CONFIG_KEYS.boot);
-      if (m) markHealthyFor(m.v);
+      if (m && typeof m.v === 'number' && Number.isFinite(m.v)) markHealthyFor(m.v);
     },
 
     /** 원격 값이 바뀌면 알림 */

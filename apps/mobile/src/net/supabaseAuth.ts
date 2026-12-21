@@ -73,8 +73,10 @@ export function createSupabaseAuth(deps: SupabaseAuthDeps): CloudAuth {
 
   function read(): Session | null {
     try {
-      const o = JSON.parse(deps.store.getString(SESSION_KEY) ?? 'null') as Partial<Session> | null;
-      return o && typeof o.accessToken === 'string' && typeof o.refreshToken === 'string' && typeof o.expiresAt === 'number'
+      const parsed: unknown = JSON.parse(deps.store.getString(SESSION_KEY) ?? 'null');
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+      const o = parsed as Partial<Session>;
+      return typeof o.accessToken === 'string' && o.accessToken.length > 0 && typeof o.refreshToken === 'string' && o.refreshToken.length > 0 && typeof o.expiresAt === 'number' && Number.isFinite(o.expiresAt)
         ? { accessToken: o.accessToken, refreshToken: o.refreshToken, expiresAt: o.expiresAt }
         : null;
     } catch {
@@ -91,14 +93,16 @@ export function createSupabaseAuth(deps: SupabaseAuthDeps): CloudAuth {
 
   /** 응답 본문 → 세션(모양이 틀리면 null). 사용자 정보는 버린다 */
   function save(body: string): Session | null {
-    let o: { access_token?: unknown; refresh_token?: unknown; expires_in?: unknown };
+    let parsed: unknown;
     try {
-      o = JSON.parse(body) as typeof o;
+      parsed = JSON.parse(body);
     } catch {
       return null;
     }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    const o = parsed as { access_token?: unknown; refresh_token?: unknown; expires_in?: unknown };
     if (typeof o.access_token !== 'string' || !o.access_token || typeof o.refresh_token !== 'string' || !o.refresh_token) return null;
-    if (typeof o.expires_in !== 'number' || !(o.expires_in > 0)) return null;
+    if (typeof o.expires_in !== 'number' || !Number.isFinite(o.expires_in) || !(o.expires_in > 0)) return null;
     const s: Session = { accessToken: o.access_token, refreshToken: o.refresh_token, expiresAt: deps.now() + o.expires_in * 1000 };
     try {
       deps.store.set(SESSION_KEY, JSON.stringify(s));

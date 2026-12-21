@@ -110,6 +110,7 @@ export function __configureForTest(opts: { kv: KV; now?: () => number }) {
   clockFn = opts.now ?? (() => Date.now());
   snap = { state: null, v3: null, meta: DEFAULT_META, restoredFrom: 'none', lostSave: false, futureSave: false, saveError: null };
   v3Mode = false;
+  bootGreeting = [];
   effectSubs.clear();
 }
 
@@ -130,11 +131,43 @@ function loadMeta(): Meta {
   try {
     const raw = kv.getString(META_KEY);
     if (!raw) return DEFAULT_META;
-    const m = JSON.parse(raw) as Partial<Meta>;
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return DEFAULT_META;
+    const m = parsed as Record<string, unknown>;
+    const bool = (k: keyof Meta, fallback: boolean) => (typeof m[k] === 'boolean' ? (m[k] as boolean) : fallback);
     const lang: LanguagePref = m.lang === 'ko' || m.lang === 'en' ? m.lang : 'system';
-    const ask = m.nameAsk;
-    const nameAsk = ask && Number.isInteger(ask.count) && Number.isInteger(ask.lastDay) ? { count: ask.count, lastDay: ask.lastDay } : sim.EMPTY_NAME_ASK;
-    return { ...DEFAULT_META, ...m, lang, nameAsk, nameVisible: m.nameVisible === true, sound: { ...DEFAULT_SOUND_SETTINGS, ...(m.sound ?? {}) } };
+    const ask = m.nameAsk && typeof m.nameAsk === 'object' && !Array.isArray(m.nameAsk) ? (m.nameAsk as Record<string, unknown>) : null;
+    const nameAsk =
+      ask && typeof ask.count === 'number' && Number.isInteger(ask.count) && ask.count >= 0 && typeof ask.lastDay === 'number' && Number.isInteger(ask.lastDay) && ask.lastDay >= -1
+        ? { count: ask.count, lastDay: ask.lastDay }
+        : sim.EMPTY_NAME_ASK;
+    const devOffsetMs = typeof m.devOffsetMs === 'number' && Number.isFinite(m.devOffsetMs) && m.devOffsetMs >= 0 ? m.devOffsetMs : 0;
+    const snd = m.sound && typeof m.sound === 'object' && !Array.isArray(m.sound) ? (m.sound as Record<string, unknown>) : null;
+    const sound: SoundSettings = {
+      soundEnabled: typeof snd?.soundEnabled === 'boolean' ? snd.soundEnabled : DEFAULT_SOUND_SETTINGS.soundEnabled,
+      hapticsEnabled: typeof snd?.hapticsEnabled === 'boolean' ? snd.hapticsEnabled : DEFAULT_SOUND_SETTINGS.hapticsEnabled,
+      masterVolume:
+        typeof snd?.masterVolume === 'number' && Number.isFinite(snd.masterVolume)
+          ? Math.max(0, Math.min(1, snd.masterVolume))
+          : DEFAULT_SOUND_SETTINGS.masterVolume,
+    };
+    return {
+      v: 1,
+      notifAsked: bool('notifAsked', DEFAULT_META.notifAsked),
+      notifEnabled: bool('notifEnabled', DEFAULT_META.notifEnabled),
+      sound,
+      listView: bool('listView', DEFAULT_META.listView),
+      assistStroke: bool('assistStroke', DEFAULT_META.assistStroke),
+      firstNightShown: bool('firstNightShown', DEFAULT_META.firstNightShown),
+      devCaptions: bool('devCaptions', DEFAULT_META.devCaptions),
+      lang,
+      devOffsetMs,
+      reviewAsked: bool('reviewAsked', DEFAULT_META.reviewAsked),
+      sevenShown: bool('sevenShown', DEFAULT_META.sevenShown),
+      nameVisible: m.nameVisible === true,
+      nameAsk,
+      callHintShown: bool('callHintShown', DEFAULT_META.callHintShown),
+    };
   } catch {
     return DEFAULT_META;
   }
@@ -174,7 +207,8 @@ function applyV3(step: v3.V3Step, ev: Event | null, save: boolean) {
 export function boot() {
   const meta = loadMeta();
   setLanguagePref(meta.lang);
-  snap = { ...snap, meta, v3: null };
+  bootGreeting = [];
+  snap = { ...snap, meta, v3: null, saveError: null };
   v3Mode = isOn('conceptV3');
   if (v3Mode) {
     bootV3();
@@ -187,10 +221,10 @@ export function boot() {
     return;
   }
   if (!r.state) {
-    emit({ state: null, restoredFrom: r.source, lostSave: r.hadSave });
+    emit({ state: null, restoredFrom: r.source, lostSave: r.hadSave, futureSave: false });
     return;
   }
-  emit({ restoredFrom: r.source, lostSave: false });
+  emit({ restoredFrom: r.source, lostSave: false, futureSave: false });
   ensureNameTimingGroup(kv); // 빌드 1에서 설치한 기기(군이 아직 없음) — 이름 A/B 군(B0 리뷰 I7)
   apply(sim.reduce(r.state, { type: 'appForeground', at: now(), tzOffsetMin: tzOffsetNow(), ...nightFields() }), null, true);
 }
@@ -220,7 +254,11 @@ let bootGreeting: Effect[] = [];
 const BUSY_KEY = 'mong.busyOpen';
 /** 이번 열림의 시드와 앞 하던 일(연속 같은 것을 피하려고) */
 export function readBusyOpenNow(): { seed: number; prev: BusyKind | null } {
-  return readBusyOpen(kv.getString(BUSY_KEY));
+  try {
+    return readBusyOpen(kv.getString(BUSY_KEY));
+  } catch {
+    return readBusyOpen(undefined);
+  }
 }
 /** 이번 열림에 하던 일을 했을 때만 기록한다. 쓰지 못해도 그냥 넘어간다 */
 export function saveBusyOpenNow(seed: number, kind: BusyKind): void {
@@ -414,6 +452,7 @@ export function devSleepCycle() {
 /** 개발 메뉴 '처음부터 다시'(새 컨셉): v3 세이브만 지우고 1일차 인트로로. 옛 세이브(v2)·보관본·설정은 그대로 */
 export function devRestartV3() {
   v3.clearSaveV3(kv);
+  bootGreeting = [];
   setMeta({ devOffsetMs: 0, firstNightShown: false });
   emit({ state: null, v3: null, restoredFrom: 'none', lostSave: false, futureSave: false, saveError: null });
 }
@@ -429,10 +468,13 @@ export function devReset() {
   // 새 컨셉으로 돌 때는 v3 세이브만 지운다 — 옛 세이브(v2)는 그대로 둔다(리뷰 L3)
   if (v3Mode) v3.clearSaveV3(kv);
   else clearSave(kv);
-  try {
-    kv.remove(META_KEY);
-  } catch {
-    /* 무시 */
+  bootGreeting = [];
+  for (const k of [META_KEY, BUSY_KEY]) {
+    try {
+      kv.remove(k);
+    } catch {
+      /* 무시 */
+    }
   }
   emit({ state: null, v3: null, meta: DEFAULT_META, restoredFrom: 'none', lostSave: false, futureSave: false, saveError: null });
 }

@@ -660,7 +660,24 @@ function validateV3(b: unknown, sim: SimState): V3Block {
   if ((v.version as number) > V3_VERSION) throw new FutureSaveError('v3 세이브', v.version as number);
   if (!isInt(v.version, V3_MIN_READ_VERSION, V3_VERSION)) bad(`알 수 없는 버전 ${String(v.version)}`);
   const life = v.life as Record<string, unknown> | undefined;
-  if (!life || !isInt(life.slept, 0, LIFE_NIGHTS) || !Array.isArray(life.snapshots) || life.snapshots.length !== 4) bad('life');
+  const validMark = (m: unknown): boolean => {
+    if (m === null) return true;
+    if (!m || typeof m !== 'object' || Array.isArray(m)) return false;
+    const o = m as Record<string, unknown>;
+    return isInt(o.night, 1, LIFE_NIGHTS) && typeof o.at === 'number' && Number.isFinite(o.at);
+  };
+  if (
+    !life ||
+    typeof life !== 'object' ||
+    Array.isArray(life) ||
+    !isInt(life.slept, 0, LIFE_NIGHTS) ||
+    !Array.isArray(life.snapshots) ||
+    life.snapshots.length !== 4 ||
+    !life.snapshots.every(validMark) ||
+    !validMark(life.final)
+  ) {
+    bad('life');
+  }
   const meal = v.meal as Record<string, unknown> | undefined;
   if (!meal || !isInt(meal.spoons, 0, MEAL_SPOONS_MAX) || !isInt(meal.treats, 0, TREATS_MAX) || typeof meal.nudgeOptIn !== 'boolean') bad('meal');
   if (Object.keys(meal!).some((k) => !(MEAL_FIELDS as readonly string[]).includes(k))) bad('meal');
@@ -709,8 +726,14 @@ function validateV3(b: unknown, sim: SimState): V3Block {
 }
 
 export function parseV3(json: string): V3State {
-  const obj = JSON.parse(json) as { v3?: unknown };
+  const parsed: unknown = JSON.parse(json);
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('v3 세이브 손상: root');
+  const obj = parsed as { v3?: unknown };
   if (obj.v3 === undefined) throw new Error('v3 블록이 없다(옛 세이브)');
+  if (obj.v3 && typeof obj.v3 === 'object' && !Array.isArray(obj.v3)) {
+    const ver = (obj.v3 as { version?: unknown }).version;
+    if (typeof ver === 'number' && Number.isFinite(ver) && ver > V3_VERSION) throw new FutureSaveError('v3 세이브', ver);
+  }
   const sim = parseState(json);
   return { sim, v3: validateV3(obj.v3, sim) };
 }
@@ -745,6 +768,10 @@ export function isFutureV3(json: string): boolean {
 export function writeSaveV3(kv: KV, s: V3State, savedAt: Millis, opts: WriteOptions = {}): WriteResult {
   const cur = safeGet(kv, V3_KEYS.main);
   if (cur !== undefined && isFutureV3(cur)) return { ok: false, error: 'future: 새 버전 세이브를 덮어쓰지 않는다' };
+  const bak = safeGet(kv, V3_KEYS.backup);
+  if ((cur === undefined || !readable(cur)) && bak !== undefined && isFutureV3(bak)) {
+    return { ok: false, error: 'future: 새 버전 세이브를 덮어쓰지 않는다' };
+  }
   let json: string;
   try {
     json = serializeV3(s, savedAt);
@@ -810,10 +837,12 @@ export function readSaveV3(kv: KV): ReadV3Result {
     }
   }
   if (backup !== undefined) {
+    if (isFutureV3(backup)) return { state: null, source: 'none', error: 'future', hadSave, futureVersion: true, hasV2 };
     try {
       return { state: parseV3(backup), source: 'backup', error, hadSave, hasV2 };
-    } catch {
-      /* 백업도 깨짐 */
+    } catch (e) {
+      if (isFutureSaveError(e)) return { state: null, source: 'none', error: String((e as Error).message), hadSave, futureVersion: true, hasV2 };
+      error ??= String((e as Error)?.message ?? e);
     }
   }
   return { state: null, source: 'none', error, hadSave, hasV2 };

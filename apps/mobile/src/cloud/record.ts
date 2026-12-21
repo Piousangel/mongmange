@@ -50,12 +50,14 @@ export function readRecord(kv: KV): CloudRecord | null {
   }
   if (raw === undefined) return null;
   try {
-    const o = JSON.parse(raw) as Partial<CloudRecord>;
+    const parsed: unknown = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('모양');
+    const o = parsed as Partial<CloudRecord>;
     if (o.v !== 1 || (o.state !== 'on' && o.state !== 'moved' && o.state !== 'deleting')) throw new Error('모양');
     if (!isNumOrNull(o.rev) || !isNumOrNull(o.syncedAt) || !(o.sha === null || typeof o.sha === 'string')) throw new Error('모양');
     const held = o.held === 'tooLarge' || o.held === 'quota' || o.held === 'shape' ? o.held : null;
     const creature = typeof o.creature === 'string' ? o.creature : null;
-    const deleteTries = typeof o.deleteTries === 'number' && o.deleteTries >= 0 ? o.deleteTries : 0;
+    const deleteTries = typeof o.deleteTries === 'number' && Number.isFinite(o.deleteTries) && o.deleteTries >= 0 ? Math.floor(o.deleteTries) : 0;
     const sub = typeof o.sub === 'string' ? o.sub : null;
     const form = o.form === 'v2' || o.form === 'v3' ? o.form : null;
     return { v: 1, state: o.state, rev: o.rev ?? null, sha: o.sha ?? null, syncedAt: o.syncedAt ?? null, codeConfirmed: o.codeConfirmed === true, conflict: o.conflict === true, held, creature, deleteTries, sub, form };
@@ -100,8 +102,10 @@ export function readPreRestore(kv: KV, now: number): PreRestore | null {
   }
   if (!s) return null;
   try {
-    const o = JSON.parse(s) as Partial<PreRestore>;
-    if (typeof o.at !== 'number' || typeof o.raw !== 'string') return null;
+    const parsed: unknown = JSON.parse(s);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    const o = parsed as Partial<PreRestore>;
+    if (typeof o.at !== 'number' || !Number.isFinite(o.at) || typeof o.raw !== 'string') return null;
     return { at: o.at, raw: o.raw, expired: !live(o.at, now, PRE_RESTORE_DAYS) };
   } catch {
     return null;
@@ -157,8 +161,9 @@ function readAllParked(kv: KV): Parked[] {
     const o = JSON.parse(s) as unknown;
     const arr = Array.isArray(o) ? o : [o];
     return arr.flatMap((x, n) => {
+      if (!x || typeof x !== 'object' || Array.isArray(x)) return [];
       const e = x as Partial<Parked>;
-      if (typeof e.at !== 'number' || typeof e.raw !== 'string') return [];
+      if (typeof e.at !== 'number' || !Number.isFinite(e.at) || typeof e.raw !== 'string') return [];
       return [{ id: typeof e.id === 'string' ? e.id : `p${e.at}-${n}`, at: e.at, raw: e.raw }];
     });
   } catch {
@@ -223,7 +228,9 @@ export function readCloudV2Archive(kv: KV): { at: number; raw: string }[] {
     const s = kv.getString(CLOUD_V2_ARCHIVE_KEY);
     if (!s) return [];
     const o = JSON.parse(s) as unknown;
-    return Array.isArray(o) ? o.filter((x): x is { at: number; raw: string } => typeof x?.at === 'number' && typeof x?.raw === 'string') : [];
+    return Array.isArray(o)
+      ? o.filter((x): x is { at: number; raw: string } => !!x && typeof x === 'object' && !Array.isArray(x) && typeof (x as { at?: unknown }).at === 'number' && Number.isFinite((x as { at: number }).at) && typeof (x as { raw?: unknown }).raw === 'string')
+      : [];
   } catch {
     return [];
   }
@@ -276,8 +283,10 @@ export function readUnconfirmedDelete(kv: KV): UnconfirmedDelete | null {
   try {
     const s = kv.getString(UNCONFIRMED_DELETE_KEY);
     if (!s) return null;
-    const o = JSON.parse(s) as { creature?: unknown; at?: unknown; abandoned?: unknown; reason?: unknown; sub?: unknown };
-    if (typeof o.at !== 'number') return null;
+    const parsed: unknown = JSON.parse(s);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    const o = parsed as { creature?: unknown; at?: unknown; abandoned?: unknown; reason?: unknown; sub?: unknown };
+    if (typeof o.at !== 'number' || !Number.isFinite(o.at)) return null;
     return { creature: typeof o.creature === 'string' ? o.creature : null, at: o.at, abandoned: o.abandoned === true, reason: o.reason === 'orphan' ? 'orphan' : 'delete', sub: typeof o.sub === 'string' ? o.sub : null };
   } catch {
     return null;
@@ -315,8 +324,10 @@ export function readRecovering(kv: KV): { target: string | null; at: number } | 
   try {
     const s = kv.getString(RECOVERING_KEY);
     if (!s) return null;
-    const o = JSON.parse(s) as { target?: unknown; at?: unknown };
-    return typeof o.at === 'number' ? { target: typeof o.target === 'string' ? o.target : null, at: o.at } : null;
+    const parsed: unknown = JSON.parse(s);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    const o = parsed as { target?: unknown; at?: unknown };
+    return typeof o.at === 'number' && Number.isFinite(o.at) ? { target: typeof o.target === 'string' ? o.target : null, at: o.at } : null;
   } catch {
     return null;
   }

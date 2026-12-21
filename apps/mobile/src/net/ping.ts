@@ -102,12 +102,50 @@ export function releaseVersion(version: string): string {
   return m ? `${m[1]}.${m[2]}` : '0.0';
 }
 
-function readJson<T>(kv: KV, key: string, fallback: T): T {
+function readObj(kv: KV, key: string): Record<string, unknown> {
   try {
     const raw = kv.getString(key);
-    return raw ? (JSON.parse(raw) as T) : fallback;
+    if (!raw) return {};
+    const o: unknown = JSON.parse(raw);
+    return o && typeof o === 'object' && !Array.isArray(o) ? (o as Record<string, unknown>) : {};
   } catch {
-    return fallback;
+    return {};
+  }
+}
+function readOutbox(kv: KV): OutboxItem[] {
+  try {
+    const raw = kv.getString(NET_KEYS.outbox);
+    if (!raw) return [];
+    const o: unknown = JSON.parse(raw);
+    if (!Array.isArray(o)) return [];
+    return o.filter((x): x is OutboxItem => {
+      if (!x || typeof x !== 'object' || Array.isArray(x)) return false;
+      const item = x as Record<string, unknown>;
+      const dims = item.dims as Record<string, unknown> | null | undefined;
+      return (
+        typeof item.e === 'string' &&
+        typeof item.dayN === 'number' &&
+        Number.isFinite(item.dayN) &&
+        !!dims &&
+        typeof dims === 'object' &&
+        !Array.isArray(dims) &&
+        (dims.nt === 'A' || dims.nt === 'B') &&
+        (dims.wg === '0' || dims.wg === '1' || dims.wg === '-') &&
+        (dims.moon === '0' || dims.moon === '1')
+      );
+    });
+  } catch {
+    return [];
+  }
+}
+function readOnce(kv: KV): string[] {
+  try {
+    const raw = kv.getString(NET_KEYS.once);
+    if (!raw) return [];
+    const o: unknown = JSON.parse(raw);
+    return Array.isArray(o) ? o.filter((x): x is string => typeof x === 'string') : [];
+  } catch {
+    return [];
   }
 }
 function writeJson(kv: KV, key: string, v: unknown) {
@@ -179,25 +217,38 @@ export function createPingClient(deps: PingClientDeps) {
 
   /** 재시도 대기 중인가. 대기 시각이 상한보다 먼 미래(시계가 되돌아감)면 대기를 버린다 */
   function waiting(): boolean {
-    const r = readJson<{ at?: unknown }>(kv, NET_KEYS.retry, {});
-    if (typeof r.at !== 'number') return false;
+    const r = readObj(kv, NET_KEYS.retry);
+    if (typeof r.at !== 'number' || !Number.isFinite(r.at)) return false;
     const left = r.at - now();
     return left > 0 && left <= RETRY_MAX_MS;
   }
   function failedOnce() {
-    const r = readJson<{ n?: unknown }>(kv, NET_KEYS.retry, {});
-    const n = typeof r.n === 'number' && r.n >= 0 ? r.n : 0;
+    const r = readObj(kv, NET_KEYS.retry);
+    const n = typeof r.n === 'number' && Number.isFinite(r.n) && r.n >= 0 ? r.n : 0;
     writeJson(kv, NET_KEYS.retry, { at: now() + Math.min(RETRY_BASE_MS * 2 ** Math.min(n, 20), RETRY_MAX_MS), n: n + 1 });
   }
 
   /** dayN 7 이후 첫 기록 때 한 번 재서 고정. 7일째 전 칸은 '-'. 잴 수 없는 기기는 '-'로 고정 */
   function wg(dayN: number): PingDims['wg'] {
     if (dayN < 7) return '-';
-    const v = kv.getString(NET_KEYS.wg);
-    if (v === '0' || v === '1' || v === '-') return v;
-    const n = deps.widgetCount?.() ?? null;
+    try {
+      const v = kv.getString(NET_KEYS.wg);
+      if (v === '0' || v === '1' || v === '-') return v;
+    } catch {
+      /* 읽기 실패면 새로 잰다 */
+    }
+    let n: number | null;
+    try {
+      n = deps.widgetCount?.() ?? null;
+    } catch {
+      n = null;
+    }
     const fixed = n === null ? '-' : n > 0 ? '1' : '0';
-    kv.set(NET_KEYS.wg, fixed);
+    try {
+      kv.set(NET_KEYS.wg, fixed);
+    } catch {
+      /* 저장 실패 — 이번 기록만 */
+    }
     return fixed;
   }
 
@@ -206,7 +257,7 @@ export function createPingClient(deps: PingClientDeps) {
   }
 
   function enqueue(item: OutboxItem) {
-    const box = readJson<OutboxItem[]>(kv, NET_KEYS.outbox, []);
+    const box = readOutbox(kv);
     box.push(item);
     writeJson(kv, NET_KEYS.outbox, box.slice(-OUTBOX_MAX));
   }
@@ -217,9 +268,19 @@ export function createPingClient(deps: PingClientDeps) {
     /** 하루 첫 실행: 같은 dayN은 기기에서 한 번만 */
     recordOpen(ctx: PingContext): boolean {
       if (!enabled()) return false;
-      const last = Number(kv.getString(NET_KEYS.opened) ?? '-1');
+      let raw: string | undefined;
+      try {
+        raw = kv.getString(NET_KEYS.opened);
+      } catch {
+        raw = undefined;
+      }
+      const last = Number(raw ?? '-1');
       if (Number.isFinite(last) && last >= ctx.dayN) return false;
-      kv.set(NET_KEYS.opened, String(ctx.dayN));
+      try {
+        kv.set(NET_KEYS.opened, String(ctx.dayN));
+      } catch {
+        /* 저장 실패 — 이번 실행만 */
+      }
       enqueue({ e: OPEN_EVENT, dayN: ctx.dayN, dims: dimsFor(ctx, ctx.dayN) });
       return true;
     },
@@ -231,7 +292,7 @@ export function createPingClient(deps: PingClientDeps) {
      */
     syncOnce(s: OnceSource, ctx: PingContext): number {
       if (!enabled()) return 0;
-      const sent = new Set(readJson<string[]>(kv, NET_KEYS.once, []));
+      const sent = new Set(readOnce(kv));
       let added = 0;
       for (const { e, at } of onceEventsFromState(s, now())) {
         if (sent.has(e)) continue;
@@ -252,7 +313,7 @@ export function createPingClient(deps: PingClientDeps) {
      */
     recordNotifOk(ctx: PingContext): boolean {
       if (!enabled()) return false;
-      const sent = new Set(readJson<string[]>(kv, NET_KEYS.once, []));
+      const sent = new Set(readOnce(kv));
       if (sent.has('notif_ok')) return false;
       sent.add('notif_ok');
       writeJson(kv, NET_KEYS.once, [...sent]);
@@ -278,7 +339,7 @@ export function createPingClient(deps: PingClientDeps) {
 
   async function sendAll(ctx: PingContext) {
     // 7일 지난 것·시계가 되돌아가 '미래'가 된 것은 버린다
-    const box = readJson<OutboxItem[]>(kv, NET_KEYS.outbox, []).filter((i) => i.dayN <= ctx.dayN && i.dayN >= ctx.dayN - EVENT_MAX_AGE_DAYS);
+    const box = readOutbox(kv).filter((i) => i.dayN <= ctx.dayN && i.dayN >= ctx.dayN - EVENT_MAX_AGE_DAYS);
     writeJson(kv, NET_KEYS.outbox, box);
     const done: OutboxItem[] = [];
     for (const ping of buildPings(ctx, box)) {
@@ -310,7 +371,7 @@ export function createPingClient(deps: PingClientDeps) {
     // (끈 경우는 위 요청 뒤 확인에서 이미 돌아갔다 — 마지막 await 뒤로는 동의가 바뀔 틈이 없어 여기서 다시 보지 않는다, 재리뷰 N2)
     if (!done.length) return;
     // 보내는 사이 새로 쌓인 항목은 남기고, 처리한 항목만 하나씩 지운다(같은 모양이 여럿이어도 개수만큼만)
-    const rest = readJson<OutboxItem[]>(kv, NET_KEYS.outbox, []);
+    const rest = readOutbox(kv);
     for (const d of done) {
       const at = rest.findIndex((i) => same(i, d));
       if (at >= 0) rest.splice(at, 1);
