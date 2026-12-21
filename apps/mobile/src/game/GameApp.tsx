@@ -794,13 +794,18 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
     return () => clearTimeout(tm);
   }, [hintNow, flash]);
 
-  // 첫날(꿈 카드 0장) 낮 홈: 잠들기 전에 알림 사전 문구 한 번. 이름 묻기 창·부르기 힌트와 겹치면 그 뒤로(둘 다 끝난 뒤 한 박자 쉬고)
+  // 첫날(꿈 카드 0장) 낮 홈: 잠들기 전에 알림 사전 문구 한 번. 이름 묻기 창·부르기 힌트·한 마디 입력·위기 쪽지/위기 날과 겹치면 미룬다
   const firstDayNotif = firstDayNotifOf({
     cards: state?.cards.length ?? 0,
     asleep: state?.phase === 'asleep',
     notifPending: meta.notifEnabled && !meta.notifAsked,
     kind,
-    busy: nameSheet !== null || hintNow,
+    busy:
+      nameSheet !== null ||
+      hintNow ||
+      wordSheet.open ||
+      crisisSession.noteOpen ||
+      (state ? isCrisisDay(crisisSession, state.dayIndex) : false),
   });
   useEffect(() => {
     if (!firstDayNotif) return;
@@ -1171,7 +1176,7 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
           }}
         />
       )}
-      {notifPrompt && kind === 'day' && nameSheet === null && (
+      {notifPrompt && kind === 'day' && nameSheet === null && !crisisSession.noteOpen && (
         <View style={[styles.prompt, { bottom: insets.bottom + 28 }]} accessibilityViewIsModal testID="notif-prompt">
           <KText style={styles.promptText}>{t('notif.ask')}</KText>
           <KText style={styles.promptSub}>{t('notif.askSub')}</KText>

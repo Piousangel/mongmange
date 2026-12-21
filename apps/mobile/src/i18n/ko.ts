@@ -765,6 +765,7 @@ export const ko = {
   'crisis.more': '다른 연락처 보기',
   'crisis.note.a11y': '쪽지가 놓였어요',
   'crisis.btn.text': '문자 {value}',
+  'crisis.btn.textBody': '문자 {value} ({body})',
   'crisis.btn.call': '전화 {value}',
   'crisis.btn.chat': '{value} 열기',
   'crisis.hours24': '24시간',

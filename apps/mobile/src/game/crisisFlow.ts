@@ -4,7 +4,7 @@
 // - soft·말결·부르기·모르는 말은 쪽지를 띄우지 않는다.
 // - 나라 판정은 기기 지역 설정(deviceTag)의 지역 코드만 쓴다(위치·IP·SIM·스토어 국가 금지).
 import { v3 } from '@mong/core';
-import { currentDeviceTag } from '../i18n';
+import { currentDeviceTag, tIn, type Locale } from '../i18n';
 
 export interface CrisisSessionState {
   /** 그날 strong 쪽지를 이미 놓은 dayIndex(하루 1회 상한, 메모리 전용) */
@@ -64,4 +64,13 @@ export function isCrisisDay(cur: CrisisSessionState, dayIndex: number): boolean 
 /** 기기 지역 설정 태그 → 위기 연락처 나라 코드(KR·CA·NZ·PH·_default) */
 export function deviceRegionCode(): v3.CrisisRegionCode {
   return v3.regionFromTag(currentDeviceTag());
+}
+
+/** 위기 연락처 버튼 라벨: 문자 본문 키워드(body, 예: CONNECT)가 있으면 버튼에 함께 표기한다 */
+export function crisisChannelButtonLabel(ch: v3.CrisisChannel, lang: Locale): string {
+  if (ch.type === 'text') {
+    return ch.body ? tIn(lang, 'crisis.btn.textBody', { value: ch.value, body: ch.body }) : tIn(lang, 'crisis.btn.text', { value: ch.value });
+  }
+  if (ch.type === 'call') return tIn(lang, 'crisis.btn.call', { value: ch.value });
+  return tIn(lang, 'crisis.btn.chat', { value: ch.value });
 }

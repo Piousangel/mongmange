@@ -766,6 +766,7 @@ export const en: Messages = {
   'crisis.more': 'More contacts',
   'crisis.note.a11y': 'A note was left for you.',
   'crisis.btn.text': 'Text {value}',
+  'crisis.btn.textBody': 'Text {body} to {value}',
   'crisis.btn.call': 'Call {value}',
   'crisis.btn.chat': 'Open {value}',
   'crisis.hours24': '24/7',

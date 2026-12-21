@@ -55,11 +55,13 @@ describe('K3 오프라인 번들 정본 동기화 및 스키마', () => {
 });
 
 describe('K3 기기 지역 설정 기반 나라 판정(위치·IP·언어 추측 금지)', () => {
-  it('등록된 지역 하위 태그(KR·CA·NZ·PH)만 정확히 고른다', () => {
+  it('등록된 지역 하위 태그(KR·CA·NZ·PH)와 BCP-47 extlang·script 포함 태그를 정확히 고른다', () => {
     expect(v3.regionFromTag('ko-KR')).toBe('KR');
     expect(v3.regionFromTag('ko_KR')).toBe('KR');
     expect(v3.regionFromTag('en-KR')).toBe('KR');
     expect(v3.regionFromTag('zh-Hant-KR')).toBe('KR');
+    expect(v3.regionFromTag('zh-cmn-Hans-KR')).toBe('KR');
+    expect(v3.regionFromTag('zh-yue-KR')).toBe('KR');
     expect(v3.regionFromTag('ko-KR-u-ca-gregory')).toBe('KR');
     expect(v3.regionFromTag('en-CA')).toBe('CA');
     expect(v3.regionFromTag('fr-CA')).toBe('CA');
@@ -68,13 +70,19 @@ describe('K3 기기 지역 설정 기반 나라 판정(위치·IP·언어 추측
     expect(v3.regionFromTag('fil-PH')).toBe('PH');
   });
 
-  it('지역 코드가 없거나 표에 없는 나라·숫자 지역(UN M.49)·확장 태그는 모두 _default다', () => {
+  it('지역 코드가 없거나 표에 없는 나라·사설/비정상 첫 세그먼트·중복 script·숫자 지역·확장 태그는 모두 _default다', () => {
     expect(v3.regionFromTag('ko')).toBe('_default');
     expect(v3.regionFromTag('en')).toBe('_default');
     expect(v3.regionFromTag('en-US')).toBe('_default');
     expect(v3.regionFromTag('ja-JP')).toBe('_default');
     expect(v3.regionFromTag('es-419')).toBe('_default');
     expect(v3.regionFromTag('ko-u-ca-gregory')).toBe('_default');
+    expect(v3.regionFromTag('x-KR')).toBe('_default');
+    expect(v3.regionFromTag('-KR')).toBe('_default');
+    expect(v3.regionFromTag('1-KR')).toBe('_default');
+    expect(v3.regionFromTag('123-KR')).toBe('_default');
+    expect(v3.regionFromTag('toolong-KR')).toBe('_default');
+    expect(v3.regionFromTag('en-Latn-Latn-KR')).toBe('_default');
     expect(v3.regionFromTag('')).toBe('_default');
     expect(v3.regionFromTag(null)).toBe('_default');
     expect(v3.regionFromTag(undefined)).toBe('_default');
@@ -120,10 +128,15 @@ describe('K3 heart-grain-48 8-4-1 문구 조합 정본 대조', () => {
     expect(defKo.emergencyLine).toBe('지금 위험하다면 지금 있는 곳의 긴급 번호에 바로 연락할 수 있어요.');
   });
 
-  it('교차 조합(한국어 앱 + NZ/CA/PH, 영어 앱 + KR)도 미확인 값을 넣지 않고 정확히 조합한다', () => {
+  it('교차 조합(한국어 앱 + NZ/CA/PH, 영어 앱 + KR)도 미확인 값을 넣지 않고 조사·대소문자를 정확히 조합한다', () => {
     const nzKo = v3.composeCrisisCopy('NZ', 'ko');
     expect(nzKo.alwaysBody).toBe('마음이 무거운 날엔 사람과 이야기해도 괜찮아요. 무료이고, 전화나 문자로 할 수 있어요.');
+    expect(nzKo.altLine).toBe('전화가 연결되지 않으면 문자로도 할 수 있어요.');
     expect(nzKo.emergencyLine).toBe('지금 위험하다면 111에 바로 연락할 수 있어요.');
+
+    const caKo = v3.composeCrisisCopy('CA', 'ko');
+    expect(caKo.alwaysBody).toBe('마음이 무거운 날엔 사람과 이야기해도 괜찮아요. 전화는 무료이고, 이름을 말하지 않아도 되고, 전화나 문자로 할 수 있어요.');
+    expect(caKo.altLine).toBe('전화가 연결되지 않으면 문자로도 할 수 있어요.');
 
     const phKo = v3.composeCrisisCopy('PH', 'ko');
     expect(phKo.alwaysBody).toBe('마음이 무거운 날엔 사람과 이야기해도 괜찮아요. 전화로 이야기할 수 있어요.');
@@ -134,6 +147,16 @@ describe('K3 heart-grain-48 8-4-1 문구 조합 정본 대조', () => {
     const krEn = v3.composeCrisisCopy('KR', 'en');
     expect(krEn.alwaysBody).toBe('On hard days, it can help to talk with someone. Calling is free, and you can call, text or use KakaoTalk.');
     expect(krEn.alwaysBody).not.toContain("don't have to give your name");
+
+    // 영어 freeClause가 비고 anonymousOk만 true일 때 nameClause 첫 글자가 대문자로 시작한다
+    const ca = v3.crisisResourcesFor('CA');
+    const anonOnlyEn = v3.composeCrisisCopyFromBundle(
+      { region: 'CA', emergency: ca.emergency, primary: { ...ca.primary, free: null, anonymousOk: true } },
+      'en',
+    );
+    expect(anonOnlyEn.alwaysBody).toBe(
+      "On hard days, it can help to talk with someone. You don't have to give your name, and you can call or text.",
+    );
   });
 
   it('모든 나라·언어 조합에 느낌표·비밀 약속·감시 표현·임상 진단어가 없다', () => {

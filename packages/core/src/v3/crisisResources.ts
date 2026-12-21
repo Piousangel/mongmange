@@ -80,16 +80,27 @@ const KNOWN_SET: ReadonlySet<string> = new Set(CRISIS_KNOWN_REGIONS);
 
 /**
  * BCP-47 기기 로캘 태그에서 ISO 3166-1 alpha-2 지역 코드만 꺼낸다(언어로 나라를 추측하지 않는다).
- * 예: 'ko-KR' → 'KR', 'fr-CA' → 'CA', 'zh-Hant-KR' → 'KR', 'ko' → '_default', 'en-US' → '_default'.
+ * 예: 'ko-KR' → 'KR', 'fr-CA' → 'CA', 'zh-cmn-Hans-KR' → 'KR', 'ko' → '_default', 'x-KR' → '_default'.
  */
 export function regionFromTag(tag: string | null | undefined): CrisisRegionCode {
   if (!tag) return '_default';
   const parts = tag.trim().split(/[-_]/);
-  // 첫 칸은 언어(2~3자). 이후 확장(-u-, -t-, -x-) 전에서 2글자 알파벳 지역 하위 태그만 찾는다
+  // 첫 칸은 2~3글자 언어 하위 태그여야 한다(x-KR·-KR·1-KR 등 사설/비정상 태그 차단)
+  if (!/^[A-Za-z]{2,3}$/.test(parts[0] ?? '')) return '_default';
+  let extlangs = 0;
+  let seenScript = false;
+  // 이후 확장(-u-, -t-, -x-) 전에서 extlang(최대 3개, 3글자)·script(1개, 4글자)를 건너뛰고 2글자 지역 코드만 읽는다
   for (let i = 1; i < parts.length; i++) {
     const seg = parts[i]!;
     if (seg.length === 1) break; // BCP-47 singleton extension(u/t/x) 시작
-    if (/^[A-Za-z]{4}$/.test(seg)) continue; // script(Latn/Hant 등) 건너뜀
+    if (!seenScript && extlangs < 3 && /^[A-Za-z]{3}$/.test(seg)) {
+      extlangs++;
+      continue; // BCP-47 extlang(예: zh-cmn-Hans-KR) 건너뜀
+    }
+    if (!seenScript && /^[A-Za-z]{4}$/.test(seg)) {
+      seenScript = true;
+      continue; // script(Latn/Hans/Hant 등) 건너뜀
+    }
     if (/^[A-Za-z]{2}$/.test(seg)) {
       const code = seg.toUpperCase();
       return KNOWN_SET.has(code) ? (code as CrisisRegionCode) : '_default';
@@ -178,7 +189,24 @@ export interface CrisisCopy {
  * 공식 출처로 확인된 값(true, '24/7')만 절이 되고, null(확인 못 함)은 뺀다.
  */
 export function composeCrisisCopy(region: CrisisRegionCode, lang: CrisisLang): CrisisCopy {
-  const bundle = crisisResourcesFor(region);
+  return composeCrisisCopyFromBundle(crisisResourcesFor(region), lang);
+}
+
+/** 한국어 조사 '(으)로도': 받침 없거나 ㄹ 받침이면 '로도', 그 밖 받침이면 '으로도' */
+function koEurodo(word: string): '로도' | '으로도' {
+  const last = word.at(-1);
+  if (!last) return '으로도';
+  const code = last.charCodeAt(0);
+  if (code < 0xac00 || code > 0xd7a3) return '으로도';
+  const jong = (code - 0xac00) % 28;
+  return jong === 0 || jong === 8 ? '로도' : '으로도';
+}
+
+/** 번들(region·emergency·primary)에서 heart-grain-48 8-4-1 문구를 직접 조합한다(원격 팩·단위 시험 공용) */
+export function composeCrisisCopyFromBundle(
+  bundle: Pick<RegionBundle, 'region' | 'emergency' | 'primary'>,
+  lang: CrisisLang,
+): CrisisCopy {
   const { emergency, primary } = bundle;
   const emergencyPhrase = (emergency.emergencyPhrase ?? emergency.name)[lang];
   const emergencyLine =
@@ -228,7 +256,9 @@ export function composeCrisisCopy(region: CrisisRegionCode, lang: CrisisLang): C
       primary.anonymousOk === true
         ? lang === 'ko'
           ? '이름을 말하지 않아도 되고,'
-          : "you don't have to give your name,"
+          : freeClause
+            ? "you don't have to give your name,"
+            : "You don't have to give your name,"
         : '';
     const hasLead = Boolean(freeClause || nameClause);
     const channelClause = composeChannelsClause({ hasCall, hasText, hasChat, isKrKakao, hasLead, lang });
@@ -266,7 +296,7 @@ export function composeCrisisCopy(region: CrisisRegionCode, lang: CrisisLang): C
               : isKrKakao
                 ? '카카오톡'
                 : '채팅';
-        altLine = `전화가 연결되지 않으면 ${alt}으로도 할 수 있어요.`;
+        altLine = `전화가 연결되지 않으면 ${alt}${koEurodo(alt)} 할 수 있어요.`;
       } else {
         const alt =
           hasText && hasChat

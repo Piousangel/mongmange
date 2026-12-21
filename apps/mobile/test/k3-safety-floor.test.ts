@@ -11,12 +11,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { setFeature } from '../src/features';
 import {
   CRISIS_SESSION_INITIAL,
+  crisisChannelButtonLabel,
   crisisOnWake,
   deviceRegionCode,
   dismissCrisisNote,
   isCrisisDay,
   onCrisisInterpretation,
 } from '../src/game/crisisFlow';
+import { firstDayNotifOf } from '../src/game/reviewPolicy';
 import { __configureForTest, boot, dispatch, getSnapshot, getV3, install } from '../src/game/store';
 import { A11Y_GRIND_MS, handoverEvent } from '../src/game/v3Flow';
 import { __setDeviceTagForTest, messages, setLanguagePref } from '../src/i18n';
@@ -161,21 +163,54 @@ describe('K3 ⑤ 안전 바닥 UI 구조 고정(두 번 탭 · 스크린리더 �
     expect(crisisIdx).toBeLessThan(todayIdx);
   });
 
-  it('CrisisSheet에는 판단 닫기 문구·감시 문구·alert 팝업이 없고, 닫기 문구는 닫기/Close뿐이며 GameApp에 연결되어 있다', () => {
+  it('CrisisSheet는 작은 화면·큰 글씨에서도 닫기 고정 + 본문 스크롤(maxHeight/ScrollView)과 인라인 실패 안내(liveRegion + announceForAccessibility)를 갖춘다', () => {
     const sheet = readFileSync(path.join(SRC, 'screens/CrisisSheet.tsx'), 'utf8');
     const codeOnly = sheet.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1');
     expect(codeOnly).not.toMatch(/괜찮아요|I'm fine|알아챘|alert\(/i);
     expect(messages('ko')['crisis.close']).toBe('닫기');
     expect(messages('en')['crisis.close']).toBe('Close');
-    expect(sheet).toContain('testID="crisis-note"');
-    expect(sheet).toContain('testID="crisis-note-close"');
-    expect(sheet).toContain('testID="crisis-sheet"');
-    expect(sheet).toContain('testID="crisis-other-country"');
+    expect(sheet).toContain('useWindowDimensions');
+    expect(sheet).toContain('maxHeight: maxCardHeight');
+    expect(sheet).toContain('testID="crisis-note-scroll"');
+    // noteHeader(닫기 버튼 포함)는 ScrollView 밖에 상단 고정
+    expect(sheet.indexOf('testID="crisis-note-close"')).toBeLessThan(sheet.indexOf('testID="crisis-note-scroll"'));
+    // 실패 안내는 polite liveRegion + AccessibilityInfo.announceForAccessibility + 카드별 인라인 표시
+    expect(sheet).toContain('accessibilityLiveRegion="polite"');
+    expect(sheet).toContain("AccessibilityInfo.announceForAccessibility(t('crisis.openFailed'))");
+    expect(sheet).toContain('testID="crisis-note-open-failed"');
+    expect(sheet).toContain('testID={`crisis-open-failed-${res.id}`}');
+    expect(sheet).toContain('testID="crisis-open-failed-emergency"');
+    expect(sheet).toContain('testID="crisis-open-failed-other-country"');
+    // 링크 채널과 displayHint 짝표기(ChannelActionButton)
+    expect(sheet).toContain('ChannelActionButton');
+    expect(sheet).toContain('accessibilityHint={pairedHint}');
 
     const app = readFileSync(path.join(SRC, 'game/GameApp.tsx'), 'utf8');
     expect(app).toContain('onCrisisInterpretation');
     expect(app).toContain('<CrisisNote');
     expect(app).toContain('<CrisisContactsSheet');
     expect(app).toContain('onCrisis={() =>');
+    // 위기 쪽지가 알림 권유(notifPrompt)보다 우선하며 겹치지 않는다
+    expect(app).toMatch(/firstDayNotifOf\(\{[\s\S]*?wordSheet\.open[\s\S]*?crisisSession\.noteOpen[\s\S]*?isCrisisDay\(crisisSession/);
+    expect(app).toContain('notifPrompt && kind === \'day\' && nameSheet === null && !crisisSession.noteOpen');
+  });
+
+  it('ca-khp 문자 키워드(CONNECT) 버튼 표기 및 링크 채널 displayHint 짝표기가 정확하다', () => {
+    const ca = v3.crisisResourcesFor('CA');
+    const khp = ca.contacts.find((r) => r.id === 'ca-khp')!;
+    const khpSms = khp.channels.find((c) => c.type === 'text')!;
+    expect(crisisChannelButtonLabel(khpSms, 'en')).toBe('Text CONNECT to 686868');
+    expect(crisisChannelButtonLabel(khpSms, 'ko')).toBe('문자 686868 (CONNECT)');
+
+    const ph = v3.crisisResourcesFor('PH');
+    const { actions } = v3.partitionStrongChannels(ph.primary.channels);
+    expect(actions.map((ch) => ({ label: crisisChannelButtonLabel(ch, 'en'), hint: ch.displayHint?.en }))).toEqual([
+      { label: 'Call 0917-899-8727', hint: 'Mobile (Globe/TM)' },
+      { label: 'Call 1553', hint: 'Nationwide' },
+    ]);
+
+    // 첫날 위기 날에는 firstDayNotifOf가 busy=true로 알림 권유를 띄우지 않는다
+    expect(firstDayNotifOf({ cards: 0, asleep: false, notifPending: true, kind: 'day', busy: true })).toBe(false);
+    expect(firstDayNotifOf({ cards: 0, asleep: false, notifPending: true, kind: 'day', busy: false })).toBe(true);
   });
 });
