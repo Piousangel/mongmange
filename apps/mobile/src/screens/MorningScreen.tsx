@@ -1,7 +1,7 @@
 import { BlurMask, Canvas, Oval, RoundedRect } from '@shopify/react-native-skia';
 import { COMB_REST, PALETTE, bodyScaleOf, grammarOf, sim, type CardMongSpec, type MongLook, type v3 } from '@mong/core';
 import { useEffect, useMemo, useState } from 'react';
-import { AccessibilityInfo, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { gazeOffset, type Gaze } from '../render/gaze';
 import { blinkAt, breathAt } from '../render/idle';
@@ -265,28 +265,40 @@ export function MorningScreen({
         </Animated.View>
       )}
       {developed && (
-        <Animated.View style={[styles.cardText, { top: cardTop + cardH + 14 }, textSt]} pointerEvents="box-none" {...underIre} onLayout={(e) => setTextH(Math.ceil(e.nativeEvent.layout.height))}>
-          {/* 카드 위 글은 인화(공유용)라 작다. 읽는 글은 여기 — 스크린리더는 카드 설명에서 같은 문장을 읽으므로 숨긴다 */}
-          {caption && (
-            <KText style={[styles.caption, { maxWidth: Math.min(width - 32, cardW + 40) }]} maxFontSizeMultiplier={1.5} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden testID="dream-caption">
-              {caption}
+        <Animated.View
+          style={[styles.cardText, { top: cardTop + cardH + 14, maxHeight: Math.max(80, linkTop - (cardTop + cardH + 14) - 8) }, textSt]}
+          pointerEvents="box-none" {...underIre}
+        >
+          <ScrollView
+            style={styles.cardTextScroll}
+            contentContainerStyle={styles.cardTextContent}
+            bounces={false}
+            showsVerticalScrollIndicator={false}
+            onContentSizeChange={(_, h) => setTextH(Math.ceil(h))}
+            testID="morning-card-scroll"
+          >
+            {/* 카드 위 글은 인화(공유용)라 작다. 읽는 글은 여기 — 스크린리더는 카드 설명에서 같은 문장을 읽으므로 숨긴다 */}
+            {caption && (
+              <KText style={[styles.caption, { maxWidth: Math.min(width - 32, cardW + 40) }]} maxFontSizeMultiplier={1.5} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden testID="dream-caption">
+                {caption}
+              </KText>
+            )}
+            {firstDream && (
+              <KText style={[styles.sub, { marginTop: 0, marginBottom: 8 }]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden testID="dream-first">
+                {firstDream}
+              </KText>
+            )}
+            <KText style={[styles.lineText, { maxWidth: Math.min(width - 32, cardW + 40) }]} maxFontSizeMultiplier={1.5} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+              {text}
             </KText>
-          )}
-          {firstDream && (
-            <KText style={[styles.sub, { marginTop: 0, marginBottom: 8 }]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden testID="dream-first">
-              {firstDream}
-            </KText>
-          )}
-          <KText style={[styles.lineText, { maxWidth: Math.min(width - 32, cardW + 40) }]} maxFontSizeMultiplier={1.5} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-            {text}
-          </KText>
-          {!lightReturn && developed.card.nightsMerged > 1 && <KText style={styles.sub}>{t('morning.merged', { n: developed.card.nightsMerged })}</KText>}
-          {labels && <ShareBar input={{ card: developed.card, strokes: cardStrokes, labels, look, sealSeed }} owner={state} />}
-          {onFold && (
-            <Pressable style={styles.foldLink} onPress={() => onFold(!folded)} accessibilityRole="button" accessibilityLabel={folded ? t('morning.unfold.a11y') : t('morning.fold.a11y')} accessibilityState={{ selected: folded }} testID="card-fold" hitSlop={8}>
-              <KText style={styles.linkText} maxFontSizeMultiplier={1.5}>{folded ? t('morning.unfold') : t('morning.fold')}</KText>
-            </Pressable>
-          )}
+            {!lightReturn && developed.card.nightsMerged > 1 && <KText style={styles.sub}>{t('morning.merged', { n: developed.card.nightsMerged })}</KText>}
+            {labels && <ShareBar input={{ card: developed.card, strokes: cardStrokes, labels, look, sealSeed }} owner={state} />}
+            {onFold && (
+              <Pressable style={styles.foldLink} onPress={() => onFold(!folded)} accessibilityRole="button" accessibilityLabel={folded ? t('morning.unfold.a11y') : t('morning.fold.a11y')} accessibilityState={{ selected: folded }} testID="card-fold" hitSlop={8}>
+                <KText style={styles.linkText} maxFontSizeMultiplier={1.5}>{folded ? t('morning.unfold') : t('morning.fold')}</KText>
+              </Pressable>
+            )}
+          </ScrollView>
         </Animated.View>
       )}
       {developed && stage === 'card' && (
@@ -337,7 +349,9 @@ const styles = StyleSheet.create({
   btnInline: { position: 'relative', bottom: 0, marginTop: 20, backgroundColor: 'rgba(43,42,40,0.06)', borderColor: 'rgba(43,42,40,0.25)' },
   btnText: { fontFamily: SANS, fontSize: 15, color: PALETTE.day.textSub, letterSpacing: 1 },
   card: { position: 'absolute', borderRadius: 3, overflow: 'hidden' },
-  cardText: { position: 'absolute', left: 0, right: 0, alignItems: 'center', paddingHorizontal: 16 },
+  cardText: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
+  cardTextScroll: { width: '100%' },
+  cardTextContent: { alignItems: 'center', paddingHorizontal: 16 },
   lineText: { marginTop: 0, textAlign: 'center', fontFamily: SERIF, fontSize: 16, lineHeight: 26, color: PALETTE.day.text, letterSpacing: track.serif(16) },
   /** 꿈 캡션(dreams-30days 3-2: text-sub, 명조) — 아침 문장보다 한 단계 옅고 작게 */
   caption: { marginBottom: 6, textAlign: 'center', fontFamily: SERIF, fontSize: 14, lineHeight: 22, color: PALETTE.day.textSub, letterSpacing: track.serif(14) },

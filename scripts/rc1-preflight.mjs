@@ -2,7 +2,7 @@
 // RC1 사전 출시 자동 검증 게이트(R4 TestFlight · R5 출시 관문 · 스토어 메타/스크린샷 규격 · K1 동기화 · S3/Q13 개인정보 정합성).
 // 순수 Node 내장만 사용(네트워크 0 · 외부 도구 0 · 공개 저장소 파일만 읽기 전용 점검).
 // 사용: node scripts/rc1-preflight.mjs [--json]
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CONTACT, FACTS } from '../apps/web-static/scripts/site.mjs';
@@ -257,9 +257,16 @@ export function checkStoreConfig({ appJson, easJson, widgetTargetSrc, widgetPriv
     if (!/<key>NSPrivacyTracking<\/key>\s*<false\s*\/>/.test(widgetPrivacyPlist)) {
       errors.push('targets/widget/PrivacyInfo.xcprivacy에 NSPrivacyTracking=false 누락');
     }
+    if (!/<key>NSPrivacyTrackingDomains<\/key>\s*(?:<array\s*\/>|<array>\s*<\/array>)/.test(widgetPrivacyPlist)) {
+      errors.push('targets/widget/PrivacyInfo.xcprivacy에 NSPrivacyTrackingDomains 빈 배열 누락');
+    }
+    if (!/<key>NSPrivacyCollectedDataTypes<\/key>\s*(?:<array\s*\/>|<array>\s*<\/array>)/.test(widgetPrivacyPlist)) {
+      errors.push('targets/widget/PrivacyInfo.xcprivacy에 NSPrivacyCollectedDataTypes 빈 배열 누락');
+    }
     if (
-      !/<key>NSPrivacyAccessedAPIType<\/key>\s*<string>NSPrivacyAccessedAPICategoryUserDefaults<\/string>/.test(widgetPrivacyPlist) ||
-      !widgetPrivacyPlist.includes('<string>1C8F.1</string>')
+      !/<key>NSPrivacyAccessedAPITypes<\/key>\s*<array>[\s\S]*?<key>NSPrivacyAccessedAPIType<\/key>\s*<string>NSPrivacyAccessedAPICategoryUserDefaults<\/string>[\s\S]*?<key>NSPrivacyAccessedAPITypeReasons<\/key>\s*<array>[\s\S]*?<string>1C8F\.1<\/string>/.test(
+        widgetPrivacyPlist,
+      )
     ) {
       errors.push('targets/widget/PrivacyInfo.xcprivacy에 UserDefaults App Group 사유 1C8F.1 누락');
     }
@@ -621,6 +628,7 @@ export function parseStoreListing(rawMd) {
     longDesc: { ko: extractLong(sec3Ko), en: extractLong(sec3En) },
     keywords: { ko: pickKw('한국어(권장)'), ko3: pickKw('한국어(낱말마다 3자 이상 판)'), en: pickKw('영어') },
     captions,
+    privacySectionText: sec7,
     privacyTables: {
       sec70: parseTableRows(sec70),
       sec71: parseTableRows(sec71),
@@ -782,7 +790,7 @@ export function checkStoreMetadata({ storeListingMd, siteFacts, launcherPluginSr
     }
   }
 
-  // 7절(Data safety · App Privacy) 1.0 정합성: ML Kit 능동 수집 선언 금지 + Device ID·진단 = 아니요
+  // 7절(Data safety · App Privacy) 1.0 정합성: 표 및 본문 전체에서 ML Kit 능동 수집 선언 금지 + Device ID·진단 = 아니요
   const sec7Groups = [
     ['7-0', m.privacyTables.sec70],
     ['7-1', m.privacyTables.sec71],
@@ -801,6 +809,17 @@ export function checkStoreMetadata({ storeListingMd, siteFacts, launcherPluginSr
       if (mlkitHit) {
         errors.push(`${secLabel} 표에 1.0 미포함 ML Kit/손글씨 인식 선언 잔존('${mlkitHit[0]}' — App Privacy 불일치 위험)`);
       }
+    }
+  }
+  if (m.privacySectionText) {
+    const sec7Prose = m.privacySectionText
+      .split('\n')
+      .filter((line) => !line.trim().startsWith('|'))
+      .join('\n');
+    const cleanedProse = sec7Prose.replace(REVIEW_MLKIT_NEGATED_RE, '');
+    const proseHit = REVIEW_MLKIT_MENTION_RE.exec(cleanedProse);
+    if (proseHit) {
+      errors.push(`7절 본문에 1.0 미포함 ML Kit/손글씨 인식 선언 잔존('${proseHit[0]}' — App Privacy 불일치 위험)`);
     }
   }
   for (const [secLabel, rows, rowPrefix] of [
@@ -997,7 +1016,15 @@ export function runPreflight(rootDir = DEFAULT_ROOT) {
   return { ok: results.every((r) => r.ok), results };
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+function resolveRealPath(p) {
+  try {
+    return realpathSync(p);
+  } catch {
+    return path.resolve(p);
+  }
+}
+
+if (process.argv[1] && resolveRealPath(path.resolve(process.argv[1])) === resolveRealPath(fileURLToPath(import.meta.url))) {
   const jsonMode = process.argv.includes('--json');
   const report = runPreflight(DEFAULT_ROOT);
   if (jsonMode) {

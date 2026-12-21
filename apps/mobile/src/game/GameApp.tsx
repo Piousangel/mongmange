@@ -2,7 +2,7 @@
 // 화면은 sim 상태에서 고르고, 손이 한 일은 모두 sim 이벤트로 보낸다. 효과(effects)는 소리·햅틱·한 줄 문구·알림으로 나눈다.
 import { PALETTE, bodyScaleOf, cardMongSpec, sim, v3, type AttachLevel, type RawPoint, type StrokeRecord } from '@mong/core';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, AppState, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, AppState, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { sound, useSoundSettings } from '../audio/sound';
 import { GameHome, type RevealStage } from '../screens/GameHome';
@@ -236,8 +236,10 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
     if (!textAllowed(Date.now(), quiet.current.until)) return; // 머뭇거림~큰 반김 동안 안내 한 줄 0(리뷰 H1)
     if (lineTimer.current) clearTimeout(lineTimer.current);
     setLine(text);
+    // Android는 home-line의 accessibilityLiveRegion이 읽고, iOS VoiceOver는 알림으로 한 번(첫 60초·오류 복구 동등성)
+    if (Platform.OS === 'ios' && text) announce(text);
     lineTimer.current = setTimeout(() => setLine(''), ms);
-  }, []);
+  }, [announce]);
 
   useEffect(() => {
     // 웹은 스크린리더 감지가 믿을 수 없어 노트 설정으로만 켠다(캡처는 ?sr=1)
@@ -463,7 +465,15 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
                 pendingWord.current = null;
                 setMode('home');
               }
-              flash(e.reason === 'done' ? t('v3.line.done') : e.reason === 'tooShort' ? rejectText('tooShort') : t('v3.line.used'));
+              flash(
+                e.reason === 'done'
+                  ? t('v3.line.done')
+                  : e.reason === 'asleep'
+                    ? rejectText('asleep')
+                    : e.reason === 'tooShort'
+                      ? rejectText('tooShort')
+                      : t('v3.line.used'),
+              );
               break;
             case 'received': {
               const w = layout(width, height);
@@ -804,6 +814,12 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
       nameSheet !== null ||
       hintNow ||
       wordSheet.open ||
+      inkSheetOpen ||
+      noteOpen ||
+      crisisSheetOpen ||
+      cloudOpen !== false ||
+      dataOpen ||
+      metricsOpen ||
       crisisSession.noteOpen ||
       (state ? isCrisisDay(crisisSession, state.dayIndex) : false),
   });
@@ -1176,26 +1192,33 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
           }}
         />
       )}
-      {notifPrompt && kind === 'day' && nameSheet === null && !crisisSession.noteOpen && (
-        <View style={[styles.prompt, { bottom: insets.bottom + 28 }]} accessibilityViewIsModal testID="notif-prompt">
-          <KText style={styles.promptText}>{t('notif.ask')}</KText>
-          <KText style={styles.promptSub}>{t('notif.askSub')}</KText>
-          {v3On && mealOfferOn && (
-            <Pressable onPress={() => setMealOpt((v) => !v)} style={styles.promptBtn} accessibilityRole="checkbox" accessibilityState={{ checked: mealOpt }} accessibilityLabel={t('notif.mealOffer')} testID="notif-meal-opt">
-              <View style={styles.mealOptRow}>
-                <View style={[styles.mealOptBox, mealOpt && styles.mealOptBoxOn]} />
-                <KText style={[styles.promptSub, { marginTop: 0 }]}>{t('notif.mealOffer')}</KText>
-              </View>
-            </Pressable>
-          )}
-          <View style={styles.promptRow}>
-            <Pressable onPress={() => answerPrompt(false)} style={styles.promptBtn} accessibilityRole="button" accessibilityLabel={t('notif.no')} testID="notif-no">
-              <KText style={styles.promptBtnText}>{t('notif.no')}</KText>
-            </Pressable>
-            <Pressable onPress={() => answerPrompt(true)} style={styles.promptBtn} accessibilityRole="button" accessibilityLabel={t('notif.yes')} testID="notif-yes">
-              <KText style={[styles.promptBtnText, { color: PALETTE.night.text }]}>{t('notif.yes')}</KText>
-            </Pressable>
-          </View>
+      {notifPrompt && kind === 'day' && nameSheet === null && !crisisSession.noteOpen && !noteOpen && !crisisSheetOpen && !wordSheet.open && !inkSheetOpen && cloudOpen === false && !dataOpen && !metricsOpen && (
+        <View
+          style={[styles.prompt, { bottom: insets.bottom + 28, maxHeight: Math.max(160, height - insets.top - insets.bottom - 56) }]}
+          accessibilityViewIsModal
+          onAccessibilityEscape={() => answerPrompt(false)}
+          testID="notif-prompt"
+        >
+          <ScrollView style={styles.promptScroll} contentContainerStyle={styles.promptScrollContent} bounces={false} showsVerticalScrollIndicator={false} testID="notif-prompt-scroll">
+            <KText style={styles.promptText}>{t('notif.ask')}</KText>
+            <KText style={styles.promptSub}>{t('notif.askSub')}</KText>
+            {v3On && mealOfferOn && (
+              <Pressable onPress={() => setMealOpt((v) => !v)} style={[styles.promptBtn, styles.mealOptBtn]} accessibilityRole="checkbox" accessibilityState={{ checked: mealOpt }} accessibilityLabel={t('notif.mealOffer')} testID="notif-meal-opt">
+                <View style={styles.mealOptRow}>
+                  <View style={[styles.mealOptBox, mealOpt && styles.mealOptBoxOn]} />
+                  <KText style={[styles.promptSub, styles.mealOptText]}>{t('notif.mealOffer')}</KText>
+                </View>
+              </Pressable>
+            )}
+            <View style={styles.promptRow}>
+              <Pressable onPress={() => answerPrompt(false)} style={styles.promptBtn} accessibilityRole="button" accessibilityLabel={t('notif.no')} testID="notif-no">
+                <KText style={styles.promptBtnText}>{t('notif.no')}</KText>
+              </Pressable>
+              <Pressable onPress={() => answerPrompt(true)} style={styles.promptBtn} accessibilityRole="button" accessibilityLabel={t('notif.yes')} testID="notif-yes">
+                <KText style={[styles.promptBtnText, { color: PALETTE.night.text }]}>{t('notif.yes')}</KText>
+              </Pressable>
+            </View>
+          </ScrollView>
         </View>
       )}
       {kind !== 'intro' && state && (
@@ -1350,13 +1373,17 @@ const styles = StyleSheet.create({
   updateTitle: { fontFamily: SERIF, fontSize: 20, color: PALETTE.day.text, textAlign: 'center', letterSpacing: track.serif(20) },
   updateBody: { fontFamily: SANS, fontSize: 15, lineHeight: 23, color: PALETTE.day.textSub, textAlign: 'center' },
   strokeLine: { color: PALETTE.day.textSub },
-  prompt: { position: 'absolute', left: 20, right: 20, paddingVertical: 18, paddingHorizontal: 18, borderRadius: 12, backgroundColor: 'rgba(13,17,32,0.82)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(233,226,210,0.35)' },
+  prompt: { position: 'absolute', left: 20, right: 20, zIndex: 15, paddingVertical: 18, paddingHorizontal: 18, borderRadius: 12, backgroundColor: 'rgba(13,17,32,0.82)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(233,226,210,0.35)' },
+  promptScroll: { flexShrink: 1 },
+  promptScrollContent: { alignItems: 'stretch' },
   promptText: { fontFamily: SERIF, fontSize: 16, color: PALETTE.night.text, textAlign: 'center', letterSpacing: track.serif(16) },
   promptSub: { marginTop: 6, fontFamily: SANS, fontSize: 13, color: PALETTE.night.textSub, textAlign: 'center' },
-  mealOptRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  mealOptBox: { width: 16, height: 16, borderRadius: 3, borderWidth: 1, borderColor: 'rgba(233,226,210,0.6)' },
+  mealOptBtn: { marginTop: 8, paddingVertical: 6 },
+  mealOptRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10 },
+  mealOptBox: { width: 16, height: 16, flexShrink: 0, borderRadius: 3, borderWidth: 1, borderColor: 'rgba(233,226,210,0.6)' },
   mealOptBoxOn: { backgroundColor: 'rgba(233,226,210,0.85)' },
-  promptRow: { marginTop: 12, flexDirection: 'row', justifyContent: 'center', gap: 24 },
-  promptBtn: { minHeight: 44, minWidth: 88, justifyContent: 'center', alignItems: 'center' },
-  promptBtnText: { fontFamily: SANS, fontSize: 15, color: PALETTE.night.textSub },
+  mealOptText: { marginTop: 0, flexShrink: 1, textAlign: 'left' },
+  promptRow: { marginTop: 12, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 24, rowGap: 6 },
+  promptBtn: { minHeight: 44, minWidth: 88, paddingHorizontal: 10, paddingVertical: 8, justifyContent: 'center', alignItems: 'center' },
+  promptBtnText: { fontFamily: SANS, fontSize: 15, color: PALETTE.night.textSub, textAlign: 'center' },
 });

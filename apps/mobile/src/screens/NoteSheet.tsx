@@ -4,7 +4,7 @@ import { displayName } from '../game/naming';
 import { NameTag } from './NameTag';
 import { useFeature } from '../features';
 import { useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { cardWords, morningLine, visibleCaption } from '../game/text';
@@ -120,7 +120,11 @@ export function NoteSheet({
       )}
       <KText style={styles.section} serif="title">{t('note.today')}</KText>
       <KText style={styles.status}>{status}</KText>
-      {saveError !== null && <KText style={[styles.status, { color: PALETTE.day.accent, marginTop: 6 }]}>{t('note.saveError')}</KText>}
+      {saveError !== null && (
+        <KText style={[styles.status, { color: PALETTE.day.accent, marginTop: 6 }]} accessibilityRole="alert" accessibilityLiveRegion="polite" testID="note-save-error">
+          {t('note.saveError')}
+        </KText>
+      )}
       {onName && (
         <>
           <Pressable style={styles.row} onPress={() => setTagOpen(true)} accessibilityRole="button" accessibilityLabel={t('note.tag.a11y')} testID="note-tag">
@@ -156,7 +160,7 @@ export function NoteSheet({
       {cloud && (
         <>
           <KText style={styles.section} serif="title">{t('note.cloudSection')}</KText>
-          <Pressable style={styles.row} onPress={cloud.open} accessibilityRole="button" accessibilityLabel={t('note.cloud.a11y', { state: t(`note.cloud.${cloud.state}`) })} testID="note-cloud">
+          <Pressable style={[styles.row, styles.rowWrap]} onPress={cloud.open} accessibilityRole="button" accessibilityLabel={t('note.cloud.a11y', { state: t(`note.cloud.${cloud.state}`) })} testID="note-cloud">
             <KText style={styles.rowText}>{t('note.cloud')}</KText>
             <KText style={[styles.rowText, styles.rowValue]}>{t(`note.cloud.${cloud.state}`)}</KText>
           </Pressable>
@@ -188,7 +192,7 @@ export function NoteSheet({
       {metrics && (
         <>
           <KText style={styles.section} serif="title">{t('note.metricsSection')}</KText>
-          <Pressable style={styles.row} onPress={metrics.open} accessibilityRole="button" accessibilityLabel={t('note.metrics.a11y', { state: t(metrics.on ? 'note.metrics.on' : 'note.metrics.off') })} testID="note-metrics">
+          <Pressable style={[styles.row, styles.rowWrap]} onPress={metrics.open} accessibilityRole="button" accessibilityLabel={t('note.metrics.a11y', { state: t(metrics.on ? 'note.metrics.on' : 'note.metrics.off') })} testID="note-metrics">
             <KText style={styles.rowText}>{t('note.metrics')}</KText>
             <KText style={[styles.rowText, styles.rowValue]}>{t(metrics.on ? 'note.metrics.on' : 'note.metrics.off')}</KText>
           </Pressable>
@@ -247,25 +251,33 @@ function CardViewer({ card, strokes, onClose, look, owner, mong }: { card: sim.D
   const labels = cardLabels(card, line, displayName(owner));
   const sealSeed = namingOn ? owner.birth.sealSeed : undefined;
   return (
-    <View style={[StyleSheet.absoluteFill, styles.viewer, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 12 }]} accessibilityViewIsModal testID="card-viewer">
-      <DreamCard card={card} strokes={st} labels={labels} width={w} a11yLabel={cardA11y(card, line, [caption], mong)} look={look} sealSeed={sealSeed} mong={mong} />
-      {/* v3 바탕 카드는 카드 위 문장을 그리지 않는다(몸·땅 무대와 겹침) → 아침 화면처럼 카드 아래에 단다. 스크린리더는 카드 설명에서 읽는다 */}
-      {mong?.bg && (
-        <KText style={[styles.viewerLine, { maxWidth: w }]} maxFontSizeMultiplier={1.5} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden testID="viewer-line">
-          {line}
-        </KText>
-      )}
-      {caption && (
-        <KText style={[styles.viewerCaption, { maxWidth: w }]} maxFontSizeMultiplier={1.5} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden testID="viewer-caption">
-          {caption}
-        </KText>
-      )}
-      <View style={styles.viewerActions}>
-        <ShareBar dark input={{ card, strokes: st, labels, look, sealSeed }} owner={owner} />
-        <Pressable onPress={onClose} style={styles.viewerClose} accessibilityRole="button" accessibilityLabel={t('note.viewer.back.a11y')} testID="viewer-close">
-          <KText style={[styles.closeText, { color: PALETTE.night.text, textDecorationLine: 'underline' }]}>{t('note.viewer.back')}</KText>
-        </Pressable>
-      </View>
+    <View style={[StyleSheet.absoluteFill, styles.viewer]} accessibilityViewIsModal onAccessibilityEscape={onClose} testID="card-viewer">
+      <ScrollView
+        style={styles.viewerScroll}
+        contentContainerStyle={[styles.viewerContent, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16 }]}
+        bounces={false}
+        showsVerticalScrollIndicator={false}
+        testID="card-viewer-scroll"
+      >
+        <DreamCard card={card} strokes={st} labels={labels} width={w} a11yLabel={cardA11y(card, line, [caption], mong)} look={look} sealSeed={sealSeed} mong={mong} />
+        {/* v3 바탕 카드는 카드 위 문장을 그리지 않는다(몸·땅 무대와 겹침) → 아침 화면처럼 카드 아래에 단다. 스크린리더는 카드 설명에서 읽는다 */}
+        {mong?.bg && (
+          <KText style={[styles.viewerLine, { maxWidth: w }]} maxFontSizeMultiplier={1.5} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden testID="viewer-line">
+            {line}
+          </KText>
+        )}
+        {caption && (
+          <KText style={[styles.viewerCaption, { maxWidth: w }]} maxFontSizeMultiplier={1.5} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden testID="viewer-caption">
+            {caption}
+          </KText>
+        )}
+        <View style={styles.viewerActions}>
+          <ShareBar dark input={{ card, strokes: st, labels, look, sealSeed }} owner={owner} />
+          <Pressable onPress={onClose} style={styles.viewerClose} accessibilityRole="button" accessibilityLabel={t('note.viewer.back.a11y')} testID="viewer-close">
+            <KText style={[styles.closeText, { color: PALETTE.night.text, textDecorationLine: 'underline' }]}>{t('note.viewer.back')}</KText>
+          </Pressable>
+        </View>
+      </ScrollView>
     </View>
   );
 }
@@ -358,11 +370,13 @@ const styles = StyleSheet.create({
   toggleHit: { minHeight: 44, justifyContent: 'center' },
   album: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 10 },
   thumbText: { marginTop: 6, fontFamily: SANS, fontSize: 12, lineHeight: 16, color: PALETTE.day.textSub },
-  viewer: { backgroundColor: 'rgba(12,16,29,0.96)', alignItems: 'center', justifyContent: 'center' },
-  viewerActions: { flexDirection: 'row', alignItems: 'center', gap: 16, marginTop: 8 },
+  viewer: { backgroundColor: 'rgba(12,16,29,0.96)' },
+  viewerScroll: { flex: 1 },
+  viewerContent: { flexGrow: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20 },
+  viewerActions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', gap: 12, marginTop: 8, maxWidth: '100%' },
   viewerLine: { marginTop: 12, textAlign: 'center', fontFamily: SERIF, fontSize: 15, lineHeight: 23, color: PALETTE.night.text, letterSpacing: track.serif(15) },
   viewerCaption: { marginTop: 12, textAlign: 'center', fontFamily: SERIF, fontSize: 14, lineHeight: 22, color: PALETTE.night.textSub, letterSpacing: track.serif(14) },
-  viewerClose: { minHeight: 44, minWidth: 88, justifyContent: 'center', alignItems: 'center', marginTop: 10 },
+  viewerClose: { minHeight: 44, minWidth: 88, paddingHorizontal: 12, justifyContent: 'center', alignItems: 'center' },
   toggle: { width: 46, height: 26, borderRadius: 13, borderWidth: 1, borderColor: PALETTE.day.textSub, justifyContent: 'center' },
   knob: { width: 18, height: 18, borderRadius: 9 },
   radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 1, borderColor: PALETTE.day.textSub, alignItems: 'center', justifyContent: 'center', marginRight: 12 },

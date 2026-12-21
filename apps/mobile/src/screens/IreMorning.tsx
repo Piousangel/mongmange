@@ -4,7 +4,7 @@
 // 이 화면은 애도 여부를 보지 않는다(권유 문구·반짝임 0, 애도 빛은 IreSketch가 그린다). 움직임은 옅어짐뿐.
 import { PALETTE, type MongLook, type sim, type v3 } from '@mong/core';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Canvas } from '@shopify/react-native-skia';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -78,6 +78,7 @@ export function IreMorning({
     setBusy(false);
     const msg = r === 'failed' || r === 'unavailable' ? t('share.failed') : r === 'saved' ? t('share.saved') : '';
     setNote(msg);
+    if (Platform.OS === 'ios' && msg) AccessibilityInfo.announceForAccessibility(msg);
     if (noteTimer.current) clearTimeout(noteTimer.current);
     if (msg) noteTimer.current = setTimeout(() => setNote(''), NOTE_MS);
   };
@@ -89,7 +90,13 @@ export function IreMorning({
       <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
         <Paper width={width} height={height} />
       </Canvas>
-      <View style={[styles.col, { paddingTop: insets.top + 24 }]}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={[styles.col, { paddingTop: insets.top + 24, paddingBottom: 16 }]}
+        bounces={false}
+        showsVerticalScrollIndicator={false}
+        testID="ire-morning-scroll"
+      >
         <KText style={styles.title} serif="title" maxFontSizeMultiplier={1.5} accessibilityRole="header">
           {t('v3.ire', { n: week })}
         </KText>
@@ -117,22 +124,26 @@ export function IreMorning({
             {note}
           </KText>
         )}
+      </ScrollView>
+      <View style={[styles.footer, { paddingBottom: insets.bottom + 18 }]}>
+        <Pressable style={styles.link} onPress={onDone} accessibilityRole="button" accessibilityLabel={t('morning.done.a11y')} testID="card-done" hitSlop={8}>
+          <KText style={styles.linkText} maxFontSizeMultiplier={1.5}>{t('morning.done')}</KText>
+        </Pressable>
       </View>
-      <Pressable style={[styles.link, { bottom: insets.bottom + 18 }]} onPress={onDone} accessibilityRole="button" accessibilityLabel={t('morning.done.a11y')} testID="card-done" hitSlop={8}>
-        <KText style={styles.linkText} maxFontSizeMultiplier={1.5}>{t('morning.done')}</KText>
-      </Pressable>
     </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
-  col: { flex: 1, alignItems: 'center', paddingHorizontal: 16, gap: 14 },
+  scroll: { flex: 1 },
+  col: { flexGrow: 1, alignItems: 'center', paddingHorizontal: 16, gap: 14 },
   title: { fontFamily: SERIF, fontSize: 18, color: PALETTE.day.text, letterSpacing: track.serif(18), textAlign: 'center' },
   line: { fontFamily: SERIF, fontSize: 16, lineHeight: 26, color: PALETTE.day.text, letterSpacing: track.serif(16), textAlign: 'center' },
-  send: { minHeight: 48, minWidth: 160, paddingHorizontal: 24, borderRadius: 24, justifyContent: 'center', alignItems: 'center', backgroundColor: PALETTE.day.body },
-  sendText: { fontFamily: SANS, fontSize: 15, color: PALETTE.day.bg },
+  send: { minHeight: 48, minWidth: 160, maxWidth: '100%', paddingHorizontal: 24, paddingVertical: 10, borderRadius: 24, justifyContent: 'center', alignItems: 'center', backgroundColor: PALETTE.day.body },
+  sendText: { fontFamily: SANS, fontSize: 15, color: PALETTE.day.bg, textAlign: 'center' },
   dim: { opacity: 0.6 },
   note: { fontFamily: SANS, fontSize: 12, color: PALETTE.day.textSub, textAlign: 'center' },
-  link: { position: 'absolute', alignSelf: 'center', minHeight: 44, minWidth: 88, paddingHorizontal: 12, justifyContent: 'center', alignItems: 'center' },
+  footer: { alignItems: 'center', paddingTop: 4 },
+  link: { minHeight: 44, minWidth: 88, paddingHorizontal: 12, justifyContent: 'center', alignItems: 'center' },
   linkText: { fontFamily: SANS, fontSize: 14, color: PALETTE.day.textSub, textDecorationLine: 'underline' },
 });

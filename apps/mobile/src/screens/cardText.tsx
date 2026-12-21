@@ -1,7 +1,7 @@
 // 인화 카드의 글(카드 위 라벨·스크린리더 설명)과 공유 버튼. 문장은 앱이 언어별로 만든다(시스템 2.6).
 import { PALETTE, sim, type CardMongSpec } from '@mong/core';
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Platform, Pressable, StyleSheet, View } from 'react-native';
 import type { DreamCardInput, DreamCardLabels } from '../render/dreamCard/DreamCard';
 import { useFeature } from '../features';
 import { cardNameLabel } from '../share/shareName';
@@ -84,6 +84,7 @@ export function ShareBar({
     setBusy(null);
     const msg = r === 'failed' || r === 'unavailable' ? t('share.failed') : r === 'saved' ? t('share.saved') : '';
     setNote(msg);
+    if (Platform.OS === 'ios' && msg) AccessibilityInfo.announceForAccessibility(msg);
     if (noteTimer.current) clearTimeout(noteTimer.current);
     if (msg) noteTimer.current = setTimeout(() => setNote(''), NOTE_MS);
   };
