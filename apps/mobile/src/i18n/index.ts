@@ -85,6 +85,11 @@ export function __setDeviceTagForTest(tag: string | null) {
   resolved = false;
 }
 
+/** 현재 기기 로캘 태그(테스트 고정값 우선, 없으면 deviceTag) — 위기 연락처 지역 코드 판정에 쓴다 */
+export function currentDeviceTag(): string {
+  return device ?? deviceTag();
+}
+
 const cache: Record<Locale, Map<MessageKey, Node[]>> = { ko: new Map(), en: new Map() };
 function compiled(loc: Locale, key: MessageKey): Node[] {
   let n = cache[loc].get(key);

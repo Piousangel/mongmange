@@ -757,6 +757,20 @@ export const ko = {
   'cloud.view.logins.value': '{n}개',
   'cloud.view.logins.moved': '{n}개 · 옮겨 가며 끊긴 로그인 {m}개',
   'cloud.view.deletion': '삭제 요청 처리 예정일',
+  // ── K3 위기 안전 바닥('이야기 나눌 곳' · strong 쪽지, 번호는 core 정본 데이터에서만 조합) ──
+  'note.crisis': '이야기 나눌 곳',
+  'note.crisis.a11y': '이야기 나눌 곳 열기',
+  'crisis.title': '이야기 나눌 곳',
+  'crisis.close': '닫기',
+  'crisis.more': '다른 연락처 보기',
+  'crisis.note.a11y': '쪽지가 놓였어요',
+  'crisis.btn.text': '문자 {value}',
+  'crisis.btn.call': '전화 {value}',
+  'crisis.btn.chat': '{value} 열기',
+  'crisis.hours24': '24시간',
+  'crisis.emergencySection': '긴급',
+  'crisis.otherCountry': '다른 나라에 있다면',
+  'crisis.openFailed': '연결할 수 있는 앱을 찾지 못했어요. 번호를 직접 눌러 연락할 수 있어요.',
 } as const;
 
 export type KoMessages = typeof ko;

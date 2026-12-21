@@ -35,6 +35,8 @@ import { cancelMealNudge, cancelMorning, openSettings, permission, requestPermis
 import { cancelMealNudgeOnOpen, syncMealNudgeOnBackground } from './mealNudgeFlow';
 import { boot, dispatch, getSnapshot, getV3, goBackground, goForeground, install, isV3Mode, now, onEffects, readBusyOpenNow, saveBusyOpenNow, setMeta, takeBootGreeting, tickNow, tzOffsetNow, useGame } from './store';
 import { InkstoneSheet, WordSheet, type WordPick } from '../screens/V3Sheets';
+import { CrisisContactsSheet, CrisisNote } from '../screens/CrisisSheet';
+import { CRISIS_SESSION_INITIAL, crisisOnWake, dismissCrisisNote, isCrisisDay, onCrisisInterpretation, type CrisisSessionState } from './crisisFlow';
 import { CUE, DRINK_MS, ECHO_MS, cueLength } from '../render/answer';
 import type { V3Home } from '../screens/GameHome';
 import {
@@ -165,6 +167,10 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
   const [developed, setDeveloped] = useState<{ card: sim.DreamCard; line: sim.MorningLine } | null>(null);
   const [line, setLine] = useState('');
   const [noteOpen, setNoteOpen] = useState(false);
+  /** K3 위기 안전 바닥 · strong 쪽지(메모리 전용, 세이브·클라우드 흔적 0) */
+  const [crisisSession, setCrisisSession] = useState<CrisisSessionState>(CRISIS_SESSION_INITIAL);
+  const crisisSessionRef = useRef<CrisisSessionState>(CRISIS_SESSION_INITIAL);
+  const [crisisSheetOpen, setCrisisSheetOpen] = useState(false);
   const [cloudOpen, setCloudOpen] = useState<false | 'default' | CloudEntry>(false);
   const [dataOpen, setDataOpen] = useState(false);
   const cloudFlag = useFeature('cloud');
@@ -324,7 +330,8 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
       const st = getSnapshot().state;
       const mourn = b && st ? homeMournOf(st.cards, v3.cardScenes({ sim: st, v3: b })) : false;
       const open = readBusyOpenNow();
-      const plan = planBusy({ lightReturn: longAway, mourn, crisis: false, reduceMotion: PARAMS.rm || sysReduceMotion.current, seed: open.seed, prev: open.prev });
+      const crisisNow = st ? isCrisisDay(crisisSessionRef.current, st.dayIndex) : false;
+      const plan = planBusy({ lightReturn: longAway, mourn, crisis: crisisNow, reduceMotion: PARAMS.rm || sysReduceMotion.current, seed: open.seed, prev: open.prev });
       if (!plan) return greet();
       if (plan.busy) saveBusyOpenNow(open.seed, plan.busy);
       const openAt = Date.now();
@@ -440,6 +447,13 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
                 for (const snd of answerSoundPlan(pick.interpretation)) later(() => sound.play(snd.event), snd.atMs);
                 // 대답 알림 한 줄: 자막이 나오는 대답은 그 문장, 나머지는 모두 같은 줄(곁 대답만 다르면 위기 판정이 들린다, 리뷰 M2)
                 announce(answerA11yText(obsKey ? t(obsKey) : null, t('v3.answer.a11y')));
+                // K3: 그날 첫 strong이면 닫을 수 있는 한지 쪽지(하루 1회 상한, 메모리 전용, 모션 줄이기에서도 표시)
+                const crisisNext = onCrisisInterpretation(crisisSessionRef.current, { interpretation: pick.interpretation, dayIndex: st.dayIndex });
+                if (crisisNext.state !== crisisSessionRef.current) {
+                  crisisSessionRef.current = crisisNext.state;
+                  setCrisisSession(crisisNext.state);
+                }
+                if (crisisNext.showNote) later(() => announce(t('crisis.note.a11y')), 800);
               }
               if (st.strokesTotal === 1) later(() => flash(t('v3.line.firstWord'), 4000), 4400);
               break;
@@ -513,6 +527,13 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
               break;
             case 'woke':
               quiet.current = quietStep(quiet.current, { type: 'woke' });
+              {
+                const nextCrisis = crisisOnWake(crisisSessionRef.current, st.dayIndex);
+                if (nextCrisis !== crisisSessionRef.current) {
+                  crisisSessionRef.current = nextCrisis;
+                  setCrisisSession(nextCrisis);
+                }
+              }
               setNotifPrompt(false);
               if (AppState.currentState === 'active') void cancelMorning();
               break;
@@ -1117,9 +1138,9 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
               setInkSheetOpen(false);
               dispatch({ type: 'offer', kind: 'treat', item });
             }}
-            // I-230: 끌기는 스크린리더·애도 날·위기 날에 끈다(탭만). 위기 날은 아직 판정 신호가 없다(planBusy와 같은 보수안 — crisis: false)
+            // I-230: 끌기는 스크린리더·애도 날·위기 날(메모리 전용)에 끈다(탭만)
             onDrop={
-              dragEnabled({ screenReader, mourn: mournNow, crisis: false })
+              dragEnabled({ screenReader, mourn: mournNow, crisis: state ? isCrisisDay(crisisSession, state.dayIndex) : false })
                 ? (pick, at) => {
                     const w = layout(width, height);
                     if (!validDrop({ ...at, width, height, insetTop: insets.top, insetBottom: insets.bottom, objectsY: w.objectsY })) return false;
@@ -1135,6 +1156,21 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
         </>
       )}
       {wordSheet.cover && <View style={[StyleSheet.absoluteFill, { backgroundColor: PALETTE.day.bg, zIndex: 100 }]} pointerEvents="none" testID="v3-privacy-cover" />}
+      {crisisSession.noteOpen && kind === 'day' && !noteOpen && !crisisSheetOpen && !wordSheet.open && !inkSheetOpen && nameSheet === null && (
+        <CrisisNote
+          onOpenContacts={() => {
+            const next = dismissCrisisNote(crisisSessionRef.current);
+            crisisSessionRef.current = next;
+            setCrisisSession(next);
+            setCrisisSheetOpen(true);
+          }}
+          onClose={() => {
+            const next = dismissCrisisNote(crisisSessionRef.current);
+            crisisSessionRef.current = next;
+            setCrisisSession(next);
+          }}
+        />
+      )}
       {notifPrompt && kind === 'day' && nameSheet === null && (
         <View style={[styles.prompt, { bottom: insets.bottom + 28 }]} accessibilityViewIsModal testID="notif-prompt">
           <KText style={styles.promptText}>{t('notif.ask')}</KText>
@@ -1161,6 +1197,10 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
         <NoteSheet
           visible={noteOpen}
           onClose={() => setNoteOpen(false)}
+          onCrisis={() => {
+            setNoteOpen(false);
+            setCrisisSheetOpen(true);
+          }}
           state={state}
           cardMongOf={cardScenes && full ? (c) => cardMongSpec('dream', cardScenes.get(c.night) ?? v3.cardSceneOf(full, c)) : undefined}
           meta={meta}
@@ -1245,6 +1285,7 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
           }
         />
       )}
+      <CrisisContactsSheet visible={crisisSheetOpen} onClose={() => setCrisisSheetOpen(false)} />
       {METRICS_SETTING_CONNECTED && <MetricsSheet visible={metricsOpen} onClose={() => setMetricsOpen(false)} kv={kv} now={now} tzOffsetMin={tzOffsetNow} />}
       {cloudFlag && cloudDeps && (
         <MyDataSheet

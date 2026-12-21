@@ -758,4 +758,18 @@ export const en: Messages = {
   'cloud.view.logins.value': '{n}',
   'cloud.view.logins.moved': '{n} · {m} ended when moving',
   'cloud.view.deletion': 'Deletion request due',
+  // ── K3 safety floor ('Someone to talk to' · strong note; numbers come only from core bundled resources) ──
+  'note.crisis': 'Someone to talk to',
+  'note.crisis.a11y': 'Open Someone to talk to',
+  'crisis.title': 'Someone to talk to',
+  'crisis.close': 'Close',
+  'crisis.more': 'More contacts',
+  'crisis.note.a11y': 'A note was left for you.',
+  'crisis.btn.text': 'Text {value}',
+  'crisis.btn.call': 'Call {value}',
+  'crisis.btn.chat': 'Open {value}',
+  'crisis.hours24': '24/7',
+  'crisis.emergencySection': 'Emergency',
+  'crisis.otherCountry': 'In another country?',
+  'crisis.openFailed': 'Could not open that app here. You can dial or visit the contact directly.',
 };
