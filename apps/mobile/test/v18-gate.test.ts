@@ -120,12 +120,16 @@ describe('V18 ② birth.seed를 바꾸는 유저 동작 0', () => {
 });
 
 describe('V18 (b) 곁 대답은 일반 대답 경로로 새지 않는다(앱 쪽)', () => {
-  it("'stay'(곁 대답) 판정을 읽는 코드는 lexicon(만드는 곳)과 v3Flow.cueOf(몸짓 고르기) 둘뿐 — 자막·꿈·알림·집계 코드는 못 본다", () => {
+  it("'stay'(곁 대답) 판정을 읽는 코드는 lexicon(만드는 곳)·v3Flow.cueOf(몸짓)·crisisFlow(메모리 전용 strong 쪽지) 셋뿐 — 자막·꿈·알림·집계·세이브 코드는 못 본다", () => {
     const readers = [...CORE_SRC, ...APP_SRC, ...SERVER_SRC].filter((f) => /['"]stay['"]/.test(code(read(f)))).map(rel);
-    expect(readers.sort()).toEqual(['apps/mobile/src/game/v3Flow.ts', 'packages/core/src/v3/lexicon.ts']);
-    // 판정 결과의 level(strong/soft)을 읽는 앱 코드도 없다
+    expect(readers.sort()).toEqual([
+      'apps/mobile/src/game/crisisFlow.ts',
+      'apps/mobile/src/game/v3Flow.ts',
+      'packages/core/src/v3/lexicon.ts',
+    ]);
+    // 판정 결과의 level(strong/soft)을 읽는 앱 코드는 메모리 전용 strong 쪽지(crisisFlow.ts) 하나뿐이다
     const levelReaders = APP_SRC.filter((f) => /\.level\s*===\s*['"](strong|soft)['"]/.test(code(read(f)))).map(rel);
-    expect(levelReaders).toEqual([]);
+    expect(levelReaders.sort()).toEqual(['apps/mobile/src/game/crisisFlow.ts']);
   });
 
   const MEANS = { pepper: 'v18:', strong: [v3.meansHash('v18:', 'qzvx')], soft: [v3.meansHash('v18:', 'wqxz')] };

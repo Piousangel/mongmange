@@ -206,7 +206,35 @@ export function checkLexiconAndRulesSync(rootDir) {
     errors.push(`rules-v0.json 동기화 확인 실패: ${e.message}`);
   }
 
-  return { id: 'lexicon-rules-sync', label: 'K1·K3 사전·규칙 정본 ↔ 런타임 동기화', ok: errors.length === 0, errors };
+  const crisisSrc = path.join(rootDir, 'docs/ops/crisis-resources.v1.json');
+  const crisisRt = path.join(rootDir, 'packages/core/src/v3/data/crisis-resources.v1.json');
+  try {
+    const a = readFileSync(crisisSrc, 'utf8');
+    const b = readFileSync(crisisRt, 'utf8');
+    if (a !== b) {
+      errors.push('packages/core/src/v3/data/crisis-resources.v1.json이 정본 docs/ops/crisis-resources.v1.json과 다름');
+    } else {
+      const parsed = JSON.parse(a);
+      if (parsed?.regionRule?.input !== 'device-region-setting-only') {
+        errors.push('crisis-resources.v1.json regionRule.input이 device-region-setting-only가 아님');
+      }
+      if (!Array.isArray(parsed?.resources?._default)) {
+        errors.push('crisis-resources.v1.json에 resources._default 누락');
+      } else {
+        for (const [country, list] of Object.entries(parsed.resources)) {
+          const ems = Array.isArray(list) ? list.filter((r) => r.kind === 'emergency') : [];
+          const prs = Array.isArray(list) ? list.filter((r) => r.primary === true) : [];
+          if (ems.length !== 1 || prs.length !== 1) {
+            errors.push(`crisis-resources.v1.json ${country}: emergency(${ems.length})·primary(${prs.length})는 각 1개여야 함`);
+          }
+        }
+      }
+    }
+  } catch (e) {
+    errors.push(`crisis-resources.v1.json 동기화 확인 실패: ${e.message}`);
+  }
+
+  return { id: 'lexicon-rules-sync', label: 'K1·K3 사전·규칙·위기 연락처 정본 ↔ 런타임 동기화', ok: errors.length === 0, errors };
 }
 
 /** 4. S3·Q13 개인정보처리방침 정합성 및 금지 SDK 0 검사 */

@@ -13,3 +13,4 @@ export * from './heartLook';
 export { daySenseOf, wakeHintOf } from './dreamWord';
 export * from './returnDay';
 export * from './ireSketch';
+export * from './crisisResources';

@@ -40,7 +40,10 @@ export function NoteSheet({
   cloud,
   metrics,
   cardMongOf,
+  onCrisis,
 }: {
+  /** K3 안전 바닥('이야기 나눌 곳', heart-grain 8-5): 노트를 열면 맨 위 첫 번째 초점에 둔다 */
+  onCrisis?: () => void;
   /**
    * v3 지난 꿈 카드의 몽망이(아침과 같은 차림 — 애도 날이면 사물 0·볕, 리뷰 M1). 카드마다 그 카드의 말로 판정한다(GameApp, core isGriefCard).
    * 없으면(v2) 지금 카드 그대로. 공유 줄(ShareBar)에는 넘기지 않는다(G4)
@@ -110,6 +113,11 @@ export function NoteSheet({
       }
       onOverlayBack={() => (tagOpen ? setTagOpen(false) : setViewing(null))}
     >
+      {onCrisis && (
+        <Pressable style={styles.row} onPress={onCrisis} accessibilityRole="button" accessibilityLabel={t('note.crisis.a11y')} testID="note-crisis">
+          <KText style={styles.rowText}>{t('note.crisis')}</KText>
+        </Pressable>
+      )}
       <KText style={styles.section} serif="title">{t('note.today')}</KText>
       <KText style={styles.status}>{status}</KText>
       {saveError !== null && <KText style={[styles.status, { color: PALETTE.day.accent, marginTop: 6 }]}>{t('note.saveError')}</KText>}

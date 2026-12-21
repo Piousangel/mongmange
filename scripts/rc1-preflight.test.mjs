@@ -164,12 +164,14 @@ describe('위반 변이 탐지(그럴듯한 회귀를 놓치지 않는다)', () 
     }
   });
 
-  it('checkLexiconAndRulesSync가 런타임 사전·위기 규칙 어긋남을 잡는다', () => {
+  it('checkLexiconAndRulesSync가 런타임 사전·위기 규칙·위기 연락처 어긋남을 잡는다', () => {
     const tmp = mkdtempSync(path.join(os.tmpdir(), 'mong-rc1-lex-'));
     try {
       const docsDir = path.join(tmp, 'docs/design/concept-v3/lexicon-v0');
+      const opsDir = path.join(tmp, 'docs/ops');
       const rtDir = path.join(tmp, 'packages/core/src/v3/data');
       mkdirSync(docsDir, { recursive: true });
+      mkdirSync(opsDir, { recursive: true });
       mkdirSync(rtDir, { recursive: true });
       const sample = JSON.stringify({ lexVer: '0.1.0', lang: 'ko', entries: [] });
       writeFileSync(path.join(docsDir, 'ko-sample.json'), sample);
@@ -178,10 +180,13 @@ describe('위반 변이 탐지(그럴듯한 회귀를 놓치지 않는다)', () 
       writeFileSync(path.join(rtDir, 'en-lex.json'), '{"lexVer":"0.1.0","lang":"en","entries":[\n\n]}\n');
       writeFileSync(path.join(docsDir, 'rules-v0.json'), '{"rulesVer":"0.5.0"}\n');
       writeFileSync(path.join(rtDir, 'rules-v0.json'), '{"rulesVer":"0.4.0"}\n');
+      writeFileSync(path.join(opsDir, 'crisis-resources.v1.json'), '{"dataVersion":"2026-11-25.2"}\n');
+      writeFileSync(path.join(rtDir, 'crisis-resources.v1.json'), '{"dataVersion":"2026-11-25.1"}\n');
       const r = checkLexiconAndRulesSync(tmp);
       assert.equal(r.ok, false);
       assert.ok(r.errors.some((e) => /ko-lex\.json/.test(e)), r.errors.join('\n'));
       assert.ok(r.errors.some((e) => /rules-v0\.json/.test(e)), r.errors.join('\n'));
+      assert.ok(r.errors.some((e) => /crisis-resources\.v1\.json/.test(e)), r.errors.join('\n'));
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }
