@@ -15,9 +15,12 @@ import {
   checkStoreConfig,
   checkStoreMetadata,
   checkStoreScreenshots,
+  checkTestFlightDay0,
   parsePngHeader,
+  parsePreflightArgs,
   parseStoreListing,
   runPreflight,
+  runTestFlightPreflight,
   validateScreenshotEntries,
 } from './rc1-preflight.mjs';
 
@@ -243,6 +246,15 @@ describe('위반 변이 탐지(그럴듯한 회귀를 놓치지 않는다)', () 
     const c = base();
     c.policyKo = c.policyKo.replaceAll('꿈 카드 장식 기록', '');
     assert.equal(checkPrivacyAndSdkHygiene(c).ok, false);
+
+    // 테스터 처리방침에서 iOS TestFlight 표기가 빠지면 기본 게이트도 실패한다
+    const d = base();
+    d.testerKo = d.testerKo.replaceAll('TestFlight', 'Play');
+    d.testerEn = d.testerEn.replaceAll('TestFlight', 'Play');
+    const rd = checkPrivacyAndSdkHygiene(d);
+    assert.equal(rd.ok, false);
+    assert.ok(rd.errors.some((e) => /privacy-policy-tester\.ko\.md.*TestFlight/.test(e)), rd.errors.join('\n'));
+    assert.ok(rd.errors.some((e) => /privacy-policy-tester\.en\.md.*TestFlight/.test(e)), rd.errors.join('\n'));
   });
 
   it('checkStoreAssets가 알파 포함 iOS 아이콘·잘못된 해상도·누락 파일을 잡는다', () => {
@@ -618,5 +630,146 @@ describe('스토어 메타데이터 검증(store-listing.md)', () => {
     assert.ok(rd.errors.some((e) => /9절 계정 삭제 URL/.test(e)), rd.errors.join('\n'));
     assert.ok(rd.errors.some((e) => /9절 마케팅 URL/.test(e)), rd.errors.join('\n'));
     assert.ok(rd.errors.some((e) => /9절 개발자 이메일/.test(e)), rd.errors.join('\n'));
+  });
+});
+
+describe('Day-0 iOS TestFlight 발사 게이트(--target testflight)', () => {
+  const VALID_TEAM = 'Q7H2K9M4TZ';
+  const baseDay0 = () => ({
+    rootDir: ROOT,
+    appJson: readJson('apps/mobile/app.json'),
+    easJson: readJson('apps/mobile/eas.json'),
+    widgetTargetSrc: readUtf8('apps/mobile/targets/widget/expo-target.config.js'),
+    widgetPrivacyPlist: readUtf8('apps/mobile/targets/widget/PrivacyInfo.xcprivacy'),
+    launcherPluginSrc: readUtf8('apps/mobile/plugins/withLauncherName.js'),
+    testerKo: readUtf8('docs/release/privacy-policy-tester.ko.md'),
+    testerEn: readUtf8('docs/release/privacy-policy-tester.en.md'),
+  });
+
+  it('기본 runPreflight는 appleTeamId="" 상태에서도 6/6 PASS를 유지하고, --target testflight는 현재 미기입 5건(Team ID + 오너 칸 4곳)을 정확히 검출한다', () => {
+    const rc1 = runPreflight(ROOT);
+    assert.equal(rc1.ok, true);
+    assert.equal(rc1.results.length, 6);
+
+    const tf = runTestFlightPreflight(ROOT);
+    assert.equal(tf.target, 'testflight');
+    assert.equal(tf.results.length, 7);
+    assert.equal(tf.ok, false);
+    // 앞 6개 기본 게이트는 모두 통과
+    for (const r of tf.results.slice(0, 6)) assert.equal(r.ok, true, r.id);
+    const day0Res = tf.results[6];
+    assert.equal(day0Res.id, 'testflight-day0');
+    assert.equal(day0Res.ok, false);
+    assert.ok(day0Res.errors.some((e) => /appleTeamId가 비어 있음/.test(e)), day0Res.errors.join('\n'));
+    assert.equal(tf.day0.teamId.source, 'missing');
+    assert.equal(tf.day0.teamId.valid, false);
+    const missing = tf.day0.ownerPlaceholders.filter((p) => p.status === 'missing');
+    assert.equal(missing.length, 4, JSON.stringify(missing, null, 2));
+    assert.deepEqual(
+      missing.map((p) => p.slot),
+      ['[게시일 — 오너 기입]', '[성명 또는 상호 — 오너 기입]', '[Posting date — owner to fill]', '[Name or business name — owner to fill]'],
+    );
+  });
+
+  it('--team-id 시뮬레이션 주입 시 위젯 전파가 통과하고, 오너 2값(--effective-date·--privacy-officer)까지 주입하면 7/7 PASS한다', () => {
+    const teamOnly = runTestFlightPreflight(ROOT, { teamId: VALID_TEAM });
+    assert.equal(teamOnly.day0.teamId.valid, true);
+    assert.equal(teamOnly.day0.teamId.source, 'cli-simulation');
+    assert.equal(teamOnly.day0.widgetPropagation.ok, true);
+    assert.equal(teamOnly.day0.widgetPropagation.resolvedIosAppleTeamId, VALID_TEAM);
+    assert.equal(teamOnly.day0.widgetPropagation.widgetBundleIdentifier, 'com.piousangel.mongmange.widget');
+    assert.deepEqual(teamOnly.day0.widgetPropagation.widgetAppGroups, ['group.com.piousangel.mongmange']);
+    // 오너 기입 칸 4곳이 남았으므로 전체 ok는 아직 false
+    assert.equal(teamOnly.ok, false);
+    assert.equal(teamOnly.results[6].errors.length, 4);
+
+    const fullSim = runTestFlightPreflight(ROOT, {
+      teamId: VALID_TEAM,
+      effectiveDate: '2026-12-22',
+      privacyOfficer: '시험상호',
+    });
+    assert.equal(fullSim.ok, true, JSON.stringify(fullSim.results[6].errors, null, 2));
+    assert.equal(fullSim.results.length, 7);
+    assert.ok(fullSim.day0.ownerPlaceholders.every((p) => p.status === 'filled-via-cli'));
+
+    // env 기반 주입도 동일하게 동작한다
+    const envSim = runTestFlightPreflight(ROOT, {
+      teamId: VALID_TEAM,
+      env: { POLICY_EFFECTIVE_DATE: '2026-12-22', PRIVACY_OFFICER: '시험상호' },
+    });
+    assert.equal(envSim.ok, true, JSON.stringify(envSim.results[6].errors, null, 2));
+    assert.ok(envSim.day0.ownerPlaceholders.every((p) => p.status === 'filled-via-env'));
+  });
+
+  it('변이 탐지: 자리표시자 Team ID·PrivacyInfo 누락·eas closed-test 훼손·테스터 방침 iOS 누락·잘못된 시행일/상호를 잡는다', () => {
+    // 1) 자리표시자 Team ID
+    const badTeam = checkTestFlightDay0({ ...baseDay0(), teamIdOverride: 'TEAMID1234' });
+    assert.equal(badTeam.ok, false);
+    assert.ok(badTeam.errors.some((e) => /자리표시자/.test(e)), badTeam.errors.join('\n'));
+
+    // 2) 위젯 PrivacyInfo 누락 + eas closed-test 변조
+    const badCfg = baseDay0();
+    badCfg.widgetPrivacyPlist = '';
+    badCfg.easJson.build['closed-test'].autoIncrement = false;
+    const rCfg = checkTestFlightDay0({ ...badCfg, teamIdOverride: VALID_TEAM, effectiveDate: '2026-12-22', privacyOfficer: '시험상호' });
+    assert.equal(rCfg.ok, false);
+    assert.ok(rCfg.errors.some((e) => /PrivacyInfo\.xcprivacy 누락/.test(e)), rCfg.errors.join('\n'));
+    assert.ok(rCfg.errors.some((e) => /closed-test\.autoIncrement/.test(e)), rCfg.errors.join('\n'));
+
+    // 3) 테스터 방침에서 iOS TestFlight·iCloud·Apple Inc. 제거 시 탐지
+    const badDoc = baseDay0();
+    badDoc.testerKo = badDoc.testerKo.replaceAll('TestFlight', 'Play').replaceAll('iCloud', 'Backup').replaceAll('Apple Inc.', 'Corp');
+    const rDoc = checkTestFlightDay0({ ...badDoc, teamIdOverride: VALID_TEAM, effectiveDate: '2026-12-22', privacyOfficer: '시험상호' });
+    assert.equal(rDoc.ok, false);
+    assert.ok(rDoc.errors.some((e) => /iOS TestFlight 표기 누락/.test(e)), rDoc.errors.join('\n'));
+    assert.ok(rDoc.errors.some((e) => /iCloud/.test(e)), rDoc.errors.join('\n'));
+    assert.ok(rDoc.errors.some((e) => /Apple Inc\./.test(e)), rDoc.errors.join('\n'));
+
+    // 4) 잘못된 시행일·보호책임자(오류에 원본 상호 값은 싣지 않는다)
+    const badOwner = checkTestFlightDay0({
+      ...baseDay0(),
+      teamIdOverride: VALID_TEAM,
+      effectiveDate: '2026-02-30',
+      privacyOfficer: '[미정상호]',
+    });
+    assert.equal(badOwner.ok, false);
+    assert.ok(badOwner.errors.some((e) => /POLICY_EFFECTIVE_DATE/.test(e)), badOwner.errors.join('\n'));
+    assert.ok(badOwner.errors.some((e) => /PRIVACY_OFFICER/.test(e)), badOwner.errors.join('\n'));
+    assert.ok(badOwner.errors.every((e) => !e.includes('[미정상호]')), badOwner.errors.join('\n'));
+  });
+
+  it('CLI 인자 해석 및 --target testflight 프로세스 실행을 검증한다', () => {
+    assert.equal(parsePreflightArgs([]).target, 'rc1');
+    assert.equal(parsePreflightArgs(['--target', 'testflight', '--team-id', VALID_TEAM]).teamId, VALID_TEAM);
+    assert.match(parsePreflightArgs(['--target', 'bogus']).error, /--target/);
+    assert.match(parsePreflightArgs(['--team-id', VALID_TEAM]).error, /--target testflight/);
+    assert.match(parsePreflightArgs(['--nope']).error, /모르는 인자/);
+
+    // 현재 저장소에서 --target testflight는 미기입 항목을 잡아 종료 코드 1
+    const cleanEnv = { ...process.env };
+    delete cleanEnv.POLICY_EFFECTIVE_DATE;
+    delete cleanEnv.PRIVACY_OFFICER;
+    const rawTf = spawnSync(process.execPath, [CLI, '--target', 'testflight', '--json'], { encoding: 'utf8', env: cleanEnv, timeout: 10_000 });
+    assert.equal(rawTf.status, 1, rawTf.stderr || rawTf.stdout);
+    const rawJson = JSON.parse(rawTf.stdout);
+    assert.equal(rawJson.ok, false);
+    assert.equal(rawJson.results.length, 7);
+    assert.equal(rawJson.day0.ownerPlaceholders.filter((p) => p.status === 'missing').length, 4);
+
+    // 전체 시뮬레이션 주입 시 종료 코드 0 (7/7 PASS)
+    const simTf = spawnSync(
+      process.execPath,
+      [CLI, '--target', 'testflight', '--team-id', VALID_TEAM, '--effective-date', '2026-12-22', '--privacy-officer', '시험상호', '--json'],
+      { encoding: 'utf8', env: cleanEnv, timeout: 10_000 },
+    );
+    assert.equal(simTf.status, 0, simTf.stderr || simTf.stdout);
+    const simJson = JSON.parse(simTf.stdout);
+    assert.equal(simJson.ok, true);
+    assert.equal(simJson.results.length, 7);
+    assert.equal(simJson.day0.widgetPropagation.ok, true);
+
+    // 잘못된 인자는 종료 코드 2
+    const badCli = spawnSync(process.execPath, [CLI, '--target', 'invalid'], { encoding: 'utf8', timeout: 10_000 });
+    assert.equal(badCli.status, 2);
   });
 });

@@ -1,11 +1,24 @@
 #!/usr/bin/env node
 // RC1 사전 출시 자동 검증 게이트(R4 TestFlight · R5 출시 관문 · 스토어 메타/스크린샷 규격 · K1 동기화 · S3/Q13 개인정보 정합성).
 // 순수 Node 내장만 사용(네트워크 0 · 외부 도구 0 · 공개 저장소 파일만 읽기 전용 점검).
-// 사용: node scripts/rc1-preflight.mjs [--json]
+// 사용: node scripts/rc1-preflight.mjs [--json] [--target rc1|testflight] [--team-id <TEAM_ID>] [--effective-date <YYYY-MM-DD>] [--privacy-officer <NAME>]
 import { existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CONTACT, FACTS } from '../apps/web-static/scripts/site.mjs';
+import {
+  CONTACT,
+  EFFECTIVE_SLOT_RE,
+  FACTS,
+  OFFICER_SLOT_RE,
+  effectiveLabels,
+  fillEffective,
+  fillOfficer,
+} from '../apps/web-static/scripts/site.mjs';
+import {
+  looksPlaceholder,
+  validateAppleTeamId,
+  verifyAppleTeamIdPropagation,
+} from './apply-apple-team-id.mjs';
 import { serializeRuntime } from './lexicon-runtime.mjs';
 
 const DEFAULT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -1009,14 +1022,313 @@ export function checkPrivacyAndSdkHygiene({ mobilePkg, testerKo, testerEn, polic
   if (TESTER_MLKIT_RE.test(testerKo)) errors.push('privacy-policy-tester.ko.md에 1.0 미포함 ML Kit/손글씨 인식 문구 잔존');
   if (TESTER_MLKIT_RE.test(testerEn)) errors.push('privacy-policy-tester.en.md에 1.0 미포함 ML Kit/Digital Ink 문구 잔존');
 
+  // 01-07 iOS TestFlight 공유 URL(https://mongmang.ink/privacy) 정합성: Android Google Play + iOS TestFlight 겸용 필수
+  for (const [label, md] of [
+    ['privacy-policy-tester.ko.md', testerKo],
+    ['privacy-policy-tester.en.md', testerEn],
+  ]) {
+    if (!/Google Play/i.test(md)) errors.push(`${label}에 Google Play 비공개 테스트 표기 누락`);
+    if (!/TestFlight/i.test(md)) errors.push(`${label}에 iOS TestFlight 표기 누락(App Store Guideline 5.1.1 불일치 위험)`);
+  }
+
   if (!policyKo.includes('꿈 카드 장식 기록')) errors.push('privacy-policy.ko.md 3-5에 cardObjects(꿈 카드 장식 기록) 문구 누락');
   if (!policyEn.includes('dream card ornament records')) errors.push('privacy-policy.en.md 3-5에 cardObjects(dream card ornament records) 문구 누락');
 
   return { id: 'privacy-sdk', label: 'S3·Q13 개인정보 문구·금지 SDK 0 정합성', ok: errors.length === 0, errors };
 }
 
-/** 전체 RC1 사전 출시 게이트 실행 */
-export function runPreflight(rootDir = DEFAULT_ROOT) {
+const PREFLIGHT_TARGETS = ['rc1', 'testflight'];
+const PLACEHOLDER_BRACKET_RE = /[[［【〔][^\]］】〕\n]{1,300}[\]］】〕]/gu;
+const OFFICER_BRACKETS_RE = /[[\]{}［］｛｝【】〔〕〖〗〘〙〚〛《》〈〉「」『』|<>＜＞｜]/u;
+const OFFICER_WHOLE_BAD = new Set(['상호', '성명', '이름', '없음', '미정', 'name', 'na', 'n/a', 'none', 'null', 'tbd', 'tba', 'todo', 'x', 'xx', 'xxx', '-', '—']);
+const OFFICER_PART_BAD = /미정|오너\s*기입|기입\s*예정|성명\s*또는\s*상호|\btbd\b|\bn\/a\b|\bto\s*fill\b|\bowner\b|\bplaceholder\b|\btodo\b|\bchangeme\b/iu;
+
+function normalizeOfficerValue(v) {
+  return String(v ?? '')
+    .normalize('NFC')
+    .replace(/\p{Cf}/gu, '')
+    .replace(/\p{Cc}/gu, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function isValidOfficerValue(v) {
+  if (!v || v.length > 80) return false;
+  if ((v.match(/[\p{L}\p{N}]/gu) ?? []).length < 2) return false;
+  if (OFFICER_BRACKETS_RE.test(v) || OFFICER_PART_BAD.test(v)) return false;
+  if (OFFICER_WHOLE_BAD.has(v.toLowerCase().replace(/\s+/g, ''))) return false;
+  return !looksPlaceholder(v.replace(/\s+/g, ''));
+}
+
+function parseEffectiveDateValue(raw) {
+  const s = String(raw ?? '').trim();
+  if (!s) return { provided: false, ok: true, iso: '', labels: null, error: null };
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  const dt = m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null;
+  const ok = Boolean(
+    m &&
+      dt &&
+      dt.getUTCFullYear() === +m[1] &&
+      dt.getUTCMonth() === +m[2] - 1 &&
+      dt.getUTCDate() === +m[3] &&
+      +m[1] >= 2026 &&
+      +m[1] <= 2030,
+  );
+  if (!ok) {
+    return {
+      provided: true,
+      ok: false,
+      iso: s,
+      labels: null,
+      error: 'POLICY_EFFECTIVE_DATE(--effective-date) 형식이 올바르지 않음(YYYY-MM-DD 실제 날짜, 2026~2030)',
+    };
+  }
+  return { provided: true, ok: true, iso: s, labels: effectiveLabels(s), error: null };
+}
+
+function classifyOwnerSlot(slotText) {
+  if (new RegExp(EFFECTIVE_SLOT_RE.source).test(slotText)) return 'POLICY_EFFECTIVE_DATE';
+  if (new RegExp(OFFICER_SLOT_RE.source).test(slotText)) return 'PRIVACY_OFFICER';
+  return 'MANUAL';
+}
+
+function collectPlaceholderSlots(md, fileLabel) {
+  const out = [];
+  for (const m of String(md ?? '').matchAll(PLACEHOLDER_BRACKET_RE)) {
+    out.push({ file: fileLabel, slot: m[0], envVar: classifyOwnerSlot(m[0]) });
+  }
+  return out;
+}
+
+/** 7. Day-0 iOS TestFlight 발사 게이트(Team ID 10자리·위젯 서명 전파·PrivacyInfo·EAS closed-test·테스터 방침 iOS 정합성·오너 미기입 칸) */
+export function checkTestFlightDay0({
+  rootDir = DEFAULT_ROOT,
+  appJson,
+  easJson,
+  widgetTargetSrc,
+  widgetPrivacyPlist,
+  launcherPluginSrc,
+  testerKo,
+  testerEn,
+  teamIdOverride = '',
+  effectiveDate = '',
+  effectiveDateSource = null,
+  privacyOfficer = '',
+  privacyOfficerSource = null,
+}) {
+  const errors = [];
+  const expo = appJson?.expo ?? {};
+  const plugins = Array.isArray(expo.plugins) ? expo.plugins : [];
+  const appLinksEntry = findPluginEntry(plugins, './plugins/withAppLinks');
+  const configuredTeamId = String(appLinksEntry?.[1]?.appleTeamId ?? '').trim();
+  const overrideTeamId = String(teamIdOverride ?? '').trim();
+  const effectiveTeamId = overrideTeamId || configuredTeamId;
+  const teamIdSource = overrideTeamId ? 'cli-simulation' : configuredTeamId ? 'app.json' : 'missing';
+
+  if (expo.ios?.appleTeamId !== undefined && String(expo.ios.appleTeamId).trim() !== '') {
+    errors.push('apps/mobile/app.json expo.ios.appleTeamId를 직접 두지 말고 withAppLinks props 한 곳에만 둬야 함');
+  }
+
+  const teamCheck = validateAppleTeamId(effectiveTeamId);
+  let propagation = null;
+  if (!teamCheck.ok) {
+    if (teamCheck.reason === 'empty') {
+      errors.push(
+        'apps/mobile/app.json withAppLinks.appleTeamId가 비어 있음 — Apple Developer Membership 10자리 Team ID 주입 필요 (적용: node scripts/apply-apple-team-id.mjs <TEAM_ID> --apply)',
+      );
+    } else {
+      errors.push(`${teamIdSource === 'cli-simulation' ? '--team-id' : 'apps/mobile/app.json withAppLinks.appleTeamId'}: ${teamCheck.error}`);
+    }
+  } else {
+    propagation = verifyAppleTeamIdPropagation(rootDir, appJson, teamCheck.teamId);
+    errors.push(...propagation.errors);
+  }
+
+  // Team ID가 아직 비어 있어도 정적 설정·PrivacyInfo·EAS closed-test 회귀는 놓치지 않는다
+  const baseStore = checkStoreConfig({
+    appJson,
+    easJson,
+    widgetTargetSrc,
+    widgetPrivacyPlist,
+    launcherPluginSrc,
+  });
+  for (const e of baseStore.errors) {
+    if (!errors.includes(e)) errors.push(e);
+  }
+
+  // privacy-policy-tester iOS TestFlight 겸용 기재(한·영 모두)
+  const testerDocs = [
+    { lang: 'ko', file: 'docs/release/privacy-policy-tester.ko.md', raw: testerKo },
+    { lang: 'en', file: 'docs/release/privacy-policy-tester.en.md', raw: testerEn },
+  ];
+  for (const doc of testerDocs) {
+    for (const [token, desc] of [
+      [/Google Play/i, 'Google Play 비공개 테스트'],
+      [/TestFlight/i, 'iOS TestFlight'],
+      [/\biOS\b/, 'iOS 플랫폼'],
+      [/iCloud/i, 'iOS iCloud 백업'],
+      [/Apple Inc\./, 'Apple Inc.(App Store Connect · TestFlight) 처리위탁/국외 이전'],
+    ]) {
+      if (!token.test(doc.raw)) {
+        errors.push(`${doc.file}에 ${desc} 표기 누락(App Store Guideline 5.1.1 정합성)`);
+      }
+    }
+  }
+
+  // 오너 미기입 칸(시행일·보호책임자) 검증 및 목록 보고
+  const effCheck = parseEffectiveDateValue(effectiveDate);
+  if (!effCheck.ok) errors.push(effCheck.error);
+
+  const rawOfficer = String(privacyOfficer ?? '').trim();
+  const normOfficer = normalizeOfficerValue(rawOfficer);
+  const officerProvided = rawOfficer.length > 0;
+  const officerValid = !officerProvided || isValidOfficerValue(normOfficer);
+  if (officerProvided && !officerValid) {
+    errors.push(
+      'PRIVACY_OFFICER(--privacy-officer) 형식이 올바르지 않음(실제 성명 또는 상호: 2~80자, 괄호 [ ]·자리표시자 낱말 없이)',
+    );
+  }
+
+  const ownerPlaceholders = [];
+  for (const doc of testerDocs) {
+    const originalSlots = collectPlaceholderSlots(doc.raw, doc.file);
+    let simulated = doc.raw;
+    if (effCheck.provided && effCheck.ok && effCheck.labels) {
+      simulated = fillEffective(simulated, effCheck.labels[doc.lang]);
+    }
+    if (officerProvided && officerValid) {
+      simulated = fillOfficer(simulated, normOfficer);
+    }
+    const remainingSlots = collectPlaceholderSlots(simulated, doc.file);
+    const remainingSet = new Set(remainingSlots.map((s) => s.slot));
+
+    for (const slot of originalSlots) {
+      if (!remainingSet.has(slot.slot)) {
+        const src =
+          slot.envVar === 'POLICY_EFFECTIVE_DATE'
+            ? effectiveDateSource === 'cli'
+              ? 'filled-via-cli'
+              : 'filled-via-env'
+            : slot.envVar === 'PRIVACY_OFFICER'
+              ? privacyOfficerSource === 'cli'
+                ? 'filled-via-cli'
+                : 'filled-via-env'
+              : 'filled';
+        ownerPlaceholders.push({ ...slot, status: src });
+      }
+    }
+    for (const slot of remainingSlots) {
+      ownerPlaceholders.push({ ...slot, status: 'missing' });
+      const hint =
+        slot.envVar === 'POLICY_EFFECTIVE_DATE'
+          ? '배포 env POLICY_EFFECTIVE_DATE=YYYY-MM-DD 또는 문서 직접 기입'
+          : slot.envVar === 'PRIVACY_OFFICER'
+            ? '배포 env PRIVACY_OFFICER="<성명 또는 상호>" 또는 문서 직접 기입'
+            : '문서 직접 기입 필요';
+      errors.push(`${slot.file} 오너 미기입 칸 남음: ${slot.slot} (${hint})`);
+    }
+  }
+
+  const day0 = {
+    teamId: {
+      configured: configuredTeamId,
+      effective: teamCheck.teamId,
+      source: teamIdSource,
+      valid: teamCheck.ok,
+    },
+    widgetPropagation: propagation
+      ? {
+          ok: propagation.ok,
+          resolvedIosAppleTeamId: propagation.resolvedIosAppleTeamId,
+          bundleIdentifier: propagation.bundleIdentifier,
+          widgetBundleIdentifier: propagation.widgetBundleIdentifier,
+          widgetAppGroups: propagation.widgetAppGroups,
+          widgetDeploymentTarget: propagation.widgetDeploymentTarget,
+          closedTestStrippedLinks: propagation.closedTestStrippedLinks,
+          productionPropagated: propagation.productionPropagated,
+        }
+      : {
+          ok: false,
+          resolvedIosAppleTeamId: null,
+          bundleIdentifier: expo.ios?.bundleIdentifier ?? null,
+          widgetBundleIdentifier: null,
+          widgetAppGroups: [],
+          widgetDeploymentTarget: null,
+          closedTestStrippedLinks: false,
+          productionPropagated: false,
+        },
+    ownerPlaceholders,
+  };
+
+  return {
+    id: 'testflight-day0',
+    label: 'Day-0 iOS TestFlight 발사 준비(Team ID·위젯 전파·PrivacyInfo·방침·오너 기입 칸)',
+    ok: errors.length === 0,
+    errors,
+    day0,
+  };
+}
+
+/** CLI 인자 해석 */
+export function parsePreflightArgs(argv) {
+  let json = false;
+  let target = 'rc1';
+  let teamId = '';
+  let effectiveDate = '';
+  let privacyOfficer = '';
+
+  const readOpt = (arg, name, next) => {
+    const raw = arg === name ? next : arg.slice(name.length + 1);
+    if (raw === undefined || raw === '' || raw.startsWith('--')) return { error: `${name}에 값이 없습니다` };
+    return { value: raw, consumedNext: arg === name };
+  };
+
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    if (arg === '--json') {
+      json = true;
+    } else if (arg === '--target' || arg.startsWith('--target=')) {
+      const r = readOpt(arg, '--target', argv[i + 1]);
+      if (r.error) return { error: r.error };
+      if (!PREFLIGHT_TARGETS.includes(r.value)) {
+        return { error: `--target은 ${PREFLIGHT_TARGETS.join(' | ')} 중 하나여야 합니다: ${r.value}` };
+      }
+      target = r.value;
+      if (r.consumedNext) i += 1;
+    } else if (arg === '--team-id' || arg.startsWith('--team-id=')) {
+      const r = readOpt(arg, '--team-id', argv[i + 1]);
+      if (r.error) return { error: r.error };
+      teamId = r.value;
+      if (r.consumedNext) i += 1;
+    } else if (arg === '--effective-date' || arg.startsWith('--effective-date=')) {
+      const r = readOpt(arg, '--effective-date', argv[i + 1]);
+      if (r.error) return { error: r.error };
+      effectiveDate = r.value;
+      if (r.consumedNext) i += 1;
+    } else if (arg === '--privacy-officer' || arg.startsWith('--privacy-officer=')) {
+      const r = readOpt(arg, '--privacy-officer', argv[i + 1]);
+      if (r.error) return { error: r.error };
+      privacyOfficer = r.value;
+      if (r.consumedNext) i += 1;
+    } else {
+      return { error: `모르는 인자: ${arg}` };
+    }
+  }
+
+  if (target !== 'testflight' && (teamId || effectiveDate || privacyOfficer)) {
+    return { error: '--team-id / --effective-date / --privacy-officer는 --target testflight와 함께 사용해야 합니다' };
+  }
+
+  return { json, target, teamId, effectiveDate, privacyOfficer };
+}
+
+/** 전체 RC1 사전 출시 게이트 실행(target='testflight' 지정 시 Day-0 TestFlight 7번째 게이트 포함) */
+export function runPreflight(rootDir = DEFAULT_ROOT, options = {}) {
+  const target = options?.target ?? 'rc1';
+  if (!PREFLIGHT_TARGETS.includes(target)) {
+    throw new Error(`알 수 없는 preflight target: ${String(target)}`);
+  }
+
   const readUtf8 = (rel) => readFileSync(path.join(rootDir, rel), 'utf8');
   const readJson = (rel) => JSON.parse(readUtf8(rel));
 
@@ -1024,6 +1336,9 @@ export function runPreflight(rootDir = DEFAULT_ROOT) {
   const easJson = readJson('apps/mobile/eas.json');
   const mobilePkg = readJson('apps/mobile/package.json');
   const launcherPluginSrc = readUtf8('apps/mobile/plugins/withLauncherName.js');
+  const widgetTargetSrc = readUtf8('apps/mobile/targets/widget/expo-target.config.js');
+  const testerKo = readUtf8('docs/release/privacy-policy-tester.ko.md');
+  const testerEn = readUtf8('docs/release/privacy-policy-tester.en.md');
 
   const widgetPrivacyPath = path.join(rootDir, 'apps/mobile/targets/widget/PrivacyInfo.xcprivacy');
   const widgetPrivacyPlist = existsSync(widgetPrivacyPath) ? readFileSync(widgetPrivacyPath, 'utf8') : '';
@@ -1032,7 +1347,7 @@ export function runPreflight(rootDir = DEFAULT_ROOT) {
     checkStoreConfig({
       appJson,
       easJson,
-      widgetTargetSrc: readUtf8('apps/mobile/targets/widget/expo-target.config.js'),
+      widgetTargetSrc,
       widgetPrivacyPlist,
       launcherPluginSrc,
     }),
@@ -1046,14 +1361,45 @@ export function runPreflight(rootDir = DEFAULT_ROOT) {
     checkLexiconAndRulesSync(rootDir),
     checkPrivacyAndSdkHygiene({
       mobilePkg,
-      testerKo: readUtf8('docs/release/privacy-policy-tester.ko.md'),
-      testerEn: readUtf8('docs/release/privacy-policy-tester.en.md'),
+      testerKo,
+      testerEn,
       policyKo: readUtf8('docs/release/privacy-policy.ko.md'),
       policyEn: readUtf8('docs/release/privacy-policy.en.md'),
     }),
   ];
 
+  if (target === 'testflight') {
+    const env = options?.env ?? {};
+    const cliEffective = String(options?.effectiveDate ?? '').trim();
+    const envEffective = String(env.POLICY_EFFECTIVE_DATE ?? '').trim();
+    const cliOfficer = String(options?.privacyOfficer ?? '').trim();
+    const envOfficer = String(env.PRIVACY_OFFICER ?? '').trim();
+
+    const tfCheck = checkTestFlightDay0({
+      rootDir,
+      appJson,
+      easJson,
+      widgetTargetSrc,
+      widgetPrivacyPlist,
+      launcherPluginSrc,
+      testerKo,
+      testerEn,
+      teamIdOverride: options?.teamId ?? '',
+      effectiveDate: cliEffective || envEffective,
+      effectiveDateSource: cliEffective ? 'cli' : envEffective ? 'env' : null,
+      privacyOfficer: cliOfficer || envOfficer,
+      privacyOfficerSource: cliOfficer ? 'cli' : envOfficer ? 'env' : null,
+    });
+    results.push({ id: tfCheck.id, label: tfCheck.label, ok: tfCheck.ok, errors: tfCheck.errors });
+    return { ok: results.every((r) => r.ok), target: 'testflight', results, day0: tfCheck.day0 };
+  }
+
   return { ok: results.every((r) => r.ok), results };
+}
+
+/** Day-0 iOS TestFlight 전용 프리플라이트 단축 진입점 */
+export function runTestFlightPreflight(rootDir = DEFAULT_ROOT, options = {}) {
+  return runPreflight(rootDir, { ...options, target: 'testflight' });
 }
 
 function resolveRealPath(p) {
@@ -1065,16 +1411,45 @@ function resolveRealPath(p) {
 }
 
 if (process.argv[1] && resolveRealPath(path.resolve(process.argv[1])) === resolveRealPath(fileURLToPath(import.meta.url))) {
-  const jsonMode = process.argv.includes('--json');
-  const report = runPreflight(DEFAULT_ROOT);
-  if (jsonMode) {
+  const parsed = parsePreflightArgs(process.argv.slice(2));
+  if (parsed.error) {
+    console.error(
+      `rc1-preflight: ${parsed.error}\n사용: node scripts/rc1-preflight.mjs [--json] [--target rc1|testflight] [--team-id <TEAM_ID>] [--effective-date <YYYY-MM-DD>] [--privacy-officer <NAME>]`,
+    );
+    process.exit(2);
+  }
+
+  const report = runPreflight(DEFAULT_ROOT, {
+    target: parsed.target,
+    teamId: parsed.teamId,
+    effectiveDate: parsed.effectiveDate,
+    privacyOfficer: parsed.privacyOfficer,
+    env: process.env,
+  });
+
+  if (parsed.json) {
     console.log(JSON.stringify(report, null, 2));
   } else {
     for (const r of report.results) {
       console.log(`${r.ok ? 'PASS' : 'FAIL'} [${r.id}] ${r.label}`);
       for (const e of r.errors) console.log(`  - ${e}`);
     }
-    console.log(`\nRC1 preflight: ${report.ok ? 'PASS' : 'FAIL'} (${report.results.filter((r) => r.ok).length}/${report.results.length})`);
+    if (report.day0) {
+      const missingSlots = report.day0.ownerPlaceholders.filter((p) => p.status === 'missing');
+      console.log('\nDay-0 TestFlight 요약:');
+      console.log(
+        `  - Apple Team ID: ${report.day0.teamId.valid ? `${report.day0.teamId.effective} (${report.day0.teamId.source})` : `미설정/오류 (${report.day0.teamId.source})`}`,
+      );
+      console.log(
+        `  - 위젯 서명 전파: ${report.day0.widgetPropagation.ok ? `PASS (${report.day0.widgetPropagation.widgetBundleIdentifier}, ${report.day0.widgetPropagation.widgetAppGroups.join(', ')})` : '대기/실패'}`,
+      );
+      console.log(`  - 오너 미기입 칸(privacy-policy-tester): ${missingSlots.length}건`);
+      for (const slot of missingSlots) {
+        console.log(`      * ${slot.file}: ${slot.slot} [${slot.envVar}]`);
+      }
+    }
+    const prefix = parsed.target === 'testflight' ? 'RC1 TestFlight Day-0 preflight' : 'RC1 preflight';
+    console.log(`\n${prefix}: ${report.ok ? 'PASS' : 'FAIL'} (${report.results.filter((r) => r.ok).length}/${report.results.length})`);
   }
   process.exit(report.ok ? 0 : 1);
 }
