@@ -51,13 +51,14 @@ function Root() {
   const fontsReady = useAppFonts();
   const insets = useSafeAreaInsets();
   const [spike, setSpike] = useState<string | null>(null);
+  const [appStatusBar, setAppStatusBar] = useState<'light' | 'dark'>('dark');
   const screen = spike ? readParamsFrom(spike).screen : Platform.OS === 'web' ? PARAMS.screen : 'app';
   const p = spike ? readParamsFrom(spike) : PARAMS;
   if (!fontsReady) return <GestureHandlerRootView style={[styles.root, { backgroundColor: '#EFE8DA' }]} />;
   return (
     <GestureHandlerRootView style={styles.root}>
       {screen === 'app' && <NetBridge />}
-      {screen === 'app' && <GameApp onSpike={setSpike} />}
+      {screen === 'app' && <GameApp onSpike={setSpike} onStatusBarStyle={setAppStatusBar} />}
       {screen === 'app' && <LinkReceiver />}
       {screen === 'intro' && <IntroScreen />}
       {screen === 'card' && <DreamCardPreview />}
@@ -73,7 +74,7 @@ function Root() {
           <Text style={styles.backText}>{'← App' /* i18n-ignore: 개발 빌드 스파이크 화면 전용 */}</Text>
         </Pressable>
       )}
-      <StatusBar style={screen === 'night' ? 'light' : 'dark'} />
+      <StatusBar style={screen === 'night' ? 'light' : screen === 'app' ? appStatusBar : 'dark'} />
     </GestureHandlerRootView>
   );
 }

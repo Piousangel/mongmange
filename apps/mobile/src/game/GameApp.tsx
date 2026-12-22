@@ -65,6 +65,7 @@ import { rejectText } from './text';
 import { requestReview } from './review';
 import { createReviewAsker, firstDayNotifOf } from './reviewPolicy';
 import { seventhMorningIre } from './ireMorning';
+import { createSleepReleaseController, statusBarStyleOf } from './nightMorningRitual';
 import { isOn, useFeature } from '../features';
 import { useMongLook, useStrokeInks } from './look';
 import { t } from '../i18n';
@@ -116,7 +117,7 @@ function wakeAtReal(st: sim.State) {
 /** 개발 메뉴: 개발 빌드 = 전부, 내부 시험판 = 새 컨셉 v3 단추만(buildKind.ts), 운영·preview = 없음 */
 const DEV_MENU = devMenuMode({ dev: __DEV__, internalTest: INTERNAL_TEST });
 
-export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
+export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: string) => void; onStatusBarStyle?: (style: 'light' | 'dark') => void }) {
   ensureBoot();
   useSyncReduceMotion();
   useLocale();
@@ -168,6 +169,7 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
   const [developed, setDeveloped] = useState<{ card: sim.DreamCard; line: sim.MorningLine } | null>(null);
   const [line, setLine] = useState('');
   const [noteOpen, setNoteOpen] = useState(false);
+  const [noteViewerOpen, setNoteViewerOpen] = useState(false);
   /** K3 위기 안전 바닥 · strong 쪽지(메모리 전용, 세이브·클라우드 흔적 0) */
   const [crisisSession, setCrisisSession] = useState<CrisisSessionState>(CRISIS_SESSION_INITIAL);
   const crisisSessionRef = useRef<CrisisSessionState>(CRISIS_SESSION_INITIAL);
@@ -187,9 +189,10 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
   const [mealOpt, setMealOpt] = useState(false);
   const mealOfferOn = useFeature('mealNudgeOffer');
   const [screenReader, setScreenReader] = useState(false);
-  /** V8 연적 풀림 연출 중(오늘 말이 물에 풀리는 2초). 끝나면 재운다 */
+  /** V8 연적 풀림 연출 중(오늘 말이 물에 풀리는 2초). 끝나거나 앱이 백그라운드로 가면 즉시 재운다 */
   const [release, setRelease] = useState<{ key: number; strokeId: string; motion: 'water' | 'fade' } | null>(null);
-  const releasing = useRef(false);
+  const sleepRelease = useRef<ReturnType<typeof createSleepReleaseController> | null>(null);
+  if (!sleepRelease.current) sleepRelease.current = createSleepReleaseController();
   // 벼루 시트 갈기(눌러 시작·눌러 멈춤, 리뷰 2차 L-d). 앱 상태로도 멈춰야 해서 앱이 쥔다(L 리뷰 N3). ref = 이벤트 처리용 정본, state = 그리기용
   const sheetGrindAt = useRef<number | null>(null);
   const [sheetGrindStart, setSheetGrindStart] = useState<number | null>(null);
@@ -270,6 +273,8 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
         sound.resume();
         setNowT(now());
       } else if (st === 'background') {
+        // 연적 풀림(2초) 중 바로 화면을 잠그거나 백그라운드로 가면 즉시 재우기를 확정해 알림 예약·다음 날 정산이 어긋나지 않게 한다
+        sleepRelease.current?.flush();
         // 앱을 닫으면 조용한 구간·첫 터치 대기를 푼다(다시 열면 새 반김이 정한다, 리뷰 2차 H2)
         quiet.current = quietStep(quiet.current, { type: 'background' });
         firstTouch.current = null;
@@ -729,6 +734,16 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
     }, 600);
   }, [kind, later]);
 
+  // 언마운트 시 진행 중인 연적 풀림 확정 및 일회성 문구·복귀 타이머 정리
+  useEffect(
+    () => () => {
+      sleepRelease.current?.flush();
+      if (lineTimer.current) clearTimeout(lineTimer.current);
+      if (returnTimer.current) clearTimeout(returnTimer.current);
+    },
+    [],
+  );
+
   // ── 환경음: 낮 = 종이 공기, 밤·아침 물 = 밤 물소리(조수가 다 찬 2400ms 뒤). 엔진이 원하는 환경음을 기억한다 ──
   const prevKind = useRef<Kind>('intro');
   useEffect(() => {
@@ -751,6 +766,26 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
       if (t) clearTimeout(t);
     };
   }, [kind, developed]);
+
+  // 낮 홈을 벗어나면(밤·아침·긋기 전환) 누르고 있던 문지르기·갈기 루프 소리가 남지 않게 멈춘다
+  useEffect(() => {
+    if (kind !== 'day') {
+      sound.stop('rub');
+      sound.stop('inkGrind');
+    }
+  }, [kind]);
+
+  // 실제 기기 상태바 밝기 동기화(밤 수면·물 위 아침·어두운 카드 크게 보기 = 'light', 한지 화면·덮개 = 'dark')
+  const statusBarStyle = statusBarStyleOf({
+    futureSave: snap.futureSave,
+    kind,
+    morningDeveloped: developed !== null,
+    lightFullCover: nameSheet !== null || wordSheet.cover,
+    darkFullCover: noteOpen && noteViewerOpen,
+  });
+  useEffect(() => {
+    onStatusBarStyle?.(statusBarStyle);
+  }, [statusBarStyle, onStatusBarStyle]);
 
   // 벼루 시트 갈기: 0.1초마다 칸을 다시 그리고 6칸에 닿으면 저절로 멈춘다. 시트가 안 보이면(닫기·잠·아침·화면 내림) 멈춘다(간 만큼 남음, D-03)
   const inkSheetShown = inkSheetOpen && kind === 'day';
@@ -808,6 +843,7 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
       cloudOpen !== false ||
       dataOpen ||
       metricsOpen ||
+      release !== null ||
       crisisSession.noteOpen ||
       (state ? isCrisisDay(crisisSession, state.dayIndex) : false),
   });
@@ -872,16 +908,23 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
         ink: v3.inkCells(full),
         cue,
         mealSlide,
-        onInkstoneTap: () => setInkSheetOpen(true),
+        onInkstoneTap: () => {
+          if (sleepRelease.current?.isActive()) return;
+          setInkSheetOpen(true);
+        },
         // 스크린리더 벼루 동작: 시트를 열지 않고 첫 열린 종류를 바로 건넨다. 못 건네는 때는 시트와 같은 한 줄만 읽어 준다
         onInkstoneFeed: (kind) => {
+          if (sleepRelease.current?.isActive()) return;
           const sh = v3.mealSheet(full);
           const block = kind === 'meal' ? sh.spoon : sh.treat;
           if (block !== 'ok') return announce(block === 'noInk' ? t('v3.inkstone.spoonNoInk') : t(kind === 'meal' ? 'v3.inkstone.again' : 'v3.inkstone.treatAgain'));
           if (kind === 'meal' && sh.meals[0]) dispatch({ type: 'offer', kind: 'meal', item: sh.meals[0] });
           if (kind === 'treat' && sh.treats[0]) dispatch({ type: 'offer', kind: 'treat', item: sh.treats[0] });
         },
-        onGrindA11y: () => grindForA11y(),
+        onGrindA11y: () => {
+          if (sleepRelease.current?.isActive()) return;
+          grindForA11y();
+        },
         caption,
         mourn: homeMournOf(state?.cards ?? [], cardScenes),
         heart: v3.heartLookOfState(full, homeMournOf(state?.cards ?? [], cardScenes)),
@@ -1020,6 +1063,7 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
         v3={v3Home}
         actions={{
           onBrush: () => {
+            if (sleepRelease.current?.isActive()) return;
             const f = getV3();
             if (!f) {
               setMode('stroke');
@@ -1031,13 +1075,21 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
             else if (!block) setWordSheet((cur) => ({ ...cur, open: true }));
           },
           // v3에서는 '획' 문구(12-02 몸 획 폐기) 대신 한 마디 문구 — 웹 미리보기 12-09에서 발견
-          onBrushBlocked: () => flash(t(getV3() ? 'v3.line.used' : 'line.brushBlocked'), 4000),
-          onGrindStart: () => sound.play('inkGrind'),
+          onBrushBlocked: () => {
+            if (sleepRelease.current?.isActive()) return;
+            flash(t(getV3() ? 'v3.line.used' : 'line.brushBlocked'), 4000);
+          },
+          onGrindStart: () => {
+            if (sleepRelease.current?.isActive()) return;
+            sound.play('inkGrind');
+          },
           onGrindEnd: (ms) => {
             sound.stop('inkGrind');
+            if (sleepRelease.current?.isActive()) return;
             dispatch({ type: 'grind', durationMs: ms });
           },
           onSleep: () => {
+            if (sleepRelease.current?.isActive()) return;
             // A 시점: 연적을 탭하면 물이 오기 전에 이름 자리가 열린다(잘 수 있을 때만 — 졸리지 않으면 지금처럼 '아직 안 졸려요')
             if (state.phase === 'awake' && sim.canPutToSleep(state, now()) && namePromptNow(state, 'sleep')) {
               openNameAsk(state, 'sleep');
@@ -1046,27 +1098,22 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
             // V8 연적 = 내려놓기: 오늘 쓴 말이 있으면 물이 풀어 수면 무늬가 된 뒤(2초) 재운다. 말이 없거나 졸리지 않으면 곧장 보낸다(막지 않음)
             const f = getV3();
             const word = f ? v3.todaysWord(f) : null;
-            if (f && state.phase === 'awake' && !releasing.current) {
+            if (f && state.phase === 'awake') {
               const plan = dropperPlan({ canSleep: sim.canPutToSleep(state, now()), wordToday: word !== null, reduceMotion: isReduceMotion() });
               if (plan.steps[0] !== 'release' || !word) {
                 dispatch({ type: 'putToSleep' });
                 return;
               }
-              releasing.current = true;
-              setRelease({ key: ++cueSeq.current, strokeId: word.strokeId, motion: plan.motion });
-              announce(t('v3.release.a11y'));
-              later(
-                () => {
-                  releasing.current = false;
-                  setRelease(null);
-                  dispatch({ type: 'putToSleep' });
-                },
-                plan.releaseMs,
-                { flushOnUnmount: true },
-              );
+              sleepRelease.current?.start({
+                ms: plan.releaseMs,
+                onStartUi: () => setRelease({ key: ++cueSeq.current, strokeId: word.strokeId, motion: plan.motion }),
+                onAnnounce: () => announce(t('v3.release.a11y')),
+                onEndUi: () => setRelease(null),
+                onCommit: () => dispatch({ type: 'putToSleep' }),
+              });
               return;
             }
-            if (!releasing.current) dispatch({ type: 'putToSleep' });
+            dispatch({ type: 'putToSleep' });
           },
           onPet: (x, y, holdMs, moveSpeed) => {
             sound.stop('rub');
@@ -1075,13 +1122,20 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
               dispatch({ type: 'tap', target: 'body', holdMs, ...toW(x, y) });
             } else dispatch({ type: 'tap', target: 'body', holdMs, moveSpeed, ...toW(x, y) });
           },
-          onRubStart: () => sound.play('rub'),
+          onRubStart: () => {
+            if (sleepRelease.current?.isActive()) return;
+            sound.play('rub');
+          },
           onPaper: (x, y) => {
             setInkChanging(false); // 먹 바꾸기 중 종이를 누르면 네 자루를 거둔다(그대로 둠)
             dispatch({ type: 'tap', target: 'paper', holdMs: 0, ...toW(x, y) });
           },
-          onNote: () => setNoteOpen(true),
+          onNote: () => {
+            if (sleepRelease.current?.isActive()) return;
+            setNoteOpen(true);
+          },
           onChooseInk: (ink) => {
+            if (sleepRelease.current?.isActive()) return;
             // 먹 고르기(M1, H2): 첫날(첫 밤 전) = 몸의 먹(이미 그은 획도 다시 스밈), 그 뒤 = 먹 바꾸기(새 획에만). 규칙은 sim chooseInk.
             // 이름은 화면에 쓰지 않고 스크린리더에만
             const firstDay = state.dayIndex === 0;
@@ -1178,7 +1232,7 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
           }}
         />
       )}
-      {notifPrompt && kind === 'day' && nameSheet === null && !crisisSession.noteOpen && !noteOpen && !crisisSheetOpen && !wordSheet.open && !inkSheetOpen && cloudOpen === false && !dataOpen && !metricsOpen && (
+      {notifPrompt && kind === 'day' && nameSheet === null && !crisisSession.noteOpen && !noteOpen && !crisisSheetOpen && !wordSheet.open && !inkSheetOpen && cloudOpen === false && !dataOpen && !metricsOpen && !release && (
         <View
           style={[styles.prompt, { bottom: insets.bottom + 28, maxHeight: Math.max(160, height - insets.top - insets.bottom - 56) }]}
           accessibilityViewIsModal
@@ -1211,6 +1265,7 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
         <NoteSheet
           visible={noteOpen}
           onClose={() => setNoteOpen(false)}
+          onViewerOpenChange={setNoteViewerOpen}
           onCrisis={() => {
             setNoteOpen(false);
             setCrisisSheetOpen(true);
@@ -1328,6 +1383,7 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
           v3Only={DEV_MENU === 'v3'}
           onSpike={onSpike}
           onReset={() => {
+            sleepRelease.current?.cancel();
             setDeveloped(null);
             setMode('home');
             setIntroPlaying(false);

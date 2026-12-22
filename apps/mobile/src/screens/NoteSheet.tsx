@@ -41,9 +41,12 @@ export function NoteSheet({
   metrics,
   cardMongOf,
   onCrisis,
+  onViewerOpenChange,
 }: {
   /** K3 안전 바닥('이야기 나눌 곳', heart-grain 8-5): 노트를 열면 맨 위 첫 번째 초점에 둔다 */
   onCrisis?: () => void;
+  /** 지난 카드 크게 보기(어두운 전면 오버레이) 열림 여부 — 상태바 밝기 동기화용 */
+  onViewerOpenChange?: (open: boolean) => void;
   /**
    * v3 지난 꿈 카드의 몽망이(아침과 같은 차림 — 애도 날이면 사물 0·볕, 리뷰 M1). 카드마다 그 카드의 말로 판정한다(GameApp, core isGriefCard).
    * 없으면(v2) 지금 카드 그대로. 공유 줄(ShareBar)에는 넘기지 않는다(G4)
@@ -85,6 +88,11 @@ export function NoteSheet({
       setTagOpen(false);
     }
   }, [visible]);
+  const viewerOpen = visible && viewing !== null;
+  useEffect(() => {
+    onViewerOpenChange?.(viewerOpen);
+    return () => onViewerOpenChange?.(false);
+  }, [viewerOpen, onViewerOpenChange]);
   // iOS VoiceOver는 accessibilityLiveRegion(Android 전용)을 읽지 않는다 → 저장 오류가 새로 뜰 때 1회 읽어 준다
   useEffect(() => {
     if (!visible || saveError === null) {
