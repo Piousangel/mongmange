@@ -6,6 +6,7 @@ import { GestureDetector, useTapGesture } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedReaction, useAnimatedStyle, useDerivedValue, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PARAMS, clamp01, clock, ease, easeOut, springStep } from '../render/clock';
+import { reduceMotion, useSyncReduceMotion } from '../render/reduceMotion';
 import { NO_GAZE, gazeOffset, type Gaze } from '../render/gaze';
 import { blinkAt, blinkShape, breathAt, wobble } from '../render/idle';
 import { Mongmangi, REST_FRAME, type BodyFrame } from '../render/Mongmangi';
@@ -14,7 +15,6 @@ import { Caption, Paper, SERIF, layout, styles as ui } from './ui';
 import { t } from '../i18n';
 import { KText, useFontScale } from '../ui/type';
 
-const RM = PARAMS.rm;
 const GRAMMAR = grammarOf(PARAMS.grammar);
 const NEVER = 1e12;
 
@@ -52,6 +52,7 @@ export function IntroScreen({
   const pet = (x: number, y: number) => hooks?.onPet?.(x, y);
   const done = () => hooks?.onDone?.();
   const { width, height } = useWindowDimensions();
+  useSyncReduceMotion();
   const insets = useSafeAreaInsets();
   const fs = useFontScale();
   const L = layout(width, height);
@@ -78,7 +79,7 @@ export function IntroScreen({
     },
   );
 
-  const landAt = useDerivedValue(() => dropAt.value + (RM ? 300 : 400));
+  const landAt = useDerivedValue(() => dropAt.value + (reduceMotion.value ? 300 : 400));
 
   // 탭 처리(제스처 worklet과 스크린리더 동작이 같이 쓴다)
   const handleTap = (ex: number, ey: number, onUI: boolean) => {
@@ -101,7 +102,7 @@ export function IntroScreen({
         dropAt.value = t;
         dropX.value = Math.min(Math.max(e.x, width * 0.3), width * 0.7);
       }
-      openAt.value = Math.max(t, dropAt.value + (RM ? 300 : 400));
+      openAt.value = Math.max(t, dropAt.value + (reduceMotion.value ? 300 : 400));
   };
   const tap = useTapGesture({
     onActivate: (e) => {
@@ -111,6 +112,7 @@ export function IntroScreen({
   });
 
   const frame = useDerivedValue<BodyFrame>(() => {
+    const rm = reduceMotion.value;
     const t = clock.value;
     const land = landAt.value;
     const open = openAt.value;
@@ -122,14 +124,14 @@ export function IntroScreen({
     if (t < dropAt.value) ink = 0;
     else if (t < land) {
       const k = (t - dropAt.value) / 400;
-      if (RM) {
+      if (rm) {
         ink = clamp01((t - dropAt.value) / 300);
       } else {
         y = -0.1 * height + (oy + 0.1 * height) * k * k;
         sx = 0.82;
         sy = 1.18;
       }
-    } else if (!RM) {
+    } else if (!rm) {
       // 착지: 눌렸다가 감쇠하며 돌아옴
       const d = t - land;
       const sq = Math.exp(-d / 140) * Math.cos(d / 55);
@@ -137,26 +139,26 @@ export function IntroScreen({
       sy = 1 - 0.2 * sq;
     }
     const alive = t >= land;
-    const b = alive && !RM ? breathAt(t - land, 2800) : 0;
+    const b = alive && !rm ? breathAt(t - land, 2800) : 0;
     sx *= 1 - 0.01 * b;
     sy *= 1 + 0.02 * b;
     // 기다림 떨림(6초, 9초): 진폭 0.02W, 짧게
-    if (!RM && open >= NEVER) {
+    if (!rm && open >= NEVER) {
       const w6 = wobble(t - t0.value - 6000, 9, 5) + wobble(t - t0.value - 9000, 9, 5);
       sx += 0.02 * w6;
     }
     // 쓰다듬기: v2 = 눌림 0.9 · 100ms → 복원, v3 = 몸 모양 그대로 고개·번짐·빗(shapeLock)
-    const petR = petResponse(t - petAt.value, RM, shapeLock);
+    const petR = petResponse(t - petAt.value, rm, shapeLock);
     sx *= petR.sx;
     sy *= petR.sy;
     // 빗: 착지 0.8초 뒤 0.6초에 걸쳐 돋음
     const combStart = Math.max(land + 800, t0.value + 3200);
-    const grow = RM ? (t >= combStart ? 1 : 0) : ease((t - combStart) / 600);
+    const grow = rm ? (t >= combStart ? 1 : 0) : ease((t - combStart) / 600);
     // 눈: 처음엔 먹이 덮고 있다. 열림 = 먹이 갈라지는 시작 120ms + 완성 900ms
     let blink = 1;
     if (t >= open) {
       const d = t - open;
-      blink = RM ? 1 - clamp01(d / 200) : 1 - (d < 120 ? 0.25 * easeOut(d / 120) : 0.25 + 0.75 * easeOut((d - 120) / 900));
+      blink = rm ? 1 - clamp01(d / 200) : 1 - (d < 120 ? 0.25 * easeOut(d / 120) : 0.25 + 0.75 * easeOut((d - 120) / 900));
       // 열린 뒤 한 번 깜빡(80/40/120) → 그다음은 아이들 깜빡임
       blink = Math.max(blink, blinkShape(d - 1150));
       if (d > 6000) blink = Math.max(blink, blinkAt(t, open + 3500));
@@ -176,7 +178,7 @@ export function IntroScreen({
     let w2 = b * 0.8;
     if (jd >= 0 && jd < 2200) {
       eyeMix = jd < 120 ? jd / 120 : jd < 1800 ? 1 : 1 - (jd - 1800) / 400;
-      if (!RM) {
+      if (!rm) {
         const press = jd < 120 ? jd / 120 : 0;
         const rel = jd >= 120 ? springStep(jd - 120, 10, 260) : 0;
         const squash = jd < 120 ? 1 - 0.15 * press : 0.85 + 0.15 * rel + 0.08 * Math.sin(Math.min((jd - 120) / 450, 1) * Math.PI);
@@ -193,8 +195,8 @@ export function IntroScreen({
       }
     }
     // 번짐 고리: 착지 800ms 퍼짐, 눈 열림 1400ms 한 번 더
-    let ringScale = alive ? (RM ? 1 : 0.35 + 0.65 * easeOut((t - land) / 800)) : 0.3;
-    if (t >= open && !RM) ringScale *= 1 + 0.22 * Math.sin(clamp01((t - open) / 1400) * Math.PI);
+    let ringScale = alive ? (rm ? 1 : 0.35 + 0.65 * easeOut((t - land) / 800)) : 0.3;
+    if (t >= open && !rm) ringScale *= 1 + 0.22 * Math.sin(clamp01((t - open) / 1400) * Math.PI);
     if (hop > 0) ringScale *= 1 - hop * 1.5;
     return {
       ...REST_FRAME,

@@ -12,14 +12,13 @@ import { useFeature } from '../features';
 import { useStrokeInks } from '../game/look';
 import { ireScreenPlan } from '../game/ireMorning';
 import { t } from '../i18n';
-import { PARAMS } from '../render/clock';
+import { useReduceMotion } from '../render/reduceMotion';
 import { IreSketch } from '../render/ireSketch/IreSketch';
 import { shareIre, type IreShareResult } from '../share/ireVideo';
 import { shareSupported } from '../share/shareCard';
 import { KText, track } from '../ui/type';
 import { Paper, SANS, SERIF } from './ui';
 
-const FADE_MS = PARAMS.rm ? 300 : 700;
 const NOTE_MS = 4000;
 
 export function IreMorning({
@@ -42,6 +41,7 @@ export function IreMorning({
 }) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const fadeMs = useReduceMotion() ? 300 : 700;
   const plan = ireScreenPlan({ mourn: false });
   const shareOn = useFeature('share') && shareSupported();
   const strokeInks = useStrokeInks(state);
@@ -86,7 +86,7 @@ export function IreMorning({
   // 그림 + 글 덩이(제목·한 줄·버튼·'낮으로')가 한 화면에 들어가게 그림 폭을 정한다
   const sketchW = Math.max(160, Math.min(width - 40, 360, (height - insets.top - insets.bottom - 330) / sketch.height));
   return (
-    <Animated.View entering={FadeIn.duration(FADE_MS)} style={[StyleSheet.absoluteFill, { backgroundColor: PALETTE.day.bg }]} testID="ire-morning" accessibilityViewIsModal>
+    <Animated.View entering={FadeIn.duration(fadeMs)} style={[StyleSheet.absoluteFill, { backgroundColor: PALETTE.day.bg }]} testID="ire-morning" accessibilityViewIsModal>
       <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
         <Paper width={width} height={height} />
       </Canvas>

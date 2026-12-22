@@ -21,7 +21,7 @@ describe('한지 놓기', () => {
   it('MorningScreen이 놓을 때 sheetRelease를 쓰고 withSpring(0, SHEET_RETURN)으로 되돌린다(한 프레임 대입 0)', () => {
     const src = readFileSync(path.join(__dirname, '../src/screens/MorningScreen.tsx'), 'utf8');
     const fin = src.slice(src.indexOf('onFinalize'), src.indexOf('onFinalize') + 500);
-    expect(fin).toMatch(/sheetRelease\(drag\.value, RM\)/);
+    expect(fin).toMatch(/sheetRelease\(drag\.value, reduceMotion\.value\)/);
     expect(fin).toMatch(/withSpring\(0, SHEET_RETURN\)/);
     expect(fin).not.toMatch(/else drag\.value = 0;/);
   });

@@ -10,14 +10,13 @@ import Animated, { useAnimatedStyle, useSharedValue } from 'react-native-reanima
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '../i18n';
 import { useLater } from '../lib/useLater';
-import { PARAMS, clamp01, clock } from '../render/clock';
+import { clamp01, clock } from '../render/clock';
+import { isReduceMotion, reduceMotion, useSyncReduceMotion } from '../render/reduceMotion';
 import { SealMark } from '../render/SealMark';
 import { KText, SANS, SERIF, track, useFontScale } from '../ui/type';
 import { ERR_KEY, nameInputState } from './nameInput';
 
-const RM = PARAMS.rm;
-/** 인장이 찍힌 뒤 창이 닫히기까지(찍힘 160ms + 바라볼 틈) */
-const CLOSE_AFTER_MS = RM ? 300 : 900;
+/** 인장이 찍힌 뒤 창이 닫히기까지(찍힘 160ms + 바라볼 틈, 동작 줄이기면 300ms) */
 export type NameSheetMode = 'ask' | 'rename';
 
 export function NameSheet({
@@ -37,6 +36,7 @@ export function NameSheet({
   onClose: (named: boolean) => void;
 }) {
   const { width } = useWindowDimensions();
+  useSyncReduceMotion();
   const insets = useSafeAreaInsets();
   const fs = useFontScale();
   const later = useLater();
@@ -62,10 +62,11 @@ export function NameSheet({
   const canConfirm = st.ok && !unchanged && !stamped;
   const stampAt = useSharedValue(-1e9);
   const sealSt = useAnimatedStyle(() => {
+    const rm = reduceMotion.value;
     const d = clock.value - stampAt.value;
     if (d < 0) return { opacity: 0.35, transform: [{ scale: 1 }] };
-    const k = RM ? 1 : clamp01(d / 160);
-    return { opacity: 0.35 + 0.65 * k, transform: [{ scale: RM ? 1 : 1.35 - 0.35 * k }] };
+    const k = rm ? 1 : clamp01(d / 160);
+    return { opacity: 0.35 + 0.65 * k, transform: [{ scale: rm ? 1 : 1.35 - 0.35 * k }] };
   });
 
   const confirm = () => {
@@ -82,7 +83,7 @@ export function NameSheet({
     stampAt.value = clock.value;
     AccessibilityInfo.announceForAccessibility(t('name.stamped.a11y', { name: text }));
     onConfirm(text);
-    later(() => onClose(true), CLOSE_AFTER_MS);
+    later(() => onClose(true), isReduceMotion() ? 300 : 900);
   };
 
   const inputW = Math.min(300, width - 48);

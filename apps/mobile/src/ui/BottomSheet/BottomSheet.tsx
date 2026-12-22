@@ -37,7 +37,7 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '../../i18n';
 import { useLater } from '../../lib/useLater';
-import { PARAMS } from '../../render/clock';
+import { reduceMotion, useReduceMotion } from '../../render/reduceMotion';
 import { KText, SANS, SERIF, track } from '../type';
 import { trackKeyboardLift } from './keyboardLift';
 import {
@@ -115,8 +115,7 @@ export function BottomSheet({
   const C = PALETTE[theme];
   const insets = useSafeAreaInsets();
   const later = useLater();
-  const sysRM = useSystemReduceMotion();
-  const rm = PARAMS.rm || sysRM;
+  const rm = useReduceMotion();
   // 리뷰 M5: 배열 동일성이 아니라 값으로 비교한다 — 인라인 배열을 넘겨도 다시 그릴 때마다 재스냅하지 않는다
   const snapKey = JSON.stringify(snapPoints);
   const snaps = useMemo(() => JSON.parse(snapKey) as SnapPoint[], [snapKey]);
@@ -245,7 +244,7 @@ export function BottomSheet({
   const settle = (target: number, velocity: number) => {
     'worklet';
     const b = bounds();
-    const d = settleDuration(target - pos.value, velocity, rm, OPEN_MS);
+    const d = settleDuration(target - pos.value, velocity, reduceMotion.value, OPEN_MS);
     const closing = closable && shouldClose(target, b.closed);
     if (!closing) {
       const k = b.positions.findIndex((x) => Math.abs(x - target) < 0.5);
@@ -513,23 +512,6 @@ export function BottomSheet({
       </GestureHandlerRootView>
     </Modal>
   );
-}
-
-/** 시스템 '동작 줄이기'를 앱 사용 중 바꿔도 따른다(리뷰 L4 — Reanimated useReducedMotion은 시작할 때 한 번만 읽음) */
-function useSystemReduceMotion(): boolean {
-  const [on, setOn] = useState(false);
-  useEffect(() => {
-    let alive = true;
-    void AccessibilityInfo.isReduceMotionEnabled().then((v) => {
-      if (alive) setOn(v);
-    });
-    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', setOn);
-    return () => {
-      alive = false;
-      sub.remove();
-    };
-  }, []);
-  return on;
 }
 
 const DEFAULT_SNAPS: readonly SnapPoint[] = ['content'];

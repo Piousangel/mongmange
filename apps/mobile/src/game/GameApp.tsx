@@ -26,6 +26,7 @@ import { StrokeScreen } from '../screens/StrokeScreen';
 import { SANS, SERIF, layout, styles as ui } from '../screens/ui';
 import { KText, track } from '../ui/type';
 import { PARAMS } from '../render/clock';
+import { isReduceMotion, useSyncReduceMotion } from '../render/reduceMotion';
 import { WaterRelease } from '../render/WaterRelease';
 import { useLater } from '../lib/useLater';
 import { syncWidgetValue } from '../widget/sync';
@@ -117,6 +118,7 @@ const DEV_MENU = devMenuMode({ dev: __DEV__, internalTest: INTERNAL_TEST });
 
 export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
   ensureBoot();
+  useSyncReduceMotion();
   useLocale();
   const snap = useGame();
   const { state, meta } = snap;
@@ -154,7 +156,6 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
   /** 72h 이상·기다림: 첫 터치에 이어질 몸짓(메모리에만 — 앱을 닫으면 다음 돌아옴이 새로 정한다) */
   /** I-262 하던 일 하다 돌아보기: 열림 직후 1.2초 안의 하던 일 → 돌아봄 → 반김. 메모리에만(터치·앱 닫기·깸에서 거둔다) */
   const busyRun = useRef<{ plan: BusyPlan; openAt: number; timers: ReturnType<typeof setTimeout>[]; greet: () => void } | null>(null);
-  const sysReduceMotion = useRef(false);
   const firstTouch = useRef<{ cue: GreetCue; intensity: number; notBefore: number } | null>(null);
   /** 낮 홈이 아닐 때(아침 카드·인트로) 난 반김은 낮 홈에 들어갈 때 보인다 — 반김은 마지막 한 번만(리뷰 L2) */
   const greetQueue = useRef<GreetQueue<() => void>>(emptyGreetQueue());
@@ -290,19 +291,6 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
     };
   }, [sheetGrind, mealAsk]);
 
-  // I-262: 시스템 모션 줄이기(하던 일 0 · 눈 정면 정지 0.4초)
-  useEffect(() => {
-    AccessibilityInfo.isReduceMotionEnabled()
-      .then((on) => {
-        sysReduceMotion.current = on;
-      })
-      .catch(() => {});
-    const sub = AccessibilityInfo.addEventListener('reduceMotionChanged', (on) => {
-      sysReduceMotion.current = on;
-    });
-    return () => sub.remove();
-  }, []);
-
   // ── sim 효과 → 소리·문구·알림 ──
   useEffect(() => {
     /** 반김 몸짓 하나(마시기 없음). 강도 칸 = closeness 구간 */
@@ -333,7 +321,7 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
       const mourn = b && st ? homeMournOf(st.cards, v3.cardScenes({ sim: st, v3: b })) : false;
       const open = readBusyOpenNow();
       const crisisNow = st ? isCrisisDay(crisisSessionRef.current, st.dayIndex) : false;
-      const plan = planBusy({ lightReturn: longAway, mourn, crisis: crisisNow, reduceMotion: PARAMS.rm || sysReduceMotion.current, seed: open.seed, prev: open.prev });
+      const plan = planBusy({ lightReturn: longAway, mourn, crisis: crisisNow, reduceMotion: isReduceMotion(), seed: open.seed, prev: open.prev });
       if (!plan) return greet();
       if (plan.busy) saveBusyOpenNow(open.seed, plan.busy);
       const openAt = Date.now();
@@ -482,7 +470,7 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
               mealDrop.current = null;
               if (drop) {
                 // I-230: 놓은 자리로 가로 이동 → 도착하면 같은 대답(먹 방울은 놓은 자리에서). 같은 offer 규칙을 탔으므로 정·꿈·먹 양에 새로 쓰는 것 0
-                const plan = slidePlan({ dropX: drop.x, width, cueMs: cueLength(cueKind), rm: PARAMS.rm || sysReduceMotion.current });
+                const plan = slidePlan({ dropX: drop.x, width, cueMs: cueLength(cueKind), rm: isReduceMotion() });
                 const key = ++cueSeq.current;
                 setMealSlide({ key, x: drop.x, y: drop.y, item: e.item, ...plan });
                 // 다 돌아오면 비운다: 붓 화면에 다녀와 홈이 다시 마운트돼도 지난 이동·놓은 점을 다시 재생하지 않는다(PM 리뷰)
@@ -1059,25 +1047,23 @@ export function GameApp({ onSpike }: { onSpike: (screen: string) => void }) {
             const f = getV3();
             const word = f ? v3.todaysWord(f) : null;
             if (f && state.phase === 'awake' && !releasing.current) {
-              void AccessibilityInfo.isReduceMotionEnabled().catch(() => false).then((sysRM) => {
-                const plan = dropperPlan({ canSleep: sim.canPutToSleep(state, now()), wordToday: word !== null, reduceMotion: PARAMS.rm || sysRM });
-                if (plan.steps[0] !== 'release' || !word) {
+              const plan = dropperPlan({ canSleep: sim.canPutToSleep(state, now()), wordToday: word !== null, reduceMotion: isReduceMotion() });
+              if (plan.steps[0] !== 'release' || !word) {
+                dispatch({ type: 'putToSleep' });
+                return;
+              }
+              releasing.current = true;
+              setRelease({ key: ++cueSeq.current, strokeId: word.strokeId, motion: plan.motion });
+              announce(t('v3.release.a11y'));
+              later(
+                () => {
+                  releasing.current = false;
+                  setRelease(null);
                   dispatch({ type: 'putToSleep' });
-                  return;
-                }
-                releasing.current = true;
-                setRelease({ key: ++cueSeq.current, strokeId: word.strokeId, motion: plan.motion });
-                announce(t('v3.release.a11y'));
-                later(
-                  () => {
-                    releasing.current = false;
-                    setRelease(null);
-                    dispatch({ type: 'putToSleep' });
-                  },
-                  plan.releaseMs,
-                  { flushOnUnmount: true },
-                );
-              });
+                },
+                plan.releaseMs,
+                { flushOnUnmount: true },
+              );
               return;
             }
             if (!releasing.current) dispatch({ type: 'putToSleep' });

@@ -13,7 +13,7 @@ import { DreamCard } from '../render/dreamCard/DreamCard';
 import { DreamCardThumb, strokesForCard } from '../render/dreamCard/DreamCardThumb';
 import { ShareBar, cardA11y, cardLabels, nightName } from './cardText';
 import type { Meta } from '../game/store';
-import { PARAMS } from '../render/clock';
+import { useReduceMotion } from '../render/reduceMotion';
 import { KText, track } from '../ui/type';
 import { BottomSheet } from '../ui/BottomSheet';
 import { SANS, SERIF } from './ui';
@@ -296,10 +296,11 @@ function CardViewer({ card, strokes, onClose, look, owner, mong }: { card: sim.D
 
 /** 먹·한지 토글: 켜짐 = 먹색 바탕 + 한지색 알, 꺼짐 = 한지 바탕 + 담묵 테 */
 export function InkToggle({ value, onChange, label }: { value: boolean; onChange: (v: boolean) => void; label: string }) {
+  const rm = useReduceMotion();
   const k = useSharedValue(value ? 1 : 0);
   useEffect(() => {
-    k.value = withTiming(value ? 1 : 0, { duration: PARAMS.rm ? 0 : 180 });
-  }, [value, k]);
+    k.value = withTiming(value ? 1 : 0, { duration: rm ? 0 : 180 });
+  }, [value, rm, k]);
   const knob = useAnimatedStyle(() => ({ transform: [{ translateX: 3 + k.value * 20 }] }));
   const track_ = useAnimatedStyle(() => ({ backgroundColor: k.value > 0.5 ? PALETTE.day.text : PALETTE.day.bgShade }));
   return (

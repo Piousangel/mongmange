@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type Gest
 import Animated, { Easing, cancelAnimation, runOnJS, useAnimatedReaction, useAnimatedStyle, useDerivedValue, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PARAMS, clamp01, clock, ease, easeOut } from '../render/clock';
+import { isReduceMotion, reduceMotion, useSyncReduceMotion } from '../render/reduceMotion';
 import { lockShape, petResponse } from '../render/shapeLock';
 import { habitCueAt, restLean } from '../render/habit';
 import { NO_GAZE, gazeOffset, type Gaze } from '../render/gaze';
@@ -25,8 +26,8 @@ import type { SlidePlan } from '../game/mealDrop';
 import { ITEM_DOT } from './V3Sheets';
 import { CAPTION_FADE_MS, CAPTION_HOLD_MS, NIGHT_TITLE_K, inkstoneA11yActions, inkstoneGesture, nightTitleChange, v3HomeTitle } from '../game/v3Flow';
 
-const RM = PARAMS.rm;
-const TIDE_MS = RM ? 400 : 2400;
+const TIDE_NORMAL_MS = 2400;
+const TIDE_RM_MS = 400;
 const HOLD_MIN_MS = sim.LEDGER.holdMinMs;
 
 export interface HomeActions {
@@ -126,6 +127,7 @@ export function GameHome({
   v3?: V3Home | null;
 }) {
   const { width, height } = useWindowDimensions();
+  useSyncReduceMotion();
   const insets = useSafeAreaInsets();
   const fs = useFontScale();
   const L = layout(width, height);
@@ -160,7 +162,7 @@ export function GameHome({
   useEffect(() => {
     if (asleep && !wasAsleep.current) {
       tideAt.value = clock.value;
-      nightAt.value = clock.value + TIDE_MS;
+      nightAt.value = clock.value + (isReduceMotion() ? TIDE_RM_MS : TIDE_NORMAL_MS);
     }
     if (!asleep) {
       tideAt.value = 1e12;
@@ -204,8 +206,12 @@ export function GameHome({
     prevSoak.current = soakKey;
   }, [soakKey, soakAt]);
 
-  const level = useDerivedValue(() => (RM ? clamp01((clock.value - tideAt.value) / TIDE_MS) : ease((clock.value - tideAt.value) / TIDE_MS)));
-  const nightK = useDerivedValue(() => (RM ? level.value : clamp01((level.value - 0.3) / 0.35)));
+  const level = useDerivedValue(() => {
+    const rm = reduceMotion.value;
+    const tideMs = rm ? TIDE_RM_MS : TIDE_NORMAL_MS;
+    return rm ? clamp01((clock.value - tideAt.value) / tideMs) : ease((clock.value - tideAt.value) / tideMs);
+  });
+  const nightK = useDerivedValue(() => (reduceMotion.value ? level.value : clamp01((level.value - 0.3) / 0.35)));
   // 12-02 결정 6: 제목 낮/밤은 밤 팔레트 문턱(nightK ≥ 0.5)을 넘는 순간에만 JS로 알린다(프레임마다 렌더하지 않음)
   const [nightTitle, setNightTitle] = useState(asleep);
   const v3On = !!v3;
@@ -219,15 +225,16 @@ export function GameHome({
   );
 
   const frame = useDerivedValue<BodyFrame>(() => {
+    const rm = reduceMotion.value;
     const t = clock.value;
     const sd0 = t - soakAt.value;
-    const soakK = RM || sd0 < 0 || sd0 > 1200 ? 0 : sd0 < 150 ? sd0 / 150 : 1 - (sd0 - 150) / 1050;
+    const soakK = rm || sd0 < 0 || sd0 > 1200 ? 0 : sd0 < 150 ? sd0 / 150 : 1 - (sd0 - 150) / 1050;
     const nk = nightK.value;
     // V6a 버릇: 쉬는 낮에만, 이미 있는 가족 몸짓 하나를 마시기 없이(애도 날·밤·문지르는 중 없음)
     const habit = heartHabit && nightK.value === 0 && rubbing.value === 0 ? habitCueAt(heartHabit, t, cue.value) : null;
     const ac = habit ?? cue.value;
-    const ap = answerPose(ac, answerDt(ac, t), RM);
-    const b = RM ? 0 : breathAt(t, ap.breathMs > 0 ? ap.breathMs : nk > 0.5 ? 4400 : 3200);
+    const ap = answerPose(ac, answerDt(ac, t), rm);
+    const b = rm ? 0 : breathAt(t, ap.breathMs > 0 ? ap.breathMs : nk > 0.5 ? 4400 : 3200);
     const oxLive = ox + slide.value;
     const g = gazeOffset(gaze.value, t, oxLive, oy, L.wpx);
     // 대답 시선은 gazeMax 비율(몸 크기·비율은 건드리지 않는다 — QA-3 R8·R9)
@@ -238,15 +245,15 @@ export function GameHome({
     let sx = 1 - 0.01 * b + 0.04 * nk;
     let sy = 1 + 0.02 * b - 0.04 * nk;
     // 쓰다듬기: v2 = 눌림 0.9 · 100ms → 복원(아트 8절), v3 = 몸 모양 그대로 고개·번짐·빗(12-02 '말랑 변형 0' — shapeLock)
-    const pet = petResponse(t - petAt.value, RM, v3On);
+    const pet = petResponse(t - petAt.value, rm, v3On);
     sx *= pet.sx;
     sy *= pet.sy;
     // 붓이 막혔을 때: 붓 쪽을 보고 작게 고개를 젓는다(700ms)
     const sd = t - shakeAt.value;
-    const shake = !RM && sd >= 0 && sd < 700 ? 0.07 * wobble(sd, 3, 4) : 0;
+    const shake = !rm && sd >= 0 && sd < 700 ? 0.07 * wobble(sd, 3, 4) : 0;
     // 문지르기: 번짐이 1.2초 주기로 숨 쉼, 눈은 기쁨 호
     const rub = rubbing.value;
-    const bleed = 1 + rub * (RM ? 0.15 : 0.15 + 0.15 * Math.sin((t / 1200) * Math.PI * 2));
+    const bleed = 1 + rub * (rm ? 0.15 : 0.15 + 0.15 * Math.sin((t / 1200) * Math.PI * 2));
     // 부르기 대답(가락): 빗 튕김 +120ms(아트 8절). 모션 줄이기도 빗은 움직인다('눈·빗만')
     const fd = t - flickAt.value - 120;
     const fl = fd >= 0 && fd < 1400 ? wobble(fd, 3.2, 2.2) : 0;
@@ -283,9 +290,9 @@ export function GameHome({
       // 첫날 먹 고르기 = 이미 그은 획이 고른 먹으로 다시 스민다: 짧은 번짐 1200ms 한 번(아트 판정 항목, 모션 줄이기면 없음)
       fresh: records.map(() => soakK),
       // 붓 꼬리(README 3절): T1 세움 → T2 천천히 흔듦(대기) → 밤 T3 감음
-      ...homeBrushField(brushOn, t, enterAt.value, flickAt.value, cue.value, nk, RM, mournHome, petAt.value),
+      ...homeBrushField(brushOn, t, enterAt.value, flickAt.value, cue.value, nk, rm, mournHome, petAt.value),
       // M1 반가움 두 획: 꼬리 T1과 같은 계기 · 10초 안 다시 띄우지 않음 · 애도 0
-      mark: homeMarkAlpha(brushOn, t, enterAt.value, flickAt.value, cue.value, RM, mournHome) * (1 - nk),
+      mark: homeMarkAlpha(brushOn, t, enterAt.value, flickAt.value, cue.value, rm, mournHome) * (1 - nk),
     };
   });
 
@@ -294,20 +301,22 @@ export function GameHome({
   const shown = [0, 1, 2].map((i) => DELAYS[i]! !== Infinity);
   const blocked = sim.strokeBlock(state) !== null;
   const alpha = useDerivedValue(() => {
+    const rm = reduceMotion.value;
     const t = clock.value - mountAt.value;
     return DELAYS.map((d, i) => {
       if (d === Infinity) return 0;
-      const k = RM ? (t >= d ? 1 : 0) : easeOut((t - d) / 600);
+      const k = rm ? (t >= d ? 1 : 0) : easeOut((t - d) / 600);
       // 오늘 획을 그었으면 붓은 옅게(라벨 글자 대신 상태를 그림으로)
       return k * (i === 0 && blocked ? 0.45 : 1);
     });
   });
   const sealSt = useAnimatedStyle(() => {
+    const rm = reduceMotion.value;
     const d = clock.value - mountAt.value - 400;
-    const k = RM ? (d >= 0 ? 1 : 0) : clamp01(d / 160);
+    const k = rm ? (d >= 0 ? 1 : 0) : clamp01(d / 160);
     return { opacity: reveal === 'first' ? 0 : k, transform: [{ scale: reveal === 'first' ? 1 : 1.35 - 0.35 * k }] };
   });
-  const titleSt = useAnimatedStyle(() => ({ opacity: reveal === 'first' ? 0 : RM ? 1 : easeOut((clock.value - mountAt.value - 600) / 600) }));
+  const titleSt = useAnimatedStyle(() => ({ opacity: reveal === 'first' ? 0 : reduceMotion.value ? 1 : easeOut((clock.value - mountAt.value - 600) / 600) }));
 
   const tideU = useDerivedValue(() => ({ res: [width, height], level: level.value, time: clock.value / 1000 }));
   const dim = useDerivedValue(() => nightK.value);
@@ -472,15 +481,16 @@ export function GameHome({
     : {};
   // 마시기: 먹 방울이 사물(붓·벼루)에서 몸으로 빨려 든다(1.2초)
   const drop = useDerivedValue(() => {
+    const rm = reduceMotion.value;
     const c = cue.value;
     const dt = answerDt(c, clock.value);
     // I-262 하던 일(먹 방울 좇기): 방울이 몸 앞을 건너가고 눈이 따라간다(마시기 아님 — 몸으로 빨려 들지 않는다). 모션 줄이기는 하던 일 0
-    if (!RM && c.kind === CUE.busyDrop && dt >= 0 && dt < BUSY_RUN_MS) {
+    if (!rm && c.kind === CUE.busyDrop && dt >= 0 && dt < BUSY_RUN_MS) {
       const bp = busyDropPath(dt / BUSY_RUN_MS);
       return { x: ox + slide.value + bp.x * L.wpx, y: oy + bp.y * L.wpx, r: 8, o: bp.o };
     }
     // 모션 줄이기면 먹 방울이 날아가지 않는다(리뷰 L7)
-    if (RM || !drinks(c.kind) || dt < 0 || dt >= DRINK_MS) return { x: -99, y: -99, r: 0, o: 0 };
+    if (rm || !drinks(c.kind) || dt < 0 || dt >= DRINK_MS) return { x: -99, y: -99, r: 0, o: 0 };
     const e = ease(dt / DRINK_MS);
     return { x: c.fromX + (ox + slide.value - c.fromX) * e, y: c.fromY + (oy - c.fromY) * e - Math.sin(Math.PI * e) * L.wpx * 0.6, r: 9 * (1 - 0.65 * e), o: 0.85 * (1 - 0.3 * e) };
   });
@@ -495,7 +505,7 @@ export function GameHome({
   });
   const wakeSt = useAnimatedStyle(() => {
     const dt = clock.value - nightAt.value - (soothe ? 3600 : 0);
-    return { opacity: RM ? (dt >= 0 ? 1 : 0) : clamp01(dt / 600) };
+    return { opacity: reduceMotion.value ? (dt >= 0 ? 1 : 0) : clamp01(dt / 600) };
   });
   const objTop = L.objectsY - 32;
   const bigText = fs >= 1.5;
@@ -719,7 +729,7 @@ function CaptionBand({ text, top }: { text: string; top: number }) {
   const at = useSharedValue(clock.value);
   const st = useAnimatedStyle(() => {
     const dt = clock.value - at.value;
-    const k = dt < 0 ? 0 : RM ? (dt < CAPTION_HOLD_MS + CAPTION_FADE_MS ? 1 : 0) : dt < 240 ? dt / 240 : dt < CAPTION_HOLD_MS ? 1 : 1 - clamp01((dt - CAPTION_HOLD_MS) / CAPTION_FADE_MS);
+    const k = dt < 0 ? 0 : reduceMotion.value ? (dt < CAPTION_HOLD_MS + CAPTION_FADE_MS ? 1 : 0) : dt < 240 ? dt / 240 : dt < CAPTION_HOLD_MS ? 1 : 1 - clamp01((dt - CAPTION_HOLD_MS) / CAPTION_FADE_MS);
     return { opacity: k };
   });
   return (
@@ -751,7 +761,7 @@ function ObjLabel({ text, i, alpha, asleep, small }: { text: string; i: number; 
 
 /** 졸릴 때 연적이 숨 쉬듯 밝아짐(2.4초) */
 function Breath() {
-  const st = useAnimatedStyle(() => ({ opacity: RM ? 0.4 : 0.15 + 0.3 * (0.5 + 0.5 * Math.sin((clock.value / 2400) * Math.PI * 2)) }));
+  const st = useAnimatedStyle(() => ({ opacity: reduceMotion.value ? 0.4 : 0.15 + 0.3 * (0.5 + 0.5 * Math.sin((clock.value / 2400) * Math.PI * 2)) }));
   return <Animated.View pointerEvents="none" style={[styles.breath, st]} />;
 }
 
