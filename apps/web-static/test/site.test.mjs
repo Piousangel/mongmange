@@ -197,6 +197,8 @@ describe('/privacy 두 모드(PM 11-25 웹 리뷰 결정)', () => {
       expect(h).not.toMatch(/id="s-1-2"/);
       expect(t, `${lang}: ML Kit·손글씨 인식 문장 0`).not.toMatch(/ML Kit|손글씨 인식|Digital Ink|handwriting recognition/i);
       for (const s of [w.s11, w.mail, w.d30, CONTACT, OFFICER]) expect(t, `${lang}: ${s}`).toContain(s);
+      // Android Google Play 비공개 테스트 + iOS TestFlight 겸용 기재 확인(App Store Guideline 5.1.1 정합성)
+      for (const s of ['Google Play', 'TestFlight', 'iCloud', 'Apple Inc.']) expect(t, `${lang}: ${s}`).toContain(s);
       // 옛 출시 전 안내의 '지금 받는 것 = 테스트 신청 메일뿐' 문장은 빌드 2는 서버로 보내는 것이 없고 기기 안 정보를 설명하므로 이 문장은 쓰지 않는다
       expect(t).not.toMatch(/테스트 신청 메일뿐|Only email asking to join|The only personal information we receive now/);
       expect(h).not.toMatch(/id="s-1[4-9]"|id="s-17"/);

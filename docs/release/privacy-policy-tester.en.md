@@ -1,6 +1,6 @@
 # Privacy Policy for the Mongmangi Test Build
 
-- Applies to: the Mongmangi **closed test build** (Google Play closed test, Android), emails asking to join the test, and launch-notice emails
+- Applies to: the Mongmangi **closed test build** (Android Google Play closed test, iOS TestFlight), emails asking to join the test, and launch-notice emails
 - Effective date: [Posting date — owner to fill]
 - Contact: hello@mongmang.ink
 
@@ -20,7 +20,7 @@ This test build does not send information to our server or to other companies. U
 
 ### 1-1. App update checks
 
-- This test build does not send update checks. New versions come through Google Play. If the full release sends update checks, we will describe them in that version's Privacy Policy.
+- This test build does not send update checks. New versions come through Google Play or Apple TestFlight. If the full release sends update checks, we will describe them in that version's Privacy Policy.
 
 ## 2. Information stored only on your device
 
@@ -31,18 +31,18 @@ The following is stored only on your device and is not sent to us. It is deleted
 - Usual visit hours (which hours of the day you open the App), time away, last visit time, install time — used so your Mongmangi can seem to recognize you
 - Settings (notifications, sound, reduced motion and so on); when the App was first launched; whether it was closed normally and how many times in a row it ended abnormally
 - Device tilt is used in the moment to make your Mongmangi glance around. It is not stored.
-- If device backup (Android Auto Backup) is on, your game record may be included in your own Google account backup. We have no access to that backup.
+- If device backup (Android Auto Backup, iOS iCloud Backup) is on, your game record may be included in your own Google or Apple account backup. We have no access to that backup.
 
 ## 3. Notifications, saving and sharing cards
 
 - The App uses only local notifications scheduled on your device. We do not collect push tokens. You choose whether to allow notifications when first asked, and you can turn them off anytime in your device settings.
 - A morning dream card is saved or shared only when you tap to do so, through your device's standard share sheet to the app you choose. We do not receive it.
-- The rating prompt is shown by Google Play itself. We do not receive your rating or whether you rated.
+- The rating prompt is shown by Google Play or the Apple App Store itself. We do not receive your rating or whether you rated.
 
 ## 4. Emails asking to join the test
 
-- What we receive: the email address and content of emails asking to join the Android closed test.
-- What it is used for: only to add your address to the tester list of the Google Play closed test and to send you test information.
+- What we receive: the email address and content of emails asking to join the Android or iOS closed test.
+- What it is used for: only to add your address to the tester list of the Google Play closed test or Apple TestFlight and to send you test information.
 - How it reaches us: email sent to hello@mongmang.ink is forwarded by Cloudflare Email Routing to the operator's Gmail. It is not stored on our server. Emails are read only by the operator (a person) and are not passed to AI tools.
 - When it is deleted: 30 days after the official launch, we delete the emails we received and your address in the tester list. If you ask earlier, we delete it right away.
 - Launch-notice email: the email address you leave in the Google Form to be told when the app launches is deleted after we send the launch notice once.
@@ -65,6 +65,7 @@ We use the following providers. Because they are foreign companies or use facili
 | Recipient (contact) | Country | Items | When and how | Purpose | Retention |
 |---|---|---|---|---|---|
 | Google LLC (https://support.google.com/policies?p=privpol_privts) — Google Play Console | United States (company) | Tester email address | When you are added as a tester | Managing the closed test's testers | Removed from the list 30 days after the official launch |
+| Apple Inc. (www.apple.com/legal/privacy/contact) — App Store Connect and TestFlight | United States (company) | Tester email address | When you are added as an iOS TestFlight tester; TLS | Managing iOS TestFlight closed-test testers and delivering builds | Removed from the list 30 days after the official launch |
 | Google LLC — Google Groups | United States (company) | Tester email address | When you join the tester group; TLS | Managing the closed test's testers | Group deleted 30 days after the official launch |
 | Google LLC — Google Forms and Sheets | United States (company) | Email address and answers you leave when asking to join the test or for a launch notice | When you submit the form; TLS | Receiving requests, sending one launch notice | Deleted after the launch notice is sent (test-request answers: 30 days after the official launch) |
 | Cloudflare, Inc. (privacyquestions@cloudflare.com) — Email Routing | United States | Sender's email address, the email (forwarded only; content not stored) | When you email us; TLS | Forwarding to the operator's mailbox | Content not stored |
