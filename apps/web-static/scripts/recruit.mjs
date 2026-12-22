@@ -58,7 +58,7 @@ const COPY = {
     noReward: '보상이나 별점, 스토어 리뷰 요청은 없어요. 비공개 테스트 기간에는 스토어 리뷰를 남길 수도 없어요.',
     eligH: '참여 조건',
     eligRows: [
-      ['대상 기기', 'Android 휴대폰 (iPhone 테스트는 아직 열지 않았어요)'],
+      ['대상 기기', 'Android 휴대폰 (iOS TestFlight 테스트는 준비 중이라 아직 열지 않았어요)'],
       ['대상 연령', '만 14세 이상'],
       ['필요한 계정', 'Google Play에 로그인된 Google 계정 이메일'],
       ['유지 기간', '설치 뒤 14일 연속 옵트인 유지'],
@@ -102,7 +102,7 @@ const COPY = {
     noReward: 'We do not offer rewards or ask for ratings or store reviews. Closed test builds cannot be reviewed on the store anyway.',
     eligH: 'Requirements',
     eligRows: [
-      ['Device', 'Android phone (testing on iPhone has not opened yet)'],
+      ['Device', 'Android phone (iOS TestFlight testing is in preparation and has not opened yet)'],
       ['Age', '14 and over'],
       ['Account', 'Google account email signed in to Google Play'],
       ['Duration', 'Stay opted in for 14 consecutive days after installing'],
@@ -127,7 +127,7 @@ const COPY = {
 export function renderRecruitBody({ lang, scope, facts, ui, contact, fig, pathOf }) {
   const c = COPY[lang];
   const actions = `<div class="actions"><a class="btn" href="${esc(RECRUIT_FORM_URL)}" rel="noopener">${esc(c.formBtn)}</a><a class="btn-sub" href="${esc(RECRUIT_GROUP_URL)}" rel="noopener">${esc(c.groupBtn)}</a></div>`;
-  return `<section id="top" aria-labelledby="top-h" class="hero">
+  return `<section id="top" aria-labelledby="top-h" class="hero recruit-hero">
 ${fig('face', lang, { eager: true, caption: false })}
 <h1 id="top-h">${esc(c.h1)}</h1>
 <p class="tagline">${esc(facts.tagline)}</p>

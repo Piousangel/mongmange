@@ -102,6 +102,10 @@
         "source": "/delete/**",
         "headers": [
           {
+            "key": "Content-Security-Policy",
+            "value": "frame-ancestors 'none'"
+          },
+          {
             "key": "Cache-Control",
             "value": "public, max-age=300"
           },
@@ -114,6 +118,10 @@
       {
         "source": "/delete",
         "headers": [
+          {
+            "key": "Content-Security-Policy",
+            "value": "frame-ancestors 'none'"
+          },
           {
             "key": "Cache-Control",
             "value": "public, max-age=300"

@@ -95,11 +95,12 @@ describe.each(['full', 'pages'])('라이브 결함 1차 — %s 범위', (scope) 
     }
   });
 
-  it('내비·푸터 링크의 눌리는 높이가 44px(2.75rem) 이상', () => {
+  it('내비·푸터 링크의 눌리는 높이가 44px(2.75rem) 이상(48px/3rem)', () => {
     const { pages, read } = get(scope);
     for (const pg of pages) {
       const css = /<style>([\s\S]*?)<\/style>/.exec(read(pg.file))[1];
-      expect(css, pg.file).toMatch(/header nav a, footer ul a \{[^}]*min-height: 2\.75rem/);
+      const rem = Number(/header nav a, footer ul a \{[^}]*min-height:\s*(\d+(?:\.\d+)?)rem/.exec(css)?.[1] ?? 0);
+      expect(rem, pg.file).toBeGreaterThanOrEqual(2.75);
     }
   });
 

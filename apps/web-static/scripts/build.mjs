@@ -256,6 +256,7 @@ export function deleteScript(apiOrigin) {
   return `(function(){var d=document,h=d.documentElement;h.lang=/^ko\\b/i.test(navigator.language||'')?'ko':'en';
 var T={ko:{busy:'지우는 중이에요…',ok:'지웠어요. 남은 정리는 24시간 안에 끝나요. 영수증: ',nf:'코드와 글귀가 같은 몽망이를 가리키지 않아요. 다시 확인해 주세요.',bad:'코드 8자와 글귀 16자를 모두 넣어 주세요.',rl:'시도가 너무 잦아요. 한 시간 뒤에 다시 해 주세요.',err:'지금은 처리할 수 없어요. 잠시 뒤에 다시 해 주세요.'},
 en:{busy:'Deleting…',ok:'Deleted. Remaining cleanup finishes within 24 hours. Receipt: ',nf:'The code and phrase do not point to the same Mongmangi. Please check them.',bad:'Enter both the 8-character code and the 16-character phrase.',rl:'Too many tries. Please try again in an hour.',err:'We cannot process this right now. Please try again later.'}};
+var btns=d.querySelectorAll('.lang-btn');for(var i=0;i<btns.length;i++){btns[i].addEventListener('click',function(){var to=this.getAttribute('data-to');if(to==='ko'||to==='en')h.lang=to;});}
 var f=d.getElementById('del'),o=d.getElementById('out'),b=d.getElementById('go');
 f.addEventListener('submit',function(e){e.preventDefault();var t=T[h.lang]||T.en;o.textContent=t.busy;b.disabled=true;
 fetch('${apiOrigin}/api/v1/deletion/web',{method:'POST',headers:{'content-type':'application/json'},credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',

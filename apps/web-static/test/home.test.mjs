@@ -272,11 +272,12 @@ describe('외부 자원 0·자체 스크립트만·한영 짝·접근성', () =>
     }
   });
 
-  it('눌리는 높이 44px(2.75rem): 버튼과 본문 속 링크 목록', () => {
+  it('눌리는 높이 44px(2.75rem) 이상(48px/3rem): 버튼과 본문 속 링크 목록', () => {
     const css = /<style>([\s\S]*?)<\/style>/.exec(withBtn.read('index.html'))[1];
-    expect(css).toMatch(/\.btn\s*\{[^}]*min-height:\s*2\.75rem/);
-    expect(css).toMatch(/\.links a[^{]*\{[^}]*min-height:\s*2\.75rem/);
-    expect(css).toMatch(/header nav a[^{]*\{[^}]*min-height:\s*2\.75rem/);
+    const minRem = (re) => Number(re.exec(css)?.[1] ?? 0);
+    expect(minRem(/\.btn\s*\{[^}]*min-height:\s*(\d+(?:\.\d+)?)rem/)).toBeGreaterThanOrEqual(2.75);
+    expect(minRem(/\.links a[^{]*\{[^}]*min-height:\s*(\d+(?:\.\d+)?)rem/)).toBeGreaterThanOrEqual(2.75);
+    expect(minRem(/header nav a[^{]*\{[^}]*min-height:\s*(\d+(?:\.\d+)?)rem/)).toBeGreaterThanOrEqual(2.75);
   });
 
   it('동작 줄이기: 움직임(transition·animation)은 prefers-reduced-motion: no-preference 안에서만 쓰고 reduce에서 끈다', () => {
