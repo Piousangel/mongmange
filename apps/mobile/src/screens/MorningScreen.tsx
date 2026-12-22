@@ -1,6 +1,6 @@
 import { BlurMask, Canvas, Oval, RoundedRect } from '@shopify/react-native-skia';
 import { COMB_REST, PALETTE, bodyScaleOf, grammarOf, sim, type CardMongSpec, type MongLook, type v3 } from '@mong/core';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { gazeOffset, type Gaze } from '../render/gaze';
@@ -9,14 +9,14 @@ import { lockShape } from '../render/shapeLock';
 import { Mongmangi, REST_FRAME, type BodyFrame } from '../render/Mongmangi';
 import { KText, track, useFontScale } from '../ui/type';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
-import Animated, { runOnJS, useAnimatedStyle, useDerivedValue, useSharedValue, withSpring, cancelAnimation } from 'react-native-reanimated';
+import Animated, { runOnJS, useAnimatedReaction, useAnimatedStyle, useDerivedValue, useSharedValue, withSpring, cancelAnimation } from 'react-native-reanimated';
 import { SHEET_RETURN, morningCardLayout, sheetDrag, sheetRelease } from './morningLift';
 import { firstDreamText, morningLine, visibleCaption } from '../game/text';
 import { useFeature } from '../features';
 import { displayName } from '../game/naming';
 import { dayName, t } from '../i18n';
 import { PARAMS, clamp01, clock, easeOut } from '../render/clock';
-import { isReduceMotion, reduceMotion, useSyncReduceMotion } from '../render/reduceMotion';
+import { reduceMotion, useSyncReduceMotion } from '../render/reduceMotion';
 import { NightWater } from './HomeScreen';
 import { Paper, SANS, SERIF, layout, styles as ui } from './ui';
 import { DreamCard } from '../render/dreamCard/DreamCard';
@@ -24,6 +24,7 @@ import { strokesForCard } from '../render/dreamCard/DreamCardThumb';
 import { cardLabels, cardA11y, ShareBar } from './cardText';
 import { IreMorning } from './IreMorning';
 import { morningNext, type MorningStage } from '../game/ireMorning';
+import { morningDoneVisible } from '../game/nightMorningRitual';
 
 /** 물 빠짐 1600ms + 카드 800ms(아트 5·8절). Reduce Motion은 페이드 300ms + 카드 0ms */
 const DRAIN_NORMAL_MS = 1600;
@@ -84,14 +85,24 @@ export function MorningScreen({
   const [stage, setStage] = useState<MorningStage>('card');
   // 이레 그림이 덮인 동안 아래 카드 층(카드·공유 줄·접어 두기)은 읽지 않는다 — iOS는 IreMorning의 accessibilityViewIsModal, Android(TalkBack)는 이것(PM 리뷰)
   const underIre = stage === 'ire' ? ({ importantForAccessibility: 'no-hide-descendants', accessibilityElementsHidden: true } as const) : {};
-  // 라이브 카드(마블링 셰이더 2~3개 + makeDreamArt)는 물 빠짐 연출이 끝난 뒤에 마운트한다 — 셰이더 컴파일이 물 빠짐 프레임을 잡지 않게(v1.2 리뷰 ①)
+  // 라이브 카드(마블링 셰이더 2~3개 + makeDreamArt)는 물 빠짐 연출이 끝난 뒤에 마운트한다 — 셰이더 컴파일이 물 빠짐 프레임을 잡지 않게(v1.2 리뷰 ①).
+  // 타이머 스냅숏 대신 UI 스레드 k·cardK 완료 반응으로 이어, 물 빠짐 중 OS 동작 줄이기를 실시간 토글해도 시차가 없다.
   const [cardLive, setCardLive] = useState(!!developed);
+  const [cardSettled, setCardSettled] = useState(!!developed);
   useEffect(() => {
-    if (!developed || cardLive) return;
-    const drainMs = isReduceMotion() ? DRAIN_RM_MS : DRAIN_NORMAL_MS;
-    const id = setTimeout(() => setCardLive(true), drainMs);
-    return () => clearTimeout(id);
-  }, [developed, cardLive]);
+    if (!developed) {
+      setLifted(false);
+      setStage('card');
+      setCardLive(false);
+      setCardSettled(false);
+      liftAt.value = 1e12;
+      return;
+    }
+    if (liftAt.value > 1e11) {
+      setLifted(true);
+      liftAt.value = clock.value;
+    }
+  }, [developed, liftAt]);
 
   const lift = () => {
     if (lifted) return;
@@ -131,6 +142,20 @@ export function MorningScreen({
     if (rm) return k.value >= 1 ? 1 : 0;
     return easeOut((clock.value - liftAt.value - DRAIN_NORMAL_MS) / CARD_NORMAL_MS);
   });
+  useAnimatedReaction(
+    () => k.value >= 1,
+    (done, prev) => {
+      if (done && !prev) runOnJS(setCardLive)(true);
+    },
+    [],
+  );
+  useAnimatedReaction(
+    () => cardK.value >= 1,
+    (done, prev) => {
+      if (done && !prev) runOnJS(setCardSettled)(true);
+    },
+    [],
+  );
   const waterSt = useAnimatedStyle(() => ({ opacity: 1 - easeOut(k.value) }));
   const sheetSt = useAnimatedStyle(() => {
     const bob = reduceMotion.value ? 0 : Math.sin(clock.value / 1300) * 4;
@@ -178,13 +203,17 @@ export function MorningScreen({
     return { opacity: Math.min(1, c * 1.6), transform: [{ translateY: (sheetEndCy - cardCy) * (1 - c) }, { scale: s0 + (1 - s0) * c }] };
   });
   const textSt = useAnimatedStyle(() => ({ opacity: clamp01((cardK.value - 0.55) / 0.45) }));
-  // 스크린리더: 카드가 다 놓이면 모티프·아침 문장을 한 번 읽어 준다(건져 올리기 동작 결과 알림)
+  // 스크린리더: 카드가 다 놓인 순간(cardK >= 1) 모티프·아침 문장을 한 번 읽어 준다(OS 동작 줄이기 실시간 토글과 시차 없음)
+  const announcedNight = useRef<number | null>(null);
   useEffect(() => {
-    if (!developed) return;
-    const delayMs = isReduceMotion() ? DRAIN_RM_MS : DRAIN_NORMAL_MS + CARD_NORMAL_MS;
-    const id = setTimeout(() => AccessibilityInfo.announceForAccessibility(a11y), delayMs);
-    return () => clearTimeout(id);
-  }, [developed, a11y]);
+    if (!developed) {
+      announcedNight.current = null;
+      return;
+    }
+    if (!cardSettled || announcedNight.current === developed.card.night) return;
+    announcedNight.current = developed.card.night;
+    AccessibilityInfo.announceForAccessibility(a11y);
+  }, [developed, cardSettled, a11y]);
 
   // 몽망이: 수면 위에서 깨어나 한지를 함께 본다(리뷰 U7). 물이 빠지면 낮 먹색으로
   const grammar = useMemo(() => grammarOf(PARAMS.grammar), []);
@@ -315,10 +344,19 @@ export function MorningScreen({
           </ScrollView>
         </Animated.View>
       )}
-      {developed && stage === 'card' && (
-        <Pressable style={[styles.link, { bottom: insets.bottom + 18 }]} onPress={() => (morningNext(developed.line.kind, stage, !!ire) === 'ire' ? setStage('ire') : onDone())} accessibilityRole="button" accessibilityLabel={t('morning.done.a11y')} testID="card-done" hitSlop={8}>
-          <KText style={styles.linkText}>{t('morning.done')}</KText>
-        </Pressable>
+      {developed && morningDoneVisible({ developed: true, cardLive, stage }) && (
+        <Animated.View style={[styles.doneWrap, { bottom: insets.bottom + 18 }, textSt]} pointerEvents="box-none" {...underIre}>
+          <Pressable
+            style={styles.doneLink}
+            onPress={() => (morningNext(developed.line.kind, stage, !!ire) === 'ire' ? setStage('ire') : onDone())}
+            accessibilityRole="button"
+            accessibilityLabel={t('morning.done.a11y')}
+            testID="card-done"
+            hitSlop={8}
+          >
+            <KText style={styles.linkText}>{t('morning.done')}</KText>
+          </Pressable>
+        </Animated.View>
       )}
       {developed && ire && stage === 'ire' && <IreMorning state={state} week={ire.week} sketch={ire.sketch} look={look} omitNights={omitNights} onDone={onDone} />}
     </View>
@@ -344,6 +382,8 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   sheet: { position: 'absolute', borderRadius: 3, overflow: 'hidden' },
   link: { position: 'absolute', alignSelf: 'center', minHeight: 44, minWidth: 88, paddingHorizontal: 12, justifyContent: 'center', alignItems: 'center' },
+  doneWrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
+  doneLink: { minHeight: 44, minWidth: 88, paddingHorizontal: 12, justifyContent: 'center', alignItems: 'center' },
   foldLink: { minHeight: 44, minWidth: 88, paddingHorizontal: 12, justifyContent: 'center', alignItems: 'center', alignSelf: 'center' },
   linkText: { fontFamily: SANS, fontSize: 14, color: PALETTE.day.textSub, textDecorationLine: 'underline' },
   btn: {

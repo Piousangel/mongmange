@@ -4,7 +4,7 @@
 // 이 화면은 애도 여부를 보지 않는다(권유 문구·반짝임 0, 애도 빛은 IreSketch가 그린다). 움직임은 옅어짐뿐.
 import { PALETTE, type MongLook, type sim, type v3 } from '@mong/core';
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, BackHandler, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Canvas } from '@shopify/react-native-skia';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -60,6 +60,15 @@ export function IreMorning({
     },
     [],
   );
+  // Modal이 아닌 전체 덮개 View라 Android 하드웨어 뒤로 가기를 직접 받아 낮으로 넘긴다(공유 인코딩 중이면 언마운트 정리로 중단)
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      onDone();
+      return true;
+    });
+    return () => sub.remove();
+  }, [onDone]);
   const send = async () => {
     if (lock.current) return;
     lock.current = true;
@@ -86,7 +95,7 @@ export function IreMorning({
   // 그림 + 글 덩이(제목·한 줄·버튼·'낮으로')가 한 화면에 들어가게 그림 폭을 정한다
   const sketchW = Math.max(160, Math.min(width - 40, 360, (height - insets.top - insets.bottom - 330) / sketch.height));
   return (
-    <Animated.View entering={FadeIn.duration(fadeMs)} style={[StyleSheet.absoluteFill, { backgroundColor: PALETTE.day.bg }]} testID="ire-morning" accessibilityViewIsModal>
+    <Animated.View entering={FadeIn.duration(fadeMs)} style={[StyleSheet.absoluteFill, { backgroundColor: PALETTE.day.bg }]} testID="ire-morning" accessibilityViewIsModal onAccessibilityEscape={onDone}>
       <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
         <Paper width={width} height={height} />
       </Canvas>

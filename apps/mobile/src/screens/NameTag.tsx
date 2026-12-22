@@ -85,7 +85,7 @@ export function NameTag({
   const filled = Math.min(7, state.dayIndex + 1);
   const art = Math.min(220, width - 96);
   return (
-    <View style={[StyleSheet.absoluteFill, styles.root]} accessibilityViewIsModal testID="name-tag">
+    <View style={[StyleSheet.absoluteFill, styles.root]} accessibilityViewIsModal onAccessibilityEscape={onClose} testID="name-tag">
       <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 28, paddingBottom: insets.bottom + 24 }]}>
         <View style={styles.card} accessible accessibilityRole="summary" accessibilityLabel={t('tag.a11y', { name: main, ink: ink ?? '', born })}>
           <View style={styles.top}>

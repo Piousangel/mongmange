@@ -5,7 +5,7 @@ import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type Gest
 import Animated, { Easing, cancelAnimation, runOnJS, useAnimatedReaction, useAnimatedStyle, useDerivedValue, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PARAMS, clamp01, clock, ease, easeOut } from '../render/clock';
-import { isReduceMotion, reduceMotion, useSyncReduceMotion } from '../render/reduceMotion';
+import { reduceMotion, useSyncReduceMotion } from '../render/reduceMotion';
 import { lockShape, petResponse } from '../render/shapeLock';
 import { habitCueAt, restLean } from '../render/habit';
 import { NO_GAZE, gazeOffset, type Gaze } from '../render/gaze';
@@ -162,7 +162,7 @@ export function GameHome({
   useEffect(() => {
     if (asleep && !wasAsleep.current) {
       tideAt.value = clock.value;
-      nightAt.value = clock.value + (isReduceMotion() ? TIDE_RM_MS : TIDE_NORMAL_MS);
+      nightAt.value = 1e12;
     }
     if (!asleep) {
       tideAt.value = 1e12;
@@ -211,6 +211,14 @@ export function GameHome({
     const tideMs = rm ? TIDE_RM_MS : TIDE_NORMAL_MS;
     return rm ? clamp01((clock.value - tideAt.value) / tideMs) : ease((clock.value - tideAt.value) / tideMs);
   });
+  // 조수가 다 찬 순간을 UI 스레드에서 바로 기록해 전환 중 OS 동작 줄이기를 토글해도 nightAt 시차가 없게 한다
+  useAnimatedReaction(
+    () => level.value >= 1,
+    (done, prev) => {
+      if (done && !prev && nightAt.value > 1e11) nightAt.value = clock.value;
+    },
+    [],
+  );
   const nightK = useDerivedValue(() => (reduceMotion.value ? level.value : clamp01((level.value - 0.3) / 0.35)));
   // 12-02 결정 6: 제목 낮/밤은 밤 팔레트 문턱(nightK ≥ 0.5)을 넘는 순간에만 JS로 알린다(프레임마다 렌더하지 않음)
   const [nightTitle, setNightTitle] = useState(asleep);
@@ -383,6 +391,23 @@ export function GameHome({
   }, [namedKey, gaze]);
   // 몽망이 누르기: 응답자 이벤트로 누른 시간과 미세 이동을 잰다(Pressable은 이동을 주지 않는다)
   const press = useRef<{ t0: number; x: number; y: number; dist: number; rub: boolean; timer: ReturnType<typeof setTimeout> | null } | null>(null);
+  // 밤 전환·언마운트 시 누르고 있던 문지르기 타이머·갈기 상태를 즉시 정리한다
+  useEffect(() => {
+    if (!asleep) return;
+    if (press.current?.timer) clearTimeout(press.current.timer);
+    press.current = null;
+    rubbing.value = 0;
+    grindActive.current = false;
+  }, [asleep, rubbing]);
+  useEffect(
+    () => () => {
+      if (press.current?.timer) clearTimeout(press.current.timer);
+      press.current = null;
+      rubbing.value = 0;
+      grindActive.current = false;
+    },
+    [rubbing],
+  );
   const onBodyGrant = (e: GestureResponderEvent) => {
     const { pageX: x, pageY: y } = e.nativeEvent;
     const p = { t0: Date.now(), x, y, dist: 0, rub: false, timer: null as ReturnType<typeof setTimeout> | null };
