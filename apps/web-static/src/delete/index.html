@@ -10,35 +10,79 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src '{{CSP_DELETE_SCRIPT_HASH}}'; connect-src {{API_ORIGIN}}; base-uri 'none'; form-action 'none'; frame-ancestors 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; script-src '{{CSP_DELETE_SCRIPT_HASH}}'; connect-src {{API_ORIGIN}}; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>맡겨 둔 것 지우기 · Delete your data — 몽망이 키우기</title>
 <meta name="description" content="몽망이 키우기 서버에 맡긴 게임 기록과 공유 링크를 지우는 방법. How to delete the data you stored on the Mongmangi server.">
+<meta name="robots" content="index, follow">
+<link rel="canonical" href="{{SITE_ORIGIN}}/delete">
+<meta name="theme-color" content="#EFE8DA">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/icon.png" type="image/png" sizes="48x48">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <style>
-  :root { color-scheme: light; --paper: #EFE8DA; --ink: #1B1A18; --soft: #6B655B; --line: #CFC6B4; }
+  :root { color-scheme: light; --paper: #EFE8DA; --card: #F6F1E6; --ink: #1B1A18; --soft: #5E584F; --line: #CFC6B4; --field-border: #827A6E; --focus: #73582B; }
   * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
   html, body { margin: 0; background: var(--paper); color: var(--ink); }
-  body { padding: 40px 16px 56px; font: 16px/1.65 "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif; }
-  main { max-width: 560px; margin: 0 auto; }
-  h1 { font-size: 24px; font-weight: 600; margin: 0 0 12px; letter-spacing: -0.01em; }
-  h2 { font-size: 18px; font-weight: 600; margin: 32px 0 8px; }
+  body { font: 1.0625rem/1.7 "Apple SD Gothic Neo", "Noto Sans KR", system-ui, sans-serif; overflow-wrap: break-word; word-break: keep-all; }
+  .skip { position: absolute; left: -9999px; }
+  .skip:focus { left: 1rem; top: 1rem; display: inline-flex; align-items: center; min-height: 3rem; background: var(--ink); color: var(--paper); padding: .5rem 1rem; border-radius: .375rem; z-index: 100; text-decoration: none; }
+  .skip:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  header, main, footer { max-width: 38rem; margin: 0 auto; padding: 0 min(1.25rem, 4vw); }
+  header { padding-top: .5rem; padding-bottom: .5rem; display: flex; flex-wrap: wrap; gap: 0 .75rem; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--line); }
+  header .home { font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; min-height: 3rem; }
+  nav ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0 .5rem; font-size: .9375rem; }
+  nav a, footer ul a { display: inline-flex; align-items: center; justify-content: center; min-height: 3rem; min-width: 3rem; padding: .25rem .5rem; }
+  .lang-btn { font: inherit; font-size: .9375rem; font-weight: 600; color: var(--ink); background: var(--card); border: 1.5px solid var(--field-border); border-radius: 2rem; min-height: 3rem; min-width: 3rem; padding: .25rem .875rem; cursor: pointer; }
+  main { padding-top: 1.75rem; padding-bottom: 3.5rem; }
+  h1 { font-size: clamp(1.5rem, 4.2vw, 2rem); line-height: 1.28; font-weight: 700; margin: 0 0 .75rem; letter-spacing: -.015em; }
+  h2 { font-size: clamp(1.1875rem, 2.8vw, 1.4375rem); line-height: 1.35; font-weight: 700; margin: 2rem 0 .5rem; }
   p, li { color: var(--soft); }
-  ul { padding-left: 20px; }
-  strong { color: var(--ink); font-weight: 600; }
-  form { display: grid; gap: 12px; margin-top: 12px; }
-  label { display: grid; gap: 4px; font-size: 14px; color: var(--ink); }
-  input { font: inherit; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink);
-          min-height: 48px; text-transform: uppercase; letter-spacing: 0.06em; }
-  input:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid #8a6d3b; outline-offset: 2px; }
-  button { font: inherit; font-weight: 600; padding: 14px 16px; border: 0; border-radius: 12px; background: var(--ink); color: var(--paper); min-height: 48px; }
-  button:disabled { opacity: 0.5; }
-  #out { min-height: 1.6em; color: var(--ink); overflow-wrap: anywhere; }
-  a { color: var(--ink); }
-  html[lang="ko"] [lang="en"], html[lang="en"] [lang="ko"] { display: none; }
+  ul { padding-left: 1.25rem; }
+  strong { color: var(--ink); font-weight: 700; }
+  form { display: grid; gap: .875rem; margin: 1rem 0 1.5rem; }
+  label { display: grid; gap: .375rem; font-size: .9375rem; font-weight: 600; color: var(--ink); }
+  input { font: inherit; width: 100%; min-width: 0; padding: .75rem; border: 1.5px solid var(--field-border); border-radius: .625rem; background: #fff; color: var(--ink);
+          min-height: 3rem; text-transform: uppercase; letter-spacing: .06em; }
+  input:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  #go { font: inherit; font-weight: 700; width: 100%; padding: .75rem 1rem; border: 0; border-radius: .75rem; background: var(--ink); color: var(--paper); min-height: 3rem; cursor: pointer; }
+  #go:disabled { opacity: .5; }
+  #out { min-height: 1.6em; color: var(--ink); overflow-wrap: anywhere; margin: 0; }
+  a { color: var(--ink); text-underline-offset: .22em; }
+  main section p a { display: inline-flex; align-items: center; min-height: 3rem; padding: .25rem 0; overflow-wrap: anywhere; }
+  footer { padding-top: 1.25rem; padding-bottom: 2.5rem; border-top: 1px solid var(--line); font-size: .9375rem; color: var(--soft); }
+  footer ul { list-style: none; padding: 0; margin: .5rem 0 0; display: flex; flex-wrap: wrap; gap: 0 .5rem; }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+  html[lang="ko"] [lang="en"]:not(.lang-btn),
+  html[lang="en"] [lang="ko"]:not(.lang-btn),
+  html[lang="ko"] .lang-btn[data-to="ko"],
+  html[lang="en"] .lang-btn[data-to="en"] { display: none; }
 </style>
 </head>
 <body>
-<main>
+<a class="skip" href="#main"><span lang="ko">본문으로 건너뛰기</span><span lang="en">Skip to content</span></a>
+<header>
+  <a class="home" href="/" lang="ko">몽망이 키우기</a>
+  <a class="home" href="/en" lang="en">Mongmangi</a>
+  <nav aria-label="사이트" lang="ko">
+    <ul>
+      <li><a href="/">소개</a></li>
+      <li><a href="/privacy">개인정보</a></li>
+      <li><a href="/delete" aria-current="page">지우기</a></li>
+      <li><button type="button" class="lang-btn" data-to="en" lang="en">English</button></li>
+    </ul>
+  </nav>
+  <nav aria-label="Site" lang="en">
+    <ul>
+      <li><a href="/en">About</a></li>
+      <li><a href="/en/privacy">Privacy</a></li>
+      <li><a href="/delete" aria-current="page">Delete</a></li>
+      <li><button type="button" class="lang-btn" data-to="ko" lang="ko">한국어</button></li>
+    </ul>
+  </nav>
+</header>
+<main id="main">
   <section lang="ko">
     <h1>맡겨 둔 것 지우기</h1>
     <p>'맡겨 두기'나 '링크로 공유'를 켰다면 서버에 익명 계정이 있어요. 지우면 아래가 함께 사라지고 되돌릴 수 없어요.</p>
@@ -89,9 +133,21 @@
   <section lang="en">
     <h2>If you do not have the phrase</h2>
     <p>Without the phrase we cannot confirm it is you, so this page cannot delete it. If you have the app, delete from inside the app. If you do not open the app for 2 years, what you stored on the server is cleaned up automatically. <strong>Please do not email us your recovery phrase.</strong></p>
-    <p>See the <a href="/privacy">Privacy Policy</a> (section 12, your rights) for details.</p>
+    <p>See the <a href="/en/privacy">Privacy Policy</a> (section 12, your rights) for details.</p>
   </section>
 </main>
+<footer>
+  <p lang="ko">몽망이 키우기</p>
+  <p lang="en">Mongmangi</p>
+  <ul lang="ko">
+    <li><a href="/">소개</a></li>
+    <li><a href="/privacy">개인정보처리방침</a></li>
+  </ul>
+  <ul lang="en">
+    <li><a href="/en">About</a></li>
+    <li><a href="/en/privacy">Privacy Policy</a></li>
+  </ul>
+</footer>
 <script>{{DELETE_SCRIPT}}</script>
 </body>
 </html>

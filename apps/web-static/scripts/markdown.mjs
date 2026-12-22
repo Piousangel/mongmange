@@ -46,7 +46,7 @@ export function stripInternal(md) {
 }
 
 /** @returns {{ html: string, title: string, headings: {id:string,text:string,level:number}[] }} */
-export function markdownToHtml(md) {
+export function markdownToHtml(md, { tableLabel = '표' } = {}) {
   const lines = md.replace(/\r\n/g, '\n').split('\n');
   const html = [];
   const headings = [];
@@ -84,7 +84,7 @@ export function markdownToHtml(md) {
         continue;
       }
       html.push(
-        '<div class="table" role="region" tabindex="0" aria-label="표">' +
+        `<div class="table" role="region" tabindex="0" aria-label="${esc(tableLabel)}">` +
           `<table><thead><tr>${cells(head).map((c) => `<th scope="col">${inline(c)}</th>`).join('')}</tr></thead>` +
           `<tbody>${body.map((r) => `<tr>${cells(r).map((c) => `<td>${inline(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`,
       );
@@ -93,7 +93,7 @@ export function markdownToHtml(md) {
     if (/^>/.test(line)) {
       const quote = [];
       while (i < lines.length && /^>/.test(lines[i])) quote.push(lines[i++].replace(/^>\s?/, ''));
-      html.push(`<blockquote>${markdownToHtml(quote.join('\n')).html}</blockquote>`);
+      html.push(`<blockquote>${markdownToHtml(quote.join('\n'), { tableLabel }).html}</blockquote>`);
       continue;
     }
     if (isList(line)) {
