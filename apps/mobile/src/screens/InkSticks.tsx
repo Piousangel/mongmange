@@ -6,11 +6,11 @@ import { INK_TOKENS, PALETTE, sim } from '@mong/core';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { t } from '../i18n';
-import { PARAMS, clamp01, clock, easeOut } from '../render/clock';
+import { clamp01, clock, easeOut } from '../render/clock';
+import { reduceMotion, useSyncReduceMotion } from '../render/reduceMotion';
 import { KText } from '../ui/type';
 import { SANS } from './ui';
 
-const RM = PARAMS.rm;
 /** 자루 하나의 그림(pt). 사물 그림 28~36pt 안(아트 7-1) */
 const STICK_W = 11;
 const STICK_H = 34;
@@ -64,10 +64,11 @@ export function InkSticks({
 }
 
 function StickButton({ ink, i, shownAt, checked, onChoose, onName }: { ink: sim.InkId; i: number; shownAt: number; checked: boolean; onChoose: (ink: sim.InkId) => void; onName: (ink: sim.InkId) => void }) {
+  useSyncReduceMotion();
   const name = t('ink.name', { ink });
   // 하나씩 놓인다(120ms 간격, 300ms), 모션 줄이기면 바로
   const st = useAnimatedStyle(() => {
-    const k = RM ? 1 : easeOut(clamp01((clock.value - shownAt - i * 120) / 300));
+    const k = reduceMotion.value ? 1 : easeOut(clamp01((clock.value - shownAt - i * 120) / 300));
     return { opacity: k, transform: [{ translateY: (1 - k) * 6 }] };
   });
   return (

@@ -7,6 +7,7 @@ import { useAppFonts } from './src/ui/type';
 import { useLocale } from './src/i18n/react';
 import { GameApp } from './src/game/GameApp';
 import { PARAMS, readParamsFrom, useDriveClock } from './src/render/clock';
+import { useSyncReduceMotion } from './src/render/reduceMotion';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { IntroScreen } from './src/screens/IntroScreen';
 import { StrokeScreen } from './src/screens/StrokeScreen';
@@ -45,6 +46,7 @@ export default function App() {
 
 function Root() {
   useDriveClock();
+  useSyncReduceMotion();
   useLocale(); // 언어가 바뀌면 화면 전체를 다시 그린다(문구는 t()가 현재 언어로 읽는다)
   const fontsReady = useAppFonts();
   const insets = useSafeAreaInsets();

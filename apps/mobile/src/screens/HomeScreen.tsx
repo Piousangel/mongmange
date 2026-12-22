@@ -5,6 +5,7 @@ import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { GestureDetector, useTapGesture } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedReaction, useAnimatedStyle, useDerivedValue, useSharedValue } from 'react-native-reanimated';
 import { PARAMS, clamp01, clock, ease } from '../render/clock';
+import { reduceMotion, useSyncReduceMotion } from '../render/reduceMotion';
 import { NO_GAZE, gazeOffset, type Gaze } from '../render/gaze';
 import { blinkAt, breathAt } from '../render/idle';
 import { Mongmangi, REST_FRAME, type BodyFrame } from '../render/Mongmangi';
@@ -13,7 +14,8 @@ import { ObjectIcons, ObjectLabels, Paper, SERIF, VerticalTitle, layout, styles 
 import { dayName, nightName, t } from '../i18n';
 import { localizeSerif } from '../ui/type';
 
-const TIDE_MS = PARAMS.rm ? 400 : 2400;
+const TIDE_NORMAL_MS = 2400;
+const TIDE_RM_MS = 400;
 
 /**
  * 낮 홈 ↔ 밤 수면. 연적 탭 → 아래에서 조수 2400ms(아트 5절). 몽망이를 물로 끌어다 넣는 조작은 없다.
@@ -21,6 +23,7 @@ const TIDE_MS = PARAMS.rm ? 400 : 2400;
  */
 export function HomeScreen({ day, startNight }: { day: number; startNight: boolean }) {
   const { width, height } = useWindowDimensions();
+  useSyncReduceMotion();
   const L = layout(width, height);
   const records = useMemo(() => (day >= 7 ? (PARAMS.pose === 'clumsy' ? day7ClumsyRecords : day7Records)(PARAMS.attach) : []), [day]);
   const grammar = useMemo(() => grammarOf(PARAMS.grammar), []);
@@ -35,8 +38,12 @@ export function HomeScreen({ day, startNight }: { day: number; startNight: boole
   const [phase, setPhase] = useState<'day' | 'tide' | 'night'>(startNight ? 'night' : 'day');
   const nightAt = useSharedValue(startNight ? 0 : 1e12);
 
-  const level = useDerivedValue(() => (PARAMS.rm ? clamp01((clock.value - tideAt.value) / TIDE_MS) : ease((clock.value - tideAt.value) / TIDE_MS)));
-  const nightK = useDerivedValue(() => (PARAMS.rm ? level.value : clamp01((level.value - 0.3) / 0.35)));
+  const level = useDerivedValue(() => {
+    const rm = reduceMotion.value;
+    const tideMs = rm ? TIDE_RM_MS : TIDE_NORMAL_MS;
+    return rm ? clamp01((clock.value - tideAt.value) / tideMs) : ease((clock.value - tideAt.value) / tideMs);
+  });
+  const nightK = useDerivedValue(() => (reduceMotion.value ? level.value : clamp01((level.value - 0.3) / 0.35)));
 
   useAnimatedReaction(
     () => level.value >= 1,
@@ -68,7 +75,7 @@ export function HomeScreen({ day, startNight }: { day: number; startNight: boole
   const frame = useDerivedValue<BodyFrame>(() => {
     const t = clock.value;
     const nk = nightK.value;
-    const b = PARAMS.rm ? 0 : breathAt(t, nk > 0.5 ? 4400 : 3200);
+    const b = reduceMotion.value ? 0 : breathAt(t, nk > 0.5 ? 4400 : 3200);
     const g = gazeOffset(gaze.value, t, ox, oy, L.wpx);
     const bl = nk > 0.5 ? 0 : blinkAt(t);
     // 밤: 수면 위에 떠서 아주 천천히 오르내림(잠기지 않음)

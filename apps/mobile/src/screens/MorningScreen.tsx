@@ -16,6 +16,7 @@ import { useFeature } from '../features';
 import { displayName } from '../game/naming';
 import { dayName, t } from '../i18n';
 import { PARAMS, clamp01, clock, easeOut } from '../render/clock';
+import { isReduceMotion, reduceMotion, useSyncReduceMotion } from '../render/reduceMotion';
 import { NightWater } from './HomeScreen';
 import { Paper, SANS, SERIF, layout, styles as ui } from './ui';
 import { DreamCard } from '../render/dreamCard/DreamCard';
@@ -24,10 +25,10 @@ import { cardLabels, cardA11y, ShareBar } from './cardText';
 import { IreMorning } from './IreMorning';
 import { morningNext, type MorningStage } from '../game/ireMorning';
 
-const RM = PARAMS.rm;
-/** 물 빠짐 1600ms + 카드 800ms(아트 5·8절). Reduce Motion은 페이드 300ms */
-const DRAIN_MS = RM ? 300 : 1600;
-const CARD_MS = RM ? 0 : 800;
+/** 물 빠짐 1600ms + 카드 800ms(아트 5·8절). Reduce Motion은 페이드 300ms + 카드 0ms */
+const DRAIN_NORMAL_MS = 1600;
+const DRAIN_RM_MS = 300;
+const CARD_NORMAL_MS = 800;
 
 /**
  * 아침 현상: 수면 위에 한지 한 장이 떠 있다 → 위로 끌어 건져 올림(버튼 대체 "꿈 꺼내기", D-08) → sim developCard
@@ -75,6 +76,7 @@ export function MorningScreen({
   onDone: () => void;
 }) {
   const { width, height } = useWindowDimensions();
+  useSyncReduceMotion();
   const drag = useSharedValue(0);
   const dragBase = useSharedValue(0);
   const liftAt = useSharedValue(developed ? -1e9 : 1e12);
@@ -86,7 +88,8 @@ export function MorningScreen({
   const [cardLive, setCardLive] = useState(!!developed);
   useEffect(() => {
     if (!developed || cardLive) return;
-    const id = setTimeout(() => setCardLive(true), DRAIN_MS);
+    const drainMs = isReduceMotion() ? DRAIN_RM_MS : DRAIN_NORMAL_MS;
+    const id = setTimeout(() => setCardLive(true), drainMs);
     return () => clearTimeout(id);
   }, [developed, cardLive]);
 
@@ -112,18 +115,25 @@ export function MorningScreen({
     onFinalize: () => {
       'worklet';
       if (liftAt.value < 1e11) return;
-      const r = sheetRelease(drag.value, RM);
+      const r = sheetRelease(drag.value, reduceMotion.value);
       if (r === 'lift') runOnJS(lift)();
       // 문턱 전에 놓음: 한 프레임에 튀지 않고 스프링으로 제자리(모션 줄이기면 바로)
       else drag.value = r === 'spring' ? withSpring(0, SHEET_RETURN) : 0;
     },
   });
 
-  const k = useDerivedValue(() => clamp01((clock.value - liftAt.value) / DRAIN_MS));
-  const cardK = useDerivedValue(() => (CARD_MS === 0 ? (k.value >= 1 ? 1 : 0) : easeOut((clock.value - liftAt.value - DRAIN_MS) / CARD_MS)));
+  const k = useDerivedValue(() => {
+    const drainMs = reduceMotion.value ? DRAIN_RM_MS : DRAIN_NORMAL_MS;
+    return clamp01((clock.value - liftAt.value) / drainMs);
+  });
+  const cardK = useDerivedValue(() => {
+    const rm = reduceMotion.value;
+    if (rm) return k.value >= 1 ? 1 : 0;
+    return easeOut((clock.value - liftAt.value - DRAIN_NORMAL_MS) / CARD_NORMAL_MS);
+  });
   const waterSt = useAnimatedStyle(() => ({ opacity: 1 - easeOut(k.value) }));
   const sheetSt = useAnimatedStyle(() => {
-    const bob = RM ? 0 : Math.sin(clock.value / 1300) * 4;
+    const bob = reduceMotion.value ? 0 : Math.sin(clock.value / 1300) * 4;
     const up = liftAt.value < 1e11 ? -height * 0.08 * easeOut(k.value) : drag.value;
     return { transform: [{ translateY: bob * (1 - k.value) + up }], opacity: 1 - cardK.value };
   });
@@ -171,7 +181,8 @@ export function MorningScreen({
   // 스크린리더: 카드가 다 놓이면 모티프·아침 문장을 한 번 읽어 준다(건져 올리기 동작 결과 알림)
   useEffect(() => {
     if (!developed) return;
-    const id = setTimeout(() => AccessibilityInfo.announceForAccessibility(a11y), DRAIN_MS + CARD_MS);
+    const delayMs = isReduceMotion() ? DRAIN_RM_MS : DRAIN_NORMAL_MS + CARD_NORMAL_MS;
+    const id = setTimeout(() => AccessibilityInfo.announceForAccessibility(a11y), delayMs);
     return () => clearTimeout(id);
   }, [developed, a11y]);
 
@@ -186,13 +197,14 @@ export function MorningScreen({
   const mountAt = useSharedValue(clock.value);
   const gaze = useDerivedValue<Gaze>(() => ({ x: width / 2, y: developed ? insets.top + cardH * 0.5 : sheetTop + sheetH / 2, at: mountAt.value + 1200, holdMs: 1e9 }));
   const frame = useDerivedValue<BodyFrame>(() => {
+    const rm = reduceMotion.value;
     const t = clock.value;
     const dk = k.value;
     const night = liftAt.value > 1e11 ? 1 : 1 - easeOut(dk);
-    const b = RM ? 0 : breathAt(t, 3400);
+    const b = rm ? 0 : breathAt(t, 3400);
     const g = gazeOffset(gaze.value, t, width / 2, mongY, wpx);
     const wake = t - mountAt.value;
-    const blink = RM ? (wake < 200 ? 1 : 0) : Math.max(wake < 900 ? 1 - easeOut(wake / 900) : 0, blinkAt(t));
+    const blink = rm ? (wake < 200 ? 1 : 0) : Math.max(wake < 900 ? 1 - easeOut(wake / 900) : 0, blinkAt(t));
     return {
       ...REST_FRAME,
       ox: width / 2,

@@ -29,6 +29,7 @@ import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { runOnJS, useAnimatedReaction, useAnimatedStyle, useDerivedValue, useSharedValue } from 'react-native-reanimated';
 import { PARAMS, clamp01, clock, ease, easeOut, springStep } from '../render/clock';
+import { reduceMotion, useSyncReduceMotion } from '../render/reduceMotion';
 import { NO_GAZE, gazeOffset, type Gaze } from '../render/gaze';
 import { blinkAt, breathAt, wobble } from '../render/idle';
 import { Mongmangi, REST_FRAME, type BodyFrame } from '../render/Mongmangi';
@@ -38,14 +39,13 @@ import { t } from '../i18n';
 import { KText, useFontScale } from '../ui/type';
 import { StrokeDevBar, StudyMark } from './StrokeDevBar';
 
-const RM = PARAMS.rm;
 type Pt = { x: number; y: number; t: number };
 
 /** 부착 진행: 180ms 시작(빠르게 60%) → 800ms 정착(아트 8절). Reduce Motion은 즉시 */
-function attachProgress(dt: number): number {
+function attachProgress(dt: number, rm: boolean): number {
   'worklet';
   if (dt < 0) return 0;
-  if (RM) return 1;
+  if (rm) return 1;
   if (dt < 180) return 0.6 * easeOut(dt / 180);
   return 0.6 + 0.4 * ease((dt - 180) / 620);
 }
@@ -82,6 +82,7 @@ export interface StrokeGame {
 
 export function StrokeScreen({ initial, game }: { initial: number; game?: StrokeGame }) {
   const { width, height } = useWindowDimensions();
+  useSyncReduceMotion();
   const L = layout(width, height);
   const insets = useSafeAreaInsets();
   const [level, setLevel] = useState<AttachLevel>(PARAMS.attach);
@@ -251,17 +252,18 @@ export function StrokeScreen({ initial, game }: { initial: number; game?: Stroke
   const light = useDerivedValue(() => 1.02);
   const halfDim = useDerivedValue(() => 0.5);
   const frame = useDerivedValue<BodyFrame>(() => {
+    const rm = reduceMotion.value;
     const t = clock.value;
     const at = attachedAt.value;
     const la = lastAttach.value;
     const dLast = t - la.at;
     // 핵 성장: 부착 정착 뒤 800ms
-    const sg = n > 0 ? (RM ? 1 : ease((t - (at[n - 1] ?? -1e9) - 600) / 800)) : 1;
+    const sg = n > 0 ? (rm ? 1 : ease((t - (at[n - 1] ?? -1e9) - 600) / 800)) : 1;
     const s = sPrev + (sNow - sPrev) * sg;
-    const b = RM ? 0 : breathAt(t, 3200);
+    const b = rm ? 0 : breathAt(t, 3200);
     const g = gazeOffset(gaze.value, t, L.cx, L.oyFor(s, bodyH), L.wpx);
     // 받는 쪽으로 6° 기욺(200~1400ms). 금지 자리에서 옮겨 붙은 획이면 9°
-    const lean = RM ? 0 : la.side * ((la.lean * Math.PI) / 180) * Math.sin(clamp01((dLast - 150) / 1300) * Math.PI);
+    const lean = rm ? 0 : la.side * ((la.lean * Math.PI) / 180) * Math.sin(clamp01((dLast - 150) / 1300) * Math.PI);
     // 기쁨(정착 뒤): 눈 ^ ^, 작은 튐, 빗 2회 튕김(+120ms)
     const jd = dLast - 900;
     let eyeMix = 0;
@@ -274,7 +276,7 @@ export function StrokeScreen({ initial, game }: { initial: number; game?: Stroke
     let w2 = b * 0.8;
     if (jd >= 0 && jd < 2000) {
       eyeMix = jd < 120 ? jd / 120 : jd < 1600 ? 1 : 1 - (jd - 1600) / 400;
-      if (!RM) {
+      if (!rm) {
         const rel = jd >= 120 ? springStep(jd - 120, 10, 260) : 0;
         const sq = jd < 120 ? 1 - 0.12 * (jd / 120) : 0.88 + 0.12 * rel;
         sy *= sq;
@@ -292,8 +294,8 @@ export function StrokeScreen({ initial, game }: { initial: number; game?: Stroke
     const fresh: number[] = [];
     for (let i = 0; i < n; i++) {
       const d = t - (at[i] ?? -1e9);
-      attachK.push(attachProgress(d));
-      fresh.push(RM ? Math.max(0, 1 - d / 200) : Math.max(0, 1 - d / 1200));
+      attachK.push(attachProgress(d, rm));
+      fresh.push(rm ? Math.max(0, 1 - d / 200) : Math.max(0, 1 - d / 1200));
     }
     return {
       ...REST_FRAME,
@@ -567,7 +569,7 @@ function V2WashJar({ left, top, open, onPress }: { left: number; top: number; op
 
 /** 씻기 창 동안 연적이 숨 쉼(1.2초 주기, 담묵 고리) */
 function JarBreath() {
-  const st = useAnimatedStyle(() => ({ opacity: PARAMS.rm ? 0.5 : 0.25 + 0.35 * (0.5 + 0.5 * Math.sin((clock.value / 1200) * Math.PI * 2)) }));
+  const st = useAnimatedStyle(() => ({ opacity: reduceMotion.value ? 0.5 : 0.25 + 0.35 * (0.5 + 0.5 * Math.sin((clock.value / 1200) * Math.PI * 2)) }));
   return <Animated.View pointerEvents="none" style={[styles.jarRing, st]} />;
 }
 
