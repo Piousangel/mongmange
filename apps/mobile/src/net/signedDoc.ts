@@ -76,9 +76,12 @@ export function createSignedDoc<T>(d: SignedDocDeps<T>) {
     try {
       const raw = kv.getString(d.cacheKey);
       if (!raw) return null;
-      const o = JSON.parse(raw) as Partial<DocCache>;
-      if (typeof o.raw !== 'string' || typeof o.fetchedAt !== 'number') return null;
-      return { raw: o.raw, etag: typeof o.etag === 'string' ? o.etag : null, fetchedAt: o.fetchedAt, maxAgeSec: typeof o.maxAgeSec === 'number' ? o.maxAgeSec : null };
+      const parsed: unknown = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+      const o = parsed as Partial<DocCache>;
+      if (typeof o.raw !== 'string' || typeof o.fetchedAt !== 'number' || !Number.isFinite(o.fetchedAt)) return null;
+      const maxAgeSec = typeof o.maxAgeSec === 'number' && Number.isFinite(o.maxAgeSec) && o.maxAgeSec >= 0 ? o.maxAgeSec : null;
+      return { raw: o.raw, etag: typeof o.etag === 'string' ? o.etag : null, fetchedAt: o.fetchedAt, maxAgeSec };
     } catch {
       return null;
     }

@@ -3,6 +3,8 @@
 // 운영 빌드에서 MMKV가 없으면 빌드 결함이므로 조용히 대체하지 않고 그대로 던진다(세이브 소실 방지, 리뷰 2026-11-20-app-v12 #1).
 import type { KV } from '@mong/core';
 
+let memoryOnly = false;
+
 function createKV(): KV {
   try {
     const { createMMKV } = require('react-native-mmkv') as typeof import('react-native-mmkv');
@@ -16,6 +18,7 @@ function createKV(): KV {
     };
   } catch (e) {
     if (!__DEV__) throw e;
+    memoryOnly = true;
     const mem = new Map<string, string>();
     return {
       getString: (k) => mem.get(k),
@@ -31,11 +34,4 @@ function createKV(): KV {
 
 export const kv: KV = createKV();
 /** 네이티브 저장소를 못 쓰고 메모리로 돌고 있는지(개발 메뉴·노트 안내용). */
-export const kvIsMemoryOnly = !(() => {
-  try {
-    require('react-native-mmkv');
-    return true;
-  } catch {
-    return false;
-  }
-})();
+export const kvIsMemoryOnly = memoryOnly;

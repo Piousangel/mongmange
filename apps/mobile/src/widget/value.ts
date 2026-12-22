@@ -13,14 +13,27 @@ function androidStore() {
 export function writeWidgetValue(value: string): boolean {
   if (Platform.OS === 'ios') {
     const bridge = optionalModule(() => (require('../../modules/widget-bridge') as typeof import('../../modules/widget-bridge')).default);
-    return bridge?.setValue(value) ?? false;
+    if (!bridge) return false;
+    try {
+      return bridge.setValue(value) === true;
+    } catch {
+      return false;
+    }
   }
   if (Platform.OS === 'android') {
     const store = androidStore();
     if (!store) return false;
-    store.set(WIDGET_VALUE_KEY, value);
-    const widget = optionalModule(() => require('react-native-android-widget') as typeof import('react-native-android-widget'));
-    void widget?.requestWidgetUpdate({ widgetName: ANDROID_WIDGET_NAME, renderWidget: () => require('./androidTask').renderMongWidget(value) }).catch(() => undefined);
+    try {
+      store.set(WIDGET_VALUE_KEY, value);
+    } catch {
+      return false;
+    }
+    try {
+      const widget = optionalModule(() => require('react-native-android-widget') as typeof import('react-native-android-widget'));
+      void Promise.resolve(widget?.requestWidgetUpdate({ widgetName: ANDROID_WIDGET_NAME, renderWidget: () => require('./androidTask').renderMongWidget(value) })).catch(() => undefined);
+    } catch {
+      // 값은 이미 저장됨 — 다시 그리기 요청 실패가 앱을 죽이지 않는다
+    }
     return true;
   }
   return false;
@@ -28,5 +41,9 @@ export function writeWidgetValue(value: string): boolean {
 
 /** Android 위젯 작업 핸들러가 읽는 값 */
 export function readAndroidWidgetValue(): string | undefined {
-  return androidStore()?.getString(WIDGET_VALUE_KEY);
+  try {
+    return androidStore()?.getString(WIDGET_VALUE_KEY);
+  } catch {
+    return undefined;
+  }
 }

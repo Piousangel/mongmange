@@ -26,6 +26,19 @@ const XY_Q = 4096;
 const P_Q = 32767;
 
 const B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+const B64_RE = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
+
+const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
+const isFiniteNum = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x);
+
+function validAttach(a: unknown, requireTaper: boolean): a is Attach {
+  if (!isObj(a)) return false;
+  if (a.level !== 1 && a.level !== 2 && a.level !== 3) return false;
+  if (!isFiniteNum(a.attachVersion) || !isFiniteNum(a.ax) || !isFiniteNum(a.ay) || !isFiniteNum(a.theta) || !isFiniteNum(a.rot) || !isFiniteNum(a.scale) || !isFiniteNum(a.bend)) return false;
+  if (requireTaper && !isFiniteNum(a.taper)) return false;
+  if (a.body !== undefined && a.body !== 0 && a.body !== 1 && a.body !== 2) return false;
+  return true;
+}
 
 export function bytesToBase64(bytes: readonly number[]): string {
   let out = '';
@@ -42,6 +55,7 @@ export function bytesToBase64(bytes: readonly number[]): string {
 }
 
 export function base64ToBytes(s: string): number[] {
+  if (typeof s !== 'string' || !B64_RE.test(s)) throw new Error('세이브 손상: base64');
   const out: number[] = [];
   const clean = s.replace(/=+$/, '');
   for (let i = 0; i < clean.length; i += 4) {
@@ -80,13 +94,15 @@ export function encodeRaw(raw: readonly RawPoint[]): { data: string; hasP: boole
 }
 
 export function decodeRaw(data: string, hasP: boolean): RawPoint[] {
+  if (typeof hasP !== 'boolean') throw new Error('세이브 손상: hasP');
   const bytes = base64ToBytes(data);
+  const stride = hasP ? 4 : 3;
+  if (bytes.length % (stride * 2) !== 0) throw new Error('세이브 손상: 점열 길이');
   const vals: number[] = [];
   for (let i = 0; i + 1 < bytes.length; i += 2) {
     const u = bytes[i]! | (bytes[i + 1]! << 8);
     vals.push(u >= 0x8000 ? u - 0x10000 : u);
   }
-  const stride = hasP ? 4 : 3;
   const out: RawPoint[] = [];
   for (let i = 0; i + stride - 1 < vals.length; i += stride) {
     const p: RawPoint = { x: vals[i]! / XY_Q, y: vals[i + 1]! / XY_Q, t: vals[i + 2]! };
@@ -128,10 +144,21 @@ export function serializeSave(env: SaveEnvelope): string {
 
 /** 봉투를 현재 schemaVersion으로 올린다(체인). 알 수 없는 미래 버전은 거부 */
 export function migrate(obj: { schemaVersion: number; strokes: unknown[] }): { schemaVersion: number; strokes: SerializedStrokeV2[] } {
-  let cur = obj;
+  if (!isObj(obj)) throw new Error('세이브 손상: 봉투');
+  if (typeof obj.schemaVersion === 'number' && Number.isFinite(obj.schemaVersion) && obj.schemaVersion > SCHEMA_VERSION) {
+    throw new FutureSaveError('세이브', obj.schemaVersion);
+  }
+  let cur: { schemaVersion: unknown; strokes: unknown } = obj;
   if (cur.schemaVersion === 1) {
-    const strokes = (cur.strokes as SerializedStrokeV1[]).map((s) => {
+    if (!Array.isArray(cur.strokes)) throw new Error('세이브 손상: strokes');
+    const strokes = cur.strokes.map((item) => {
+      if (!isObj(item)) throw new Error('세이브 손상: stroke');
+      const s = item as unknown as SerializedStrokeV1;
+      if (!Array.isArray(s.raw) || !validAttach(s.attach, false) || !isFiniteNum(s.drawnAtCoreScale) || !(s.drawnAtCoreScale > 0) || !Number.isInteger(s.meshVersion) || s.meshVersion < 1) {
+        throw new Error('세이브 손상: stroke');
+      }
       const raw: RawPoint[] = s.raw.map((a) => {
+        if (!Array.isArray(a) || a.length < 3 || a.length > 4 || !a.every(isFiniteNum)) throw new Error('세이브 손상: raw');
         const p: RawPoint = { x: a[0]!, y: a[1]!, t: a[2]! };
         if (a.length > 3) p.p = a[3]!;
         return p;
@@ -141,8 +168,23 @@ export function migrate(obj: { schemaVersion: number; strokes: unknown[] }): { s
     });
     cur = { schemaVersion: 2, strokes };
   }
-  if (typeof cur.schemaVersion === 'number' && cur.schemaVersion > SCHEMA_VERSION) throw new FutureSaveError('세이브', cur.schemaVersion);
-  if (cur.schemaVersion !== SCHEMA_VERSION) throw new Error(`알 수 없는 세이브 버전 ${cur.schemaVersion}`);
+  if (cur.schemaVersion !== SCHEMA_VERSION) throw new Error(`알 수 없는 세이브 버전 ${String(cur.schemaVersion)}`);
+  if (!Array.isArray(cur.strokes)) throw new Error('세이브 손상: strokes');
+  for (const item of cur.strokes) {
+    if (
+      !isObj(item) ||
+      typeof item.raw !== 'string' ||
+      typeof item.hasP !== 'boolean' ||
+      !validAttach(item.attach, true) ||
+      !isFiniteNum(item.drawnAtCoreScale) ||
+      !(item.drawnAtCoreScale > 0) ||
+      typeof item.meshVersion !== 'number' ||
+      !Number.isInteger(item.meshVersion) ||
+      item.meshVersion < 1
+    ) {
+      throw new Error('세이브 손상: stroke');
+    }
+  }
   return cur as { schemaVersion: number; strokes: SerializedStrokeV2[] };
 }
 

@@ -57,6 +57,10 @@ function isReadable(json: string | undefined): json is string {
 export function writeSave(kv: KV, state: State, savedAt: Millis, opts: WriteOptions = {}): WriteResult {
   const cur = safeGet(kv, SAVE_KEYS.main);
   if (cur !== undefined && isFuture(cur)) return { ok: false, error: 'future: 새 버전 세이브를 덮어쓰지 않는다' };
+  const bak = safeGet(kv, SAVE_KEYS.backup);
+  if ((cur === undefined || !isReadable(cur)) && bak !== undefined && isFuture(bak)) {
+    return { ok: false, error: 'future: 새 버전 세이브를 덮어쓰지 않는다' };
+  }
   let json: string;
   try {
     json = serializeState(state, savedAt);
@@ -150,10 +154,12 @@ export function readSave(kv: KV): ReadResult {
     }
   }
   if (backup !== undefined) {
+    if (isFuture(backup)) return { state: null, source: 'none', error: 'future', hadSave, futureVersion: true };
     try {
       return { state: parseState(backup), source: 'backup', error, hadSave };
-    } catch {
-      /* 백업도 깨짐 */
+    } catch (e) {
+      if (isFutureSaveError(e)) return { state: null, source: 'none', error: msg(e), hadSave, futureVersion: true };
+      error ??= msg(e);
     }
   }
   return { state: null, source: 'none', error, hadSave };
