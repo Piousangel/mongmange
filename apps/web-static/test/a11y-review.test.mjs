@@ -1,9 +1,10 @@
 // 심사 방어(/privacy·/delete)·테스터 전환(/recruit)·접근성(랜드마크·48px+ 터치·대비·200% rem·포커스 링) 회귀 테스트.
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import vm from 'node:vm';
 import { afterAll, describe, expect, it } from 'vitest';
-import { build, readFirebaseJson, ROOT, visibleText } from '../scripts/build.mjs';
+import { build, check, deleteScript, readFirebaseJson, ROOT, visibleText } from '../scripts/build.mjs';
 import { markdownToHtml } from '../scripts/markdown.mjs';
 
 const FP = Array.from({ length: 32 }, (_, i) => (i * 7 + 16).toString(16).toUpperCase().padStart(2, '0')).join(':');
@@ -211,6 +212,98 @@ describe('/delete App Store 5.1.1(v) · Play Data Safety · 200% rem · 한·영
     const koSec = [...h.matchAll(/<section lang="ko">([\s\S]*?)<\/section>/g)].map((m) => m[1]).join('\n');
     expect(enSec).toContain('href="/en/privacy"');
     expect(koSec).toContain('href="/privacy"');
+  });
+
+  it('수동 한·영 전환 버튼 클릭 시 반대편 가시 .lang-btn으로 포커스를 옮겨 키보드 포커스 유실을 막는다', () => {
+    const h = full.read('delete/index.html');
+    expect(h).toContain('next.focus()');
+
+    const focused = [];
+    const makeBtn = (to) => {
+      const listeners = {};
+      return {
+        to,
+        getAttribute: (k) => (k === 'data-to' ? to : null),
+        addEventListener: (ev, fn) => {
+          listeners[ev] = fn;
+        },
+        focus: () => focused.push(to),
+        click() {
+          listeners.click?.call(this);
+        },
+      };
+    };
+    const btnEn = makeBtn('en');
+    const btnKo = makeBtn('ko');
+    const doc = {
+      documentElement: { lang: 'ko' },
+      querySelectorAll: (sel) => (sel === '.lang-btn' ? [btnEn, btnKo] : []),
+      querySelector: (sel) => {
+        if (sel === '.lang-btn[data-to="ko"]') return btnKo;
+        if (sel === '.lang-btn[data-to="en"]') return btnEn;
+        return null;
+      },
+      getElementById: (id) =>
+        id === 'del'
+          ? { addEventListener: () => {}, elements: { code: { value: '' }, phrase: { value: '' } }, reset: () => {} }
+          : { textContent: '', disabled: false },
+    };
+    vm.runInNewContext(deleteScript(API), { document: doc, navigator: { language: 'ko-KR' } });
+    expect(doc.documentElement.lang).toBe('ko');
+
+    btnEn.click();
+    expect(doc.documentElement.lang).toBe('en');
+    expect(focused).toEqual(['ko']);
+
+    btnKo.click();
+    expect(doc.documentElement.lang).toBe('ko');
+    expect(focused).toEqual(['ko', 'en']);
+  });
+
+  it('checkPages() 변이 검증: /delete·/delete/** HTTP frame-ancestors 누락, _headers 누락, /delete meta CSP frame-ancestors 혼입을 모두 잡는다', () => {
+    const o = tmp();
+    build({ env: FULL_ENV, outDir: o });
+    const app = JSON.parse(readFileSync(join(ROOT, '../mobile/app.json'), 'utf8')).expo;
+    const baseV = {
+      team: 'A1B2C3D4E5',
+      origin: 'https://mongmang.ink',
+      apiOrigin: API,
+      iosBundle: app.ios.bundleIdentifier,
+      androidPackage: app.android.package,
+      firebaseJson: readFirebaseJson(join(ROOT, 'firebase.json')),
+      scope: 'full',
+      mode: 'prelaunch',
+    };
+    expect(() => check(o, baseV)).not.toThrow();
+
+    for (const src of ['/delete', '/delete/**']) {
+      const fb = structuredClone(baseV.firebaseJson);
+      fb.hosting.headers = fb.hosting.headers.map((h) =>
+        h.source === src ? { ...h, headers: h.headers.filter((x) => x.key !== 'Content-Security-Policy') } : h,
+      );
+      expect(() => check(o, { ...baseV, firebaseJson: fb }), src).toThrow(new RegExp(`firebase\\.json: ${src.replace(/\*/g, '\\*')}에 frame-ancestors`));
+    }
+
+    const delPath = join(o, 'delete/index.html');
+    const origDel = readFileSync(delPath, 'utf8');
+    try {
+      writeFileSync(delPath, origDel.replace("form-action 'none'", "form-action 'none'; frame-ancestors 'none'"));
+      expect(() => check(o, baseV)).toThrow(/meta CSP에 frame-ancestors 금지/);
+    } finally {
+      writeFileSync(delPath, origDel);
+    }
+
+    const po = tmp();
+    build({ env: PAGES_ENV, outDir: po });
+    const hPath = join(po, '_headers');
+    const origH = readFileSync(hPath, 'utf8');
+    const pv = { origin: 'https://mongmang.ink', scope: 'pages', mode: 'prelaunch' };
+    try {
+      writeFileSync(hPath, origH.replace(/Content-Security-Policy: frame-ancestors 'none'\n/, ''));
+      expect(() => check(po, pv)).toThrow(/_headers: frame-ancestors 'none' 헤더가 없다/);
+    } finally {
+      writeFileSync(hPath, origH);
+    }
   });
 
   it('CSP meta에 frame-ancestors가 없어 콘솔 오류를 내지 않고, firebase.json HTTP 헤더가 /delete·/delete/**에 frame-ancestors none을 건다', () => {

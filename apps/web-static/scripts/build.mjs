@@ -256,7 +256,7 @@ export function deleteScript(apiOrigin) {
   return `(function(){var d=document,h=d.documentElement;h.lang=/^ko\\b/i.test(navigator.language||'')?'ko':'en';
 var T={ko:{busy:'지우는 중이에요…',ok:'지웠어요. 남은 정리는 24시간 안에 끝나요. 영수증: ',nf:'코드와 글귀가 같은 몽망이를 가리키지 않아요. 다시 확인해 주세요.',bad:'코드 8자와 글귀 16자를 모두 넣어 주세요.',rl:'시도가 너무 잦아요. 한 시간 뒤에 다시 해 주세요.',err:'지금은 처리할 수 없어요. 잠시 뒤에 다시 해 주세요.'},
 en:{busy:'Deleting…',ok:'Deleted. Remaining cleanup finishes within 24 hours. Receipt: ',nf:'The code and phrase do not point to the same Mongmangi. Please check them.',bad:'Enter both the 8-character code and the 16-character phrase.',rl:'Too many tries. Please try again in an hour.',err:'We cannot process this right now. Please try again later.'}};
-var btns=d.querySelectorAll('.lang-btn');for(var i=0;i<btns.length;i++){btns[i].addEventListener('click',function(){var to=this.getAttribute('data-to');if(to==='ko'||to==='en')h.lang=to;});}
+var btns=d.querySelectorAll('.lang-btn');for(var i=0;i<btns.length;i++){btns[i].addEventListener('click',function(){var to=this.getAttribute('data-to');if(to==='ko'||to==='en'){h.lang=to;var next=d.querySelector('.lang-btn[data-to="'+(to==='ko'?'en':'ko')+'"]');if(next)next.focus();}});}
 var f=d.getElementById('del'),o=d.getElementById('out'),b=d.getElementById('go');
 f.addEventListener('submit',function(e){e.preventDefault();var t=T[h.lang]||T.en;o.textContent=t.busy;b.disabled=true;
 fetch('${apiOrigin}/api/v1/deletion/web',{method:'POST',headers:{'content-type':'application/json'},credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',
@@ -817,13 +817,19 @@ function checkPages(out, v, problems) {
       if (routes.get(pg.path) !== `/${pg.file}`) problems.push(`firebase.json: ${pg.path} → /${pg.file} rewrite가 없다`);
     }
   }
-  // 생성 페이지는 firebase.json 헤더로 frame-ancestors 'none'(meta CSP로는 걸 수 없다, 리뷰 L5)
+  // 생성 페이지와 /delete(/delete/** 포함)는 firebase.json HTTP 헤더로 frame-ancestors 'none'(meta CSP로는 걸 수 없다, 리뷰 L5)
   if (v.firebaseJson) {
     const headers = v.firebaseJson.hosting?.headers ?? [];
-    for (const pg of PAGES.filter((q) => !q.handwritten && !q.notFound)) {
-      const hs = headers.find((h) => h.source === pg.path)?.headers ?? [];
-      if (!hs.some((h) => h.key === 'Content-Security-Policy' && /frame-ancestors 'none'/.test(h.value))) problems.push(`firebase.json: ${pg.path}에 frame-ancestors 'none' 헤더가 없다`);
+    const frameSources = PAGES.filter((q) => !q.notFound).map((q) => q.path);
+    if (PAGES.some((q) => q.path === '/delete')) frameSources.push('/delete/**');
+    for (const src of frameSources) {
+      const hs = headers.find((h) => h.source === src)?.headers ?? [];
+      if (!hs.some((h) => h.key === 'Content-Security-Policy' && /frame-ancestors 'none'/.test(h.value))) problems.push(`firebase.json: ${src}에 frame-ancestors 'none' 헤더가 없다`);
     }
+  }
+  if (has('_headers')) {
+    const cfHeaders = read(out, '_headers');
+    if (!/Content-Security-Policy:\s*frame-ancestors 'none'/.test(cfHeaders)) problems.push("_headers: frame-ancestors 'none' 헤더가 없다");
   }
   /** 사이트 안 주소 → 파일(없으면 null) */
   const resolve = (url) => {
@@ -877,6 +883,9 @@ function checkPages(out, v, problems) {
       }
     }
     if (pageBytes > PAGE_IMAGE_BUDGET) problems.push(`${rel}: 그림 합 ${pageBytes}B가 페이지 예산 ${PAGE_IMAGE_BUDGET}B를 넘는다`);
+
+    const metaCsp = /<meta http-equiv="Content-Security-Policy" content="([^"]+)">/.exec(html)?.[1] ?? '';
+    if (/frame-ancestors/i.test(metaCsp)) problems.push(`${rel}: meta CSP에 frame-ancestors 금지(HTTP 헤더로만 전달)`);
 
     if (pg.handwritten) continue;
     // 생성 페이지: 스크립트는 JSON-LD 데이터 블록과 첫 화면(/·/en/)의 자체 defer 스크립트(/js/hero.<hash>.js)만 허용(인라인 실행 스크립트 0)
