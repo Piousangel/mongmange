@@ -1279,7 +1279,7 @@ export function parsePreflightArgs(argv) {
 
   const readOpt = (arg, name, next) => {
     const raw = arg === name ? next : arg.slice(name.length + 1);
-    if (raw === undefined || raw === '' || raw.startsWith('--')) return { error: `${name}에 값이 없습니다` };
+    if (raw === undefined || !raw.trim() || raw.startsWith('--')) return { error: `${name}에 값이 없습니다` };
     return { value: raw, consumedNext: arg === name };
   };
 

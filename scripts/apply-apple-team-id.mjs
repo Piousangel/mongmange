@@ -63,11 +63,33 @@ function findPluginIndex(plugins, name) {
   return plugins.findIndex((p) => p === name || (Array.isArray(p) && p[0] === name));
 }
 
-function getPluginProps(plugins, name) {
-  const idx = findPluginIndex(plugins, name);
-  if (idx < 0) return null;
-  const entry = plugins[idx];
-  return Array.isArray(entry) && entry[1] && typeof entry[1] === 'object' ? entry[1] : {};
+function isPlainObject(value) {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** Expo 플러그인 항목이 문자열 또는 1~2원소 튜플([name] | [name, plainObject])인지 검증 */
+function parsePluginEntryProps(entry, name) {
+  if (typeof entry === 'string') {
+    return { ok: true, props: {}, error: null };
+  }
+  if (!Array.isArray(entry) || entry.length < 1 || entry.length > 2) {
+    return {
+      ok: false,
+      props: null,
+      error: `apps/mobile/app.json plugins의 ${name} 항목 형식이 올바르지 않음(문자열 또는 1~2원소 [이름, 객체] 튜플이어야 함)`,
+    };
+  }
+  if (entry.length === 1 || entry[1] === undefined) {
+    return { ok: true, props: {}, error: null };
+  }
+  if (!isPlainObject(entry[1])) {
+    return {
+      ok: false,
+      props: null,
+      error: `apps/mobile/app.json plugins의 ${name} props는 일반 객체여야 함(배열·원시값·null 불가)`,
+    };
+  }
+  return { ok: true, props: entry[1], error: null };
 }
 
 function loadCjsFresh(filePath) {
@@ -120,7 +142,12 @@ export function verifyAppleTeamIdPropagation(rootDir, appJson, teamIdOverride = 
     errors.push('app.json expo.ios.appleTeamId를 직접 두지 말고 plugins ./plugins/withAppLinks props 한 곳에만 둬야 함');
   }
 
-  const appLinksProps = getPluginProps(plugins, './plugins/withAppLinks') ?? {};
+  let appLinksProps = {};
+  if (idxAppLinks >= 0) {
+    const parsedEntry = parsePluginEntryProps(plugins[idxAppLinks], './plugins/withAppLinks');
+    if (!parsedEntry.ok) errors.push(parsedEntry.error);
+    else appLinksProps = parsedEntry.props;
+  }
   const effectiveRaw = teamIdOverride !== '' ? teamIdOverride : appLinksProps.appleTeamId;
   const teamCheck = validateAppleTeamId(effectiveRaw);
   if (!teamCheck.ok) {
@@ -320,7 +347,20 @@ export function applyAppleTeamId({ rootDir = DEFAULT_ROOT, teamId, apply = false
   }
 
   const existingEntry = plugins[idx];
-  const existingProps = Array.isArray(existingEntry) && existingEntry[1] && typeof existingEntry[1] === 'object' ? existingEntry[1] : {};
+  const parsedEntry = parsePluginEntryProps(existingEntry, './plugins/withAppLinks');
+  if (!parsedEntry.ok) {
+    return {
+      ok: false,
+      mode,
+      changed: false,
+      previousTeamId: '',
+      teamId: teamCheck.teamId,
+      appJsonPath,
+      propagation: null,
+      errors: [parsedEntry.error],
+    };
+  }
+  const existingProps = parsedEntry.props;
   const previousTeamId = String(existingProps.appleTeamId ?? '').trim();
   const nextAppJson = structuredClone(appJson);
   nextAppJson.expo.plugins[idx] = ['./plugins/withAppLinks', { ...existingProps, appleTeamId: teamCheck.teamId }];
@@ -400,16 +440,17 @@ export function parseApplyTeamIdArgs(argv) {
       json = true;
     } else if (arg === '--team-id' || arg.startsWith('--team-id=')) {
       const val = arg === '--team-id' ? argv[++i] : arg.slice('--team-id='.length);
-      if (val === undefined || val.startsWith('--')) return { error: '--team-id에 값이 없습니다' };
+      if (val === undefined || !val.trim() || val.startsWith('--')) return { error: '--team-id에 값이 없습니다' };
       if (teamId) return { error: 'Team ID가 중복 지정되었습니다' };
       teamId = val;
     } else if (arg === '--root' || arg.startsWith('--root=')) {
       const val = arg === '--root' ? argv[++i] : arg.slice('--root='.length);
-      if (val === undefined || val.startsWith('--')) return { error: '--root에 경로가 없습니다' };
+      if (val === undefined || !val.trim() || val.startsWith('--')) return { error: '--root에 경로가 없습니다' };
       rootDir = path.resolve(val);
     } else if (arg.startsWith('--')) {
       return { error: `모르는 인자: ${arg}` };
     } else {
+      if (!arg.trim()) return { error: '10자리 Apple Team ID를 인자로 지정해 주세요' };
       if (teamId) return { error: `Team ID가 중복 지정되었습니다: ${arg}` };
       teamId = arg;
     }

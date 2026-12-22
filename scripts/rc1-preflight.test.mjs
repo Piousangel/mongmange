@@ -744,6 +744,15 @@ describe('Day-0 iOS TestFlight 발사 게이트(--target testflight)', () => {
     assert.match(parsePreflightArgs(['--target', 'bogus']).error, /--target/);
     assert.match(parsePreflightArgs(['--team-id', VALID_TEAM]).error, /--target testflight/);
     assert.match(parsePreflightArgs(['--nope']).error, /모르는 인자/);
+    for (const blankArgs of [
+      ['--target', '   '],
+      ['--target', 'testflight', '--team-id', '   '],
+      ['--target', 'testflight', '--team-id='],
+      ['--target', 'testflight', '--effective-date', '   '],
+      ['--target', 'testflight', '--privacy-officer', '   '],
+    ]) {
+      assert.match(parsePreflightArgs(blankArgs).error, /값이 없습니다/, blankArgs.join(' '));
+    }
 
     // 현재 저장소에서 --target testflight는 미기입 항목을 잡아 종료 코드 1
     const cleanEnv = { ...process.env };
@@ -768,8 +777,15 @@ describe('Day-0 iOS TestFlight 발사 게이트(--target testflight)', () => {
     assert.equal(simJson.results.length, 7);
     assert.equal(simJson.day0.widgetPropagation.ok, true);
 
-    // 잘못된 인자는 종료 코드 2
-    const badCli = spawnSync(process.execPath, [CLI, '--target', 'invalid'], { encoding: 'utf8', timeout: 10_000 });
-    assert.equal(badCli.status, 2);
+    // 잘못된 인자·공백 전용 옵션값은 조용히 폴백하지 않고 종료 코드 2
+    for (const badArgs of [
+      ['--target', 'invalid'],
+      ['--target', 'testflight', '--team-id', '   '],
+      ['--target', 'testflight', '--effective-date', '   '],
+      ['--target', 'testflight', '--privacy-officer', '   '],
+    ]) {
+      const badCli = spawnSync(process.execPath, [CLI, ...badArgs], { encoding: 'utf8', env: cleanEnv, timeout: 10_000 });
+      assert.equal(badCli.status, 2, badArgs.join(' '));
+    }
   });
 });

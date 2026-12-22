@@ -75,12 +75,18 @@ describe('parseApplyTeamIdArgs', () => {
     assert.equal(eq.rootDir, path.resolve('/tmp/x'));
   });
 
-  it('누락·충돌(--apply + --dry-run)·중복 Team ID·모르는 인자를 거부한다', () => {
+  it('누락·충돌(--apply + --dry-run)·중복 Team ID·빈/공백 옵션값·모르는 인자를 거부한다', () => {
     assert.match(parseApplyTeamIdArgs([]).error, /Team ID/);
+    assert.match(parseApplyTeamIdArgs(['   ']).error, /Team ID/);
     assert.match(parseApplyTeamIdArgs([VALID_TEAM, '--apply', '--dry-run']).error, /함께 쓸 수 없습니다/);
     assert.match(parseApplyTeamIdArgs([VALID_TEAM, ALT_TEAM]).error, /중복/);
     assert.match(parseApplyTeamIdArgs(['--unknown']).error, /모르는 인자/);
     assert.match(parseApplyTeamIdArgs(['--team-id']).error, /값이 없습니다/);
+    assert.match(parseApplyTeamIdArgs(['--team-id=']).error, /값이 없습니다/);
+    assert.match(parseApplyTeamIdArgs(['--team-id', '   ']).error, /값이 없습니다/);
+    assert.match(parseApplyTeamIdArgs([VALID_TEAM, '--root=']).error, /경로가 없습니다/);
+    assert.match(parseApplyTeamIdArgs([VALID_TEAM, '--root', '']).error, /경로가 없습니다/);
+    assert.match(parseApplyTeamIdArgs([VALID_TEAM, '--root', '   ']).error, /경로가 없습니다/);
   });
 });
 
@@ -166,12 +172,36 @@ describe('applyAppleTeamId & verifyAppleTeamIdPropagation', () => {
       const orderCheck = verifyAppleTeamIdPropagation(tmp, badOrder, VALID_TEAM);
       assert.equal(orderCheck.ok, false);
       assert.ok(orderCheck.errors.some((e) => /@bacons\/apple-targets보다 앞/.test(e)), orderCheck.errors.join('\n'));
+
+      // 4) 비정상 withAppLinks 항목 형식(배열 props · 원시값/null props · 3원소 튜플) → --apply여도 거부 및 디스크 무변경
+      for (const malformedEntry of [
+        ['./plugins/withAppLinks', ['unexpected-array-props']],
+        ['./plugins/withAppLinks', 'primitive-props'],
+        ['./plugins/withAppLinks', 123],
+        ['./plugins/withAppLinks', null],
+        ['./plugins/withAppLinks', { appleTeamId: '' }, 'extra-third-item'],
+      ]) {
+        const malformed = JSON.parse(original);
+        const mIdx = malformed.expo.plugins.findIndex((p) => Array.isArray(p) && p[0] === './plugins/withAppLinks');
+        malformed.expo.plugins[mIdx] = malformedEntry;
+        const rawMalformed = `${JSON.stringify(malformed, null, 2)}\n`;
+        writeFileSync(appPath, rawMalformed);
+
+        const res = applyAppleTeamId({ rootDir: tmp, teamId: VALID_TEAM, apply: true });
+        assert.equal(res.ok, false, JSON.stringify(malformedEntry));
+        assert.ok(res.errors.some((e) => /withAppLinks/.test(e)), res.errors.join('\n'));
+        assert.equal(readFileSync(appPath, 'utf8'), rawMalformed);
+
+        const propRes = verifyAppleTeamIdPropagation(tmp, malformed, VALID_TEAM);
+        assert.equal(propRes.ok, false, JSON.stringify(malformedEntry));
+        assert.ok(propRes.errors.some((e) => /withAppLinks/.test(e)), propRes.errors.join('\n'));
+      }
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }
   });
 
-  it('CLI: dry-run --json은 종료 코드 0, 잘못된 인자는 2, 잘못된 Team ID는 1을 반환한다', () => {
+  it('CLI: dry-run --json은 종료 코드 0, 잘못된 인자·빈 옵션값은 2, 잘못된 Team ID는 1을 반환한다', () => {
     const okRun = spawnSync(process.execPath, [CLI, VALID_TEAM, '--json'], { encoding: 'utf8', timeout: 10_000 });
     assert.equal(okRun.status, 0, okRun.stderr || okRun.stdout);
     const parsed = JSON.parse(okRun.stdout);
@@ -179,8 +209,15 @@ describe('applyAppleTeamId & verifyAppleTeamIdPropagation', () => {
     assert.equal(parsed.mode, 'dry-run');
     assert.equal(parsed.propagation.resolvedIosAppleTeamId, VALID_TEAM);
 
-    const badArg = spawnSync(process.execPath, [CLI, VALID_TEAM, '--apply', '--dry-run'], { encoding: 'utf8', timeout: 10_000 });
-    assert.equal(badArg.status, 2);
+    for (const badArgs of [
+      [VALID_TEAM, '--apply', '--dry-run'],
+      [VALID_TEAM, '--root='],
+      [VALID_TEAM, '--root', '   '],
+      ['--team-id='],
+    ]) {
+      const badArg = spawnSync(process.execPath, [CLI, ...badArgs], { encoding: 'utf8', timeout: 10_000 });
+      assert.equal(badArg.status, 2, badArgs.join(' '));
+    }
 
     const badTeam = spawnSync(process.execPath, [CLI, '1234567890', '--json'], { encoding: 'utf8', timeout: 10_000 });
     assert.equal(badTeam.status, 1);
