@@ -280,7 +280,7 @@ function Row({ label, note, disabled, onPress, testID, dot, drag }: { label: str
       <View style={styles.rowIcon}>{dot ? <View style={ITEM_DOT[dot]} /> : <View style={styles.dotStone} />}</View>
       <View style={styles.rowText}>
         <KText style={styles.rowLabel}>{label}</KText>
-        {note !== '' && <KText style={styles.sub}>{note}</KText>}
+        {note !== '' && <KText style={styles.rowNote}>{note}</KText>}
       </View>
     </Pressable>
   );
@@ -318,6 +318,7 @@ const styles = StyleSheet.create({
   liftedChip: { position: 'absolute', left: 0, top: 0, width: CHIP, height: CHIP, borderRadius: CHIP_HALF, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(239,232,218,0.92)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(43,42,40,0.25)' },
   rowText: { flex: 1, gap: 2 },
   rowLabel: { fontFamily: SERIF, fontSize: 16, color: PALETTE.day.text, letterSpacing: track.serif(16) },
+  rowNote: { fontFamily: SANS, fontSize: 13, lineHeight: 19, color: PALETTE.day.textSub, textAlign: 'left' },
   dotStone: { width: 28, height: 18, borderRadius: 9, backgroundColor: 'rgba(43,42,40,0.75)' },
   dotClear: { width: 20, height: 20, borderRadius: 10, backgroundColor: 'rgba(43,42,40,0.35)' },
   dotPattern: { width: 18, height: 18, borderRadius: 3, backgroundColor: 'rgba(43,42,40,0.7)', transform: [{ rotate: '45deg' }] },

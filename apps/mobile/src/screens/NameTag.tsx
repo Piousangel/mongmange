@@ -7,7 +7,7 @@ import { Canvas } from '@shopify/react-native-skia';
 import { COMB_REST, PALETTE, bodyScaleOf, grammarOf, sim, type MongLook } from '@mong/core';
 import { isV3Mode } from '../game/store';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { dayName, formatTag, getLocale, t } from '../i18n';
@@ -84,71 +84,82 @@ export function NameTag({
   const ink = state.ink.id ? t('ink.name', { ink: state.ink.id }) : null;
   const filled = Math.min(7, state.dayIndex + 1);
   const art = Math.min(220, width - 96);
+  const sealCodeText = t('tag.seal.code', { code: sim.sealDisplayCode(state.birth.sealSeed) });
+  const toggleSealCode = () => {
+    setCode((v) => {
+      const next = !v;
+      if (next && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(sealCodeText);
+      return next;
+    });
+  };
   return (
     <View style={[StyleSheet.absoluteFill, styles.root]} accessibilityViewIsModal onAccessibilityEscape={onClose} testID="name-tag">
       <ScrollView contentContainerStyle={[styles.content, { paddingTop: insets.top + 28, paddingBottom: insets.bottom + 24 }]}>
-        <View style={styles.card} accessible accessibilityRole="summary" accessibilityLabel={t('tag.a11y', { name: main, ink: ink ?? '', born })}>
-          <View style={styles.top}>
-            {vertical ? (
-              <View style={styles.vName}>
-                <View style={styles.col}>
-                  {Array.from(main).map((ch, i) => (
-                    <Text key={i} style={styles.vChar} maxFontSizeMultiplier={1.4}>
-                      {ch}
-                    </Text>
-                  ))}
+        <View style={styles.card}>
+          {/* 카드 요약만 accessible로 묶어 아래 인장(tag-seal) 버튼이 iOS VoiceOver 초점에 그대로 잡히게 한다 */}
+          <View accessible accessibilityRole="summary" accessibilityLabel={t('tag.a11y', { name: main, ink: ink ?? '', born })} testID="tag-summary">
+            <View style={styles.top}>
+              {vertical ? (
+                <View style={styles.vName}>
+                  <View style={styles.col}>
+                    {Array.from(main).map((ch, i) => (
+                      <Text key={i} style={styles.vChar} maxFontSizeMultiplier={1.4}>
+                        {ch}
+                      </Text>
+                    ))}
+                  </View>
+                  <View style={[styles.col, { marginTop: 6 }]}>
+                    {Array.from(day).map((ch, i) => (
+                      <Text key={i} style={styles.vSub} maxFontSizeMultiplier={1.4}>
+                        {ch}
+                      </Text>
+                    ))}
+                  </View>
                 </View>
-                <View style={[styles.col, { marginTop: 6 }]}>
-                  {Array.from(day).map((ch, i) => (
-                    <Text key={i} style={styles.vSub} maxFontSizeMultiplier={1.4}>
-                      {ch}
-                    </Text>
-                  ))}
+              ) : (
+                <View style={styles.hName}>
+                  <KText style={styles.hMain} serif="title">
+                    {main}
+                  </KText>
+                  <KText style={styles.hSub}>{day}</KText>
                 </View>
-              </View>
-            ) : (
-              <View style={styles.hName}>
-                <KText style={styles.hMain} serif="title">
-                  {main}
-                </KText>
-                <KText style={styles.hSub}>{day}</KText>
+              )}
+              <Portrait state={state} look={look} strokeInks={strokeInks} size={art} />
+            </View>
+            {ink && (
+              <View style={styles.row}>
+                <KText style={styles.label}>{t('tag.ink')}</KText>
+                <KText style={styles.value}>{ink}</KText>
               </View>
             )}
-            <Portrait state={state} look={look} strokeInks={strokeInks} size={art} />
-          </View>
-          {ink && (
             <View style={styles.row}>
-              <KText style={styles.label}>{t('tag.ink')}</KText>
-              <KText style={styles.value}>{ink}</KText>
+              <KText style={styles.label}>{t('tag.born')}</KText>
+              <KText style={styles.value}>{born}</KText>
             </View>
-          )}
-          <View style={styles.row}>
-            <KText style={styles.label}>{t('tag.born')}</KText>
-            <KText style={styles.value}>{born}</KText>
-          </View>
-          <View style={styles.row}>
-            <KText style={styles.label}>{t('tag.days')}</KText>
-            <View style={styles.dots} accessibilityLabel={t('tag.days.a11y', { n: filled })}>
-              {Array.from({ length: 7 }, (_, i) => (
-                <View key={i} style={[styles.dot, i < filled ? styles.dotOn : styles.dotOff]} />
-              ))}
+            <View style={styles.row}>
+              <KText style={styles.label}>{t('tag.days')}</KText>
+              <View style={styles.dots} accessibilityLabel={t('tag.days.a11y', { n: filled })}>
+                {Array.from({ length: 7 }, (_, i) => (
+                  <View key={i} style={[styles.dot, i < filled ? styles.dotOn : styles.dotOff]} />
+                ))}
+              </View>
             </View>
           </View>
           <Pressable
             style={styles.sealRow}
-            onLongPress={() => setCode((v) => !v)}
+            onLongPress={toggleSealCode}
             delayLongPress={450}
             accessibilityRole="button"
             accessibilityLabel={t('tag.seal.a11y')}
             accessibilityActions={[{ name: 'longpress', label: t('tag.seal.a11y') }]}
-            onAccessibilityAction={() => setCode((v) => !v)}
+            onAccessibilityAction={toggleSealCode}
             testID="tag-seal"
           >
             <SealMark sealSeed={state.birth.sealSeed} size={56} />
           </Pressable>
           {code && (
-            <KText style={styles.code} testID="tag-seal-code">
-              {t('tag.seal.code', { code: sim.sealDisplayCode(state.birth.sealSeed) })}
+            <KText style={styles.code} accessibilityLiveRegion="polite" testID="tag-seal-code">
+              {sealCodeText}
             </KText>
           )}
         </View>

@@ -19,8 +19,8 @@ const ALLOWED: Record<string, readonly string[]> = {
   'ko.ts': [KO_NAME],
 };
 
-/** 지금 영어 이름 + 후보·옛 표기. 상수 값이 바뀌어도 옛 이름이 글자로 남지 않게 함께 막는다(en-copy-review 7절 후보) */
-const BANNED = [...new Set([MONG_EN, 'Mongmangi', 'Mong-mangE', 'mongmangE', KO_NAME])];
+/** 지금 영어 이름 + 후보·옛 표기·줄임 표기. 상수 값이 바뀌어도 옛 이름이 글자로 남지 않게 함께 막는다(en-copy-review 7절 후보) */
+const BANNED = [...new Set([MONG_EN, 'Mongmangi', 'Mongmang', 'Mong-mang', 'Mong-mangE', 'mongmangE', KO_NAME])];
 
 /** 줄 주석·블록 주석을 뺀 소스(문구 값 안의 'https://' 같은 글자는 줄 머리가 아니라 남는다) */
 function code(src: string): string {
@@ -32,13 +32,16 @@ function code(src: string): string {
 }
 
 function brandHits(file: string, src: string): string[] {
-  const allowed = ALLOWED[file] ?? [];
+  const allowed = [...(ALLOWED[file] ?? [])].sort((a, b) => b.length - a.length);
   const body = code(src);
   const hits: string[] = [];
   body.split('\n').forEach((line, i) => {
+    // 고정 웹 도메인(mongmang.ink)은 앱 이름 호칭이 아니라 웹 주소라 제외한다
+    let scrubbed = line.replace(/\bmongmang\.ink\b/gi, '');
+    // 허용된 정본 문자열(예: brand.ts의 'Mongmangi', ko.ts의 '몽망이')을 먼저 제거해 부분 문자열('Mongmang') 오탐을 막는다
+    for (const a of allowed) scrubbed = scrubbed.replace(new RegExp(a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), '');
     for (const b of BANNED) {
-      if (allowed.includes(b)) continue;
-      if (line.toLowerCase().includes(b.toLowerCase())) hits.push(`${file}:${i + 1} '${b}' — ${line.trim().slice(0, 80)}`);
+      if (scrubbed.toLowerCase().includes(b.toLowerCase())) hits.push(`${file}:${i + 1} '${b}' — ${line.trim().slice(0, 80)}`);
     }
   });
   return hits;
@@ -57,12 +60,15 @@ describe('i18n 문구에 앱 이름 글자 직접 금지(C11c)', () => {
     expect(src).toMatch(/import \{ MONG_EN as M \} from '\.\/brand'/);
     expect((src.match(/\$\{M\}/g) ?? []).length).toBeGreaterThanOrEqual(50);
   });
-  it('검사기 자체: 글자로 박은 이름·대소문자 바꾼 이름을 잡고, 주석·상수는 지나간다', () => {
-    expect(brandHits('en.ts', "  'x': 'Your Mongmangi sleeps',")).toHaveLength(1);
-    expect(brandHits('en.ts', "  'x': 'your MONGMANGI',")).toHaveLength(1);
+  it('검사기 자체: 글자로 박은 이름·대소문자 바꾼 이름·줄임 표기를 잡고, 주석·상수·고정 도메인은 지나간다', () => {
+    expect(brandHits('en.ts', "  'x': 'Your Mongmangi sleeps',").length).toBeGreaterThanOrEqual(1);
+    expect(brandHits('en.ts', "  'x': 'when Mongmang looks',")).toHaveLength(1);
+    expect(brandHits('en.ts', "  'x': 'when Mong-mang looks',")).toHaveLength(1);
+    expect(brandHits('en.ts', "  'x': 'your MONGMANGI',").length).toBeGreaterThanOrEqual(1);
     expect(brandHits('en.ts', "  'x': '몽망이',")).toHaveLength(1);
-    expect(brandHits('ko.ts', "  'x': 'Mongmangi가',")).toHaveLength(1);
+    expect(brandHits('ko.ts', "  'x': 'Mongmangi가',").length).toBeGreaterThanOrEqual(1);
     expect(brandHits('ko.ts', "  'x': '몽망이가',")).toEqual([]);
+    expect(brandHits('en.ts', "  'x': 'Visit mongmang.ink/delete',")).toEqual([]);
     expect(brandHits('en.ts', '  // Mongmangi from a link\n  \'x\': `Your ${M}`,')).toEqual([]);
   });
 });
