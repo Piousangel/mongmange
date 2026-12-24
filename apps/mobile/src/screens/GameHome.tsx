@@ -13,6 +13,7 @@ import { blinkAt, breathAt, wobble } from '../render/idle';
 import { Mongmangi, REST_FRAME, type BodyFrame } from '../render/Mongmangi';
 import { tideFx } from '../render/shaders';
 import { SEAL_GLYPH, dayName, nightName, t, wakeClock } from '../i18n';
+import { triggerHaptic } from '../feedback/haptics';
 import { KText, track, useFontScale } from '../ui/type';
 import { NightRings, NightWater } from './HomeScreen';
 import { ObjectIcons, Paper, SANS, SERIF, VerticalTitle, inkPool, layout, styles as ui } from './ui';
@@ -100,6 +101,7 @@ export function GameHome({
   strokeInks,
   naming = null,
   v3 = null,
+  gentleNote = null,
 }: {
   state: sim.State;
   now: number;
@@ -126,6 +128,8 @@ export function GameHome({
    */
   naming?: { name: string | null; onCall: () => 'turn' | 'melody' } | null;
   v3?: V3Home | null;
+  /** 무죄책감 계절·달 위상·누적 만남 붓끝 한 줄(조용한 낮 홈 보조 인사) */
+  gentleNote?: string | null;
 }) {
   const { width, height } = useWindowDimensions();
   useSyncReduceMotion();
@@ -445,6 +449,7 @@ export function GameHome({
     if (hold < HOLD_MIN_MS) {
       skipAnswer();
       petAt.value = clock.value;
+      triggerHaptic('pet');
       look(p.x, p.y, 800);
     }
     const moveSpeed = hold > 0 ? p.dist / L.wpx / (hold / 1000) : 0;
@@ -600,6 +605,7 @@ export function GameHome({
           else {
             skipAnswer();
             petAt.value = clock.value;
+            triggerHaptic('pet');
             actions.onPet(ox + slide.value, oy, 0, 0);
           }
         }}
@@ -758,6 +764,17 @@ export function GameHome({
           {line}
         </KText>
       )}
+      {!asleep && line === '' && !v3?.caption && gentleNote && (
+        <KText
+          style={[ui.line, styles.gentleNote, { top: lineTop }]}
+          pointerEvents="none"
+          maxFontSizeMultiplier={1.5}
+          numberOfLines={2}
+          testID="home-gentle-note"
+        >
+          {gentleNote}
+        </KText>
+      )}
     </View>
   );
 }
@@ -810,6 +827,7 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   obj: { position: 'absolute', minHeight: 88, alignItems: 'center' },
   objLabel: { fontFamily: SANS, fontSize: 13, letterSpacing: track.sans, textAlign: 'center' },
+  gentleNote: { color: PALETTE.day.textSub, opacity: 0.72, fontSize: 13 },
   breath: { width: 52, height: 52, borderRadius: 26, backgroundColor: PALETTE.day.wash },
   list: { position: 'absolute', left: 16, right: 16 },
   listContent: { gap: 8 },

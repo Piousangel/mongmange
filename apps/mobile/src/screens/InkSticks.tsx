@@ -6,6 +6,7 @@ import { INK_TOKENS, PALETTE, sim } from '@mong/core';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 import { t } from '../i18n';
+import { triggerHaptic } from '../feedback/haptics';
 import { clamp01, clock, easeOut } from '../render/clock';
 import { reduceMotion, useSyncReduceMotion } from '../render/reduceMotion';
 import { KText } from '../ui/type';
@@ -78,7 +79,10 @@ function StickButton({ ink, i, shownAt, checked, onChoose, onName }: { ink: sim.
       <Pressable
         testID={`ink-${ink}`}
         style={styles.hit}
-        onPress={() => onChoose(ink)}
+        onPress={() => {
+          triggerHaptic('pet');
+          onChoose(ink);
+        }}
         onLongPress={() => onName(ink)}
         delayLongPress={450}
         accessibilityRole="radio"
@@ -119,7 +123,10 @@ export function InkList({ current, onChoose }: { current: sim.InkId | null; onCh
             key={ink}
             testID={`ink-list-${ink}`}
             style={styles.listBtn}
-            onPress={() => onChoose(ink)}
+            onPress={() => {
+              triggerHaptic('pet');
+              onChoose(ink);
+            }}
             accessibilityRole="radio"
             accessibilityState={{ checked: ink === current }}
             accessibilityLabel={t('ink.stick.a11y', { name, hue: t('ink.hue', { ink }), n: i + 1 })}

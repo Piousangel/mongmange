@@ -5,6 +5,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { AccessibilityInfo, AppState, BackHandler, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { sound, useSoundSettings } from '../audio/sound';
+import { haptics, triggerHaptic } from '../feedback/haptics';
+import { gentleVariationOf } from './gentleVariation';
 import { GameHome, type RevealStage } from '../screens/GameHome';
 import { IntroScreen, type IntroBeat } from '../screens/IntroScreen';
 import { MorningScreen } from '../screens/MorningScreen';
@@ -221,6 +223,9 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
   const lightReturn = useRef(false);
 
   useSoundSettings(meta.sound);
+  useEffect(() => {
+    haptics.setEnabled(meta.sound.hapticsEnabled);
+  }, [meta.sound.hapticsEnabled]);
   const later = useLater();
   // V28 부탁 몸짓: 밥 때인 깸 방문당 1번(반김 끝 + 30초). 규칙은 v3Flow mealAskDue
   const mealAsk = useMealAsk({
@@ -470,6 +475,7 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
               );
               break;
             case 'received': {
+              triggerHaptic('meal');
               const w = layout(width, height);
               const cueKind = e.kind === 'treat' ? CUE.treat : e.bow ? CUE.mealBow : CUE.meal;
               const drop = mealDrop.current;
@@ -526,11 +532,13 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
               // 연적으로 재웠을 때만(정산 중 잠에서는 묻지도 예약하지도 않는다, 리뷰 C2)
               if (ev?.type === 'putToSleep') {
                 sound.play('sleepDrop');
+                triggerHaptic('sleepSettle');
                 onPutToSleep(st);
               }
               break;
             case 'woke':
               quiet.current = quietStep(quiet.current, { type: 'woke' });
+              triggerHaptic('morningWake');
               {
                 const nextCrisis = crisisOnWake(crisisSessionRef.current, st.dayIndex);
                 if (nextCrisis !== crisisSessionRef.current) {
@@ -904,7 +912,20 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
   const mournNow = homeMournOf(state?.cards ?? [], cardScenes);
   useEffect(() => {
     sound.setHapticsQuiet(mournNow);
+    haptics.setQuiet(mournNow);
   }, [mournNow]);
+  const shareRestricted = state ? isCrisisDay(crisisSession, state.dayIndex) : false;
+  const gentleNote = useMemo(() => {
+    if (!state || kind !== 'day' || reveal !== 'all' || mournNow || shareRestricted || lightReturn.current) return null;
+    if (!textAllowed(Date.now(), quiet.current.until)) return null;
+    const v = gentleVariationOf({
+      nowMs: nowT,
+      tzOffsetMin: state.clock.tzOffsetMin,
+      cardsCount: state.cards.length,
+      dayIndex: state.dayIndex,
+    });
+    return t(v.whisperKey);
+  }, [state, kind, reveal, mournNow, shareRestricted, nowT]);
   /** 스크린리더·목록 보기·스크린리더가 켜진 벼루 시트의 먹 갈기: 한 번에 6칸(H1) */
   const grindForA11y = () => {
     sound.play('inkGrind');
@@ -995,6 +1016,8 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
         lightReturn={lightReturn.current}
         ire={ireMorning}
         volume={v3On}
+        shareRestricted={shareRestricted}
+        nowMs={nowT}
         look={look}
         strokeInks={strokeInks}
         title={full ? (v3.isComplete(full) ? t('v3.complete') : t('v3.morning', { n: Math.max(1, full.v3.life.slept) })) : undefined}
@@ -1074,6 +1097,7 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
         strokeInks={strokeInks}
         naming={namingOn ? { name: displayName(state), onCall: callName } : null}
         v3={v3Home}
+        gentleNote={gentleNote}
         actions={{
           onBrush: () => {
             if (sleepRelease.current?.isActive()) return;
@@ -1286,6 +1310,7 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
             setNoteOpen(false);
             setCrisisSheetOpen(true);
           }}
+          shareRestricted={shareRestricted}
           state={state}
           cardMongOf={cardScenes && full ? (c) => cardMongSpec('dream', cardScenes.get(c.night) ?? v3.cardSceneOf(full, c)) : undefined}
           meta={meta}

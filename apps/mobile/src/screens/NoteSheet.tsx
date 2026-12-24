@@ -12,6 +12,7 @@ import { LANGUAGE_NAMES, clockTime, dayName, t, type LanguagePref } from '../i18
 import { DreamCard } from '../render/dreamCard/DreamCard';
 import { DreamCardThumb, strokesForCard } from '../render/dreamCard/DreamCardThumb';
 import { ShareBar, cardA11y, cardLabels, nightName } from './cardText';
+import { HanjiPostcardButton } from './HanjiPostcardButton';
 import type { Meta } from '../game/store';
 import { useReduceMotion } from '../render/reduceMotion';
 import { KText, track } from '../ui/type';
@@ -43,7 +44,10 @@ export function NoteSheet({
   onCrisis,
   onViewerOpenChange,
   onTagOpenChange,
+  shareRestricted = false,
 }: {
+  /** 제한 세션 여부(중립 불리언: 한지 엽서 공유 버튼 노출 가드) */
+  shareRestricted?: boolean;
   /** K3 안전 바닥('이야기 나눌 곳', heart-grain 8-5): 노트를 열면 맨 위 첫 번째 초점에 둔다 */
   onCrisis?: () => void;
   /** 지난 카드 크게 보기(어두운 전면 오버레이) 열림 여부 — 상태바 밝기 동기화용 */
@@ -113,7 +117,7 @@ export function NoteSheet({
     }
   }, [visible, saveError]);
   const myName = displayName(state);
-  const viewer = viewing !== null && state.cards[viewing] ? <CardViewer card={state.cards[viewing]!} strokes={state.strokes} look={look} owner={state} mong={cardMongOf?.(state.cards[viewing]!)} onClose={() => setViewing(null)} /> : null;
+  const viewer = viewing !== null && state.cards[viewing] ? <CardViewer card={state.cards[viewing]!} strokes={state.strokes} look={look} owner={state} nowMs={now} restricted={shareRestricted} mong={cardMongOf?.(state.cards[viewing]!)} onClose={() => setViewing(null)} /> : null;
   const s = meta.sound;
   const dry = sim.dryness(state, now);
   const status = [
@@ -264,7 +268,7 @@ function Album({ cards, strokes, width, onOpen, look, sealSeed, cardMongOf }: { 
 }
 
 /** 지난 카드 크게 다시 보기(앨범 위에 겹침). 카드 그림은 아침 화면과 같은 DreamCard */
-function CardViewer({ card, strokes, onClose, look, owner, mong }: { card: sim.DreamCard; strokes: sim.Stroke[]; onClose: () => void; look: MongLook; owner: sim.State; mong?: CardMongSpec }) {
+function CardViewer({ card, strokes, onClose, look, owner, nowMs, restricted = false, mong }: { card: sim.DreamCard; strokes: sim.Stroke[]; onClose: () => void; look: MongLook; owner: sim.State; nowMs: number; restricted?: boolean; mong?: CardMongSpec }) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const w = Math.max(160, Math.min(width - 40, 380, (height - insets.top - insets.bottom - 150) / 1.25));
@@ -301,6 +305,17 @@ function CardViewer({ card, strokes, onClose, look, owner, mong }: { card: sim.D
         )}
         <View style={styles.viewerActions}>
           <ShareBar dark input={{ card, strokes: st, labels, look, sealSeed }} owner={owner} />
+          <HanjiPostcardButton
+            dark
+            input={{ card, strokes: st, labels, look, sealSeed }}
+            owner={owner}
+            motifTitle={cardWords(card, mong).motif}
+            poeticLine={line}
+            cardsCount={owner.cards.length}
+            nowMs={nowMs}
+            tzOffsetMin={owner.clock.tzOffsetMin}
+            restricted={restricted}
+          />
           <Pressable onPress={onClose} style={styles.viewerClose} accessibilityRole="button" accessibilityLabel={t('note.viewer.back.a11y')} testID="viewer-close">
             <KText style={[styles.closeText, { color: PALETTE.night.text, textDecorationLine: 'underline' }]}>{t('note.viewer.back')}</KText>
           </Pressable>
