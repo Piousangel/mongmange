@@ -17,6 +17,8 @@ vi.mock('../src/render/dreamCard/renderImage', () => ({
   renderIreScrollImage: vi.fn(),
 }));
 
+import { setFeature } from '../src/features';
+import { setMeta } from '../src/game/store';
 import { ko } from '../src/i18n/ko';
 import { en } from '../src/i18n/en';
 import {
@@ -46,7 +48,14 @@ import {
   type ExpoHapticsLike,
   type HapticPatternId,
 } from '../src/feedback/haptics';
-import { CRISIS_SESSION_INITIAL, isCrisisDay, onCrisisInterpretation } from '../src/game/crisisFlow';
+import {
+  CRISIS_SESSION_INITIAL,
+  isCrisisDay,
+  isCrisisRestrictedCard,
+  onCrisisInterpretation,
+} from '../src/game/crisisFlow';
+import { SoundEngine, type Backend, type Timers } from '../src/audio/engine';
+import { DEFAULT_SOUND_SETTINGS, type Haptic } from '../src/audio/soundMap';
 
 const SRC = path.join(__dirname, '../src');
 const readSrc = (rel: string) => readFileSync(path.join(SRC, rel), 'utf8');
@@ -176,6 +185,24 @@ describe('R11 zero-trace & K3 안전 가드(원문 유출 0%)', () => {
     expect(formatHanjiPostcardText(card)).not.toContain(secretLine);
     expect(formatHanjiPostcardText(card)).not.toContain('민감한 모티프');
   });
+
+  it('[H2] isCrisisRestrictedCard: 낮 D 위기 기록 → 다음 날(D+1) 아침 카드 및 합친 밤 구간에서 off-by-one 없이 차단한다', () => {
+    const day5 = onCrisisInterpretation(CRISIS_SESSION_INITIAL, {
+      interpretation: { kind: 'stay', level: 'strong' },
+      dayIndex: 5,
+    }).state;
+    // 같은 날(dayIndex = 5): 카드 유무와 무관하게 제한
+    expect(isCrisisRestrictedCard(day5, 5, null)).toBe(true);
+    // 다음 날 아침(dayIndex = 6, card.night = 6, nightsMerged = 1 → 밤 5): isCrisisDay는 false지만 카드는 제한
+    expect(isCrisisDay(day5, 6)).toBe(false);
+    expect(isCrisisRestrictedCard(day5, 6, { night: 6, nightsMerged: 1 })).toBe(true);
+    // 합친 밤(dayIndex = 8, card.night = 8, nightsMerged = 3 → 밤 5..7): 제한
+    expect(isCrisisRestrictedCard(day5, 8, { night: 8, nightsMerged: 3 })).toBe(true);
+    // 무관한 이전 밤 카드(card.night = 5, nightsMerged = 1 → 밤 4): 다음 날(dayIndex = 6) 허용
+    expect(isCrisisRestrictedCard(day5, 6, { night: 5, nightsMerged: 1 })).toBe(false);
+    // 위기 이력 없음: 허용
+    expect(isCrisisRestrictedCard(CRISIS_SESSION_INITIAL, 6, { night: 6, nightsMerged: 1 })).toBe(false);
+  });
 });
 
 describe('오프라인 이미지 생성·공유 성공/실패/웹 폴백·임시 캐시 정리·중복 탭 차단', () => {
@@ -213,7 +240,7 @@ describe('오프라인 이미지 생성·공유 성공/실패/웹 폴백·임시
     };
   }
 
-  it('오프라인 PNG 렌더 → 캐시 쓰기 → OS 공유 시트 성공 후 임시 PNG 캐시를 정확히 1회 정리한다', async () => {
+  it('[H1] 오프라인 PNG 렌더 → 캐시 쓰기 → OS 공유 시트 성공 시 즉시 삭제하지 않아(receiving app 레이스 차단) 다음 공유 전 dir.delete() 계약을 유지한다', async () => {
     const { deps, cleanup, renderImage, shareImageFile, shareText } = makeDeps();
     const share = createPostcardSharer(deps);
     const res = await share(baseInput, sampleOwner, {
@@ -228,8 +255,103 @@ describe('오프라인 이미지 생성·공유 성공/실패/웹 폴백·임시
     expect(res.mode).toBe('image');
     expect(renderImage).toHaveBeenCalledTimes(1);
     expect(shareImageFile).toHaveBeenCalledTimes(1);
-    expect(cleanup).toHaveBeenCalledTimes(1);
+    expect(cleanup).toHaveBeenCalledTimes(0);
     expect(shareText).not.toHaveBeenCalled();
+  });
+
+  it('[H1] 네이티브 이미지 공유 unavailable·failed·예외 시에는 임시 PNG 캐시를 즉시 1회 정리하고 텍스트 폴백으로 내려간다', async () => {
+    for (const shareImageFile of [
+      vi.fn(async () => 'unavailable' as const),
+      vi.fn(async () => 'failed' as const),
+      vi.fn(async () => {
+        throw new Error('sheet failed');
+      }),
+    ]) {
+      const { deps, cleanup, shareText } = makeDeps({
+        platform: () => 'android',
+        shareImageFile,
+        shareText: vi.fn(async () => 'shared' as const),
+      });
+      const share = createPostcardSharer(deps);
+      const res = await share(baseInput, sampleOwner, {
+        motifTitle: '달',
+        poeticLine: '고요한 밤',
+        nowMs: Date.UTC(2026, 6, 1, 0, 0),
+        tzOffsetMin: 540,
+        cardsCount: 3,
+        locale: 'ko',
+      });
+      expect(res.status).toBe('shared');
+      expect(res.mode).toBe('text');
+      expect(cleanup).toHaveBeenCalledTimes(1);
+      expect(shareText).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('[L1] 웹 환경에서는 1080×1920 Skia PNG 선행 렌더·임시 파일 쓰기를 생략하고 즉시 텍스트 엽서 공유로 내려간다', async () => {
+    const writeTempPng = vi.fn();
+    const { deps, renderImage, shareImageFile, shareText } = makeDeps({
+      platform: () => 'web',
+      writeTempPng,
+      shareText: vi.fn(async () => 'dismissed' as const),
+    });
+    const share = createPostcardSharer(deps);
+    const res = await share(baseInput, sampleOwner, {
+      motifTitle: '달',
+      poeticLine: '고요한 밤',
+      nowMs: Date.UTC(2026, 6, 1, 0, 0),
+      tzOffsetMin: 540,
+      cardsCount: 3,
+      locale: 'ko',
+    });
+    expect(res.status).toBe('dismissed');
+    expect(res.mode).toBe('text');
+    expect(renderImage).not.toHaveBeenCalled();
+    expect(writeTempPng).not.toHaveBeenCalled();
+    expect(shareImageFile).not.toHaveBeenCalled();
+    expect(shareText).toHaveBeenCalledTimes(1);
+  });
+
+  it('[L2] labels.name에 금지 흔적(이메일·전화번호·시각 등)이나 restricted가 있으면 PNG 렌더 입력의 name을 빈 문자열로 정화한다', async () => {
+    const { deps, renderImage } = makeDeps();
+    const share = createPostcardSharer(deps);
+    setFeature('naming', true);
+    setMeta({ nameVisible: true });
+    try {
+      // 이름 공개가 켜진 상태에서 PII 이메일이 이름에 들어가도 hasForbiddenTrace가 빈 문자열로 정화한다
+      await share(baseInput, { name: { text: 'me@example.com', at: 1 } }, {
+        motifTitle: '달',
+        poeticLine: '고요한 밤',
+        nowMs: Date.UTC(2026, 0, 12, 0, 0),
+        tzOffsetMin: 540,
+        cardsCount: 9,
+        locale: 'ko',
+      });
+      const leakyPassed = renderImage.mock.calls[0]?.[0] as { labels?: { name?: string } };
+      expect(leakyPassed.labels?.name).toBe('');
+
+      // 정상 공개 이름은 비제한 모드에서 유지되고, restricted 모드에서는 빈 문자열로 차단된다
+      renderImage.mockClear();
+      await share(baseInput, { name: { text: '보리', at: 1 } }, {
+        motifTitle: '달',
+        poeticLine: '고요한 밤',
+        nowMs: Date.UTC(2026, 0, 12, 0, 0),
+        tzOffsetMin: 540,
+        cardsCount: 9,
+        locale: 'ko',
+      });
+      const cleanPassed = renderImage.mock.calls[0]?.[0] as { labels?: { name?: string } };
+      expect(cleanPassed.labels?.name).toBe('보리');
+
+      renderImage.mockClear();
+      await share(baseInput, { name: { text: '보리', at: 1 } }, { restricted: true, locale: 'ko' });
+      const restrictedPassed = renderImage.mock.calls[0]?.[0] as { labels?: { name?: string; line?: string } };
+      expect(restrictedPassed.labels?.name).toBe('');
+      expect(restrictedPassed.labels?.line).toBe(ko['postcard.neutralLine']);
+    } finally {
+      setMeta({ nameVisible: false });
+      setFeature('naming', null);
+    }
   });
 
   it('이미지 렌더 실패 시 텍스트 엽서 공유로 안전 폴백한다', async () => {
@@ -253,27 +375,6 @@ describe('오프라인 이미지 생성·공유 성공/실패/웹 폴백·임시
     expect(shareText.mock.calls[0]?.[0]).toContain(POSTCARD_SEAL_DOMAIN);
   });
 
-  it('웹·미지원 환경(writeTempPng null 또는 shareImageFile unavailable)에서 텍스트 엽서로 폴백하고 캐시도 정리한다', async () => {
-    const { deps, cleanup, shareText } = makeDeps({
-      platform: () => 'web',
-      shareImageFile: vi.fn(async () => 'unavailable' as const),
-      shareText: vi.fn(async () => 'dismissed' as const),
-    });
-    const share = createPostcardSharer(deps);
-    const res = await share(baseInput, sampleOwner, {
-      motifTitle: '달',
-      poeticLine: '고요한 밤',
-      nowMs: Date.UTC(2026, 6, 1, 0, 0),
-      tzOffsetMin: 540,
-      cardsCount: 3,
-      locale: 'ko',
-    });
-    expect(res.status).toBe('dismissed');
-    expect(res.mode).toBe('text');
-    expect(cleanup).toHaveBeenCalledTimes(1);
-    expect(shareText).toHaveBeenCalledTimes(1);
-  });
-
   it('이미지·텍스트 공유가 모두 실패해도 예외를 던지지 않고 failed로 마감한다', async () => {
     const { deps } = makeDeps({
       renderImage: vi.fn(async () => {
@@ -289,7 +390,7 @@ describe('오프라인 이미지 생성·공유 성공/실패/웹 폴백·임시
     expect(res.mode).toBe('none');
   });
 
-  it('HanjiPostcardButton은 busyRef 중복 탭 잠금·언마운트 가드·접근성·배선·200% 안전성을 갖춘다', () => {
+  it('[H2·M2] HanjiPostcardButton 배선·카드별 K3 제한·언어/quiet/listView 가드를 갖춘다', () => {
     const btn = readSrc('screens/HanjiPostcardButton.tsx');
     expect(btn).toContain('if (busyRef.current) return;');
     expect(btn).toContain('busyRef.current = true;');
@@ -303,11 +404,18 @@ describe('오프라인 이미지 생성·공유 성공/실패/웹 폴백·임시
 
     const morning = readSrc('screens/MorningScreen.tsx');
     const note = readSrc('screens/NoteSheet.tsx');
+    const home = readSrc('screens/GameHome.tsx');
     const app = readSrc('game/GameApp.tsx');
     expect(morning).toContain('<HanjiPostcardButton');
     expect(note).toContain('<HanjiPostcardButton');
-    expect(app).toContain('const shareRestricted = state ? isCrisisDay(crisisSession, state.dayIndex) : false;');
-    expect(app).toContain('shareRestricted={shareRestricted}');
+    expect(note).toContain('isCardShareRestricted ? isCardShareRestricted(viewerCard) : shareRestricted');
+    expect(app).toContain('shareRestricted={isCrisisRestrictedCard(crisisSession, state.dayIndex, developed?.card)}');
+    expect(app).toContain('isCardShareRestricted={(c) => isCrisisRestrictedCard(crisisSession, state.dayIndex, c)}');
+    // [M2] 언어 전환 즉시 반영 + 72h quietUntil 상태 연동 + listView 겹침 차단
+    expect(app).toContain('const locale = useLocale();');
+    expect(app).toContain('const gentleNote = gentleVariation ? tIn(locale, gentleVariation.whisperKey) : null;');
+    expect(app).toContain('if (!textAllowed(nowT, quietUntil)) return null;');
+    expect(home).toContain("{!asleep && !listView && line === '' && !v3?.caption && gentleNote && (");
   });
 });
 
@@ -450,16 +558,51 @@ describe('저자극 촉각 햅틱 팔레트(5종 · Reduce Motion · 설정 · �
     expect(() => broken.palette.trigger('postcardShare')).not.toThrow();
   });
 
-  it('핵심 교감 지점(GameHome · MorningScreen · GameApp · InkSticks · HanjiPostcardButton)에 연결되어 있다', () => {
-    expect(readSrc('screens/GameHome.tsx')).toContain("triggerHaptic('pet')");
-    expect(readSrc('screens/InkSticks.tsx')).toContain("triggerHaptic('pet')");
-    expect(readSrc('screens/MorningScreen.tsx')).toContain("triggerHaptic('morningWake')");
+  it('[M1] SoundEngine과 단일 진실원천으로 동작하며 이중 햅틱·sleepRelease 우회·애도 누수가 없다', () => {
+    // SoundEngine 자체도 Reduce Motion 가드를 준수한다
+    let rm = true;
+    const fired: Haptic[] = [];
+    const timers: Timers = {
+      now: () => 1000,
+      setTimeout: (fn) => {
+        fn();
+        return 0;
+      },
+      setInterval: () => 0,
+      clearInterval: () => {},
+    };
+    const backend: Backend = {
+      create: () => ({ setVolume: () => {}, setRate: () => {}, play: () => {}, stop: () => {}, onEnd: () => {} }),
+      haptic: (h) => fired.push(h),
+    };
+    const eng = new SoundEngine(backend, timers, { ...DEFAULT_SOUND_SETTINGS }, () => 0.5, () => rm);
+    eng.play('pet');
+    expect(fired).toHaveLength(0);
+    rm = false;
+    eng.play('handover');
+    expect(fired).toHaveLength(1);
+
+    // 앱 전역 sound 싱글턴이 isReduceMotion을 주입한다
+    expect(readSrc('audio/sound.ts')).toContain('isReduceMotion');
+
+    // SoundEngine이 이미 담당하는 pet/inkGrind/sleepDrop/morningLift에는 중복 triggerHaptic이 없다
+    expect(readSrc('screens/GameHome.tsx')).not.toContain('triggerHaptic');
+    expect(readSrc('screens/InkSticks.tsx')).not.toContain('triggerHaptic');
+    expect(readSrc('screens/MorningScreen.tsx')).not.toContain('triggerHaptic');
+
     const app = readSrc('game/GameApp.tsx');
     expect(app).toContain("triggerHaptic('meal')");
-    expect(app).toContain("triggerHaptic('sleepSettle')");
-    expect(app).toContain("triggerHaptic('morningWake')");
+    expect(app).not.toContain("triggerHaptic('sleepSettle')");
+    expect(app).not.toContain("triggerHaptic('morningWake')");
     expect(app).toContain('haptics.setEnabled(meta.sound.hapticsEnabled)');
     expect(app).toContain('haptics.setQuiet(mournNow)');
+    // setQuiet(mournNow) 동기화 effect가 AppState/onEffects 구독보다 먼저 배치되어 있다
+    expect(app.indexOf('haptics.setQuiet(mournNow);')).toBeLessThan(app.indexOf("AppState.addEventListener('change'"));
+    expect(app.indexOf('haptics.setQuiet(mournNow);')).toBeLessThan(app.indexOf('const off = onEffects(handle);'));
+    // cardDeveloped에서 애도 카드이면 morningLift 전에 동기적으로 quiet를 켠다
+    const devBlock = app.slice(app.indexOf("case 'cardDeveloped':"), app.indexOf("sound.play('morningLift')"));
+    expect(devBlock).toContain('sound.setHapticsQuiet(true)');
+    expect(devBlock).toContain('haptics.setQuiet(true)');
   });
 });
 

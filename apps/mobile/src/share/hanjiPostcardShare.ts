@@ -11,6 +11,7 @@ import {
   POSTCARD_WIDTH,
   buildHanjiPostcard,
   formatHanjiPostcardText,
+  hasForbiddenTrace,
   postcardFileName,
   type HanjiPostcardModel,
 } from './hanjiPostcard';
@@ -70,36 +71,44 @@ export function createPostcardSharer(deps: PostcardSharerDeps) {
       restricted: opts.restricted,
     });
     const dialogTitle = tIn(locale, 'postcard.dialog');
+    const rawName = baseInput.labels?.name ?? '';
+    const safeName = postcard.restricted || hasForbiddenTrace(rawName) ? '' : rawName;
     const sanitizedInput: DreamCardInput = {
       ...baseInput,
       labels: {
-        name: postcard.restricted ? '' : (baseInput.labels?.name ?? ''),
+        name: safeName,
         line: postcard.poeticLine,
         sub: `${postcard.motifTitle} · ${postcard.softDateLabel}`,
       },
     };
 
-    // 1단계: 오프라인 9:16 PNG 이미지 생성 + OS 파일 공유 시트
-    let file: PostcardFileHandle | null = null;
-    try {
-      const img = await deps.renderImage(sanitizedInput, postcard.sealText);
-      if (img?.base64) {
-        file = await deps.writeTempPng(img.base64, postcardFileName(input.card.night));
-        if (file) {
-          const res = await deps.shareImageFile(file.uri, dialogTitle);
-          if (res === 'shared' || res === 'saved') {
-            return { status: res, mode: 'image', postcard };
+    // 1단계: 네이티브 오프라인 9:16 PNG 이미지 생성 + OS 파일 공유 시트 (웹은 불필요 렌더 없이 텍스트 폴백으로 직행)
+    if (deps.platform() !== 'web') {
+      let file: PostcardFileHandle | null = null;
+      let keepFile = false;
+      try {
+        const img = await deps.renderImage(sanitizedInput, postcard.sealText);
+        if (img?.base64) {
+          file = await deps.writeTempPng(img.base64, postcardFileName(input.card.night));
+          if (file) {
+            const res = await deps.shareImageFile(file.uri, dialogTitle);
+            if (res === 'shared' || res === 'saved') {
+              keepFile = true;
+              return { status: res, mode: 'image', postcard };
+            }
           }
         }
-      }
-    } catch {
-      // Skia 오프스크린 렌더 또는 파일 공유 실패 → 안전한 텍스트 엽서 폴백
-    } finally {
-      if (file) {
-        try {
-          await file.cleanup();
-        } catch {
-          // 임시 캐시 정리 예외 격리
+      } catch {
+        // Skia 오프스크린 렌더 또는 파일 공유 실패 → 안전한 텍스트 엽서 폴백
+      } finally {
+        // 성공 파일은 받는 앱이 비동기로 읽을 수 있게 캐시에 1건 유지(다음 공유 시작 시 dir.delete()로 정리 — native.ts 계약 일치).
+        // 실패·예외·unavailable로 공유를 마치지 못한 경우에만 즉시 정리한다.
+        if (!keepFile && file) {
+          try {
+            await file.cleanup();
+          } catch {
+            // 임시 캐시 정리 예외 격리
+          }
         }
       }
     }

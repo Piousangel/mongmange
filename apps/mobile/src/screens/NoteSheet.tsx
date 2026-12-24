@@ -45,9 +45,12 @@ export function NoteSheet({
   onViewerOpenChange,
   onTagOpenChange,
   shareRestricted = false,
+  isCardShareRestricted,
 }: {
   /** 제한 세션 여부(중립 불리언: 한지 엽서 공유 버튼 노출 가드) */
   shareRestricted?: boolean;
+  /** 카드별 한지 엽서 공유 제한 판정(중립 콜백: 밤 구간 포함 여부 판정) */
+  isCardShareRestricted?: (card: sim.DreamCard) => boolean;
   /** K3 안전 바닥('이야기 나눌 곳', heart-grain 8-5): 노트를 열면 맨 위 첫 번째 초점에 둔다 */
   onCrisis?: () => void;
   /** 지난 카드 크게 보기(어두운 전면 오버레이) 열림 여부 — 상태바 밝기 동기화용 */
@@ -117,7 +120,8 @@ export function NoteSheet({
     }
   }, [visible, saveError]);
   const myName = displayName(state);
-  const viewer = viewing !== null && state.cards[viewing] ? <CardViewer card={state.cards[viewing]!} strokes={state.strokes} look={look} owner={state} nowMs={now} restricted={shareRestricted} mong={cardMongOf?.(state.cards[viewing]!)} onClose={() => setViewing(null)} /> : null;
+  const viewerCard = viewing !== null ? state.cards[viewing] : undefined;
+  const viewer = viewerCard ? <CardViewer card={viewerCard} strokes={state.strokes} look={look} owner={state} nowMs={now} restricted={isCardShareRestricted ? isCardShareRestricted(viewerCard) : shareRestricted} mong={cardMongOf?.(viewerCard)} onClose={() => setViewing(null)} /> : null;
   const s = meta.sound;
   const dry = sim.dryness(state, now);
   const status = [

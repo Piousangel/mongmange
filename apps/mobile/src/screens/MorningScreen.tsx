@@ -12,7 +12,6 @@ import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedReaction, useAnimatedStyle, useDerivedValue, useSharedValue, withSpring, cancelAnimation } from 'react-native-reanimated';
 import { SHEET_RETURN, morningCardLayout, sheetDrag, sheetRelease } from './morningLift';
 import { cardWords, firstDreamText, morningLine, visibleCaption } from '../game/text';
-import { triggerHaptic } from '../feedback/haptics';
 import { useFeature } from '../features';
 import { displayName } from '../game/naming';
 import { dayName, t } from '../i18n';
@@ -116,7 +115,6 @@ export function MorningScreen({
     if (lifted) return;
     setLifted(true);
     liftAt.value = clock.value;
-    triggerHaptic('morningWake');
     onDevelop();
   };
 

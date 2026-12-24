@@ -13,7 +13,6 @@ import { blinkAt, breathAt, wobble } from '../render/idle';
 import { Mongmangi, REST_FRAME, type BodyFrame } from '../render/Mongmangi';
 import { tideFx } from '../render/shaders';
 import { SEAL_GLYPH, dayName, nightName, t, wakeClock } from '../i18n';
-import { triggerHaptic } from '../feedback/haptics';
 import { KText, track, useFontScale } from '../ui/type';
 import { NightRings, NightWater } from './HomeScreen';
 import { ObjectIcons, Paper, SANS, SERIF, VerticalTitle, inkPool, layout, styles as ui } from './ui';
@@ -449,7 +448,6 @@ export function GameHome({
     if (hold < HOLD_MIN_MS) {
       skipAnswer();
       petAt.value = clock.value;
-      triggerHaptic('pet');
       look(p.x, p.y, 800);
     }
     const moveSpeed = hold > 0 ? p.dist / L.wpx / (hold / 1000) : 0;
@@ -605,7 +603,6 @@ export function GameHome({
           else {
             skipAnswer();
             petAt.value = clock.value;
-            triggerHaptic('pet');
             actions.onPet(ox + slide.value, oy, 0, 0);
           }
         }}
@@ -764,7 +761,7 @@ export function GameHome({
           {line}
         </KText>
       )}
-      {!asleep && line === '' && !v3?.caption && gentleNote && (
+      {!asleep && !listView && line === '' && !v3?.caption && gentleNote && (
         <KText
           style={[ui.line, styles.gentleNote, { top: lineTop }]}
           pointerEvents="none"
