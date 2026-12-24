@@ -24,6 +24,7 @@ import { CUE, DRINK_MS, NO_CUE, answerDt, answerPose, drinks, skipCue, type CueV
 import { homeBrushField, homeMarkAlpha } from '../render/brushMotion';
 import type { SlidePlan } from '../game/mealDrop';
 import { ITEM_DOT } from './V3Sheets';
+import { nightLineTop } from './screenA11yLayout';
 import { CAPTION_FADE_MS, CAPTION_HOLD_MS, NIGHT_TITLE_K, inkstoneA11yActions, inkstoneGesture, nightTitleChange, v3HomeTitle } from '../game/v3Flow';
 
 const TIDE_NORMAL_MS = 2400;
@@ -375,11 +376,13 @@ export function GameHome({
   const titleAt = useRef({ x: width / 2, y: insets.top + height * 0.16 });
   // 제목 아래 끝: 안내 한 줄은 늘 그 아래에 놓는다(세로 제목 길이·글자 크기와 상관없이 겹침 0)
   const [titleBottom, setTitleBottom] = useState(0);
+  const [nightTitleBottom, setNightTitleBottom] = useState(0);
   // 이레 표지(7·14·21·28)는 제목 바로 아래 작은 글자 — 안내 한 줄은 그 아래로
   const showIre = !!v3?.ire && !v3.complete;
   const [ireH, setIreH] = useState(0);
   const below = titleBottom > 0 ? titleBottom + 16 + (showIre ? ireH + 6 : 0) : height * 0.3;
   const lineTop = below;
+  const nightLineY = nightLineTop({ height, insetTop: insets.top, titleBottom: nightTitleBottom });
   // 정 자막 띠: 몸 받침(바닥)과 사물 줄(아이콘 위 끝 = objectsY − 44) 사이 가운데
   const captionTop = Math.round((L.groundY + L.objectsY - 44) / 2 - 10);
   // 이름을 지은 순간: 몽망이가 세로 이름 쪽으로 고개를 돌려 바라본다(2-2 '부르기와 발견')
@@ -583,14 +586,19 @@ export function GameHome({
         accessibilityRole="button"
         accessibilityLabel={t('home.mong.a11y', { day: v3Label ?? dayName(state.dayIndex), state: asleep ? 'asleep' : sleepy ? 'sleepy' : 'awake' })}
         accessibilityHint={asleep ? t('home.mong.hintAsleep') : t('home.mong.hint')}
-        accessibilityActions={[
-          { name: 'activate', label: t('home.mong.pet') },
-          { name: 'longpress', label: t('home.mong.rub') },
-        ]}
+        accessibilityActions={
+          asleep
+            ? undefined
+            : [
+                { name: 'activate', label: t('home.mong.pet') },
+                { name: 'longpress', label: t('home.mong.rub') },
+              ]
+        }
         onAccessibilityAction={(e) => {
           if (asleep) return;
           if (e.nativeEvent.actionName === 'longpress') actions.onPet(ox + slide.value, oy, HOLD_MIN_MS * 2, 0);
           else {
+            skipAnswer();
             petAt.value = clock.value;
             actions.onPet(ox + slide.value, oy, 0, 0);
           }
@@ -663,21 +671,23 @@ export function GameHome({
           testID="home-list"
         >
           {pickInk && <InkList current={currentInk} onChoose={actions.onChooseInk!} />}
-          {objs.map((o, i) => (
-            <Pressable
-              key={o.id}
-              style={styles.listBtn}
-              accessibilityRole="button"
-              accessibilityLabel={o.a11y}
-              {...(i === 1 ? { ...grindHandlers, ...inkstoneA11y } : {})}
-              onPress={() => {
-                if (i === 0) onBrushPress();
-                if (i === 2) actions.onSleep();
-              }}
-            >
-              <KText style={styles.listText}>{t(i === 1 ? 'obj.list.hold' : 'obj.list', { name: o.name, label: o.label })}</KText>
-            </Pressable>
-          ))}
+          {objs.map((o, i) =>
+            shown[i] ? (
+              <Pressable
+                key={o.id}
+                style={styles.listBtn}
+                accessibilityRole="button"
+                accessibilityLabel={o.a11y}
+                {...(i === 1 ? { ...grindHandlers, ...inkstoneA11y } : {})}
+                onPress={() => {
+                  if (i === 0) onBrushPress();
+                  if (i === 2) actions.onSleep();
+                }}
+              >
+                <KText style={styles.listText}>{t(i === 1 ? 'obj.list.hold' : 'obj.list', { name: o.name, label: o.label })}</KText>
+              </Pressable>
+            ) : null,
+          )}
         </ScrollView>
       )}
 
@@ -725,20 +735,26 @@ export function GameHome({
       )}
       {asleep && (
         <>
-          <KText style={[ui.line, { top: insets.top + height * 0.1, color: PALETTE.night.text, fontSize: 17, letterSpacing: track.serif(17) }]} pointerEvents="none" accessibilityRole="header" serif="title">
+          <KText
+            style={[ui.line, { top: insets.top + height * 0.1, color: PALETTE.night.text, fontSize: 17, letterSpacing: track.serif(17) }]}
+            pointerEvents="none"
+            accessibilityRole="header"
+            serif="title"
+            onLayout={(e) => setNightTitleBottom(e.nativeEvent.layout.y + e.nativeEvent.layout.height)}
+          >
             {v3Label ?? nightName(state.dayIndex)}
           </KText>
-          <Animated.View style={[styles.nightLine, soothSt]} pointerEvents="none">
+          <Animated.View style={[styles.nightLine, { top: nightLineY }, soothSt]} pointerEvents="none">
             <KText style={[ui.line, styles.nightText]}>{t('night.soothe')}</KText>
           </Animated.View>
-          <Animated.View style={[styles.nightLine, wakeSt]} pointerEvents="none">
+          <Animated.View style={[styles.nightLine, { top: nightLineY }, wakeSt]} pointerEvents="none">
             <KText style={[ui.line, styles.nightText]}>{t('night.stillAsleep', { time: wakeClock(sim.wakeableAt(state), state.clock.tzOffsetMin) })}</KText>
           </Animated.View>
         </>
       )}
       {!asleep && v3?.caption && <CaptionBand key={v3.caption.key} text={v3.caption.text} top={captionTop} />}
       {line !== '' && (
-        <KText style={[ui.line, { top: asleep ? height * 0.3 : lineTop, color: asleep ? PALETTE.night.textSub : PALETTE.day.textSub }]} pointerEvents="none" accessibilityLiveRegion="polite" testID="home-line">
+        <KText style={[ui.line, { top: asleep ? Math.max(height * 0.3, nightLineY + 52) : lineTop, color: asleep ? PALETTE.night.textSub : PALETTE.day.textSub }]} pointerEvents="none" accessibilityLiveRegion="polite" testID="home-line">
           {line}
         </KText>
       )}

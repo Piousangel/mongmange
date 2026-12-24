@@ -5,7 +5,7 @@
 // 번호·채널·무료·익명·시간은 모두 @mong/core v3 정본 데이터(crisis-resources.v1.json)에서 조합한다.
 import { PALETTE, v3 } from '@mong/core';
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Linking, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, BackHandler, Linking, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getLocale, t } from '../i18n';
 import { crisisChannelButtonLabel, deviceRegionCode } from '../game/crisisFlow';
@@ -66,6 +66,16 @@ export function CrisisNote({
   const plat = linkPlatform();
   const maxCardHeight = Math.max(160, height - insets.top - insets.bottom - 40);
 
+  // Modal이 아닌 덮개 View라 Android 하드웨어 뒤로 가기를 직접 받아 쪽지를 닫는다
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      onClose();
+      return true;
+    });
+    return () => sub.remove();
+  }, [onClose]);
+
   const openHref = (href: string) => {
     setOpenFailed(false);
     void Linking.openURL(href).catch(() => {
@@ -75,7 +85,7 @@ export function CrisisNote({
   };
 
   return (
-    <View style={[styles.noteCard, { bottom: insets.bottom + 20, maxHeight: maxCardHeight }]} accessibilityViewIsModal={false} testID="crisis-note">
+    <View style={[styles.noteCard, { bottom: insets.bottom + 20, maxHeight: maxCardHeight }]} accessibilityViewIsModal={false} onAccessibilityEscape={onClose} testID="crisis-note">
       <View style={styles.noteHeader}>
         <KText style={styles.noteTitle} serif="title">
           {bundle.primary.name[lang]}
@@ -250,10 +260,12 @@ const styles = StyleSheet.create({
   resName: { flex: 1, fontFamily: SERIF, fontSize: 16, color: PALETTE.day.text, letterSpacing: track.serif(16) },
   hours: { fontFamily: SANS, fontSize: 12, color: PALETTE.day.textSub },
   btnRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 2 },
-  actionItem: { alignItems: 'flex-start', gap: 3 },
+  actionItem: { alignItems: 'flex-start', gap: 3, maxWidth: '100%' },
   actionBtn: {
     minHeight: 44,
+    maxWidth: '100%',
     paddingHorizontal: 14,
+    paddingVertical: 8,
     justifyContent: 'center',
     alignItems: 'center',
     borderRadius: 22,

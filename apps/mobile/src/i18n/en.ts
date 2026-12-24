@@ -124,7 +124,7 @@ export const en: Messages = {
   'notif.channel': 'Morning dream',
   'notif.meal.body': 'A faint scent of ink drifts from the inkstone',
   'notif.meal.channel': 'Inkstone',
-  'notif.mealOffer': 'Also let me know when Mongmang looks toward the inkstone',
+  'notif.mealOffer': `Also let me know when ${M} looks toward the inkstone`,
 
   // ── morning ──
   'morning.sheet.a11y': 'Paper floating on the water',

@@ -4,8 +4,8 @@
 // 공방 노트에 이 행을 거는 것은 METRICS_SETTING_CONNECTED(지금 false — PM 결정)가 정한다. 확인판: ?screen=net(NetBoard).
 import { PALETTE } from '@mong/core';
 import type { KV } from '@mong/core';
-import { useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useState, type ReactNode } from 'react';
+import { AccessibilityInfo, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { checkAgeInput, judgeAge, recordAge, type AgeInput, type AgeInputError } from '../cloud/ageGate';
 import { t } from '../i18n';
 import { metricsSetting, setMetricsOn, type MetricsSetting } from '../net/gate';
@@ -34,6 +34,10 @@ export function MetricsSheet({
 }) {
   const [, bump] = useState(0);
   const setting: MetricsSetting = metricsSetting(kv, now(), tzOffsetMin());
+  // iOS VoiceOver는 accessibilityLiveRegion(Android 전용)을 읽지 않는다 → 연령 미달 전환 시 직접 읽어 준다
+  useEffect(() => {
+    if (visible && setting.kind === 'under' && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(t('metrics.under'));
+  }, [visible, setting.kind]);
   const refresh = () => {
     bump((n) => n + 1);
     onChange?.();

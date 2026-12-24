@@ -2,7 +2,7 @@
 // 화면은 sim 상태에서 고르고, 손이 한 일은 모두 sim 이벤트로 보낸다. 효과(effects)는 소리·햅틱·한 줄 문구·알림으로 나눈다.
 import { PALETTE, bodyScaleOf, cardMongSpec, sim, v3, type AttachLevel, type RawPoint, type StrokeRecord } from '@mong/core';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, AppState, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, AppState, BackHandler, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { sound, useSoundSettings } from '../audio/sound';
 import { GameHome, type RevealStage } from '../screens/GameHome';
@@ -170,6 +170,7 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
   const [line, setLine] = useState('');
   const [noteOpen, setNoteOpen] = useState(false);
   const [noteViewerOpen, setNoteViewerOpen] = useState(false);
+  const [noteTagOpen, setNoteTagOpen] = useState(false);
   /** K3 위기 안전 바닥 · strong 쪽지(메모리 전용, 세이브·클라우드 흔적 0) */
   const [crisisSession, setCrisisSession] = useState<CrisisSessionState>(CRISIS_SESSION_INITIAL);
   const crisisSessionRef = useRef<CrisisSessionState>(CRISIS_SESSION_INITIAL);
@@ -618,7 +619,7 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
       if (p === 'granted') void scheduleMorning(wakeAtReal(st));
     });
   };
-  const answerPrompt = (yes: boolean) => {
+  const answerPrompt = useCallback((yes: boolean) => {
     setNotifPrompt(false);
     if (!yes) {
       setMeta({ notifAsked: true, notifEnabled: false });
@@ -631,7 +632,7 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
       const st = getSnapshot().state;
       if (p === 'granted' && st?.phase === 'asleep') void scheduleMorning(wakeAtReal(st));
     });
-  };
+  }, [mealOpt, v3On]);
   /** 공방 노트 밥 알림 토글(V29): 켤 때는 onNotif와 같은 권한 규칙, 끌 때는 예약을 바로 지운다. 예약 자체는 다음 백그라운드 때 건다 */
   const onMealNudge = (on: boolean) => {
     dispatch({ type: 'mealNudge', on });
@@ -686,6 +687,7 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
   };
   /** 세로 이름 탭 = 부르기(C 3-1). 대답은 core callReply: 정 0~1·이름 지은 날 = '응?', 정 2부터 = 가락 */
   const callName = (): 'turn' | 'melody' => {
+    if (sleepRelease.current?.isActive()) return 'turn';
     const st = getSnapshot().state;
     if (!st) return 'turn';
     // v3: 부르기도 정 한 칸 — 대답은 core가 공방과 같은 정 값으로 정한다(called 효과). v2는 그대로 sim.callReply
@@ -780,7 +782,7 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
     futureSave: snap.futureSave,
     kind,
     morningDeveloped: developed !== null,
-    lightFullCover: nameSheet !== null || wordSheet.cover,
+    lightFullCover: nameSheet !== null || wordSheet.cover || (noteOpen && noteTagOpen),
     darkFullCover: noteOpen && noteViewerOpen,
   });
   useEffect(() => {
@@ -852,6 +854,17 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
     const tm = setTimeout(() => setNotifPrompt(true), 3000);
     return () => clearTimeout(tm);
   }, [firstDayNotif]);
+
+  // 알림 사전 문구는 Modal이 아닌 덮개 View라 Android 하드웨어 뒤로 가기를 직접 받아 닫는다
+  const notifPromptShown = notifPrompt && kind === 'day' && nameSheet === null && !crisisSession.noteOpen && !noteOpen && !crisisSheetOpen && !wordSheet.open && !inkSheetOpen && cloudOpen === false && !dataOpen && !metricsOpen && !release;
+  useEffect(() => {
+    if (Platform.OS !== 'android' || !notifPromptShown) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      answerPrompt(false);
+      return true;
+    });
+    return () => sub.remove();
+  }, [notifPromptShown, answerPrompt]);
 
   // 사물 등장 순서: 단계가 바뀐 뒤 처음 그리는 낮 홈에서만 차례로 나타난다
   // v3: 하루 의례가 벼루부터라 사물 셋이 처음부터 다 나온다
@@ -1117,6 +1130,7 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
           },
           onPet: (x, y, holdMs, moveSpeed) => {
             sound.stop('rub');
+            if (sleepRelease.current?.isActive()) return;
             if (holdMs < HOLD_MIN_MS) {
               sound.play('pet');
               dispatch({ type: 'tap', target: 'body', holdMs, ...toW(x, y) });
@@ -1127,6 +1141,7 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
             sound.play('rub');
           },
           onPaper: (x, y) => {
+            if (sleepRelease.current?.isActive()) return;
             setInkChanging(false); // 먹 바꾸기 중 종이를 누르면 네 자루를 거둔다(그대로 둠)
             dispatch({ type: 'tap', target: 'paper', holdMs: 0, ...toW(x, y) });
           },
@@ -1232,7 +1247,7 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
           }}
         />
       )}
-      {notifPrompt && kind === 'day' && nameSheet === null && !crisisSession.noteOpen && !noteOpen && !crisisSheetOpen && !wordSheet.open && !inkSheetOpen && cloudOpen === false && !dataOpen && !metricsOpen && !release && (
+      {notifPromptShown && (
         <View
           style={[styles.prompt, { bottom: insets.bottom + 28, maxHeight: Math.max(160, height - insets.top - insets.bottom - 56) }]}
           accessibilityViewIsModal
@@ -1266,6 +1281,7 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
           visible={noteOpen}
           onClose={() => setNoteOpen(false)}
           onViewerOpenChange={setNoteViewerOpen}
+          onTagOpenChange={setNoteTagOpen}
           onCrisis={() => {
             setNoteOpen(false);
             setCrisisSheetOpen(true);

@@ -5,7 +5,7 @@
 // 글자 200%: 모든 줄은 감싸 내려가고, 나란히 두 장은 좁으면 위아래로 쌓인다.
 import { PALETTE, type sim } from '@mong/core';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Pressable, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Platform, Pressable, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 import type { Failure } from '../cloud/api';
 import { CAN_COPY, copyText } from '../cloud/clipboard';
 import { CONFIRM_TAIL, type SaveSide, type Task, type View as CloudView } from '../cloud/model';
@@ -19,6 +19,7 @@ import { dayName, formatTag, getLocale, t, type MessageKey } from '../i18n';
 import { BottomSheet } from '../ui/BottomSheet';
 import { KText, SANS, SERIF, track, useFontScale } from '../ui/type';
 import { Portrait } from './NameTag';
+import { cloudSidesStacked, isCloudInputErrorView, recoverErrorKey, recoverInputFontSize, textInputFontSize } from './screenA11yLayout';
 
 const C = PALETTE.day;
 
@@ -68,12 +69,20 @@ export function cloudRowState(record: ReturnType<typeof readRecord>): 'on' | 'of
   return 'on';
 }
 
-/** 갈래가 바뀔 때 첫 문장을 읽어 준다(같은 갈래 안의 입력 변화는 읽지 않는다) */
+/** 갈래가 바뀔 때 첫 문장을 읽어 준다(같은 갈래 안의 입력 변화는 읽지 않고, 검증 오류 재제출은 매번 다시 읽는다) */
 function useAnnounce(view: CloudView) {
-  const line = announceLine(view);
+  const prev = useRef<string | null>(null);
   useEffect(() => {
-    if (line) AccessibilityInfo.announceForAccessibility(line);
-  }, [line]);
+    const line = announceLine(view);
+    if (!line) {
+      prev.current = null;
+      return;
+    }
+    if (line !== prev.current || isCloudInputErrorView(view)) {
+      prev.current = line;
+      AccessibilityInfo.announceForAccessibility(line);
+    }
+  }, [view]);
 }
 
 function announceLine(view: CloudView): string | null {
@@ -84,8 +93,10 @@ function announceLine(view: CloudView): string | null {
       return `${t(failKey(view.failure))} ${t('cloud.failed.safe')}`;
     case 'code':
       return view.mismatch ? t('cloud.confirm.mismatch') : view.step === 'show' ? t('cloud.code.title') : t('cloud.confirm.body');
-    case 'recoverInput':
-      return view.error === 'notFound' ? t('cloud.recover.notFound') : view.error === 'format' ? t('cloud.recover.format') : null;
+    case 'recoverInput': {
+      const k = recoverErrorKey(view.error);
+      return k ? t(k) : null;
+    }
     case 'ageUnder':
       return t('cloud.under.body');
     case 'deleted':
@@ -157,6 +168,9 @@ export function failKey(f: Failure): FailKey {
 
 function Body({ cloud, record, onClose, extra }: { cloud: CloudController; record: CloudRecord | null; onClose: () => void; extra: CloudExtra }) {
   const { view, send } = cloud;
+  const { width } = useWindowDimensions();
+  const fs = useFontScale();
+  const revertStacked = cloudSidesStacked(width, fs);
   switch (view.v) {
     case 'intro':
       return (
@@ -222,7 +236,7 @@ function Body({ cloud, record, onClose, extra }: { cloud: CloudController; recor
         <>
           <KText style={styles.lead} serif="title">{t('cloud.revert.title')}</KText>
           <P>{t('cloud.revert.body')}</P>
-          <View style={styles.sides} testID="cloud-revert-sides">
+          <View style={[styles.sides, revertStacked && styles.sidesStacked]} testID="cloud-revert-sides">
             {view.before && <SideCard side={view.before} label={t('cloud.revert.before')} picked={false} disabled onPick={() => undefined} testID="cloud-revert-before" />}
             {view.now && <SideCard side={view.now} label={t('cloud.revert.now')} picked={false} disabled onPick={() => undefined} testID="cloud-revert-now" />}
           </View>
@@ -374,10 +388,13 @@ function Body({ cloud, record, onClose, extra }: { cloud: CloudController; recor
 function DeleteConfirm({ token, mismatch, onConfirm, onBack }: { token: string; mismatch: boolean; onConfirm: (s: string) => void; onBack: () => void }) {
   const [input, setInput] = useState('');
   const fs = useFontScale();
+  const inputSize = textInputFontSize({ base: 20, fs, maxScale: 1.5, isWeb: Platform.OS === 'web' });
   return (
     <>
       <P>{t('cloud.delete.body')}</P>
-      <P testID="cloud-delete-token">{t('cloud.delete.type', { token })}</P>
+      <KText style={styles.p} accessibilityLabel={t('cloud.delete.type', { token: spellCode(token) })} testID="cloud-delete-token">
+        {t('cloud.delete.type', { token })}
+      </KText>
       <KText style={styles.label}>{t('cloud.delete.label')}</KText>
       <TextInput
         value={input}
@@ -388,8 +405,9 @@ function DeleteConfirm({ token, mismatch, onConfirm, onBack }: { token: string; 
         autoComplete="off"
         spellCheck={false}
         maxLength={CONFIRM_TAIL + 1}
+        maxFontSizeMultiplier={1.5}
         accessibilityLabel={t('cloud.delete.label')}
-        style={[styles.input, styles.codeInput, { fontSize: 20 * Math.min(fs, 1.5), minHeight: 52 * Math.min(fs, 2) }]}
+        style={[styles.input, styles.codeInput, { fontSize: inputSize, minHeight: 52 * Math.min(fs, 2) }]}
         testID="cloud-delete-input"
       />
       {mismatch && (
@@ -413,9 +431,12 @@ export function AgeForm({ onSubmit, onBack }: { onSubmit: (i: { year: number | n
   const [err, setErr] = useState<AgeInputError | null>(null);
   const fs = useFontScale();
   const months = useMemo(() => monthNames(), []);
+  const yearSize = textInputFontSize({ base: 17, fs, maxScale: 2, isWeb: Platform.OS === 'web' });
   const submit = () => {
     const y = /^\d{4}$/.test(year) ? Number(year) : null;
-    setErr(onSubmit({ year: y, month }));
+    const nextErr = onSubmit({ year: y, month });
+    setErr(nextErr);
+    if (nextErr && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(t('cloud.age.range'));
   };
   return (
     <>
@@ -431,12 +452,13 @@ export function AgeForm({ onSubmit, onBack }: { onSubmit: (i: { year: number | n
         keyboardType="number-pad"
         inputMode="numeric"
         maxLength={4}
+        maxFontSizeMultiplier={2}
         placeholder={t('cloud.age.yearHint')}
         placeholderTextColor={C.textSub}
         accessibilityLabel={t('cloud.age.year')}
         accessibilityLabelledBy="cloud-year-label"
         autoComplete="off"
-        style={[styles.input, { fontSize: 17 * Math.min(fs, 2), minHeight: 48 * Math.min(fs, 2) }]}
+        style={[styles.input, { fontSize: yearSize, minHeight: 48 * Math.min(fs, 2) }]}
         testID="cloud-year"
       />
       <KText style={styles.label}>{t('cloud.age.month')}</KText>
@@ -510,7 +532,16 @@ function CodeShow({ code, onWritten }: { code: string; onWritten: () => void }) 
         ))}
       </View>
       {CAN_COPY ? (
-        <Btn label={copied ? t('cloud.code.copied') : t('cloud.code.copy')} onPress={() => void copyText(code).then(setCopied)} testID="cloud-copy" />
+        <Btn
+          label={copied ? t('cloud.code.copied') : t('cloud.code.copy')}
+          onPress={() =>
+            void copyText(code).then((ok) => {
+              setCopied(ok);
+              if (ok) AccessibilityInfo.announceForAccessibility(t('cloud.code.copied'));
+            })
+          }
+          testID="cloud-copy"
+        />
       ) : (
         <P sub>{t('cloud.code.copyHint')}</P>
       )}
@@ -525,6 +556,7 @@ function CodeShow({ code, onWritten }: { code: string; onWritten: () => void }) 
 function CodeConfirm({ mismatch, onCheck, onAgain }: { mismatch: boolean; onCheck: (s: string) => void; onAgain: () => void }) {
   const [input, setInput] = useState('');
   const fs = useFontScale();
+  const inputSize = textInputFontSize({ base: 20, fs, maxScale: 1.5, isWeb: Platform.OS === 'web' });
   return (
     <>
       <P>{t('cloud.confirm.body')}</P>
@@ -538,8 +570,9 @@ function CodeConfirm({ mismatch, onCheck, onAgain }: { mismatch: boolean; onChec
         autoComplete="off"
         spellCheck={false}
         maxLength={CONFIRM_TAIL + 1}
+        maxFontSizeMultiplier={1.5}
         accessibilityLabel={t('cloud.confirm.label')}
-        style={[styles.input, styles.codeInput, { fontSize: 20 * Math.min(fs, 1.5), minHeight: 52 * Math.min(fs, 2) }]}
+        style={[styles.input, styles.codeInput, { fontSize: inputSize, minHeight: 52 * Math.min(fs, 2) }]}
         testID="cloud-confirm-input"
       />
       {mismatch && (
@@ -564,7 +597,7 @@ function RecoverForm({ error, onSubmit, onBack }: { error: 'format' | 'seal' | '
   const fs = useFontScale();
   const { width } = useWindowDimensions();
   // 글귀 19자(대시 포함)가 칸 안에 다 보이는 크기까지만 키운다(좁은 폭·200%에서 자리표시가 잘리지 않게 — 리뷰 L6)
-  const inputSize = Math.min(18 * Math.min(fs, 1.5), (Math.min(width, 560) - 40 - 60) / (19 * 0.72));
+  const inputSize = recoverInputFontSize({ width, fs, isWeb: Platform.OS === 'web', maxScale: 1.5 });
   return (
     <>
       <P>{t('cloud.recover.body')}</P>
@@ -578,6 +611,7 @@ function RecoverForm({ error, onSubmit, onBack }: { error: 'format' | 'seal' | '
         autoComplete="off"
         spellCheck={false}
         maxLength={40}
+        maxFontSizeMultiplier={1.5}
         placeholder="XXXX-XXXX-XXXX-XXXX" /* i18n-ignore: 글귀 꼴 자리표시(언어와 무관한 기호) */
         placeholderTextColor={C.textSub}
         accessibilityLabel={t('cloud.recover.label')}
@@ -596,6 +630,7 @@ function RecoverForm({ error, onSubmit, onBack }: { error: 'format' | 'seal' | '
           autoComplete="off"
           spellCheck={false}
           maxLength={16}
+          maxFontSizeMultiplier={1.5}
           accessibilityLabel={t('cloud.recover.seal')}
           accessibilityHint={t('cloud.recover.sealHint')}
           style={[styles.input, styles.codeInput, { fontSize: inputSize, minHeight: 52 * Math.min(fs, 2) }]}
@@ -644,7 +679,7 @@ function Choose({ view, cloud }: { view: Extract<CloudView, { v: 'choose' }>; cl
   // 서버 쪽이 예전 판(v2) 몽망이면 '이 기기'만 고를 수 있다(예전 판은 기기에 보관 — V27b)
   const old = unreadable && view.server.old === true;
   // 좁거나 글자가 크면 위아래로 쌓는다(카드 하나 최소 폭 150 × 글자 배율)
-  const stacked = Math.min(width, 560) - 40 < 2 * 150 * Math.min(fs, 2) + 12;
+  const stacked = cloudSidesStacked(width, fs);
   const sides: { key: 'local' | 'server'; side: SaveSide; label: string }[] = [
     { key: 'server', side: view.server, label: t('cloud.choose.server') },
     { key: 'local', side: view.local, label: t('cloud.choose.local') },
@@ -834,7 +869,7 @@ const styles = StyleSheet.create({
   codeInput: { letterSpacing: 1, fontVariant: ['tabular-nums'] },
   note: { marginTop: 10, fontFamily: SANS, fontSize: 14, lineHeight: 21, color: C.text },
   months: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
-  month: { minWidth: 64, minHeight: 44, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1, borderColor: C.wash, alignItems: 'center', justifyContent: 'center' },
+  month: { minWidth: 64, minHeight: 44, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 10, borderWidth: 1, borderColor: C.wash, alignItems: 'center', justifyContent: 'center' },
   monthOn: { backgroundColor: C.text, borderColor: C.text },
   monthText: { fontFamily: SANS, fontSize: 14, color: C.text },
   monthTextOn: { color: C.bg },
