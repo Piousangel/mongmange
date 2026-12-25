@@ -1,7 +1,7 @@
 // 차트 1위 업그레이드 A안 2차(홈·잠금화면 한지 위젯 격상 + 첫 60초 감성 훅 + 낮 교감 마이크로 생명감) 단위·회귀 시험.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
-import { PALETTE, sim } from '@mong/core';
+import { PALETTE, sim, v3 } from '@mong/core';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('react-native', () => ({
@@ -11,9 +11,13 @@ vi.mock('react-native-reanimated', () => ({
   makeMutable: <T,>(value: T) => ({ value }),
 }));
 
+import { SoundEngine, type Backend, type Timers } from '../src/audio/engine';
+import { DEFAULT_SOUND_SETTINGS, SOUND_MAP, type Haptic, type SoundId } from '../src/audio/soundMap';
+import { CRISIS_SESSION_INITIAL, isCrisisRestrictedCard, onCrisisInterpretation } from '../src/game/crisisFlow';
 import { ko } from '../src/i18n/ko';
 import { en } from '../src/i18n/en';
 import {
+  ANDROID_WIDGET_LAYOUT,
   buildWidgetState,
   decodeWidgetPayload,
   encodeWidgetPayload,
@@ -232,7 +236,7 @@ describe('목표 1: 한지 위젯 시간대·계절 페이로드, R11 zero-trace
     expect(decodeWidgetPayload(richWrites[2]!, 'ko').note).toBe('');
   });
 
-  it('네이티브 iOS SwiftUI 위젯(잠금화면 포함)·PrivacyInfo(1C8F.1)·Android 위젯 정적 계약 유지', () => {
+  it('네이티브 iOS SwiftUI 위젯(잠금화면 포함)·PrivacyInfo(1C8F.1)·Android 위젯 정적 계약 유지 및 M3/L1 회귀', () => {
     const swift = readMobile('targets/widget/MongWidget.swift');
     expect(swift).toContain('private let appGroup = "group.com.piousangel.mongmange"');
     expect(swift).toContain('private let valueKey = "mong.widget.v1"');
@@ -247,6 +251,16 @@ describe('목표 1: 한지 위젯 시간대·계절 페이로드, R11 zero-trace
     expect(swift).toContain('colorScheme');
     expect(swift).toContain('widgetRenderingMode');
     expect(swift).toContain('MongSumiMotifView');
+    // M3: iOS 17+ 이중 패딩 차단(.contentMarginsDisabled) 및 컴팩트 systemSmall 비율
+    expect(swift).toContain('@WidgetConfigurationBuilder');
+    expect(swift).toContain('.contentMarginsDisabled()');
+    expect(swift).toContain('size: 44');
+    // L1: hex 검증, quiet tone 정규화, accented 눈 destinationOut + compositingGroup, displayName 통일
+    expect(swift).toContain('sanitizedHex(');
+    expect(swift).toContain('let tone = quiet ? (mood == "asleep" ? "ink" : "hanji") : rawTone');
+    expect(swift).toContain('.compositingGroup()');
+    expect(swift).toContain('.blendMode(accented ? .destinationOut : .normal)');
+    expect(swift).toContain('entry.displayName');
 
     const privacy = readMobile('targets/widget/PrivacyInfo.xcprivacy');
     expect(privacy).toContain('1C8F.1');
@@ -257,6 +271,112 @@ describe('목표 1: 한지 위젯 시간대·계절 페이로드, R11 zero-trace
     expect(android).toContain('accessibilityLabel={a11y}');
     expect(android).toContain('clickAction="OPEN_APP"');
     expect(android).toContain('decodeWidgetPayload(value)');
+    expect(android).toContain('adjustsFontSizeToFit: true');
+
+    // M3: Android 110dp×110dp 최소 위젯 + 200% 시스템 글자 확대에서 세로 총합 ≤ 110dp
+    const L = ANDROID_WIDGET_LAYOUT;
+    const total200Dp =
+      L.paddingDp * 2 +
+      L.svgHeightDp +
+      L.nameMarginTopDp +
+      L.nameFontDp * 2 +
+      L.noteMarginTopDp +
+      L.noteFontDp * 2;
+    expect(L.paddingDp).toBeLessThanOrEqual(8);
+    expect(total200Dp).toBeLessThanOrEqual(L.minBoxDp);
+  });
+
+  it('[H1·M1·L1] K3 익일 아침 pendingCard·애도 pendingCard 위젯 중립 가드, 백그라운드 asleep 동기화, quiet tone 정규화', () => {
+    // H1-a: 낮 dayIndex=5 strong 위기 → 익일 아침(dayIndex=6) pendingCard(night=6)에서도 위젯 위기 가드 활성
+    const day5Crisis = onCrisisInterpretation(CRISIS_SESSION_INITIAL, {
+      interpretation: { kind: 'stay', level: 'strong' },
+      dayIndex: 5,
+    }).state;
+    const pendingNextMorning = { night: 6, nightsMerged: 1 };
+    expect(isCrisisRestrictedCard(day5Crisis, 6, pendingNextMorning)).toBe(true);
+    const widgetNextMorning = buildWidgetState(makeState({ dayIndex: 6 }), {
+      nowMs: Date.UTC(2026, 3, 16, 0, 0),
+      crisis: isCrisisRestrictedCard(day5Crisis, 6, pendingNextMorning),
+      locale: 'ko',
+    });
+    expect(widgetNextMorning.quiet).toBe(true);
+    expect(widgetNextMorning.note).toBe('');
+    expect(widgetNextMorning.bgHex).toBe(PALETTE.day.bg);
+
+    // H1-b: 애도 말(kin.in.family)로 밤을 보낸 직후 pendingCard가 cardSceneOf.grief=true를 내면 widgetMourn=true
+    const t0 = Date.UTC(2026, 3, 15, 0, 0);
+    let v3Run = v3.createV3(t0, KST, 7);
+    v3Run = v3.reduceV3(v3Run, { type: 'grind', at: t0 + 1000, durationMs: 9000 }).state;
+    v3Run = v3.reduceV3(v3Run, {
+      type: 'write',
+      at: t0 + 2000,
+      word: { sense: 'kin.in.family', intensity: 2, lexVer: v3.LEX_VER, source: 'keyboard' },
+      chars: 2,
+      raw: [],
+    }).state;
+    const pendingCard: sim.DreamCard = {
+      night: 1,
+      motifId: 'center.moon',
+      composition: 0,
+      inkTone: 0.5,
+      flow: 0,
+      flowSeed: 3,
+      strokeRef: null,
+      nightsMerged: 1,
+    };
+    const simWithPending: sim.State = {
+      ...v3Run.sim,
+      name: { text: '달이', at: t0 },
+      dayIndex: 1,
+      pendingCard,
+    };
+    const griefOnPending = v3.cardSceneOf({ sim: simWithPending, v3: v3Run.v3 }, pendingCard).grief;
+    expect(griefOnPending).toBe(true);
+    const mournWidget = buildWidgetState(simWithPending, {
+      nowMs: t0,
+      mourn: griefOnPending,
+      locale: 'ko',
+    });
+    expect(mournWidget.quiet).toBe(true);
+    expect(mournWidget.note).toBe('');
+
+    // L1: quiet=true일 때 오염된 tone('ink' on awake / 'dusk' on asleep)을 encode/decode 모두 정규화
+    const decodedAwakeQuiet = decodeWidgetPayload(
+      JSON.stringify({ v: 2, name: '달이', state: 'awake', tone: 'ink', bgHex: '#123456', note: 'hi', quiet: true, locale: 'ko' }),
+      'ko',
+    );
+    expect(decodedAwakeQuiet.tone).toBe('hanji');
+    expect(decodedAwakeQuiet.bgHex).toBe(PALETTE.day.bg);
+    expect(decodedAwakeQuiet.inkHex).toBe(PALETTE.day.text);
+    expect(decodedAwakeQuiet.note).toBe('');
+
+    const decodedAsleepQuiet = decodeWidgetPayload(
+      JSON.stringify({ v: 2, name: '달이', state: 'asleep', tone: 'dusk', bgHex: 'bad', note: 'hi', quiet: true, locale: 'en' }),
+      'en',
+    );
+    expect(decodedAsleepQuiet.tone).toBe('ink');
+    expect(decodedAsleepQuiet.bgHex).toBe(PALETTE.night.bg);
+    expect(decodedAsleepQuiet.inkHex).toBe(PALETTE.night.text);
+    expect(decodedAsleepQuiet.note).toBe('');
+
+    const encodedQuiet = encodeWidgetPayload({ ...decodedAwakeQuiet, tone: 'ink', bgHex: '#000000' });
+    expect(JSON.parse(encodedQuiet)).toMatchObject({ tone: 'hanji', bgHex: PALETTE.day.bg, note: '', quiet: true });
+
+    // H1 & M1 GameApp 정적 배선 확인
+    const app = readMobile('src/game/GameApp.tsx');
+    expect(app).toContain('const activeMorningCard = developed?.card ?? state?.pendingCard ?? null;');
+    expect(app).toContain('const widgetCrisis = state ? isCrisisRestrictedCard(crisisSession, state.dayIndex, activeMorningCard) : false;');
+    expect(app).toContain('const pendingMourn = !!(full && state?.pendingCard && v3.cardSceneOf(full, state.pendingCard).grief);');
+    expect(app).toContain('const widgetMourn = mournNow || pendingMourn;');
+    expect(app).toContain('mourn: widgetMourn');
+    expect(app).toContain('crisis: widgetCrisis');
+    const bgIdx = app.indexOf("} else if (st === 'background') {");
+    const bgEnd = app.indexOf('mealAsk.reset();', bgIdx);
+    const bgBlock = app.slice(bgIdx, bgEnd);
+    expect(bgBlock).toContain('sleepRelease.current?.flush();');
+    expect(bgBlock).toContain('goBackground();');
+    expect(bgBlock).toContain('syncWidgetValue(bgSt, {');
+    expect(bgBlock.indexOf('goBackground();')).toBeLessThan(bgBlock.indexOf('syncWidgetValue(bgSt, {'));
   });
 });
 
@@ -267,6 +387,8 @@ describe('목표 2-1: 첫 60초 온보딩(IntroScreen) · 이름 짓기(NameShee
     expect(se100).toBeGreaterThanOrEqual(24);
     expect(se200).toBeGreaterThanOrEqual(24);
     expect(se200).toBeLessThan(se100); // 큰 글씨일수록 위로 비켜 몽망이 머리와 겹치지 않는다
+    // L2: 320×568 + 200% 영문 2줄 래핑(~75px)에도 몽망이 머리 위(oy - 0.5*wpx = 321.2px)와 겹치지 않는다
+    expect(se200 + 75).toBeLessThanOrEqual(350 - 57.6 * 0.5);
 
     const notch200 = introAskTop({ insetTop: 59, oy: 120, wpx: 70, fontScale: 2 });
     expect(notch200).toBe(59 + 24);
@@ -311,6 +433,9 @@ describe('목표 2-1: 첫 60초 온보딩(IntroScreen) · 이름 짓기(NameShee
     expect(intro).toContain('if (doneRef.current) return;');
     expect(intro).toContain('minHeight: 44');
     expect(intro).toContain('useSyncReduceMotion()');
+    // L2: 첫 눈 열림 직후 useLater로 VoiceOver/TalkBack 1회 안내(언마운트 자동 취소, 즉시 진행 시 생략)
+    expect(intro).toContain('const later = useLater();');
+    expect(intro).toContain("if (!doneRef.current) AccessibilityInfo.announceForAccessibility(t('intro.awoke'));");
 
     const name = readMobile('src/screens/NameSheet.tsx');
     expect(name).toContain('testID="name-ask-sub"');
@@ -407,6 +532,53 @@ describe('목표 2-2: 낮 교감 마이크로 생명감 — Reduce Motion · 애
     expect(duringRub.petEyeMix).toBe(0);
   });
 
+  it('[M2] SoundEngine: 백그라운드(suspended) 햅틱 누수 0 & playAudioOnly로 received 이중 햅틱 차단', () => {
+    let t = 0;
+    const timeouts: { at: number; fn: () => void }[] = [];
+    const created: SoundId[] = [];
+    const hapticsFired: Haptic[] = [];
+    const timers: Timers = {
+      now: () => t,
+      setTimeout: (fn, ms) => {
+        timeouts.push({ at: t + ms, fn });
+        return timeouts.length;
+      },
+      setInterval: () => 0,
+      clearInterval: () => {},
+    };
+    const backend: Backend = {
+      create: (id) => {
+        created.push(id);
+        return { setVolume: () => {}, setRate: () => {}, play: () => {}, stop: () => {}, onEnd: () => {} };
+      },
+      haptic: (h) => hapticsFired.push(h),
+    };
+    const eng = new SoundEngine(backend, timers, { ...DEFAULT_SOUND_SETTINGS }, () => 0.5);
+
+    // 1. playAudioOnly('inkDropLand'): 소리 1회만 나고 햅틱은 0회(SOUND_MAP 원형은 유지)
+    expect(eng.playAudioOnly('inkDropLand')).toBe(true);
+    expect(created).toEqual(['ink_drop']);
+    expect(hapticsFired).toHaveLength(0);
+    expect(SOUND_MAP.inkDropLand.haptics).toEqual([{ atMs: 0, haptic: { kind: 'impact', style: 'soft' } }]);
+
+    // 2. suspended 상태에서는 새 play('pet')·play('inkDropLand')도 소리·햅틱 모두 0회
+    t += 2000;
+    eng.suspend();
+    expect(eng.play('pet')).toBe(false);
+    expect(eng.play('inkDropLand')).toBe(false);
+    expect(created).toHaveLength(1);
+    expect(hapticsFired).toHaveLength(0);
+
+    // 3. 이미 예약된 지연 햅틱(morningLift 1600ms)도 suspend 뒤에는 발화 0회
+    eng.resume();
+    t += 2000;
+    expect(eng.play('morningLift')).toBe(true);
+    eng.suspend();
+    t += 2000;
+    for (const item of timeouts.splice(0)) item.fn();
+    expect(hapticsFired).toHaveLength(0);
+  });
+
   it('GameHome·GameApp 배선: shapeLock·SoundEngine 단일화·quiet/sleepRelease 전달·listView 비간섭을 유지한다', () => {
     const home = readMobile('src/screens/GameHome.tsx');
     expect(home).toContain('microAliveAt({');
@@ -418,7 +590,8 @@ describe('목표 2-2: 낮 교감 마이크로 생명감 — Reduce Motion · 애
     const app = readMobile('src/game/GameApp.tsx');
     expect(app).toContain('quietActive={quietActive}');
     expect(app).toContain('releasing={release !== null}');
-    expect(app).toContain("if (!sleepRelease.current?.isActive() && kindRef.current === 'day') sound.play('inkDropLand');");
+    expect(app).toContain("const active = AppState.currentState === 'active' || AppState.currentState == null;");
+    expect(app).toContain("sound.playAudioOnly('inkDropLand');");
     expect(app).toContain('syncWidgetValue(state, {');
   });
 });

@@ -16,10 +16,10 @@ export const INTRO_DONE_RM_MS = 2800;
 export const NAME_CONFIRM_DELAY_MS = 900;
 export const NAME_CONFIRM_RM_MS = 300;
 
-/** 320×568 · 200% 큰 글씨 · 노치에서도 몽망이 머리와 겹치지 않는 안내 문장 top(px) */
+/** 320×568 · 200% 큰 글씨(영문 2줄 래핑 포함) · 노치에서도 몽망이 머리와 겹치지 않는 안내 문장 top(px) */
 export function introAskTop(input: { insetTop: number; oy: number; wpx: number; fontScale: number }): number {
   const scaled = Math.max(0, Math.min(input.fontScale, 2) - 1);
-  return Math.max(input.insetTop + 24, input.oy - input.wpx * 0.95 - scaled * 28);
+  return Math.max(input.insetTop + 24, input.oy - input.wpx * 0.95 - scaled * 52);
 }
 
 /** 320×568 · 200% 큰 글씨에서도 하단 안전 영역을 지키는 즉시 진행('바로 만나기') 버튼 bottom(px) */

@@ -1,17 +1,18 @@
 import { Canvas, Circle } from '@shopify/react-native-skia';
 import { CHAR2_BASE_LOOK, COMB_REST, PALETTE, grammarOf } from '@mong/core';
 import { useRef, useState } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { GestureDetector, useTapGesture } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedReaction, useAnimatedStyle, useDerivedValue, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useLater } from '../lib/useLater';
 import { PARAMS, clamp01, clock, ease, easeOut, springStep } from '../render/clock';
 import { reduceMotion, useSyncReduceMotion } from '../render/reduceMotion';
 import { NO_GAZE, gazeOffset, type Gaze } from '../render/gaze';
 import { blinkAt, blinkShape, breathAt, wobble } from '../render/idle';
 import { Mongmangi, REST_FRAME, type BodyFrame } from '../render/Mongmangi';
 import { lockShape, petResponse } from '../render/shapeLock';
-import { introAskOpacity, introAskTop, introAwokeOpacity, introDoneDelayMs, introSkipBottom } from './first60';
+import { INTRO_AWOKE_DELAY_MS, introAskOpacity, introAskTop, introAwokeOpacity, introDoneDelayMs, introSkipBottom } from './first60';
 import { Caption, Paper, SANS, SERIF, layout, styles as ui } from './ui';
 import { t } from '../i18n';
 import { KText, useFontScale } from '../ui/type';
@@ -51,11 +52,15 @@ export function IntroScreen({
 } = {}) {
   const openedRef = useRef(false);
   const doneRef = useRef(false);
+  const later = useLater();
   const fire = (b: IntroBeat) => hooks?.onBeat?.(b);
   const first = (x: number, y: number) => {
     if (openedRef.current) return;
     openedRef.current = true;
     hooks?.onFirstTap?.(x, y);
+    later(() => {
+      if (!doneRef.current) AccessibilityInfo.announceForAccessibility(t('intro.awoke'));
+    }, INTRO_AWOKE_DELAY_MS);
   };
   const pet = (x: number, y: number) => hooks?.onPet?.(x, y);
   const done = () => {

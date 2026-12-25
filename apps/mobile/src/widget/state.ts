@@ -59,6 +59,18 @@ const WIDGET_PUSH_RE =
 const DUSK_BG = '#E8DFCE';
 const DUSK_INK = '#2B2A28';
 
+/** Android 2×2 최소 위젯(110dp×110dp · 200% 글자 확대) 안전 치수 상수(M3) */
+export const ANDROID_WIDGET_LAYOUT = {
+  minBoxDp: 110,
+  paddingDp: 8,
+  svgWidthDp: 48,
+  svgHeightDp: 38,
+  nameFontDp: 12,
+  nameMarginTopDp: 2,
+  noteFontDp: 9,
+  noteMarginTopDp: 1,
+} as const;
+
 /** 위젯 문자열 금지 흔적 검사: R11 수면 시각/길이/스트릭/건강지표/PII + 재촉/죄책감 문구 */
 export function hasWidgetForbiddenTrace(text: string): boolean {
   if (!text) return false;
@@ -184,7 +196,10 @@ export function encodeWidgetPayload(payload: WidgetPayload): string {
   const timeOfDay: WidgetTimeBucket = VALID_TIMES.has(payload.timeOfDay) ? payload.timeOfDay : 'day';
   const season: SeasonId = VALID_SEASONS.has(payload.season) ? payload.season : 'spring';
   const lunar: LunarPhaseId = VALID_LUNARS.has(payload.lunar) ? payload.lunar : 'full';
-  const tone: WidgetTone = VALID_TONES.has(payload.tone) ? payload.tone : mood === 'asleep' ? 'ink' : 'hanji';
+  const rawTone: WidgetTone = VALID_TONES.has(payload.tone) ? payload.tone : mood === 'asleep' ? 'ink' : 'hanji';
+  const tone: WidgetTone = quiet ? (mood === 'asleep' ? 'ink' : 'hanji') : rawTone;
+  const defaultBg = tone === 'ink' ? PALETTE.night.bg : tone === 'dusk' ? DUSK_BG : PALETTE.day.bg;
+  const defaultInk = tone === 'ink' ? PALETTE.night.text : PALETTE.day.text;
   const safe: WidgetPayload = {
     v: 2,
     name: sanitizeWidgetName(payload.name, locale),
@@ -193,8 +208,8 @@ export function encodeWidgetPayload(payload: WidgetPayload): string {
     season,
     lunar,
     tone,
-    bgHex: sanitizeHex(payload.bgHex, tone === 'ink' ? PALETTE.night.bg : PALETTE.day.bg),
-    inkHex: sanitizeHex(payload.inkHex, tone === 'ink' ? PALETTE.night.text : PALETTE.day.text),
+    bgHex: quiet ? defaultBg : sanitizeHex(payload.bgHex, defaultBg),
+    inkHex: quiet ? defaultInk : sanitizeHex(payload.inkHex, defaultInk),
     note: sanitizeWidgetNote(payload.note, quiet),
     quiet,
     locale,
@@ -232,7 +247,8 @@ export function decodeWidgetPayload(raw: string | null | undefined, fallbackLoca
     const timeOfDay: WidgetTimeBucket = typeof o.timeOfDay === 'string' && VALID_TIMES.has(o.timeOfDay as WidgetTimeBucket) ? (o.timeOfDay as WidgetTimeBucket) : 'day';
     const season: SeasonId = typeof o.season === 'string' && VALID_SEASONS.has(o.season as SeasonId) ? (o.season as SeasonId) : 'spring';
     const lunar: LunarPhaseId = typeof o.lunar === 'string' && VALID_LUNARS.has(o.lunar as LunarPhaseId) ? (o.lunar as LunarPhaseId) : 'full';
-    const tone: WidgetTone = typeof o.tone === 'string' && VALID_TONES.has(o.tone as WidgetTone) ? (o.tone as WidgetTone) : mood === 'asleep' ? 'ink' : 'hanji';
+    const rawTone: WidgetTone = typeof o.tone === 'string' && VALID_TONES.has(o.tone as WidgetTone) ? (o.tone as WidgetTone) : mood === 'asleep' ? 'ink' : 'hanji';
+    const tone: WidgetTone = quiet ? (mood === 'asleep' ? 'ink' : 'hanji') : rawTone;
     const defaultBg = tone === 'ink' ? PALETTE.night.bg : tone === 'dusk' ? DUSK_BG : PALETTE.day.bg;
     const defaultInk = tone === 'ink' ? PALETTE.night.text : PALETTE.day.text;
 
@@ -244,8 +260,8 @@ export function decodeWidgetPayload(raw: string | null | undefined, fallbackLoca
       season,
       lunar,
       tone,
-      bgHex: quiet ? (mood === 'asleep' ? PALETTE.night.bg : PALETTE.day.bg) : sanitizeHex(o.bgHex, defaultBg),
-      inkHex: quiet ? (mood === 'asleep' ? PALETTE.night.text : PALETTE.day.text) : sanitizeHex(o.inkHex, defaultInk),
+      bgHex: quiet ? defaultBg : sanitizeHex(o.bgHex, defaultBg),
+      inkHex: quiet ? defaultInk : sanitizeHex(o.inkHex, defaultInk),
       note: sanitizeWidgetNote(typeof o.note === 'string' ? o.note : '', quiet),
       quiet,
       locale,

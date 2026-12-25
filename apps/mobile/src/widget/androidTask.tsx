@@ -1,7 +1,8 @@
 // Android 홈 화면 한지 위젯 작업 핸들러. react-native-android-widget가 위젯 추가·갱신 때 헤드리스 JS로 부른다.
 // 시간대·계절 한지/밤먹 배경 + 미니 수묵 몽망이 모티프 + 깔끔한 이름·한 줄 + TalkBack 라벨.
+// M3: 최소 110dp×110dp + 200% 시스템 글자 확대에서도 잘림 없도록 컴팩트 치수를 유지한다.
 import { FlexWidget, SvgWidget, TextWidget, registerWidgetTaskHandler, type WidgetTaskHandlerProps } from 'react-native-android-widget';
-import { decodeWidgetPayload, widgetA11yLabel, type WidgetPayload } from './state';
+import { ANDROID_WIDGET_LAYOUT, decodeWidgetPayload, widgetA11yLabel, type WidgetPayload } from './state';
 import { readAndroidWidgetValue } from './value';
 
 type Hex = `#${string}`;
@@ -32,6 +33,7 @@ export function renderMongWidget(value: string | undefined) {
   const fg = payload.inkHex as Hex;
   const sub = (payload.tone === 'ink' ? '#B9B3A5' : '#6A655D') as Hex;
   const a11y = widgetA11yLabel(payload);
+  const L = ANDROID_WIDGET_LAYOUT;
   return (
     <FlexWidget
       accessibilityLabel={a11y}
@@ -40,26 +42,38 @@ export function renderMongWidget(value: string | undefined) {
         height: 'match_parent',
         width: 'match_parent',
         backgroundColor: bg,
-        borderRadius: 18,
-        padding: 12,
+        borderRadius: 16,
+        padding: L.paddingDp,
         flexDirection: 'column',
         justifyContent: 'center',
         alignItems: 'center',
       }}
     >
-      <SvgWidget svg={sumiSvg(payload)} style={{ width: 64, height: 52 }} />
+      <SvgWidget svg={sumiSvg(payload)} style={{ width: L.svgWidthDp, height: L.svgHeightDp }} />
       <TextWidget
         text={payload.name}
         maxLines={1}
         truncate="END"
-        style={{ fontSize: 13, color: fg, textAlign: 'center', marginTop: 4 }}
+        style={{
+          fontSize: L.nameFontDp,
+          color: fg,
+          textAlign: 'center',
+          marginTop: L.nameMarginTopDp,
+          adjustsFontSizeToFit: true,
+        }}
       />
       {!payload.quiet && payload.note.length > 0 && (
         <TextWidget
           text={payload.note}
           maxLines={1}
           truncate="END"
-          style={{ fontSize: 10, color: sub, textAlign: 'center', marginTop: 2 }}
+          style={{
+            fontSize: L.noteFontDp,
+            color: sub,
+            textAlign: 'center',
+            marginTop: L.noteMarginTopDp,
+            adjustsFontSizeToFit: true,
+          }}
         />
       )}
     </FlexWidget>
