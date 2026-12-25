@@ -222,10 +222,69 @@ describe('PR #10 Low 2 — CloudSheet: visible 가드 + Android liveRegion 중�
     expect(andFailedSame).toEqual({ announce: false, nextPrev: '연결에 실패했어요' });
   });
 
-  it('CloudSheet.tsx는 useAnnounce(view, visible)와 shouldAnnounceCloudView를 배선하고 spellCode를 재내보낸다', () => {
+  it('CloudSheet 재오픈 시 failed/deleted stale 첫 커밋 오발화는 0회이고 새 view만 정상 안내되며, busy/code 조기 반환은 첫 커밋에서 정상 안내된다', () => {
+    // 1) failed 상태에서 시트 닫기(visible=false) → prev 초기화
+    const afterClose = shouldAnnounceCloudView({
+      visible: false,
+      line: '연결에 실패했어요. 기기 기록은 그대로예요.',
+      prev: '연결에 실패했어요. 기기 기록은 그대로예요.',
+      isInputError: false,
+      hasLiveRegion: false,
+      os: 'ios',
+    });
+    expect(afterClose).toEqual({ announce: false, nextPrev: null });
+
+    // 2) 재오픈 첫 커밋: reopen()이 true를 반환해 skipNext=true → stale failed/deleted 문구는 오발화 0회, prev=null 유지
+    for (const staleLine of ['연결에 실패했어요. 기기 기록은 그대로예요.', '서버에 맡긴 기록을 지웠어요.']) {
+      const staleCommit = shouldAnnounceCloudView({
+        visible: true,
+        line: staleLine,
+        prev: afterClose.nextPrev,
+        isInputError: false,
+        hasLiveRegion: false,
+        os: 'ios',
+        skipNext: true,
+      });
+      expect(staleCommit).toEqual({ announce: false, nextPrev: null });
+
+      // 3) 이어지는 새 view 커밋(skipNext=false): 새 view가 announceLine을 가지면(예: moved/deleteCheck) 정상 1회 안내
+      const nextCommit = shouldAnnounceCloudView({
+        visible: true,
+        line: '다른 기기로 옮겨 갔어요.',
+        prev: staleCommit.nextPrev,
+        isInputError: false,
+        hasLiveRegion: false,
+        os: 'ios',
+        skipNext: false,
+      });
+      expect(nextCommit).toEqual({ announce: true, nextPrev: '다른 기기로 옮겨 갔어요.' });
+    }
+
+    // 4) busy/code처럼 reopen()이 false를 반환하는 갈래(skipNext=false): 첫 커밋에서 정상 1회 안내
+    const codeCommit = shouldAnnounceCloudView({
+      visible: true,
+      line: '되찾기 글귀를 적어 두세요.',
+      prev: null,
+      isInputError: false,
+      hasLiveRegion: false,
+      os: 'ios',
+      skipNext: false,
+    });
+    expect(codeCommit).toEqual({ announce: true, nextPrev: '되찾기 글귀를 적어 두세요.' });
+  });
+
+  it('useCloud.ts와 CloudSheet.tsx는 reopen(): boolean · skipNextAnnounceRef · shouldAnnounceCloudView를 배선하고 spellCode를 재내보낸다', () => {
+    const useCloudSrc = read('apps/mobile/src/cloud/useCloud.ts');
+    expect(useCloudSrc).toContain('reopen(entry?: CloudEntry): boolean;');
+    const reopenBlock = useCloudSrc.slice(useCloudSrc.indexOf('const reopen = useCallback('), useCloudSrc.indexOf('const afterOld = useCallback('));
+    expect(reopenBlock).toContain("if (cur.v === 'busy' || cur.v === 'code' || !deps) return false;");
+    expect(reopenBlock).toContain('return true;');
+
     const cloud = read('apps/mobile/src/screens/CloudSheet.tsx');
-    expect(cloud).toContain('useAnnounce(view, visible);');
-    expect(cloud).toContain('function useAnnounce(view: CloudView, visible: boolean)');
+    expect(cloud).toContain('const skipNextAnnounceRef = useRef(false);');
+    expect(cloud).toContain('if (visible && !wasVisible.current && reopen(entry)) skipNextAnnounceRef.current = true;');
+    expect(cloud).toContain('useAnnounce(view, visible, skipNextAnnounceRef);');
+    expect(cloud).toContain('function useAnnounce(view: CloudView, visible: boolean, skipNextRef: { current: boolean })');
     expect(cloud).toContain('shouldAnnounceCloudView({');
     expect(cloud).toContain('export { spellCode };');
   });
@@ -326,9 +385,11 @@ describe('오가닉 사운드 엔진 품질 · 클릭리스 페이드 · 무음/
     expect(h.eng.activeCount).toBe(0);
   });
 
-  it('suspend 중에는 지연 원샷 레이어와 백그라운드 전 예약된 지연 햅틱이 복귀 후에도 오발화하지 않는다', () => {
+  it('suspend 중 지연 원샷 레이어가 생략되면 ended를 올려 ONE_SHOT_MAX_MS를 기다리지 않고 슬롯·덕킹을 즉시 해제하며, 지연 햅틱 오발화도 차단한다', () => {
     const h = makeSoundHarness();
-    // 지연 레이어 원샷
+    h.eng.play('paperAir');
+    h.advance(1600);
+    // 지연 레이어 원샷 (sfx는 ambience를 -3dB 덕킹)
     h.eng.play('inkDropLand', {
       type: 'oneShot',
       bus: 'sfx',
@@ -344,14 +405,25 @@ describe('오가닉 사운드 엔진 품질 · 클릭리스 페이드 · 무음/
     h.eng.play('morningLift');
     h.advance(100);
     const beforeHaptics = h.haptics.length;
+    const dropVoice = h.created.find((c) => c.id === 'ink_drop')!;
+    const delayedVoice = h.created.find((c) => c.id === 'pet_hum')!;
+    // 첫 번째 레이어는 100ms 시점에 자연 종료
+    dropVoice.end!();
     h.eng.suspend();
-    h.advance(250); // 350ms 시점: 지연 레이어 타이머 발화 → suspended이므로 play 금지
-    expect(h.created.find((c) => c.id === 'pet_hum')!.played).toBe(0);
+    h.advance(250); // 350ms 시점: 지연 레이어 타이머 발화 → suspended이므로 play 금지 + ended++로 즉시 remove
+    expect(delayedVoice.played).toBe(0);
+    expect(delayedVoice.stopped).toBe(true);
+    expect(h.eng.activeOn('sfx')).not.toContain('inkDropLand');
 
     // 백그라운드 후 빠르게 복귀해도 suspend 이전 예약된 morningLift 1600ms 햅틱은 발화하지 않는다
     h.eng.resume();
     h.advance(1500);
     expect(h.haptics.length).toBe(beforeHaptics);
+    // sfx가 모두 비워졌으므로 ambience 덕킹도 1로 복원된다(ONE_SHOT_MAX_MS 8000ms 이전)
+    const liftVoice = h.created.find((c) => c.id === 'morning_lift');
+    liftVoice?.end?.();
+    h.advance(500);
+    expect(h.eng.duckGain('ambience')).toBeCloseTo(1, 5);
   });
 
   it('postcardShare는 정상 상태에서 부드러운 오가닉 음향을 내고, 애도(hapticsQuiet)·소리 끔·백그라운드에서는 무음이다', () => {
@@ -421,14 +493,16 @@ describe('오가닉 사운드 엔진 품질 · 클릭리스 페이드 · 무음/
   });
 });
 
-describe('스토어 ASO 메타 정합화(store-listing.md 핵심 가치 반영 · 무죄책감)', () => {
-  it('한·영 스토어 리스팅이 9:16 한지 엽서·홈/잠금화면 위젯·마이크/추적 0·빠른 다크 취침 가치를 자연스럽게 담는다', () => {
+describe('스토어 ASO 메타 정합화(store-listing.md 핵심 가치 반영 · 플랫폼 범위 · 무죄책감)', () => {
+  it('한·영 스토어 리스팅이 9:16 한지 엽서·홈 화면(및 iOS 잠금 화면) 위젯·마이크/추적 0·빠른 다크 취침·각주·12절 점검표를 정합하게 담는다', () => {
     const md = read('docs/release/store-listing.md');
     expect(md).toContain('9:16 한지 엽서');
-    expect(md).toContain('홈 화면과 잠금 화면 한지 위젯');
+    expect(md).toContain('홈 화면(및 iOS 잠금 화면) 한지 위젯');
     expect(md).toContain('마이크·카메라·위치·추적 권한을 요구하지 않아요.');
     expect(md).toContain('9:16 hanji postcard');
-    expect(md).toContain('Home screen and lock screen hanji widgets');
+    expect(md).toContain('Home screen (and iOS lock screen) hanji widgets');
     expect(md).toContain('no microphone, camera, location, or tracking permissions');
+    expect(md).toContain("영어 홍보 문구의 'Mongmangi'는 영문명 확정 시 최종 표기로 교체한다");
+    expect(md).toContain('죄책감·벌칙·스트릭 압박 표현');
   });
 });

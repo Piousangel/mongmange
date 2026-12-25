@@ -36,11 +36,12 @@ export function CloudSheet({ visible, onClose, cloud, record, entry, extra = NO_
   const { reopen } = cloud;
   // 닫혀 있다가 열릴 때만 기기 기록에서 처음 자리를 다시 정한다(처음 그릴 때의 initial은 건드리지 않는다)
   const wasVisible = useRef(visible);
+  const skipNextAnnounceRef = useRef(false);
   useEffect(() => {
-    if (visible && !wasVisible.current) reopen(entry);
+    if (visible && !wasVisible.current && reopen(entry)) skipNextAnnounceRef.current = true;
     wasVisible.current = visible;
   }, [visible, reopen, entry]);
-  useAnnounce(view, visible);
+  useAnnounce(view, visible, skipNextAnnounceRef);
   return (
     <BottomSheet visible={visible} onClose={onClose} title={t('cloud.title')} theme="day" closable={closable} contentContainerStyle={styles.content} testID="cloud">
       <Body cloud={cloud} record={record} onClose={onClose} extra={extra} />
@@ -71,10 +72,12 @@ export function cloudRowState(record: ReturnType<typeof readRecord>): 'on' | 'of
   return 'on';
 }
 
-/** 갈래가 바뀔 때 첫 문장을 읽어 준다(닫혀 있을 때는 무발화·prev 초기화, Android liveRegion 최초 중복 차단, 동일 오류 재제출은 양 플랫폼 재안내) */
-function useAnnounce(view: CloudView, visible: boolean) {
+/** 갈래가 바뀔 때 첫 문장을 읽어 준다(닫혀 있거나 reopen 직후 stale 커밋은 무발화·prev 초기화, Android liveRegion 최초 중복 차단, 동일 오류 재제출은 양 플랫폼 재안내) */
+function useAnnounce(view: CloudView, visible: boolean, skipNextRef: { current: boolean }) {
   const prev = useRef<string | null>(null);
   useEffect(() => {
+    const skipNext = skipNextRef.current;
+    if (skipNext) skipNextRef.current = false;
     const line = announceLine(view);
     const isInputError = isCloudInputErrorView(view);
     const res = shouldAnnounceCloudView({
@@ -84,10 +87,11 @@ function useAnnounce(view: CloudView, visible: boolean) {
       isInputError,
       hasLiveRegion: isInputError || view.v === 'busy',
       os: Platform.OS,
+      skipNext,
     });
     prev.current = res.nextPrev;
     if (res.announce && line) AccessibilityInfo.announceForAccessibility(line);
-  }, [view, visible]);
+  }, [view, visible, skipNextRef]);
 }
 
 function announceLine(view: CloudView): string | null {

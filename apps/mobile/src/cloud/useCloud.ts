@@ -22,8 +22,8 @@ export interface CloudController {
   start(purpose: Purpose): void;
   /** 태어난 해·달 판정 → 기기에 결과만 남기고 다음 보기로. 입력이 틀리면 그 갈래 */
   submitAge(input: AgeInput): AgeInputError | null;
-  /** 시트를 다시 열 때: 작업·글귀 보기가 아니면 기기 기록에서 처음 자리. revert = 공방 노트 '바꾸기 전으로 되돌리기'에서 열림 */
-  reopen(entry?: CloudEntry): void;
+  /** 시트를 다시 열 때: 작업·글귀 보기가 아니면 기기 기록에서 처음 자리로 바꾸고 true, 조기 반환이면 false. revert = 공방 노트 '바꾸기 전으로 되돌리기'에서 열림 */
+  reopen(entry?: CloudEntry): boolean;
   /** 확인하지 못한 지우기 질문에 답한 뒤(새로 시작 / 지운 뒤 계속) 연령 확인으로 이어 간다 */
   afterOld(ev: 'skipOld' | 'proceedOld'): void;
 
@@ -81,9 +81,9 @@ export function useCloud(deps: TaskDeps | null, opts: { initial?: View; tzOffset
   );
 
   const reopen = useCallback(
-    (entry?: CloudEntry) => {
+    (entry?: CloudEntry): boolean => {
       const cur = ref.current;
-      if (cur.v === 'busy' || cur.v === 'code' || !deps) return;
+      if (cur.v === 'busy' || cur.v === 'code' || !deps) return false;
       const init = initialView(readRecord(deps.kv));
       if (entry === 'revert') {
         // 맞바꾸기 확인에 두 몽망이(지금·바꾸기 전)를 나란히
@@ -92,6 +92,7 @@ export function useCloud(deps: TaskDeps | null, opts: { initial?: View; tzOffset
       } else if (entry === 'delete') set(myDataEntry(init, readRecord(deps.kv)));
       else if (entry?.startsWith('parked:')) set(reduce(init, { e: 'openParked', slot: entry.slice('parked:'.length) }));
       else set(init);
+      return true;
     },
     [deps, set],
   );

@@ -317,6 +317,9 @@ export class SoundEngine {
           this.timers.setTimeout(() => {
             if (!this.suspended && this.settings.soundEnabled && p.fadeTarget > 0 && this.playing.includes(p)) {
               vv.v.play();
+            } else {
+              ended++;
+              if (ended >= voices.length) this.remove(p);
             }
           }, layer.delayMs);
         }

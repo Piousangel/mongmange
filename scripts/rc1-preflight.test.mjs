@@ -500,7 +500,7 @@ describe('스토어 메타데이터 검증(store-listing.md)', () => {
       .replace(`| 긴 설명(양 스토어) | 4000자 | ${fmt(curKoLen)} | ${fmt(curEnLen)} | 통과 |`, `| 긴 설명(양 스토어) | 4000자 | ${fmt(curKoLen + 5)} | ${fmt(curEnLen)} | 통과 |`);
     assert.equal(checkStoreMetadata(koD05Ok).ok, true, checkStoreMetadata(koD05Ok).errors.join('\n'));
 
-    // 죄책감·벌칙·스트릭 압박 표현 차단
+    // 죄책감·벌칙·스트릭 압박 표현 차단(영문 변형 guilty·penalties·punish/punishment/punishing/punished·streaks 포함)
     const guiltBad = baseMeta();
     guiltBad.storeListingMd = guiltBad.storeListingMd
       .replace('아침마다 간밤의 꿈 한 장', '스트릭 벌칙 없는 꿈 한 장')
@@ -509,6 +509,14 @@ describe('스토어 메타데이터 검증(store-listing.md)', () => {
     assert.equal(rg.ok, false);
     assert.ok(rg.errors.some((e) => /8절 캡션 #7\(ko\).*죄책감·벌칙·스트릭/.test(e)), rg.errors.join('\n'));
     assert.ok(rg.errors.some((e) => /8절 캡션 #7\(en\).*죄책감·벌칙·스트릭/.test(e)), rg.errors.join('\n'));
+
+    for (const variant of ['guilty', 'penalties', 'punish', 'punishment', 'punishing', 'punished', 'streaks']) {
+      const v = baseMeta();
+      v.storeListingMd = v.storeListingMd.replace("Each morning, last night's dream", `Dream card without ${variant}`);
+      const rv = checkStoreMetadata(v);
+      assert.equal(rv.ok, false, variant);
+      assert.ok(rv.errors.some((e) => /8절 캡션 #7\(en\).*죄책감·벌칙·스트릭/.test(e)), `${variant}: ${rv.errors.join('\n')}`);
+    }
 
     const b = baseMeta();
     b.storeListingMd = b.storeListingMd

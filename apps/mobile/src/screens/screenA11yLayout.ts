@@ -44,7 +44,8 @@ export function spellCode(code: string): string {
 
 /**
  * CloudSheet 갈래·오류 음성 안내 결정(순수 함수):
- * - 시트가 닫혀 있으면(visible=false) 발화하지 않고 prev를 null로 초기화한다(홈 위 오발화 차단).
+ * - 시트가 닫혀 있거나(visible=false) 재오픈 직후 reopen()이 새 view로 교체하는 첫 커밋(skipNext=true)이면
+ *   발화하지 않고 prev를 null로 초기화한다(홈 위 오발화·stale failed/deleted 오발화 차단).
  * - Android에서 accessibilityLiveRegion="polite"가 있는 갈래(입력 오류·busy)의 최초/변경 문구는
  *   TalkBack liveRegion이 이미 읽으므로 announceForAccessibility 중복 발화를 건너뛴다.
  * - 같은 입력 오류를 재제출한 경우(line === prev && isInputError)는 liveRegion이 다시 읽지 않으므로 양 플랫폼 모두 재안내한다.
@@ -56,8 +57,9 @@ export function shouldAnnounceCloudView(o: {
   isInputError: boolean;
   hasLiveRegion: boolean;
   os: string;
+  skipNext?: boolean;
 }): { announce: boolean; nextPrev: string | null } {
-  if (!o.visible || !o.line) return { announce: false, nextPrev: null };
+  if (o.skipNext || !o.visible || !o.line) return { announce: false, nextPrev: null };
   if (o.line === o.prev) {
     return { announce: o.isInputError, nextPrev: o.line };
   }
