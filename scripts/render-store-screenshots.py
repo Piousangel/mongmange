@@ -24,11 +24,12 @@ from __future__ import annotations
 import base64
 import html
 import io
+import math
 import shutil
 import subprocess
 import tempfile
 from pathlib import Path
-from PIL import Image, ImageChops
+from PIL import Image, ImageChops, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT_ROOT = ROOT / "docs" / "release" / "screenshots"
@@ -137,16 +138,34 @@ def _to_data_uri(img: Image.Image, fmt: str = "PNG") -> str:
 
 
 def load_real_screen(rel_path: str, clean_dev_badge: bool = False) -> str:
-    """Load a genuine in-app Skia capture and optionally remove the debug-only DEV pill."""
+    """Load a genuine in-app Skia capture and smoothly mask the debug-only bottom-left DEV pill."""
     im = Image.open(ROOT / rel_path).convert("RGB")
     if clean_dev_badge:
         w, h = im.size
-        # Mirror the clean bottom-right corner horizontally over the bottom-left DEV pill so radial gradients match seamlessly.
-        bw = max(126, int(w * 0.18))
-        bh = max(108, int(h * 0.072))
+        # Tightly cover the bottom-left DEV pill (approx x=16..103, y=1608..1671 on 780x1688)
+        # with a 28px cosine-feathered edge blend from the mirrored clean bottom-right corner
+        # plus slight Gaussian smoothing so zero rectangular seam remains.
+        inner_w = max(116, int(w * 0.155))
+        inner_h = max(92, int(h * 0.056))
+        feather = max(24, int(w * 0.036))
+        bw = inner_w + feather
+        bh = inner_h + feather
         if bw * 2 < w and bh < h:
-            mirror_patch = im.crop((w - bw, h - bh, w, h)).transpose(Image.FLIP_LEFT_RIGHT)
-            im.paste(mirror_patch, (0, h - bh))
+            orig_patch = im.crop((0, h - bh, bw, h))
+            mirror_patch = (
+                im.crop((w - bw, h - bh, w, h))
+                .transpose(Image.FLIP_LEFT_RIGHT)
+                .filter(ImageFilter.GaussianBlur(radius=1.4))
+            )
+            mask = Image.new("L", (bw, bh), 255)
+            mp = mask.load()
+            for y in range(bh):
+                ty = 1.0 if y >= feather else 0.5 * (1.0 - math.cos(math.pi * y / feather))
+                for x in range(bw):
+                    tx = 1.0 if x < inner_w else 0.5 * (1.0 + math.cos(math.pi * (x - inner_w) / feather))
+                    mp[x, y] = int(round(255 * tx * ty))
+            blended = Image.composite(mirror_patch, orig_patch, mask)
+            im.paste(blended, (0, h - bh))
     return _to_data_uri(im, "PNG")
 
 
@@ -529,18 +548,13 @@ def build_s1(lang: str) -> str:
 
 def build_s2(lang: str) -> str:
     copy = SLIDE_COPY["02-night-water.png"][lang]
-    scr = (
-        load_real_screen("docs/app/v8-three-tools/05-after-sleep-water.png", clean_dev_badge=True)
-        if lang == "ko"
-        else load_real_screen("docs/app/i18n-v1/en-w390-fs100-night.png", clean_dev_badge=True)
-    )
-    safe_night = "#12182A" if lang == "ko" else "#111729"
+    scr = load_real_screen("docs/app/v8-three-tools/05-after-sleep-water.png", clean_dev_badge=True)
     return f"""<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><style>{base_css(lang, True)}</style></head>
     <body><div class="page">
       <div class="night-glow"></div>
       {header_html(copy)}
       <main class="stage" style="padding-top: 12px; padding-bottom: 34px;">
-        {phone_markup(scr, dark=True, safe_bg=safe_night)}
+        {phone_markup(scr, dark=True, safe_bg="#12182A")}
       </main>
     </div></body></html>"""
 
@@ -549,19 +563,18 @@ def build_s3(lang: str) -> str:
     copy = SLIDE_COPY["03-inkstone-word.png"][lang]
     wash = load_wash_data_uri("path", (242, 235, 222), 0.32)
     scr = (
-        load_real_screen("docs/app/v8-three-tools/01-word-sheet-no-grind-water.png", clean_dev_badge=False)
+        load_real_screen("docs/app/v8-three-tools/03-release-mid-water.png", clean_dev_badge=True)
         if lang == "ko"
-        else load_real_screen("docs/app/v3-slice/layout-390-fs1-en.png", clean_dev_badge=True)
+        else load_real_screen("docs/app/m2/en-390-9-call.png", clean_dev_badge=True)
     )
-    safe_top_bg = "#9B958B" if lang == "ko" else "#E9E0D2"
-    safe_bot_bg = "#EFE8DA" if lang == "ko" else "#E9E0D2"
+    safe_bg = "#E9E0D2"
     return f"""<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><style>{base_css(lang, False)}</style></head>
     <body><div class="page">
       <div class="paper-grain"></div>
       <img class="wash" src="{wash}" alt=""/>
       {header_html(copy)}
       <main class="stage" style="padding-top: 12px; padding-bottom: 24px;">
-        {phone_markup(scr, dark=False, safe_bg=safe_top_bg, safe_bottom_bg=safe_bot_bg)}
+        {phone_markup(scr, dark=False, safe_bg=safe_bg, safe_bottom_bg=safe_bg)}
       </main>
     </div></body></html>"""
 
@@ -570,12 +583,12 @@ def build_s4(lang: str) -> str:
     copy = SLIDE_COPY["04-hanji-postcard.png"][lang]
     wash = load_wash_data_uri("shore", (242, 235, 222), 0.30)
     if lang == "ko":
-        left_card = load_real_screen("docs/app/i18n-v1/ko-card-916.png")
-        right_card = load_real_screen("docs/app/build1/share-day3-card-4x5.ko.png")
+        left_card = load_real_screen("docs/app/i18n-v1/ko-card-export.png")
+        right_card = load_real_screen("docs/app/i18n-v1/ko-card-916.png")
         center_card = load_real_screen("docs/app/build1/share-ire-card-9x16.ko.png")
     else:
-        left_card = load_real_screen("docs/app/i18n-v1/en-card-916.png")
-        right_card = load_real_screen("docs/app/build1/share-ire-card-4x5.en.png")
+        left_card = load_real_screen("docs/app/i18n-v1/en-card-export.png")
+        right_card = load_real_screen("docs/app/i18n-v1/en-card-916.png")
         center_card = load_real_screen("docs/app/build1/share-ire-card-9x16.en.png")
 
     extra_css = """
@@ -605,18 +618,18 @@ def build_s4(lang: str) -> str:
     .pcard.left {
       width: 318px;
       height: 566px;
-      left: 16px;
-      top: 152px;
-      transform: rotate(-8.5deg);
-      opacity: 0.94;
+      left: 14px;
+      top: 148px;
+      transform: rotate(-9deg);
+      opacity: 0.95;
       z-index: 1;
     }
     .pcard.right {
-      width: 332px;
-      height: 444px;
-      right: 12px;
-      top: 214px;
-      transform: rotate(8deg);
+      width: 318px;
+      height: 566px;
+      right: 14px;
+      top: 148px;
+      transform: rotate(9deg);
       opacity: 0.95;
       z-index: 2;
     }
@@ -624,7 +637,7 @@ def build_s4(lang: str) -> str:
       width: 416px;
       height: 740px;
       left: 50%;
-      top: 52px;
+      top: 48px;
       transform: translateX(-50%);
       z-index: 3;
       box-shadow: 0 44px 92px rgba(20, 17, 12, 0.42), 0 18px 36px rgba(20, 17, 12, 0.22);

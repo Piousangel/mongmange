@@ -167,4 +167,13 @@ describe('무쿠키 /js/recruit-utm.js 화이트리스트 · 인젝션 차단 ·
       expect(h, f).toContain("script-src 'self'");
     }
   });
+
+  it('Cloudflare _headers에서 /js/recruit-utm.js는 /js/* 뒤에 위치하며 immutable을 해제하고 max-age=3600을 적용한다', () => {
+    const cf = pages.read('_headers');
+    const jsAllIdx = cf.indexOf('/js/*\n');
+    const utmIdx = cf.indexOf('/js/recruit-utm.js\n');
+    expect(jsAllIdx).toBeGreaterThan(-1);
+    expect(utmIdx).toBeGreaterThan(jsAllIdx);
+    expect(cf).toContain('/js/recruit-utm.js\n  ! Cache-Control\n  Cache-Control: public, max-age=3600');
+  });
 });

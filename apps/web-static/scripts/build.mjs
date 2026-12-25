@@ -162,7 +162,15 @@ export function cloudflareHeaders(firebase) {
   const of = (src) => rules.find((r) => r.source === src)?.headers ?? [];
   const lines = (hs) => hs.map((h) => `  ${h.key}: ${h.value}`).join('\n');
   const all = [...of('**'), ...of('/').filter((h) => h.key !== 'Cache-Control')];
-  return [`/*\n${lines(all)}`, `/img/*\n${lines(of('/img/**'))}`, `/js/*\n${lines(of('/js/hero.*.js'))}`, `/llms.txt\n${lines(of('/llms.txt'))}`].join('\n') + '\n';
+  const recruitUtm = of('/js/recruit-utm.js');
+  const blocks = [
+    `/*\n${lines(all)}`,
+    `/img/*\n${lines(of('/img/**'))}`,
+    `/js/*\n${lines(of('/js/hero.*.js'))}`,
+    ...(recruitUtm.length ? [`/js/recruit-utm.js\n  ! Cache-Control\n${lines(recruitUtm)}`] : []),
+    `/llms.txt\n${lines(of('/llms.txt'))}`,
+  ];
+  return blocks.join('\n') + '\n';
 }
 
 /** 환경 변수 → 주입 값. 문제는 이름과 이유만(값은 싣지 않음) */

@@ -99,7 +99,7 @@ def build_html(lang: str, mong_uri: str, wash_uri: str, card_uri: str) -> str:
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0 38px 0 44px;
+      padding: 0 30px 0 38px;
       overflow: hidden;
     }}
     .wash {{
@@ -122,7 +122,7 @@ def build_html(lang: str, mong_uri: str, wash_uri: str, card_uri: str) -> str:
     .left {{
       position: relative;
       z-index: 3;
-      width: 292px;
+      width: 274px;
       display: flex;
       flex-direction: column;
       align-items: flex-start;
@@ -181,7 +181,7 @@ def build_html(lang: str, mong_uri: str, wash_uri: str, card_uri: str) -> str:
     .right {{
       position: relative;
       z-index: 3;
-      width: 222px;
+      width: 244px;
       height: 270px;
       display: flex;
       align-items: center;
@@ -189,14 +189,14 @@ def build_html(lang: str, mong_uri: str, wash_uri: str, card_uri: str) -> str:
     }}
     .dream-card {{
       position: absolute;
-      right: 6px;
-      top: 16px;
-      width: 134px;
-      height: 238px;
+      right: 2px;
+      top: 20px;
+      width: 126px;
+      height: 224px;
       border-radius: 11px;
       overflow: hidden;
       background: #141B29;
-      transform: rotate(3.5deg);
+      transform: rotate(3.2deg);
       box-shadow: 0 16px 32px rgba(24, 20, 14, 0.24), 0 4px 10px rgba(24, 20, 14, 0.14);
       border: 1px solid rgba(255, 255, 255, 0.18);
     }}
@@ -208,10 +208,10 @@ def build_html(lang: str, mong_uri: str, wash_uri: str, card_uri: str) -> str:
     }}
     .mong-wrap {{
       position: absolute;
-      left: 6px;
-      bottom: 20px;
-      width: 124px;
-      height: 112px;
+      left: -2px;
+      bottom: 18px;
+      width: 106px;
+      height: 98px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -219,15 +219,15 @@ def build_html(lang: str, mong_uri: str, wash_uri: str, card_uri: str) -> str:
     }}
     .mong-shadow {{
       position: absolute;
-      bottom: 6px;
-      width: 92px;
-      height: 16px;
+      bottom: 5px;
+      width: 82px;
+      height: 14px;
       border-radius: 50%;
       background: radial-gradient(ellipse, rgba(36, 30, 22, 0.22) 0%, transparent 72%);
     }}
     .mong-wrap img {{
       position: relative;
-      width: 120px;
+      width: 102px;
       height: auto;
       display: block;
     }}
