@@ -37,7 +37,7 @@ const DEFAULT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 
 
 export const ASC_APP_ID_RE = /^\d{6,12}$/;
 export const EMAIL_RE = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,63}$/;
-const INJECTION_RE = /[<>"'`;\0\r\n]|(?:javascript|vbscript|data):|<\s*\/?\s*script|on[a-z]+\s*=/i;
+const INJECTION_RE = /[<>"'`;\\\0\r\n]|(?:javascript|vbscript|data):|<\s*\/?\s*script|on[a-z]+\s*=/i;
 const OFFICER_BRACKETS_RE = /[[\]{}［］｛｝【】〔〕〖〗〘〙〚〛《》〈〉「」『』|<>＜＞｜]/u;
 const OFFICER_WHOLE_BAD = new Set([
   '상호',

@@ -161,7 +161,7 @@ xcrun altool --upload-app --type ios \
 | 홍보 문구 (≤170자) | 100자 정본 | 163자 정본 | `docs/release/store-listing.md` 2절 |
 | 설명 (≤4,000자) | 1,088자 정본 | 2,402자 정본 | `docs/release/store-listing.md` 3절 |
 | 키워드 (≤100B) | 99B 정본 (3자+ 대안 78B) | 99B 정본 | `docs/release/store-listing.md` 4절 |
-| 6.7" 스크린샷 6장 (`1290×2796`) | `docs/release/screenshots/ko/01..06*.png` | `docs/release/screenshots/en/01..06*.png` | `scripts/render-store-screenshots.py` |
+| 6.7" 스크린샷 6장 (`1290×2796`) | `docs/release/screenshots/ko/` (`01-grown-morning.png` ~ `06-offline-private.png`) | `docs/release/screenshots/en/` (`01-grown-morning.png` ~ `06-offline-private.png`) | `scripts/render-store-screenshots.py` |
 | 개인정보처리방침 URL | `https://mongmang.ink/privacy` | `https://mongmang.ink/en/privacy` | 3단계 배포 확인 |
 | 지원 URL / 마케팅 URL | `https://mongmang.ink` | `https://mongmang.ink/en` | `docs/release/store-listing.md` 9절 |
 | App Privacy (TestFlight) | **Data Not Collected** (`NSPrivacyTracking: false`) | 동일 | `docs/release/store-listing.md` 7-2절 |

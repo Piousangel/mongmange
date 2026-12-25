@@ -104,13 +104,20 @@ describe('입력값 형식·인젝션 차단 검증', () => {
       '<script>alert(1)</script>',
       '행복가게" onclick="x',
       '행복가게;rm -rf /',
+      '행복가게\\n주입',
+      'Haengbok\\Studio',
     ]) {
       assert.equal(validatePrivacyOfficer(bad).ok, false, `거부해야 함: ${bad}`);
     }
 
+    assert.equal(validateEmail('hello\\bad@mongmang.ink').ok, false);
+    assert.equal(validateHttpsUrl('https://mongmang.ink/privacy\\evil').ok, false);
+    assert.equal(validateAscAppId('674192\\8305').ok, false);
+
     assert.equal(validateEffectiveDate('2026-12-26').ok, true);
     assert.equal(validateEffectiveDate('2026-02-30').ok, false);
     assert.equal(validateEffectiveDate('2026-12-26<br>').ok, false);
+    assert.equal(validateEffectiveDate('2026-12-26\\x').ok, false);
   });
 
   it('CLI 인자 충돌(--check + --apply 등)과 모르는 인자를 거부한다', () => {

@@ -1,8 +1,8 @@
 #!/usr/bin/env node
-// 스토어 출시 키트 통합 자동 검사기(ASO 정본 글자 수 · 금지어 0건 · 12장 1290×2796 RGB PNG · D-Day 10분 키트 정합성).
+// 스토어 출시 키트 통합 자동 검사기(ASO 정본 글자 수 · 금지어/R11/plist 키/권한 오표기 0건 · 12장 1290×2796 RGB PNG · D-Day 10분 키트 정합성).
 // 순수 Node 내장만 사용(네트워크 0 · 외부 의존성 0).
 // 사용: node scripts/check-store-kit.mjs [--json] [--root <dir>]
-import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parsePngHeader, parseStoreListing } from './rc1-preflight.mjs';
@@ -10,17 +10,19 @@ import { parsePngHeader, parseStoreListing } from './rc1-preflight.mjs';
 const DEFAULT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 export const EXPECTED_SCREENSHOT_SLUGS = [
-  '01-first-60s-awakening.png',
-  '02-daytime-care.png',
-  '03-morning-postcard.png',
-  '04-home-lock-widget.png',
-  '05-organic-sound-haptics.png',
-  '06-privacy-r11-k3.png',
+  '01-grown-morning.png',
+  '02-night-water.png',
+  '03-inkstone-word.png',
+  '04-hanji-postcard.png',
+  '05-quiet-widget.png',
+  '06-offline-private.png',
 ];
 
 export const SCREENSHOT_WIDTH = 1290;
 export const SCREENSHOT_HEIGHT = 2796;
 export const SCREENSHOT_MAX_BYTES = 8 * 1024 * 1024;
+
+const FORBIDDEN_FILENAME_RE = /r11|k3|stay[-_]?close|crisis/i;
 
 const KIT_BANNED_RULES = [
   { label: '느낌표 금지', re: /[!！]/ },
@@ -40,7 +42,18 @@ const KIT_BANNED_RULES = [
     label: '위기 기능 공개 홍보 금지',
     re: /이야기\s*나눌\s*곳|곁에\s*와\s*주는\s*말|위기\s*(?:대응|상담|지원|쪽지)|자살|자해|\b(?:suicide|self-?harm|helpline|crisis|hotline|lifeline)\b/i,
   },
+  {
+    label: '개발자 내부 파일명·plist 키 노출 금지',
+    re: /PrivacyInfo\.xcprivacy|NSPrivacyTracking|NSPhotoLibraryAddUsageDescription|Info\.plist/i,
+  },
+  {
+    label: '권한 사실 불일치 표현 금지',
+    re: /권한\s*요청\s*0건|\bzero\s+permissions\b/i,
+  },
 ];
+
+const WIDGET_R11_COUNT_RE = /\d+\s*밤|\d+번째\s*밤|\bNight\s*\d+\b|\b\d+\s*Nights?\b/i;
+
 const ALLOWED_D05_RE = /no\s+ads\s+that\s+cover\s+the\s+screen|no\s+screen-covering\s+ads|화면을\s*가리는\s*광고(?:(?:가|는|은)?\s*없(?:어요|습니다|음)?)?/gi;
 const STANDALONE_AD_FREE_RE = /광고(?:가|는|은)?\s*없|결제(?:가|는|은)?\s*없|\bno\s+ads\b|\bad[-\s]?free\b/i;
 
@@ -63,6 +76,28 @@ function checkBanned(label, text, errors) {
   if (adMatch) {
     errors.push(`${label}: 단독 광고/결제 없음 약속 금지('${adMatch[0]}')`);
   }
+}
+
+/** 문자열 리터럴(큰따옴표·작은따옴표·백틱·HTML 텍스트 노드)을 폭넓게 추출 */
+export function extractCopySnippets(sourceText) {
+  const snippets = [];
+  const patterns = [
+    /"([^"\n\\]*(?:\\.[^"\n\\]*)*)"/g,
+    /'([^'\n\\]*(?:\\.[^'\n\\]*)*)'/g,
+    /`([^`\\]*(?:\\.[^`\\]*)*)`/g,
+    />([^<>{}\n]{2,200})</g,
+  ];
+  for (const re of patterns) {
+    let m;
+    while ((m = re.exec(sourceText)) !== null) {
+      const val = m[1].trim();
+      if (!val) continue;
+      if (/^(?:\/|https?:|data:|#|--|rgba?\(|linear-gradient|radial-gradient)/.test(val)) continue;
+      if (/\.(?:png|jpg|jpeg|webp|ttf|ttc|otf|css|html|js|mjs|py)$/i.test(val)) continue;
+      snippets.push(val);
+    }
+  }
+  return snippets;
 }
 
 export function checkAsoStoreListing(rootDir) {
@@ -131,14 +166,19 @@ export function checkAsoStoreListing(rootDir) {
       if (!EXPECTED_SCREENSHOT_SLUGS.includes(fileName)) {
         errors.push(`8-1절 ${code} 파일명 불일치: '${fileName}'`);
       }
+      if (FORBIDDEN_FILENAME_RE.test(fileName)) {
+        errors.push(`8-1절 ${code} 파일명에 내부 거버넌스 코드명 금지: '${fileName}'`);
+      }
     }
   }
 
-  // 8-1절에 6개 슬러그 파일명이 모두 정합 표기돼 있는지 확인
   for (const slug of EXPECTED_SCREENSHOT_SLUGS) {
     if (!md.includes(slug)) {
       errors.push(`store-listing.md 8-1절에 스크린샷 파일명 '${slug}' 누락`);
     }
+  }
+  if (md.includes('06-privacy-r11-k3.png')) {
+    errors.push('store-listing.md에 구 내부 코드명 파일(06-privacy-r11-k3.png) 잔존');
   }
 
   return { id: 'aso-store-listing', label: 'ASO 정본(store-listing.md) 한·영 상한 · 6종 정합 · 금지어 0건', ok: errors.length === 0, errors, metrics };
@@ -149,6 +189,22 @@ export function checkStoreScreenshots12(rootDir) {
   const checked = [];
 
   for (const lang of ['ko', 'en']) {
+    const langDir = path.join(rootDir, 'docs/release/screenshots', lang);
+    if (!existsSync(langDir)) {
+      errors.push(`디렉터리 없음: docs/release/screenshots/${lang}`);
+      continue;
+    }
+    const actualFiles = readdirSync(langDir)
+      .filter((f) => f !== '.DS_Store' && f !== 'README.md')
+      .sort();
+    for (const f of actualFiles) {
+      if (FORBIDDEN_FILENAME_RE.test(f)) {
+        errors.push(`내부 코드명/금지 파일명 잔존: docs/release/screenshots/${lang}/${f}`);
+      }
+      if (!EXPECTED_SCREENSHOT_SLUGS.includes(f)) {
+        errors.push(`예상 목록 밖 잔여 파일: docs/release/screenshots/${lang}/${f}`);
+      }
+    }
     for (const slug of EXPECTED_SCREENSHOT_SLUGS) {
       const rel = `docs/release/screenshots/${lang}/${slug}`;
       const full = path.join(rootDir, rel);
@@ -177,7 +233,7 @@ export function checkStoreScreenshots12(rootDir) {
 
   return {
     id: 'screenshots-12',
-    label: `스토어 스크린샷 12장(ko 6 + en 6) ${SCREENSHOT_WIDTH}×${SCREENSHOT_HEIGHT} RGB PNG 규격`,
+    label: `스토어 스크린샷 12장(ko 6 + en 6) ${SCREENSHOT_WIDTH}×${SCREENSHOT_HEIGHT} 무알파 RGB PNG 규격`,
     ok: errors.length === 0 && checked.length === 12,
     errors,
     count: checked.length,
@@ -189,21 +245,51 @@ export function checkScreenshotScriptCopy(rootDir) {
   const errors = [];
   const scriptPath = path.join(rootDir, 'scripts/render-store-screenshots.py');
   if (!existsSync(scriptPath)) {
-    return { id: 'screenshot-copy', label: '스크린샷 렌더러 문구 금지어 0건', ok: false, errors: ['scripts/render-store-screenshots.py 없음'] };
+    return { id: 'screenshot-copy', label: '스크린샷 렌더러 카피·R11·plist 키·권한 정합성', ok: false, errors: ['scripts/render-store-screenshots.py 없음'] };
   }
   const src = readFileSync(scriptPath, 'utf8');
-  // 슬라이드 렌더 함수(render_01..render_06) 안의 실제 렌더링 문자열 리터럴에서 금지어 검사
-  const startIdx = src.indexOf('def render_01');
-  const endIdx = src.indexOf('\nSLIDES =');
-  const body = startIdx >= 0 && endIdx > startIdx ? src.slice(startIdx, endIdx) : src.replace(/^"""[\s\S]*?"""/m, '');
-  const strRe = /"([^"\n\\]+)"/g;
-  let match;
-  while ((match = strRe.exec(body)) !== null) {
-    const val = match[1];
-    if (val.startsWith('/') || val.endsWith('.png') || val.endsWith('.ttf') || val.endsWith('.ttc')) continue;
-    checkBanned(`render-store-screenshots.py 문자열("${val}")`, val, errors);
+
+  // COPY_START..COPY_END 구역(없으면 독스트링 제외 전체)에서 큰따옴표·작은따옴표·백틱·HTML 텍스트 노드 전수 스캔
+  const startMarker = '# === COPY_START ===';
+  const endMarker = '# === COPY_END ===';
+  const sIdx = src.indexOf(startMarker);
+  const eIdx = src.indexOf(endMarker);
+  const body = sIdx >= 0 && eIdx > sIdx ? src.slice(sIdx + startMarker.length, eIdx) : src.replace(/^"""[\s\S]*?"""/m, '');
+
+  for (const val of extractCopySnippets(body)) {
+    checkBanned(`render-store-screenshots.py("${val.slice(0, 60)}")`, val, errors);
   }
-  return { id: 'screenshot-copy', label: '스크린샷 렌더러(render-store-screenshots.py) 문구 금지어 0건', ok: errors.length === 0, errors };
+
+  // 위젯 슬라이드(WIDGET_COPY_START..WIDGET_COPY_END) R11 숫자 카운트 전면 차단
+  const wStart = '# === WIDGET_COPY_START ===';
+  const wEnd = '# === WIDGET_COPY_END ===';
+  const wsIdx = src.indexOf(wStart);
+  const weIdx = src.indexOf(wEnd);
+  if (wsIdx >= 0 && weIdx > wsIdx) {
+    const widgetBlock = src.slice(wsIdx + wStart.length, weIdx);
+    for (const val of extractCopySnippets(widgetBlock)) {
+      const hit = WIDGET_R11_COUNT_RE.exec(val);
+      if (hit) {
+        errors.push(`위젯 스크린샷 R11 금지 숫자 카운트 포함('${hit[0]}' in "${val}")`);
+      }
+    }
+  } else {
+    errors.push('render-store-screenshots.py에 WIDGET_COPY_START..WIDGET_COPY_END 마커 누락(R11 위젯 자동 검사 불가)');
+  }
+
+  if (src.includes('if False')) {
+    errors.push('render-store-screenshots.py에 데드코드(if False) 잔존');
+  }
+  if (src.includes('06-privacy-r11-k3.png')) {
+    errors.push('render-store-screenshots.py에 구 내부 코드명 파일(06-privacy-r11-k3.png) 잔존');
+  }
+
+  return {
+    id: 'screenshot-copy',
+    label: '스크린샷 렌더러 카피·R11 위젯 무추적·plist 키·권한·데드코드 0건',
+    ok: errors.length === 0,
+    errors,
+  };
 }
 
 export function checkDdayKitDoc(rootDir) {
@@ -226,11 +312,15 @@ export function checkDdayKitDoc(rootDir) {
     ['scripts/wire-dday-inputs.mjs', '1명령 치환 스크립트 안내'],
     ['scripts/rc1-preflight.mjs', '사전 게이트 안내'],
     ['scripts/check-store-kit.mjs', '스토어 키트 자동 검사기 안내'],
+    ['06-offline-private.png', '신규 6번 스크린샷 파일명 정합'],
   ];
   for (const [token, desc] of requiredTokens) {
     if (!md.includes(token)) {
       errors.push(`${rel}에 필수 항목 누락(${desc}): ${token}`);
     }
+  }
+  if (md.includes('06-privacy-r11-k3.png')) {
+    errors.push(`${rel}에 구 내부 코드명 파일(06-privacy-r11-k3.png) 잔존`);
   }
   if (!existsSync(path.join(rootDir, 'scripts/wire-dday-inputs.mjs'))) {
     errors.push('scripts/wire-dday-inputs.mjs 파일 누락');

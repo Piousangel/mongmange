@@ -355,12 +355,12 @@ A brush, an inkstone, a water dropper, and a single drop of ink. A story of twen
 
 | 코드 | 화면 | 한국어 헤드라인 | English headline | 파일 (`docs/release/screenshots/{ko,en}/`) |
 |---|---|---|---|---|
-| S1 | 한지 위 수묵 몽망이 첫 60초 깨어남 | 하루를 조용히 여는 수묵 반려 | A Quiet Ink Companion for Your Day | `01-first-60s-awakening.png` |
-| S2 | 벼루 먹 갈기·오늘의 한 마디·쓰다듬기 | 부담 없는 30초 수묵 교감 | 30 Seconds of Gentle Care, Zero Pressure | `02-daytime-care.png` |
-| S3 | 9:16 한지 아침 꿈 엽서 저장·공유 | 매일 아침 도착하는 한지 꿈 엽서 | Morning Hanji Postcards to Keep & Share | `03-morning-postcard.png` |
-| S4 | iOS 홈·잠금화면 및 Android 계절 한지 위젯 | 홈 화면에서 만나는 계절의 몽망이 | Seasonal Widgets on Home & Lock Screen | `04-home-lock-widget.png` |
-| S5 | 오가닉 먹 갈기·한지 사운드와 저자극 햅틱 | 고요를 지키는 수묵 사운드와 촉감 | Organic Ink Sound & Soft Haptics | `05-organic-sound-haptics.png` |
-| S6 | 기기 안 오프라인 로컬·권한 0·화면을 가리는 광고 없음 | 기록도, 강요도 없이 내 곁에 | Offline & Private, Always at Your Pace | `06-privacy-r11-k3.png` |
+| S1 | 다 자란 몽망이 + 실제 아침 꿈 카드 | 하루를 조용히 여는 수묵 반려 | A Quiet Ink Companion for Your Day | `01-grown-morning.png` |
+| S2 | 어두운 밤 물결 위 잠든 몽망이 | 채점 없는 밤 물결, 조용히 잠들어요 | No Sleep Scores. Drift Into Ink Water. | `02-night-water.png` |
+| S3 | 실제 벼루·오늘의 한 마디 입력 시트 | 오늘의 한 마디를 먹으로 남겨요 | Grind Ink. Leave One Quiet Word. | `03-inkstone-word.png` |
+| S4 | 실제 9:16 한지 꿈 엽서 3종 갤러리 | 아침마다 도착하는 9:16 한지 엽서 | Morning Hanji Postcards Worth Sharing | `04-hanji-postcard.png` |
+| S5 | iOS 홈·잠금화면 및 Android 한지 위젯(숫자·카운트 0) | 홈과 잠금 화면에 조용히 머물러요 | Quietly Present on Home & Lock Screen | `05-quiet-widget.png` |
+| S6 | 실제 이레(7일) 두루마리·오프라인 로컬 신뢰 | 하루를 걸러도 그대로 반겨요 | Skip a Day. It Still Welcomes You. | `06-offline-private.png` |
 - 미리보기 영상 흐름(25초 안팎): 눈 열림(3초) → 먹 갈기(4초) → 낱말 쓰기·마시기·몸짓(8초) → 연적·잠(4초) → 아침 카드(4초) → 태그라인 한 줄. 자막은 위 캡션에서만 고른다. 음악·성우 없음(risk-check 3 TikTok 음원 판단과 같음).
 
 ---
