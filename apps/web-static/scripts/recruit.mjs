@@ -36,9 +36,9 @@ export const RECRUIT_META = {
 const COPY = {
   ko: {
     h1: 'Android 비공개 테스트 테스터 모집',
-    lead: '한지와 먹의 세계에서 작은 먹 덩어리 몽망이를 스물여덟 밤 동안 키우는 모바일 게임이에요. 밤에 오늘의 한 마디를 키보드로 적으면, 아침에 몽망이가 꿈 카드로 답해요. 벌도, 죄책감도, 연속 기록도 없어요.',
-    formBtn: '신청 폼 작성하기',
-    groupBtn: '구글 그룹 바로 가입하기',
+    lead: '한지와 먹의 세계에서 작은 먹 덩어리 몽망이를 스물여덟 밤 동안 키우는 모바일 게임이에요. 밤에 오늘의 한 마디를 키보드로 적으면, 아침에 몽망이가 꿈 카드로 답해요. 하루를 걸러도 괜찮아요. 돌아오면 그대로 반겨요.',
+    formBtn: '1단계: 신청 폼 작성 (30초)',
+    groupBtn: '2단계: 구글 그룹 가입 (필수)',
     cond: 'Android 폰 · 만 14세 이상 · 무료로 내려받아요 · 14일 동안 앱을 지우지 않고 두면 돼요',
     stepsH: '참여 방법',
     stepsIntro: '비공개 테스트가 열리기 전에 먼저 참여자를 모으고 있어요. 아래 순서대로 미리 가입해 두시면 테스트가 열리는 날 안내 메일을 보내 드려요.',
@@ -80,9 +80,9 @@ const COPY = {
   },
   en: {
     h1: 'Android Closed Test Recruitment',
-    lead: 'Raise Mongmangi, a small drop of ink on paper, over twenty-eight nights. Type one word on the keyboard in the evening, and check your dream card in the morning. There are no streaks, no guilt, and no punishments.',
-    formBtn: 'Open sign-up form',
-    groupBtn: 'Join the Google Group',
+    lead: 'Raise Mongmangi, a small drop of ink on paper, over twenty-eight nights. Type one word on the keyboard in the evening, and check your dream card in the morning. Skip a day anytime. When you return, it welcomes you back.',
+    formBtn: 'Step 1: Fill out the form (30s)',
+    groupBtn: 'Step 2: Join the Google Group (required)',
     cond: 'Android phone · Ages 14 and over · Free to download · Keep the app installed for 14 days',
     stepsH: 'How to join',
     stepsIntro: 'We are gathering testers before the closed test track opens. Sign up in advance using the steps below, and we will email you when the test opens.',

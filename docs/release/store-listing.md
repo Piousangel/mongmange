@@ -348,7 +348,19 @@ A brush, an inkstone, a water dropper, and a single drop of ink. A story of twen
 | 6 | 밤, 연적의 물 위에서 잠든 몽망이 | 물이 말을 풀어 꿈이 돼요 | The water loosens the word into a dream |
 | 7 | 아침, 물 위의 한지를 건져 올림 | 아침마다 간밤의 꿈 한 장 | Each morning, last night's dream |
 
-- 규격은 03 문서 6-2·6-3절(Apple iPhone medium 필수, Google 9:16 세로 3장 이상, 피처 그래픽 1024×500, 미리보기 영상 25초 안팎 1편).
+### 8-1. 스토어 등록용 6종 스크린샷 키트 (`1290×2796` RGB PNG, 한·영 총 12장)
+
+- 생성 스크립트: `scripts/render-store-screenshots.py` · 자동 검증: `scripts/check-store-kit.mjs`
+- 규격: Apple App Store 공식 6.7" 세로 `1290×2796` 무알파 RGB PNG (`docs/release/screenshots/{ko,en}/`, 총 12장). Google Play 9:16 세로 세트(`docs/release/store-assets/screens/`), 피처 그래픽 `1024×500`, 미리보기 영상 25초 안팎 1편과 함께 운용한다.
+
+| 코드 | 화면 | 한국어 헤드라인 | English headline | 파일 (`docs/release/screenshots/{ko,en}/`) |
+|---|---|---|---|---|
+| S1 | 다 자란 몽망이 + 실제 아침 꿈 카드 | 하루를 조용히 여는 수묵 반려 | A Quiet Ink Companion for Your Day | `01-grown-morning.png` |
+| S2 | 어두운 밤 물결 위 잠든 몽망이 | 채점 없는 밤 물결, 조용히 잠들어요 | No Sleep Scores. Drift Into Ink Water. | `02-night-water.png` |
+| S3 | 실제 벼루·오늘의 한 마디 입력 시트 | 오늘의 한 마디를 먹으로 남겨요 | Grind Ink. Leave One Quiet Word. | `03-inkstone-word.png` |
+| S4 | 실제 9:16 한지 꿈 엽서 3종 갤러리 | 아침마다 도착하는 9:16 한지 엽서 | Morning Hanji Postcards Worth Sharing | `04-hanji-postcard.png` |
+| S5 | iOS 홈·잠금화면 및 Android 한지 위젯(숫자·카운트 0) | 홈과 잠금 화면에 조용히 머물러요 | Quietly Present on Home & Lock Screen | `05-quiet-widget.png` |
+| S6 | 실제 이레(7일) 두루마리·오프라인 로컬 신뢰 | 하루를 걸러도 그대로 반겨요 | Skip a Day. It Still Welcomes You. | `06-offline-private.png` |
 - 미리보기 영상 흐름(25초 안팎): 눈 열림(3초) → 먹 갈기(4초) → 낱말 쓰기·마시기·몸짓(8초) → 연적·잠(4초) → 아침 카드(4초) → 태그라인 한 줄. 자막은 위 캡션에서만 고른다. 음악·성우 없음(risk-check 3 TikTok 음원 판단과 같음).
 
 ---

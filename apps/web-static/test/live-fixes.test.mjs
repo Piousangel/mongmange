@@ -54,15 +54,15 @@ describe.each(['full', 'pages'])('라이브 결함 1차 — %s 범위', (scope) 
     }
   });
 
-  it('OG: 크기·형식 태그와 twitter:image(+alt)가 있고 크기는 실제 그림과 같다', () => {
+  it('OG: 크기·형식 태그와 twitter:image(+alt)가 있고 크기는 실제 1200×630 그림과 같다', () => {
     const { pages, read } = get(scope);
     for (const pg of pages) {
       const h = read(pg.file);
-      const { w, h: ht } = IMAGES.face;
+      const { w, h: ht } = IMAGES.og;
       expect(h, pg.file).toContain(`<meta property="og:image:width" content="${w}">`);
       expect(h, pg.file).toContain(`<meta property="og:image:height" content="${ht}">`);
       expect(h, pg.file).toContain('<meta property="og:image:type" content="image/jpeg">');
-      expect(h, pg.file).toContain(`<meta name="twitter:image" content="${ORIGIN}/img/face.jpg">`);
+      expect(h, pg.file).toContain(`<meta name="twitter:image" content="${ORIGIN}/img/og-home.${pg.lang}.jpg">`);
       expect(h, pg.file).toMatch(/<meta name="twitter:image:alt" content="[^"]+">/);
     }
   });
@@ -119,7 +119,7 @@ describe.each(['full', 'pages'])('라이브 결함 1차 — %s 범위', (scope) 
     expect(text(get(scope).read('en/facts/index.html'))).toContain('keyboard');
   });
 
-  it("CSP: 생성 페이지는 default-src 'none' + script-src 'self'(자체 스크립트만, 외부 자원 0) — 첫 화면(/·/en/)만 자체 defer hero 스크립트 하나", () => {
+  it("CSP: 생성 페이지는 default-src 'none' + script-src 'self'(자체 스크립트만, 외부 자원 0) — 첫 화면 hero·모집 페이지 recruit-utm defer 하나씩만", () => {
     const { pages, read } = get(scope);
     for (const pg of pages) {
       const h = read(pg.file);
@@ -130,11 +130,18 @@ describe.each(['full', 'pages'])('라이브 결함 1차 — %s 범위', (scope) 
       const scripts = [...h.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
       const ldCount = scripts.filter(([, a]) => /type="application\/ld\+json"/.test(a)).length;
       const heroCount = scripts.filter(([, a, body]) => /^\/js\/hero\.[0-9a-f]{10}\.js$/.test(/\ssrc="([^"]+)"/.exec(a)?.[1] ?? '') && /\bdefer\b/.test(a) && !body.trim()).length;
+      const utmCount = scripts.filter(([, a, body]) => /\ssrc="\/js\/recruit-utm\.js"/.test(a) && /\bdefer\b/.test(a) && !body.trim()).length;
       if (pg.file === 'index.html' || pg.file === 'en/index.html') {
         expect(heroCount, pg.file).toBe(1);
+        expect(utmCount, pg.file).toBe(0);
+        expect(scripts.length, pg.file).toBe(ldCount + 1);
+      } else if (pg.file === 'recruit/index.html' || pg.file === 'en/recruit/index.html') {
+        expect(heroCount, pg.file).toBe(0);
+        expect(utmCount, pg.file).toBe(1);
         expect(scripts.length, pg.file).toBe(ldCount + 1);
       } else {
         expect(heroCount, pg.file).toBe(0);
+        expect(utmCount, pg.file).toBe(0);
         expect(scripts.length, pg.file).toBe(ldCount);
       }
     }
@@ -158,7 +165,7 @@ describe.each(['full', 'pages'])('라이브 결함 1차 — %s 범위', (scope) 
     };
     expect(breaks('index.html', "script-src 'self'", "script-src 'unsafe-inline'")).toMatch(/script-src/);
     expect(breaks('index.html', '<link rel="apple-touch-icon" href="/apple-touch-icon.png">', '')).toMatch(/apple-touch-icon/);
-    expect(breaks('index.html', `<meta property="og:image:width" content="${IMAGES.face.w}">`, '')).toMatch(/og:image:width/);
+    expect(breaks('index.html', `<meta property="og:image:width" content="${IMAGES.og.w}">`, '')).toMatch(/og:image:width/);
     expect(breaks('index.html', '"typicalAgeRange"', '"offers":{"@type":"Offer","price":"0"},"typicalAgeRange"')).toMatch(/offers/);
   });
 });

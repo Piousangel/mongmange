@@ -59,6 +59,12 @@ export const pagesOf = (scope = 'full') => PAGES.filter((pg) => (scope === 'page
 /** 실제 렌더 캡처(D-04). 원본은 docs/app/ — 출처는 geo-v1.md 4절 */
 export const IMAGES = {
   face: { w: 780, h: 520, ko: '한지 위의 몽망이. 세모 귀 둘과 둥근 흰 눈 둘이 있는 작은 먹 덩어리이고, 몸 뒤로 붓 꼬리가 솟아 있다', en: 'Mongmangi on paper: a small blob of ink with two pointed ears and two round white eyes, and a brush for a tail rising behind it' },
+  og: {
+    w: 1200,
+    h: 630,
+    ko: '몽망이 키우기. 먹으로 쓴 한 마디, 스물여덟 밤. 한지 위 몽망이와 아침 꿈 엽서',
+    en: 'Mongmangi. One Quiet Word in Ink, Twenty-Eight Nights. Ink companion and morning hanji dream postcard',
+  },
   ire: {
     w: 724,
     h: 1200,
@@ -66,7 +72,7 @@ export const IMAGES = {
     en: 'The first-week scroll, titled The First Seven Days, Mongmangi’s seven nights. Seven morning dream cards from Day 1 to Day 7 zigzag down the page. On each card Mongmangi sleeps with its eyes closed inside spreading ink patterns, and from Day 5 it sits in one of two teacups',
   },
 };
-const imgSrc = (key, lang) => (key === 'face' ? '/img/face.jpg' : `/img/first-ire.${lang}.jpg`);
+const imgSrc = (key, lang) => (key === 'face' ? '/img/face.jpg' : key === 'og' ? `/img/og-home.${lang}.jpg` : `/img/first-ire.${lang}.jpg`);
 
 /** 사실(한 곳). 문장은 정본에서 옮김 — 출처는 geo-v1.md 3절 대조표의 번호(F1…) */
 export const FACTS = {
@@ -163,7 +169,7 @@ const UI = {
     real: '실제 앱 화면',
     winter: '아직 만들고 있어요', winterBody: '테스트를 마치면 스토어에서 만날 수 있어요.',
     testerH: '테스트에 함께해 주세요',
-    btn: 'Android 테스트에 함께하기', cond: 'Android 폰 · 무료로 내려받아요 · 14일 동안 앱을 지우지 않고 두면 돼요',
+    btn: 'Android 테스트에 함께하기', cond: 'Android 폰 · 무료로 내려받아요 · 14일 동안 앱을 지우지 않고 두면 돼요', iosAlt: 'iPhone이신가요? 출시 알림만 받아 두기',
     steps: ['내가 하는 일', '기다림', '돌아오는 것'], faqMore: '질문 전체 보기',
     testerBtn: '버튼을 누르거나 아래 주소로 메일을 보내 주세요. 받은 주소는 테스터 등록과 연락에만 쓰고, 정식 출시 30일 뒤 지워요.',
     tester: ['Android 비공개 테스트에 함께할 분을 찾고 있어요. 14일 동안 앱을 지우지 않고 두면 돼요. 하루 한 번 열어 주면 더 좋아요.', '만 14세 이상이고, Android 폰과 Google Play에 로그인된 Gmail 주소가 있으면 돼요.'],
@@ -184,7 +190,7 @@ const UI = {
     real: 'Actual app screen',
     winter: 'Still in the making', winterBody: 'Once testing is done, it will be on the stores.',
     testerH: 'Help us test',
-    btn: 'Join the Android test', cond: 'Android phone · Free to download · Keep the app installed for 14 days',
+    btn: 'Join the Android test', cond: 'Android phone · Free to download · Keep the app installed for 14 days', iosAlt: 'On iPhone? Join the launch alert list',
     steps: ['What I do', 'Waiting', 'What comes back'], faqMore: 'See all questions',
     testerBtn: 'Press the button or email the address below. We use your address only to register you as a tester and to contact you, and delete it 30 days after the official launch.',
     tester: ['We are looking for people to join a closed test on Android. Keep the app installed for 14 days. Opening it once a day helps even more.', 'You need to be 14 or over, with an Android phone and a Gmail address signed in to Google Play.'],
@@ -213,7 +219,7 @@ body{font:1.0625rem/1.75 "Nanum Myeongjo","Noto Serif KR","Noto Serif CJK KR","S
 header,main,footer{max-width:42rem;margin:0 auto;padding:0 min(1.25rem,4vw)}
 body:has(.hero-stage) header,body:has(.hero-stage) main,body:has(.hero-stage) footer{max-width:58rem}
 header{padding-top:.5rem;padding-bottom:.5rem;display:flex;flex-wrap:wrap;gap:0 .75rem;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(207,198,180,.65)}
-header .home{font-weight:700;text-decoration:none;letter-spacing:-.01em;display:inline-flex;align-items:center;min-height:3rem}
+header .home{font-weight:700;text-decoration:none;letter-spacing:-.01em;display:inline-flex;align-items:center;min-height:3rem;min-width:3rem}
 nav ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:0 .5rem;font-size:.9375rem}
 header nav a, footer ul a {display:inline-flex;align-items:center;justify-content:center;min-height:3rem;min-width:3rem;padding:.25rem .5rem}
 a{color:var(--ink);text-underline-offset:.22em}
@@ -252,11 +258,12 @@ code{font-family:ui-monospace,Menlo,monospace;font-size:.875em}
 blockquote{margin:1rem 0;padding:0 0 0 1rem;border-left:3px solid var(--line)}
 .hero figure{margin:.5rem 0 1.25rem}
 .hero figure img{max-height:15rem;object-fit:contain}
-.recruit-hero figure{margin:0 0 .875rem}
-.recruit-hero figure img{max-height:9.5rem;width:auto;max-width:100%;margin:0 auto}
-.recruit-hero h1{font-size:clamp(1.625rem,4.4vw,2.375rem);margin:0 0 .5rem}
-.recruit-hero .tagline{margin:0 0 .5rem}
-.recruit-hero p{margin:0 0 .875rem}
+.recruit-hero figure{margin:0 0 .625rem}
+.recruit-hero figure img{max-height:7.5rem;width:auto;max-width:100%;margin:0 auto}
+.recruit-hero h1{font-size:clamp(1.5rem,4.2vw,2.25rem);margin:0 0 .375rem}
+.recruit-hero .tagline{margin:0 0 .375rem}
+.recruit-hero p{margin:0 0 .625rem}
+.ios-alt{font-size:.9375rem;margin:.25rem 0 0}
 .hero-home{display:grid;grid-template-columns:minmax(0,1fr);gap:1.75rem;align-items:center;padding:.75rem 0 3.25rem}
 .hero-stage{position:relative;margin:0 auto;width:100%;max-width:28rem;aspect-ratio:3/2;border-radius:1rem;overflow:hidden}
 .hero-stage[role="button"]{cursor:pointer}
@@ -384,14 +391,14 @@ function layout({ page, title, description, body, ld, origin, scope = 'full', sc
 <meta property="og:description" content="${esc(description)}">
 <meta property="og:url" content="${origin}${urlOf(page.path, scope)}">
 <meta property="og:locale" content="${page.lang === 'ko' ? 'ko_KR' : 'en_US'}">
-<meta property="og:image" content="${origin}${imgSrc('face', page.lang)}">
-<meta property="og:image:alt" content="${esc(IMAGES.face[page.lang])}">
-<meta property="og:image:width" content="${IMAGES.face.w}">
-<meta property="og:image:height" content="${IMAGES.face.h}">
+<meta property="og:image" content="${origin}${imgSrc('og', page.lang)}">
+<meta property="og:image:alt" content="${esc(IMAGES.og[page.lang])}">
+<meta property="og:image:width" content="${IMAGES.og.w}">
+<meta property="og:image:height" content="${IMAGES.og.h}">
 <meta property="og:image:type" content="image/jpeg">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="${origin}${imgSrc('face', page.lang)}">
-<meta name="twitter:image:alt" content="${esc(IMAGES.face[page.lang])}">
+<meta name="twitter:image" content="${origin}${imgSrc('og', page.lang)}">
+<meta name="twitter:image:alt" content="${esc(IMAGES.og[page.lang])}">
 <meta name="theme-color" content="#EFE8DA">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/icon.png" type="image/png" sizes="48x48">
@@ -456,6 +463,7 @@ function home(lang, scope = 'full', testerJoinUrl = '') {
 <p class="hero-lead">${esc(f.lead)}</p>
 ${joinBtn(u, ctaUrl, ctaExternal)}
 <p class="cond">${esc(u.cond)}</p>
+<p class="ios-alt"><a href="${p('/recruit', lang, scope)}#steps">${esc(u.iosAlt)}</a></p>
 </div>
 </section>
 <section id="how" aria-labelledby="how-h" class="home-sec"><h2 id="how-h">${esc(u.how)}</h2>
@@ -601,6 +609,7 @@ export function renderSite({ origin, privacyMd, mode = 'prelaunch', scope = 'ful
       description = RECRUIT_META[lang].description;
       body = renderRecruitBody({ lang, scope, facts: f, ui: u, contact: CONTACT, fig, pathOf: p });
       ld = jsonLd('recruit', lang, origin, scope);
+      scriptSrc = '/js/recruit-utm.js';
     } else if (page.path.endsWith('/privacy')) {
       const md = mode === 'launch' ? privacyMd[lang] : privacyMd.tester?.[lang];
       if (typeof md !== 'string') throw new Error(`${mode === 'launch' ? '처리방침 정본' : '테스터판 방침'}(${lang})이 없다`);
