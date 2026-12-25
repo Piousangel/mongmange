@@ -123,15 +123,13 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
   ensureBoot();
   useSyncReduceMotion();
   const locale = useLocale();
+  const localeRef = useRef(locale);
+  localeRef.current = locale;
   const snap = useGame();
   const { state, meta } = snap;
   const look = useMongLook(state);
   const strokeInks = useStrokeInks(state);
   const [inkChanging, setInkChanging] = useState(false);
-  // 위젯 값(이름 한 줄): 기동 뒤 한 번 + 이름이 바뀔 때. 같은 값은 sync가 걸러낸다
-  useEffect(() => {
-    syncWidgetValue(state);
-  }, [state]);
   const inkChoiceOn = useFeature('inkChoice');
   const namingOn = useFeature('naming');
   // M2 이름 짓기 창. then = 닫힌 뒤 이어서 할 일(A 시점: 이름 → 인장 '탁' → 잠, D-20 개정 줄)
@@ -170,6 +168,8 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
   const kindRef = useRef<string>('intro');
   const [introPlaying, setIntroPlaying] = useState(false);
   const [developed, setDeveloped] = useState<{ card: sim.DreamCard; line: sim.MorningLine } | null>(null);
+  const developedRef = useRef<{ card: sim.DreamCard; line: sim.MorningLine } | null>(null);
+  developedRef.current = developed;
   const [line, setLine] = useState('');
   const [noteOpen, setNoteOpen] = useState(false);
   const [noteViewerOpen, setNoteViewerOpen] = useState(false);
@@ -307,6 +307,26 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
         firstTouch.current = null;
         setQuietUntil(quiet.current.until);
         goBackground();
+        // M1: sleepRelease flush + goBackground 직후 최신 상태로 위젯을 동기 1회 갱신해 잠금화면·홈 위젯에 asleep가 바로 반영되게 한다
+        {
+          const bgSnap = getSnapshot();
+          const bgSt = bgSnap.state;
+          const bgFull = bgSt && bgSnap.v3 ? { sim: bgSt, v3: bgSnap.v3 } : null;
+          const bgActiveCard = developedRef.current?.card ?? bgSt?.pendingCard ?? null;
+          const bgMourn = bgSt
+            ? homeMournOf(bgSt.cards, bgFull ? v3.cardScenes(bgFull) : null) ||
+              !!(bgFull && bgSt.pendingCard && v3.cardSceneOf(bgFull, bgSt.pendingCard).grief)
+            : false;
+          const bgCrisis = bgSt ? isCrisisRestrictedCard(crisisSessionRef.current, bgSt.dayIndex, bgActiveCard) : false;
+          const bgNow = now();
+          syncWidgetValue(bgSt, {
+            nowMs: bgNow,
+            sleepy: !!bgSt && bgSt.phase === 'awake' && sim.canPutToSleep(bgSt, bgNow),
+            mourn: bgMourn,
+            crisis: bgCrisis,
+            locale: localeRef.current,
+          });
+        }
         mealAsk.reset();
         sound.suspend();
         scheduleForBackground();
@@ -503,6 +523,12 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
               const cueKind = e.kind === 'treat' ? CUE.treat : e.bow ? CUE.mealBow : CUE.meal;
               const drop = mealDrop.current;
               mealDrop.current = null;
+              const playMealArrival = () => {
+                const active = AppState.currentState === 'active' || AppState.currentState == null;
+                if (active && !sleepRelease.current?.isActive() && kindRef.current === 'day') {
+                  sound.playAudioOnly('inkDropLand');
+                }
+              };
               if (drop) {
                 // I-230: 놓은 자리로 가로 이동 → 도착하면 같은 대답(먹 방울은 놓은 자리에서). 같은 offer 규칙을 탔으므로 정·꿈·먹 양에 새로 쓰는 것 0
                 const plan = slidePlan({ dropX: drop.x, width, cueMs: cueLength(cueKind), rm: isReduceMotion() });
@@ -511,7 +537,11 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
                 // 다 돌아오면 비운다: 붓 화면에 다녀와 홈이 다시 마운트돼도 지난 이동·놓은 점을 다시 재생하지 않는다(PM 리뷰)
                 later(() => setMealSlide((cur) => (cur && cur.key === key ? null : cur)), plan.moveMs + plan.holdMs + plan.returnMs);
                 later(() => setCue({ kind: cueKind, intensity: 2, net: false, fromX: drop.x, fromY: drop.y, key: ++cueSeq.current }), plan.moveMs);
-              } else setCue({ kind: cueKind, intensity: 2, net: false, fromX: width * 0.2, fromY: w.objectsY, key: ++cueSeq.current }); // v3 벼루 = 왼쪽 칸
+                later(playMealArrival, plan.moveMs + DRINK_MS);
+              } else {
+                setCue({ kind: cueKind, intensity: 2, net: false, fromX: width * 0.2, fromY: w.objectsY, key: ++cueSeq.current }); // v3 벼루 = 왼쪽 칸
+                later(playMealArrival, DRINK_MS);
+              }
               announce(t('v3.fed.a11y', { item: t(`v3.item.${e.item}`) }));
               break;
             }
@@ -936,6 +966,22 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
     return { week, sketch: v3.ireSketchLayout(week, v3.ireWeekObjects(full, week)) };
   }, [developed, state, snap.v3]); // eslint-disable-line react-hooks/exhaustive-deps -- full은 state·snap.v3에서 만든다
   const shareRestricted = state ? isCrisisDay(crisisSession, state.dayIndex) : false;
+  // H1: 다음 날 아침 pendingCard/developed.card의 K3 위기 off-by-one 및 애도 아침(pendingCard)까지 위젯 중립 가드로 포함
+  const activeMorningCard = developed?.card ?? state?.pendingCard ?? null;
+  const widgetCrisis = state ? isCrisisRestrictedCard(crisisSession, state.dayIndex, activeMorningCard) : false;
+  const pendingMourn = !!(full && state?.pendingCard && v3.cardSceneOf(full, state.pendingCard).grief);
+  const widgetMourn = mournNow || pendingMourn;
+  // 위젯 동기화: 시간대·계절 한지 상태 + K3 위기/애도 중립 가드(같은 페이로드는 sync가 중복 차단)
+  useEffect(() => {
+    syncWidgetValue(state, {
+      nowMs: nowT,
+      sleepy: !!state && state.phase === 'awake' && sim.canPutToSleep(state, nowT),
+      mourn: widgetMourn,
+      crisis: widgetCrisis,
+      locale,
+    });
+  }, [state, nowT, widgetMourn, widgetCrisis, locale]);
+  const quietActive = !textAllowed(nowT, quietUntil);
   const gentleVariation = useMemo(() => {
     if (!state || kind !== 'day' || reveal !== 'all' || mournNow || shareRestricted || lightReturn.current) return null;
     if (!textAllowed(nowT, quietUntil)) return null;
@@ -1119,6 +1165,8 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
         naming={namingOn ? { name: displayName(state), onCall: callName } : null}
         v3={v3Home}
         gentleNote={gentleNote}
+        quietActive={quietActive}
+        releasing={release !== null}
         actions={{
           onBrush: () => {
             if (sleepRelease.current?.isActive()) return;

@@ -130,15 +130,22 @@ export class SoundEngine {
     const t = this.timers.now();
     const last = this.lastEventAt.get(event);
     if (cue.bus === 'ambience' && cue.type !== 'oneShot') this.wantAmbience = event;
+    if (this.suspended) return false;
     if (cue.throttleMs > 0 && last !== undefined && t - last < cue.throttleMs) return false;
     this.lastEventAt.set(event, t);
     this.haptics(cue, event);
-    if (!this.settings.soundEnabled || this.suspended) return false;
+    if (!this.settings.soundEnabled) return false;
     if (cue.type !== 'oneShot') {
       // 같은 루프가 이미 돌면 그대로 둔다
       if (this.playing.some((p) => p.event === event && p.fadeTarget > 0)) return true;
     }
     return this.start(event, cue, fixedRate);
+  }
+
+  /** 햅틱 없이 소리만 재생한다(이미 별도 촉각 햅틱을 울린 사건의 도착음 조화용) */
+  playAudioOnly(event: SoundEvent): boolean {
+    const cue = SOUND_MAP[event];
+    return this.play(event, { ...cue, haptics: [], hapticLoop: undefined });
   }
 
   /** 루프 멈춤(cue.fadeOutMs) */
@@ -190,7 +197,7 @@ export class SoundEngine {
   // ── 내부 ──────────────────────────────────────────────
 
   private canHaptic() {
-    return this.settings.hapticsEnabled && !this.hapticsQuiet && !this.reduceMotion();
+    return !this.suspended && this.settings.hapticsEnabled && !this.hapticsQuiet && !this.reduceMotion();
   }
 
   /** 앱 전체 120ms에 한 번만(한 프레임에 겹치면 나중 것을 버림). 설정·애도 상태는 울리는 순간에도 다시 본다 */

@@ -1,15 +1,17 @@
-// 위젯 값 하나 쓰기·읽기(C10 자리). 값 모양·쓰는 때는 C3 몫 — 지금은 리허설에서 '앱이 쓴 값을 위젯이 읽는다'를 확인하는 통로만.
-// iOS: 로컬 모듈 WidgetBridge(App Group). Android: MMKV `mong.widget` + react-native-android-widget 다시 그리기 요청.
+// 위젯 값 쓰기·읽기(iOS App Group UserDefaults · Android MMKV `mong.widget` + react-native-android-widget).
+// 기존 평문 이름 값과 v2 한지 상태 JSON 페이로드를 같은 키(`mong.widget.v1`)로 하위 호환 처리한다.
 // 모듈이 없거나 웹이면 아무 일도 하지 않는다(위젯은 부가 기능 — 앱을 죽이지 않는다).
 import { Platform } from 'react-native';
+import type { Locale } from '../i18n';
 import { optionalModule } from '../lib/optionalModule';
 import { ANDROID_WIDGET_NAME, ANDROID_WIDGET_STORE_ID, WIDGET_VALUE_KEY } from './contract';
+import { decodeWidgetPayload, encodeWidgetPayload, type WidgetPayload } from './state';
 
 function androidStore() {
   return optionalModule(() => (require('react-native-mmkv') as typeof import('react-native-mmkv')).createMMKV({ id: ANDROID_WIDGET_STORE_ID }));
 }
 
-/** 위젯이 읽을 값을 쓴다. 썼으면 true */
+/** 위젯이 읽을 원시 문자열 값을 쓴다(평문 이름 또는 v2 JSON). 썼으면 true */
 export function writeWidgetValue(value: string): boolean {
   if (Platform.OS === 'ios') {
     const bridge = optionalModule(() => (require('../../modules/widget-bridge') as typeof import('../../modules/widget-bridge')).default);
@@ -39,11 +41,21 @@ export function writeWidgetValue(value: string): boolean {
   return false;
 }
 
-/** Android 위젯 작업 핸들러가 읽는 값 */
+/** 정화된 한지 위젯 상태 페이로드를 직렬화해 쓴다 */
+export function writeWidgetState(payload: WidgetPayload): boolean {
+  return writeWidgetValue(encodeWidgetPayload(payload));
+}
+
+/** Android 위젯 작업 핸들러가 읽는 원시 값 */
 export function readAndroidWidgetValue(): string | undefined {
   try {
     return androidStore()?.getString(WIDGET_VALUE_KEY);
   } catch {
     return undefined;
   }
+}
+
+/** Android 위젯용 복호화 상태(빈 값·평문·손상 JSON을 모두 안전 복구한다) */
+export function readAndroidWidgetState(fallbackLocale?: Locale): WidgetPayload {
+  return decodeWidgetPayload(readAndroidWidgetValue(), fallbackLocale);
 }

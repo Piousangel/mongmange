@@ -56,6 +56,9 @@ export const en: Messages = {
 
   // ── intro ──
   'intro.ask': 'Will you touch it?',
+  'intro.awoke': 'The drop of ink opens its eyes',
+  'intro.skip': 'Continue',
+  'intro.skip.a11y': 'Skip the opening and begin right away',
   'intro.a11y': 'A drop of ink',
   'intro.a11yHint': 'Touches the drop of ink',
   'intro.a11yAction': 'Touch',
@@ -397,7 +400,9 @@ export const en: Messages = {
   'poem.effect.curiosity.minus': `${M} lingers over things close by`,
   // ── M2 name, seal, name tag, calling (C-integrated 2-2 and 2-3; draft copy, pending writer review) ──
   'name.ask': 'What shall we call this one?',
+  'name.askSub': 'Give it a name it will turn toward when called',
   'name.ask.rename': 'A new name, then?',
+  'name.firstReaction': '{name} listens quietly to its new name',
   'name.input.a11y': 'Name',
   'name.input.hint': 'Up to 12 characters, or 6 Hangul syllables',
   'name.confirm': 'Call it this',
@@ -810,4 +815,15 @@ export const en: Messages = {
   'gentle.postcardNote.summer': 'Ink drying slowly in cool summer shade',
   'gentle.postcardNote.autumn': 'A still stroke carried on an autumn breeze',
   'gentle.postcardNote.winter': 'A warm drop of ink resting on winter paper',
+  // ── Home & lock-screen hanji widget (R11 zero-trace · calm copy) ──
+  'widget.note.morning': 'Morning hanji',
+  'widget.note.day': 'Daylight on paper',
+  'widget.note.evening': 'Evening ink settles',
+  'widget.note.night': 'Quiet ink at rest',
+  'widget.note.asleep': 'Resting on calm water',
+  'widget.note.sleepy': 'A drowsy breath lingers',
+  'widget.state.awake': 'awake',
+  'widget.state.sleepy': 'sleepy',
+  'widget.state.asleep': 'resting',
+  'widget.a11y': '{name}, {state}',
 };

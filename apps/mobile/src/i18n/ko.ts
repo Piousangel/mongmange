@@ -53,6 +53,9 @@ export const ko = {
 
   // ── 인트로(아트 11절) ──
   'intro.ask': '만져 볼래요?',
+  'intro.awoke': '먹빛이 눈을 떴어요',
+  'intro.skip': '바로 만나기',
+  'intro.skip.a11y': '첫 만남 건너뛰고 바로 시작하기',
   'intro.a11y': '먹 한 방울',
   'intro.a11yHint': '두 번 눌러 만져 보세요',
   'intro.a11yAction': '만지기',
@@ -396,7 +399,9 @@ export const ko = {
   'poem.effect.curiosity.minus': '몽망이가 가까운 것을 오래 봐요',
   // ── M2 이름·인장·이름표·부르기(C-integrated 2-2·2-3, 문구 가안 — 작가 검수 전) ──
   'name.ask': '이 아이를 뭐라고 부를까요',
+  'name.askSub': '부르면 고개를 돌릴 이름 하나를 얹어 주세요',
   'name.ask.rename': '새 이름을 지어 줄까요',
+  'name.firstReaction': '{name, josa, 이/가} 새 이름을 가만히 들어요',
   'name.input.a11y': '이름',
   'name.input.hint': '한글은 여섯 자, 영문은 열두 자까지 지을 수 있어요',
   'name.confirm': '이렇게 부를게요',
@@ -809,6 +814,17 @@ export const ko = {
   'gentle.postcardNote.summer': '여름 그늘 아래, 천천히 마르는 먹빛',
   'gentle.postcardNote.autumn': '가을 바람결에 얹힌 고요한 한 획',
   'gentle.postcardNote.winter': '겨울빛 한지 위에 얹은 따뜻한 먹 한 방울',
+  // ── 홈·잠금화면 한지 위젯(R11 zero-trace · 비강압 한 줄) ──
+  'widget.note.morning': '아침 한지 결',
+  'widget.note.day': '낮빛 한지 위',
+  'widget.note.evening': '저녁 먹빛이 스며요',
+  'widget.note.night': '고요한 밤 한지',
+  'widget.note.asleep': '밤물 위에서 쉬어요',
+  'widget.note.sleepy': '졸린 숨결이 머물러요',
+  'widget.state.awake': '깨어 있음',
+  'widget.state.sleepy': '졸림',
+  'widget.state.asleep': '쉬는 중',
+  'widget.a11y': '{name}, {state}',
 } as const;
 
 export type KoMessages = typeof ko;

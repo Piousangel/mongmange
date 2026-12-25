@@ -1,12 +1,81 @@
-// Android 위젯 작업 핸들러(C10 자리). react-native-android-widget가 위젯 추가·갱신 때 헤드리스 JS로 부른다.
-// 지금은 한지색 빈 칸 + 값 하나(리허설 확인용). 화면·스크린리더 라벨·다크 모드는 C3 몫.
-import { FlexWidget, TextWidget, registerWidgetTaskHandler, type WidgetTaskHandlerProps } from 'react-native-android-widget';
+// Android 홈 화면 한지 위젯 작업 핸들러. react-native-android-widget가 위젯 추가·갱신 때 헤드리스 JS로 부른다.
+// 시간대·계절 한지/밤먹 배경 + 미니 수묵 몽망이 모티프 + 깔끔한 이름·한 줄 + TalkBack 라벨.
+// M3: 최소 110dp×110dp + 200% 시스템 글자 확대에서도 잘림 없도록 컴팩트 치수를 유지한다.
+import { FlexWidget, SvgWidget, TextWidget, registerWidgetTaskHandler, type WidgetTaskHandlerProps } from 'react-native-android-widget';
+import { ANDROID_WIDGET_LAYOUT, decodeWidgetPayload, widgetA11yLabel, type WidgetPayload } from './state';
 import { readAndroidWidgetValue } from './value';
 
+type Hex = `#${string}`;
+
+function sumiSvg(payload: WidgetPayload): string {
+  const isInk = payload.tone === 'ink';
+  const body = isInk ? '#2C2A27' : '#262523';
+  const halo = isInk ? '#4A5068' : '#A99F8E';
+  const eye = isInk ? '#E9E2D2' : '#EFE8DA';
+  const rim = isInk ? '#C8B99B' : '#262523';
+  const rimOp = isInk ? '0.68' : '0';
+  const eyes =
+    payload.state === 'asleep'
+      ? `<path d="M29 36 Q33 39 37 36" stroke="${eye}" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M43 36 Q47 39 51 36" stroke="${eye}" stroke-width="2" fill="none" stroke-linecap="round"/>`
+      : payload.state === 'sleepy'
+        ? `<path d="M29 36 Q33 37.5 37 36" stroke="${eye}" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M43 36 Q47 37.5 51 36" stroke="${eye}" stroke-width="2" fill="none" stroke-linecap="round"/>`
+        : `<circle cx="33" cy="35.5" r="2.6" fill="${eye}"/><circle cx="47" cy="35.5" r="2.6" fill="${eye}"/>`;
+  const lunar =
+    isInk && !payload.quiet
+      ? `<circle cx="64" cy="14" r="4.5" fill="#E6D3AE" fill-opacity="0.72"/>${payload.lunar === 'full' ? '' : `<circle cx="66" cy="13" r="4" fill="${payload.bgHex}"/>`}`
+      : '';
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 64">${lunar}<ellipse cx="40" cy="53" rx="23" ry="5.5" fill="${halo}" fill-opacity="0.22"/><path d="M55 43 Q65 37 64 25 Q63 21 60 24 Q58 32 53 38 Z" fill="${body}"/><ellipse cx="32" cy="19" rx="3.8" ry="6.2" transform="rotate(-12 32 19)" fill="${body}"/><ellipse cx="48" cy="19" rx="3.8" ry="6.2" transform="rotate(12 48 19)" fill="${body}"/><path d="M21 43 C21 26 28 19 40 19 C52 19 59 26 59 43 C59 49 52 52 40 52 C28 52 21 49 21 43 Z" fill="${body}" stroke="${rim}" stroke-opacity="${rimOp}" stroke-width="1.2"/>${eyes}</svg>`;
+}
+
 export function renderMongWidget(value: string | undefined) {
+  const payload = decodeWidgetPayload(value);
+  const bg = payload.bgHex as Hex;
+  const fg = payload.inkHex as Hex;
+  const sub = (payload.tone === 'ink' ? '#B9B3A5' : '#6A655D') as Hex;
+  const a11y = widgetA11yLabel(payload);
+  const L = ANDROID_WIDGET_LAYOUT;
   return (
-    <FlexWidget style={{ height: 'match_parent', width: 'match_parent', backgroundColor: '#EFE8DA', justifyContent: 'center', alignItems: 'center' }}>
-      <TextWidget text={value ?? ''} style={{ fontSize: 11, color: '#2B2A28' }} />
+    <FlexWidget
+      accessibilityLabel={a11y}
+      clickAction="OPEN_APP"
+      style={{
+        height: 'match_parent',
+        width: 'match_parent',
+        backgroundColor: bg,
+        borderRadius: 16,
+        padding: L.paddingDp,
+        flexDirection: 'column',
+        justifyContent: 'center',
+        alignItems: 'center',
+      }}
+    >
+      <SvgWidget svg={sumiSvg(payload)} style={{ width: L.svgWidthDp, height: L.svgHeightDp }} />
+      <TextWidget
+        text={payload.name}
+        maxLines={1}
+        truncate="END"
+        style={{
+          fontSize: L.nameFontDp,
+          color: fg,
+          textAlign: 'center',
+          marginTop: L.nameMarginTopDp,
+          adjustsFontSizeToFit: true,
+        }}
+      />
+      {!payload.quiet && payload.note.length > 0 && (
+        <TextWidget
+          text={payload.note}
+          maxLines={1}
+          truncate="END"
+          style={{
+            fontSize: L.noteFontDp,
+            color: sub,
+            textAlign: 'center',
+            marginTop: L.noteMarginTopDp,
+            adjustsFontSizeToFit: true,
+          }}
+        />
+      )}
     </FlexWidget>
   );
 }
