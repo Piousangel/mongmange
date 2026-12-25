@@ -137,35 +137,92 @@ def _to_data_uri(img: Image.Image, fmt: str = "PNG") -> str:
     return f"data:{mime};base64,{b64}"
 
 
+def _clean_dev_pill(im: Image.Image) -> None:
+    """In-place cosine-feathered Gaussian mask over the bottom-left debug-only DEV pill."""
+    w, h = im.size
+    inner_w = max(116, int(w * 0.155))
+    inner_h = max(92, int(h * 0.056))
+    feather = max(24, int(w * 0.036))
+    bw = inner_w + feather
+    bh = inner_h + feather
+    if bw * 2 < w and bh < h:
+        orig_patch = im.crop((0, h - bh, bw, h))
+        mirror_patch = (
+            im.crop((w - bw, h - bh, w, h))
+            .transpose(Image.FLIP_LEFT_RIGHT)
+            .filter(ImageFilter.GaussianBlur(radius=1.4))
+        )
+        mask = Image.new("L", (bw, bh), 255)
+        mp = mask.load()
+        for y in range(bh):
+            ty = 1.0 if y >= feather else 0.5 * (1.0 - math.cos(math.pi * y / feather))
+            for x in range(bw):
+                tx = 1.0 if x < inner_w else 0.5 * (1.0 + math.cos(math.pi * (x - inner_w) / feather))
+                mp[x, y] = int(round(255 * tx * ty))
+        blended = Image.composite(mirror_patch, orig_patch, mask)
+        im.paste(blended, (0, h - bh))
+
+
+def _erase_rect_vertical_blend(im: Image.Image, box: tuple[int, int, int, int], pad_x: int = 10) -> None:
+    """Seamlessly clear a small UI label strip by vertically interpolating clean rows above/below."""
+    x0, y0, x1, y1 = box
+    w, h = im.size
+    x0 = max(0, x0)
+    x1 = min(w, x1)
+    y0 = max(4, y0)
+    y1 = min(h - 4, y1)
+    px = im.load()
+    span = max(1, y1 - y0)
+    for x in range(x0, x1):
+        # Average 3 clean rows immediately above and below the text box
+        tr = tg = tb = br = bg = bb = 0
+        for k in range(1, 4):
+            r, g, b = px[x, y0 - k]
+            tr += r; tg += g; tb += b
+            r, g, b = px[x, y1 + k]
+            br += r; bg += g; bb += b
+        tr /= 3.0; tg /= 3.0; tb /= 3.0
+        br /= 3.0; bg /= 3.0; bb /= 3.0
+        # Horizontal cosine feather near left/right edges of the patch
+        if x - x0 < pad_x:
+            wx = 0.5 * (1.0 - math.cos(math.pi * (x - x0) / pad_x))
+        elif x1 - 1 - x < pad_x:
+            wx = 0.5 * (1.0 - math.cos(math.pi * (x1 - 1 - x) / pad_x))
+        else:
+            wx = 1.0
+        for y in range(y0, y1):
+            t = (y - y0) / span
+            nr = tr * (1.0 - t) + br * t
+            ng = tg * (1.0 - t) + bg * t
+            nb = tb * (1.0 - t) + bb * t
+            or_, og_, ob_ = px[x, y]
+            px[x, y] = (
+                int(round(or_ * (1.0 - wx) + nr * wx)),
+                int(round(og_ * (1.0 - wx) + ng * wx)),
+                int(round(ob_ * (1.0 - wx) + nb * wx)),
+            )
+
+
 def load_real_screen(rel_path: str, clean_dev_badge: bool = False) -> str:
     """Load a genuine in-app Skia capture and smoothly mask the debug-only bottom-left DEV pill."""
     im = Image.open(ROOT / rel_path).convert("RGB")
     if clean_dev_badge:
-        w, h = im.size
-        # Tightly cover the bottom-left DEV pill (approx x=16..103, y=1608..1671 on 780x1688)
-        # with a 28px cosine-feathered edge blend from the mirrored clean bottom-right corner
-        # plus slight Gaussian smoothing so zero rectangular seam remains.
-        inner_w = max(116, int(w * 0.155))
-        inner_h = max(92, int(h * 0.056))
-        feather = max(24, int(w * 0.036))
-        bw = inner_w + feather
-        bh = inner_h + feather
-        if bw * 2 < w and bh < h:
-            orig_patch = im.crop((0, h - bh, bw, h))
-            mirror_patch = (
-                im.crop((w - bw, h - bh, w, h))
-                .transpose(Image.FLIP_LEFT_RIGHT)
-                .filter(ImageFilter.GaussianBlur(radius=1.4))
-            )
-            mask = Image.new("L", (bw, bh), 255)
-            mp = mask.load()
-            for y in range(bh):
-                ty = 1.0 if y >= feather else 0.5 * (1.0 - math.cos(math.pi * y / feather))
-                for x in range(bw):
-                    tx = 1.0 if x < inner_w else 0.5 * (1.0 + math.cos(math.pi * (x - inner_w) / feather))
-                    mp[x, y] = int(round(255 * tx * ty))
-            blended = Image.composite(mirror_patch, orig_patch, mask)
-            im.paste(blended, (0, h - bh))
+        _clean_dev_pill(im)
+    return _to_data_uri(im, "PNG")
+
+
+def load_en_night_screen() -> str:
+    """Preserve the real Skia sleeping canvas from 05-after-sleep-water.png while clearing KO UI labels for en.ts localization."""
+    im = Image.open(ROOT / "docs/app/v8-three-tools/05-after-sleep-water.png").convert("RGB")
+    _clean_dev_pill(im)
+    # Clear only the 4 Korean text strips (1번째 밤, 먹 갈기, 한 마디, 재우기) — icons & sleeping Mongmangi untouched.
+    for box in (
+        (312, 168, 468, 222),
+        (98, 1474, 212, 1520),
+        (336, 1474, 444, 1520),
+        (568, 1474, 676, 1520),
+    ):
+        _erase_rect_vertical_blend(im, box, pad_x=10)
     return _to_data_uri(im, "PNG")
 
 
@@ -548,13 +605,86 @@ def build_s1(lang: str) -> str:
 
 def build_s2(lang: str) -> str:
     copy = SLIDE_COPY["02-night-water.png"][lang]
-    scr = load_real_screen("docs/app/v8-three-tools/05-after-sleep-water.png", clean_dev_badge=True)
-    return f"""<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><style>{base_css(lang, True)}</style></head>
+    if lang == "ko":
+        scr = load_real_screen("docs/app/v8-three-tools/05-after-sleep-water.png", clean_dev_badge=True)
+        return f"""<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><style>{base_css(lang, True)}</style></head>
+        <body><div class="page">
+          <div class="night-glow"></div>
+          {header_html(copy)}
+          <main class="stage" style="padding-top: 12px; padding-bottom: 34px;">
+            {phone_markup(scr, dark=True, safe_bg="#12182A")}
+          </main>
+        </div></body></html>"""
+
+    # English S2: genuine Skia sleeping canvas + exact canonical apps/mobile/src/i18n/en.ts UI strings
+    # (v3.night: 'Night 1', v3.inkstone.label: 'Grind ink', v3.brush.label: 'Word', v3.dropper.label: 'Sleep').
+    scr = load_en_night_screen()
+    en_overlay_css = """
+    .en-night-stage {
+      position: relative;
+      width: 410.33px;
+      height: 888px;
+      margin: 0 auto;
+      flex: 0 0 888px;
+    }
+    .en-night-stage img.capture-fill {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .en-night-title {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 11.49%;
+      transform: translateY(-50%);
+      text-align: center;
+      font-family: 'Georgia', 'Baskerville', 'Iowan Old Style', serif;
+      font-size: 16.5px;
+      font-weight: 400;
+      letter-spacing: 0.015em;
+      color: #E9E2D2;
+      pointer-events: none;
+    }
+    .en-night-tool {
+      position: absolute;
+      top: 88.65%;
+      transform: translate(-50%, -50%);
+      font-family: -apple-system, 'SF Pro Text', 'Avenir Next', sans-serif;
+      font-size: 12px;
+      font-weight: 400;
+      letter-spacing: 0.005em;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+    .en-night-tool.left { left: 19.87%; color: rgba(212, 214, 222, 0.34); }
+    .en-night-tool.mid  { left: 49.80%; color: rgba(188, 196, 218, 0.21); }
+    .en-night-tool.right { left: 79.74%; color: rgba(212, 214, 222, 0.34); }
+    """
+    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><style>{base_css("en", True)}{en_overlay_css}</style></head>
     <body><div class="page">
       <div class="night-glow"></div>
       {header_html(copy)}
       <main class="stage" style="padding-top: 12px; padding-bottom: 34px;">
-        {phone_markup(scr, dark=True, safe_bg="#12182A")}
+        <div class="phone">
+          <div class="phone-screen dark" style="background: #12182A;">
+            <div class="status-bar light">
+              <span class="status-time">9:41</span>
+              <div class="status-icons">{status_icons_svg(True)}</div>
+            </div>
+            <div class="dynamic-island"></div>
+            <div class="safe-top" style="background: #12182A;"></div>
+            <div class="en-night-stage">
+              <img class="capture-fill" src="{scr}" alt=""/>
+              <div class="en-night-title">Night 1</div>
+              <span class="en-night-tool left">Grind ink</span>
+              <span class="en-night-tool mid">Word</span>
+              <span class="en-night-tool right">Sleep</span>
+            </div>
+            <div class="safe-bottom" style="background: #12182A;"></div>
+            <div class="home-bar light"></div>
+          </div>
+        </div>
       </main>
     </div></body></html>"""
 
