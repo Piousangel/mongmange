@@ -145,14 +145,15 @@ describe('③ 설정·계정 삭제(CloudSheet deleteConfirm · AgeForm · Recov
     expect(cloud).toMatch(/month:\s*\{[^}]*paddingVertical:\s*6/);
 
     const metrics = read('apps/mobile/src/screens/MetricsSheet.tsx');
-    expect(metrics).toContain("if (visible && setting.kind === 'under' && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(t('metrics.under'))");
+    expect(metrics).toContain('metricsUnderAnnounceDelayMs({');
+    expect(metrics).toContain("AccessibilityInfo.announceForAccessibility(t('metrics.under'))");
 
     const tag = read('apps/mobile/src/screens/NameTag.tsx');
     // styles.card 전체가 accessible로 자식을 삼키지 않고, tag-summary만 요약으로 묶어 tag-seal이 VoiceOver 초점에 잡힌다
     expect(tag).not.toMatch(/style=\{styles\.card\}\s+accessible/);
     expect(tag).toContain('testID="tag-summary"');
-    expect(tag).toContain('accessibilityLiveRegion="polite" testID="tag-seal-code"');
-    expect(tag).toContain("if (next && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(sealCodeText)");
+    expect(tag).toContain('accessibilityLabel={sealCodeA11y} accessibilityLiveRegion="polite" testID="tag-seal-code"');
+    expect(tag).toContain("if (next && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(sealCodeA11y)");
 
     const crisis = read('apps/mobile/src/screens/CrisisSheet.tsx');
     expect(crisis).toContain("BackHandler.addEventListener('hardwareBackPress'");

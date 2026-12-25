@@ -5,6 +5,7 @@ import { PALETTE, type sim } from '@mong/core';
 import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { useFeature } from '../features';
+import { sound } from '../audio/sound';
 import { triggerHaptic } from '../feedback/haptics';
 import { t } from '../i18n';
 import { useLater } from '../lib/useLater';
@@ -71,6 +72,7 @@ export function HanjiPostcardButton({
       if (!mountedRef.current) return;
       if (outcome.status === 'shared' || outcome.status === 'saved') {
         triggerHaptic('postcardShare');
+        if (!restricted) sound.play('postcardShare');
       }
       const msg =
         outcome.status === 'failed'

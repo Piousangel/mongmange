@@ -69,7 +69,7 @@ const OFFSCREEN = 100000;
 /** 손잡이 줄 높이 = 공방 노트의 위 여백(14)과 같게 — 옮긴 뒤 머리 줄 자리가 그대로다 */
 const HANDLE_H = 14;
 /** 열린 뒤 첫 포커스를 제목으로 보내기까지(ms): Modal이 제 포커스를 먼저 옮긴 뒤에 덮어쓴다 */
-const FOCUS_DELAY_MS = 350;
+export const FOCUS_DELAY_MS = 350;
 
 const BACKDROP: Record<SheetTheme, string> = { day: 'rgba(20,18,16,0.38)', night: 'rgba(5,7,14,0.55)' };
 

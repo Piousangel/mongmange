@@ -16,6 +16,7 @@ import { Mongmangi, REST_FRAME, type BodyFrame } from '../render/Mongmangi';
 import { SealMark } from '../render/SealMark';
 import { KText, SANS, SERIF, track, useFontScale } from '../ui/type';
 import { verticalName } from './NameTitle';
+import { spellCode } from './screenA11yLayout';
 
 /** 시진 번호 0..11(자시 = 23~1시) — 현지 시각 기준 */
 export function sijinOf(at: number, tzOffsetMin: number): number {
@@ -84,13 +85,13 @@ export function NameTag({
   const ink = state.ink.id ? t('ink.name', { ink: state.ink.id }) : null;
   const filled = Math.min(7, state.dayIndex + 1);
   const art = Math.min(220, width - 96);
-  const sealCodeText = t('tag.seal.code', { code: sim.sealDisplayCode(state.birth.sealSeed) });
+  const sealCodeRaw = sim.sealDisplayCode(state.birth.sealSeed);
+  const sealCodeText = t('tag.seal.code', { code: sealCodeRaw });
+  const sealCodeA11y = t('tag.seal.code', { code: spellCode(sealCodeRaw) });
   const toggleSealCode = () => {
-    setCode((v) => {
-      const next = !v;
-      if (next && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(sealCodeText);
-      return next;
-    });
+    const next = !code;
+    setCode(next);
+    if (next && Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(sealCodeA11y);
   };
   return (
     <View style={[StyleSheet.absoluteFill, styles.root]} accessibilityViewIsModal onAccessibilityEscape={onClose} testID="name-tag">
@@ -158,7 +159,7 @@ export function NameTag({
             <SealMark sealSeed={state.birth.sealSeed} size={56} />
           </Pressable>
           {code && (
-            <KText style={styles.code} accessibilityLiveRegion="polite" testID="tag-seal-code">
+            <KText style={styles.code} accessibilityLabel={sealCodeA11y} accessibilityLiveRegion="polite" testID="tag-seal-code">
               {sealCodeText}
             </KText>
           )}

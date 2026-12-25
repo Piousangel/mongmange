@@ -19,7 +19,9 @@ import { dayName, formatTag, getLocale, t, type MessageKey } from '../i18n';
 import { BottomSheet } from '../ui/BottomSheet';
 import { KText, SANS, SERIF, track, useFontScale } from '../ui/type';
 import { Portrait } from './NameTag';
-import { cloudSidesStacked, isCloudInputErrorView, recoverErrorKey, recoverInputFontSize, textInputFontSize } from './screenA11yLayout';
+import { cloudSidesStacked, isCloudInputErrorView, recoverErrorKey, recoverInputFontSize, shouldAnnounceCloudView, spellCode, textInputFontSize } from './screenA11yLayout';
+
+export { spellCode };
 
 const C = PALETTE.day;
 
@@ -34,11 +36,12 @@ export function CloudSheet({ visible, onClose, cloud, record, entry, extra = NO_
   const { reopen } = cloud;
   // 닫혀 있다가 열릴 때만 기기 기록에서 처음 자리를 다시 정한다(처음 그릴 때의 initial은 건드리지 않는다)
   const wasVisible = useRef(visible);
+  const skipNextAnnounceRef = useRef(false);
   useEffect(() => {
-    if (visible && !wasVisible.current) reopen(entry);
+    if (visible && !wasVisible.current && reopen(entry)) skipNextAnnounceRef.current = true;
     wasVisible.current = visible;
   }, [visible, reopen, entry]);
-  useAnnounce(view);
+  useAnnounce(view, visible, skipNextAnnounceRef);
   return (
     <BottomSheet visible={visible} onClose={onClose} title={t('cloud.title')} theme="day" closable={closable} contentContainerStyle={styles.content} testID="cloud">
       <Body cloud={cloud} record={record} onClose={onClose} extra={extra} />
@@ -69,20 +72,26 @@ export function cloudRowState(record: ReturnType<typeof readRecord>): 'on' | 'of
   return 'on';
 }
 
-/** 갈래가 바뀔 때 첫 문장을 읽어 준다(같은 갈래 안의 입력 변화는 읽지 않고, 검증 오류 재제출은 매번 다시 읽는다) */
-function useAnnounce(view: CloudView) {
+/** 갈래가 바뀔 때 첫 문장을 읽어 준다(닫혀 있거나 reopen 직후 stale 커밋은 무발화·prev 초기화, Android liveRegion 최초 중복 차단, 동일 오류 재제출은 양 플랫폼 재안내) */
+function useAnnounce(view: CloudView, visible: boolean, skipNextRef: { current: boolean }) {
   const prev = useRef<string | null>(null);
   useEffect(() => {
+    const skipNext = skipNextRef.current;
+    if (skipNext) skipNextRef.current = false;
     const line = announceLine(view);
-    if (!line) {
-      prev.current = null;
-      return;
-    }
-    if (line !== prev.current || isCloudInputErrorView(view)) {
-      prev.current = line;
-      AccessibilityInfo.announceForAccessibility(line);
-    }
-  }, [view]);
+    const isInputError = isCloudInputErrorView(view);
+    const res = shouldAnnounceCloudView({
+      visible,
+      line,
+      prev: prev.current,
+      isInputError,
+      hasLiveRegion: isInputError || view.v === 'busy',
+      os: Platform.OS,
+      skipNext,
+    });
+    prev.current = res.nextPrev;
+    if (res.announce && line) AccessibilityInfo.announceForAccessibility(line);
+  }, [view, visible, skipNextRef]);
 }
 
 function announceLine(view: CloudView): string | null {
@@ -509,14 +518,6 @@ function monthNames(): string[] {
 }
 
 // ── 글귀 ──
-
-/** 스크린리더용: 글자를 하나씩, 묶음 사이는 쉼표 */
-export function spellCode(code: string): string {
-  return code
-    .split('-')
-    .map((g) => g.split('').join(' '))
-    .join(', ');
-}
 
 function CodeShow({ code, onWritten }: { code: string; onWritten: () => void }) {
   const [copied, setCopied] = useState<boolean | null>(null);

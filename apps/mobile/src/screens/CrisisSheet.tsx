@@ -4,7 +4,7 @@
 // ② CrisisContactsSheet: 공방 노트 맨 위('이야기 나눌 곳', 주 화면에서 2탭·스크린리더 첫 초점)에서 여는 오프라인 연락처 시트.
 // 번호·채널·무료·익명·시간은 모두 @mong/core v3 정본 데이터(crisis-resources.v1.json)에서 조합한다.
 import { PALETTE, v3 } from '@mong/core';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, BackHandler, Linking, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getLocale, t } from '../i18n';
@@ -66,15 +66,17 @@ export function CrisisNote({
   const plat = linkPlatform();
   const maxCardHeight = Math.max(160, height - insets.top - insets.bottom - 40);
 
-  // Modal이 아닌 덮개 View라 Android 하드웨어 뒤로 가기를 직접 받아 쪽지를 닫는다
+  // Modal이 아닌 덮개 View라 Android 하드웨어 뒤로 가기를 직접 받아 쪽지를 닫는다(onCloseRef로 틱 리렌더 재등록 churn 차단)
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   useEffect(() => {
     if (Platform.OS !== 'android') return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      onClose();
+      onCloseRef.current();
       return true;
     });
     return () => sub.remove();
-  }, [onClose]);
+  }, []);
 
   const openHref = (href: string) => {
     setOpenFailed(false);
