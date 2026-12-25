@@ -1,4 +1,4 @@
-/* Cookie-less UTM source attribution for /recruit Google Form link.
+/* Cookie-less UTM source attribution for / -> /try -> /recruit -> Google Form funnel.
  * CSP script-src 'self', defer, zero cookies, zero storage, zero network requests. */
 (function () {
   var ALLOWED = {
@@ -14,6 +14,7 @@
     kakao: 1,
     direct: 1,
     recruit: 1,
+    try_preview: 1,
     bluesky: 1,
     site: 1,
     press: 1,
@@ -23,6 +24,7 @@
   };
   var ENTRY_KEY = 'entry.1933707440';
   var VALID_RE = /^[a-z0-9_]{1,24}$/;
+  var FUNNEL_PATH_RE = /^\/(?:en\/)?(?:try|recruit)\/?$/;
 
   function pickSource(search) {
     if (typeof search !== 'string' || !search) return null;
@@ -52,6 +54,24 @@
     }
   }
 
+  function rewriteFunnelUrl(href, source) {
+    if (!source || typeof href !== 'string') return href;
+    if (href.indexOf('/') !== 0 || href.indexOf('//') === 0) return href;
+    try {
+      var hashIdx = href.indexOf('#');
+      var basePart = hashIdx >= 0 ? href.slice(0, hashIdx) : href;
+      var hashPart = hashIdx >= 0 ? href.slice(hashIdx) : '';
+      var qIdx = basePart.indexOf('?');
+      var pathPart = qIdx >= 0 ? basePart.slice(0, qIdx) : basePart;
+      if (!FUNNEL_PATH_RE.test(pathPart)) return href;
+      var params = new URLSearchParams(qIdx >= 0 ? basePart.slice(qIdx + 1) : '');
+      params.set('utm_source', source);
+      return pathPart + '?' + params.toString() + hashPart;
+    } catch (_) {
+      return href;
+    }
+  }
+
   var loc = globalThis.location;
   var doc = globalThis.document;
   var src = pickSource(loc ? loc.search : '');
@@ -62,6 +82,7 @@
     var a = links[i];
     var orig = a.getAttribute('href');
     var next = rewriteFormUrl(orig, src);
+    if (next === orig) next = rewriteFunnelUrl(orig, src);
     if (next && next !== orig) a.setAttribute('href', next);
   }
 })();

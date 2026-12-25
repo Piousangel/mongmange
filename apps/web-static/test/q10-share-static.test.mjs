@@ -93,7 +93,7 @@ describe('Q10 첫 페인트 예산 대리 지표(실측 아님)', () => {
           expect(attrs, f).toMatch(/\ssrc="\/js\/try-preview\.js"/);
         } else {
           expect(f).toMatch(/^(en\/)?index\.html$/);
-          expect(attrs, f).toMatch(/\ssrc="\/js\/hero\.[0-9a-f]{10}\.js"/);
+          expect(attrs, f).toMatch(/\ssrc="(?:\/js\/hero\.[0-9a-f]{10}\.js|\/js\/recruit-utm\.js)"/);
         }
         expect(attrs, f).toMatch(/\bdefer\b/);
         expect(body.trim(), f).toBe('');

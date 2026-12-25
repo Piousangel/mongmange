@@ -146,6 +146,23 @@ describe('테스터 버튼 규칙(TESTER_JOIN_URL)', () => {
     const src = readFileSync(join(ROOT, 'scripts/site.mjs'), 'utf8');
     expect(src).not.toMatch(/https:\/\/groups\.google\.com/);
   });
+  it('히어로 2-CTA(.hero-actions)와 하단 #join 2-CTA: Primary(.btn) + Secondary(.btn-sub -> /try/) 쌍이 한·영 모두 정합하다', () => {
+    for (const [lang, file, tryHref, tryLabel] of [
+      ['ko', 'index.html', '/try/', '15초 먼저 체험하기'],
+      ['en', 'en/index.html', '/en/try/', 'Try 15-second preview'],
+    ]) {
+      for (const b of [withBtn, noBtn]) {
+        const html = b.read(file);
+        const top = section(html, 'top');
+        const join = section(html, 'join');
+        expect(top, lang).toContain('class="hero-actions"');
+        expect(top, lang).toContain(`<a class="btn-sub" href="${tryHref}">${tryLabel}</a>`);
+        expect(top, lang).toContain('class="ios-alt"');
+        expect(top.indexOf('class="hero-actions"'), lang).toBeLessThan(top.indexOf('class="ios-alt"'));
+        expect(join, lang).toContain(`<a class="btn-sub" href="${tryHref}">${tryLabel}</a>`);
+      }
+    }
+  });
 });
 
 describe('하루 3단계·아침 꿈 카드', () => {
@@ -239,16 +256,18 @@ describe('개인정보 3줄·하지 않는 것·FAQ', () => {
 });
 
 describe('외부 자원 0·자체 스크립트만·한영 짝·접근성', () => {
-  it('인라인 실행 스크립트 0(JSON-LD와 자체 defer /js/hero.*.js 하나만), 외부 자원 태그 0, CSP는 script-src self 그대로', () => {
+  it('인라인 실행 스크립트 0(JSON-LD와 자체 defer /js/hero.*.js·/js/recruit-utm.js만), 외부 자원 태그 0, CSP는 script-src self 그대로', () => {
     for (const [, file] of LANGS) {
       for (const b of [withBtn, noBtn]) {
         const html = b.read(file);
         const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
         const heroScripts = scripts.filter(([, a, body]) => /^\/js\/hero\.[0-9a-f]{10}\.js$/.test(/\ssrc="([^"]+)"/.exec(a)?.[1] ?? '') && /\bdefer\b/.test(a) && !body.trim());
+        const utmScripts = scripts.filter(([, a, body]) => /\ssrc="\/js\/recruit-utm\.js"/.test(a) && /\bdefer\b/.test(a) && !body.trim());
         const ldScripts = scripts.filter(([, a]) => /type="application\/ld\+json"/.test(a));
         expect(heroScripts).toHaveLength(1);
+        expect(utmScripts).toHaveLength(1);
         expect(ldScripts).toHaveLength(1);
-        expect(scripts).toHaveLength(2);
+        expect(scripts).toHaveLength(3);
         expect(html).not.toMatch(/<link[^>]+rel="?(stylesheet|preload|preconnect|dns-prefetch)/i);
         expect(html).not.toMatch(/<(iframe|video|audio|object|embed)\b/i);
         expect(html).not.toMatch(/\s(src|srcset)="(?:https?:)?\/\//);
@@ -272,10 +291,11 @@ describe('외부 자원 0·자체 스크립트만·한영 짝·접근성', () =>
     }
   });
 
-  it('눌리는 높이 44px(2.75rem) 이상(48px/3rem): 버튼과 본문 속 링크 목록', () => {
+  it('눌리는 높이 44px(2.75rem) 이상(48px/3rem): 버튼(.btn·.btn-sub)과 본문 속 링크 목록', () => {
     const css = /<style>([\s\S]*?)<\/style>/.exec(withBtn.read('index.html'))[1];
     const minRem = (re) => Number(re.exec(css)?.[1] ?? 0);
     expect(minRem(/\.btn\s*\{[^}]*min-height:\s*(\d+(?:\.\d+)?)rem/)).toBeGreaterThanOrEqual(2.75);
+    expect(minRem(/\.btn-sub\s*\{[^}]*min-height:\s*(\d+(?:\.\d+)?)rem/)).toBeGreaterThanOrEqual(2.75);
     expect(minRem(/\.links a[^{]*\{[^}]*min-height:\s*(\d+(?:\.\d+)?)rem/)).toBeGreaterThanOrEqual(2.75);
     expect(minRem(/header nav a[^{]*\{[^}]*min-height:\s*(\d+(?:\.\d+)?)rem/)).toBeGreaterThanOrEqual(2.75);
   });
@@ -298,15 +318,18 @@ describe('외부 자원 0·자체 스크립트만·한영 짝·접근성', () =>
     };
     const [a, b] = [lum(v('ink')), lum(v('paper'))].sort((x, y) => y - x);
     expect((a + 0.05) / (b + 0.05)).toBeGreaterThanOrEqual(4.5);
+    const [c1, c2] = [lum(v('ink')), lum(v('card'))].sort((x, y) => y - x);
+    expect((c1 + 0.05) / (c2 + 0.05)).toBeGreaterThanOrEqual(4.5);
     expect(css).toMatch(/\.btn\s*\{[^}]*background:\s*var\(--ink\)[^}]*color:\s*var\(--paper\)|\.btn\s*\{[^}]*color:\s*var\(--paper\)[^}]*background:\s*var\(--ink\)/);
   });
 
-  it('톤: 한 마디로 통일, 느낌표·이모지 없음, 시기·날짜 약속 없음', () => {
+  it('톤: 한 마디로 통일, 금지어·느낌표·이모지 없음, 시기·날짜 약속 없음', () => {
     for (const [, file] of LANGS) {
       const t = text(withBtn.read(file));
       expect(t).not.toMatch(/[!！]/);
       expect(t).not.toMatch(/\p{Extended_Pictographic}/u);
       expect(t).not.toMatch(/\d{4}-\d{2}-\d{2}|2027|\d+월 \d+일|겨울/);
+      expect(t).not.toMatch(/죄책감|벌칙|스트릭|매일|연속|낱말/);
     }
   });
 });

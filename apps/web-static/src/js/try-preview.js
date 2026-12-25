@@ -25,6 +25,7 @@
     kakao: 1,
     direct: 1,
     recruit: 1,
+    try_preview: 1,
     bluesky: 1,
     site: 1,
     press: 1,
@@ -33,6 +34,7 @@
     email: 1,
   };
   var VALID_UTM_RE = /^[a-z0-9_]{1,24}$/;
+  var RECRUIT_PATH_RE = /^\/(?:en\/)?recruit\/?$/;
 
   function pickUtmSource(search) {
     if (typeof search !== 'string' || !search) return null;
@@ -50,22 +52,38 @@
     }
   }
 
-  function applyRecruitUtm() {
-    var cta = doc.getElementById('try-recruit-cta');
-    if (!cta) return;
-    var loc = win.location;
-    var src = pickUtmSource(loc ? loc.search : '');
-    if (!src) return;
-    var orig = cta.getAttribute('href');
+  function appendUtmToInternalRecruit(el, src) {
+    if (!el || !src) return;
+    var orig = el.getAttribute('href');
     if (!orig || orig.indexOf('/') !== 0 || orig.indexOf('//') === 0) return;
     var hashIdx = orig.indexOf('#');
     var basePart = hashIdx >= 0 ? orig.slice(0, hashIdx) : orig;
     var hashPart = hashIdx >= 0 ? orig.slice(hashIdx) : '';
     var qIdx = basePart.indexOf('?');
     var pathPart = qIdx >= 0 ? basePart.slice(0, qIdx) : basePart;
+    if (!RECRUIT_PATH_RE.test(pathPart)) return;
     var params = new win.URLSearchParams(qIdx >= 0 ? basePart.slice(qIdx + 1) : '');
     params.set('utm_source', src);
-    cta.setAttribute('href', pathPart + '?' + params.toString() + hashPart);
+    el.setAttribute('href', pathPart + '?' + params.toString() + hashPart);
+  }
+
+  function applyRecruitUtm() {
+    var loc = win.location;
+    var incoming = pickUtmSource(loc ? loc.search : '');
+    var ctaSrc = incoming || 'try_preview';
+    var cta = doc.getElementById('try-recruit-cta');
+    var iosCta = doc.getElementById('try-ios-cta');
+    appendUtmToInternalRecruit(cta, ctaSrc);
+    appendUtmToInternalRecruit(iosCta, ctaSrc);
+
+    if (incoming && doc.querySelectorAll) {
+      var links = doc.querySelectorAll('a[href]');
+      for (var i = 0; i < links.length; i++) {
+        var a = links[i];
+        if (a === cta || a === iosCta) continue;
+        appendUtmToInternalRecruit(a, incoming);
+      }
+    }
   }
 
   applyRecruitUtm();

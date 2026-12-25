@@ -599,7 +599,7 @@ export function check(out, v) {
     const isTry = rel === 'try/index.html' || rel === 'en/try/index.html';
     for (const [, src] of html.matchAll(/<script\b[^>]*\ssrc\s*=\s*["']?([^"'\s>]+)/gi)) {
       const okHero = isHome && /^\/js\/hero\.[0-9a-f]{10}\.js$/.test(src);
-      const okRecruitUtm = isRecruit && src === '/js/recruit-utm.js';
+      const okRecruitUtm = (isHome || isRecruit) && src === '/js/recruit-utm.js';
       const okTryPreview = isTry && src === '/js/try-preview.js';
       if (!okHero && !okRecruitUtm && !okTryPreview) problems.push(`${rel}: 외부 스크립트`);
     }
@@ -929,7 +929,7 @@ function checkPages(out, v, problems) {
     if (/frame-ancestors/i.test(metaCsp)) problems.push(`${rel}: meta CSP에 frame-ancestors 금지(HTTP 헤더로만 전달)`);
 
     if (pg.handwritten) continue;
-    // 생성 페이지: 스크립트는 JSON-LD 데이터 블록과 첫 화면(/·/en/)의 자체 defer hero 스크립트, 모집 페이지(/recruit·/en/recruit)의 자체 defer /js/recruit-utm.js만 허용(인라인 실행 스크립트 0)
+    // 생성 페이지: 스크립트는 JSON-LD 데이터 블록과 첫 화면(/·/en/)의 자체 defer hero + recruit-utm 스크립트, 모집 페이지(/recruit·/en/recruit)의 자체 defer /js/recruit-utm.js, 체험 페이지(/try·/en/try)의 자체 defer /js/try-preview.js만 허용(인라인 실행 스크립트 0)
     const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
     const isHomePage = rel === 'index.html' || rel === 'en/index.html';
     const isRecruitPage = rel === 'recruit/index.html' || rel === 'en/recruit/index.html';
@@ -938,7 +938,7 @@ function checkPages(out, v, problems) {
       if (!/type="application\/ld\+json"/.test(attrs)) {
         const src = /\ssrc="([^"]+)"/.exec(attrs)?.[1] ?? '';
         const okHero = isHomePage && /^\/js\/hero\.[0-9a-f]{10}\.js$/.test(src);
-        const okRecruitUtm = isRecruitPage && src === '/js/recruit-utm.js';
+        const okRecruitUtm = (isHomePage || isRecruitPage) && src === '/js/recruit-utm.js';
         const okTryPreview = isTryPage && src === '/js/try-preview.js';
         if ((okHero || okRecruitUtm || okTryPreview) && /\bdefer\b/.test(attrs) && !body.trim()) {
           continue;

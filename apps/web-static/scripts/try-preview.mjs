@@ -53,6 +53,7 @@ const COPY = {
     stage3H: '내일 아침에도 이런 한지 엽서를 받아 보려면',
     stage3Lead: '밤에 키보드로 한 마디를 적으면, 아침에 몽망이가 한지 엽서로 답해요. 지금 Android 비공개 테스트와 iOS 출시 알림을 받고 있어요.',
     ctaBtn: 'Android 테스터 · iOS 출시 알림 신청하기',
+    iosCta: 'iPhone이신가요? 출시 알림 바로 가기',
     ctaNote: '무료로 내려받아요 · 쿠키와 추적 없이 동작해요 · 하루를 걸러도 괜찮아요',
     homeLink: '몽망이 키우기 소개',
   },
@@ -86,6 +87,7 @@ const COPY = {
     stage3H: 'Wake up to a quiet hanji postcard',
     stage3Lead: 'Type one word on the keyboard at night, and Mongmangi leaves a dream card by morning. Android closed testing and iOS launch alerts are open now.',
     ctaBtn: 'Join Android Test · iOS Launch Alert',
+    iosCta: 'On iPhone? Jump to launch alerts',
     ctaNote: 'Free to download · Zero cookies or tracking · Skip a night anytime',
     homeLink: 'About Mongmangi',
   },
@@ -135,6 +137,7 @@ main:has(#try-app){padding-top:.45rem}
 .try-cta-card{background:var(--card);border:1px solid rgba(207,198,180,.92);border-radius:1rem;padding:1.375rem 1.125rem;box-shadow:0 12px 32px rgba(27,26,24,.045)}
 .try-cta-card h2{margin:0 0 .5rem;font-size:clamp(1.25rem,2.4vw,1.5rem)}
 .try-cta-card p{margin:0 0 .875rem}
+.try-cta-card .ios-alt{margin:.25rem 0 .25rem}
 .try-cta-note{font-size:.875rem;margin:.625rem 0 0!important}
 .try-card[hidden],.try-btn-sub[hidden]{display:none}
 @media(max-width:43.99rem){body:has(#try-app) header{padding:.2rem min(1.25rem,4vw);gap:0 .375rem}body:has(#try-app) header nav ul{gap:0 .125rem;font-size:.875rem}body:has(#try-app) header nav a{padding:.25rem .3125rem}}
@@ -198,6 +201,7 @@ export function renderTryBody({ lang, scope, ui, pathOf }) {
 <h2 id="try-cta-h">${esc(c.stage3H)}</h2>
 <p>${esc(c.stage3Lead)}</p>
 <p><a id="try-recruit-cta" class="btn" href="${esc(recruitHref)}">${esc(c.ctaBtn)}</a></p>
+<p class="ios-alt"><a id="try-ios-cta" href="${esc(recruitHref)}#steps">${esc(c.iosCta)}</a></p>
 <p class="try-cta-note">${esc(c.ctaNote)}</p>
 <ul class="links"><li><a href="${pathOf('/', lang, scope)}">${esc(c.homeLink)}</a></li><li><a href="${pathOf('/facts', lang, scope)}">${esc(ui.factsH)}</a></li><li><a href="${pathOf('/privacy', lang, scope)}">${esc(ui.nav[3][1])}</a></li></ul>
 </section>

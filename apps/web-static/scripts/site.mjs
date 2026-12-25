@@ -172,7 +172,7 @@ const UI = {
     real: '실제 앱 화면',
     winter: '아직 만들고 있어요', winterBody: '테스트를 마치면 스토어에서 만날 수 있어요.',
     testerH: '테스트에 함께해 주세요',
-    btn: 'Android 테스트에 함께하기', cond: 'Android 폰 · 무료로 내려받아요 · 14일 동안 앱을 지우지 않고 두면 돼요', iosAlt: 'iPhone이신가요? 출시 알림만 받아 두기', tryAlt: '15초 먼저 체험해 보기 · 한지 엽서 받아보기',
+    btn: 'Android 테스트에 함께하기', tryBtn: '15초 먼저 체험하기', cond: 'Android 폰 · 무료로 내려받아요 · 14일 동안 앱을 지우지 않고 두면 돼요', iosAlt: 'iPhone이신가요? 출시 알림만 받아 두기',
     steps: ['내가 하는 일', '기다림', '돌아오는 것'], faqMore: '질문 전체 보기',
     testerBtn: '버튼을 누르거나 아래 주소로 메일을 보내 주세요. 받은 주소는 테스터 등록과 연락에만 쓰고, 정식 출시 30일 뒤 지워요.',
     tester: ['Android 비공개 테스트에 함께할 분을 찾고 있어요. 14일 동안 앱을 지우지 않고 두면 돼요. 하루 한 번 열어 주면 더 좋아요.', '만 14세 이상이고, Android 폰과 Google Play에 로그인된 Gmail 주소가 있으면 돼요.'],
@@ -193,7 +193,7 @@ const UI = {
     real: 'Actual app screen',
     winter: 'Still in the making', winterBody: 'Once testing is done, it will be on the stores.',
     testerH: 'Help us test',
-    btn: 'Join the Android test', cond: 'Android phone · Free to download · Keep the app installed for 14 days', iosAlt: 'On iPhone? Join the launch alert list', tryAlt: 'Try a 15-second preview · Save a hanji postcard',
+    btn: 'Join the Android test', tryBtn: 'Try 15-second preview', cond: 'Android phone · Free to download · Keep the app installed for 14 days', iosAlt: 'On iPhone? Join the launch alert list',
     steps: ['What I do', 'Waiting', 'What comes back'], faqMore: 'See all questions',
     testerBtn: 'Press the button or email the address below. We use your address only to register you as a tester and to contact you, and delete it 30 days after the official launch.',
     tester: ['We are looking for people to join a closed test on Android. Keep the app installed for 14 days. Opening it once a day helps even more.', 'You need to be 14 or over, with an Android phone and a Gmail address signed in to Google Play.'],
@@ -267,7 +267,7 @@ blockquote{margin:1rem 0;padding:0 0 0 1rem;border-left:3px solid var(--line)}
 .recruit-hero .tagline{margin:0 0 .375rem}
 .recruit-hero p{margin:0 0 .625rem}
 .ios-alt{font-size:.9375rem;margin:.25rem 0 0}
-.try-alt{font-size:.9375rem;margin:.125rem 0 0}
+.hero-actions{display:flex;flex-wrap:wrap;gap:.625rem;margin:0 0 .25rem}
 .hero-home{display:grid;grid-template-columns:minmax(0,1fr);gap:1.75rem;align-items:center;padding:.75rem 0 3.25rem}
 .hero-stage{position:relative;margin:0 auto;width:100%;max-width:28rem;aspect-ratio:3/2;border-radius:1rem;overflow:hidden}
 .hero-stage[role="button"]{cursor:pointer}
@@ -282,6 +282,7 @@ blockquote{margin:1rem 0;padding:0 0 0 1rem;border-left:3px solid var(--line)}
 .btn:hover{background:#302E2A}
 .btn:focus-visible,.btn-sub:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
 .btn-sub{display:inline-flex;align-items:center;justify-content:center;min-height:3rem;padding:.625rem min(1.375rem,5vw);background:var(--card);color:var(--ink);border:1.5px solid var(--ink);border-radius:3rem;font-weight:700;text-decoration:none;max-width:100%;text-align:center;overflow-wrap:anywhere}
+.btn-sub:hover{background:var(--paper-deep)}
 .actions{display:flex;flex-wrap:wrap;gap:.75rem;margin:1rem 0 .75rem}
 .box ul{margin:0;padding-left:1.25rem}
 .box li{margin-bottom:.5rem}
@@ -317,8 +318,8 @@ section figure img{max-width:22rem;margin:0 auto}
 main section p a,main > p a{display:inline-flex;align-items:center;min-height:3rem;padding:.25rem 0;overflow-wrap:anywhere}
 @media(min-width:52rem){.hero-home{grid-template-columns:minmax(0,1.06fr) minmax(0,.94fr);gap:3.25rem;padding:3rem 0 4.75rem}.hero-stage{max-width:none}.home-sec{padding:4.5rem 0}.steps-cards,.trust-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:1.25rem}.not-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ire-frame{padding:2.25rem}.join-panel{padding:3rem 3rem 2.5rem;margin-top:2.5rem}}
 @media (prefers-reduced-motion: no-preference) {
-.btn{transition:background-color .18s ease,transform .18s ease}
-.btn:active{transform:translateY(1px)}
+.btn,.btn-sub{transition:background-color .18s ease,transform .18s ease}
+.btn:active,.btn-sub:active{transform:translateY(1px)}
 }
 @media (prefers-reduced-motion: reduce) {*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 footer{padding-bottom:3rem;border-top:1px solid rgba(207,198,180,.85);padding-top:1.5rem;font-size:.9375rem;color:var(--soft)}
@@ -374,6 +375,10 @@ function layout({ page, title, description, body, ld, origin, scope = 'full', sc
   const en = page.lang === 'en' ? page : pair;
   const navHtml = u.nav.map(([href, label]) => `<li><a href="${urlOf(href, scope)}"${href === page.path ? ' aria-current="page"' : ''}>${esc(label)}</a></li>`).join('');
   const otherLang = page.lang === 'ko' ? 'en' : 'ko';
+  const scriptTags = (Array.isArray(scriptSrc) ? scriptSrc : scriptSrc ? [scriptSrc] : [])
+    .filter(Boolean)
+    .map((s) => `\n<script src="${esc(s)}" defer></script>`)
+    .join('');
   return `<!doctype html>
 <!-- 생성 파일(scripts/site.mjs). 직접 고치지 말 것. 자체 스크립트만, 외부 자원 0, 추적 0 -->
 <html lang="${page.lang}">
@@ -407,7 +412,7 @@ function layout({ page, title, description, body, ld, origin, scope = 'full', sc
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/icon.png" type="image/png" sizes="48x48">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-${ld ? `<script type="application/ld+json">${ld}</script>\n` : ''}<style>${CSS}${extraCss}</style>${scriptSrc ? `\n<script src="${esc(scriptSrc)}" defer></script>` : ''}
+${ld ? `<script type="application/ld+json">${ld}</script>\n` : ''}<style>${CSS}${extraCss}</style>${scriptTags}
 </head>
 <body>
 <!--email_off-->
@@ -436,18 +441,20 @@ const fig = (key, lang, { caption = true, eager = false, link = false } = {}) =>
 const factsDl = (lang) => `<dl>${FACTS[lang].rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v === CONTACT ? `<span class="mailtext">${v}</span>` : esc(v)}</dd>`).join('')}</dl>`;
 const p = (path, lang, scope = 'full') => urlOf(lang === 'ko' ? path : `/en${path === '/' ? '' : path}`, scope);
 
-/** 테스터 버튼: TESTER_JOIN_URL이 있으면 그 주소로, 없으면 자체 테스터 모집 페이지(/recruit/ · /en/recruit/)로 잇는다 */
-const joinBtn = (u, url, external = false) => `<p><a class="btn" href="${esc(url)}"${external ? ' rel="noopener"' : ''}>${esc(u.btn)}</a></p>`;
+/** 테스터 + 15초 체험 2-CTA 쌍: Primary(.btn) = TESTER_JOIN_URL 또는 /recruit/, Secondary(.btn-sub) = /try/ */
+const joinCtaPair = (u, ctaUrl, tryUrl, external = false, cls = 'actions') =>
+  `<div class="${cls}"><a class="btn" href="${esc(ctaUrl)}"${external ? ' rel="noopener"' : ''}>${esc(u.btn)}</a><a class="btn-sub" href="${esc(tryUrl)}">${esc(u.tryBtn)}</a></div>`;
 
 /**
- * 첫 화면(개편 3단계): 움직이는 k0-tail 무대(폴백 face.jpg 즉시 로드) · 제목 · 한 줄 · 부제 · CTA(/recruit/ 또는 TESTER_JOIN_URL) + 조건 한 줄
- * → 하루 3단계(+ 아침 꿈 카드) → 개인정보 3줄 → 하지 않는 것 → 짧은 FAQ → 끝(CTA 한 번 더, 메일, 지금 상태).
+ * 첫 화면(개편 3단계): 움직이는 k0-tail 무대(폴백 face.jpg 즉시 로드) · 제목 · 한 줄 · 부제 · 2-CTA(/recruit/ + /try/) + 조건 한 줄
+ * → 하루 3단계(+ 아침 꿈 카드) → 개인정보 3줄 → 하지 않는 것 → 짧은 FAQ → 끝(2-CTA 한 번 더, 메일, 지금 상태).
  * 모든 문장은 FACTS·UI에서 온다(새 사실 0). 개인정보 3줄은 privacyNow의 0·3·4번 — 손글씨(ML Kit) 문장은 1.0이 키보드라 홈에 올리지 않는다.
  */
 function home(lang, scope = 'full', testerJoinUrl = '') {
   const f = FACTS[lang];
   const u = UI[lang];
   const ctaUrl = testerJoinUrl || p('/recruit', lang, scope);
+  const tryUrl = p('/try', lang, scope);
   const ctaExternal = Boolean(testerJoinUrl);
   const sentences = f.day.map((d) => d.split(/(?<=[.])\s+/));
   // 내가 하는 일 → 기다림 → 돌아오는 것
@@ -465,10 +472,9 @@ function home(lang, scope = 'full', testerJoinUrl = '') {
 <h1 id="top-h">${esc(f.name)}</h1>
 <p class="tagline">${esc(f.tagline)}</p>
 <p class="hero-lead">${esc(f.lead)}</p>
-${joinBtn(u, ctaUrl, ctaExternal)}
+${joinCtaPair(u, ctaUrl, tryUrl, ctaExternal, 'hero-actions')}
 <p class="cond">${esc(u.cond)}</p>
 <p class="ios-alt"><a href="${p('/recruit', lang, scope)}#steps">${esc(u.iosAlt)}</a></p>
-<p class="try-alt"><a href="${p('/try', lang, scope)}">${esc(u.tryAlt)}</a></p>
 </div>
 </section>
 <section id="how" aria-labelledby="how-h" class="home-sec"><h2 id="how-h">${esc(u.how)}</h2>
@@ -487,7 +493,7 @@ ${joinBtn(u, ctaUrl, ctaExternal)}
 <p class="join-lead">${esc(u.winter)}. ${esc(u.winterBody)}</p>
 <p>${esc(u.tester[0])}</p>
 <p>${esc(u.tester[1])}</p>
-${joinBtn(u, ctaUrl, ctaExternal)}
+${joinCtaPair(u, ctaUrl, tryUrl, ctaExternal, 'actions')}
 <p>${esc(u.testerBtn)}</p>
 <p class="mail">${CONTACT}</p>
 <p class="note">${esc(u.iphone)}</p>
@@ -635,7 +641,7 @@ export function renderSite({ origin, privacyMd, mode = 'prelaunch', scope = 'ful
       description = u.descHome;
       body = home(lang, scope, testerJoinUrl);
       ld = jsonLd('home', lang, origin, scope);
-      scriptSrc = heroScript;
+      scriptSrc = [heroScript, '/js/recruit-utm.js'].filter(Boolean);
     }
     out[page.file] = layout({ page, title, description, body, ld, origin, scope, scriptSrc, extraCss });
   }

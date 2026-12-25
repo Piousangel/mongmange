@@ -40,7 +40,7 @@ const full = makeBuild(FULL_ENV);
 const runTryPreview = new Function('globalThis', pages.read('js/try-preview.js'));
 
 /** Lightweight DOM + 2D Canvas harness to execute /js/try-preview.js end-to-end in Node vm */
-function createTryHarness({ lang = 'ko', search = '', recruitHref = '/recruit/', reducedMotion = true, shareImpl = null } = {}) {
+function createTryHarness({ lang = 'ko', search = '', recruitHref = '/recruit/', iosHref = null, reducedMotion = true, shareImpl = null } = {}) {
   const postcardTexts = [];
   const postcardFontLog = [];
   const postcardFiberPoints = [];
@@ -217,6 +217,7 @@ function createTryHarness({ lang = 'ko', search = '', recruitHref = '/recruit/',
     'try-status': makeEl('try-status'),
     'try-postcard-caption': makeEl('try-postcard-caption'),
     'try-recruit-cta': makeEl('try-recruit-cta', { href: recruitHref }),
+    'try-ios-cta': makeEl('try-ios-cta', { href: iosHref ?? `${recruitHref}#steps` }),
   };
 
   const doc = {
@@ -346,8 +347,14 @@ describe('/try · /en/try HTML 생성 · CSP · OG 1200x630 · 홈 연결', () =
       const koHome = b.read('index.html');
       const enHome = b.read('en/index.html');
       expect(koHome, scope).toContain(scope === 'pages' ? 'href="/try/"' : 'href="/try"');
-      expect(koHome, scope).toContain('15초 먼저 체험해 보기 · 한지 엽서 받아보기');
+      expect(koHome, scope).toContain('15초 먼저 체험하기');
       expect(enHome, scope).toContain(scope === 'pages' ? 'href="/en/try/"' : 'href="/en/try"');
+      expect(enHome, scope).toContain('Try 15-second preview');
+
+      expect(ko, scope).toContain(scope === 'pages' ? 'id="try-ios-cta" href="/recruit/#steps"' : 'id="try-ios-cta" href="/recruit#steps"');
+      expect(ko, scope).toContain('iPhone이신가요? 출시 알림 바로 가기');
+      expect(en, scope).toContain(scope === 'pages' ? 'id="try-ios-cta" href="/en/recruit/#steps"' : 'id="try-ios-cta" href="/en/recruit#steps"');
+      expect(en, scope).toContain('On iPhone? Jump to launch alerts');
     }
   });
 
@@ -498,12 +505,26 @@ describe('기술 QA Low-1 · Low-2 · Low-3 회귀 검증', () => {
 });
 
 describe('무쿠키 UTM 화이트리스트 /try/ → /recruit/ → Google Form 연계', () => {
-  it('허용 utm_source는 /recruit/?utm_source=...로 전달되고 recruit-utm.js가 Google Form entry.1933707440까지 귀속한다', () => {
+  it('recruit-utm.js와 try-preview.js의 UTM 화이트리스트가 완전히 동기화돼 있고 try_preview를 포함한다', () => {
+    const parseKeys = (src, varName) => {
+      const m = new RegExp(`var\\s+${varName}\\s*=\\s*\\{([\\s\\S]*?)\\};`).exec(src);
+      expect(m, varName).toBeTruthy();
+      return [...m[1].matchAll(/([a-z0-9_]+)\s*:\s*1/g)].map((x) => x[1]).sort();
+    };
+    const rKeys = parseKeys(pages.read('js/recruit-utm.js'), 'ALLOWED');
+    const tKeys = parseKeys(pages.read('js/try-preview.js'), 'ALLOWED_UTM');
+    expect(rKeys).toEqual(tKeys);
+    expect(rKeys).toContain('try_preview');
+  });
+
+  it('허용 utm_source는 #try-recruit-cta·#try-ios-cta 모두에 원본 채널로 보존되고 recruit-utm.js가 Google Form entry.1933707440까지 귀속한다', () => {
     const recruitUtmCode = pages.read('js/recruit-utm.js');
     for (const src of ['instagram', 'threads', 'disquiet', 'naver_blog', 'kakao', 'youtube']) {
       const h = createTryHarness({ lang: 'ko', search: `?utm_source=${src}`, recruitHref: '/recruit/' });
       const nextHref = h.byId['try-recruit-cta'].getAttribute('href');
+      const nextIosHref = h.byId['try-ios-cta'].getAttribute('href');
       expect(nextHref, src).toBe(`/recruit/?utm_source=${src}`);
+      expect(nextIosHref, src).toBe(`/recruit/?utm_source=${src}#steps`);
 
       let formHref = RECRUIT_FORM_URL;
       const formAnchor = {
@@ -524,9 +545,11 @@ describe('무쿠키 UTM 화이트리스트 /try/ → /recruit/ → Google Form �
 
     const enH = createTryHarness({ lang: 'en', search: '?utm_source=THREADS', recruitHref: '/en/recruit/' });
     expect(enH.byId['try-recruit-cta'].getAttribute('href')).toBe('/en/recruit/?utm_source=threads');
+    expect(enH.byId['try-ios-cta'].getAttribute('href')).toBe('/en/recruit/?utm_source=threads#steps');
   });
 
-  it('허용 외 값·XSS 인젝션·비정상 utm_source는 절대 붙이지 않고 기존 /recruit/를 유지한다', () => {
+  it('직접 방문·허용 외 값·XSS 인젝션 시 untrusted 값은 무시하고 try_preview 폴백을 부여하며, Google Form entry.1933707440=try_preview까지 귀속한다', () => {
+    const recruitUtmCode = pages.read('js/recruit-utm.js');
     for (const bad of [
       '',
       '?utm_source=unknown_evil',
@@ -537,8 +560,29 @@ describe('무쿠키 UTM 화이트리스트 /try/ → /recruit/ → Google Form �
       '?utm_source=insta-gram',
     ]) {
       const h = createTryHarness({ lang: 'ko', search: bad, recruitHref: '/recruit/' });
-      expect(h.byId['try-recruit-cta'].getAttribute('href'), bad).toBe('/recruit/');
+      expect(h.byId['try-recruit-cta'].getAttribute('href'), bad).toBe('/recruit/?utm_source=try_preview');
+      expect(h.byId['try-ios-cta'].getAttribute('href'), bad).toBe('/recruit/?utm_source=try_preview#steps');
     }
+
+    const enDirect = createTryHarness({ lang: 'en', search: '', recruitHref: '/en/recruit/' });
+    expect(enDirect.byId['try-recruit-cta'].getAttribute('href')).toBe('/en/recruit/?utm_source=try_preview');
+    expect(enDirect.byId['try-ios-cta'].getAttribute('href')).toBe('/en/recruit/?utm_source=try_preview#steps');
+
+    // try_preview → recruit-utm.js → Google Form entry.1933707440=try_preview
+    let formHref = RECRUIT_FORM_URL;
+    const formAnchor = {
+      getAttribute: (k) => (k === 'href' ? formHref : null),
+      setAttribute: (k, v) => {
+        if (k === 'href') formHref = v;
+      },
+    };
+    vm.runInNewContext(recruitUtmCode, {
+      URL,
+      URLSearchParams,
+      location: { search: '?utm_source=try_preview' },
+      document: { querySelectorAll: () => [formAnchor] },
+    });
+    expect(new URL(formHref).searchParams.get('entry.1933707440')).toBe('try_preview');
 
     // 기존 쿼리·해시(#steps)가 있어도 보존하면서 화이트리스트 utm_source만 안전하게 합친다
     const withHash = createTryHarness({ lang: 'ko', search: '?utm_source=%20Instagram%20&other=1', recruitHref: '/recruit/?from=try#steps' });
@@ -546,8 +590,9 @@ describe('무쿠키 UTM 화이트리스트 /try/ → /recruit/ → Google Form �
 
     // 외부·프로토콜 상대 href는 절대 건드리지 않는다
     for (const externalHref of ['https://evil.example/recruit/', '//evil.example/recruit/']) {
-      const extH = createTryHarness({ lang: 'ko', search: '?utm_source=instagram', recruitHref: externalHref });
+      const extH = createTryHarness({ lang: 'ko', search: '?utm_source=instagram', recruitHref: externalHref, iosHref: `${externalHref}#steps` });
       expect(extH.byId['try-recruit-cta'].getAttribute('href'), externalHref).toBe(externalHref);
+      expect(extH.byId['try-ios-cta'].getAttribute('href'), externalHref).toBe(`${externalHref}#steps`);
     }
   });
 });
