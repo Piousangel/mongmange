@@ -266,7 +266,7 @@ o.textContent=r.status===404?t.nf:r.status===400?t.bad:r.status===429?t.rl:t.err
 .catch(function(){o.textContent=t.err;}).then(function(){b.disabled=false;});});})();`;
 }
 /** 페이지만 모드가 src/에서 가져오는 파일(출시 전 페이지가 쓰는 정적 파일) */
-const PAGES_ONLY_SRC = /^(?:robots\.txt|favicon\.ico|icon\.png|apple-touch-icon\.png|img\/.+)$/;
+const PAGES_ONLY_SRC = /^(?:robots\.txt|favicon\.ico|icon\.png|apple-touch-icon\.png|img\/.+|js\/recruit-utm\.js)$/;
 const TEXT = /\.(html|json|txt|xml)$|apple-app-site-association$/;
 
 /** 공개키 자리(B4): 앱 번들의 원격 문서 공개키 목록과 같은 값을 둔다(C11). 비어 있으면 '아직 키 없음' */
@@ -585,8 +585,11 @@ export function check(out, v) {
     const html = read(out, rel);
     const isDelete = rel === 'delete/index.html';
     const isHome = rel === 'index.html' || rel === 'en/index.html';
+    const isRecruit = rel === 'recruit/index.html' || rel === 'en/recruit/index.html';
     for (const [, src] of html.matchAll(/<script\b[^>]*\ssrc\s*=\s*["']?([^"'\s>]+)/gi)) {
-      if (!(isHome && /^\/js\/hero\.[0-9a-f]{10}\.js$/.test(src))) problems.push(`${rel}: 외부 스크립트`);
+      const okHero = isHome && /^\/js\/hero\.[0-9a-f]{10}\.js$/.test(src);
+      const okRecruitUtm = isRecruit && src === '/js/recruit-utm.js';
+      if (!okHero && !okRecruitUtm) problems.push(`${rel}: 외부 스크립트`);
     }
     // 통신·분석 흔적은 '코드'에서만 찾는다(태그·주석·스크립트 본문). 처리방침 본문의 낱말(예: 'usage analytics')은 코드가 아니다
     const code = codeOf(html);
@@ -705,6 +708,18 @@ export function check(out, v) {
       problems.push(`js/${hf}: 금지 API 또는 외부 주소가 들어 있다`);
     }
     if (/\b(ko|en)\.0001\b/.test(hJs)) problems.push(`js/${hf}: 낱말 사전(ko·en)이 들어 있다 — @mong/core/src/viewer에서 가져올 것`);
+  }
+  // ⑥c 테스터 모집 무쿠키 UTM 스크립트(/js/recruit-utm.js): 존재·경량·금지 API(쿠키·스토리지·통신·eval·innerHTML) 0
+  const utmPath = join(jsDir, 'recruit-utm.js');
+  if (!existsSync(utmPath)) {
+    problems.push('js/recruit-utm.js: 테스터 모집 UTM 스크립트가 없다');
+  } else {
+    const uBuf = readFileSync(utmPath);
+    if (uBuf.length > 4096) problems.push(`js/recruit-utm.js: 크기 ${uBuf.length}B가 상한 4096B를 넘는다`);
+    const uJs = uBuf.toString('utf8');
+    if (/innerHTML|document\.write|sendBeacon|XMLHttpRequest|fetch\(|localStorage|sessionStorage|document\.cookie|\beval\(|new Function/.test(uJs)) {
+      problems.push('js/recruit-utm.js: 금지 API(쿠키·스토리지·통신·innerHTML·eval)가 들어 있다');
+    }
   }
   checkPages(out, v, problems);
   if (problems.length) throw new BuildError(problems);
@@ -888,13 +903,16 @@ function checkPages(out, v, problems) {
     if (/frame-ancestors/i.test(metaCsp)) problems.push(`${rel}: meta CSP에 frame-ancestors 금지(HTTP 헤더로만 전달)`);
 
     if (pg.handwritten) continue;
-    // 생성 페이지: 스크립트는 JSON-LD 데이터 블록과 첫 화면(/·/en/)의 자체 defer 스크립트(/js/hero.<hash>.js)만 허용(인라인 실행 스크립트 0)
+    // 생성 페이지: 스크립트는 JSON-LD 데이터 블록과 첫 화면(/·/en/)의 자체 defer hero 스크립트, 모집 페이지(/recruit·/en/recruit)의 자체 defer /js/recruit-utm.js만 허용(인라인 실행 스크립트 0)
     const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
     const isHomePage = rel === 'index.html' || rel === 'en/index.html';
+    const isRecruitPage = rel === 'recruit/index.html' || rel === 'en/recruit/index.html';
     for (const [, attrs, body] of scripts) {
       if (!/type="application\/ld\+json"/.test(attrs)) {
         const src = /\ssrc="([^"]+)"/.exec(attrs)?.[1] ?? '';
-        if (isHomePage && /^\/js\/hero\.[0-9a-f]{10}\.js$/.test(src) && /\bdefer\b/.test(attrs) && !body.trim()) {
+        const okHero = isHomePage && /^\/js\/hero\.[0-9a-f]{10}\.js$/.test(src);
+        const okRecruitUtm = isRecruitPage && src === '/js/recruit-utm.js';
+        if ((okHero || okRecruitUtm) && /\bdefer\b/.test(attrs) && !body.trim()) {
           continue;
         }
         problems.push(`${rel}: 실행되는 스크립트가 있다(허용된 자체 defer 스크립트 외 금지)`);

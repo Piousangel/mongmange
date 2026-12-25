@@ -80,15 +80,19 @@ describe('Q10 첫 페인트 예산 대리 지표(실측 아님)', () => {
       expect(statSync(join(out, f)).size).toBeLessThan(capOf(f));
     });
   }
-  it('렌더를 막는 외부 자원 0: 외부 script·stylesheet link 없음, 자체 script는 첫 화면 defer 하나뿐', () => {
+  it('렌더를 막는 외부 자원 0: 외부 script·stylesheet link 없음, 자체 defer script는 첫 화면(hero)과 모집 페이지(recruit-utm)뿐', () => {
     for (const f of PAGES) {
       const h = read(f);
       expect(h, f).not.toMatch(/<link[^>]*rel=["']stylesheet["']/i);
       expect(h, f).not.toMatch(/@import/);
       for (const [, attrs, body] of h.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)) {
         if (/type="application\/ld\+json"/.test(attrs)) continue;
-        expect(f).toMatch(/^(en\/)?index\.html$/);
-        expect(attrs, f).toMatch(/\ssrc="\/js\/hero\.[0-9a-f]{10}\.js"/);
+        if (/^(en\/)?recruit\/index\.html$/.test(f)) {
+          expect(attrs, f).toMatch(/\ssrc="\/js\/recruit-utm\.js"/);
+        } else {
+          expect(f).toMatch(/^(en\/)?index\.html$/);
+          expect(attrs, f).toMatch(/\ssrc="\/js\/hero\.[0-9a-f]{10}\.js"/);
+        }
         expect(attrs, f).toMatch(/\bdefer\b/);
         expect(body.trim(), f).toBe('');
       }

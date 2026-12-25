@@ -155,15 +155,17 @@ describe('출시 전 판 페이지', () => {
     expect(read('en/index.html')).toMatch(/alt="[^"]*The First Seven Days[^"]*Day 1 to Day 7[^"]*two teacups/);
   });
 
-  it('생성 페이지는 인라인 실행 스크립트 0(첫 화면만 자체 defer /js/hero.*.js), CSP default-src none, referrer no-referrer, 느낌표·이모지·[ ] 메모 0', () => {
+  it('생성 페이지는 인라인 실행 스크립트 0(첫 화면 hero·모집 페이지 recruit-utm defer만), CSP default-src none, referrer no-referrer, 느낌표·이모지·[ ] 메모 0', () => {
     const { read } = built();
     for (const pg of FULL.filter((p) => !p.handwritten)) {
       const h = read(pg.file);
       const scripts = [...h.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
       const ldCount = scripts.filter(([, a]) => /type="application\/ld\+json"/.test(a)).length;
       const heroCount = scripts.filter(([, a, body]) => /^\/js\/hero\.[0-9a-f]{10}\.js$/.test(/\ssrc="([^"]+)"/.exec(a)?.[1] ?? '') && /\bdefer\b/.test(a) && !body.trim()).length;
+      const utmCount = scripts.filter(([, a, body]) => /\ssrc="\/js\/recruit-utm\.js"/.test(a) && /\bdefer\b/.test(a) && !body.trim()).length;
       expect(heroCount, pg.file).toBe(pg.file === 'index.html' || pg.file === 'en/index.html' ? 1 : 0);
-      expect(scripts.length, pg.file).toBe(ldCount + heroCount);
+      expect(utmCount, pg.file).toBe(pg.file === 'recruit/index.html' || pg.file === 'en/recruit/index.html' ? 1 : 0);
+      expect(scripts.length, pg.file).toBe(ldCount + heroCount + utmCount);
       expect(h).toContain("default-src 'none'");
       expect(h).toContain('<meta name="referrer" content="no-referrer">');
       expect(text(h), pg.file).not.toMatch(/[!！]|\p{Extended_Pictographic}|\[[^\]]+\]/u);
