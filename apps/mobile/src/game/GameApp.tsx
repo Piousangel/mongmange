@@ -5,6 +5,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { AccessibilityInfo, AppState, BackHandler, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { sound, useSoundSettings } from '../audio/sound';
+import { haptics, triggerHaptic } from '../feedback/haptics';
+import { gentleVariationOf } from './gentleVariation';
 import { GameHome, type RevealStage } from '../screens/GameHome';
 import { IntroScreen, type IntroBeat } from '../screens/IntroScreen';
 import { MorningScreen } from '../screens/MorningScreen';
@@ -37,7 +39,7 @@ import { cancelMealNudgeOnOpen, syncMealNudgeOnBackground } from './mealNudgeFlo
 import { boot, dispatch, getSnapshot, getV3, goBackground, goForeground, install, isV3Mode, now, onEffects, readBusyOpenNow, saveBusyOpenNow, setMeta, takeBootGreeting, tickNow, tzOffsetNow, useGame } from './store';
 import { InkstoneSheet, WordSheet, type WordPick } from '../screens/V3Sheets';
 import { CrisisContactsSheet, CrisisNote } from '../screens/CrisisSheet';
-import { CRISIS_SESSION_INITIAL, crisisOnWake, dismissCrisisNote, isCrisisDay, onCrisisInterpretation, type CrisisSessionState } from './crisisFlow';
+import { CRISIS_SESSION_INITIAL, crisisOnWake, dismissCrisisNote, isCrisisDay, isCrisisRestrictedCard, onCrisisInterpretation, type CrisisSessionState } from './crisisFlow';
 import { CUE, DRINK_MS, ECHO_MS, cueLength } from '../render/answer';
 import type { V3Home } from '../screens/GameHome';
 import {
@@ -68,7 +70,7 @@ import { seventhMorningIre } from './ireMorning';
 import { createSleepReleaseController, statusBarStyleOf } from './nightMorningRitual';
 import { isOn, useFeature } from '../features';
 import { useMongLook, useStrokeInks } from './look';
-import { t } from '../i18n';
+import { t, tIn } from '../i18n';
 import { useLocale } from '../i18n/react';
 
 const TICK_MS = 20_000;
@@ -120,7 +122,7 @@ const DEV_MENU = devMenuMode({ dev: __DEV__, internalTest: INTERNAL_TEST });
 export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: string) => void; onStatusBarStyle?: (style: 'light' | 'dark') => void }) {
   ensureBoot();
   useSyncReduceMotion();
-  useLocale();
+  const locale = useLocale();
   const snap = useGame();
   const { state, meta } = snap;
   const look = useMongLook(state);
@@ -163,6 +165,7 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
   /** 머뭇거림부터 큰 반김이 끝날 때까지 글 0(리뷰 H1): 이 시각 전에는 자막·안내 한 줄·스크린리더 알림을 내지 않는다 */
   /** 조용한 구간(순수 규칙 quietStep) — 72h 반김·첫 터치·앱 닫기·깸으로만 바뀐다 */
   const quiet = useRef(QUIET_NONE);
+  const [quietUntil, setQuietUntil] = useState(0);
   const showCaptionRef = useRef<((signal: v3.JeongSignal) => void) | null>(null);
   const kindRef = useRef<string>('intro');
   const [introPlaying, setIntroPlaying] = useState(false);
@@ -220,7 +223,30 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
   /** I-265 돌아온 날(72h 이상 비운 뒤 첫 열림): 권함·이름 묻기·합친 밤 줄 0. 앱이 뒤로 가면 꺼진다 — 그다음 열림부터는 평소 */
   const lightReturn = useRef(false);
 
+  // 꿈 공책(앨범·크게 보기): 카드마다 처음부터 다시 세지 않게 한 번에 센다. 카드·말이 바뀔 때만 다시
+  const cardScenes = useMemo(() => (state && snap.v3 ? v3.cardScenes({ sim: state, v3: snap.v3 }) : null), [state, snap.v3]);
+  // V48: 애도 날(홈 애도 = 마지막 꿈 카드 차림이 애도, v3Flow homeMournOf)은 햅틱 0. 소리는 그대로.
+  // AppState·onEffects 구독보다 먼저 동기화해 초기 마운트·재개 효과에서 햅틱이 누수되지 않게 한다.
+  const mournNow = homeMournOf(state?.cards ?? [], cardScenes);
+
   useSoundSettings(meta.sound);
+  useEffect(() => {
+    haptics.setEnabled(meta.sound.hapticsEnabled);
+  }, [meta.sound.hapticsEnabled]);
+  useEffect(() => {
+    sound.setHapticsQuiet(mournNow);
+    haptics.setQuiet(mournNow);
+  }, [mournNow]);
+  useEffect(() => {
+    if (!Number.isFinite(quietUntil) || quietUntil <= 0) return;
+    const wait = quietUntil - Date.now();
+    if (wait <= 0) {
+      setQuietUntil(0);
+      return;
+    }
+    const id = setTimeout(() => setQuietUntil(0), wait + 20);
+    return () => clearTimeout(id);
+  }, [quietUntil]);
   const later = useLater();
   // V28 부탁 몸짓: 밥 때인 깸 방문당 1번(반김 끝 + 30초). 규칙은 v3Flow mealAskDue
   const mealAsk = useMealAsk({
@@ -279,6 +305,7 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
         // 앱을 닫으면 조용한 구간·첫 터치 대기를 푼다(다시 열면 새 반김이 정한다, 리뷰 2차 H2)
         quiet.current = quietStep(quiet.current, { type: 'background' });
         firstTouch.current = null;
+        setQuietUntil(quiet.current.until);
         goBackground();
         mealAsk.reset();
         sound.suspend();
@@ -403,6 +430,7 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
                   setLine('');
                   setCaption(null);
                 }
+                setQuietUntil(quiet.current.until);
                 greetCue(plan.open, intensity);
                 // 머뭇거림과 물방울(첫 터치)은 같은 프레임에 겹치지 않는다 — 큰 반김은 머뭇거림이 끝난 뒤에
                 firstTouch.current = plan.firstTouch ? { cue: plan.firstTouch, intensity, notBefore: Date.now() + (plan.open === 'hesitate' ? GREET_MS[CUE.hesitate]! : 0) } : null;
@@ -470,6 +498,7 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
               );
               break;
             case 'received': {
+              triggerHaptic('meal');
               const w = layout(width, height);
               const cueKind = e.kind === 'treat' ? CUE.treat : e.bow ? CUE.mealBow : CUE.meal;
               const drop = mealDrop.current;
@@ -531,6 +560,7 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
               break;
             case 'woke':
               quiet.current = quietStep(quiet.current, { type: 'woke' });
+              setQuietUntil(quiet.current.until);
               {
                 const nextCrisis = crisisOnWake(crisisSessionRef.current, st.dayIndex);
                 if (nextCrisis !== crisisSessionRef.current) {
@@ -545,7 +575,13 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
               // 인장 '탁'은 이름 인장 순간 한 곳에서만(D-14 개정, sound-v0 8절)
               sound.play('sealTak');
               break;
-            case 'cardDeveloped':
+            case 'cardDeveloped': {
+              const b = getSnapshot().v3;
+              const cardMourn = b ? v3.cardSceneOf({ sim: st, v3: b }, e.card).grief : false;
+              if (cardMourn) {
+                sound.setHapticsQuiet(true);
+                haptics.setQuiet(true);
+              }
               sound.play('morningLift');
               setDeveloped({ card: e.card, line: e.line });
               // V58: 이 아이의 밤에서 처음 나온 말 사물이 곁에 놓인 아침이면, 카드를 닫고 낮 홈에 들어갈 때 몽망이가 한 번 고개를 돌린다(기존 반김 몸짓,
@@ -563,16 +599,16 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
               // V50 한 아침 권함 하나: 공유(이레 아침 앱 안 공유 줄) > 평점(이레 다음 아침 이후 딱 한 번, 먼저 기록) > 알림 권한 사전 문구. 애도 날·잠든 동안은 미룸/0
               {
                 const m0 = getSnapshot().meta;
-                const b = getSnapshot().v3;
                 // 아직 꿈 공책(st.cards)에 없는 카드도 다루는 cardSceneOf — cardScenes().get()은 없으면 undefined라 애도 날 권함이 샐 수 있다
                 const ask = reviewAsker.onCardDeveloped(e.line, {
-                  mourn: b ? v3.cardSceneOf({ sim: st, v3: b }, e.card).grief : false,
+                  mourn: cardMourn,
                   notifPending: m0.notifEnabled && !m0.notifAsked,
                   lightReturn: lightReturn.current,
                 });
                 if (ask === 'notif') notifDue.current = true;
               }
               break;
+            }
             default:
               break;
           }
@@ -582,6 +618,7 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
           const f = firstTouch.current;
           firstTouch.current = null;
           if (f.cue === 'big') quiet.current = quietStep(quiet.current, { type: 'touch', now: Date.now(), notBefore: f.notBefore });
+          if (f.cue === 'big') setQuietUntil(quiet.current.until);
           later(() => {
             greetCue(f.cue, f.intensity);
             if (f.cue === 'big') {
@@ -889,8 +926,6 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
     // 그날 차림: 애도 여부·변주·v3 바탕(같은 바탕 이틀 금지·애도 뒤 이틀 물가 제외 — 저장된 카드·말결로 다시 센다, 세이브 칸 0)
     return developed && f ? cardMongSpec('dream', v3.cardSceneOf(f, developed.card)) : undefined;
   }, [developed, v3On]); // eslint-disable-line react-hooks/exhaustive-deps -- v3On은 fullRef 안의 v3 유무 신호(리뷰 L4)
-  // 꿈 공책(앨범·크게 보기): 카드마다 처음부터 다시 세지 않게 한 번에 센다. 카드·말이 바뀔 때만 다시
-  const cardScenes = useMemo(() => (state && snap.v3 ? v3.cardScenes({ sim: state, v3: snap.v3 }) : null), [state, snap.v3]);
   // V45 접어 둔 밤(기기 전용 칸) — 공유 제외와 아침 카드 '접어 두기' 표시에 쓴다
   const foldedNights = useMemo(() => (state && snap.v3 ? v3.foldedNights({ sim: state, v3: snap.v3 }) : new Set<number>()), [state, snap.v3]);
   // A16 V43: 7번째 아침(seven-day) 카드 뒤 이레 그림 한 장. 애도 날도 같은 그림(애도 빛은 IreSketch) — shared 옵션 안 씀. v3 세이브가 아니면 없음 → 바로 낮
@@ -900,11 +935,18 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
     if (week === null) return undefined;
     return { week, sketch: v3.ireSketchLayout(week, v3.ireWeekObjects(full, week)) };
   }, [developed, state, snap.v3]); // eslint-disable-line react-hooks/exhaustive-deps -- full은 state·snap.v3에서 만든다
-  // V48: 애도 날(홈 애도 = 마지막 꿈 카드 차림이 애도, v3Flow homeMournOf)은 햅틱 0. 소리는 그대로. 보수안 — 위기 날은 판정 신호가 아직 없다
-  const mournNow = homeMournOf(state?.cards ?? [], cardScenes);
-  useEffect(() => {
-    sound.setHapticsQuiet(mournNow);
-  }, [mournNow]);
+  const shareRestricted = state ? isCrisisDay(crisisSession, state.dayIndex) : false;
+  const gentleVariation = useMemo(() => {
+    if (!state || kind !== 'day' || reveal !== 'all' || mournNow || shareRestricted || lightReturn.current) return null;
+    if (!textAllowed(nowT, quietUntil)) return null;
+    return gentleVariationOf({
+      nowMs: nowT,
+      tzOffsetMin: state.clock.tzOffsetMin,
+      cardsCount: state.cards.length,
+      dayIndex: state.dayIndex,
+    });
+  }, [state, kind, reveal, mournNow, shareRestricted, nowT, quietUntil]);
+  const gentleNote = gentleVariation ? tIn(locale, gentleVariation.whisperKey) : null;
   /** 스크린리더·목록 보기·스크린리더가 켜진 벼루 시트의 먹 갈기: 한 번에 6칸(H1) */
   const grindForA11y = () => {
     sound.play('inkGrind');
@@ -995,6 +1037,8 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
         lightReturn={lightReturn.current}
         ire={ireMorning}
         volume={v3On}
+        shareRestricted={isCrisisRestrictedCard(crisisSession, state.dayIndex, developed?.card)}
+        nowMs={nowT}
         look={look}
         strokeInks={strokeInks}
         title={full ? (v3.isComplete(full) ? t('v3.complete') : t('v3.morning', { n: Math.max(1, full.v3.life.slept) })) : undefined}
@@ -1074,6 +1118,7 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
         strokeInks={strokeInks}
         naming={namingOn ? { name: displayName(state), onCall: callName } : null}
         v3={v3Home}
+        gentleNote={gentleNote}
         actions={{
           onBrush: () => {
             if (sleepRelease.current?.isActive()) return;
@@ -1286,6 +1331,8 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
             setNoteOpen(false);
             setCrisisSheetOpen(true);
           }}
+          shareRestricted={shareRestricted}
+          isCardShareRestricted={(c) => isCrisisRestrictedCard(crisisSession, state.dayIndex, c)}
           state={state}
           cardMongOf={cardScenes && full ? (c) => cardMongSpec('dream', cardScenes.get(c.night) ?? v3.cardSceneOf(full, c)) : undefined}
           meta={meta}

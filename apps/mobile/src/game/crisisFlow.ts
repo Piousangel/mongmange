@@ -61,6 +61,25 @@ export function isCrisisDay(cur: CrisisSessionState, dayIndex: number): boolean 
   return cur.crisisDay === dayIndex;
 }
 
+/**
+ * 엽서 공유 제한 판정(메모리 전용, 세이브 무접촉).
+ * 현재 날이 위기 날(`cur.crisisDay === dayIndex`)이거나 대상 카드의 밤 구간
+ * `[card.night - Math.max(1, card.nightsMerged), card.night - 1]`에 `cur.crisisDay`가 포함되면 true.
+ */
+export function isCrisisRestrictedCard(
+  cur: CrisisSessionState,
+  dayIndex: number,
+  card?: { night: number; nightsMerged: number } | null,
+): boolean {
+  if (cur.crisisDay === null) return false;
+  if (cur.crisisDay === dayIndex) return true;
+  if (!card) return false;
+  const merged = Math.max(1, Math.floor(Number.isFinite(card.nightsMerged) ? card.nightsMerged : 1));
+  const endNight = card.night - 1;
+  const startNight = card.night - merged;
+  return cur.crisisDay >= startNight && cur.crisisDay <= endNight;
+}
+
 /** 기기 지역 설정 태그 → 위기 연락처 나라 코드(KR·CA·NZ·PH·_default) */
 export function deviceRegionCode(): v3.CrisisRegionCode {
   return v3.regionFromTag(currentDeviceTag());

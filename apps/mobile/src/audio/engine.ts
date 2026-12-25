@@ -80,6 +80,7 @@ export class SoundEngine {
     private timers: Timers,
     public settings: SoundSettings,
     private rand: () => number = Math.random,
+    private reduceMotion: () => boolean = () => false,
   ) {}
 
   setSettings(s: SoundSettings) {
@@ -189,7 +190,7 @@ export class SoundEngine {
   // ── 내부 ──────────────────────────────────────────────
 
   private canHaptic() {
-    return this.settings.hapticsEnabled && !this.hapticsQuiet;
+    return this.settings.hapticsEnabled && !this.hapticsQuiet && !this.reduceMotion();
   }
 
   /** 앱 전체 120ms에 한 번만(한 프레임에 겹치면 나중 것을 버림). 설정·애도 상태는 울리는 순간에도 다시 본다 */

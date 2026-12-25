@@ -11,7 +11,7 @@ import { KText, track, useFontScale } from '../ui/type';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedReaction, useAnimatedStyle, useDerivedValue, useSharedValue, withSpring, cancelAnimation } from 'react-native-reanimated';
 import { SHEET_RETURN, morningCardLayout, sheetDrag, sheetRelease } from './morningLift';
-import { firstDreamText, morningLine, visibleCaption } from '../game/text';
+import { cardWords, firstDreamText, morningLine, visibleCaption } from '../game/text';
 import { useFeature } from '../features';
 import { displayName } from '../game/naming';
 import { dayName, t } from '../i18n';
@@ -22,6 +22,7 @@ import { Paper, SANS, SERIF, layout, styles as ui } from './ui';
 import { DreamCard } from '../render/dreamCard/DreamCard';
 import { strokesForCard } from '../render/dreamCard/DreamCardThumb';
 import { cardLabels, cardA11y, ShareBar } from './cardText';
+import { HanjiPostcardButton } from './HanjiPostcardButton';
 import { IreMorning } from './IreMorning';
 import { morningNext, type MorningStage } from '../game/ireMorning';
 import { morningDoneVisible } from '../game/nightMorningRitual';
@@ -50,7 +51,13 @@ export function MorningScreen({
   onFold,
   lightReturn = false,
   ire,
+  shareRestricted = false,
+  nowMs,
 }: {
+  /** 제한 세션 여부(중립 불리언: 한지 엽서 공유 버튼 노출 가드) */
+  shareRestricted?: boolean;
+  /** 계절·달 위상 변주 계산용 현재 시각(epoch ms) */
+  nowMs?: number;
   /** A16: 7번째 아침이면 카드 뒤에 보일 이레 그림 한 장(GameApp이 core ireSketchLayout으로 만든다). 없으면 7번째여도 바로 낮 */
   ire?: { week: number; sketch: v3.IreSketch };
   /** v3 몸 양감 v4.1 + 확정 밤 몸(Mongmangi volume). 없으면 지금 몸 그대로 */
@@ -336,6 +343,18 @@ export function MorningScreen({
             </KText>
             {!lightReturn && developed.card.nightsMerged > 1 && <KText style={styles.sub}>{t('morning.merged', { n: developed.card.nightsMerged })}</KText>}
             {labels && <ShareBar input={{ card: developed.card, strokes: cardStrokes, labels, look, sealSeed }} owner={state} />}
+            {labels && (
+              <HanjiPostcardButton
+                input={{ card: developed.card, strokes: cardStrokes, labels, look, sealSeed }}
+                owner={state}
+                motifTitle={cardWords(developed.card, cardMong).motif}
+                poeticLine={text}
+                cardsCount={state.cards.length}
+                nowMs={nowMs ?? Date.now()}
+                tzOffsetMin={state.clock.tzOffsetMin}
+                restricted={shareRestricted}
+              />
+            )}
             {onFold && (
               <Pressable style={styles.foldLink} onPress={() => onFold(!folded)} accessibilityRole="button" accessibilityLabel={folded ? t('morning.unfold.a11y') : t('morning.fold.a11y')} accessibilityState={{ selected: folded }} testID="card-fold" hitSlop={8}>
                 <KText style={styles.linkText} maxFontSizeMultiplier={1.5}>{folded ? t('morning.unfold') : t('morning.fold')}</KText>
