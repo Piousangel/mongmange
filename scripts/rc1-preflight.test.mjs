@@ -430,9 +430,10 @@ describe('스토어 메타데이터 검증(store-listing.md)', () => {
 
   it('Apple 키워드 100바이트 초과·공백·중복·짧은 토큰을 잡는다', () => {
     const a = baseMeta();
+    const curKw = parseStoreListing(a.storeListingMd).keywords;
     a.storeListingMd = a.storeListingMd.replace(
-      '`가상펫,펫,수묵,한지,붓,서예,캘리그라피,낱말,꿈,한글,동양화,먹그림`',
-      '`가상펫,펫,수묵,한지,붓,서예,캘리그라피,낱말,꿈,한글,동양화,먹그림,수묵화`',
+      `\`${curKw.ko.text}\``,
+      `\`${curKw.ko.text},수묵화\``,
     );
     const ra = checkStoreMetadata(a);
     assert.equal(ra.ok, false);
@@ -440,7 +441,7 @@ describe('스토어 메타데이터 검증(store-listing.md)', () => {
 
     const b = baseMeta();
     b.storeListingMd = b.storeListingMd.replace(
-      '`virtual pet,calligraphy,brush,hangul,korean,inkwash,cozy,dream,hanji,cute,letters,tiny,words`',
+      `\`${curKw.en.text}\``,
       '`virtual pet, calligraphy,brush,brush,hi`',
     );
     const rb = checkStoreMetadata(b);
@@ -461,10 +462,13 @@ describe('스토어 메타데이터 검증(store-listing.md)', () => {
     assert.ok(ra.errors.some((e) => /상한 80자 초과/.test(e)), ra.errors.join('\n'));
 
     const b = baseMeta();
-    b.storeListingMd = b.storeListingMd.replace('### 3-1. 한국어 (870자)', '### 3-1. 한국어 (915자)');
+    const curKoChars = parseStoreListing(b.storeListingMd).longDesc.ko.declaredChars;
+    const fmt = (n) => n.toLocaleString('en-US');
+    const wrongKo = curKoChars + 45;
+    b.storeListingMd = b.storeListingMd.replace(`### 3-1. 한국어 (${fmt(curKoChars)}자)`, `### 3-1. 한국어 (${fmt(wrongKo)}자)`);
     const rb = checkStoreMetadata(b);
     assert.equal(rb.ok, false);
-    assert.ok(rb.errors.some((e) => /문서 표기 글자 수\(915\) ≠ 실제\(870\)/.test(e)), rb.errors.join('\n'));
+    assert.ok(rb.errors.some((e) => new RegExp(`문서 표기 글자 수\\(${wrongKo}\\) ≠ 실제\\(${curKoChars}\\)`).test(e)), rb.errors.join('\n'));
   });
 
   it('금지어(느낌표·이모지·효능·아동·타사 상표·단독 광고/결제·위기 번호/용어)와 심사 메모 ML Kit 변형을 잡는다', () => {
@@ -486,11 +490,25 @@ describe('스토어 메타데이터 검증(store-listing.md)', () => {
 
     // 한국어/영어 D-05 허용구는 통과, 단독 광고/결제 없음 약속은 차단
     const koD05Ok = baseMeta();
+    const curParsed = parseStoreListing(koD05Ok.storeListingMd);
+    const curKoLen = curParsed.longDesc.ko.declaredChars;
+    const curEnLen = curParsed.longDesc.en.declaredChars;
+    const fmt = (n) => n.toLocaleString('en-US');
     koD05Ok.storeListingMd = koD05Ok.storeListingMd
       .replace('확률형 아이템, 화면을 가리는 광고, 에너지 제한은 없어요.', '화면을 가리는 광고는 없어요. 확률형 아이템과 에너지 제한도 없어요.')
-      .replace('### 3-1. 한국어 (870자)', '### 3-1. 한국어 (875자)')
-      .replace('| 긴 설명(양 스토어) | 4000자 | 870 | 1,975 | 통과 |', '| 긴 설명(양 스토어) | 4000자 | 875 | 1,975 | 통과 |');
+      .replace(`### 3-1. 한국어 (${fmt(curKoLen)}자)`, `### 3-1. 한국어 (${fmt(curKoLen + 5)}자)`)
+      .replace(`| 긴 설명(양 스토어) | 4000자 | ${fmt(curKoLen)} | ${fmt(curEnLen)} | 통과 |`, `| 긴 설명(양 스토어) | 4000자 | ${fmt(curKoLen + 5)} | ${fmt(curEnLen)} | 통과 |`);
     assert.equal(checkStoreMetadata(koD05Ok).ok, true, checkStoreMetadata(koD05Ok).errors.join('\n'));
+
+    // 죄책감·벌칙·스트릭 압박 표현 차단
+    const guiltBad = baseMeta();
+    guiltBad.storeListingMd = guiltBad.storeListingMd
+      .replace('아침마다 간밤의 꿈 한 장', '스트릭 벌칙 없는 꿈 한 장')
+      .replace("Each morning, last night's dream", 'Keep your daily streak with no penalty');
+    const rg = checkStoreMetadata(guiltBad);
+    assert.equal(rg.ok, false);
+    assert.ok(rg.errors.some((e) => /8절 캡션 #7\(ko\).*죄책감·벌칙·스트릭/.test(e)), rg.errors.join('\n'));
+    assert.ok(rg.errors.some((e) => /8절 캡션 #7\(en\).*죄책감·벌칙·스트릭/.test(e)), rg.errors.join('\n'));
 
     const b = baseMeta();
     b.storeListingMd = b.storeListingMd
@@ -536,10 +554,11 @@ describe('스토어 메타데이터 검증(store-listing.md)', () => {
 
   it('3·4절 1.0 미포함 손글씨 표현 잔존 및 7절 Data safety/App Privacy ML Kit 능동 선언을 잡는다', () => {
     const a = baseMeta();
+    const curKw = parseStoreListing(a.storeListingMd).keywords;
     a.storeListingMd = a.storeListingMd
       .replace('건넨 한 마디의 뜻이 몽망이의 몸짓과 먹빛과 꿈에 스며요.', '글씨의 모양은 몸에, 말의 뜻은 몸짓과 먹빛과 꿈에 스며요.')
-      .replace('`가상펫,펫,수묵,한지,붓,서예,캘리그라피,낱말,꿈,한글,동양화,먹그림`', '`가상펫,펫,수묵,한지,붓,서예,손글씨,캘리그라피,낱말,꿈,한글,동양화`')
-      .replace('`virtual pet,calligraphy,brush,hangul,korean,inkwash,cozy,dream,hanji,cute,letters,tiny,words`', '`virtual pet,calligraphy,brush,handwriting,hangul,korean,inkwash,cozy,dream,hanji,cute,letters,tiny`');
+      .replace(`\`${curKw.ko.text}\``, '`가상펫,펫,수묵,한지,붓,서예,손글씨,캘리그라피,낱말,꿈,한글,동양화`')
+      .replace(`\`${curKw.en.text}\``, '`virtual pet,calligraphy,brush,handwriting,hangul,korean,inkwash,cozy,dream,hanji,cute,letters,tiny`');
     const ra = checkStoreMetadata(a);
     assert.equal(ra.ok, false);
     assert.ok(ra.errors.some((e) => /3-1 긴 설명\(ko\).*손글씨 표현 잔존/.test(e)), ra.errors.join('\n'));

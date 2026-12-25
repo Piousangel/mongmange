@@ -170,7 +170,14 @@ export type SoundLayer = { sound: SoundId; volume: number; delayMs?: number };
 /** 루프가 도는 동안 everyMs마다 한 번씩 울리는 햅틱(시작 순간 포함). 루프를 멈추거나 진동·애도 설정이 막으면 그친다. */
 export type HapticLoop = { everyMs: number; haptic: Haptic };
 
-type CueBase = { bus: Bus; throttleMs: number; haptics: HapticBeat[]; hapticLoop?: HapticLoop };
+type CueBase = {
+  bus: Bus;
+  throttleMs: number;
+  haptics: HapticBeat[];
+  hapticLoop?: HapticLoop;
+  /** true면 애도·조용함(hapticsQuiet) 상태에서 소리까지 무음으로 둔다(예: 엽서 공유 완료음) */
+  silentWhenQuiet?: boolean;
+};
 
 export type SoundCue =
   | (CueBase & {
@@ -211,7 +218,8 @@ export type SoundEvent =
   | 'mongSleepy'
   | 'sealTak'
   | 'nameMelody'
-  | 'handover';
+  | 'handover'
+  | 'postcardShare';
 
 const impact = (style: ImpactStyle, atMs = 0): HapticBeat => ({ atMs, haptic: { kind: 'impact', style } });
 
@@ -271,4 +279,14 @@ export const SOUND_MAP: Record<SoundEvent, SoundCue> = {
   nameMelody: { type: 'oneShot', bus: 'voice', layers: [{ sound: 'name_melody_00', volume: 0.7 }], rateJitter: 0, throttleMs: 900, haptics: [impact('light', 120)] },
   // 건네기(V3: 말 한 마디를 몽망이에게 건네는 순간, I-086): light 한 번. 소리는 내지 않는다(몸에 붙는 획이 없어 strokeAttach도 없음). 3초 대답 몸짓에는 새 진동 0.
   handover: { type: 'oneShot', bus: 'sfx', layers: [], rateJitter: 0, throttleMs: 600, haptics: [impact('light')] },
+  // 9:16 한지 엽서 공유 완료 시 부드러운 오가닉 먹방울 착지음(애도·조용함·백그라운드에서는 무음, 햅틱은 triggerHaptic('postcardShare') 전담).
+  postcardShare: {
+    type: 'oneShot',
+    bus: 'sfx',
+    layers: [{ sound: 'ink_drop', volume: 0.42 }],
+    rateJitter: 0.02,
+    throttleMs: 900,
+    haptics: [],
+    silentWhenQuiet: true,
+  },
 };

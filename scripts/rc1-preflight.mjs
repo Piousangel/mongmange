@@ -87,6 +87,7 @@ const STORE_COPY_BANNED_RULES = [
   { label: '타사 상표·앱 이름 금지', re: /다마고치|\btamagotchi\b|\bfinch\b|\bcalm\b/i },
   { label: 'AI·방치형·v2 문구 금지', re: /인공지능|\bAI\b|방치형|하루\s*한\s*획|이레\s*\(7일\)|one\s+stroke\s+a\s+day|stroke\s+a\s+day/i },
   { label: '과장·단독 무료 약속 금지', re: /최초|유일|1위|최고의|완전\s*무료|어디로도|\bnever\b/i },
+  { label: '죄책감·벌칙·스트릭 압박 표현 금지', re: /죄책감|벌칙|스트릭|연속\s*기록|\bguilt\b|\bpenalty\b|\bstreaks?\b/i },
   {
     label: '위기 기능 공개 소개 금지',
     re: /이야기\s*나눌\s*곳|곁에\s*와\s*주는\s*말|위기\s*(?:대응|상담|지원|쪽지)|자살|자해|findahelpline|(?<!\d)(?:109|1388|1393|9-?8-?8|1737|1553|112|119|911)(?!\d)|\b(?:suicide|self-?harm|helpline|crisis|hotline|lifeline)\b/i,

@@ -33,6 +33,8 @@ export const backend: Backend = {
     try {
       const p = Audio.createAudioPlayer(SOUND_FILES[id]);
       p.loop = loop;
+      // 페이드인 시작 전 기본 1.0 버스트·클릭을 막기 위해 생성 직후 0으로 초기화한다
+      p.volume = 0;
       let ended: (() => void) | null = null;
       let removed = false;
       const sub = p.addListener('playbackStatusUpdate', (s) => {
@@ -40,10 +42,11 @@ export const backend: Backend = {
       });
       return {
         setVolume: (v) => {
-          if (!removed) p.volume = v;
+          if (!removed) p.volume = Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0;
         },
         setRate: (r) => {
-          if (!removed && r !== 1) p.setPlaybackRate(r);
+          const safe = Number.isFinite(r) ? Math.max(0.5, Math.min(2, r)) : 1;
+          if (!removed && safe !== 1) p.setPlaybackRate(safe);
         },
         play: () => {
           if (!removed) p.play();
@@ -53,6 +56,7 @@ export const backend: Backend = {
           removed = true;
           sub.remove();
           try {
+            p.volume = 0;
             p.pause();
             p.remove();
           } catch {

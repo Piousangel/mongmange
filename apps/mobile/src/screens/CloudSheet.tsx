@@ -19,7 +19,9 @@ import { dayName, formatTag, getLocale, t, type MessageKey } from '../i18n';
 import { BottomSheet } from '../ui/BottomSheet';
 import { KText, SANS, SERIF, track, useFontScale } from '../ui/type';
 import { Portrait } from './NameTag';
-import { cloudSidesStacked, isCloudInputErrorView, recoverErrorKey, recoverInputFontSize, textInputFontSize } from './screenA11yLayout';
+import { cloudSidesStacked, isCloudInputErrorView, recoverErrorKey, recoverInputFontSize, shouldAnnounceCloudView, spellCode, textInputFontSize } from './screenA11yLayout';
+
+export { spellCode };
 
 const C = PALETTE.day;
 
@@ -38,7 +40,7 @@ export function CloudSheet({ visible, onClose, cloud, record, entry, extra = NO_
     if (visible && !wasVisible.current) reopen(entry);
     wasVisible.current = visible;
   }, [visible, reopen, entry]);
-  useAnnounce(view);
+  useAnnounce(view, visible);
   return (
     <BottomSheet visible={visible} onClose={onClose} title={t('cloud.title')} theme="day" closable={closable} contentContainerStyle={styles.content} testID="cloud">
       <Body cloud={cloud} record={record} onClose={onClose} extra={extra} />
@@ -69,20 +71,23 @@ export function cloudRowState(record: ReturnType<typeof readRecord>): 'on' | 'of
   return 'on';
 }
 
-/** 갈래가 바뀔 때 첫 문장을 읽어 준다(같은 갈래 안의 입력 변화는 읽지 않고, 검증 오류 재제출은 매번 다시 읽는다) */
-function useAnnounce(view: CloudView) {
+/** 갈래가 바뀔 때 첫 문장을 읽어 준다(닫혀 있을 때는 무발화·prev 초기화, Android liveRegion 최초 중복 차단, 동일 오류 재제출은 양 플랫폼 재안내) */
+function useAnnounce(view: CloudView, visible: boolean) {
   const prev = useRef<string | null>(null);
   useEffect(() => {
     const line = announceLine(view);
-    if (!line) {
-      prev.current = null;
-      return;
-    }
-    if (line !== prev.current || isCloudInputErrorView(view)) {
-      prev.current = line;
-      AccessibilityInfo.announceForAccessibility(line);
-    }
-  }, [view]);
+    const isInputError = isCloudInputErrorView(view);
+    const res = shouldAnnounceCloudView({
+      visible,
+      line,
+      prev: prev.current,
+      isInputError,
+      hasLiveRegion: isInputError || view.v === 'busy',
+      os: Platform.OS,
+    });
+    prev.current = res.nextPrev;
+    if (res.announce && line) AccessibilityInfo.announceForAccessibility(line);
+  }, [view, visible]);
 }
 
 function announceLine(view: CloudView): string | null {
@@ -509,14 +514,6 @@ function monthNames(): string[] {
 }
 
 // ── 글귀 ──
-
-/** 스크린리더용: 글자를 하나씩, 묶음 사이는 쉼표 */
-export function spellCode(code: string): string {
-  return code
-    .split('-')
-    .map((g) => g.split('').join(' '))
-    .join(', ');
-}
 
 function CodeShow({ code, onWritten }: { code: string; onWritten: () => void }) {
   const [copied, setCopied] = useState<boolean | null>(null);

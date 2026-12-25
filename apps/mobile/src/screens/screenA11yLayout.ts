@@ -22,6 +22,69 @@ export function nightLineTop(o: { height: number; insetTop: number; titleBottom:
   return o.titleBottom > 0 ? Math.max(fallback, o.titleBottom + 14) : fallback;
 }
 
+/**
+ * 수면 중 일회성 안내(home-line) y:
+ * 노치 + 200% 큰 글씨에서 night.stillAsleep / night.soothe가 여러 줄로 래핑돼도 겹치지 않도록
+ * 측정된 부제 높이(subHeight) 아래에 14pt 여유를 두고, 측정 전에는 fs 비례 안전 간격을 둔다.
+ */
+export function nightToastTop(o: { height: number; nightLineY: number; subHeight: number; fs: number }): number {
+  const scale = Math.min(Math.max(1, Number.isFinite(o.fs) ? o.fs : 1), 2);
+  const fallbackGap = Math.round(52 * scale);
+  const afterSub = o.nightLineY + (o.subHeight > 0 ? o.subHeight + 14 : fallbackGap);
+  return Math.max(o.height * 0.3, afterSub);
+}
+
+/** 스크린리더용 코드 낱자 읽기: 글자를 하나씩, 묶음 사이는 쉼표(CloudSheet · NameTag 공용) */
+export function spellCode(code: string): string {
+  return code
+    .split('-')
+    .map((g) => g.split('').join(' '))
+    .join(', ');
+}
+
+/**
+ * CloudSheet 갈래·오류 음성 안내 결정(순수 함수):
+ * - 시트가 닫혀 있으면(visible=false) 발화하지 않고 prev를 null로 초기화한다(홈 위 오발화 차단).
+ * - Android에서 accessibilityLiveRegion="polite"가 있는 갈래(입력 오류·busy)의 최초/변경 문구는
+ *   TalkBack liveRegion이 이미 읽으므로 announceForAccessibility 중복 발화를 건너뛴다.
+ * - 같은 입력 오류를 재제출한 경우(line === prev && isInputError)는 liveRegion이 다시 읽지 않으므로 양 플랫폼 모두 재안내한다.
+ */
+export function shouldAnnounceCloudView(o: {
+  visible: boolean;
+  line: string | null;
+  prev: string | null;
+  isInputError: boolean;
+  hasLiveRegion: boolean;
+  os: string;
+}): { announce: boolean; nextPrev: string | null } {
+  if (!o.visible || !o.line) return { announce: false, nextPrev: null };
+  if (o.line === o.prev) {
+    return { announce: o.isInputError, nextPrev: o.line };
+  }
+  const androidLiveHandles = o.os === 'android' && o.hasLiveRegion;
+  return { announce: !androidLiveHandles, nextPrev: o.line };
+}
+
+/** BottomSheet 첫 제목 포커스 지연(ms, BottomSheet FOCUS_DELAY_MS와 동기화) */
+export const SHEET_FOCUS_DELAY_MS = 350;
+/** 이미 연령 미달(under) 상태로 MetricsSheet에 재진입할 때 제목 포커스 뒤로 미루는 지연(ms) */
+export const METRICS_UNDER_REENTRY_DELAY_MS = SHEET_FOCUS_DELAY_MS + 150;
+
+/**
+ * MetricsSheet iOS VoiceOver 연령 미달 안내 지연(ms):
+ * - 이미 열린 시트에서 needAge → under로 전환되면 0ms(즉시 발화)
+ * - 이미 under 상태로 시트에 재진입(wasVisible=false → visible=true)하면 BottomSheet 제목 포커스(FOCUS_DELAY_MS) 뒤로 미뤄 경합 해소
+ */
+export function metricsUnderAnnounceDelayMs(o: {
+  visible: boolean;
+  wasVisible: boolean;
+  kind: string;
+  os: string;
+}): number | null {
+  if (!o.visible || o.kind !== 'under' || o.os !== 'ios') return null;
+  return o.wasVisible ? 0 : METRICS_UNDER_REENTRY_DELAY_MS;
+}
+
 /** 맡겨 두기 나란히 비교 카드(Choose · RevertConfirm): 320px 또는 큰 글씨(200%)에서 2열이 넘치면 세로로 쌓는다 */
 export function cloudSidesStacked(width: number, fs: number): boolean {
   return Math.min(width, 560) - 40 < 2 * 150 * Math.min(fs, 2) + 12;

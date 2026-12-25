@@ -25,7 +25,7 @@ import { homeBrushField, homeMarkAlpha } from '../render/brushMotion';
 import { microAliveAt } from '../render/microAlive';
 import type { SlidePlan } from '../game/mealDrop';
 import { ITEM_DOT } from './V3Sheets';
-import { nightLineTop } from './screenA11yLayout';
+import { nightLineTop, nightToastTop } from './screenA11yLayout';
 import { CAPTION_FADE_MS, CAPTION_HOLD_MS, NIGHT_TITLE_K, inkstoneA11yActions, inkstoneGesture, nightTitleChange, v3HomeTitle } from '../game/v3Flow';
 
 const TIDE_NORMAL_MS = 2400;
@@ -413,12 +413,15 @@ export function GameHome({
   // 제목 아래 끝: 안내 한 줄은 늘 그 아래에 놓는다(세로 제목 길이·글자 크기와 상관없이 겹침 0)
   const [titleBottom, setTitleBottom] = useState(0);
   const [nightTitleBottom, setNightTitleBottom] = useState(0);
+  const [nightSootheH, setNightSootheH] = useState(0);
+  const [nightWakeH, setNightWakeH] = useState(0);
   // 이레 표지(7·14·21·28)는 제목 바로 아래 작은 글자 — 안내 한 줄은 그 아래로
   const showIre = !!v3?.ire && !v3.complete;
   const [ireH, setIreH] = useState(0);
   const below = titleBottom > 0 ? titleBottom + 16 + (showIre ? ireH + 6 : 0) : height * 0.3;
   const lineTop = below;
   const nightLineY = nightLineTop({ height, insetTop: insets.top, titleBottom: nightTitleBottom });
+  const nightToastY = nightToastTop({ height, nightLineY, subHeight: Math.max(soothe ? nightSootheH : 0, nightWakeH), fs });
   // 정 자막 띠: 몸 받침(바닥)과 사물 줄(아이콘 위 끝 = objectsY − 44) 사이 가운데
   const captionTop = Math.round((L.groundY + L.objectsY - 44) / 2 - 10);
   // 이름을 지은 순간: 몽망이가 세로 이름 쪽으로 고개를 돌려 바라본다(2-2 '부르기와 발견')
@@ -780,17 +783,25 @@ export function GameHome({
           >
             {v3Label ?? nightName(state.dayIndex)}
           </KText>
-          <Animated.View style={[styles.nightLine, { top: nightLineY }, soothSt]} pointerEvents="none">
+          <Animated.View
+            style={[styles.nightLine, { top: nightLineY }, soothSt]}
+            pointerEvents="none"
+            onLayout={(e) => setNightSootheH(e.nativeEvent.layout.height)}
+          >
             <KText style={[ui.line, styles.nightText]}>{t('night.soothe')}</KText>
           </Animated.View>
-          <Animated.View style={[styles.nightLine, { top: nightLineY }, wakeSt]} pointerEvents="none">
+          <Animated.View
+            style={[styles.nightLine, { top: nightLineY }, wakeSt]}
+            pointerEvents="none"
+            onLayout={(e) => setNightWakeH(e.nativeEvent.layout.height)}
+          >
             <KText style={[ui.line, styles.nightText]}>{t('night.stillAsleep', { time: wakeClock(sim.wakeableAt(state), state.clock.tzOffsetMin) })}</KText>
           </Animated.View>
         </>
       )}
       {!asleep && v3?.caption && <CaptionBand key={v3.caption.key} text={v3.caption.text} top={captionTop} />}
       {line !== '' && (
-        <KText style={[ui.line, { top: asleep ? Math.max(height * 0.3, nightLineY + 52) : lineTop, color: asleep ? PALETTE.night.textSub : PALETTE.day.textSub }]} pointerEvents="none" accessibilityLiveRegion="polite" testID="home-line">
+        <KText style={[ui.line, { top: asleep ? nightToastY : lineTop, color: asleep ? PALETTE.night.textSub : PALETTE.day.textSub }]} pointerEvents="none" accessibilityLiveRegion="polite" testID="home-line">
           {line}
         </KText>
       )}

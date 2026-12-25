@@ -178,6 +178,17 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
   const [crisisSession, setCrisisSession] = useState<CrisisSessionState>(CRISIS_SESSION_INITIAL);
   const crisisSessionRef = useRef<CrisisSessionState>(CRISIS_SESSION_INITIAL);
   const [crisisSheetOpen, setCrisisSheetOpen] = useState(false);
+  const closeCrisisNote = useCallback(() => {
+    const next = dismissCrisisNote(crisisSessionRef.current);
+    crisisSessionRef.current = next;
+    setCrisisSession(next);
+  }, []);
+  const openCrisisContactsFromNote = useCallback(() => {
+    const next = dismissCrisisNote(crisisSessionRef.current);
+    crisisSessionRef.current = next;
+    setCrisisSession(next);
+    setCrisisSheetOpen(true);
+  }, []);
   const [cloudOpen, setCloudOpen] = useState<false | 'default' | CloudEntry>(false);
   const [dataOpen, setDataOpen] = useState(false);
   const cloudFlag = useFeature('cloud');
@@ -1325,21 +1336,19 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
         </>
       )}
       {wordSheet.cover && <View style={[StyleSheet.absoluteFill, { backgroundColor: PALETTE.day.bg, zIndex: 100 }]} pointerEvents="none" testID="v3-privacy-cover" />}
-      {crisisSession.noteOpen && kind === 'day' && !noteOpen && !crisisSheetOpen && !wordSheet.open && !inkSheetOpen && nameSheet === null && (
-        <CrisisNote
-          onOpenContacts={() => {
-            const next = dismissCrisisNote(crisisSessionRef.current);
-            crisisSessionRef.current = next;
-            setCrisisSession(next);
-            setCrisisSheetOpen(true);
-          }}
-          onClose={() => {
-            const next = dismissCrisisNote(crisisSessionRef.current);
-            crisisSessionRef.current = next;
-            setCrisisSession(next);
-          }}
-        />
-      )}
+      {crisisSession.noteOpen &&
+        kind === 'day' &&
+        !noteOpen &&
+        !crisisSheetOpen &&
+        !wordSheet.open &&
+        !inkSheetOpen &&
+        nameSheet === null &&
+        cloudOpen === false &&
+        !dataOpen &&
+        !metricsOpen &&
+        !release && (
+          <CrisisNote onOpenContacts={openCrisisContactsFromNote} onClose={closeCrisisNote} />
+        )}
       {notifPromptShown && (
         <View
           style={[styles.prompt, { bottom: insets.bottom + 28, maxHeight: Math.max(160, height - insets.top - insets.bottom - 56) }]}

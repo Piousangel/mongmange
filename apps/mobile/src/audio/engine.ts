@@ -38,7 +38,8 @@ export interface Timers {
 
 const DUCK_ATTACK_MS = 200;
 const DUCK_RELEASE_MS = 400;
-const RAMP_STEP_MS = 40;
+/** 50Hz 페이드 틱: 40ms brushStroke 페이드인·80ms 가로채기에서도 계단식 볼륨 급변(클릭)을 없앤다 */
+const RAMP_STEP_MS = 20;
 /** 백그라운드로 가면 루프는 400ms에 페이드아웃(soundMap 기기 규칙) */
 const BG_FADE_MS = 400;
 const ONE_SHOT_MAX_MS = 8000;
@@ -46,6 +47,11 @@ const ONE_SHOT_MAX_MS = 8000;
 const HAPTIC_LOOP_MAX_MS = 30000;
 
 const dbToGain = (db: number) => Math.pow(10, db / 20);
+/** 시작·끝 기울기가 0인 S-커브(smoothstep) 페이드 곡선 — 페이드 경계의 클릭·팝 노이즈 완화 */
+export function smoothFade(u: number): number {
+  const x = Number.isFinite(u) ? Math.max(0, Math.min(1, u)) : 0;
+  return x * x * (3 - 2 * x);
+}
 
 interface Playing {
   key: number;
@@ -69,8 +75,10 @@ export class SoundEngine {
   private ticker: unknown = null;
   private seq = 0;
   private suspended = false;
-  /** 애도 날 등 앱이 햅틱을 통째로 막는 상태(설정 '진동'과 별개). 소리는 그대로 */
+  /** 애도 날 등 앱이 햅틱을 통째로 막는 상태(설정 '진동'과 별개). 일반 소리는 그대로, silentWhenQuiet 큐는 무음 */
   private hapticsQuiet = false;
+  /** 백그라운드·애도·진동 끔 전환마다 올려 예약된 지연 햅틱이 복귀 뒤 오발화하지 않게 차단 */
+  private hapticEpoch = 0;
   /** 돌고 있는 루프 햅틱(갈기). 이벤트당 하나 */
   private hapticLoops = new Map<SoundEvent, unknown>();
   /** 화면이 원하는 환경음(ambience 루프). 소리를 껐거나 백그라운드여도 기억했다가 되살린다(리뷰 C1) */
@@ -88,14 +96,20 @@ export class SoundEngine {
     this.settings = s;
     if (!s.soundEnabled) this.stopAll(150);
     else if (!wasOn) this.restoreAmbience();
-    if (!s.hapticsEnabled) this.stopHapticLoops();
+    if (!s.hapticsEnabled) {
+      this.hapticEpoch++;
+      this.stopHapticLoops();
+    }
     this.applyVolumes();
   }
 
-  /** 애도 날: 켜면 햅틱을 하나도 울리지 않는다(이미 예약된 박·돌던 갈기 진동도 멈춤). 소리는 그대로 */
+  /** 애도 날: 켜면 햅틱을 하나도 울리지 않는다(이미 예약된 박·돌던 갈기 진동도 멈춤). silentWhenQuiet 큐는 소리도 무음 */
   setHapticsQuiet(on: boolean) {
     this.hapticsQuiet = on;
-    if (on) this.stopHapticLoops();
+    if (on) {
+      this.hapticEpoch++;
+      this.stopHapticLoops();
+    }
   }
 
   /** 지금 원하는 환경음(테스트·디버그) */
@@ -131,6 +145,8 @@ export class SoundEngine {
     const last = this.lastEventAt.get(event);
     if (cue.bus === 'ambience' && cue.type !== 'oneShot') this.wantAmbience = event;
     if (this.suspended) return false;
+    if (cue.silentWhenQuiet && this.hapticsQuiet) return false;
+    if (!this.settings.soundEnabled && cue.haptics.length === 0 && !cue.hapticLoop) return false;
     if (cue.throttleMs > 0 && last !== undefined && t - last < cue.throttleMs) return false;
     this.lastEventAt.set(event, t);
     this.haptics(cue, event);
@@ -154,7 +170,7 @@ export class SoundEngine {
     const ms = cue.type === 'oneShot' ? 80 : cue.fadeOutMs;
     if (this.wantAmbience === event) this.wantAmbience = null;
     this.stopHapticLoop(event);
-    for (const p of this.playing) if (p.event === event) this.fadeTo(p, 0, ms, true);
+    for (const p of [...this.playing]) if (p.event === event) this.fadeTo(p, 0, ms, true);
   }
 
   /** 붓 획: 손가락 속도(px/s)로 느린·빠른 루프 섞기 */
@@ -163,8 +179,9 @@ export class SoundEngine {
     if (cue.type !== 'speedBlendLoop') return;
     const p = this.playing.find((x) => x.event === 'brushStroke' && x.fadeTarget > 0);
     if (!p || p.voices.length < 2) return;
-    const k = Math.min(1, Math.max(0, (pxPerS - cue.slowPxS) / (cue.fastPxS - cue.slowPxS)));
-    const moving = Math.min(1, pxPerS / cue.slowPxS);
+    const speed = Number.isFinite(pxPerS) ? Math.max(0, pxPerS) : 0;
+    const k = Math.min(1, Math.max(0, (speed - cue.slowPxS) / (cue.fastPxS - cue.slowPxS)));
+    const moving = Math.min(1, speed / cue.slowPxS);
     const level = cue.idleVolumeRatio + (1 - cue.idleVolumeRatio) * moving;
     p.voices[0]!.base = cue.volume * level * Math.cos((k * Math.PI) / 2);
     p.voices[1]!.base = cue.volume * level * Math.sin((k * Math.PI) / 2);
@@ -174,8 +191,9 @@ export class SoundEngine {
   /** 앱이 백그라운드로: 루프 400ms 페이드아웃 후 정지. 원샷은 그대로 끝나게 둔다 */
   suspend() {
     this.suspended = true;
+    this.hapticEpoch++;
     this.stopHapticLoops();
-    for (const p of this.playing) if (p.loop) this.fadeTo(p, 0, BG_FADE_MS, true);
+    for (const p of [...this.playing]) if (p.loop) this.fadeTo(p, 0, BG_FADE_MS, true);
   }
   /** 앞으로 돌아옴: 원하던 환경음을 다시 튼다(손 루프는 손을 다시 대야 난다) */
   resume() {
@@ -191,7 +209,7 @@ export class SoundEngine {
   }
 
   stopAll(ms = 150) {
-    for (const p of this.playing) this.fadeTo(p, 0, ms, true);
+    for (const p of [...this.playing]) this.fadeTo(p, 0, ms, true);
   }
 
   // ── 내부 ──────────────────────────────────────────────
@@ -211,9 +229,10 @@ export class SoundEngine {
 
   private haptics(cue: SoundCue, event: SoundEvent) {
     if (!this.canHaptic()) return;
+    const epoch = this.hapticEpoch;
     for (const beat of cue.haptics) {
       if (beat.atMs <= 0) this.fireHaptic(beat.haptic);
-      else this.timers.setTimeout(() => this.fireHaptic(beat.haptic), beat.atMs);
+      else this.timers.setTimeout(() => epoch === this.hapticEpoch && this.fireHaptic(beat.haptic), beat.atMs);
     }
     if (cue.hapticLoop && !this.hapticLoops.has(event)) this.startHapticLoop(event, cue.hapticLoop);
   }
@@ -294,7 +313,13 @@ export class SoundEngine {
           ended++;
           if (ended >= voices.length) this.remove(p);
         });
-        if (layer.delayMs && layer.delayMs > 0) this.timers.setTimeout(() => this.playing.includes(p) && vv.v.play(), layer.delayMs);
+        if (layer.delayMs && layer.delayMs > 0) {
+          this.timers.setTimeout(() => {
+            if (!this.suspended && this.settings.soundEnabled && p.fadeTarget > 0 && this.playing.includes(p)) {
+              vv.v.play();
+            }
+          }, layer.delayMs);
+        }
       });
       // 끝 알림을 놓쳐도 자리를 영원히 차지하지 않게(가장 긴 원샷 4.8초)
       this.timers.setTimeout(() => this.remove(p), ONE_SHOT_MAX_MS);
@@ -313,12 +338,12 @@ export class SoundEngine {
   private fadeTo(p: Playing, target: number, ms: number, stop: boolean) {
     p.fadeTarget = target;
     p.stopWhenSilent = stop && target === 0;
-    if (ms <= 0) {
+    if (ms <= 0 || Math.abs(p.fade - target) <= 1e-6) {
       p.fade = target;
       if (p.stopWhenSilent) this.remove(p);
       else this.applyVolumes();
     } else {
-      p.fadeRate = Math.abs(p.fade - target) / ms || 1;
+      p.fadeRate = Math.abs(p.fade - target) / ms;
       this.ensureTicker();
     }
     this.recomputeDuck();
@@ -382,7 +407,14 @@ export class SoundEngine {
   }
 
   private applyVolumes() {
-    const master = this.settings.masterVolume;
-    for (const p of this.playing) for (const x of p.voices) x.v.setVolume(Math.max(0, Math.min(1, x.base * p.fade * this.duck[p.bus] * master)));
+    const master = Number.isFinite(this.settings.masterVolume) ? Math.max(0, Math.min(1, this.settings.masterVolume)) : 1;
+    for (const p of this.playing) {
+      const fadeGain = smoothFade(p.fade);
+      const busGain = this.duck[p.bus];
+      for (const x of p.voices) {
+        const base = Number.isFinite(x.base) ? Math.max(0, x.base) : 0;
+        x.v.setVolume(Math.max(0, Math.min(1, base * fadeGain * busGain * master)));
+      }
+    }
   }
 }
