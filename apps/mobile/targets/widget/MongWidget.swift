@@ -1,20 +1,156 @@
-// 몽망이 위젯 자리(C10). 화면은 C3 몫 — 지금은 한지색 빈 칸 + App Group 값 하나를 읽어 작게 보여 준다(리허설 12-12 확인용).
+// 몽망이 홈·잠금화면 한지 위젯(iOS 16.4+).
 // 계약: App Group·키는 apps/mobile/src/widget/contract.ts와 같은 문자열(test/c10-native.test.ts가 고정).
-// 재촉 신호 금지(D-03 보강 ④): 글자·숫자·스트릭을 위젯에 새로 넣는 일은 C3에서 문구 검수와 함께.
+// 정책: 스스로 새로 고치지 않고(.never) 앱이 값을 쓸 때만 WidgetBridge가 다시 그린다.
+// R11 zero-trace · K3 안전 가드: 수면 시각·수면 길이·스트릭 숫자·건강 지표·원문 없이 이름과 잔잔한 한지 상태만 표시한다.
 import SwiftUI
 import WidgetKit
 
 private let appGroup = "group.com.piousangel.mongmange"
 private let valueKey = "mong.widget.v1"
 
+private struct MongWidgetPayload: Decodable {
+  let v: Int?
+  let name: String?
+  let state: String?
+  let timeOfDay: String?
+  let season: String?
+  let lunar: String?
+  let tone: String?
+  let bgHex: String?
+  let inkHex: String?
+  let note: String?
+  let quiet: Bool?
+  let locale: String?
+}
+
 struct MongEntry: TimelineEntry {
   let date: Date
-  let value: String?
+  let name: String
+  let state: String
+  let tone: String
+  let lunar: String
+  let bgHex: String
+  let inkHex: String
+  let note: String
+  let quiet: Bool
+  let locale: String
+
+  static let neutral = MongEntry(
+    date: Date(),
+    name: "",
+    state: "awake",
+    tone: "hanji",
+    lunar: "full",
+    bgHex: "#EFE8DA",
+    inkHex: "#2B2A28",
+    note: "",
+    quiet: false,
+    locale: "ko"
+  )
+
+  static func decode(raw: String?, date: Date = Date()) -> MongEntry {
+    guard let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !trimmed.isEmpty else {
+      return MongEntry(
+        date: date,
+        name: "",
+        state: "awake",
+        tone: "hanji",
+        lunar: "full",
+        bgHex: "#EFE8DA",
+        inkHex: "#2B2A28",
+        note: "",
+        quiet: false,
+        locale: "ko"
+      )
+    }
+    // 1.0 평문 이름 하위 호환
+    if !trimmed.hasPrefix("{") {
+      return MongEntry(
+        date: date,
+        name: String(trimmed.prefix(12)),
+        state: "awake",
+        tone: "hanji",
+        lunar: "full",
+        bgHex: "#EFE8DA",
+        inkHex: "#2B2A28",
+        note: "",
+        quiet: false,
+        locale: "ko"
+      )
+    }
+    guard let data = trimmed.data(using: .utf8),
+          let decoded = try? JSONDecoder().decode(MongWidgetPayload.self, from: data) else {
+      return MongEntry(
+        date: date,
+        name: "",
+        state: "awake",
+        tone: "hanji",
+        lunar: "full",
+        bgHex: "#EFE8DA",
+        inkHex: "#2B2A28",
+        note: "",
+        quiet: false,
+        locale: "ko"
+      )
+    }
+    let quiet = decoded.quiet ?? false
+    let mood = ["awake", "sleepy", "asleep"].contains(decoded.state ?? "") ? (decoded.state ?? "awake") : "awake"
+    let tone = ["hanji", "dusk", "ink"].contains(decoded.tone ?? "") ? (decoded.tone ?? "hanji") : (mood == "asleep" ? "ink" : "hanji")
+    let lunar = ["new", "waxing", "full", "waning"].contains(decoded.lunar ?? "") ? (decoded.lunar ?? "full") : "full"
+    let locale = decoded.locale == "en" ? "en" : "ko"
+    let safeName = String((decoded.name ?? "").trimmingCharacters(in: .whitespacesAndNewlines).prefix(12))
+    let safeNote = quiet ? "" : String((decoded.note ?? "").trimmingCharacters(in: .whitespacesAndNewlines).prefix(32))
+    let fallbackBg = tone == "ink" ? "#181C28" : (tone == "dusk" ? "#E8DFCE" : "#EFE8DA")
+    let fallbackInk = tone == "ink" ? "#E9E2D2" : "#2B2A28"
+    let bgHex = quiet ? (mood == "asleep" ? "#181C28" : "#EFE8DA") : (decoded.bgHex ?? fallbackBg)
+    let inkHex = quiet ? (mood == "asleep" ? "#E9E2D2" : "#2B2A28") : (decoded.inkHex ?? fallbackInk)
+    return MongEntry(
+      date: date,
+      name: safeName,
+      state: mood,
+      tone: tone,
+      lunar: lunar,
+      bgHex: bgHex,
+      inkHex: inkHex,
+      note: safeNote,
+      quiet: quiet,
+      locale: locale
+    )
+  }
+
+  var isDarkTone: Bool {
+    tone == "ink" || state == "asleep"
+  }
+
+  var accessibilitySummary: String {
+    let display = name.isEmpty ? (locale == "en" ? "Mongmangi" : "몽망이") : name
+    if quiet { return display }
+    if locale == "en" {
+      let moodText = state == "asleep" ? "resting" : (state == "sleepy" ? "sleepy" : "awake")
+      return "\(display), \(moodText)"
+    }
+    let moodText = state == "asleep" ? "쉬는 중" : (state == "sleepy" ? "졸림" : "깨어 있음")
+    return "\(display), \(moodText)"
+  }
+}
+
+private extension Color {
+  init(hexString: String, fallback: Color) {
+    let cleaned = hexString.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "#", with: "")
+    guard cleaned.count == 6, let value = UInt64(cleaned, radix: 16) else {
+      self = fallback
+      return
+    }
+    let r = Double((value >> 16) & 0xFF) / 255.0
+    let g = Double((value >> 8) & 0xFF) / 255.0
+    let b = Double(value & 0xFF) / 255.0
+    self = Color(red: r, green: g, blue: b)
+  }
 }
 
 struct MongProvider: TimelineProvider {
   func placeholder(in context: Context) -> MongEntry {
-    MongEntry(date: Date(), value: nil)
+    MongEntry.neutral
   }
 
   func getSnapshot(in context: Context, completion: @escaping (MongEntry) -> Void) {
@@ -27,22 +163,262 @@ struct MongProvider: TimelineProvider {
   }
 
   private func read() -> MongEntry {
-    MongEntry(date: Date(), value: UserDefaults(suiteName: appGroup)?.string(forKey: valueKey))
+    let raw = UserDefaults(suiteName: appGroup)?.string(forKey: valueKey)
+    return MongEntry.decode(raw: raw)
+  }
+}
+
+/// 미니 수묵 몽망이 실루엣(홈·잠금화면 공용)
+private struct MongSumiMotifView: View {
+  let state: String
+  let isDark: Bool
+  let quiet: Bool
+  let compact: Bool
+  let accented: Bool
+
+  var body: some View {
+    let bodyColor: Color = accented ? .primary : (isDark ? Color(red: 0.19, green: 0.18, blue: 0.17) : Color(red: 0.15, green: 0.145, blue: 0.14))
+    let rimColor: Color = accented ? .primary.opacity(0.6) : (isDark ? Color(red: 0.85, green: 0.78, blue: 0.65).opacity(0.7) : .clear)
+    let eyeColor: Color = accented ? Color.black.opacity(0.85) : (isDark ? Color(red: 0.91, green: 0.89, blue: 0.82) : Color(red: 0.94, green: 0.91, blue: 0.85))
+    let haloColor: Color = accented ? .primary.opacity(0.16) : (isDark ? Color(red: 0.45, green: 0.49, blue: 0.63).opacity(0.22) : Color(red: 0.55, green: 0.51, blue: 0.45).opacity(0.18))
+    let size: CGFloat = compact ? 28 : 54
+
+    ZStack {
+      // 한지 바닥 먹 고임
+      Ellipse()
+        .fill(haloColor)
+        .frame(width: size * 0.92, height: size * 0.22)
+        .offset(y: size * 0.34)
+
+      // 붓 꼬리 실루엣
+      Capsule()
+        .fill(bodyColor)
+        .frame(width: size * 0.16, height: size * 0.42)
+        .rotationEffect(.degrees(quiet || state == "asleep" ? 34 : 22))
+        .offset(x: size * 0.34, y: size * 0.04)
+
+      // 두 귀
+      HStack(spacing: size * 0.18) {
+        Capsule()
+          .fill(bodyColor)
+          .frame(width: size * 0.14, height: size * 0.28)
+          .rotationEffect(.degrees(-12))
+        Capsule()
+          .fill(bodyColor)
+          .frame(width: size * 0.14, height: size * 0.28)
+          .rotationEffect(.degrees(12))
+      }
+      .offset(y: -size * 0.28)
+
+      // 둥근 수묵 몸
+      RoundedRectangle(cornerRadius: size * 0.36, style: .continuous)
+        .fill(bodyColor)
+        .overlay(
+          RoundedRectangle(cornerRadius: size * 0.36, style: .continuous)
+            .stroke(rimColor, lineWidth: compact ? 0.8 : 1.2)
+        )
+        .frame(width: size * 0.76, height: size * 0.62)
+        .offset(y: size * 0.04)
+
+      // 눈: 깨어 있음(점) · 졸림(짧은 선) · 쉬는 중(부드러운 감은 호)
+      HStack(spacing: size * 0.16) {
+        if state == "asleep" {
+          Capsule()
+            .fill(eyeColor)
+            .frame(width: size * 0.14, height: max(1.3, size * 0.036))
+          Capsule()
+            .fill(eyeColor)
+            .frame(width: size * 0.14, height: max(1.3, size * 0.036))
+        } else if state == "sleepy" {
+          Capsule()
+            .fill(eyeColor)
+            .frame(width: size * 0.12, height: max(1.5, size * 0.045))
+          Capsule()
+            .fill(eyeColor)
+            .frame(width: size * 0.12, height: max(1.5, size * 0.045))
+        } else {
+          Circle()
+            .fill(eyeColor)
+            .frame(width: max(2.8, size * 0.095), height: max(2.8, size * 0.095))
+          Circle()
+            .fill(eyeColor)
+            .frame(width: max(2.8, size * 0.095), height: max(2.8, size * 0.095))
+        }
+      }
+      .offset(y: size * 0.02)
+    }
+    .frame(width: size, height: size)
   }
 }
 
 struct MongWidgetView: View {
   let entry: MongEntry
+  @Environment(\.widgetFamily) private var family
+  @Environment(\.colorScheme) private var colorScheme
+  @Environment(\.widgetRenderingMode) private var renderingMode
+
+  private var isAccented: Bool {
+    renderingMode != .fullColor
+  }
+
+  private var effectiveDark: Bool {
+    entry.isDarkTone || colorScheme == .dark
+  }
+
+  private var backgroundColor: Color {
+    if effectiveDark && !entry.isDarkTone {
+      return Color(hexString: "#1E212B", fallback: Color("$widgetBackground"))
+    }
+    return Color(hexString: entry.bgHex, fallback: Color("$widgetBackground"))
+  }
+
+  private var primaryTextColor: Color {
+    if effectiveDark && !entry.isDarkTone {
+      return Color(hexString: "#EAE3D4", fallback: Color("$accent"))
+    }
+    return Color(hexString: entry.inkHex, fallback: Color("$accent"))
+  }
+
+  private var secondaryTextColor: Color {
+    effectiveDark ? Color(red: 0.75, green: 0.72, blue: 0.66) : Color(red: 0.42, green: 0.40, blue: 0.36)
+  }
+
+  private var showSealDot: Bool {
+    !entry.quiet && !isAccented
+  }
 
   var body: some View {
-    let content = Text(entry.value ?? "")
-      .font(.caption2)
-      .foregroundColor(Color("$accent"))
-      .frame(maxWidth: .infinity, maxHeight: .infinity)
+    let view = contentForFamily
+      .accessibilityElement(children: .combine)
+      .accessibilityLabel(entry.accessibilitySummary)
+
     if #available(iOSApplicationExtension 17.0, *) {
-      content.containerBackground(for: .widget) { Color("$widgetBackground") }
+      view.containerBackground(for: .widget) {
+        if family == .systemSmall || family == .systemMedium {
+          widgetBackdrop
+        } else {
+          Color.clear
+        }
+      }
     } else {
-      content.background(Color("$widgetBackground"))
+      if family == .systemSmall || family == .systemMedium {
+        view.background(widgetBackdrop)
+      } else {
+        view
+      }
+    }
+  }
+
+  @ViewBuilder
+  private var widgetBackdrop: some View {
+    ZStack {
+      backgroundColor
+      RadialGradient(
+        colors: [
+          effectiveDark ? Color.white.opacity(0.05) : Color.white.opacity(0.28),
+          .clear,
+        ],
+        center: .topLeading,
+        startRadius: 6,
+        endRadius: 150
+      )
+    }
+  }
+
+  @ViewBuilder
+  private var contentForFamily: some View {
+    switch family {
+    case .accessoryCircular:
+      ZStack {
+        MongSumiMotifView(state: entry.state, isDark: true, quiet: entry.quiet, compact: true, accented: true)
+          .widgetAccentable()
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+    case .accessoryRectangular:
+      HStack(spacing: 8) {
+        MongSumiMotifView(state: entry.state, isDark: true, quiet: entry.quiet, compact: true, accented: true)
+          .widgetAccentable()
+        VStack(alignment: .leading, spacing: 2) {
+          Text(entry.name)
+            .font(.system(.headline, design: .serif))
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
+          if !entry.quiet && !entry.note.isEmpty {
+            Text(entry.note)
+              .font(.system(.caption2, design: .serif))
+              .opacity(0.8)
+              .lineLimit(1)
+              .minimumScaleFactor(0.75)
+          }
+        }
+        Spacer(minLength: 0)
+      }
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+
+    case .accessoryInline:
+      Text(entry.name.isEmpty ? (entry.locale == "en" ? "Mongmangi" : "몽망이") : entry.name)
+        .font(.system(.caption, design: .serif))
+
+    case .systemMedium:
+      HStack(spacing: 14) {
+        MongSumiMotifView(state: entry.state, isDark: effectiveDark, quiet: entry.quiet, compact: false, accented: isAccented)
+          .widgetAccentable()
+        VStack(alignment: .leading, spacing: 5) {
+          HStack(spacing: 6) {
+            Text(entry.name)
+              .font(.system(.subheadline, design: .serif))
+              .foregroundColor(primaryTextColor)
+              .lineLimit(1)
+              .minimumScaleFactor(0.75)
+            if showSealDot {
+              RoundedRectangle(cornerRadius: 2, style: .continuous)
+                .fill(Color(red: 0.72, green: 0.25, blue: 0.20))
+                .frame(width: 7, height: 7)
+            }
+          }
+          if !entry.quiet && !entry.note.isEmpty {
+            Text(entry.note)
+              .font(.system(.caption, design: .serif))
+              .foregroundColor(secondaryTextColor)
+              .lineLimit(2)
+              .minimumScaleFactor(0.8)
+          }
+        }
+        Spacer(minLength: 0)
+      }
+      .padding(14)
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+    default:
+      ZStack(alignment: .topTrailing) {
+        VStack(spacing: 6) {
+          MongSumiMotifView(state: entry.state, isDark: effectiveDark, quiet: entry.quiet, compact: false, accented: isAccented)
+            .widgetAccentable()
+          Text(entry.name)
+            .font(.system(.footnote, design: .serif))
+            .foregroundColor(primaryTextColor)
+            .lineLimit(1)
+            .minimumScaleFactor(0.75)
+          if !entry.quiet && !entry.note.isEmpty {
+            Text(entry.note)
+              .font(.system(.caption2, design: .serif))
+              .foregroundColor(secondaryTextColor)
+              .lineLimit(1)
+              .minimumScaleFactor(0.75)
+          }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+
+        if showSealDot {
+          RoundedRectangle(cornerRadius: 2, style: .continuous)
+            .fill(Color(red: 0.72, green: 0.25, blue: 0.20))
+            .frame(width: 7, height: 7)
+            .padding(2)
+        }
+      }
+      .padding(10)
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
   }
 }
@@ -55,7 +431,7 @@ struct MongWidget: Widget {
       MongWidgetView(entry: entry)
     }
     .configurationDisplayName("mongmangE")
-    .supportedFamilies([.systemSmall])
+    .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
   }
 }
 

@@ -128,10 +128,6 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
   const look = useMongLook(state);
   const strokeInks = useStrokeInks(state);
   const [inkChanging, setInkChanging] = useState(false);
-  // 위젯 값(이름 한 줄): 기동 뒤 한 번 + 이름이 바뀔 때. 같은 값은 sync가 걸러낸다
-  useEffect(() => {
-    syncWidgetValue(state);
-  }, [state]);
   const inkChoiceOn = useFeature('inkChoice');
   const namingOn = useFeature('naming');
   // M2 이름 짓기 창. then = 닫힌 뒤 이어서 할 일(A 시점: 이름 → 인장 '탁' → 잠, D-20 개정 줄)
@@ -511,7 +507,15 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
                 // 다 돌아오면 비운다: 붓 화면에 다녀와 홈이 다시 마운트돼도 지난 이동·놓은 점을 다시 재생하지 않는다(PM 리뷰)
                 later(() => setMealSlide((cur) => (cur && cur.key === key ? null : cur)), plan.moveMs + plan.holdMs + plan.returnMs);
                 later(() => setCue({ kind: cueKind, intensity: 2, net: false, fromX: drop.x, fromY: drop.y, key: ++cueSeq.current }), plan.moveMs);
-              } else setCue({ kind: cueKind, intensity: 2, net: false, fromX: width * 0.2, fromY: w.objectsY, key: ++cueSeq.current }); // v3 벼루 = 왼쪽 칸
+                later(() => {
+                  if (!sleepRelease.current?.isActive() && kindRef.current === 'day') sound.play('inkDropLand');
+                }, plan.moveMs + DRINK_MS);
+              } else {
+                setCue({ kind: cueKind, intensity: 2, net: false, fromX: width * 0.2, fromY: w.objectsY, key: ++cueSeq.current }); // v3 벼루 = 왼쪽 칸
+                later(() => {
+                  if (!sleepRelease.current?.isActive() && kindRef.current === 'day') sound.play('inkDropLand');
+                }, DRINK_MS);
+              }
               announce(t('v3.fed.a11y', { item: t(`v3.item.${e.item}`) }));
               break;
             }
@@ -936,6 +940,17 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
     return { week, sketch: v3.ireSketchLayout(week, v3.ireWeekObjects(full, week)) };
   }, [developed, state, snap.v3]); // eslint-disable-line react-hooks/exhaustive-deps -- full은 state·snap.v3에서 만든다
   const shareRestricted = state ? isCrisisDay(crisisSession, state.dayIndex) : false;
+  // 위젯 동기화: 시간대·계절 한지 상태 + K3 위기/애도 중립 가드(같은 페이로드는 sync가 중복 차단)
+  useEffect(() => {
+    syncWidgetValue(state, {
+      nowMs: nowT,
+      sleepy: !!state && state.phase === 'awake' && sim.canPutToSleep(state, nowT),
+      mourn: mournNow,
+      crisis: shareRestricted,
+      locale,
+    });
+  }, [state, nowT, mournNow, shareRestricted, locale]);
+  const quietActive = !textAllowed(nowT, quietUntil);
   const gentleVariation = useMemo(() => {
     if (!state || kind !== 'day' || reveal !== 'all' || mournNow || shareRestricted || lightReturn.current) return null;
     if (!textAllowed(nowT, quietUntil)) return null;
@@ -1119,6 +1134,8 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
         naming={namingOn ? { name: displayName(state), onCall: callName } : null}
         v3={v3Home}
         gentleNote={gentleNote}
+        quietActive={quietActive}
+        releasing={release !== null}
         actions={{
           onBrush: () => {
             if (sleepRelease.current?.isActive()) return;

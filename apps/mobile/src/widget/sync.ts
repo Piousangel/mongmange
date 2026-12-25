@@ -1,10 +1,17 @@
-// 앱 → 위젯 값 동기화(A4 마무리). 1.0 위젯 값은 몽망이 이름 한 줄뿐 — 쓴 말·카드 글귀·날 수·연속 기록·재촉 문구는 넣지 않는다
-// (개인정보 V15, '재촉 없음' D-26). 애도 날에도 이름 그대로. 위젯 화면은 C3 몫이라 값 모양은 여기 한 곳만 바꾸면 된다.
+// 앱 → 위젯 값 동기화(하위 호환 + 시간대·계절 한지 위젯 상태 확장).
+// - widgetValueOf(state): 1.0 계약 그대로 이름 한 줄만 반환(기존 테스트·단순 호출 100% 보존).
+// - createWidgetSync(write): ctx가 없으면 이름 한 줄, ctx가 있으면 R11 zero-trace & K3 중립 가드를 거친 v2 한지 JSON을 쓴다.
+// - 쓴 말·수면 시각·수면 길이·연속 기록 숫자·재촉 문구·PII는 절대 싣지 않는다.
 import type { sim } from '@mong/core';
 import { t } from '../i18n';
+import { buildWidgetState, encodeWidgetPayload, type WidgetSyncContext } from './state';
 import { writeWidgetValue } from './value';
 
-/** 위젯에 보일 값. 이름이 없으면 기본 이름 */
+export type { WidgetSyncContext } from './state';
+
+type SyncableState = (Pick<sim.State, 'name'> & Partial<Pick<sim.State, 'phase' | 'clock' | 'cards' | 'dayIndex'>> & { mourning?: boolean }) | null | undefined;
+
+/** 위젯에 보일 이름 한 줄(1.0 계약). 이름이 없으면 기본 이름 */
 export function widgetValueOf(state: Pick<sim.State, 'name'> | null | undefined): string {
   return state?.name?.text || t('name.default');
 }
@@ -12,8 +19,8 @@ export function widgetValueOf(state: Pick<sim.State, 'name'> | null | undefined)
 /** 마지막으로 쓴 값을 메모리에만 기억해 같은 값은 다시 쓰지 않는다. 실패(false·예외)는 기억하지 않는다 */
 export function createWidgetSync(write: (value: string) => boolean) {
   let last: string | null = null;
-  return (state: Pick<sim.State, 'name'> | null | undefined): void => {
-    const value = widgetValueOf(state);
+  return (state: SyncableState, ctx?: WidgetSyncContext): void => {
+    const value = ctx ? encodeWidgetPayload(buildWidgetState(state, ctx)) : widgetValueOf(state);
     if (value === last) return;
     try {
       if (write(value)) last = value;

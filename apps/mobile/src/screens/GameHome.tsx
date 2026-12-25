@@ -22,6 +22,7 @@ import { inkPickerOpen } from '../game/look';
 import { BUSY_RUN_MS, busyDropPath } from '../render/busyTurn';
 import { CUE, DRINK_MS, NO_CUE, answerDt, answerPose, drinks, skipCue, type CueValue } from '../render/answer';
 import { homeBrushField, homeMarkAlpha } from '../render/brushMotion';
+import { microAliveAt } from '../render/microAlive';
 import type { SlidePlan } from '../game/mealDrop';
 import { ITEM_DOT } from './V3Sheets';
 import { nightLineTop } from './screenA11yLayout';
@@ -101,6 +102,8 @@ export function GameHome({
   naming = null,
   v3 = null,
   gentleNote = null,
+  quietActive = false,
+  releasing = false,
 }: {
   state: sim.State;
   now: number;
@@ -129,6 +132,10 @@ export function GameHome({
   v3?: V3Home | null;
   /** 무죄책감 계절·달 위상·누적 만남 붓끝 한 줄(조용한 낮 홈 보조 인사) */
   gentleNote?: string | null;
+  /** M4 72h 조용한 구간 활성 여부(마이크로 생명감 비간섭 가드) */
+  quietActive?: boolean;
+  /** V8 연적 2초 풀림 구간 활성 여부(마이크로 생명감 비간섭 가드) */
+  releasing?: boolean;
 }) {
   const { width, height } = useWindowDimensions();
   useSyncReduceMotion();
@@ -194,10 +201,23 @@ export function GameHome({
   const heartTint = mournHome ? undefined : (v3?.heart?.tint ?? undefined);
   // v3 마시고 대답(V7 최소판): 신호가 올 때마다 시작 시각을 잡는다
   const cue = useSharedValue<CueValue>(NO_CUE);
+  const feedAt = useSharedValue(-1e9);
+  const quietSV = useSharedValue(quietActive);
+  const releasingSV = useSharedValue(releasing);
+  useEffect(() => {
+    quietSV.value = quietActive;
+  }, [quietActive, quietSV]);
+  useEffect(() => {
+    releasingSV.value = releasing;
+  }, [releasing, releasingSV]);
   const cueKey = v3?.cue?.key ?? -1;
   useEffect(() => {
     const c = v3?.cue;
-    if (c) cue.value = { ...c, at: clock.value };
+    if (c) {
+      const at = clock.value;
+      cue.value = { ...c, at };
+      if (c.kind === CUE.meal || c.kind === CUE.mealBow || c.kind === CUE.treat) feedAt.value = at;
+    }
   }, [cueKey]); // eslint-disable-line react-hooks/exhaustive-deps -- key가 바뀔 때만 한 번(같은 신호로 다시 그릴 때 재생하지 않는다)
   // R9: 대답이 도는 동안 화면(종이·몽망이)을 탭하면 남은 연출을 짧게 마친다 — 연출만, 상태·소리·진동은 그대로(진동 0)
   const skipAnswer = () => {
@@ -270,6 +290,18 @@ export function GameHome({
     const fd = t - flickAt.value - 120;
     const fl = fd >= 0 && fd < 1400 ? wobble(fd, 3.2, 2.2) : 0;
     const answering = ap.eyeMix > 0 && nk === 0 && rub === 0;
+    const micro = microAliveAt({
+      t,
+      petAt: petAt.value,
+      feedAt: feedAt.value,
+      night: nk,
+      rm,
+      mourn: mournHome,
+      quiet: quietSV.value,
+      releasing: releasingSV.value,
+      rubbing: rub,
+      answering,
+    });
     return {
       ...REST_FRAME,
       ox: oxLive,
@@ -281,22 +313,23 @@ export function GameHome({
       comb: {
         ...COMB_REST,
         angle: COMB_REST.angle + restLean(heartLean, nk) - 18 * nk + 14 * Math.max(fl, 0) + ap.combAngle,
-        wobble0: b * 1.2 + 8 * fl + ap.combWobble + pet.combWobble,
-        wobble1: b * 0.9 + 8 * (fd >= 30 ? wobble(fd - 30, 3.2, 2.2) : 0) + ap.combWobble * 0.8,
-        wobble2: b * 0.6 + 8 * (fd >= 60 ? wobble(fd - 60, 3.2, 2.2) : 0) + ap.combWobble * 0.6,
+        wobble0: b * 1.2 + micro.combBreath + 8 * fl + ap.combWobble + pet.combWobble,
+        wobble1: b * 0.9 + micro.combBreath * 0.75 + 8 * (fd >= 30 ? wobble(fd - 30, 3.2, 2.2) : 0) + ap.combWobble * 0.8,
+        wobble2: b * 0.6 + micro.combBreath * 0.5 + 8 * (fd >= 60 ? wobble(fd - 60, 3.2, 2.2) : 0) + ap.combWobble * 0.6,
       },
       // v3: 몸 sx·sy 변형 0(숨·밤 늘어남·쓰다듬기 눌림 모두 — 12-02 실루엣·크기 고정)
       ...lockShape(v3On, sx, sy),
       hop: ap.hop,
-      tilt: g.tilt + shake + ap.tilt + pet.tilt,
-      gx: Math.max(-EYE.gazeMax, Math.min(EYE.gazeMax, g.gx + agx)) * (1 - nk),
-      gy: Math.max(-EYE.gazeMax, Math.min(EYE.gazeMax, g.gy + agy)) * (1 - nk),
-      blink: answering ? 0 : bl,
+      tilt: g.tilt + shake + ap.tilt + pet.tilt + micro.microTilt,
+      gx: Math.max(-EYE.gazeMax, Math.min(EYE.gazeMax, g.gx + agx + micro.microGx)) * (1 - nk),
+      gy: Math.max(-EYE.gazeMax, Math.min(EYE.gazeMax, g.gy + agy + micro.microGy)) * (1 - nk),
+      blink: answering || micro.petEyeMix > 0.2 ? 0 : bl,
       eyeA: 'open',
       eyeB: nk > 0 ? 'closed' : answering ? ap.eyeB : 'joy',
-      eyeMix: nk > 0 ? nk : answering ? ap.eyeMix : rub,
+      eyeMix: nk > 0 ? nk : answering ? ap.eyeMix : Math.max(rub, micro.petEyeMix),
       night: nk,
-      bleed: bleed * ap.bleed * pet.bleed,
+      bleed: bleed * ap.bleed * pet.bleed * micro.petGlow * micro.feedGlow,
+      ringScale: micro.breathRing * (1 + (micro.petGlow - 1) * 0.6) * (1 + (micro.feedGlow - 1) * 0.5),
       ringAlpha: 1 - nk,
       attachK: records.map(() => 1),
       // 첫날 먹 고르기 = 이미 그은 획이 고른 먹으로 다시 스민다: 짧은 번짐 1200ms 한 번(아트 판정 항목, 모션 줄이기면 없음)

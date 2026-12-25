@@ -63,23 +63,23 @@ describe('Q14 ② 위젯 소스 — 재촉·죄책감 낱말 0, 스스로 새로
     expect(swift).toMatch(/policy:\s*\.never/);
     expect(swift).not.toMatch(/\.after\(|\.atEnd/);
   });
-  it('Android 위젯 값은 한 곳(MMKV mong.widget)에서 읽고, 값이 없으면 빈 글자(숫자·날 수 없음)', () => {
-    expect(android).toMatch(/text=\{value \?\? ''\}/);
+  it('Android 위젯 값은 한 곳(MMKV mong.widget)에서 읽고, 빈 값·손상 값을 안전 복구하며 숫자·날 수가 없다', () => {
+    expect(android).toMatch(/decodeWidgetPayload\(value\)/);
     expect(android).not.toMatch(/\bnight\b|\bstreak\b|dayIndex/);
   });
 });
 
-describe('Q14 ③ 아직 없는 몫 — 만들어지면 이 시험이 알려 준다(it.fails)', () => {
-  it.fails('스크린리더 라벨: iOS 위젯 뷰에 accessibilityLabel이 있다', () => {
+describe('Q14 ③ 한지 위젯 접근성·세 상태·다크/틴트 대응', () => {
+  it('스크린리더 라벨: iOS 위젯 뷰에 accessibilityLabel이 있다', () => {
     expect(read('targets/widget/MongWidget.swift')).toMatch(/accessibilityLabel/);
   });
-  it.fails('스크린리더 라벨: Android 위젯 렌더에 contentDescription이 있다', () => {
+  it('스크린리더 라벨: Android 위젯 렌더에 contentDescription/accessibilityLabel이 있다', () => {
     expect(read('src/widget/androidTask.tsx')).toMatch(/contentDescription|accessibilityLabel/);
   });
-  it.fails('세 상태 전환 순수 함수(src/widget/state.ts)가 있다', () => {
+  it('세 상태 전환 순수 함수(src/widget/state.ts)가 있다', () => {
     expect(() => readFileSync(path.join(APP, 'src/widget/state.ts'), 'utf8')).not.toThrow();
   });
-  it.fails('iOS 틴트·다크 모드 대응(widgetAccentable·colorScheme)이 위젯 뷰에 있다', () => {
+  it('iOS 틴트·다크 모드 대응(widgetAccentable·colorScheme·widgetRenderingMode)이 위젯 뷰에 있다', () => {
     expect(read('targets/widget/MongWidget.swift')).toMatch(/widgetAccentable|colorScheme|widgetRenderingMode/);
   });
 });
