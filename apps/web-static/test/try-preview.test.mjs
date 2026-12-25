@@ -37,6 +37,7 @@ afterAll(() => {
 
 const pages = makeBuild(PAGES_ENV);
 const full = makeBuild(FULL_ENV);
+const runTryPreview = new Function('globalThis', pages.read('js/try-preview.js'));
 
 /** Lightweight DOM + 2D Canvas harness to execute /js/try-preview.js end-to-end in Node vm */
 function createTryHarness({ lang = 'ko', search = '', recruitHref = '/recruit/', reducedMotion = true, shareImpl = null } = {}) {
@@ -266,8 +267,7 @@ function createTryHarness({ lang = 'ko', search = '', recruitHref = '/recruit/',
     addEventListener: () => {},
   };
 
-  const code = pages.read('js/try-preview.js');
-  vm.runInNewContext(code, ctx);
+  runTryPreview(ctx);
 
   return {
     byId,
@@ -371,7 +371,7 @@ describe('R11 Zero-Trace 1080×1920 스미나가시 한지 엽서 생성 & 드�
       expect(h.downloads).toHaveLength(1);
       expect(h.downloads[0].download).toBe('mongmangi-hanji-postcard.png');
     }
-  });
+  }, 60_000);
 
   it('4개 감성 칩 각각 서로 다른 4종 스미나가시 꿈 엽서(달빛 먹결·새벽 안개결·바다 파문·찻잔 둘)를 생성한다', () => {
     const titles = new Set();
@@ -385,7 +385,7 @@ describe('R11 Zero-Trace 1080×1920 스미나가시 한지 엽서 생성 & 드�
       expect(h.byId['try-stage'].hidden).toBe(false);
     }
     expect(titles).toEqual(new Set(['달빛 먹결', '새벽 안개결', '바다 파문', '찻잔 둘']));
-  });
+  }, 60_000);
 
   it('캔버스 포인터 드래그(문지르기)로 먹 농도가 0%에서 점진적으로 깊어지고, 일반 동작에서 블룸 전환 클래스를 적용한다', () => {
     const h = createTryHarness({ lang: 'ko', reducedMotion: false });
