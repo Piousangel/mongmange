@@ -42,7 +42,7 @@ describe('페이지만 모드', () => {
     const { o, r } = run();
     for (const rel of ['.well-known', 'delete', 'm', 'w', 'config', 'content']) expect(existsSync(join(o, rel)), rel).toBe(false);
     expect(r.files.filter((f) => /well-known|^delete\/|^m\/|^w\//.test(f))).toEqual([]);
-    expect(readdirSync(o).sort()).toEqual(['404.html', '_headers', 'apple-touch-icon.png', 'en', 'facts', 'favicon.ico', 'icon.png', 'img', 'index.html', 'js', 'llms.txt', 'press', 'privacy', 'recruit', 'robots.txt', 'sitemap.xml']);
+    expect(readdirSync(o).sort()).toEqual(['404.html', '_headers', 'apple-touch-icon.png', 'en', 'facts', 'favicon.ico', 'icon.png', 'img', 'index.html', 'js', 'llms.txt', 'press', 'privacy', 'recruit', 'robots.txt', 'sitemap.xml', 'try']);
   });
   it('/privacy(ko·en)가 있다', () => {
     const { read } = run();
@@ -102,7 +102,7 @@ describe('페이지만 모드 PM 보강(12-12): 시행일 주입·Cloudflare _he
   });
   it('Cloudflare 이메일 가림 끄기: 모든 생성 페이지 본문을 <!--email_off-->로 감싸 메일 주소가 [email protected]·외부 스크립트로 바뀌지 않게 (PM 12-13 실서버에서 발견)', () => {
     const { read } = run();
-    for (const f of ['index.html', 'en/index.html', 'facts/index.html', 'en/facts/index.html', 'press/index.html', 'en/press/index.html', 'privacy/index.html', 'en/privacy/index.html', 'recruit/index.html', 'en/recruit/index.html', '404.html']) {
+    for (const f of ['index.html', 'en/index.html', 'facts/index.html', 'en/facts/index.html', 'press/index.html', 'en/press/index.html', 'privacy/index.html', 'en/privacy/index.html', 'recruit/index.html', 'en/recruit/index.html', 'try/index.html', 'en/try/index.html', '404.html']) {
       const h = read(f);
       const a = h.indexOf('<body>\n<!--email_off-->');
       const b = h.indexOf('<!--/email_off-->\n</body>');

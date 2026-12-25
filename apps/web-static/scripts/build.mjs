@@ -163,11 +163,13 @@ export function cloudflareHeaders(firebase) {
   const lines = (hs) => hs.map((h) => `  ${h.key}: ${h.value}`).join('\n');
   const all = [...of('**'), ...of('/').filter((h) => h.key !== 'Cache-Control')];
   const recruitUtm = of('/js/recruit-utm.js');
+  const tryPreview = of('/js/try-preview.js');
   const blocks = [
     `/*\n${lines(all)}`,
     `/img/*\n${lines(of('/img/**'))}`,
     `/js/*\n${lines(of('/js/hero.*.js'))}`,
     ...(recruitUtm.length ? [`/js/recruit-utm.js\n  ! Cache-Control\n${lines(recruitUtm)}`] : []),
+    ...(tryPreview.length ? [`/js/try-preview.js\n  ! Cache-Control\n${lines(tryPreview)}`] : []),
     `/llms.txt\n${lines(of('/llms.txt'))}`,
   ];
   return blocks.join('\n') + '\n';
@@ -274,7 +276,7 @@ o.textContent=r.status===404?t.nf:r.status===400?t.bad:r.status===429?t.rl:t.err
 .catch(function(){o.textContent=t.err;}).then(function(){b.disabled=false;});});})();`;
 }
 /** 페이지만 모드가 src/에서 가져오는 파일(출시 전 페이지가 쓰는 정적 파일) */
-const PAGES_ONLY_SRC = /^(?:robots\.txt|favicon\.ico|icon\.png|apple-touch-icon\.png|img\/.+|js\/recruit-utm\.js)$/;
+const PAGES_ONLY_SRC = /^(?:robots\.txt|favicon\.ico|icon\.png|apple-touch-icon\.png|img\/.+|js\/(?:recruit-utm|try-preview)\.js)$/;
 const TEXT = /\.(html|json|txt|xml)$|apple-app-site-association$/;
 
 /** 공개키 자리(B4): 앱 번들의 원격 문서 공개키 목록과 같은 값을 둔다(C11). 비어 있으면 '아직 키 없음' */
@@ -594,10 +596,12 @@ export function check(out, v) {
     const isDelete = rel === 'delete/index.html';
     const isHome = rel === 'index.html' || rel === 'en/index.html';
     const isRecruit = rel === 'recruit/index.html' || rel === 'en/recruit/index.html';
+    const isTry = rel === 'try/index.html' || rel === 'en/try/index.html';
     for (const [, src] of html.matchAll(/<script\b[^>]*\ssrc\s*=\s*["']?([^"'\s>]+)/gi)) {
       const okHero = isHome && /^\/js\/hero\.[0-9a-f]{10}\.js$/.test(src);
       const okRecruitUtm = isRecruit && src === '/js/recruit-utm.js';
-      if (!okHero && !okRecruitUtm) problems.push(`${rel}: 외부 스크립트`);
+      const okTryPreview = isTry && src === '/js/try-preview.js';
+      if (!okHero && !okRecruitUtm && !okTryPreview) problems.push(`${rel}: 외부 스크립트`);
     }
     // 통신·분석 흔적은 '코드'에서만 찾는다(태그·주석·스크립트 본문). 처리방침 본문의 낱말(예: 'usage analytics')은 코드가 아니다
     const code = codeOf(html);
@@ -728,6 +732,20 @@ export function check(out, v) {
     if (/innerHTML|document\.write|sendBeacon|XMLHttpRequest|fetch\(|localStorage|sessionStorage|document\.cookie|\beval\(|new Function/.test(uJs)) {
       problems.push('js/recruit-utm.js: 금지 API(쿠키·스토리지·통신·innerHTML·eval)가 들어 있다');
     }
+  }
+  // ⑥d 15초 웹 체험판·9:16 한지 엽서 스크립트(/js/try-preview.js): 존재·gzip 예산·금지 API(쿠키·스토리지·통신·eval·innerHTML·외부 URL)·사전 0
+  const tryPath = join(jsDir, 'try-preview.js');
+  if (!existsSync(tryPath)) {
+    problems.push('js/try-preview.js: 15초 체험 스크립트가 없다');
+  } else {
+    const tBuf = readFileSync(tryPath);
+    const tGzip = gzipSync(tBuf, { level: 9 }).length;
+    if (tGzip > 20 * 1024) problems.push(`js/try-preview.js: gzip ${tGzip}B가 예산 ${20 * 1024}B를 넘는다`);
+    const tJs = tBuf.toString('utf8');
+    if (/innerHTML|document\.write|sendBeacon|XMLHttpRequest|fetch\(|localStorage|sessionStorage|document\.cookie|\beval\(|new Function|https?:\/\//.test(tJs)) {
+      problems.push('js/try-preview.js: 금지 API 또는 외부 주소가 들어 있다');
+    }
+    if (/\b(ko|en)\.0001\b/.test(tJs)) problems.push('js/try-preview.js: 낱말 사전(ko·en)이 들어 있다');
   }
   checkPages(out, v, problems);
   if (problems.length) throw new BuildError(problems);
@@ -915,12 +933,14 @@ function checkPages(out, v, problems) {
     const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
     const isHomePage = rel === 'index.html' || rel === 'en/index.html';
     const isRecruitPage = rel === 'recruit/index.html' || rel === 'en/recruit/index.html';
+    const isTryPage = rel === 'try/index.html' || rel === 'en/try/index.html';
     for (const [, attrs, body] of scripts) {
       if (!/type="application\/ld\+json"/.test(attrs)) {
         const src = /\ssrc="([^"]+)"/.exec(attrs)?.[1] ?? '';
         const okHero = isHomePage && /^\/js\/hero\.[0-9a-f]{10}\.js$/.test(src);
         const okRecruitUtm = isRecruitPage && src === '/js/recruit-utm.js';
-        if ((okHero || okRecruitUtm) && /\bdefer\b/.test(attrs) && !body.trim()) {
+        const okTryPreview = isTryPage && src === '/js/try-preview.js';
+        if ((okHero || okRecruitUtm || okTryPreview) && /\bdefer\b/.test(attrs) && !body.trim()) {
           continue;
         }
         problems.push(`${rel}: 실행되는 스크립트가 있다(허용된 자체 defer 스크립트 외 금지)`);

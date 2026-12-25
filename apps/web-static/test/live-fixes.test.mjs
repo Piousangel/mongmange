@@ -131,17 +131,26 @@ describe.each(['full', 'pages'])('라이브 결함 1차 — %s 범위', (scope) 
       const ldCount = scripts.filter(([, a]) => /type="application\/ld\+json"/.test(a)).length;
       const heroCount = scripts.filter(([, a, body]) => /^\/js\/hero\.[0-9a-f]{10}\.js$/.test(/\ssrc="([^"]+)"/.exec(a)?.[1] ?? '') && /\bdefer\b/.test(a) && !body.trim()).length;
       const utmCount = scripts.filter(([, a, body]) => /\ssrc="\/js\/recruit-utm\.js"/.test(a) && /\bdefer\b/.test(a) && !body.trim()).length;
+      const tryCount = scripts.filter(([, a, body]) => /\ssrc="\/js\/try-preview\.js"/.test(a) && /\bdefer\b/.test(a) && !body.trim()).length;
       if (pg.file === 'index.html' || pg.file === 'en/index.html') {
         expect(heroCount, pg.file).toBe(1);
         expect(utmCount, pg.file).toBe(0);
+        expect(tryCount, pg.file).toBe(0);
         expect(scripts.length, pg.file).toBe(ldCount + 1);
       } else if (pg.file === 'recruit/index.html' || pg.file === 'en/recruit/index.html') {
         expect(heroCount, pg.file).toBe(0);
         expect(utmCount, pg.file).toBe(1);
+        expect(tryCount, pg.file).toBe(0);
+        expect(scripts.length, pg.file).toBe(ldCount + 1);
+      } else if (pg.file === 'try/index.html' || pg.file === 'en/try/index.html') {
+        expect(heroCount, pg.file).toBe(0);
+        expect(utmCount, pg.file).toBe(0);
+        expect(tryCount, pg.file).toBe(1);
         expect(scripts.length, pg.file).toBe(ldCount + 1);
       } else {
         expect(heroCount, pg.file).toBe(0);
         expect(utmCount, pg.file).toBe(0);
+        expect(tryCount, pg.file).toBe(0);
         expect(scripts.length, pg.file).toBe(ldCount);
       }
     }

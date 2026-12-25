@@ -178,6 +178,15 @@
         ]
       },
       {
+        "source": "/js/try-preview.js",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=3600"
+          }
+        ]
+      },
+      {
         "source": "/img/**",
         "headers": [
           {
@@ -364,6 +373,40 @@
             "value": "public, max-age=300"
           }
         ]
+      },
+      {
+        "source": "/try",
+        "headers": [
+          {
+            "key": "Content-Security-Policy",
+            "value": "frame-ancestors 'none'"
+          },
+          {
+            "key": "X-Frame-Options",
+            "value": "DENY"
+          },
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=300"
+          }
+        ]
+      },
+      {
+        "source": "/en/try",
+        "headers": [
+          {
+            "key": "Content-Security-Policy",
+            "value": "frame-ancestors 'none'"
+          },
+          {
+            "key": "X-Frame-Options",
+            "value": "DENY"
+          },
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=300"
+          }
+        ]
       }
     ],
     "rewrites": [
@@ -420,6 +463,14 @@
       {
         "source": "/en/recruit",
         "destination": "/en/recruit/index.html"
+      },
+      {
+        "source": "/try",
+        "destination": "/try/index.html"
+      },
+      {
+        "source": "/en/try",
+        "destination": "/en/try/index.html"
       }
     ]
   }

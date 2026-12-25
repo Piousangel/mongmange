@@ -11,6 +11,7 @@
 import { readFileSync } from 'node:fs';
 import { markdownToHtml, stripInternal } from './markdown.mjs';
 import { RECRUIT_META, renderRecruitBody } from './recruit.mjs';
+import { renderTryBody, TRY_CSS, TRY_META } from './try-preview.mjs';
 
 /** 사실을 마지막으로 정본과 대조한 날(sitemap lastmod·facts '마지막 확인') */
 export const FACTS_CHECKED = '2026-11-25';
@@ -39,6 +40,8 @@ export const PAGES = [
   { path: '/en/privacy', file: 'en/privacy/index.html', lang: 'en', index: true, pair: '/privacy' },
   { path: '/recruit', file: 'recruit/index.html', lang: 'ko', index: true, pair: '/en/recruit' },
   { path: '/en/recruit', file: 'en/recruit/index.html', lang: 'en', index: true, pair: '/recruit' },
+  { path: '/try', file: 'try/index.html', lang: 'ko', index: true, pair: '/en/try' },
+  { path: '/en/try', file: 'en/try/index.html', lang: 'en', index: true, pair: '/try' },
   // 손으로 쓴 기존 페이지(B2) — 한·영 한 파일
   { path: '/delete', file: 'delete/index.html', lang: 'ko', index: true, handwritten: true, appOnly: true },
   // 페이지만 모드 전용 404(Cloudflare Pages는 맨 위 404.html이 없으면 없는 주소에 첫 화면을 200으로 준다 — 12-13 총괄 curl).
@@ -163,13 +166,13 @@ export const FACTS = {
 /** 화면 문구(사실이 아닌 안내·제목) */
 const UI = {
   ko: {
-    nav: [['/', '소개'], ['/facts', '사실'], ['/press', '프레스킷'], ['/privacy', '개인정보'], ['/recruit', RECRUIT_META.ko.navLabel]],
+    nav: [['/', '소개'], ['/facts', '사실'], ['/press', '프레스킷'], ['/privacy', '개인정보'], ['/recruit', RECRUIT_META.ko.navLabel], ['/try', TRY_META.ko.navLabel]],
     other: 'English', skip: '본문으로 건너뛰기', navLabel: '사이트',
     mongLabel: '몽망이를 눌러 꼬리 흔들기',
     real: '실제 앱 화면',
     winter: '아직 만들고 있어요', winterBody: '테스트를 마치면 스토어에서 만날 수 있어요.',
     testerH: '테스트에 함께해 주세요',
-    btn: 'Android 테스트에 함께하기', cond: 'Android 폰 · 무료로 내려받아요 · 14일 동안 앱을 지우지 않고 두면 돼요', iosAlt: 'iPhone이신가요? 출시 알림만 받아 두기',
+    btn: 'Android 테스트에 함께하기', cond: 'Android 폰 · 무료로 내려받아요 · 14일 동안 앱을 지우지 않고 두면 돼요', iosAlt: 'iPhone이신가요? 출시 알림만 받아 두기', tryAlt: '15초 먼저 체험해 보기 · 한지 엽서 받아보기',
     steps: ['내가 하는 일', '기다림', '돌아오는 것'], faqMore: '질문 전체 보기',
     testerBtn: '버튼을 누르거나 아래 주소로 메일을 보내 주세요. 받은 주소는 테스터 등록과 연락에만 쓰고, 정식 출시 30일 뒤 지워요.',
     tester: ['Android 비공개 테스트에 함께할 분을 찾고 있어요. 14일 동안 앱을 지우지 않고 두면 돼요. 하루 한 번 열어 주면 더 좋아요.', '만 14세 이상이고, Android 폰과 Google Play에 로그인된 Gmail 주소가 있으면 돼요.'],
@@ -184,13 +187,13 @@ const UI = {
     footer: '몽망이 키우기',
   },
   en: {
-    nav: [['/en', 'About'], ['/en/facts', 'Facts'], ['/en/press', 'Press kit'], ['/en/privacy', 'Privacy'], ['/en/recruit', RECRUIT_META.en.navLabel]],
+    nav: [['/en', 'About'], ['/en/facts', 'Facts'], ['/en/press', 'Press kit'], ['/en/privacy', 'Privacy'], ['/en/recruit', RECRUIT_META.en.navLabel], ['/en/try', TRY_META.en.navLabel]],
     other: '한국어', skip: 'Skip to content', navLabel: 'Site',
     mongLabel: 'Tap Mongmangi to wag its brush tail',
     real: 'Actual app screen',
     winter: 'Still in the making', winterBody: 'Once testing is done, it will be on the stores.',
     testerH: 'Help us test',
-    btn: 'Join the Android test', cond: 'Android phone · Free to download · Keep the app installed for 14 days', iosAlt: 'On iPhone? Join the launch alert list',
+    btn: 'Join the Android test', cond: 'Android phone · Free to download · Keep the app installed for 14 days', iosAlt: 'On iPhone? Join the launch alert list', tryAlt: 'Try a 15-second preview · Save a hanji postcard',
     steps: ['What I do', 'Waiting', 'What comes back'], faqMore: 'See all questions',
     testerBtn: 'Press the button or email the address below. We use your address only to register you as a tester and to contact you, and delete it 30 days after the official launch.',
     tester: ['We are looking for people to join a closed test on Android. Keep the app installed for 14 days. Opening it once a day helps even more.', 'You need to be 14 or over, with an Android phone and a Gmail address signed in to Google Play.'],
@@ -264,6 +267,7 @@ blockquote{margin:1rem 0;padding:0 0 0 1rem;border-left:3px solid var(--line)}
 .recruit-hero .tagline{margin:0 0 .375rem}
 .recruit-hero p{margin:0 0 .625rem}
 .ios-alt{font-size:.9375rem;margin:.25rem 0 0}
+.try-alt{font-size:.9375rem;margin:.125rem 0 0}
 .hero-home{display:grid;grid-template-columns:minmax(0,1fr);gap:1.75rem;align-items:center;padding:.75rem 0 3.25rem}
 .hero-stage{position:relative;margin:0 auto;width:100%;max-width:28rem;aspect-ratio:3/2;border-radius:1rem;overflow:hidden}
 .hero-stage[role="button"]{cursor:pointer}
@@ -363,7 +367,7 @@ export function jsonLd(kind, lang, origin, scope = 'full') {
 
 // 본문 전체를 <!--email_off-->로 감싼다: Cloudflare 이메일 가림(Scrape Shield 기본 켜짐)이 메일 주소를 '[email protected]' +
 // 외부 decode 스크립트로 바꾸는데, 우리 CSP(default-src 'none')가 그 스크립트를 막아 처리방침 문의 메일이 안 보였다(12-13 실서버). Firebase에는 영향 없음
-function layout({ page, title, description, body, ld, origin, scope = 'full', scriptSrc = '' }) {
+function layout({ page, title, description, body, ld, origin, scope = 'full', scriptSrc = '', extraCss = '' }) {
   const u = UI[page.lang];
   const pair = PAGES.find((p) => p.path === page.pair);
   const ko = page.lang === 'ko' ? page : pair;
@@ -403,7 +407,7 @@ function layout({ page, title, description, body, ld, origin, scope = 'full', sc
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/icon.png" type="image/png" sizes="48x48">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-${ld ? `<script type="application/ld+json">${ld}</script>\n` : ''}<style>${CSS}</style>${scriptSrc ? `\n<script src="${esc(scriptSrc)}" defer></script>` : ''}
+${ld ? `<script type="application/ld+json">${ld}</script>\n` : ''}<style>${CSS}${extraCss}</style>${scriptSrc ? `\n<script src="${esc(scriptSrc)}" defer></script>` : ''}
 </head>
 <body>
 <!--email_off-->
@@ -464,6 +468,7 @@ function home(lang, scope = 'full', testerJoinUrl = '') {
 ${joinBtn(u, ctaUrl, ctaExternal)}
 <p class="cond">${esc(u.cond)}</p>
 <p class="ios-alt"><a href="${p('/recruit', lang, scope)}#steps">${esc(u.iosAlt)}</a></p>
+<p class="try-alt"><a href="${p('/try', lang, scope)}">${esc(u.tryAlt)}</a></p>
 </div>
 </section>
 <section id="how" aria-labelledby="how-h" class="home-sec"><h2 id="how-h">${esc(u.how)}</h2>
@@ -588,6 +593,7 @@ export function renderSite({ origin, privacyMd, mode = 'prelaunch', scope = 'ful
     let body;
     let ld = null;
     let scriptSrc = '';
+    let extraCss = '';
     if (page.notFound) {
       title = `페이지를 찾을 수 없어요 · ${f.name}`;
       description = '페이지를 찾을 수 없어요';
@@ -610,6 +616,13 @@ export function renderSite({ origin, privacyMd, mode = 'prelaunch', scope = 'ful
       body = renderRecruitBody({ lang, scope, facts: f, ui: u, contact: CONTACT, fig, pathOf: p });
       ld = jsonLd('recruit', lang, origin, scope);
       scriptSrc = '/js/recruit-utm.js';
+    } else if (page.path.endsWith('/try')) {
+      title = `${TRY_META[lang].title} · ${f.name}`;
+      description = TRY_META[lang].description;
+      body = renderTryBody({ lang, scope, ui: u, pathOf: p });
+      ld = jsonLd('try', lang, origin, scope);
+      scriptSrc = '/js/try-preview.js';
+      extraCss = TRY_CSS;
     } else if (page.path.endsWith('/privacy')) {
       const md = mode === 'launch' ? privacyMd[lang] : privacyMd.tester?.[lang];
       if (typeof md !== 'string') throw new Error(`${mode === 'launch' ? '처리방침 정본' : '테스터판 방침'}(${lang})이 없다`);
@@ -624,7 +637,7 @@ export function renderSite({ origin, privacyMd, mode = 'prelaunch', scope = 'ful
       ld = jsonLd('home', lang, origin, scope);
       scriptSrc = heroScript;
     }
-    out[page.file] = layout({ page, title, description, body, ld, origin, scope, scriptSrc });
+    out[page.file] = layout({ page, title, description, body, ld, origin, scope, scriptSrc, extraCss });
   }
   out['sitemap.xml'] = sitemap(origin, scope);
   out['llms.txt'] = llms(origin, mode, scope);
@@ -681,6 +694,8 @@ ${list(ko.rows)}
 - [${pv[1]}](${origin}${urlOf('/privacy', scope)}): ${mode === 'launch' ? '앱 개인정보처리방침' : 'Android 비공개 테스트 빌드와 테스트 신청 메일의 개인정보처리방침'}
 - [Tester recruitment](${origin}${urlOf('/en/recruit', scope)}): how to join the Android closed test, requirements, and privacy notice
 - [테스터 모집](${origin}${urlOf('/recruit', scope)}): Android 비공개 테스트 참여 안내, 신청 링크, 구글 그룹과 개인정보 안내
+- [15-second ink preview](${origin}${urlOf('/en/try', scope)}): interactive browser preview and 9:16 hanji dream postcard generator
+- [15초 한지 꿈 엽서 체험](${origin}${urlOf('/try', scope)}): 브라우저 안에서 즐기는 15초 체험과 9:16 한지 꿈 엽서 생성기
 ${scope === 'pages' ? '' : `- [Delete your data](${origin}${urlOf('/delete', scope)}): how to delete what you stored on the server
 `}
 ## Optional
