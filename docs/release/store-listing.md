@@ -348,7 +348,19 @@ A brush, an inkstone, a water dropper, and a single drop of ink. A story of twen
 | 6 | 밤, 연적의 물 위에서 잠든 몽망이 | 물이 말을 풀어 꿈이 돼요 | The water loosens the word into a dream |
 | 7 | 아침, 물 위의 한지를 건져 올림 | 아침마다 간밤의 꿈 한 장 | Each morning, last night's dream |
 
-- 규격은 03 문서 6-2·6-3절(Apple iPhone medium 필수, Google 9:16 세로 3장 이상, 피처 그래픽 1024×500, 미리보기 영상 25초 안팎 1편).
+### 8-1. 스토어 등록용 6종 스크린샷 키트 (`1290×2796` RGB PNG, 한·영 총 12장)
+
+- 생성 스크립트: `scripts/render-store-screenshots.py` · 자동 검증: `scripts/check-store-kit.mjs`
+- 규격: Apple App Store 공식 6.7" 세로 `1290×2796` 무알파 RGB PNG (`docs/release/screenshots/{ko,en}/`, 총 12장). Google Play 9:16 세로 세트(`docs/release/store-assets/screens/`), 피처 그래픽 `1024×500`, 미리보기 영상 25초 안팎 1편과 함께 운용한다.
+
+| 코드 | 화면 | 한국어 헤드라인 | English headline | 파일 (`docs/release/screenshots/{ko,en}/`) |
+|---|---|---|---|---|
+| S1 | 한지 위 수묵 몽망이 첫 60초 깨어남 | 하루를 조용히 여는 수묵 반려 | A Quiet Ink Companion for Your Day | `01-first-60s-awakening.png` |
+| S2 | 벼루 먹 갈기·오늘의 한 마디·쓰다듬기 | 부담 없는 30초 수묵 교감 | 30 Seconds of Gentle Care, Zero Pressure | `02-daytime-care.png` |
+| S3 | 9:16 한지 아침 꿈 엽서 저장·공유 | 매일 아침 도착하는 한지 꿈 엽서 | Morning Hanji Postcards to Keep & Share | `03-morning-postcard.png` |
+| S4 | iOS 홈·잠금화면 및 Android 계절 한지 위젯 | 홈 화면에서 만나는 계절의 몽망이 | Seasonal Widgets on Home & Lock Screen | `04-home-lock-widget.png` |
+| S5 | 오가닉 먹 갈기·한지 사운드와 저자극 햅틱 | 고요를 지키는 수묵 사운드와 촉감 | Organic Ink Sound & Soft Haptics | `05-organic-sound-haptics.png` |
+| S6 | 기기 안 오프라인 로컬·권한 0·화면을 가리는 광고 없음 | 기록도, 강요도 없이 내 곁에 | Offline & Private, Always at Your Pace | `06-privacy-r11-k3.png` |
 - 미리보기 영상 흐름(25초 안팎): 눈 열림(3초) → 먹 갈기(4초) → 낱말 쓰기·마시기·몸짓(8초) → 연적·잠(4초) → 아침 카드(4초) → 태그라인 한 줄. 자막은 위 캡션에서만 고른다. 음악·성우 없음(risk-check 3 TikTok 음원 판단과 같음).
 
 ---
