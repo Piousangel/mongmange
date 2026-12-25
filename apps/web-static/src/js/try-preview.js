@@ -1316,7 +1316,10 @@
     renderSuminagashiLayer(ctx, gx, gy, gw, gh, motif.id, seed, inkPercent);
     drawMotifOverlay(ctx, gx, gy, gw, gh, motif.id, seed);
     /* Subtle hanji fibers over the ink print so the marbling feels absorbed into paper */
+    ctx.save();
+    ctx.translate(gx, gy);
     drawHanjiFibers(ctx, gw, gh, seed + 131, 70);
+    ctx.restore();
 
     ctx.restore();
 
@@ -1515,7 +1518,13 @@
       shareBtn.hidden = !canShareFiles;
     }
 
-    if (saveBtn && typeof saveBtn.focus === 'function') saveBtn.focus();
+    if (saveBtn && typeof saveBtn.focus === 'function') {
+      try {
+        saveBtn.focus({ preventScroll: true });
+      } catch (_) {
+        saveBtn.focus();
+      }
+    }
   }
 
   function offerInInk() {

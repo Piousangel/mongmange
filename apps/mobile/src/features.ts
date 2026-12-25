@@ -93,6 +93,13 @@ export const FEATURE_DEFAULTS = {
   // ── 빌드 3(12-19) ──
   /** M5 함께 숨 쉬기 */
   breathe: false,
+  // ── Studio OS v5 Wave 3: 윤리적 서포터(28밤 두루마리 공방 후원, 기본 OFF 격리) ──
+  /**
+   * 28밤 두루마리 서포터 프리뷰 시트(SupporterSheet). 기본값은 반드시 false이며,
+   * 꺼져 있을 때 기존 v1 RC2 동작·화면·렌더링에 0% 영향을 보장한다.
+   * 원격 플래그 키가 아니다(서버·계약·세이브 스키마 무변경).
+   */
+  supporterStore: false,
 } as const;
 
 export type FeatureId = keyof typeof FEATURE_DEFAULTS;

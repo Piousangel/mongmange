@@ -1,0 +1,153 @@
+// 결제 어댑터 인터페이스 분리 및 SDK 0줄 로컬 Painted-Door 계측 어댑터.
+// 향후 StoreKit 2 / Google Play Billing 연동 시 SupporterBillingAdapter 구현체만 교체한다.
+// R11 무추적 불변식: 이벤트 페이로드에 PII·수면 시각·수면 시간·연속 스트릭·건강지표 0건, 외부 네트워크 호출 0건.
+import type { Locale } from '../i18n/types';
+import { isR11CleanRecord, type SupporterPromptSource } from './paywallGuard';
+
+export type SupporterPlanId = 'supporter_yearly' | 'atelier_lifetime';
+export type SupporterPlanTitleKey = 'supporter.plan.yearly.title' | 'supporter.plan.lifetime.title';
+export type SupporterPlanPriceKey = 'supporter.plan.yearly.price' | 'supporter.plan.lifetime.price';
+export type SupporterPlanSummaryKey = 'supporter.plan.yearly.summary' | 'supporter.plan.lifetime.summary';
+export type SupporterAckMessageKey = 'supporter.paintedDoor.ack';
+
+export interface SupporterPlan {
+  readonly id: SupporterPlanId;
+  readonly kind: 'subscription_yearly' | 'one_time_lifetime';
+  readonly sku: string;
+  readonly titleKey: SupporterPlanTitleKey;
+  readonly priceKey: SupporterPlanPriceKey;
+  readonly summaryKey: SupporterPlanSummaryKey;
+}
+
+export type SupporterInterestEventName =
+  | 'supporter_sheet_opened'
+  | 'supporter_plan_tapped'
+  | 'supporter_continue_free_tapped';
+
+/** Painted-Door 관심 계측 페이로드(PII·시각·수면지표·스트릭 0건) */
+export interface SupporterInterestEvent {
+  readonly event: SupporterInterestEventName;
+  readonly planId?: SupporterPlanId;
+  readonly source: SupporterPromptSource;
+  readonly locale: Locale;
+}
+
+export interface SupporterPurchaseResult {
+  readonly status: 'interest_recorded' | 'purchased' | 'cancelled' | 'unavailable';
+  readonly planId: SupporterPlanId;
+  readonly messageKey: SupporterAckMessageKey;
+}
+
+export interface SupporterRestoreResult {
+  readonly status: 'none' | 'restored' | 'unavailable';
+  readonly restoredPlanIds: readonly SupporterPlanId[];
+}
+
+export interface SupporterBillingAdapter {
+  readonly mode: 'painted_door' | 'storekit' | 'play_billing';
+  listPlans(): Promise<readonly SupporterPlan[]>;
+  recordInterest(event: SupporterInterestEvent): Promise<void>;
+  purchase(planId: SupporterPlanId): Promise<SupporterPurchaseResult>;
+  restore(): Promise<SupporterRestoreResult>;
+}
+
+export interface PaintedDoorSupporterAdapter extends SupporterBillingAdapter {
+  readonly mode: 'painted_door';
+  getRecordedEvents(): readonly SupporterInterestEvent[];
+  clearRecordedEvents(): void;
+}
+
+/** 2가지 정중한 선택지(구독 강요 없음: 연간 서실 서포터 vs 평생 공방함 1회 소장) */
+export const SUPPORTER_PLANS: readonly SupporterPlan[] = [
+  {
+    id: 'supporter_yearly',
+    kind: 'subscription_yearly',
+    sku: 'mong_supporter_yearly',
+    titleKey: 'supporter.plan.yearly.title',
+    priceKey: 'supporter.plan.yearly.price',
+    summaryKey: 'supporter.plan.yearly.summary',
+  },
+  {
+    id: 'atelier_lifetime',
+    kind: 'one_time_lifetime',
+    sku: 'mong_atelier_lifetime',
+    titleKey: 'supporter.plan.lifetime.title',
+    priceKey: 'supporter.plan.lifetime.price',
+    summaryKey: 'supporter.plan.lifetime.summary',
+  },
+] as const;
+
+const VALID_EVENTS = new Set<SupporterInterestEventName>([
+  'supporter_sheet_opened',
+  'supporter_plan_tapped',
+  'supporter_continue_free_tapped',
+]);
+const VALID_PLANS = new Set<SupporterPlanId>(['supporter_yearly', 'atelier_lifetime']);
+const VALID_SOURCES = new Set<SupporterPromptSource>(['milestone', 'postcard_share', 'scroll_28', 'user_settings']);
+const VALID_LOCALES = new Set<Locale>(['ko', 'en']);
+const MAX_LOCAL_EVENTS = 64;
+
+/** 허용 화이트리스트 필드만 남기고 R11 무추적 불변식을 검증한 안전한 이벤트 생성 */
+export function sanitizeSupporterInterestEvent(raw: SupporterInterestEvent): SupporterInterestEvent | null {
+  if (!raw || typeof raw !== 'object') return null;
+  if (!VALID_EVENTS.has(raw.event)) return null;
+  if (!VALID_SOURCES.has(raw.source)) return null;
+  if (!VALID_LOCALES.has(raw.locale)) return null;
+  if (raw.planId !== undefined && !VALID_PLANS.has(raw.planId)) return null;
+  const clean: SupporterInterestEvent =
+    raw.planId !== undefined
+      ? { event: raw.event, planId: raw.planId, source: raw.source, locale: raw.locale }
+      : { event: raw.event, source: raw.source, locale: raw.locale };
+  return isR11CleanRecord(clean) ? clean : null;
+}
+
+/**
+ * SDK 0줄 로컬 Painted-Door 어댑터.
+ * 실제 과금이나 외부 네트워크 전송을 절대 수행하지 않으며,
+ * R11 무추적 화이트리스트 이벤트만 메모리에 기록하고 선택 콜백으로 전달한다.
+ */
+export function createPaintedDoorSupporterAdapter(opts?: {
+  onEvent?: (event: SupporterInterestEvent) => void;
+}): PaintedDoorSupporterAdapter {
+  const events: SupporterInterestEvent[] = [];
+
+  return {
+    mode: 'painted_door',
+
+    async listPlans(): Promise<readonly SupporterPlan[]> {
+      return SUPPORTER_PLANS;
+    },
+
+    async recordInterest(raw: SupporterInterestEvent): Promise<void> {
+      const clean = sanitizeSupporterInterestEvent(raw);
+      if (!clean) return;
+      events.push(clean);
+      if (events.length > MAX_LOCAL_EVENTS) events.shift();
+      opts?.onEvent?.(clean);
+    },
+
+    async purchase(planId: SupporterPlanId): Promise<SupporterPurchaseResult> {
+      const safePlan: SupporterPlanId = VALID_PLANS.has(planId) ? planId : 'supporter_yearly';
+      return {
+        status: 'interest_recorded',
+        planId: safePlan,
+        messageKey: 'supporter.paintedDoor.ack',
+      };
+    },
+
+    async restore(): Promise<SupporterRestoreResult> {
+      return {
+        status: 'none',
+        restoredPlanIds: [],
+      };
+    },
+
+    getRecordedEvents(): readonly SupporterInterestEvent[] {
+      return [...events];
+    },
+
+    clearRecordedEvents(): void {
+      events.length = 0;
+    },
+  };
+}

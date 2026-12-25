@@ -825,6 +825,22 @@ export const ko = {
   'widget.state.sleepy': '졸림',
   'widget.state.asleep': '쉬는 중',
   'widget.a11y': '{name}, {state}',
+  // ── 28밤 두루마리 공방 서포터(기본 supporterStore: false 격리 · 죄책감/다크패턴 0%) ──
+  'supporter.title': '서실 공방 후원',
+  'supporter.lead': '스물여덟 밤의 먹결을 오래 간직하고 싶은 분을 위한 조용한 공방 후원이에요.',
+  'supporter.freePromise.title': '핵심 기능 영구 무료 약속',
+  'supporter.freePromise.body': '밤의 먹 갈기·한 마디·재우기·위기 안내는 앞으로도 영원히 무료예요.',
+  'supporter.plan.yearly.title': '연간 서실 서포터',
+  'supporter.plan.yearly.price': '₩24,000 / 년',
+  'supporter.plan.yearly.summary': '28밤 두루마리 아카이브 PDF 내보내기 · 계절 한지/먹 공방 테마 지원',
+  'supporter.plan.lifetime.title': '평생 공방함',
+  'supporter.plan.lifetime.price': '₩39,000 평생',
+  'supporter.plan.lifetime.summary': '한 번만 후원하고 평생 소장해요. 자동 갱신 없이 그대로 간직할 수 있어요.',
+  'supporter.plan.a11y': '{title}, {price}, {summary}',
+  'supporter.continueFree': '무료로 계속하기',
+  'supporter.continueFree.a11y': '후원하지 않고 무료로 계속하기',
+  'supporter.paintedDoor.ack': '아직 준비 중인 공방 후원이에요. 관심만 조용히 남겨두었어요.',
+  'supporter.footnote': '원하실 때 언제든 무료로 머물 수 있어요. 실제 결제는 아직 열리지 않았어요.',
 } as const;
 
 export type KoMessages = typeof ko;

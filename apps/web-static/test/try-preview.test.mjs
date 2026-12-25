@@ -43,6 +43,9 @@ const runTryPreview = new Function('globalThis', pages.read('js/try-preview.js')
 function createTryHarness({ lang = 'ko', search = '', recruitHref = '/recruit/', reducedMotion = true, shareImpl = null } = {}) {
   const postcardTexts = [];
   const postcardFontLog = [];
+  const postcardFiberPoints = [];
+  const postcardTranslates = [];
+  const focusCalls = [];
   const downloads = [];
   let blobGenerated = false;
   let lastPostcardSize = { w: 0, h: 0 };
@@ -67,7 +70,9 @@ function createTryHarness({ lang = 'ko', search = '', recruitHref = '/recruit/',
       setAttribute: (k, v) => attrs.set(k, String(v)),
       getBoundingClientRect: () => ({ left: 0, top: 0, width: 320, height: 160 }),
       addEventListener: (ev, fn) => listeners.set(ev, fn),
-      focus: () => {},
+      focus: (opts) => {
+        focusCalls.push({ id, opts });
+      },
       click(e = {}) {
         listeners.get('click')?.call(this, e);
       },
@@ -77,57 +82,83 @@ function createTryHarness({ lang = 'ko', search = '', recruitHref = '/recruit/',
     };
   };
 
-  const makeCanvasCtx = (recordTexts) => ({
-    fillStyle: '',
-    strokeStyle: '',
-    lineWidth: 1,
-    lineCap: 'butt',
-    globalAlpha: 1,
-    font: '',
-    textAlign: 'left',
-    textBaseline: 'alphabetic',
-    imageSmoothingEnabled: true,
-    shadowColor: '',
-    shadowBlur: 0,
-    shadowOffsetY: 0,
-    save: () => {},
-    restore: () => {},
-    translate: () => {},
-    scale: () => {},
-    rotate: () => {},
-    beginPath: () => {},
-    moveTo: () => {},
-    lineTo: () => {},
-    quadraticCurveTo: () => {},
-    bezierCurveTo: () => {},
-    arc: () => {},
-    ellipse: () => {},
-    rect: () => {},
-    clip: () => {},
-    closePath: () => {},
-    fill: () => {},
-    stroke: () => {},
-    fillRect: () => {},
-    strokeRect: () => {},
-    drawImage: () => {},
-    createImageData: (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }),
-    putImageData: () => {},
-    createRadialGradient: () => ({ addColorStop: () => {} }),
-    createLinearGradient: () => ({ addColorStop: () => {} }),
-    measureText: (txt) => ({ width: String(txt).length * 22 }),
-    fillText(txt) {
-      if (recordTexts) {
-        postcardTexts.push(String(txt));
-        postcardFontLog.push({ text: String(txt), font: this.font });
-      }
-    },
-    strokeText(txt) {
-      if (recordTexts) {
-        postcardTexts.push(String(txt));
-        postcardFontLog.push({ text: String(txt), font: this.font });
-      }
-    },
-  });
+  const makeCanvasCtx = (recordTexts) => {
+    let tx = 0;
+    let ty = 0;
+    const stack = [];
+    let lastMove = null;
+    return {
+      fillStyle: '',
+      strokeStyle: '',
+      lineWidth: 1,
+      lineCap: 'butt',
+      globalAlpha: 1,
+      font: '',
+      textAlign: 'left',
+      textBaseline: 'alphabetic',
+      imageSmoothingEnabled: true,
+      shadowColor: '',
+      shadowBlur: 0,
+      shadowOffsetY: 0,
+      save: () => {
+        stack.push([tx, ty]);
+      },
+      restore: () => {
+        const prev = stack.pop();
+        if (prev) {
+          tx = prev[0];
+          ty = prev[1];
+        }
+      },
+      translate: (x, y) => {
+        tx += x;
+        ty += y;
+        if (recordTexts) postcardTranslates.push({ x, y, tx, ty });
+      },
+      scale: () => {},
+      rotate: () => {},
+      beginPath: () => {
+        lastMove = null;
+      },
+      moveTo: (x, y) => {
+        lastMove = { x: x + tx, y: y + ty, tx, ty };
+      },
+      lineTo: () => {},
+      quadraticCurveTo: () => {},
+      bezierCurveTo: () => {},
+      arc: () => {},
+      ellipse: () => {},
+      rect: () => {},
+      clip: () => {},
+      closePath: () => {},
+      fill: () => {},
+      stroke: () => {
+        if (recordTexts && lastMove && lastMove.tx === 122 && lastMove.ty === 224) {
+          postcardFiberPoints.push(lastMove);
+        }
+      },
+      fillRect: () => {},
+      strokeRect: () => {},
+      drawImage: () => {},
+      createImageData: (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }),
+      putImageData: () => {},
+      createRadialGradient: () => ({ addColorStop: () => {} }),
+      createLinearGradient: () => ({ addColorStop: () => {} }),
+      measureText: (txt) => ({ width: String(txt).length * 22 }),
+      fillText(txt) {
+        if (recordTexts) {
+          postcardTexts.push(String(txt));
+          postcardFontLog.push({ text: String(txt), font: this.font });
+        }
+      },
+      strokeText(txt) {
+        if (recordTexts) {
+          postcardTexts.push(String(txt));
+          postcardFontLog.push({ text: String(txt), font: this.font });
+        }
+      },
+    };
+  };
 
   const stageCtx = makeCanvasCtx(false);
   const postcardCtx = makeCanvasCtx(true);
@@ -274,6 +305,9 @@ function createTryHarness({ lang = 'ko', search = '', recruitHref = '/recruit/',
     chips,
     postcardTexts,
     postcardFontLog,
+    postcardFiberPoints,
+    postcardTranslates,
+    focusCalls,
     downloads,
     flushRaf: (steps = 2) => {
       for (let s = 0; s < steps; s++) {
@@ -499,10 +533,58 @@ describe('무쿠키 UTM 화이트리스트 /try/ → /recruit/ → Google Form �
       '?utm_source=%3Cscript%3Ealert(1)%3C/script%3E',
       '?utm_source=javascript:alert(1)',
       '?utm_source=instagram%26x=1',
+      '?utm_source=aaaaaaaaaaaaaaaaaaaaaaaaa',
+      '?utm_source=insta-gram',
     ]) {
       const h = createTryHarness({ lang: 'ko', search: bad, recruitHref: '/recruit/' });
       expect(h.byId['try-recruit-cta'].getAttribute('href'), bad).toBe('/recruit/');
     }
+
+    // 기존 쿼리·해시(#steps)가 있어도 보존하면서 화이트리스트 utm_source만 안전하게 합친다
+    const withHash = createTryHarness({ lang: 'ko', search: '?utm_source=%20Instagram%20&other=1', recruitHref: '/recruit/?from=try#steps' });
+    expect(withHash.byId['try-recruit-cta'].getAttribute('href')).toBe('/recruit/?from=try&utm_source=instagram#steps');
+
+    // 외부·프로토콜 상대 href는 절대 건드리지 않는다
+    for (const externalHref of ['https://evil.example/recruit/', '//evil.example/recruit/']) {
+      const extH = createTryHarness({ lang: 'ko', search: '?utm_source=instagram', recruitHref: externalHref });
+      expect(extH.byId['try-recruit-cta'].getAttribute('href'), externalHref).toBe(externalHref);
+    }
+  });
+});
+
+describe('Wave 3 /try/ 3대 미세 폴리시 회귀 검증', () => {
+  it('[폴리시 1] 모바일 390×844 폴드 여유 확대를 위한 경량 헤더·스테이지 CSS와 48px+(3rem) 터치 타깃을 유지한다', () => {
+    for (const html of [pages.read('try/index.html'), pages.read('en/try/index.html')]) {
+      expect(html).toContain('@media(max-width:43.99rem){body:has(#try-app) header{');
+      expect(html).toContain('.try-chip,.try-btn,.try-btn-sub{appearance:none;font:inherit;font-size:.9375rem;display:inline-flex;align-items:center;justify-content:center;min-height:3rem;min-width:3rem');
+    }
+  });
+
+  it('[폴리시 2] 엽서 공개 시 saveBtn.focus({ preventScroll: true })로 호출해 스크롤 점프를 막는다', () => {
+    for (const lang of ['ko', 'en']) {
+      const h = createTryHarness({ lang, reducedMotion: true });
+      h.byId['try-offer-btn'].click();
+      const saveFocus = h.focusCalls.filter((c) => c.id === 'try-save-btn');
+      expect(saveFocus, lang).toHaveLength(1);
+      expect(saveFocus[0].opts, lang).toEqual({ preventScroll: true });
+    }
+  });
+
+  it('[폴리시 3] 상단 한지 섬유 오버레이 drawHanjiFibers가 ctx.translate(gx, gy)로 감싸여 엽서 프레임(gx..gx+gw, gy..gy+gh) 전체에 균일하게 덮인다', () => {
+    const h = createTryHarness({ lang: 'ko', reducedMotion: true });
+    h.byId['try-offer-btn'].click();
+
+    // gx = 122, gy = 224, gw = 836, gh = 1100
+    expect(h.postcardTranslates.some((tr) => tr.x === 122 && tr.y === 224)).toBe(true);
+    expect(h.postcardFiberPoints).toHaveLength(70);
+    const maxX = Math.max(...h.postcardFiberPoints.map((pt) => pt.x));
+    const maxY = Math.max(...h.postcardFiberPoints.map((pt) => pt.y));
+    const minX = Math.min(...h.postcardFiberPoints.map((pt) => pt.x));
+    const minY = Math.min(...h.postcardFiberPoints.map((pt) => pt.y));
+    expect(minX).toBeGreaterThanOrEqual(122);
+    expect(minY).toBeGreaterThanOrEqual(224);
+    expect(maxX).toBeGreaterThan(836); // 기존 translate 누락 시 도달 불가했던 우측 영역(gw..gx+gw) 커버 확인
+    expect(maxY).toBeGreaterThan(1100); // 기존 translate 누락 시 도달 불가했던 하단 영역(gh..gy+gh) 커버 확인
   });
 });
 
