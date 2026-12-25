@@ -76,6 +76,8 @@ describe('접근성 랜드마크 · 스킵 링크 · 제목 계층 · 48px+ 터�
     'en/facts/index.html',
     'press/index.html',
     'en/press/index.html',
+    'try/index.html',
+    'en/try/index.html',
   ];
 
   it('모든 생성 페이지 + /delete에 header·nav·main#main·footer 랜드마크와 스킵 링크(#main)가 있고 제목 건너뜀(h1→h3)이 없다', () => {

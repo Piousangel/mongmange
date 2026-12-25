@@ -99,6 +99,7 @@ describe('정상 빌드', () => {
       'en/press/index.html',
       'en/privacy/index.html',
       'en/recruit/index.html',
+      'en/try/index.html',
       'facts/index.html',
       'favicon.ico',
       'icon.png',
@@ -109,12 +110,14 @@ describe('정상 빌드', () => {
       'img/og-home.ko.jpg',
       'index.html',
       'js/recruit-utm.js',
+      'js/try-preview.js',
       'llms.txt',
       'press/index.html',
       'privacy/index.html',
       'recruit/index.html',
       'robots.txt',
       'sitemap.xml',
+      'try/index.html',
     ]);
   });
 

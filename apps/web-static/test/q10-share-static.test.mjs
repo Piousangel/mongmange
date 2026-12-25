@@ -11,7 +11,7 @@ import { IMAGES } from '../scripts/site.mjs';
 
 const FP = Array.from({ length: 32 }, (_, i) => (i * 7 + 16).toString(16).toUpperCase().padStart(2, '0')).join(':');
 const ENV = { APPLE_TEAM_ID: 'A1B2C3D4E5', ANDROID_CERT_SHA256: FP, APP_STORE_ID: '6739012345', API_ORIGIN: 'https://mong-api-abc123-du.a.run.app', PRIVACY_OFFICER: '시험상호', POLICY_EFFECTIVE_DATE: '2026-12-14' };
-const PAGES = ['index.html', 'en/index.html', 'facts/index.html', 'en/facts/index.html', 'press/index.html', 'en/press/index.html', 'privacy/index.html', 'en/privacy/index.html', 'recruit/index.html', 'en/recruit/index.html'];
+const PAGES = ['index.html', 'en/index.html', 'facts/index.html', 'en/facts/index.html', 'press/index.html', 'en/press/index.html', 'privacy/index.html', 'en/privacy/index.html', 'recruit/index.html', 'en/recruit/index.html', 'try/index.html', 'en/try/index.html'];
 /** 첫 HTML 바이트 상한(대리 지표). 12-17 실측: 홈 13.2KB·처리방침 19.9KB가 최대. 약 50% 여유로 고정 — 넘기면 의도했는지 먼저 본다 */
 const CAP = { home: 20 * 1024, other: 24 * 1024, privacy: 30 * 1024 };
 const capOf = (f) => (/privacy/.test(f) ? CAP.privacy : /^(en\/)?index\.html$/.test(f) ? CAP.home : CAP.other);
@@ -89,6 +89,8 @@ describe('Q10 첫 페인트 예산 대리 지표(실측 아님)', () => {
         if (/type="application\/ld\+json"/.test(attrs)) continue;
         if (/^(en\/)?recruit\/index\.html$/.test(f)) {
           expect(attrs, f).toMatch(/\ssrc="\/js\/recruit-utm\.js"/);
+        } else if (/^(en\/)?try\/index\.html$/.test(f)) {
+          expect(attrs, f).toMatch(/\ssrc="\/js\/try-preview\.js"/);
         } else {
           expect(f).toMatch(/^(en\/)?index\.html$/);
           expect(attrs, f).toMatch(/\ssrc="\/js\/hero\.[0-9a-f]{10}\.js"/);
