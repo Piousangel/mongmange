@@ -1,4 +1,4 @@
-/* 15-second interactive Mongmangi preview & 1080x1920 hanji dream postcard generator.
+/* 15-second interactive Mongmangi preview & 1080x1920 suminagashi hanji dream postcard generator.
  * CSP script-src 'self', defer, zero cookies, zero storage, zero network requests,
  * textContent-only DOM updates, R11 Zero-Trace (user text & clock time never appear on the postcard). */
 (function () {
@@ -70,24 +70,24 @@
 
   applyRecruitUtm();
 
-  /* Curated R11 Zero-Trace dream motifs (user input never appears in any rendered text) */
+  /* Curated R11 Zero-Trace suminagashi dream motifs (user text never appears on postcard) */
   var MOTIFS = [
     {
-      id: 'sea',
-      koTitle: '손잡고 본 바다',
-      enTitle: 'The Quiet Tide',
-      koLine: '간밤 꿈에서 말 없는 바다를 나란히 바라보았어요.',
-      enLine: 'In last night’s dream, we watched a quiet sea together.',
+      id: 'moon',
+      koTitle: '달빛 먹결',
+      enTitle: 'Moonlit Ink Ripples',
+      koLine: '둥근 달빛 아래 밤의 먹결이 고요히 풀렸어요.',
+      enLine: 'Beneath a round moon, the night’s ink loosened in stillness.',
       koSub: '오늘 밤의 먹결이 남긴 아침 엽서',
       enSub: 'A morning postcard left by tonight’s ink',
       dotIndex: 0,
     },
     {
-      id: 'moon',
-      koTitle: '둥근 달과 억새',
-      enTitle: 'Full Moon and Silver Grass',
-      koLine: '둥근 달 아래 억새결이 천천히 잠잠해졌어요.',
-      enLine: 'Under a round moon, silver grass grew still in the breeze.',
+      id: 'sea',
+      koTitle: '바다 파문',
+      enTitle: 'Tidal Ink Ripples',
+      koLine: '간밤 꿈에서 말 없는 바다 파문을 나란히 바라보았어요.',
+      enLine: 'In last night’s dream, we watched quiet ripples across the sea.',
       koSub: '오늘 밤의 먹결이 남긴 아침 엽서',
       enSub: 'A morning postcard left by tonight’s ink',
       dotIndex: 1,
@@ -103,21 +103,28 @@
       dotIndex: 2,
     },
     {
-      id: 'pine',
-      koTitle: '안개 낀 솔숲',
-      enTitle: 'Misty Pine Woods',
-      koLine: '안개 낀 솔숲 너머로 밤의 먹결이 맑게 개었어요.',
-      enLine: 'Beyond the misty pines, the night’s ink cleared by dawn.',
+      id: 'dawn',
+      koTitle: '새벽 안개결',
+      enTitle: 'Dawn Mist Ripples',
+      koLine: '새벽 안개결 사이로 맑은 금빛 초승달이 남았어요.',
+      enLine: 'Through pale dawn mist, a slender gold crescent remained.',
       koSub: '오늘 밤의 먹결이 남긴 아침 엽서',
       enSub: 'A morning postcard left by tonight’s ink',
       dotIndex: 3,
     },
   ];
 
+  /* Low-1 fix: English serif stack leads with Latin serif so apostrophes never get CJK full-width spacing;
+   * Korean serif stack is reserved for KO text and the vermilion '몽' seal character. */
+  var KO_SERIF_STACK = '"AppleMyungjo","Nanum Myeongjo","Noto Serif KR","Noto Serif CJK KR","Source Han Serif K","Batang","Iowan Old Style",Georgia,serif';
+  var EN_SERIF_STACK = '"Iowan Old Style",Georgia,"Times New Roman",serif';
+  var BODY_SERIF = lang === 'en' ? EN_SERIF_STACK : KO_SERIF_STACK;
+
   var UI_TEXT = lang === 'en'
     ? {
         tones: ['light', 'balanced', 'deep'],
-        ground: function (t) { return 'Ink tone is now ' + t + '.'; },
+        toneReadout: function (pct, label) { return pct + '% · ' + label; },
+        ground: function (pct, label) { return 'Ink tone is now ' + pct + '% (' + label + ').'; },
         sleeping: 'Offering your word in ink. Opening the morning postcard.',
         ready: function (title) { return 'Your morning hanji postcard is ready: ' + title + '.'; },
         saved: 'Saved 1080 by 1920 hanji postcard PNG.',
@@ -128,8 +135,9 @@
         shareTitle: 'Mongmangi Hanji Dream Postcard',
       }
     : {
-        tones: ['옅음', '알맞음', '짙음'],
-        ground: function (t) { return '먹 농도가 ' + t + '으로 깊어졌어요.'; },
+        tones: ['담묵', '중묵', '농묵'],
+        toneReadout: function (pct, label) { return pct + '% · ' + label; },
+        ground: function (pct, label) { return '먹 농도가 ' + pct + '% (' + label + ')로 깊어졌어요.'; },
         sleeping: '오늘의 한 마디를 먹으로 건네고 있어요. 곧 아침 엽서가 열려요.',
         ready: function (title) { return '아침 한지 엽서가 열렸어요: ' + title + '.'; },
         saved: '1080×1920 한지 꿈 엽서 PNG를 저장했어요.',
@@ -140,9 +148,6 @@
         shareTitle: '몽망이 한지 꿈 엽서',
       };
 
-  var SERIF_STACK = '"AppleMyungjo","Nanum Myeongjo","Noto Serif KR","Noto Serif CJK KR","Source Han Serif K","Batang","Iowan Old Style",Georgia,serif';
-
-  /* Deterministic hash & PRNG (used purely in-memory for motif & brushstroke seed) */
   function fnv1a(str) {
     var h = 0x811c9dc5;
     for (var i = 0; i < str.length; i++) {
@@ -166,8 +171,8 @@
     return v < 0 ? 0 : v > 1 ? 1 : v;
   }
 
-  function smooth(x) {
-    var t = clamp01(x);
+  function smoothstep(e0, e1, x) {
+    var t = clamp01((x - e0) / (e1 - e0));
     return t * t * (3 - 2 * t);
   }
 
@@ -180,11 +185,38 @@
     );
   }
 
+  /* Fast 2D value noise matching apps/mobile marbleSrc.ts aesthetic */
+  function hash2(ix, iy) {
+    var px = (ix * 123.34) % 1;
+    if (px < 0) px += 1;
+    var py = (iy * 456.21) % 1;
+    if (py < 0) py += 1;
+    var d = px * (px + 45.32) + py * (py + 45.32);
+    px += d;
+    py += d;
+    var r = (px * py) % 1;
+    return r < 0 ? r + 1 : r;
+  }
+
+  function vnoise(x, y) {
+    var ix = Math.floor(x);
+    var iy = Math.floor(y);
+    var fx = x - ix;
+    var fy = y - iy;
+    var ux = fx * fx * (3 - 2 * fx);
+    var uy = fy * fy * (3 - 2 * fy);
+    var a = hash2(ix, iy);
+    var b = hash2(ix + 1, iy);
+    var c = hash2(ix, iy + 1);
+    var d = hash2(ix + 1, iy + 1);
+    return (a + (b - a) * ux) + ((c + (d - c) * ux) - (a + (b - a) * ux)) * uy;
+  }
+
   /* =========================================================================
-   * Shared organic sumi-e drawing primitives
+   * Shared organic sumi-e & Mongmangi drawing helpers
    * ========================================================================= */
   function traceWobblyEllipse(ctx, cx, cy, rx, ry, seed, amp, steps) {
-    var n = steps || 64;
+    var n = steps || 56;
     ctx.beginPath();
     for (var i = 0; i < n; i++) {
       var a = (i / n) * Math.PI * 2;
@@ -195,19 +227,6 @@
       else ctx.lineTo(px, py);
     }
     ctx.closePath();
-  }
-
-  function drawWashBlob(ctx, cx, cy, rx, ry, rgb, baseAlpha, seed, layers) {
-    var count = layers || 5;
-    for (var i = 0; i < count; i++) {
-      var u = i / count;
-      var ox = Math.cos(seed + i * 2.1) * rx * 0.045;
-      var oy = Math.sin(seed * 1.3 + i * 1.7) * ry * 0.045;
-      var scale = 1.08 - u * 0.24;
-      traceWobblyEllipse(ctx, cx + ox, cy + oy, rx * scale, ry * scale, seed + i * 1.9, 0.045 + u * 0.015, 56);
-      ctx.fillStyle = 'rgba(' + rgb + ',' + (baseAlpha * (0.45 + u * 0.65)).toFixed(4) + ')';
-      ctx.fill();
-    }
   }
 
   function drawTaperedStroke(ctx, pts, widths, color, alpha) {
@@ -265,7 +284,6 @@
     ctx.beginPath();
     for (var i = 0; i < n; i++) {
       var a = (i / n) * Math.PI * 2;
-      /* Soft flat-bottomed sumi drop silhouette matching k0-tail */
       var sinA = Math.sin(a);
       var cosA = Math.cos(a);
       var rx = 0.5 * (sinA > 0 ? 1 + 0.03 * Math.sin(sinA * Math.PI) : 0.96);
@@ -280,7 +298,7 @@
     ctx.closePath();
   }
 
-  function drawSleepingMongmangi(ctx, cx, cy, unit, showShadow) {
+  function drawSleepingMongmangi(ctx, cx, cy, unit, showShadow, withEars) {
     ctx.save();
     ctx.translate(cx, cy);
     ctx.scale(unit, unit);
@@ -288,82 +306,109 @@
     var crownY = -0.355;
 
     if (showShadow) {
-      traceWobblyEllipse(ctx, 0, 0.33, 0.64, 0.125, 2.1, 0.04, 48);
-      ctx.fillStyle = 'rgba(42, 40, 36, 0.14)';
+      traceWobblyEllipse(ctx, 0, 0.34, 0.62, 0.115, 2.1, 0.04, 48);
+      ctx.fillStyle = 'rgba(42, 38, 32, 0.13)';
       ctx.fill();
     }
 
-    /* Subtle folded sleepy brush wisp on right top (matching first-ire cards) */
+    /* Sleepy brush wisps matching first-ire.ko.jpg */
     ctx.save();
     ctx.strokeStyle = '#24221F';
     ctx.lineCap = 'round';
-    ctx.lineWidth = 0.036;
+    ctx.lineWidth = 0.034;
     ctx.beginPath();
     ctx.moveTo(0.41, -0.14);
-    ctx.quadraticCurveTo(0.56, -0.22, 0.64, -0.20);
+    ctx.quadraticCurveTo(0.56, -0.22, 0.64, -0.19);
     ctx.stroke();
-    ctx.lineWidth = 0.026;
+    ctx.lineWidth = 0.025;
     ctx.beginPath();
     ctx.moveTo(0.44, -0.05);
     ctx.quadraticCurveTo(0.59, -0.10, 0.65, -0.06);
     ctx.stroke();
     ctx.restore();
 
-    /* Outer ink bleed halo */
+    /* Outer wet-ink bleed halo */
     ctx.save();
     ctx.scale(1.032, 1.035);
-    ctx.fillStyle = 'rgba(27, 26, 24, 0.18)';
+    ctx.fillStyle = 'rgba(27, 26, 24, 0.16)';
     traceMongBody(ctx, 1.4);
     ctx.fill();
-    traceMongEar(ctx, -1, crownY, -0.03, 0);
-    ctx.fill();
-    traceMongEar(ctx, 1, crownY, -0.03, 0);
-    ctx.fill();
+    if (withEars) {
+      traceMongEar(ctx, -1, crownY, -0.03, 0);
+      ctx.fill();
+      traceMongEar(ctx, 1, crownY, -0.03, 0);
+      ctx.fill();
+    }
     ctx.restore();
 
-    /* Body & ears */
     ctx.fillStyle = '#1B1A18';
     traceMongBody(ctx, 1.4);
     ctx.fill();
-    traceMongEar(ctx, -1, crownY, -0.03, 0);
-    ctx.fill();
-    traceMongEar(ctx, 1, crownY, -0.03, 0);
-    ctx.fill();
+    if (withEars) {
+      traceMongEar(ctx, -1, crownY, -0.03, 0);
+      ctx.fill();
+      traceMongEar(ctx, 1, crownY, -0.03, 0);
+      ctx.fill();
+    }
 
-    /* Inner subtle sumi gradient */
     var grad = ctx.createRadialGradient(-0.08, -0.1, 0.04, 0, 0.02, 0.56);
-    grad.addColorStop(0, 'rgba(68, 64, 58, 0.25)');
+    grad.addColorStop(0, 'rgba(68, 64, 58, 0.24)');
     grad.addColorStop(0.6, 'rgba(27, 26, 24, 0)');
     grad.addColorStop(1, 'rgba(12, 11, 10, 0.22)');
     ctx.fillStyle = grad;
     traceMongBody(ctx, 1.4);
     ctx.fill();
 
-    /* Dusty rose inner ear wash */
-    var sides = [-1, 1];
-    for (var s = 0; s < 2; s++) {
-      var side = sides[s];
-      traceMongEar(ctx, side, crownY, -0.03, 0.06);
-      ctx.fillStyle = 'rgba(154, 104, 94, 0.42)';
-      ctx.fill();
+    if (withEars) {
+      var sides = [-1, 1];
+      for (var s = 0; s < 2; s++) {
+        traceMongEar(ctx, sides[s], crownY, -0.03, 0.06);
+        ctx.fillStyle = 'rgba(154, 104, 94, 0.40)';
+        ctx.fill();
+      }
     }
 
-    /* Peaceful closed curved white eyes */
+    /* Peaceful curved closed eyes */
     ctx.strokeStyle = '#F4EFE4';
     ctx.lineWidth = 0.036;
     ctx.lineCap = 'round';
     var exs = [-0.185, 0.185];
     for (var e = 0; e < 2; e++) {
       ctx.beginPath();
-      ctx.arc(exs[e], 0.055, 0.056, 0.18 * Math.PI, 0.82 * Math.PI);
+      ctx.arc(exs[e], 0.055, 0.055, 0.18 * Math.PI, 0.82 * Math.PI);
       ctx.stroke();
     }
 
     ctx.restore();
   }
 
+  function drawHanjiFibers(ctx, w, h, seed, density) {
+    var rng = makeRng(seed);
+    ctx.save();
+    for (var i = 0; i < density; i++) {
+      var x = rng() * w;
+      var y = rng() * h;
+      var len = (0.016 + rng() * 0.052) * Math.min(w, h);
+      var ang = rng() * Math.PI * 2;
+      var bend = (rng() - 0.5) * len * 0.55;
+      var ex = x + Math.cos(ang) * len;
+      var ey = y + Math.sin(ang) * len;
+      var cx = (x + ex) * 0.5 - Math.sin(ang) * bend;
+      var cy = (y + ey) * 0.5 + Math.cos(ang) * bend;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.quadraticCurveTo(cx, cy, ex, ey);
+      ctx.lineWidth = 0.6 + rng() * 1.05;
+      ctx.strokeStyle = i % 3 === 0
+        ? 'rgba(255, 253, 248, ' + (0.28 + rng() * 0.24).toFixed(3) + ')'
+        : 'rgba(170, 152, 126, ' + (0.075 + rng() * 0.085).toFixed(3) + ')';
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
   /* =========================================================================
-   * Stage 1: Living Hanji Ink Mongmangi + Ink Grinding + 2.5s Night Sleep
+   * Stage 1: Interactive Ink Grinding Canvas (Drag + Tap + Gaze + Ink Bleed)
    * ========================================================================= */
   var stageWrap = doc.getElementById('try-canvas-wrap');
   var mongCanvas = doc.getElementById('try-mong-canvas');
@@ -377,10 +422,10 @@
   var shareBtn = doc.getElementById('try-share-btn');
   var againBtn = doc.getElementById('try-again-btn');
   var toneLabel = doc.getElementById('try-tone-label');
+  var meterFill = doc.getElementById('try-meter-fill');
   var statusEl = doc.getElementById('try-status');
   var captionEl = doc.getElementById('try-postcard-caption');
   var chips = doc.querySelectorAll('.try-chip');
-  var toneDots = doc.querySelectorAll('.try-tone-dot');
 
   var reducedMotion = false;
   if (typeof win.matchMedia === 'function') {
@@ -389,53 +434,47 @@
   }
 
   var state = {
-    inkLevel: 1,
+    inkPercent: 0,
+    selectedChipIdx: 0,
     selectedChip: chips.length ? (chips[0].getAttribute('data-chip') || '') : '',
     selectedMotif: chips.length ? (chips[0].getAttribute('data-motif') || 'moon') : 'moon',
     variantCount: 0,
     phase: 'idle',
     animSec: 0,
     tapAtSec: -10,
+    inputBlinkSec: -10,
     nightStartSec: -10,
+    gazeX: 0,
+    gazeY: 0,
+    dragging: false,
+    lastDragX: 0,
+    lastDragY: 0,
+    dragMoved: false,
     ripples: [],
-    lastMotif: MOTIFS[1],
+    blots: [],
+    lastMotif: MOTIFS[0],
   };
 
   function announce(msg) {
     if (statusEl) statusEl.textContent = msg;
   }
 
-  function syncToneUi() {
-    if (toneLabel) toneLabel.textContent = UI_TEXT.tones[state.inkLevel - 1] || UI_TEXT.tones[0];
-    for (var i = 0; i < toneDots.length; i++) {
-      var idx = Number(toneDots[i].getAttribute('data-dot') || '0');
-      toneDots[i].setAttribute('data-on', idx <= state.inkLevel ? '1' : '0');
-    }
+  function inkToneIndex(pct) {
+    return pct < 34 ? 0 : pct < 68 ? 1 : 2;
   }
 
-  function drawHanjiFibers(ctx, w, h, seed, density) {
-    var rng = makeRng(seed);
-    ctx.save();
-    for (var i = 0; i < density; i++) {
-      var x = rng() * w;
-      var y = rng() * h;
-      var len = (0.018 + rng() * 0.055) * Math.min(w, h);
-      var ang = rng() * Math.PI * 2;
-      var bend = (rng() - 0.5) * len * 0.55;
-      var ex = x + Math.cos(ang) * len;
-      var ey = y + Math.sin(ang) * len;
-      var cx = (x + ex) * 0.5 - Math.sin(ang) * bend;
-      var cy = (y + ey) * 0.5 + Math.cos(ang) * bend;
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.quadraticCurveTo(cx, cy, ex, ey);
-      ctx.lineWidth = 0.6 + rng() * 1.1;
-      ctx.strokeStyle = i % 3 === 0
-        ? 'rgba(255, 253, 248, ' + (0.28 + rng() * 0.25).toFixed(3) + ')'
-        : 'rgba(170, 152, 126, ' + (0.08 + rng() * 0.09).toFixed(3) + ')';
-      ctx.stroke();
+  function syncToneUi() {
+    var pct = Math.round(state.inkPercent);
+    var label = UI_TEXT.tones[inkToneIndex(pct)];
+    if (toneLabel) toneLabel.textContent = UI_TEXT.toneReadout(pct, label);
+    if (meterFill && meterFill.style) meterFill.style.width = pct + '%';
+    if (stageWrap) stageWrap.setAttribute('data-ground', pct > 0 ? '1' : '0');
+  }
+
+  function syncChipPressed(activeIdx) {
+    for (var i = 0; i < chips.length; i++) {
+      chips[i].setAttribute('aria-pressed', i === activeIdx ? 'true' : 'false');
     }
-    ctx.restore();
   }
 
   function buildStageTailSpine(tailLift, swayDeg, tipFlexDeg) {
@@ -508,7 +547,7 @@
           bg.addColorStop(1, '#EBE2D2');
           octx.fillStyle = bg;
           octx.fillRect(0, 0, w, h);
-          drawHanjiFibers(octx, w, h, 4091, 90);
+          drawHanjiFibers(octx, w, h, 4091, 85);
           stagePaperCache = off;
         }
       }
@@ -522,45 +561,62 @@
     }
 
     var t = reducedMotion ? 0 : state.animSec;
+    var inkFrac = clamp01(state.inkPercent / 100);
     var tapSince = state.tapAtSec >= 0 ? state.animSec - state.tapAtSec : -1;
-    var nightProgress = state.phase === 'night' ? clamp01((state.animSec - state.nightStartSec) / 2.4) : 0;
+    var inputSince = state.inputBlinkSec >= 0 ? state.animSec - state.inputBlinkSec : -1;
+    var nightProgress = state.phase === 'night' ? clamp01((state.animSec - state.nightStartSec) / 2.2) : 0;
+
+    /* Organic ink blotches left by rubbing/grinding along hanji fibers */
+    for (var b = 0; b < state.blots.length; b++) {
+      var bl = state.blots[b];
+      var ageB = Math.max(0, state.animSec - bl.start);
+      var spread = 1 + Math.min(ageB, 1.4) * 0.45;
+      ctx.save();
+      traceWobblyEllipse(ctx, bl.x * w, bl.y * h, bl.r * spread, bl.r * 0.62 * spread, bl.seed, 0.09, 36);
+      ctx.fillStyle = 'rgba(34, 32, 29, ' + (bl.alpha * (0.55 + inkFrac * 0.45)).toFixed(3) + ')';
+      ctx.fill();
+      ctx.restore();
+    }
 
     var breath = reducedMotion ? 0 : Math.sin((t * Math.PI * 2) / 3.6);
     var blinkPhase = t % 4.4;
     var blink = !reducedMotion && blinkPhase > 2.6 && blinkPhase < 2.75
       ? Math.sin(((blinkPhase - 2.6) / 0.15) * Math.PI)
       : 0;
+    if (!reducedMotion && inputSince >= 0 && inputSince < 0.24) {
+      blink = Math.max(blink, Math.sin((inputSince / 0.24) * Math.PI));
+    }
     if (nightProgress > 0.22) blink = clamp01((nightProgress - 0.22) / 0.32);
 
-    var tailLift = 0.22 + (state.inkLevel - 1) * 0.12;
+    var tailLift = 0.20 + inkFrac * 0.28;
     var swayDeg = reducedMotion ? 0 : 5 * Math.sin((t * Math.PI * 2) / 2.8);
     var tipFlexDeg = reducedMotion ? 0 : 7 * Math.sin((t * Math.PI * 2) / 2.8 - 0.7);
     var squish = 0;
     var markAlpha = 0;
 
-    if (!reducedMotion && tapSince >= 0 && tapSince < 1.8) {
-      var env = (tapSince < 0.25 ? smooth(tapSince / 0.25) : 1) * (tapSince > 1.0 ? 1 - smooth((tapSince - 1.0) / 0.8) : 1);
-      tailLift = clamp01(tailLift + 0.62 * env);
-      swayDeg += 11 * Math.sin(tapSince * 13) * Math.exp(-tapSince * 1.6);
-      tipFlexDeg += 14 * Math.sin(tapSince * 13 - 0.8) * Math.exp(-tapSince * 1.6);
-      squish = 0.03 * Math.sin(tapSince * 10) * Math.exp(-tapSince * 2.5);
-      markAlpha = env * 0.9;
+    if (!reducedMotion && tapSince >= 0 && tapSince < 1.6) {
+      var env = (tapSince < 0.22 ? smoothstep(0, 0.22, tapSince) : 1) * (tapSince > 0.9 ? 1 - smoothstep(0.9, 1.6, tapSince) : 1);
+      tailLift = clamp01(tailLift + 0.55 * env);
+      swayDeg += 10 * Math.sin(tapSince * 13) * Math.exp(-tapSince * 1.7);
+      tipFlexDeg += 13 * Math.sin(tapSince * 13 - 0.8) * Math.exp(-tapSince * 1.7);
+      squish = 0.028 * Math.sin(tapSince * 10) * Math.exp(-tapSince * 2.5);
+      markAlpha = env * 0.88;
     }
 
-    /* Inkstone water ripples */
     var cx = w * 0.54;
     var cy = h * 0.58;
-    var unit = Math.min(w * 0.44, h * 0.66);
+    var unit = Math.min(w * 0.38, h * 0.70);
 
+    /* Expanding inkstone water ripples */
     for (var r = 0; r < state.ripples.length; r++) {
       var rp = state.ripples[r];
       var age = state.animSec - rp.start;
-      if (age < 0 || age > 1.8) continue;
-      var prog = age / 1.8;
+      if (age < 0 || age > 1.7) continue;
+      var prog = age / 1.7;
       ctx.save();
-      ctx.strokeStyle = 'rgba(34, 32, 29, ' + ((1 - prog) * 0.24).toFixed(3) + ')';
-      ctx.lineWidth = 2.2 * (1 - prog * 0.5);
-      traceWobblyEllipse(ctx, cx, cy + unit * 0.28, unit * (0.42 + prog * 0.72), unit * (0.11 + prog * 0.22), rp.seed, 0.035, 48);
+      ctx.strokeStyle = 'rgba(34, 32, 29, ' + ((1 - prog) * 0.28).toFixed(3) + ')';
+      ctx.lineWidth = 2.0 * (1 - prog * 0.5);
+      traceWobblyEllipse(ctx, rp.x * w, rp.y * h, unit * (0.28 + prog * 0.85), unit * (0.10 + prog * 0.28), rp.seed, 0.04, 48);
       ctx.stroke();
       ctx.restore();
     }
@@ -569,17 +625,16 @@
     ctx.translate(cx, cy);
     ctx.scale(unit, unit);
 
-    /* Ink puddle deepens as user grinds ink */
-    var poolAlpha = 0.11 + state.inkLevel * 0.045;
-    var poolGrow = 1 + (state.inkLevel - 1) * 0.09 - breath * 0.012;
+    /* Ink puddle grows and deepens continuously from 0% to 100% */
+    var poolAlpha = 0.09 + inkFrac * 0.19;
+    var poolGrow = 0.95 + inkFrac * 0.28 - breath * 0.012;
     ctx.save();
     ctx.scale(poolGrow, 1);
-    traceWobblyEllipse(ctx, 0, 0.33, 0.66, 0.135, 2.4, 0.045, 56);
-    ctx.fillStyle = 'rgba(38, 36, 33, ' + poolAlpha.toFixed(3) + ')';
+    traceWobblyEllipse(ctx, 0, 0.33, 0.66, 0.135, 2.4, 0.048, 56);
+    ctx.fillStyle = 'rgba(32, 30, 27, ' + poolAlpha.toFixed(3) + ')';
     ctx.fill();
     ctx.restore();
 
-    /* Breathing body transform */
     var sy = 1 + breath * 0.019 - squish;
     var sx = 1 - breath * 0.008 + squish * 0.7;
     ctx.save();
@@ -590,7 +645,6 @@
     drawStageBrushTail(ctx, tailLift, swayDeg, tipFlexDeg);
 
     var crownY = -0.355;
-    /* Wet ink outer halo */
     ctx.save();
     ctx.scale(1.028, 1.03);
     ctx.fillStyle = 'rgba(27, 26, 24, 0.2)';
@@ -602,9 +656,8 @@
     ctx.fill();
     ctx.restore();
 
-    /* Ink body & triangular ears */
-    var bodyRgb = state.inkLevel === 1 ? '#23211E' : state.inkLevel === 2 ? '#1B1A18' : '#131211';
-    ctx.fillStyle = bodyRgb;
+    var bodyShade = Math.round(44 - inkFrac * 24);
+    ctx.fillStyle = 'rgb(' + bodyShade + ',' + (bodyShade - 2) + ',' + (bodyShade - 4) + ')';
     traceMongBody(ctx, 1.1);
     ctx.fill();
     traceMongEar(ctx, -1, crownY, markAlpha * 0.016, 0);
@@ -612,7 +665,6 @@
     traceMongEar(ctx, 1, crownY, markAlpha * 0.016, 0);
     ctx.fill();
 
-    /* Inner tonal depth */
     var shade = ctx.createRadialGradient(-0.08, -0.1, 0.05, 0, 0.02, 0.56);
     shade.addColorStop(0, 'rgba(66, 62, 56, 0.24)');
     shade.addColorStop(0.58, 'rgba(27, 26, 24, 0)');
@@ -621,7 +673,6 @@
     traceMongBody(ctx, 1.1);
     ctx.fill();
 
-    /* Soft dusty rose inner ears */
     var sides = [-1, 1];
     for (var s = 0; s < 2; s++) {
       traceMongEar(ctx, sides[s], crownY, markAlpha * 0.016, 0.058);
@@ -629,7 +680,8 @@
       ctx.fill();
     }
 
-    /* Eyes: open round warm-white dots -> closed curved lines during sleep */
+    var gxOff = reducedMotion ? 0 : state.gazeX;
+    var gyOff = reducedMotion ? 0 : state.gazeY;
     var exs = [-0.188, 0.188];
     if (blink > 0.72) {
       ctx.strokeStyle = '#F4EFE4';
@@ -637,7 +689,7 @@
       ctx.lineCap = 'round';
       for (var e1 = 0; e1 < 2; e1++) {
         ctx.beginPath();
-        ctx.arc(exs[e1], 0.045, 0.056, 0.18 * Math.PI, 0.82 * Math.PI);
+        ctx.arc(exs[e1] + gxOff, 0.045 + gyOff, 0.056, 0.18 * Math.PI, 0.82 * Math.PI);
         ctx.stroke();
       }
     } else {
@@ -645,12 +697,11 @@
       var eyeRy = 0.056 * (1 - blink * 0.82);
       for (var e2 = 0; e2 < 2; e2++) {
         ctx.beginPath();
-        ctx.ellipse(exs[e2], 0.045, 0.056, Math.max(0.01, eyeRy), 0, 0, Math.PI * 2);
+        ctx.ellipse(exs[e2] + gxOff, 0.045 + gyOff, 0.056, Math.max(0.01, eyeRy), 0, 0, Math.PI * 2);
         ctx.fill();
       }
     }
 
-    /* M1 joyful brush strokes on ink grind */
     if (markAlpha > 0.02) {
       ctx.save();
       ctx.globalAlpha = markAlpha;
@@ -669,17 +720,15 @@
     ctx.restore();
     ctx.restore();
 
-    /* Night dream wash during 2.5s transition */
     if (nightProgress > 0) {
       ctx.save();
-      var washA = smooth(nightProgress) * 0.76;
-      ctx.fillStyle = 'rgba(22, 27, 38, ' + washA.toFixed(3) + ')';
+      var washA = smoothstep(0, 1, nightProgress) * 0.78;
+      ctx.fillStyle = 'rgba(20, 25, 36, ' + washA.toFixed(3) + ')';
       ctx.fillRect(0, 0, w, h);
-      /* Expanding calm dream rings */
       for (var k = 0; k < 3; k++) {
         var rp2 = clamp01(nightProgress * 1.3 - k * 0.24);
         if (rp2 <= 0) continue;
-        ctx.strokeStyle = 'rgba(218, 194, 146, ' + ((1 - rp2) * 0.36).toFixed(3) + ')';
+        ctx.strokeStyle = 'rgba(218, 194, 146, ' + ((1 - rp2) * 0.38).toFixed(3) + ')';
         ctx.lineWidth = 1.8;
         traceWobblyEllipse(ctx, cx, cy, unit * (0.25 + rp2 * 1.45), unit * (0.18 + rp2 * 1.05), 3.1 + k, 0.04, 56);
         ctx.stroke();
@@ -689,8 +738,433 @@
   }
 
   /* =========================================================================
-   * Stage 2: Museum-Grade 1080x1920 (9:16) Hanji Dream Postcard Renderer
+   * Stage 2: Authentic Inverse-Mapped Mathematical Suminagashi Engine
+   * (Jaffer & Lu area-preserving marbling matching apps/mobile marbleSrc.ts)
    * ========================================================================= */
+  function buildSuminagashiScene(motifId, seed, inkPercent) {
+    var rng = makeRng(seed + 41);
+    var B = 0.28 + clamp01(inkPercent / 100) * 0.62;
+    var pre = [];
+    var post = [];
+
+    function addRings(cx, cy, count, areaR, goldIndices, toneBias) {
+      var weights = [];
+      var kinds = [];
+      var lastClear = true;
+      var wsum = 0;
+      for (var i = 0; i < count; i++) {
+        var clear = !lastClear && i > 0 && rng() < (0.40 - 0.14 * B);
+        lastClear = clear;
+        var pick = rng();
+        var lv = pick < 0.30 ? 0.18 : pick < 0.70 ? 0.42 : 0.72;
+        var fade = i < count * 0.25 ? 0.32 + (0.68 * i) / (count * 0.25) : 1;
+        kinds.push(clear ? 0 : Math.min(0.92, lv * toneBias * fade));
+        var u = rng();
+        var wt = clear ? 0.32 + 0.85 * u : 0.38 + (1.35 + 1.8 * B) * u * u;
+        weights.push(wt);
+        wsum += wt;
+      }
+      for (var j = Math.max(0, count - 3); j < count; j++) {
+        kinds[j] = Math.min(kinds[j], 0.20 * toneBias);
+      }
+      var area = areaR * areaR;
+      var tail = 0;
+      var finalR = new Array(count);
+      for (var k = count - 1; k >= 0; k--) {
+        tail += (area * weights[k]) / wsum;
+        finalR[k] = Math.sqrt(tail);
+      }
+      for (var m = 0; m < count; m++) {
+        if (goldIndices.indexOf(m) >= 0) {
+          pre.push({ k: 0, x: cx, y: cy, r: Math.sqrt(2 * finalR[m] * 0.0030), ink: 1, gold: 1, seat: 0 });
+        }
+        pre.push({ k: 0, x: cx, y: cy, r: Math.sqrt((area * weights[m]) / wsum), ink: kinds[m], gold: 0, seat: 0 });
+      }
+    }
+
+    var palette;
+    var fadeCenter;
+
+    if (motifId === 'moon') {
+      /* 달빛 먹결: deep sumi-indigo swirl embracing a warm clear-water full moon & gold arc */
+      palette = { ink: [28, 36, 54], light: [54, 66, 90], gold: [196, 162, 92] };
+      addRings(0.08, -0.09, 22, 0.44, [8, 16], 0.92 + B * 0.22);
+      post.push({ k: 2, x: 0.08, y: -0.09, angle: 1.85, rad: 0.34 });
+      post.push({ k: 1, x: -0.10, y: 0.04, dx: 0.095, dy: -0.04, lam: 0.22, gauss: 1 });
+      post.push({ k: 1, x: 0.14, y: -0.14, dx: -0.065, dy: 0.055, lam: 0.24, gauss: 1 });
+      post.push({ k: 3, dx: 0, dy: 1, amp: 0.008, freq: 11, phase: rng() * 6.28 });
+      /* Clear-water luminous full moon with fine gold-leaf rim */
+      post.push({ k: 0, x: -0.09, y: -0.14, r: 0.015, ink: 1, gold: 1, seat: 0 });
+      post.push({ k: 0, x: -0.09, y: -0.14, r: 0.118, ink: 0, gold: 0, seat: 0 });
+      /* Quiet clear-water seat for sleeping Mongmangi below */
+      post.push({ k: 0, x: 0.06, y: 0.24, r: 0.092, ink: 0, gold: 0, seat: 1 });
+      fadeCenter = { x: 0, y: -0.02, r: 0.48 };
+    } else if (motifId === 'sea') {
+      /* 바다 파문: deep blue-sumi horizontal flowing suminagashi & golden water shimmer */
+      palette = { ink: [24, 44, 62], light: [66, 92, 114], gold: [198, 164, 92] };
+      addRings(0.05, 0.02, 24, 0.43, [7, 13, 19], 0.88 + B * 0.24);
+      post.push({ k: 4, x: 0.05, y: 0.02, sx: 1.62, sy: 0.56 });
+      post.push({ k: 1, x: 0, y: -0.14, dx: 0.09, dy: 0.004, lam: 0.055, gauss: 1 });
+      post.push({ k: 1, x: 0, y: 0.03, dx: -0.10, dy: 0.006, lam: 0.065, gauss: 1 });
+      post.push({ k: 1, x: 0, y: 0.18, dx: 0.08, dy: -0.004, lam: 0.058, gauss: 1 });
+      post.push({ k: 3, dx: 0, dy: 1, amp: 0.014, freq: 14, phase: rng() * 6.28 });
+      post.push({ k: 2, x: 0.22, y: -0.08, angle: -0.85, rad: 0.26 });
+      /* Tiny gold shimmer drop on distant water */
+      post.push({ k: 0, x: -0.22, y: -0.19, r: 0.012, ink: 1, gold: 1, seat: 0 });
+      post.push({ k: 0, x: -0.22, y: -0.19, r: 0.026, ink: 0.05, gold: 0, seat: 0 });
+      post.push({ k: 0, x: -0.02, y: 0.21, r: 0.095, ink: 0, gold: 0, seat: 1 });
+      fadeCenter = { x: 0, y: 0.02, r: 0.48 };
+    } else if (motifId === 'teacup') {
+      /* 찻잔 둘: warm light-sumi & sepia rising marbled steam matching 04-hanji-postcard.png */
+      palette = { ink: [54, 48, 42], light: [108, 100, 90], gold: [194, 158, 88] };
+      addRings(0.02, -0.09, 20, 0.34, [6, 14], 0.82 + B * 0.24);
+      post.push({ k: 4, x: 0.02, y: -0.09, sx: 0.64, sy: 1.54 });
+      post.push({ k: 2, x: -0.05, y: 0.04, angle: 1.55, rad: 0.15 });
+      post.push({ k: 2, x: 0.07, y: -0.14, angle: -1.75, rad: 0.14 });
+      post.push({ k: 3, dx: 1, dy: 0, amp: 0.036, freq: 11.5, phase: 0.6 + rng() * 1.4 });
+      post.push({ k: 1, x: 0.02, y: -0.12, dx: 0.048, dy: -0.02, lam: 0.14, gauss: 1 });
+      fadeCenter = { x: 0.01, y: -0.04, r: 0.49 };
+    } else {
+      /* 새벽 안개결 (dawn): pale celadon-ink vertical mist suminagashi & airy breathing space */
+      palette = { ink: [48, 66, 66], light: [102, 124, 120], gold: [200, 168, 98] };
+      addRings(-0.04, 0.04, 21, 0.40, [8, 15], 0.78 + B * 0.24);
+      post.push({ k: 4, x: -0.04, y: 0.04, sx: 0.80, sy: 1.38 });
+      post.push({ k: 1, x: -0.15, y: 0.06, dx: 0.012, dy: -0.11, lam: 0.085, gauss: 1 });
+      post.push({ k: 1, x: 0.03, y: 0.02, dx: -0.010, dy: -0.13, lam: 0.095, gauss: 1 });
+      post.push({ k: 1, x: 0.18, y: 0.10, dx: 0.010, dy: -0.09, lam: 0.080, gauss: 1 });
+      post.push({ k: 2, x: 0.06, y: -0.06, angle: 1.15, rad: 0.25 });
+      post.push({ k: 3, dx: 1, dy: 0, amp: 0.016, freq: 9.5, phase: rng() * 6.28 });
+      post.push({ k: 0, x: -0.06, y: 0.22, r: 0.096, ink: 0, gold: 0, seat: 1 });
+      fadeCenter = { x: 0, y: 0.02, r: 0.47 };
+    }
+
+    return { pre: pre, post: post, palette: palette, fadeCenter: fadeCenter };
+  }
+
+  function evalMarbleSample(px, py, scene, out) {
+    /* Subtle organic paper-fiber breath */
+    var x = px + (vnoise(px * 7.0 + 3.1, py * 7.0 + 3.1) - 0.5) * 0.0085;
+    var y = py + (vnoise(px * 7.0 + 11.7, py * 7.0 + 11.7) - 0.5) * 0.0085;
+
+    for (var li = 0; li < 2; li++) {
+      var ops = li === 0 ? scene.post : scene.pre;
+      for (var i = ops.length - 1; i >= 0; i--) {
+        var op = ops[i];
+        if (op.k === 0) {
+          var dx = x - op.x;
+          var dy = y - op.y;
+          var l2 = dx * dx + dy * dy;
+          var wob = op.seat ? 0 : (op.ink < 0.02 ? 0.065 : 0.028);
+          var rr = op.r;
+          if (wob > 0) {
+            var invL = 1 / Math.max(Math.sqrt(l2), 1e-6);
+            var nx = dx * invL;
+            var ny = dy * invL;
+            rr *= 1 + wob * (vnoise(nx * 2.8 + op.x * 37, ny * 2.8 + op.y * 37) - 0.5);
+          }
+          var r2 = rr * rr;
+          if (l2 < r2) {
+            out.hit = 1;
+            out.ink = op.ink;
+            out.gold = op.gold;
+            out.seat = op.seat;
+            out.t2 = l2 / r2;
+            out.px = x;
+            out.py = y;
+            return;
+          }
+          var k = Math.sqrt(1 - r2 / l2);
+          x = op.x + dx * k;
+          y = op.y + dy * k;
+        } else if (op.k === 1) {
+          var ml = Math.hypot(op.dx, op.dy) || 1e-6;
+          var mhx = op.dx / ml;
+          var mhy = op.dy / ml;
+          var dist = Math.abs((x - op.x) * -mhy + (y - op.y) * mhx);
+          var f = op.gauss ? Math.exp(-(dist * dist) / (op.lam * op.lam)) : op.lam / (dist + op.lam);
+          x -= op.dx * f;
+          y -= op.dy * f;
+        } else if (op.k === 2) {
+          var cx = x - op.x;
+          var cy = y - op.y;
+          var cl2 = cx * cx + cy * cy;
+          var ang = -op.angle * Math.exp(-cl2 / (op.rad * op.rad));
+          var ca = Math.cos(ang);
+          var sa = Math.sin(ang);
+          x = op.x + ca * cx - sa * cy;
+          y = op.y + sa * cx + ca * cy;
+        } else if (op.k === 3) {
+          var s = x * -op.dy + y * op.dx;
+          var wv = op.amp * Math.sin(op.freq * s + op.phase);
+          x -= op.dx * wv;
+          y -= op.dy * wv;
+        } else {
+          x = op.x + (x - op.x) / op.sx;
+          y = op.y + (y - op.y) / op.sy;
+        }
+      }
+    }
+    out.hit = 0;
+    out.ink = 0;
+    out.gold = 0;
+    out.seat = 0;
+    out.t2 = 0;
+    out.px = x;
+    out.py = y;
+  }
+
+  function shadeMarbleSample(res, scene, out) {
+    if (!res.hit || res.seat) {
+      out[0] = 0; out[1] = 0; out[2] = 0; out[3] = 0;
+      return;
+    }
+    var pal = scene.palette;
+    if (res.gold) {
+      var shimmer = 0.90 + 0.18 * vnoise(res.px * 42, res.py * 42);
+      out[0] = Math.min(255, pal.gold[0] * shimmer);
+      out[1] = Math.min(255, pal.gold[1] * shimmer);
+      out[2] = Math.min(255, pal.gold[2] * shimmer);
+      out[3] = 0.92;
+      return;
+    }
+    if (res.ink <= 0.005) {
+      out[0] = 0; out[1] = 0; out[2] = 0; out[3] = 0;
+      return;
+    }
+    var t2 = res.t2;
+    var edge = smoothstep(0.76, 1.0, t2) + 0.48 * smoothstep(0.14, 0.0, t2);
+    var pool = vnoise(res.px * 9.5 + res.ink * 17, res.py * 9.5 + res.ink * 17);
+    var grain = vnoise(res.px * 120, res.py * 120);
+    var dens = res.ink * (1 + 0.48 * edge) * (0.74 + 0.52 * pool) * (0.90 + 0.12 * grain);
+    var mixT = smoothstep(0.12, 0.65, res.ink);
+    out[0] = pal.light[0] + (pal.ink[0] - pal.light[0]) * mixT;
+    out[1] = pal.light[1] + (pal.ink[1] - pal.light[1]) * mixT;
+    out[2] = pal.light[2] + (pal.ink[2] - pal.light[2]) * mixT;
+    out[3] = clamp01(dens * 0.90);
+  }
+
+  function renderSuminagashiLayer(ctx, gx, gy, gw, gh, motifId, seed, inkPercent) {
+    var scene = buildSuminagashiScene(motifId, seed, inkPercent);
+    if (typeof doc.createElement !== 'function') return;
+    var off = doc.createElement('canvas');
+    if (!off || !off.getContext) return;
+
+    var bw = 360;
+    var bh = 468;
+    off.width = bw;
+    off.height = bh;
+    var octx = off.getContext('2d');
+    if (!octx || typeof octx.createImageData !== 'function' || typeof octx.putImageData !== 'function') return;
+
+    var img = octx.createImageData(bw, bh);
+    var data = img.data;
+    var unit = bw * 1.02;
+    var invUnit = 1 / unit;
+    var ox = bw * 0.5;
+    var oy = bh * 0.5;
+    var fc = scene.fadeCenter;
+    var subOx = [-0.25 * invUnit, 0.25 * invUnit, -0.25 * invUnit, 0.25 * invUnit];
+    var subOy = [-0.25 * invUnit, -0.25 * invUnit, 0.25 * invUnit, 0.25 * invUnit];
+    var res0 = { hit: 0, ink: 0, gold: 0, seat: 0, t2: 0, px: 0, py: 0 };
+    var sres = { hit: 0, ink: 0, gold: 0, seat: 0, t2: 0, px: 0, py: 0 };
+    var col = [0, 0, 0, 0];
+    var scol = [0, 0, 0, 0];
+
+    for (var iy = 0; iy < bh; iy++) {
+      var pyBase = (iy - oy) * invUnit;
+      for (var ix = 0; ix < bw; ix++) {
+        var pxBase = (ix - ox) * invUnit;
+        var fd = Math.hypot(pxBase - fc.x, (pyBase - fc.y) * 0.84);
+        var edgeN = (vnoise(ix * 0.025, iy * 0.025) - 0.5) * 0.07;
+        var mask = 1 - smoothstep(fc.r * 0.84, fc.r * 1.08, fd + edgeN);
+        if (mask <= 0.003) continue;
+
+        var jx = (vnoise(ix * 0.18, iy * 0.18) - 0.5) * 0.0022;
+        var jy = (vnoise(ix * 0.18 + 7.3, iy * 0.18 + 7.3) - 0.5) * 0.0022;
+        var sx0 = pxBase + jx;
+        var sy0 = pyBase + jy;
+        evalMarbleSample(sx0, sy0, scene, res0);
+        shadeMarbleSample(res0, scene, col);
+
+        if (res0.gold || (res0.hit && (res0.t2 > 0.84 || res0.t2 < 0.08))) {
+          var ar = 0;
+          var ag = 0;
+          var ab = 0;
+          var aa = 0;
+          for (var s = 0; s < 4; s++) {
+            evalMarbleSample(sx0 + subOx[s], sy0 + subOy[s], scene, sres);
+            shadeMarbleSample(sres, scene, scol);
+            ar += scol[0] * scol[3];
+            ag += scol[1] * scol[3];
+            ab += scol[2] * scol[3];
+            aa += scol[3];
+          }
+          aa *= 0.25;
+          if (aa > 0.001) {
+            var invA = 1 / (aa * 4);
+            col[0] = ar * invA;
+            col[1] = ag * invA;
+            col[2] = ab * invA;
+            col[3] = aa;
+          } else {
+            col[3] = 0;
+          }
+        }
+
+        var alpha = col[3] * mask;
+        if (alpha <= 0.003) continue;
+        var idx = (iy * bw + ix) * 4;
+        data[idx] = Math.round(col[0]);
+        data[idx + 1] = Math.round(col[1]);
+        data[idx + 2] = Math.round(col[2]);
+        data[idx + 3] = Math.round(alpha * 255);
+      }
+    }
+
+    octx.putImageData(img, 0, 0);
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(off, gx, gy, gw, gh);
+    ctx.restore();
+  }
+
+  /* Minimal refined point objects layered harmoniously over suminagashi */
+  function drawMotifOverlay(ctx, gx, gy, gw, gh, motifId, seed) {
+    if (motifId === 'moon') {
+      /* Subtle warm moon luminescence + delicate gold arc + sleeping Mongmangi in clear cove */
+      var mx = gx + gw * 0.41;
+      var my = gy + gh * 0.38;
+      var glow = ctx.createRadialGradient(mx, my, 48, mx, my, 175);
+      glow.addColorStop(0, 'rgba(252, 248, 238, 0.52)');
+      glow.addColorStop(0.6, 'rgba(248, 242, 228, 0.16)');
+      glow.addColorStop(1, 'rgba(247, 243, 236, 0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(mx, my, 175, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.save();
+      ctx.strokeStyle = 'rgba(196, 162, 92, 0.62)';
+      ctx.lineWidth = 2.0;
+      ctx.beginPath();
+      ctx.arc(mx, my, 108, -Math.PI * 0.72, Math.PI * 0.18);
+      ctx.stroke();
+      ctx.restore();
+
+      drawSleepingMongmangi(ctx, gx + gw * 0.56, gy + gh * 0.715, 114, false, true);
+    } else if (motifId === 'sea') {
+      /* Whisper-subtle golden surface shimmer lines + sleeping Mongmangi floating in cove */
+      ctx.save();
+      var rng = makeRng(seed + 88);
+      ctx.strokeStyle = 'rgba(198, 164, 92, 0.44)';
+      ctx.lineCap = 'round';
+      for (var i = 0; i < 5; i++) {
+        var sy = gy + gh * (0.32 + i * 0.032);
+        var sw = 38 + rng() * 68;
+        var sx = gx + gw * 0.28 + (rng() - 0.5) * 32;
+        ctx.lineWidth = 1.3 + rng() * 0.6;
+        ctx.beginPath();
+        ctx.moveTo(sx - sw * 0.5, sy);
+        ctx.quadraticCurveTo(sx, sy - 2.5, sx + sw * 0.5, sy);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      drawSleepingMongmangi(ctx, gx + gw * 0.48, gy + gh * 0.685, 114, false, true);
+    } else if (motifId === 'teacup') {
+      /* Refined translucent porcelain teacups echoing 04-hanji-postcard.png */
+      var tableY = gy + gh * 0.75;
+      ctx.save();
+      traceWobblyEllipse(ctx, gx + gw * 0.50, tableY + 58, gw * 0.38, 18, seed + 12, 0.03, 48);
+      ctx.fillStyle = 'rgba(72, 66, 58, 0.13)';
+      ctx.fill();
+
+      var cup1X = gx + gw * 0.39;
+      var cup1Y = tableY - 22;
+      drawSleepingMongmangi(ctx, cup1X, cup1Y - 72, 136, false, true);
+
+      /* Cup 1 handle */
+      ctx.strokeStyle = '#38342E';
+      ctx.lineWidth = 6.5;
+      ctx.beginPath();
+      ctx.arc(cup1X - 114, cup1Y - 12, 32, Math.PI * 0.42, Math.PI * 1.58);
+      ctx.stroke();
+
+      /* Cup 1 translucent glaze so suminagashi gently shows through ceramic */
+      ctx.beginPath();
+      ctx.moveTo(cup1X - 114, cup1Y - 52);
+      ctx.bezierCurveTo(cup1X - 108, cup1Y + 42, cup1X - 68, cup1Y + 64, cup1X, cup1Y + 64);
+      ctx.bezierCurveTo(cup1X + 68, cup1Y + 64, cup1X + 108, cup1Y + 42, cup1X + 114, cup1Y - 52);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(247, 243, 236, 0.72)';
+      ctx.fill();
+      ctx.strokeStyle = '#38342E';
+      ctx.lineWidth = 3.0;
+      ctx.stroke();
+
+      /* Subtle gold glaze band & rim */
+      ctx.beginPath();
+      ctx.moveTo(cup1X - 104, cup1Y + 8);
+      ctx.quadraticCurveTo(cup1X, cup1Y + 20, cup1X + 104, cup1Y + 8);
+      ctx.strokeStyle = 'rgba(194, 158, 88, 0.55)';
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.ellipse(cup1X, cup1Y - 52, 114, 15, 0, 0, Math.PI);
+      ctx.strokeStyle = '#38342E';
+      ctx.lineWidth = 2.4;
+      ctx.stroke();
+
+      /* Cup 2 companion cup with tiny ink drop */
+      var cup2X = gx + gw * 0.69;
+      var cup2Y = tableY - 4;
+      ctx.fillStyle = '#1B1A18';
+      traceWobblyEllipse(ctx, cup2X, cup2Y - 40, 31, 22, seed + 8, 0.03, 36);
+      ctx.fill();
+
+      ctx.strokeStyle = '#38342E';
+      ctx.lineWidth = 5.5;
+      ctx.beginPath();
+      ctx.arc(cup2X + 74, cup2Y - 6, 23, -Math.PI * 0.56, Math.PI * 0.56);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(cup2X - 74, cup2Y - 36);
+      ctx.bezierCurveTo(cup2X - 70, cup2Y + 28, cup2X - 44, cup2Y + 44, cup2X, cup2Y + 44);
+      ctx.bezierCurveTo(cup2X + 44, cup2Y + 44, cup2X + 70, cup2Y + 28, cup2X + 74, cup2Y - 36);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(247, 243, 236, 0.72)';
+      ctx.fill();
+      ctx.strokeStyle = '#38342E';
+      ctx.lineWidth = 2.6;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(cup2X - 66, cup2Y + 6);
+      ctx.quadraticCurveTo(cup2X, cup2Y + 14, cup2X + 66, cup2Y + 6);
+      ctx.strokeStyle = 'rgba(194, 158, 88, 0.55)';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      ctx.restore();
+    } else {
+      /* 새벽 안개결 (dawn): slender poetic gold-leaf crescent + sleeping Mongmangi in clear cove */
+      var cx2 = gx + gw * 0.69;
+      var cy2 = gy + gh * 0.24;
+      ctx.save();
+      ctx.translate(cx2, cy2);
+      ctx.rotate(-0.32);
+      ctx.fillStyle = '#C9A760';
+      ctx.beginPath();
+      ctx.arc(0, 0, 42, -Math.PI * 0.48, Math.PI * 0.48, true);
+      ctx.bezierCurveTo(-18, 28, -18, -28, 3, -42);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+
+      drawSleepingMongmangi(ctx, gx + gw * 0.44, gy + gh * 0.695, 114, false, true);
+    }
+  }
+
   function traceDeckleRect(ctx, x, y, w, h, seed) {
     var step = 28;
     var rng = makeRng(seed);
@@ -707,468 +1181,9 @@
     ctx.closePath();
   }
 
-  function drawArtworkSea(ctx, gx, gy, gw, gh, seed, inkDensity) {
-    var rng = makeRng(seed + 101);
-    /* Soft misty dawn sky wash */
-    var sky = ctx.createLinearGradient(gx, gy, gx, gy + gh);
-    sky.addColorStop(0, 'rgba(232, 224, 209, 0.32)');
-    sky.addColorStop(0.42, 'rgba(247, 243, 236, 0.05)');
-    sky.addColorStop(1, 'rgba(220, 214, 200, 0.38)');
-    ctx.fillStyle = sky;
-    ctx.fillRect(gx, gy, gw, gh);
-
-    /* Distant misty headland on upper right with feathered wet-wash base */
-    var horizY = gy + gh * 0.42;
-    for (var l = 0; l < 5; l++) {
-      ctx.beginPath();
-      ctx.moveTo(gx + gw * 0.26 - l * 10, horizY + 6);
-      ctx.bezierCurveTo(
-        gx + gw * 0.50, horizY - 62 - l * 11,
-        gx + gw * 0.78, horizY - 94 - l * 13,
-        gx + gw + 24, horizY - 20 - l * 4
-      );
-      ctx.lineTo(gx + gw + 24, horizY + 14);
-      ctx.closePath();
-      ctx.fillStyle = 'rgba(54, 58, 64, ' + (0.055 + l * 0.025 * inkDensity).toFixed(3) + ')';
-      ctx.fill();
-    }
-    var horizMist = ctx.createLinearGradient(gx, horizY - 26, gx, horizY + 42);
-    horizMist.addColorStop(0, 'rgba(247, 243, 236, 0)');
-    horizMist.addColorStop(0.55, 'rgba(247, 243, 236, 0.78)');
-    horizMist.addColorStop(1, 'rgba(247, 243, 236, 0)');
-    ctx.fillStyle = horizMist;
-    ctx.fillRect(gx, horizY - 26, gw, 68);
-
-    /* Concentric layered sumi tide waves (echoing first-ire ink contour bands) */
-    var waveCount = 7;
-    for (var wIdx = 0; wIdx < waveCount; wIdx++) {
-      var u = wIdx / (waveCount - 1);
-      var baseY = horizY + 42 + u * (gh * 0.48);
-      var amp = 26 + u * 24;
-      var phase = rng() * Math.PI * 2;
-
-      ctx.beginPath();
-      ctx.moveTo(gx - 20, baseY + 120);
-      for (var sx = -20; sx <= gw + 20; sx += 24) {
-        var nx = sx / gw;
-        var curve =
-          Math.sin(nx * Math.PI * 2.2 + phase) * amp +
-          Math.cos(nx * Math.PI * 4.5 - wIdx) * (amp * 0.32);
-        /* Calm dip around center cove where Mongmangi floats */
-        var cove = Math.exp(-Math.pow((nx - 0.5) / 0.26, 2)) * (u > 0.35 ? 32 : 12);
-        ctx.lineTo(gx + sx, baseY + curve + cove);
-      }
-      ctx.lineTo(gx + gw + 20, baseY + 180);
-      ctx.closePath();
-      var tone = Math.round(168 - u * 96);
-      var alpha = (0.14 + u * 0.12) * inkDensity;
-      ctx.fillStyle = 'rgba(' + tone + ',' + (tone + 2) + ',' + (tone + 6) + ',' + alpha.toFixed(3) + ')';
-      ctx.fill();
-
-      /* Delicate gold-ochre tide crest filament */
-      if (wIdx % 2 === 1) {
-        ctx.beginPath();
-        for (var gx2 = 0; gx2 <= gw; gx2 += 20) {
-          var nx2 = gx2 / gw;
-          var curve2 =
-            Math.sin(nx2 * Math.PI * 2.2 + phase) * amp +
-            Math.cos(nx2 * Math.PI * 4.5 - wIdx) * (amp * 0.32);
-          var cove2 = Math.exp(-Math.pow((nx2 - 0.5) / 0.26, 2)) * (u > 0.35 ? 32 : 12);
-          if (gx2 === 0) ctx.moveTo(gx + gx2, baseY + curve2 + cove2);
-          else ctx.lineTo(gx + gx2, baseY + curve2 + cove2);
-        }
-        ctx.strokeStyle = 'rgba(186, 152, 94, 0.44)';
-        ctx.lineWidth = 1.6;
-        ctx.stroke();
-      }
-    }
-
-    /* Calm luminous paper cove & concentric water rings around sleeping Mongmangi */
-    var mx = gx + gw * 0.5;
-    var my = gy + gh * 0.67;
-    drawWashBlob(ctx, mx, my + 12, 165, 92, '247,243,236', 0.42, seed + 5, 4);
-    for (var ring = 1; ring <= 3; ring++) {
-      traceWobblyEllipse(ctx, mx, my + 28, 72 + ring * 54, 24 + ring * 18, seed + ring * 2.3, 0.035, 64);
-      ctx.strokeStyle = ring === 2 ? 'rgba(186, 152, 94, 0.45)' : 'rgba(64, 68, 74, ' + (0.28 - ring * 0.06).toFixed(3) + ')';
-      ctx.lineWidth = ring === 2 ? 1.5 : 2.1;
-      ctx.stroke();
-    }
-    drawSleepingMongmangi(ctx, mx, my, 128, false);
-  }
-
-  function drawArtworkMoon(ctx, gx, gy, gw, gh, seed, inkDensity) {
-    var rng = makeRng(seed + 202);
-    /* Atmospheric indigo-sumi night sky wash fading smoothly into warm hanji */
-    var nightSky = ctx.createLinearGradient(gx, gy, gx, gy + gh * 0.74);
-    nightSky.addColorStop(0, 'rgba(34, 40, 52, ' + (0.58 * inkDensity).toFixed(3) + ')');
-    nightSky.addColorStop(0.46, 'rgba(56, 62, 74, ' + (0.34 * inkDensity).toFixed(3) + ')');
-    nightSky.addColorStop(0.82, 'rgba(128, 128, 124, 0.10)');
-    nightSky.addColorStop(1, 'rgba(247, 243, 236, 0)');
-    ctx.fillStyle = nightSky;
-    ctx.fillRect(gx, gy, gw, gh * 0.76);
-
-    /* Horizontal drifting sumi cloud bands */
-    drawWashBlob(ctx, gx + gw * 0.24, gy + gh * 0.16, gw * 0.46, gh * 0.09, '36,42,54', 0.14 * inkDensity, seed + 2, 4);
-    drawWashBlob(ctx, gx + gw * 0.76, gy + gh * 0.28, gw * 0.48, gh * 0.10, '48,54,64', 0.13 * inkDensity, seed + 5, 4);
-    drawWashBlob(ctx, gx + gw * 0.52, gy + gh * 0.44, gw * 0.56, gh * 0.08, '78,82,88', 0.09 * inkDensity, seed + 8, 4);
-
-    /* Luminous untouched hanji full moon */
-    var moonX = gx + gw * 0.36;
-    var moonY = gy + gh * 0.29;
-    var moonR = 132;
-
-    /* Outer soft moon glow */
-    var glow = ctx.createRadialGradient(moonX, moonY, moonR * 0.72, moonX, moonY, moonR * 2.5);
-    glow.addColorStop(0, 'rgba(250, 246, 238, 0.94)');
-    glow.addColorStop(0.45, 'rgba(246, 240, 228, 0.42)');
-    glow.addColorStop(1, 'rgba(247, 243, 236, 0)');
-    ctx.fillStyle = glow;
-    ctx.beginPath();
-    ctx.arc(moonX, moonY, moonR * 2.5, 0, Math.PI * 2);
-    ctx.fill();
-
-    /* Moon disc with delicate deckle-soft rim */
-    traceWobblyEllipse(ctx, moonX, moonY, moonR, moonR, seed + 12, 0.012, 72);
-    ctx.fillStyle = '#FAF6EE';
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(186, 152, 94, 0.55)';
-    ctx.lineWidth = 2.0;
-    ctx.stroke();
-
-    /* Wispy translucent cloud veil skimming lower moon */
-    drawWashBlob(ctx, moonX + 115, moonY + 102, 230, 28, '62,66,74', 0.11 * inkDensity, seed + 19, 4);
-
-    /* Gentle ink hill ridge at bottom */
-    ctx.beginPath();
-    ctx.moveTo(gx - 10, gy + gh + 10);
-    ctx.lineTo(gx - 10, gy + gh * 0.80);
-    ctx.bezierCurveTo(gx + gw * 0.28, gy + gh * 0.71, gx + gw * 0.65, gy + gh * 0.74, gx + gw + 10, gy + gh * 0.83);
-    ctx.lineTo(gx + gw + 10, gy + gh + 10);
-    ctx.closePath();
-    ctx.fillStyle = 'rgba(48, 46, 43, ' + (0.20 * inkDensity).toFixed(3) + ')';
-    ctx.fill();
-
-    /* Sweeping calligraphic silver-grass (억새) stalks rooted cleanly below bottom frame */
-    var stalks = 14;
-    for (var s = 0; s < stalks; s++) {
-      var fromRight = s < 9;
-      var baseX = fromRight
-        ? gx + gw * (0.56 + (s / 9) * 0.46)
-        : gx + gw * (-0.02 + ((s - 9) / 5) * 0.26);
-      var baseY = gy + gh + 24;
-      var tall = gh * (0.40 + rng() * 0.30);
-      var lean = fromRight ? -(110 + rng() * 170) : (60 + rng() * 115);
-      var pts = [];
-      var widths = [];
-      for (var p = 0; p <= 18; p++) {
-        var u = p / 18;
-        var px = baseX + lean * Math.pow(u, 1.55);
-        var py = baseY - tall * Math.sin(u * Math.PI * 0.54);
-        pts.push({ x: px, y: py });
-        widths.push(5.2 * (1 - u * 0.80));
-      }
-      var isGold = s % 4 === 1;
-      drawTaperedStroke(ctx, pts, widths, isGold ? '#A98A54' : '#2C2A26', isGold ? 0.54 : 0.40 + rng() * 0.26);
-
-      /* Feathered silver-grass plume at stalk tip */
-      var tip = pts[pts.length - 1];
-      var prevTip = pts[pts.length - 3];
-      var baseAng = Math.atan2(tip.y - prevTip.y, tip.x - prevTip.x);
-      for (var f = 0; f < 9; f++) {
-        var fan = baseAng + (f - 4) * 0.14;
-        var flen = 28 + rng() * 34;
-        ctx.beginPath();
-        ctx.moveTo(tip.x - Math.cos(baseAng) * (f * 3), tip.y - Math.sin(baseAng) * (f * 3));
-        ctx.quadraticCurveTo(
-          tip.x + Math.cos(fan) * flen * 0.6,
-          tip.y + Math.sin(fan) * flen * 0.6 - 8,
-          tip.x + Math.cos(fan) * flen,
-          tip.y + Math.sin(fan) * flen
-        );
-        ctx.strokeStyle = isGold ? 'rgba(186, 152, 94, 0.52)' : 'rgba(66, 62, 56, 0.34)';
-        ctx.lineWidth = 1.9;
-        ctx.stroke();
-      }
-    }
-
-    drawSleepingMongmangi(ctx, gx + gw * 0.44, gy + gh * 0.75, 124, true);
-  }
-
-  function drawArtworkTeacup(ctx, gx, gy, gw, gh, seed, inkDensity) {
-    /* Signature Mongmangi first-ire Day 5-7 homage: two teacups + marbled sumi-gold steam */
-    var tableY = gy + gh * 0.76;
-
-    /* Soft warm sumi table wash */
-    drawWashBlob(ctx, gx + gw * 0.5, tableY + 26, gw * 0.42, 46, '88,83,75', 0.16 * inkDensity, seed + 3, 5);
-
-    /* Marbled organic sumi steam ribbons rising from the cups */
-    var steamCx = gx + gw * 0.46;
-    var bands = [
-      { w: 125, rgb: '198,192,180', a: 0.34 },
-      { w: 94, rgb: '140,136,128', a: 0.30 * inkDensity },
-      { w: 66, rgb: '76,74,70', a: 0.28 * inkDensity },
-      { w: 38, rgb: '247,243,236', a: 0.58 },
-      { w: 18, rgb: '112,108,100', a: 0.24 },
-    ];
-    for (var b = 0; b < bands.length; b++) {
-      var pts = [];
-      var widths = [];
-      for (var i = 0; i <= 32; i++) {
-        var u = i / 32;
-        var sx =
-          steamCx +
-          Math.sin(u * Math.PI * 2.4 + seed * 0.2) * (95 * (0.35 + u * 0.75)) +
-          Math.cos(u * Math.PI * 1.3 + b * 0.22) * 32;
-        var sy = tableY - 75 - u * (gh * 0.58);
-        pts.push({ x: sx, y: sy });
-        var env = Math.sin(Math.pow(u, 0.72) * Math.PI);
-        var tipFade = Math.pow(1 - u, 0.75);
-        widths.push(Math.max(1.5, bands[b].w * env * (0.28 + 0.92 * tipFade)));
-      }
-      drawTaperedStroke(ctx, pts, widths, 'rgb(' + bands[b].rgb + ')', bands[b].a);
-    }
-
-    /* Fine gold-ochre thread weaving inside the rising steam */
-    ctx.beginPath();
-    for (var g = 0; g <= 32; g++) {
-      var ug = g / 32;
-      var gx2 =
-        steamCx +
-        Math.sin(ug * Math.PI * 2.4 + seed * 0.2 + 0.18) * (95 * (0.35 + ug * 0.75)) +
-        Math.cos(ug * Math.PI * 1.3) * 28;
-      var gy2 = tableY - 75 - ug * (gh * 0.55);
-      if (g === 0) ctx.moveTo(gx2, gy2);
-      else ctx.lineTo(gx2, gy2);
-    }
-    ctx.strokeStyle = 'rgba(186, 152, 94, 0.58)';
-    ctx.lineWidth = 2.0;
-    ctx.stroke();
-
-    /* Left larger porcelain teacup cradling sleeping Mongmangi (eyes visible above rim) */
-    var cup1X = gx + gw * 0.39;
-    var cup1Y = tableY - 28;
-    drawSleepingMongmangi(ctx, cup1X, cup1Y - 72, 138, false);
-
-    /* Teacup 1 handle */
-    ctx.save();
-    ctx.strokeStyle = '#4A4640';
-    ctx.lineWidth = 7;
-    ctx.beginPath();
-    ctx.arc(cup1X - 118, cup1Y - 12, 34, Math.PI * 0.42, Math.PI * 1.58);
-    ctx.stroke();
-
-    /* Teacup 1 body (warm hand-thrown ceramic) */
-    ctx.beginPath();
-    ctx.moveTo(cup1X - 118, cup1Y - 52);
-    ctx.bezierCurveTo(cup1X - 114, cup1Y + 42, cup1X - 72, cup1Y + 66, cup1X, cup1Y + 66);
-    ctx.bezierCurveTo(cup1X + 72, cup1Y + 66, cup1X + 114, cup1Y + 42, cup1X + 118, cup1Y - 52);
-    ctx.closePath();
-    var cGrad1 = ctx.createLinearGradient(cup1X - 118, cup1Y, cup1X + 118, cup1Y);
-    cGrad1.addColorStop(0, '#E8E0D0');
-    cGrad1.addColorStop(0.45, '#F9F5EC');
-    cGrad1.addColorStop(1, '#DDD3C0');
-    ctx.fillStyle = cGrad1;
-    ctx.fill();
-    ctx.strokeStyle = '#3C3934';
-    ctx.lineWidth = 3.2;
-    ctx.stroke();
-
-    /* Rim & saucer line */
-    ctx.beginPath();
-    ctx.ellipse(cup1X, cup1Y - 52, 118, 16, 0, 0, Math.PI);
-    ctx.strokeStyle = '#3C3934';
-    ctx.lineWidth = 2.6;
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.ellipse(cup1X, cup1Y + 68, 134, 14, 0, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(72, 68, 60, 0.45)';
-    ctx.lineWidth = 2.2;
-    ctx.stroke();
-
-    /* Right smaller companion teacup with tiny quiet ink drop */
-    var cup2X = gx + gw * 0.69;
-    var cup2Y = tableY - 8;
-    ctx.fillStyle = '#1B1A18';
-    traceWobblyEllipse(ctx, cup2X, cup2Y - 40, 32, 22, seed + 8, 0.03, 36);
-    ctx.fill();
-
-    ctx.strokeStyle = '#4A4640';
-    ctx.lineWidth = 6;
-    ctx.beginPath();
-    ctx.arc(cup2X + 78, cup2Y - 6, 24, -Math.PI * 0.56, Math.PI * 0.56);
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.moveTo(cup2X - 78, cup2Y - 36);
-    ctx.bezierCurveTo(cup2X - 74, cup2Y + 30, cup2X - 46, cup2Y + 46, cup2X, cup2Y + 46);
-    ctx.bezierCurveTo(cup2X + 46, cup2Y + 46, cup2X + 74, cup2Y + 30, cup2X + 78, cup2Y - 36);
-    ctx.closePath();
-    var cGrad2 = ctx.createLinearGradient(cup2X - 78, cup2Y, cup2X + 78, cup2Y);
-    cGrad2.addColorStop(0, '#E4DBC9');
-    cGrad2.addColorStop(0.5, '#F8F4EA');
-    cGrad2.addColorStop(1, '#D7CDB9');
-    ctx.fillStyle = cGrad2;
-    ctx.fill();
-    ctx.strokeStyle = '#3C3934';
-    ctx.lineWidth = 2.8;
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.ellipse(cup2X, cup2Y + 48, 92, 11, 0, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(72, 68, 60, 0.4)';
-    ctx.lineWidth = 2.0;
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  function drawPineCluster(ctx, cx, cy, rx, ry, seed, alpha) {
-    var rng = makeRng(seed);
-    /* Layered organic sumi foliage cloud washes */
-    drawWashBlob(ctx, cx, cy + 4, rx * 0.92, ry * 0.62, '42,46,42', alpha * 0.24, seed + 1, 4);
-    drawWashBlob(ctx, cx - rx * 0.28, cy - 4, rx * 0.58, ry * 0.48, '34,38,34', alpha * 0.22, seed + 3, 3);
-    drawWashBlob(ctx, cx + rx * 0.26, cy - 2, rx * 0.56, ry * 0.46, '36,40,36', alpha * 0.22, seed + 5, 3);
-    /* Soft organic needle tufts curving gently upward */
-    ctx.save();
-    ctx.lineCap = 'round';
-    var tufts = 5;
-    for (var t = 0; t < tufts; t++) {
-      var tx = cx + ((t / (tufts - 1)) - 0.5) * rx * 1.15;
-      var ty = cy + (rng() - 0.5) * ry * 0.38;
-      for (var i = 0; i < 9; i++) {
-        var a = -Math.PI * 0.92 + (i / 8) * Math.PI * 0.84 + (rng() - 0.5) * 0.14;
-        var len = (0.34 + rng() * 0.30) * rx;
-        ctx.strokeStyle = 'rgba(26, 29, 26, ' + (alpha * (0.45 + rng() * 0.42)).toFixed(3) + ')';
-        ctx.lineWidth = 1.6 + rng() * 1.6;
-        ctx.beginPath();
-        ctx.moveTo(tx, ty + 4);
-        ctx.quadraticCurveTo(
-          tx + Math.cos(a) * len * 0.5,
-          ty + Math.sin(a) * len * 0.42 - 6,
-          tx + Math.cos(a) * len,
-          ty + Math.sin(a) * len * 0.58
-        );
-        ctx.stroke();
-      }
-    }
-    ctx.restore();
-  }
-
-  function sampleCurve(p0, p1, p2, p3, steps) {
-    var out = [];
-    for (var i = 0; i <= steps; i++) {
-      var t = i / steps;
-      var mt = 1 - t;
-      out.push({
-        x: mt * mt * mt * p0.x + 3 * mt * mt * t * p1.x + 3 * mt * t * t * p2.x + t * t * t * p3.x,
-        y: mt * mt * mt * p0.y + 3 * mt * mt * t * p1.y + 3 * mt * t * t * p2.y + t * t * t * p3.y,
-      });
-    }
-    return out;
-  }
-
-  function drawArtworkPine(ctx, gx, gy, gw, gh, seed, inkDensity) {
-    /* Three retreating misty mountain ridges */
-    var ridges = [
-      { y: 0.36, amp: 95, rgb: '158,154,144', a: 0.22 },
-      { y: 0.50, amp: 80, rgb: '104,102,96', a: 0.24 * inkDensity },
-      { y: 0.67, amp: 56, rgb: '58,56,52', a: 0.22 * inkDensity },
-    ];
-    for (var r = 0; r < ridges.length; r++) {
-      var rg = ridges[r];
-      ctx.beginPath();
-      ctx.moveTo(gx - 10, gy + gh + 10);
-      for (var sx = -10; sx <= gw + 10; sx += 24) {
-        var nx = sx / gw;
-        var py =
-          gy +
-          gh * rg.y -
-          Math.sin(nx * Math.PI * (1.3 + r * 0.5) + r * 1.4) * rg.amp -
-          Math.cos(nx * Math.PI * 3.1 + seed * 0.1) * (rg.amp * 0.28);
-        ctx.lineTo(gx + sx, py);
-      }
-      ctx.lineTo(gx + gw + 10, gy + gh + 10);
-      ctx.closePath();
-      ctx.fillStyle = 'rgba(' + rg.rgb + ',' + rg.a.toFixed(3) + ')';
-      ctx.fill();
-
-      /* White hanji mist veil at base of each mountain */
-      var mistY = gy + gh * (rg.y + 0.10);
-      var mist = ctx.createLinearGradient(gx, mistY - 75, gx, mistY + 65);
-      mist.addColorStop(0, 'rgba(247, 243, 236, 0)');
-      mist.addColorStop(0.55, 'rgba(247, 243, 236, 0.72)');
-      mist.addColorStop(1, 'rgba(247, 243, 236, 0)');
-      ctx.fillStyle = mist;
-      ctx.fillRect(gx, mistY - 75, gw, 140);
-    }
-
-    /* Calligraphic curved Korean pine tree on right (rooted cleanly to bottom edge) */
-    var trunkPts = sampleCurve(
-      { x: gx + gw * 0.84, y: gy + gh + 24 },
-      { x: gx + gw * 0.79, y: gy + gh * 0.74 },
-      { x: gx + gw * 0.68, y: gy + gh * 0.52 },
-      { x: gx + gw * 0.71, y: gy + gh * 0.27 },
-      24
-    );
-    var trunkW = [];
-    for (var ti = 0; ti < trunkPts.length; ti++) {
-      var tu = ti / (trunkPts.length - 1);
-      trunkW.push(28 * (1 - tu * 0.76) + Math.sin(tu * Math.PI * 5) * 1.6);
-    }
-    drawTaperedStroke(ctx, trunkPts, trunkW, '#262420', 0.84);
-
-    /* Gracefully curved extending bough toward center */
-    var branchPts = sampleCurve(
-      { x: gx + gw * 0.72, y: gy + gh * 0.49 },
-      { x: gx + gw * 0.62, y: gy + gh * 0.45 },
-      { x: gx + gw * 0.54, y: gy + gh * 0.49 },
-      { x: gx + gw * 0.42, y: gy + gh * 0.45 },
-      18
-    );
-    var branchW = [];
-    for (var bi = 0; bi < branchPts.length; bi++) {
-      branchW.push(11.5 * (1 - (bi / (branchPts.length - 1)) * 0.72));
-    }
-    drawTaperedStroke(ctx, branchPts, branchW, '#2A2824', 0.76);
-
-    drawPineCluster(ctx, gx + gw * 0.69, gy + gh * 0.25, 118, 56, seed + 21, 0.78);
-    drawPineCluster(ctx, gx + gw * 0.82, gy + gh * 0.34, 96, 48, seed + 22, 0.72);
-    drawPineCluster(ctx, gx + gw * 0.44, gy + gh * 0.45, 104, 48, seed + 23, 0.70);
-    drawPineCluster(ctx, gx + gw * 0.58, gy + gh * 0.43, 88, 44, seed + 24, 0.64);
-
-    /* Smaller distant curved pine silhouette on left (rooted into lower mist) */
-    var trunk2 = sampleCurve(
-      { x: gx + gw * 0.14, y: gy + gh + 18 },
-      { x: gx + gw * 0.18, y: gy + gh * 0.78 },
-      { x: gx + gw * 0.19, y: gy + gh * 0.62 },
-      { x: gx + gw * 0.15, y: gy + gh * 0.49 },
-      18
-    );
-    var trunk2W = [];
-    for (var t2 = 0; t2 < trunk2.length; t2++) {
-      trunk2W.push(13 * (1 - (t2 / (trunk2.length - 1)) * 0.72));
-    }
-    drawTaperedStroke(ctx, trunk2, trunk2W, '#4A4842', 0.46);
-    drawPineCluster(ctx, gx + gw * 0.15, gy + gh * 0.48, 84, 42, seed + 29, 0.44);
-
-    /* Gold-ochre mist thread winding through the valley */
-    ctx.beginPath();
-    ctx.moveTo(gx + 12, gy + gh * 0.63);
-    ctx.bezierCurveTo(gx + gw * 0.32, gy + gh * 0.58, gx + gw * 0.62, gy + gh * 0.68, gx + gw - 12, gy + gh * 0.61);
-    ctx.strokeStyle = 'rgba(186, 152, 94, 0.52)';
-    ctx.lineWidth = 1.8;
-    ctx.stroke();
-
-    /* Rounded mossy ink stone + sleeping Mongmangi */
-    var sx2 = gx + gw * 0.41;
-    var sy2 = gy + gh * 0.82;
-    drawWashBlob(ctx, sx2, sy2 + 24, 134, 46, '52,52,48', 0.32 * inkDensity, seed + 33, 5);
-    drawSleepingMongmangi(ctx, sx2, sy2 - 18, 122, true);
-  }
-
   function drawVermilionSeal(ctx, x, y, size, seed) {
     var rng = makeRng(seed + 777);
     ctx.save();
-    /* Slightly organic hand-stamped square vermilion seal */
     ctx.beginPath();
     var r = 8;
     ctx.moveTo(x + r, y);
@@ -1184,19 +1199,17 @@
     ctx.fillStyle = '#B5432F';
     ctx.fill();
 
-    /* Carved inner hanji hairline */
     ctx.strokeStyle = 'rgba(247, 243, 236, 0.82)';
     ctx.lineWidth = 2.4;
     ctx.strokeRect(x + 7, y + 7, size - 14, size - 14);
 
-    /* Carved negative-space '몽' character */
+    /* Korean serif stack explicitly for carved '몽' seal */
     ctx.fillStyle = '#F7F3EC';
-    ctx.font = '700 ' + Math.round(size * 0.56) + 'px ' + SERIF_STACK;
+    ctx.font = '700 ' + Math.round(size * 0.56) + 'px ' + KO_SERIF_STACK;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText('몽', x + size * 0.5, y + size * 0.53);
 
-    /* Authentic subtle paper-tooth speckles over stamp */
     ctx.fillStyle = 'rgba(247, 243, 236, 0.24)';
     for (var i = 0; i < 36; i++) {
       ctx.fillRect(x + rng() * size, y + rng() * size, 1.5 + rng() * 2.5, 1.5 + rng() * 2.0);
@@ -1221,7 +1234,7 @@
     return lines;
   }
 
-  function renderPostcard(motif, seed, inkLevel) {
+  function renderPostcard(motif, seed, inkPercent) {
     if (!postcardCanvas) return;
     var ctx = postcardCanvas.getContext('2d');
     if (!ctx) return;
@@ -1238,7 +1251,7 @@
     ctx.fillStyle = mat;
     ctx.fillRect(0, 0, W, H);
 
-    /* 2) Deckle-edged inner hanji sheet with gentle elevation shadow */
+    /* 2) Deckle-edged inner hanji sheet */
     ctx.save();
     ctx.shadowColor = 'rgba(34, 30, 24, 0.14)';
     ctx.shadowBlur = 32;
@@ -1248,7 +1261,6 @@
     ctx.fill();
     ctx.restore();
 
-    /* Subtle warm center glow & authentic hanji fibers */
     ctx.save();
     traceDeckleRect(ctx, 54, 62, W - 108, H - 124, seed + 13);
     ctx.clip();
@@ -1258,10 +1270,9 @@
     sheetGlow.addColorStop(1, '#EDE5D5');
     ctx.fillStyle = sheetGlow;
     ctx.fillRect(54, 62, W - 108, H - 124);
-    drawHanjiFibers(ctx, W, H, seed + 59, 240);
+    drawHanjiFibers(ctx, W, H, seed + 59, 250);
     ctx.restore();
 
-    /* Deckle edge subtle outline */
     traceDeckleRect(ctx, 54, 62, W - 108, H - 124, seed + 13);
     ctx.strokeStyle = 'rgba(176, 162, 138, 0.48)';
     ctx.lineWidth = 1.6;
@@ -1278,7 +1289,7 @@
       if (d === motif.dotIndex) {
         ctx.beginPath();
         ctx.arc(dx, dotY, 10.5, 0, Math.PI * 2);
-        ctx.strokeStyle = 'rgba(186, 152, 94, 0.55)';
+        ctx.strokeStyle = 'rgba(186, 152, 94, 0.58)';
         ctx.lineWidth = 1.4;
         ctx.stroke();
       }
@@ -1286,53 +1297,52 @@
 
     var motifTitle = lang === 'en' ? motif.enTitle : motif.koTitle;
     ctx.fillStyle = '#6A6256';
-    ctx.font = '400 26px ' + SERIF_STACK;
+    ctx.font = '400 26px ' + BODY_SERIF;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(motifTitle, W * 0.5, 178);
 
-    /* 4) Clipped Sumi-e Artwork Gallery Frame */
+    /* 4) Authentic Mathematical Suminagashi + Minimal Point Object Gallery Frame */
     var gx = 122;
     var gy = 224;
     var gw = W - 244;
     var gh = 1100;
-    var inkDensity = 0.88 + inkLevel * 0.14;
 
     ctx.save();
     ctx.beginPath();
     ctx.rect(gx, gy, gw, gh);
     ctx.clip();
 
-    if (motif.id === 'sea') drawArtworkSea(ctx, gx, gy, gw, gh, seed, inkDensity);
-    else if (motif.id === 'moon') drawArtworkMoon(ctx, gx, gy, gw, gh, seed, inkDensity);
-    else if (motif.id === 'teacup') drawArtworkTeacup(ctx, gx, gy, gw, gh, seed, inkDensity);
-    else drawArtworkPine(ctx, gx, gy, gw, gh, seed, inkDensity);
+    renderSuminagashiLayer(ctx, gx, gy, gw, gh, motif.id, seed, inkPercent);
+    drawMotifOverlay(ctx, gx, gy, gw, gh, motif.id, seed);
+    /* Subtle hanji fibers over the ink print so the marbling feels absorbed into paper */
+    drawHanjiFibers(ctx, gw, gh, seed + 131, 70);
 
     ctx.restore();
 
-    /* Gallery double hairline border (deep sumi + subtle gold-ochre) */
-    ctx.strokeStyle = 'rgba(38, 36, 32, 0.28)';
-    ctx.lineWidth = 2.0;
+    /* Gallery double hairline border */
+    ctx.strokeStyle = 'rgba(38, 36, 32, 0.26)';
+    ctx.lineWidth = 1.8;
     ctx.strokeRect(gx, gy, gw, gh);
     ctx.strokeStyle = 'rgba(186, 152, 94, 0.34)';
     ctx.lineWidth = 1.2;
     ctx.strokeRect(gx + 8, gy + 8, gw - 16, gh - 16);
 
-    /* 5) Curated R11 Zero-Trace Poetic Line (user text & clock time NEVER drawn) */
+    /* 5) Curated R11 Zero-Trace Poetic Line */
     var poeticLine = lang === 'en' ? motif.enLine : motif.koLine;
     var subLine = lang === 'en' ? motif.enSub : motif.koSub;
     ctx.fillStyle = '#24221F';
-    ctx.font = (lang === 'en' ? '400 34px ' : '400 37px ') + SERIF_STACK;
+    ctx.font = (lang === 'en' ? '400 34px ' : '400 36px ') + BODY_SERIF;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    var lines = wrapLines(ctx, poeticLine, gw - 40);
+    var lines = wrapLines(ctx, poeticLine, gw - 44);
     var startY = lines.length > 1 ? 1446 : 1474;
     for (var li = 0; li < lines.length; li++) {
       ctx.fillText(lines[li], W * 0.5, startY + li * 58);
     }
 
     ctx.fillStyle = '#756E62';
-    ctx.font = '400 24px ' + SERIF_STACK;
+    ctx.font = '400 24px ' + BODY_SERIF;
     ctx.fillText(subLine, W * 0.5, startY + lines.length * 58 + 30);
 
     /* 6) Quiet divider hairline */
@@ -1343,9 +1353,9 @@
     ctx.lineWidth = 1.4;
     ctx.stroke();
 
-    /* 7) Bottom-left brand imprint & bottom-right vermilion '몽' seal */
+    /* 7) Bottom-left imprint & bottom-right vermilion '몽' seal */
     ctx.fillStyle = '#6A6256';
-    ctx.font = '400 26px ' + SERIF_STACK;
+    ctx.font = '400 26px ' + EN_SERIF_STACK;
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.fillText('mongmang.ink', gx + 4, 1744);
@@ -1354,12 +1364,12 @@
   }
 
   /* =========================================================================
-   * Deterministic Motif Selection (R11 Zero-Trace: raw text hashed only)
+   * Deterministic Motif Selection (R11 Zero-Trace)
    * ========================================================================= */
   function selectMotifAndSeed() {
     var typed = wordInput ? String(wordInput.value || '').trim().slice(0, 24) : '';
     var basis = typed || state.selectedChip || 'quiet';
-    var seed = fnv1a(basis + '|' + state.inkLevel + '|' + state.variantCount);
+    var seed = fnv1a(basis + '|' + Math.round(state.inkPercent) + '|' + state.variantCount);
 
     var motif = null;
     if (!typed && state.variantCount === 0) {
@@ -1381,7 +1391,7 @@
   }
 
   /* =========================================================================
-   * Interaction Wiring & Animation Loop
+   * Interaction Wiring, Pointer Grinding & Smooth Reveal Bloom
    * ========================================================================= */
   var rafId = null;
   var lastFrameMs = null;
@@ -1417,15 +1427,57 @@
     rafId = win.requestAnimationFrame(tick);
   }
 
-  function grindInk() {
+  function grindStep(deltaPct, normX, normY, silent) {
     if (state.phase === 'night') return;
-    state.inkLevel = state.inkLevel >= 3 ? 1 : state.inkLevel + 1;
+    var prev = state.inkPercent;
+    state.inkPercent = prev >= 100 && deltaPct >= 30 ? 34 : Math.min(100, prev + deltaPct);
     state.tapAtSec = state.animSec;
-    state.ripples.push({ start: state.animSec, seed: state.inkLevel * 1.7 + state.animSec });
-    if (state.ripples.length > 4) state.ripples.shift();
+
+    var rx = typeof normX === 'number' ? normX : 0.54;
+    var ry = typeof normY === 'number' ? normY : 0.72;
+    state.ripples.push({ start: state.animSec, x: rx, y: ry, seed: state.inkPercent * 0.17 + state.animSec });
+    if (state.ripples.length > 6) state.ripples.shift();
+
+    state.blots.push({
+      start: state.animSec,
+      x: rx,
+      y: ry,
+      r: 18 + (state.inkPercent / 100) * 18,
+      alpha: 0.045 + (state.inkPercent / 100) * 0.045,
+      seed: state.blots.length * 2.3 + state.inkPercent,
+    });
+    if (state.blots.length > 14) state.blots.shift();
+
     syncToneUi();
     renderStageFrame();
-    announce(UI_TEXT.ground(UI_TEXT.tones[state.inkLevel - 1]));
+    if (!silent) {
+      var pct = Math.round(state.inkPercent);
+      announce(UI_TEXT.ground(pct, UI_TEXT.tones[inkToneIndex(pct)]));
+    }
+  }
+
+  function triggerBloomReveal() {
+    if (!resultSection) return;
+    if (reducedMotion || !resultSection.classList) {
+      resultSection.hidden = false;
+      return;
+    }
+    resultSection.classList.remove('try-bloom-ready');
+    resultSection.classList.add('try-bloom-enter');
+    resultSection.hidden = false;
+    var promoted = false;
+    var promote = function () {
+      if (promoted) return;
+      promoted = true;
+      resultSection.classList.remove('try-bloom-enter');
+      resultSection.classList.add('try-bloom-ready');
+    };
+    if (typeof win.requestAnimationFrame === 'function') {
+      win.requestAnimationFrame(function () {
+        win.requestAnimationFrame(promote);
+      });
+    }
+    win.setTimeout(promote, 40);
   }
 
   function revealPostcard() {
@@ -1436,12 +1488,13 @@
     if (offerBtn) offerBtn.disabled = false;
     if (grindBtn) grindBtn.disabled = false;
 
-    /* Clear typed text from memory right away (R11 Zero-Trace) */
+    /* Clear typed text immediately (R11 Zero-Trace) and restore chip indicator */
     if (wordInput) wordInput.value = '';
+    syncChipPressed(state.selectedChipIdx);
 
-    renderPostcard(pick.motif, pick.seed, state.inkLevel);
+    renderPostcard(pick.motif, pick.seed, state.inkPercent);
     if (stageSection) stageSection.hidden = true;
-    if (resultSection) resultSection.hidden = false;
+    triggerBloomReveal();
     stopLoop();
 
     var title = lang === 'en' ? pick.motif.enTitle : pick.motif.koTitle;
@@ -1449,7 +1502,6 @@
     if (captionEl) captionEl.textContent = title + ' · ' + poetic;
     announce(UI_TEXT.ready(title));
 
-    /* Reveal optional Web Share button only when PNG file sharing is supported */
     if (shareBtn) {
       var canShareFiles = false;
       try {
@@ -1486,7 +1538,7 @@
     nightTimer = win.setTimeout(function () {
       nightTimer = null;
       revealPostcard();
-    }, 2400);
+    }, 2200);
   }
 
   function downloadBlob(blob) {
@@ -1522,15 +1574,17 @@
           if (p && typeof p.then === 'function') {
             p.then(function () {
               announce(UI_TEXT.shared);
-            }).catch(function () {
+            }).catch(function (err) {
+              /* Low-3 fix: user cancelling share sheet must NOT force-download PNG */
+              if (err && err.name === 'AbortError') return;
               downloadBlob(blob);
               announce(UI_TEXT.shareFail);
             });
             return;
           }
         }
-      } catch (_) {
-        /* Fallback to direct PNG download */
+      } catch (err) {
+        if (err && err.name === 'AbortError') return;
       }
       downloadBlob(blob);
     }, 'image/png');
@@ -1539,10 +1593,17 @@
   function resetExperience() {
     state.variantCount += 1;
     state.phase = 'idle';
-    if (resultSection) resultSection.hidden = true;
+    if (resultSection) {
+      resultSection.hidden = true;
+      if (resultSection.classList) {
+        resultSection.classList.remove('try-bloom-enter');
+        resultSection.classList.remove('try-bloom-ready');
+      }
+    }
     if (stageSection) stageSection.hidden = false;
     if (stageWrap) stageWrap.setAttribute('data-phase', 'idle');
     if (wordInput) wordInput.value = '';
+    syncChipPressed(state.selectedChipIdx);
     renderStageFrame();
     startLoop();
     announce(UI_TEXT.reset);
@@ -1550,29 +1611,98 @@
   }
 
   for (var ci = 0; ci < chips.length; ci++) {
-    chips[ci].addEventListener('click', function () {
-      for (var k = 0; k < chips.length; k++) chips[k].setAttribute('aria-pressed', 'false');
-      this.setAttribute('aria-pressed', 'true');
-      state.selectedChip = this.getAttribute('data-chip') || '';
-      state.selectedMotif = this.getAttribute('data-motif') || 'moon';
-      state.variantCount = 0;
-      if (wordInput) wordInput.value = '';
-      state.tapAtSec = state.animSec;
-      renderStageFrame();
-    });
+    (function (idx) {
+      chips[idx].addEventListener('click', function () {
+        state.selectedChipIdx = idx;
+        syncChipPressed(idx);
+        state.selectedChip = this.getAttribute('data-chip') || '';
+        state.selectedMotif = this.getAttribute('data-motif') || 'moon';
+        state.variantCount = 0;
+        if (wordInput) wordInput.value = '';
+        state.tapAtSec = state.animSec;
+        renderStageFrame();
+      });
+    })(ci);
+  }
+
+  function canvasNormPos(e) {
+    if (!stageWrap || typeof stageWrap.getBoundingClientRect !== 'function') return { x: 0.54, y: 0.68 };
+    var rect = stageWrap.getBoundingClientRect();
+    if (!rect || !rect.width || !rect.height) return { x: 0.54, y: 0.68 };
+    return {
+      x: clamp01((e.clientX - rect.left) / rect.width),
+      y: clamp01((e.clientY - rect.top) / rect.height),
+    };
   }
 
   if (stageWrap) {
-    stageWrap.addEventListener('click', grindInk);
+    stageWrap.addEventListener('pointerdown', function (e) {
+      if (state.phase === 'night') return;
+      state.dragging = true;
+      state.dragMoved = false;
+      state.lastDragX = e.clientX || 0;
+      state.lastDragY = e.clientY || 0;
+      stageWrap.setAttribute('data-dragging', '1');
+      if (typeof stageWrap.setPointerCapture === 'function' && e.pointerId != null) {
+        try { stageWrap.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
+      }
+    });
+    stageWrap.addEventListener('pointermove', function (e) {
+      var pos = canvasNormPos(e);
+      state.gazeX = (pos.x - 0.54) * 0.028;
+      state.gazeY = (pos.y - 0.56) * 0.018;
+      if (!state.dragging || state.phase === 'night') return;
+      var cx3 = e.clientX || 0;
+      var cy3 = e.clientY || 0;
+      var dist = Math.hypot(cx3 - state.lastDragX, cy3 - state.lastDragY);
+      if (dist >= 12) {
+        state.dragMoved = true;
+        state.lastDragX = cx3;
+        state.lastDragY = cy3;
+        grindStep(5, pos.x, pos.y, true);
+      }
+    });
+    var endDrag = function () {
+      if (!state.dragging) return;
+      state.dragging = false;
+      stageWrap.setAttribute('data-dragging', '0');
+      if (state.dragMoved) {
+        var pct = Math.round(state.inkPercent);
+        announce(UI_TEXT.ground(pct, UI_TEXT.tones[inkToneIndex(pct)]));
+      }
+    };
+    stageWrap.addEventListener('pointerup', endDrag);
+    stageWrap.addEventListener('pointercancel', endDrag);
+    stageWrap.addEventListener('pointerleave', function () {
+      state.gazeX = 0;
+      state.gazeY = 0;
+    });
+    stageWrap.addEventListener('click', function (e) {
+      if (state.dragMoved) {
+        state.dragMoved = false;
+        return;
+      }
+      var pos = canvasNormPos(e);
+      grindStep(34, pos.x, pos.y, false);
+    });
     stageWrap.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
-        grindInk();
+        grindStep(34, 0.54, 0.72, false);
       }
     });
   }
 
   if (wordInput) {
+    /* Low-2 fix: sync chip aria-pressed when user types or clears direct input */
+    wordInput.addEventListener('input', function () {
+      var hasText = String(wordInput.value || '').trim().length > 0;
+      syncChipPressed(hasText ? -1 : state.selectedChipIdx);
+      state.inputBlinkSec = state.animSec;
+      state.ripples.push({ start: state.animSec, x: 0.54, y: 0.72, seed: state.animSec * 3.1 });
+      if (state.ripples.length > 6) state.ripples.shift();
+      renderStageFrame();
+    });
     wordInput.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') {
         e.preventDefault();
@@ -1581,7 +1711,7 @@
     });
   }
 
-  if (grindBtn) grindBtn.addEventListener('click', grindInk);
+  if (grindBtn) grindBtn.addEventListener('click', function () { grindStep(34, 0.54, 0.72, false); });
   if (offerBtn) offerBtn.addEventListener('click', offerInInk);
   if (saveBtn) saveBtn.addEventListener('click', savePostcardPng);
   if (shareBtn) shareBtn.addEventListener('click', sharePostcardPng);

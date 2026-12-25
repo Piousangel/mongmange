@@ -25,27 +25,28 @@ export const TRY_META = {
 const COPY = {
   ko: {
     h1: '15초 한지 꿈 엽서 체험',
-    lead: '벼루에 먹을 갈고 오늘의 한 마디를 건네면, 아침 한지 엽서가 바로 피어나요.',
+    lead: '벼루에 먹을 갈고 오늘의 한 마디를 건네면, 아침 한지 엽서가 피어나요.',
     stage1H: '먹을 갈고 오늘의 한 마디 건네기',
-    canvasLabel: '한지 위의 몽망이. 누르거나 Enter 키를 눌러 먹을 갈 수 있어요',
-    chipsLegend: '마음에 가까운 한 마디 고르기',
+    canvasLabel: '한지 위의 몽망이. 문지르거나 누르거나 Enter 키로 먹을 갈 수 있어요',
+    canvasHint: '캔버스를 문지르거나 눌러 먹을 갈아 보세요',
+    chipsLegend: '마음에 가까운 한 마디',
     chips: [
       ['고요한 밤', 'moon'],
-      ['지친 하루', 'pine'],
+      ['지친 하루', 'dawn'],
       ['먼 바다', 'sea'],
       ['따뜻한 차', 'teacup'],
     ],
-    inputLabel: '또는 오늘의 한 마디 직접 적기 (최대 24자)',
+    inputLabel: '또는 한 마디 직접 적기 (최대 24자)',
     inputPlaceholder: '예: 고요한 밤',
-    privacyNote: '적은 글은 어디에도 저장되지 않아요. 엽서에도 적은 글자는 남지 않고 꿈 결만 담겨요.',
+    privacyNote: '적은 글은 저장되지 않고 엽서에도 글자 없이 꿈결만 담겨요.',
     inkTonePrefix: '먹 농도',
-    inkTones: ['옅음', '알맞음', '짙음'],
+    inkInitLabel: '0% · 담묵',
     grindBtn: '벼루 먹 갈기',
     offerBtn: '먹으로 건네기',
     nightCaption: '먹물이 밤의 물결로 천천히 풀리고 있어요…',
     stage2H: '아침 한지 꿈 엽서',
     postcardLabel: '1080×1920 9:16 한지 꿈 엽서 미리보기',
-    postcardNote: '적은 글자 없이 수묵 꿈결과 낙관만 담은 1080×1920 한지 엽서예요.',
+    postcardNote: '적은 글자 없이 수묵 먹결과 낙관만 담은 1080×1920 한지 엽서예요.',
     saveBtn: '한지 엽서 저장하기 (9:16 PNG)',
     shareBtn: '엽서 공유하기',
     againBtn: '다른 밤 꿈 다시 열기',
@@ -57,27 +58,28 @@ const COPY = {
   },
   en: {
     h1: '15-Second Hanji Postcard Preview',
-    lead: 'Grind a little ink on the stone, offer one quiet word, and open a morning hanji postcard right in your browser.',
+    lead: 'Grind a little ink, offer one quiet word, and open a morning hanji postcard.',
     stage1H: 'Grind ink and offer one word',
-    canvasLabel: 'Mongmangi on hanji paper. Tap or press Enter to grind ink',
+    canvasLabel: 'Mongmangi on hanji paper. Drag, tap, or press Enter to grind ink',
+    canvasHint: 'Drag or tap the inkstone canvas to grind ink',
     chipsLegend: 'Choose a quiet phrase',
     chips: [
       ['quiet night', 'moon'],
-      ['long day', 'pine'],
+      ['long day', 'dawn'],
       ['distant sea', 'sea'],
       ['warm tea', 'teacup'],
     ],
     inputLabel: 'Or type your own short word (up to 24 characters)',
     inputPlaceholder: 'e.g. quiet night',
-    privacyNote: 'Nothing you type is saved or sent. Your words never appear on the postcard, only the dream mood.',
+    privacyNote: 'Nothing you type is saved or printed on the postcard, only the ink mood.',
     inkTonePrefix: 'Ink tone',
-    inkTones: ['light', 'balanced', 'deep'],
+    inkInitLabel: '0% · light',
     grindBtn: 'Grind ink',
     offerBtn: 'Offer in ink',
     nightCaption: 'Ink is loosening slowly into tonight’s dream…',
     stage2H: 'Morning hanji dream postcard',
     postcardLabel: '1080 by 1920 9:16 hanji dream postcard preview',
-    postcardNote: 'A 1080×1920 hanji postcard carrying only the ink motif and seal, never the words you typed.',
+    postcardNote: 'A 1080×1920 hanji postcard carrying only the marbled ink and seal, never the words you typed.',
     saveBtn: 'Save Hanji Postcard (9:16 PNG)',
     shareBtn: 'Share postcard',
     againBtn: 'Open another night’s dream',
@@ -90,52 +92,65 @@ const COPY = {
 };
 
 export const TRY_CSS = `
-.try-head{margin:0 0 1.25rem}
-.try-head h1{margin:0 0 .5rem}
-.try-head p{margin:0;max-width:36rem}
-.try-card{background:#F7F3EC;border:1px solid rgba(207,198,180,.92);border-radius:1rem;padding:1.25rem;box-shadow:0 12px 32px rgba(27,26,24,.045);margin-bottom:1.5rem}
-.try-card h2{margin:0 0 .875rem;font-size:clamp(1.25rem,2.4vw,1.5rem)}
-.try-stage-wrap{position:relative;margin:0 auto 1rem;width:100%;max-width:25rem;aspect-ratio:5/3;border-radius:.75rem;overflow:hidden;border:1px solid rgba(207,198,180,.85);background:#F7F3EC;cursor:pointer}
+main:has(#try-app){padding-top:.875rem}
+.try-head{margin:0 0 .75rem}
+.try-head h1{font-size:clamp(1.5rem,4.2vw,2.25rem);margin:0 0 .25rem}
+.try-head p{margin:0;max-width:36rem;font-size:.9375rem;line-height:1.55}
+.try-card{background:#F7F3EC;border:1px solid rgba(207,198,180,.92);border-radius:1rem;padding:.875rem 1rem 1rem;box-shadow:0 12px 32px rgba(27,26,24,.045);margin-bottom:1.125rem}
+.try-card h2{margin:0 0 .5rem;font-size:clamp(1.0625rem,2.2vw,1.375rem)}
+.try-stage-wrap{position:relative;margin:0 auto .5rem;width:100%;max-width:24rem;aspect-ratio:2/1;border-radius:.75rem;overflow:hidden;border:1px solid rgba(207,198,180,.88);background:#F7F3EC;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.try-stage-wrap[data-dragging="1"]{cursor:grabbing}
 .try-stage-wrap:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
 .try-stage-canvas{display:block;width:100%;height:100%}
-.try-night-veil{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;padding:1rem;background:rgba(25,30,41,.68);color:#F7F3EC;font-size:.9375rem;text-align:center;opacity:0;pointer-events:none}
+.try-canvas-hint{position:absolute;left:.625rem;right:.625rem;bottom:.375rem;text-align:center;font-size:.75rem;color:#5E584F;pointer-events:none;opacity:.88}
+.try-stage-wrap[data-phase="night"] .try-canvas-hint,.try-stage-wrap[data-ground="1"] .try-canvas-hint{opacity:0}
+.try-night-veil{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;padding:.875rem;background:rgba(20,25,36,.72);color:#F7F3EC;font-size:.9375rem;text-align:center;opacity:0;pointer-events:none}
 .try-stage-wrap[data-phase="night"] .try-night-veil{opacity:1}
-.try-tone-row{display:flex;align-items:center;justify-content:center;gap:.5rem;margin:0 0 1rem;font-size:.9375rem;color:var(--soft)}
-.try-tone-dots{display:inline-flex;align-items:center;gap:.35rem}
-.try-tone-dot{width:.55rem;height:.55rem;border-radius:50%;background:var(--line);display:inline-block}
-.try-tone-dot[data-on="1"]{background:var(--ink)}
-.try-chips-label{display:block;font-size:.9375rem;font-weight:700;color:var(--ink);margin:0 0 .5rem}
-.try-chips{display:flex;flex-wrap:wrap;gap:.5rem;margin:0 0 1rem}
-.try-chip{appearance:none;font:inherit;font-size:.9375rem;display:inline-flex;align-items:center;justify-content:center;min-height:3rem;min-width:3rem;padding:.5rem 1rem;border-radius:3rem;border:1.5px solid var(--line);background:#FBF8F2;color:var(--ink);cursor:pointer;max-width:100%}
+.try-tone-row{display:flex;align-items:center;justify-content:center;gap:.5rem;margin:0 0 .625rem;font-size:.875rem;color:var(--soft)}
+.try-meter{position:relative;width:5.5rem;height:.4rem;border-radius:999px;background:rgba(207,198,180,.75);overflow:hidden;display:inline-block}
+.try-meter-fill{position:absolute;inset:0 auto 0 0;width:0%;background:var(--ink);border-radius:999px}
+.try-chips-label{display:block;font-size:.875rem;font-weight:700;color:var(--ink);margin:0 0 .375rem}
+.try-chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4375rem;margin:0 0 .625rem}
+.try-chip{appearance:none;font:inherit;font-size:.9375rem;display:inline-flex;align-items:center;justify-content:center;min-height:3rem;min-width:3rem;padding:.375rem .75rem;border-radius:3rem;border:1.5px solid var(--line);background:#FBF8F2;color:var(--ink);cursor:pointer;max-width:100%}
 .try-chip:hover{border-color:var(--ink)}
 .try-chip[aria-pressed="true"]{background:var(--ink);color:#F7F3EC;border-color:var(--ink)}
 .try-chip:focus-visible,.try-input:focus-visible,.try-btn:focus-visible,.try-btn-sub:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
-.try-field{margin:0 0 1rem}
-.try-field label{display:block;font-size:.9375rem;font-weight:700;color:var(--ink);margin:0 0 .375rem}
-.try-input{font:inherit;width:100%;min-height:3rem;padding:.625rem .875rem;border:1.5px solid #8A8172;border-radius:.625rem;background:#FFFDF9;color:var(--ink);font-size:1rem}
+.try-field{margin:0 0 .625rem}
+.try-field label{display:block;font-size:.875rem;font-weight:700;color:var(--ink);margin:0 0 .25rem}
+.try-input{font:inherit;width:100%;min-height:3rem;padding:.5rem .875rem;border:1.5px solid #8A8172;border-radius:.625rem;background:#FFFDF9;color:var(--ink);font-size:1rem}
 .try-input::placeholder{color:#6E675C}
-.try-privacy{font-size:.875rem;color:var(--soft);margin:.375rem 0 0}
-.try-actions{display:flex;flex-wrap:wrap;gap:.625rem;margin:.75rem 0 0}
-.try-btn,.try-btn-sub{appearance:none;font:inherit;display:inline-flex;align-items:center;justify-content:center;min-height:3rem;min-width:3rem;padding:.625rem 1.375rem;border-radius:3rem;font-weight:700;cursor:pointer;text-decoration:none;max-width:100%;text-align:center;overflow-wrap:anywhere}
+.try-privacy{font-size:.8125rem;line-height:1.45;color:var(--soft);margin:.25rem 0 0}
+.try-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:.5rem;margin:.5rem 0 0}
+.try-btn,.try-btn-sub{appearance:none;font:inherit;font-size:.9375rem;display:inline-flex;align-items:center;justify-content:center;min-height:3.125rem;min-width:3rem;padding:.5rem 1rem;border-radius:3rem;font-weight:700;cursor:pointer;text-decoration:none;max-width:100%;text-align:center;overflow-wrap:anywhere}
 .try-btn{background:var(--ink);color:var(--paper);border:1.5px solid var(--ink)}
 .try-btn:hover{background:#302E2A}
 .try-btn-sub{background:#FBF8F2;color:var(--ink);border:1.5px solid var(--ink)}
 .try-btn-sub:hover{background:var(--paper)}
 .try-btn:disabled,.try-btn-sub:disabled{opacity:.55;cursor:default}
-.try-status{min-height:1.5rem;font-size:.9375rem;color:var(--soft);margin:.75rem 0 0}
-.try-postcard-frame{margin:0 auto 1rem;width:100%;max-width:21.5rem;border-radius:.625rem;overflow:hidden;box-shadow:0 18px 44px rgba(27,26,24,.12);border:1px solid rgba(207,198,180,.9);background:#EFE8DA}
+.try-status{min-height:1.35rem;font-size:.875rem;color:var(--soft);margin:.375rem 0 .75rem}
+.try-postcard-frame{margin:0 auto .875rem;width:100%;max-width:21.5rem;border-radius:.625rem;overflow:hidden;box-shadow:0 18px 44px rgba(27,26,24,.12);border:1px solid rgba(207,198,180,.9);background:#EFE8DA}
 .try-postcard-canvas{display:block;width:100%;height:auto;aspect-ratio:9/16}
-.try-postcard-meta{text-align:center;font-size:.9375rem;color:var(--soft);margin:0 0 1rem}
+.try-postcard-meta{text-align:center;font-size:.9375rem;color:var(--soft);margin:0 0 .875rem}
 .try-result-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:.625rem}
-.try-cta-card{background:var(--card);border:1px solid rgba(207,198,180,.92);border-radius:1rem;padding:1.5rem 1.25rem;box-shadow:0 12px 32px rgba(27,26,24,.045)}
-.try-cta-card h2{margin:0 0 .625rem;font-size:clamp(1.25rem,2.4vw,1.5625rem)}
-.try-cta-card p{margin:0 0 1rem}
-.try-cta-note{font-size:.9375rem;margin:.75rem 0 0!important}
+.try-cta-card{background:var(--card);border:1px solid rgba(207,198,180,.92);border-radius:1rem;padding:1.375rem 1.125rem;box-shadow:0 12px 32px rgba(27,26,24,.045)}
+.try-cta-card h2{margin:0 0 .5rem;font-size:clamp(1.25rem,2.4vw,1.5rem)}
+.try-cta-card p{margin:0 0 .875rem}
+.try-cta-note{font-size:.875rem;margin:.625rem 0 0!important}
 .try-card[hidden],.try-btn-sub[hidden]{display:none}
-@media(min-width:44rem){.try-card{padding:1.75rem 2rem}.try-cta-card{padding:2rem}}
+@media(min-width:44rem){
+main:has(#try-app){padding-top:1.75rem}
+.try-card{padding:1.5rem 1.875rem}
+.try-chips{display:flex;flex-wrap:wrap;gap:.5rem}
+.try-actions{display:flex;flex-wrap:wrap;gap:.625rem}
+.try-btn,.try-btn-sub{padding:.625rem 1.375rem}
+.try-cta-card{padding:1.875rem 2rem}
+}
 @media (prefers-reduced-motion: no-preference) {
-.try-night-veil{transition:opacity .65s ease}
+.try-night-veil,.try-canvas-hint{transition:opacity .55s ease}
+.try-meter-fill{transition:width .2s ease-out}
 .try-chip,.try-btn,.try-btn-sub{transition:background-color .16s ease,border-color .16s ease,color .16s ease}
+.try-card.try-bloom-enter{opacity:0;transform:translateY(12px) scale(.985)}
+.try-card.try-bloom-ready{opacity:1;transform:none;transition:opacity .7s ease-out,transform .7s ease-out}
 }
 `;
 
@@ -156,14 +171,15 @@ export function renderTryBody({ lang, scope, ui, pathOf }) {
 <div id="try-app" data-lang="${lang}" data-recruit-base="${esc(recruitHref)}">
 <section id="try-stage" class="try-card" aria-labelledby="try-stage-h">
 <h2 id="try-stage-h">${esc(c.stage1H)}</h2>
-<div id="try-canvas-wrap" class="try-stage-wrap" role="button" tabindex="0" aria-label="${esc(c.canvasLabel)}" data-phase="idle">
-  <canvas id="try-mong-canvas" class="try-stage-canvas" width="600" height="360" aria-hidden="true"></canvas>
+<div id="try-canvas-wrap" class="try-stage-wrap" role="button" tabindex="0" aria-label="${esc(c.canvasLabel)}" data-phase="idle" data-ground="0" data-dragging="0">
+  <canvas id="try-mong-canvas" class="try-stage-canvas" width="600" height="300" aria-hidden="true"></canvas>
+  <div class="try-canvas-hint" aria-hidden="true">${esc(c.canvasHint)}</div>
   <div class="try-night-veil" aria-hidden="true">${esc(c.nightCaption)}</div>
 </div>
 <p class="try-tone-row">
-  <span>${esc(c.inkTonePrefix)}:</span>
-  <span class="try-tone-dots" aria-hidden="true"><span class="try-tone-dot" data-dot="1" data-on="1"></span><span class="try-tone-dot" data-dot="2" data-on="0"></span><span class="try-tone-dot" data-dot="3" data-on="0"></span></span>
-  <strong id="try-tone-label">${esc(c.inkTones[0])}</strong>
+  <span>${esc(c.inkTonePrefix)}</span>
+  <span class="try-meter" aria-hidden="true"><span id="try-meter-fill" class="try-meter-fill"></span></span>
+  <strong id="try-tone-label">${esc(c.inkInitLabel)}</strong>
 </p>
 <p class="try-chips-label" id="try-chips-legend">${esc(c.chipsLegend)}</p>
 <div class="try-chips" role="group" aria-labelledby="try-chips-legend">${chipsHtml}</div>

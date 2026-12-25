@@ -1,7 +1,8 @@
-// 15초 인터랙티브 웹 체험판(/try · /en/try) 및 1080×1920 9:16 한지 꿈 엽서 생성기 검증.
+// 15초 인터랙티브 웹 체험판(/try · /en/try) 및 1080×1920 9:16 스미나가시 한지 꿈 엽서 생성기 검증.
 // 범위: HTML·OG·canonical·hreflang, CSP script-src 'self'(인라인 스크립트 0), 외부 네트워크·쿠키·저장소 0,
-// R11 무추적(입력 텍스트·시각이 엽서에 단 1글자도 노출되지 않음), UTM 화이트리스트 /recruit/ 전달 → recruit-utm.js 연계,
-// Cloudflare _headers /js/try-preview.js 캐시 분리, 홈(/·/en/) 자연 연결, 금지어 0건.
+// R11 무추적(입력 텍스트·시각이 엽서에 단 1글자도 노출되지 않음), 스미나가시 4종(moon·sea·teacup·dawn),
+// 포인터 드래그 먹 갈기(0%→100%)·블룸 전환, Low-1(EN 세리프 스택)·Low-2(직접 입력 시 칩 aria-pressed 동기화)·
+// Low-3(Web Share AbortError 시 강제 다운로드 방지), UTM 화이트리스트 /recruit/ 전달, Cloudflare _headers 캐시 분리, 금지어 0건.
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -38,8 +39,9 @@ const pages = makeBuild(PAGES_ENV);
 const full = makeBuild(FULL_ENV);
 
 /** Lightweight DOM + 2D Canvas harness to execute /js/try-preview.js end-to-end in Node vm */
-function createTryHarness({ lang = 'ko', search = '', recruitHref = '/recruit/', reducedMotion = true } = {}) {
+function createTryHarness({ lang = 'ko', search = '', recruitHref = '/recruit/', reducedMotion = true, shareImpl = null } = {}) {
   const postcardTexts = [];
+  const postcardFontLog = [];
   const downloads = [];
   let blobGenerated = false;
   let lastPostcardSize = { w: 0, h: 0 };
@@ -47,18 +49,26 @@ function createTryHarness({ lang = 'ko', search = '', recruitHref = '/recruit/',
   const makeEl = (id, initAttrs = {}) => {
     const attrs = new Map(Object.entries(initAttrs));
     const listeners = new Map();
+    const classes = new Set();
     return {
       id,
       value: '',
       hidden: id === 'try-result' || id === 'try-share-btn',
       disabled: false,
       textContent: '',
+      style: { width: '0%' },
+      classList: {
+        add: (c) => classes.add(c),
+        remove: (c) => classes.delete(c),
+        contains: (c) => classes.has(c),
+      },
       getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null),
       setAttribute: (k, v) => attrs.set(k, String(v)),
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 320, height: 160 }),
       addEventListener: (ev, fn) => listeners.set(ev, fn),
       focus: () => {},
-      click() {
-        listeners.get('click')?.call(this);
+      click(e = {}) {
+        listeners.get('click')?.call(this, e);
       },
       trigger(ev, e = {}) {
         listeners.get(ev)?.call(this, e);
@@ -75,6 +85,7 @@ function createTryHarness({ lang = 'ko', search = '', recruitHref = '/recruit/',
     font: '',
     textAlign: 'left',
     textBaseline: 'alphabetic',
+    imageSmoothingEnabled: true,
     shadowColor: '',
     shadowBlur: 0,
     shadowOffsetY: 0,
@@ -82,6 +93,7 @@ function createTryHarness({ lang = 'ko', search = '', recruitHref = '/recruit/',
     restore: () => {},
     translate: () => {},
     scale: () => {},
+    rotate: () => {},
     beginPath: () => {},
     moveTo: () => {},
     lineTo: () => {},
@@ -97,14 +109,22 @@ function createTryHarness({ lang = 'ko', search = '', recruitHref = '/recruit/',
     fillRect: () => {},
     strokeRect: () => {},
     drawImage: () => {},
+    createImageData: (w, h) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) }),
+    putImageData: () => {},
     createRadialGradient: () => ({ addColorStop: () => {} }),
     createLinearGradient: () => ({ addColorStop: () => {} }),
     measureText: (txt) => ({ width: String(txt).length * 22 }),
-    fillText: (txt) => {
-      if (recordTexts) postcardTexts.push(String(txt));
+    fillText(txt) {
+      if (recordTexts) {
+        postcardTexts.push(String(txt));
+        postcardFontLog.push({ text: String(txt), font: this.font });
+      }
     },
-    strokeText: (txt) => {
-      if (recordTexts) postcardTexts.push(String(txt));
+    strokeText(txt) {
+      if (recordTexts) {
+        postcardTexts.push(String(txt));
+        postcardFontLog.push({ text: String(txt), font: this.font });
+      }
     },
   });
 
@@ -113,7 +133,7 @@ function createTryHarness({ lang = 'ko', search = '', recruitHref = '/recruit/',
 
   const mongCanvas = {
     width: 600,
-    height: 360,
+    height: 300,
     getContext: (k) => (k === '2d' ? stageCtx : null),
   };
   const postcardCanvas = {
@@ -142,19 +162,14 @@ function createTryHarness({ lang = 'ko', search = '', recruitHref = '/recruit/',
 
   const chips = [
     makeEl('chip-0', { 'data-chip': lang === 'en' ? 'quiet night' : '고요한 밤', 'data-motif': 'moon', 'aria-pressed': 'true' }),
-    makeEl('chip-1', { 'data-chip': lang === 'en' ? 'long day' : '지친 하루', 'data-motif': 'pine', 'aria-pressed': 'false' }),
+    makeEl('chip-1', { 'data-chip': lang === 'en' ? 'long day' : '지친 하루', 'data-motif': 'dawn', 'aria-pressed': 'false' }),
     makeEl('chip-2', { 'data-chip': lang === 'en' ? 'distant sea' : '먼 바다', 'data-motif': 'sea', 'aria-pressed': 'false' }),
     makeEl('chip-3', { 'data-chip': lang === 'en' ? 'warm tea' : '따뜻한 차', 'data-motif': 'teacup', 'aria-pressed': 'false' }),
-  ];
-  const dots = [
-    makeEl('dot-1', { 'data-dot': '1', 'data-on': '1' }),
-    makeEl('dot-2', { 'data-dot': '2', 'data-on': '0' }),
-    makeEl('dot-3', { 'data-dot': '3', 'data-on': '0' }),
   ];
 
   const byId = {
     'try-app': makeEl('try-app', { 'data-lang': lang, 'data-recruit-base': recruitHref }),
-    'try-canvas-wrap': makeEl('try-canvas-wrap', { 'data-phase': 'idle' }),
+    'try-canvas-wrap': makeEl('try-canvas-wrap', { 'data-phase': 'idle', 'data-ground': '0', 'data-dragging': '0' }),
     'try-mong-canvas': mongCanvas,
     'try-postcard': postcardCanvas,
     'try-stage': makeEl('try-stage'),
@@ -166,6 +181,7 @@ function createTryHarness({ lang = 'ko', search = '', recruitHref = '/recruit/',
     'try-share-btn': makeEl('try-share-btn'),
     'try-again-btn': makeEl('try-again-btn'),
     'try-tone-label': makeEl('try-tone-label'),
+    'try-meter-fill': makeEl('try-meter-fill'),
     'try-status': makeEl('try-status'),
     'try-postcard-caption': makeEl('try-postcard-caption'),
     'try-recruit-cta': makeEl('try-recruit-cta', { href: recruitHref }),
@@ -177,11 +193,7 @@ function createTryHarness({ lang = 'ko', search = '', recruitHref = '/recruit/',
       removeChild: () => {},
     },
     getElementById: (id) => byId[id] ?? null,
-    querySelectorAll: (sel) => {
-      if (sel === '.try-chip') return chips;
-      if (sel === '.try-tone-dot') return dots;
-      return [];
-    },
+    querySelectorAll: (sel) => (sel === '.try-chip' ? chips : []),
     createElement: (tag) => {
       if (tag === 'canvas') return { width: 0, height: 0, getContext: () => stageCtx };
       if (tag === 'a') {
@@ -205,18 +217,47 @@ function createTryHarness({ lang = 'ko', search = '', recruitHref = '/recruit/',
     },
   );
 
+  class FakeFile {
+    constructor(parts, name, opts) {
+      this.parts = parts;
+      this.name = name;
+      this.type = opts?.type ?? '';
+    }
+  }
+
+  const nav = shareImpl
+    ? {
+        canShare: () => true,
+        share: shareImpl,
+      }
+    : {};
+
+  const rafQueue = [];
+  let nextRafId = 1;
   const ctx = {
     Math,
     Number,
     String,
     Object,
     Boolean,
+    Array,
+    Uint8ClampedArray,
     URL: FakeURL,
     URLSearchParams,
+    File: FakeFile,
     location: { search },
     document: doc,
-    navigator: {},
+    navigator: nav,
     matchMedia: () => ({ matches: reducedMotion }),
+    requestAnimationFrame: (cb) => {
+      const id = nextRafId++;
+      rafQueue.push({ id, cb });
+      return id;
+    },
+    cancelAnimationFrame: (id) => {
+      const i = rafQueue.findIndex((x) => x.id === id);
+      if (i >= 0) rafQueue.splice(i, 1);
+    },
     setTimeout: (fn) => {
       fn();
       return 1;
@@ -232,7 +273,14 @@ function createTryHarness({ lang = 'ko', search = '', recruitHref = '/recruit/',
     byId,
     chips,
     postcardTexts,
+    postcardFontLog,
     downloads,
+    flushRaf: (steps = 2) => {
+      for (let s = 0; s < steps; s++) {
+        const batch = rafQueue.splice(0);
+        for (const item of batch) item.cb(16 * (s + 1));
+      }
+    },
     getBlobGenerated: () => blobGenerated,
     getLastPostcardSize: () => lastPostcardSize,
   };
@@ -261,7 +309,6 @@ describe('/try · /en/try HTML 생성 · CSP · OG 1200x630 · 홈 연결', () =
         expect(html, `${scope}:${lang}`).toContain('role="status" aria-live="polite"');
       }
 
-      // 홈(/ · /en/)에서 주 CTA 2개와 iOS 알림 링크를 유지하면서 /try 자연 연결
       const koHome = b.read('index.html');
       const enHome = b.read('en/index.html');
       expect(koHome, scope).toContain(scope === 'pages' ? 'href="/try/"' : 'href="/try"');
@@ -291,7 +338,7 @@ describe('/try · /en/try HTML 생성 · CSP · OG 1200x630 · 홈 연결', () =
   });
 });
 
-describe('R11 Zero-Trace 1080×1920 한지 엽서 생성 & 저장 검증', () => {
+describe('R11 Zero-Trace 1080×1920 스미나가시 한지 엽서 생성 & 드래그 먹 갈기 검증', () => {
   it('사용자 입력 민감 문구와 현재 시각은 1080×1920 엽서 캔버스에 단 1글자도 출력되지 않고, 입력란은 즉시 비워진다', () => {
     const secretInputs = [
       { lang: 'ko', text: '비밀속마음 010-9876-5432' },
@@ -302,26 +349,23 @@ describe('R11 Zero-Trace 1080×1920 한지 엽서 생성 & 저장 검증', () =>
     for (const sample of secretInputs) {
       const h = createTryHarness({ lang: sample.lang, reducedMotion: true });
       h.byId['try-word'].value = sample.text;
+      h.byId['try-word'].trigger('input');
       h.byId['try-grind-btn'].click();
       h.byId['try-offer-btn'].click();
 
       expect(h.getLastPostcardSize()).toEqual({ w: 1080, h: 1920 });
       expect(h.byId['try-result'].hidden).toBe(false);
       expect(h.byId['try-stage'].hidden).toBe(true);
-      // 입력란은 엽서 공개 직후 메모리에서 즉시 소멸
       expect(h.byId['try-word'].value).toBe('');
 
       const rendered = h.postcardTexts.join(' ');
       expect(rendered).toContain('mongmang.ink');
       expect(rendered).toContain('몽');
-      // 원문 및 부분 토큰 단 1글자도 미노출(R11 Zero-Trace)
       for (const token of sample.text.split(/\s+/)) {
         expect(rendered, token).not.toContain(token);
       }
-      // 시각·날짜 숫자 패턴(HH:MM, YYYY-MM-DD) 미노출
       expect(rendered).not.toMatch(/\d{2}:\d{2}|\d{4}-\d{2}-\d{2}/);
 
-      // PNG 다운로드 동작 확인
       h.byId['try-save-btn'].click();
       expect(h.getBlobGenerated()).toBe(true);
       expect(h.downloads).toHaveLength(1);
@@ -329,7 +373,7 @@ describe('R11 Zero-Trace 1080×1920 한지 엽서 생성 & 저장 검증', () =>
     }
   });
 
-  it('4개 감성 칩 각각 서로 다른 4종 시적 수묵 꿈 엽서를 생성하고 다른 밤 꿈 다시 열기로 재체험이 동작한다', () => {
+  it('4개 감성 칩 각각 서로 다른 4종 스미나가시 꿈 엽서(달빛 먹결·새벽 안개결·바다 파문·찻잔 둘)를 생성한다', () => {
     const titles = new Set();
     for (let i = 0; i < 4; i++) {
       const h = createTryHarness({ lang: 'ko', reducedMotion: true });
@@ -340,7 +384,82 @@ describe('R11 Zero-Trace 1080×1920 한지 엽서 생성 & 저장 검증', () =>
       expect(h.byId['try-result'].hidden).toBe(true);
       expect(h.byId['try-stage'].hidden).toBe(false);
     }
-    expect(titles).toEqual(new Set(['손잡고 본 바다', '둥근 달과 억새', '찻잔 둘', '안개 낀 솔숲']));
+    expect(titles).toEqual(new Set(['달빛 먹결', '새벽 안개결', '바다 파문', '찻잔 둘']));
+  });
+
+  it('캔버스 포인터 드래그(문지르기)로 먹 농도가 0%에서 점진적으로 깊어지고, 일반 동작에서 블룸 전환 클래스를 적용한다', () => {
+    const h = createTryHarness({ lang: 'ko', reducedMotion: false });
+    const wrap = h.byId['try-canvas-wrap'];
+    expect(h.byId['try-tone-label'].textContent).toContain('0%');
+
+    wrap.trigger('pointerdown', { clientX: 40, clientY: 60, pointerId: 1 });
+    for (let step = 1; step <= 8; step++) {
+      wrap.trigger('pointermove', { clientX: 40 + step * 20, clientY: 60 + (step % 2) * 10 });
+    }
+    wrap.trigger('pointerup');
+
+    expect(h.byId['try-tone-label'].textContent).toContain('40%');
+    expect(h.byId['try-meter-fill'].style.width).toBe('40%');
+    expect(wrap.getAttribute('data-ground')).toBe('1');
+
+    h.byId['try-offer-btn'].click();
+    h.flushRaf(3);
+    expect(h.byId['try-result'].hidden).toBe(false);
+    expect(h.byId['try-result'].classList.contains('try-bloom-ready')).toBe(true);
+  });
+});
+
+describe('기술 QA Low-1 · Low-2 · Low-3 회귀 검증', () => {
+  it('[Low-1] 영문(/en/try/) 엽서 본문·제목은 Latin 세리프(Iowan Old Style/Georgia)를 최우선으로 쓰고, 몽 낙관에만 한국어 세리프를 쓴다', () => {
+    const h = createTryHarness({ lang: 'en', reducedMotion: true });
+    h.byId['try-offer-btn'].click();
+
+    const bodyEntries = h.postcardFontLog.filter((e) => e.text !== '몽');
+    const sealEntry = h.postcardFontLog.find((e) => e.text === '몽');
+    expect(bodyEntries.length).toBeGreaterThanOrEqual(3);
+    for (const entry of bodyEntries) {
+      expect(entry.font, entry.text).toMatch(/"Iowan Old Style",Georgia/);
+      expect(entry.font, entry.text).not.toMatch(/AppleMyungjo/);
+    }
+    expect(sealEntry?.font).toMatch(/AppleMyungjo/);
+  });
+
+  it('[Low-2] 직접 입력란에 글자를 적으면 모든 칩의 aria-pressed가 false로 해제되고, 비우면 선택 칩이 복원된다', () => {
+    const h = createTryHarness({ lang: 'ko', reducedMotion: true });
+    h.chips[2].click();
+    expect(h.chips.map((c) => c.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'true', 'false']);
+
+    h.byId['try-word'].value = '조용한 저녁';
+    h.byId['try-word'].trigger('input');
+    expect(h.chips.map((c) => c.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'false', 'false']);
+
+    h.byId['try-word'].value = '   ';
+    h.byId['try-word'].trigger('input');
+    expect(h.chips.map((c) => c.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'true', 'false']);
+  });
+
+  it('[Low-3] Web Share 취소(AbortError) 시 강제 PNG 다운로드를 실행하지 않고, 일반 오류 시에만 다운로드로 폴백한다', async () => {
+    const abortErr = Object.assign(new Error('Share cancelled'), { name: 'AbortError' });
+    const hAbort = createTryHarness({
+      lang: 'ko',
+      reducedMotion: true,
+      shareImpl: () => Promise.reject(abortErr),
+    });
+    hAbort.byId['try-offer-btn'].click();
+    hAbort.byId['try-share-btn'].click();
+    await new Promise((r) => setTimeout(r, 10));
+    expect(hAbort.downloads).toHaveLength(0);
+
+    const hOther = createTryHarness({
+      lang: 'ko',
+      reducedMotion: true,
+      shareImpl: () => Promise.reject(new Error('NotAllowedError')),
+    });
+    hOther.byId['try-offer-btn'].click();
+    hOther.byId['try-share-btn'].click();
+    await new Promise((r) => setTimeout(r, 10));
+    expect(hOther.downloads).toHaveLength(1);
+    expect(hOther.downloads[0].download).toBe('mongmangi-hanji-postcard.png');
   });
 });
 
@@ -352,7 +471,6 @@ describe('무쿠키 UTM 화이트리스트 /try/ → /recruit/ → Google Form �
       const nextHref = h.byId['try-recruit-cta'].getAttribute('href');
       expect(nextHref, src).toBe(`/recruit/?utm_source=${src}`);
 
-      // 이어서 /recruit/ 페이지에서 recruit-utm.js 실행 시 Google Form entry.1933707440까지 끝까지 귀속
       let formHref = RECRUIT_FORM_URL;
       const formAnchor = {
         getAttribute: (k) => (k === 'href' ? formHref : null),
@@ -370,7 +488,6 @@ describe('무쿠키 UTM 화이트리스트 /try/ → /recruit/ → Google Form �
       expect(new URL(formHref).searchParams.get('entry.1933707440'), src).toBe(src);
     }
 
-    // 영문(/en/try/)에서도 /en/recruit/?utm_source=... 보존
     const enH = createTryHarness({ lang: 'en', search: '?utm_source=THREADS', recruitHref: '/en/recruit/' });
     expect(enH.byId['try-recruit-cta'].getAttribute('href')).toBe('/en/recruit/?utm_source=threads');
   });
