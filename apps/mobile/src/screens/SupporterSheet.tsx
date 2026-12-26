@@ -1,9 +1,11 @@
 // 정중한 한지 톤 28밤 두루마리 서포터 프리뷰 시트(기본 supporterStore: false 격리).
 // - supporterStore === false 또는 guardDecision.allowed === false이면 아무것도 렌더하지 않는다(RC2 0% 영향).
 // - 최상단에 핵심 치유 영구 무료 약속을 투명하게 표기한다.
+// - 순수 RN View/KText와 기존 한지·먹·금박·주홍 낙관 토큰만으로 28밤 두루마리 아카이브 미니 견본을 보여 준다.
 // - 구독 강요 없이 2가지 정중한 선택지(연간 서실 서포터 · 평생 공방함)를 제공하며,
 //   '무료로 계속하기' 버튼은 유료 선택 버튼과 동등한 대비·글자 크기·48px 이상 터치 높이를 보장한다.
-// - 실제 결제 SDK 0줄: 플랜 탭 시 Painted-Door 관심 접수 콜백만 호출하고 정중한 준비 중 안내를 표시한다.
+// - 200% 큰 글자(fontScale)와 동작 줄이기(Reduce Motion)를 준수한다.
+// - 실제 결제 SDK 0줄: 모든 관심·선택 호출을 safe 헬퍼로 감싸 동기 throw·비동기 거부를 100% 방어한다.
 import { PALETTE } from '@mong/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Platform, Pressable, StyleSheet, View } from 'react-native';
@@ -22,12 +24,46 @@ import {
   type SupporterPlanId,
   type SupporterPromptSource,
 } from '../monetization';
+import { useReduceMotion } from '../render/reduceMotion';
 import { BottomSheet } from '../ui/BottomSheet';
-import { KText, SANS, SERIF, track } from '../ui/type';
+import { KText, SANS, SERIF, track, useFontScale } from '../ui/type';
 
 export { SUPPORTER_MIN_TOUCH_HEIGHT, shouldRenderSupporterSheet };
 
 const C = PALETTE.day;
+const GOLD_FOIL = PALETTE.night.gold;
+const SEAL_VERMILION = '#B84336';
+
+type ScrollMarkTone = 'faded' | 'mid' | 'deep' | 'moon';
+
+/** 4주 x 7밤 = 28밤 두루마리 아카이브 미니 견본의 먹결 리듬(스트릭·점수 아닌 네 이레의 정적인 먹결 표본) */
+export const SCROLL_PREVIEW_WEEKS: readonly (readonly ScrollMarkTone[])[] = [
+  ['faded', 'faded', 'mid', 'faded', 'mid', 'deep', 'moon'],
+  ['faded', 'mid', 'mid', 'deep', 'mid', 'faded', 'moon'],
+  ['mid', 'faded', 'deep', 'mid', 'deep', 'mid', 'moon'],
+  ['mid', 'deep', 'mid', 'deep', 'deep', 'mid', 'moon'],
+] as const;
+
+export interface SupporterSheetLayout {
+  readonly largeText: boolean;
+  readonly stackPlanHead: boolean;
+  readonly contentPaddingBottom: number;
+  readonly contentGap: number;
+  readonly animatePress: boolean;
+}
+
+/** 200% 큰 글자(fontScale >= 1.5)와 동작 줄이기(reducedMotion)에 맞춘 순수 레이아웃 계산 */
+export function supporterSheetLayoutFor(fontScale: number, reducedMotion: boolean): SupporterSheetLayout {
+  const safeScale = Number.isFinite(fontScale) && fontScale > 0 ? fontScale : 1;
+  const largeText = safeScale >= 1.5;
+  return {
+    largeText,
+    stackPlanHead: largeText,
+    contentPaddingBottom: largeText ? 36 : 24,
+    contentGap: largeText ? 14 : 12,
+    animatePress: !reducedMotion,
+  };
+}
 
 export interface SupporterSheetProps {
   visible: boolean;
@@ -51,6 +87,9 @@ export function SupporterSheet({
   plans = SUPPORTER_PLANS,
 }: SupporterSheetProps) {
   const supporterEnabled = useSupporterStoreEnabled();
+  const fontScale = useFontScale();
+  const reducedMotion = useReduceMotion();
+  const layout = useMemo(() => supporterSheetLayoutFor(fontScale, reducedMotion), [fontScale, reducedMotion]);
   const fallbackAdapter = useMemo(() => createPaintedDoorSupporterAdapter(), []);
   const activeAdapter = adapter ?? fallbackAdapter;
   const [selectedPlan, setSelectedPlan] = useState<SupporterPlanId | null>(null);
@@ -84,11 +123,13 @@ export function SupporterSheet({
     if (openedRef.current) return;
     openedRef.current = true;
     let alive = true;
-    void activeAdapter
-      .recordInterest({
-        event: 'supporter_sheet_opened',
-        source,
-        locale: getLocale(),
+    void safeRecordSupporterInterest(activeAdapter, {
+      event: 'supporter_sheet_opened',
+      source,
+      locale: getLocale(),
+    })
+      .then((recorded) => {
+        if (!recorded && alive) openedRef.current = false;
       })
       .catch(() => {
         if (alive) openedRef.current = false;
@@ -135,7 +176,10 @@ export function SupporterSheet({
       onClose={onClose}
       title={t('supporter.title')}
       theme="day"
-      contentContainerStyle={styles.content}
+      contentContainerStyle={[
+        styles.content,
+        { paddingBottom: layout.contentPaddingBottom, gap: layout.contentGap },
+      ]}
       testID="supporter-sheet"
     >
       <View style={styles.promiseBox} testID="supporter-free-promise">
@@ -146,6 +190,78 @@ export function SupporterSheet({
       </View>
 
       <KText style={styles.lead}>{t('supporter.lead')}</KText>
+
+      <View
+        style={styles.previewCard}
+        accessible
+        accessibilityRole="image"
+        accessibilityLabel={t('supporter.preview.a11y')}
+        testID="supporter-scroll-preview"
+      >
+        <View style={styles.previewGoldRule} />
+        <View style={styles.previewHead}>
+          <View style={styles.previewHeadCopy}>
+            <KText style={styles.previewTitle} serif="title">
+              {t('supporter.preview.title')}
+            </KText>
+            <KText style={styles.previewSub}>{t('supporter.preview.subtitle')}</KText>
+          </View>
+          <View
+            style={styles.previewSeal}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            testID="supporter-scroll-seal"
+          >
+            <KText style={styles.previewSealText} serif="title" maxFontSizeMultiplier={1.3}>
+              {t('supporter.preview.seal')}
+            </KText>
+          </View>
+        </View>
+
+        <View
+          style={styles.scrollFolio}
+          accessibilityElementsHidden
+          importantForAccessibility="no-hide-descendants"
+          testID="supporter-scroll-folio"
+        >
+          <View style={styles.scrollRoller} />
+          <View style={styles.scrollRows}>
+            {SCROLL_PREVIEW_WEEKS.map((week, wi) => (
+              <View key={wi} style={styles.scrollWeekRow}>
+                {week.map((tone, ni) => (
+                  <View
+                    key={ni}
+                    style={[
+                      styles.scrollMark,
+                      tone === 'faded' && styles.scrollMarkFaded,
+                      tone === 'mid' && styles.scrollMarkMid,
+                      tone === 'deep' && styles.scrollMarkDeep,
+                      tone === 'moon' && styles.scrollMarkMoon,
+                    ]}
+                  />
+                ))}
+              </View>
+            ))}
+          </View>
+          <View style={styles.scrollRoller} />
+        </View>
+
+        <View style={styles.swatchRow}>
+          <View
+            style={styles.swatchDots}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
+            <View style={[styles.swatchChip, styles.swatchHanji]} />
+            <View style={[styles.swatchChip, styles.swatchWash]} />
+            <View style={[styles.swatchChip, styles.swatchInk]} />
+            <View style={[styles.swatchChip, styles.swatchGold]} />
+          </View>
+          <KText style={styles.swatchLabel}>{t('supporter.preview.swatches')}</KText>
+        </View>
+
+        <KText style={styles.previewCaption}>{t('supporter.preview.caption')}</KText>
+      </View>
 
       <View style={styles.planList}>
         {plans.map((plan) => {
@@ -159,13 +275,17 @@ export function SupporterSheet({
               onPress={() => {
                 void handlePlanPress(plan.id);
               }}
-              style={[styles.planBtn, picked && styles.planBtnPicked]}
+              style={({ pressed }) => [
+                styles.planBtn,
+                picked && styles.planBtnPicked,
+                pressed && (layout.animatePress ? styles.btnPressed : styles.btnPressedReduced),
+              ]}
               accessibilityRole="button"
               accessibilityLabel={t('supporter.plan.a11y', { title, price, summary })}
               accessibilityState={{ selected: picked }}
               testID={`supporter-plan-${plan.id}`}
             >
-              <View style={styles.planHead}>
+              <View style={[styles.planHead, layout.stackPlanHead && styles.planHeadStacked]}>
                 <KText style={styles.planTitle} serif="title">
                   {title}
                 </KText>
@@ -185,7 +305,10 @@ export function SupporterSheet({
 
       <Pressable
         onPress={handleContinueFree}
-        style={styles.freeBtn}
+        style={({ pressed }) => [
+          styles.freeBtn,
+          pressed && (layout.animatePress ? styles.btnPressed : styles.btnPressedReduced),
+        ]}
         accessibilityRole="button"
         accessibilityLabel={t('supporter.continueFree.a11y')}
         testID="supporter-continue-free"
@@ -214,18 +337,171 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: C.text,
     letterSpacing: track.serif(15),
+    flexShrink: 1,
   },
   promiseBody: {
     fontFamily: SANS,
     fontSize: 14,
     lineHeight: 20,
     color: C.text,
+    flexShrink: 1,
   },
   lead: {
     fontFamily: SANS,
     fontSize: 14,
     lineHeight: 21,
     color: C.textSub,
+    flexShrink: 1,
+  },
+  previewCard: {
+    paddingHorizontal: 14,
+    paddingTop: 11,
+    paddingBottom: 12,
+    borderRadius: 12,
+    backgroundColor: C.bg,
+    borderWidth: 1,
+    borderColor: C.wash,
+    gap: 10,
+  },
+  previewGoldRule: {
+    height: 1.5,
+    backgroundColor: GOLD_FOIL,
+    opacity: 0.72,
+    borderRadius: 1,
+  },
+  previewHead: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  previewHeadCopy: {
+    flexShrink: 1,
+    gap: 2,
+  },
+  previewTitle: {
+    fontFamily: SERIF,
+    fontSize: 15,
+    color: C.text,
+    letterSpacing: track.serif(15),
+    flexShrink: 1,
+  },
+  previewSub: {
+    fontFamily: SANS,
+    fontSize: 12,
+    lineHeight: 17,
+    color: C.textSub,
+    flexShrink: 1,
+  },
+  previewSeal: {
+    width: 24,
+    height: 24,
+    borderRadius: 4,
+    backgroundColor: SEAL_VERMILION,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  previewSealText: {
+    fontFamily: SERIF,
+    fontSize: 12,
+    color: C.bg,
+  },
+  scrollFolio: {
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 8,
+    backgroundColor: C.bgShade,
+    borderWidth: 1,
+    borderColor: C.wash,
+    gap: 8,
+  },
+  scrollRoller: {
+    height: 2,
+    borderRadius: 1,
+    backgroundColor: C.strokeInk,
+    opacity: 0.55,
+  },
+  scrollRows: {
+    gap: 6,
+    paddingVertical: 2,
+  },
+  scrollWeekRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
+  },
+  scrollMark: {
+    flex: 1,
+    height: 6,
+    borderRadius: 999,
+    backgroundColor: C.inkFaded,
+  },
+  scrollMarkFaded: {
+    backgroundColor: C.inkFaded,
+    opacity: 0.65,
+  },
+  scrollMarkMid: {
+    backgroundColor: C.inkMid,
+  },
+  scrollMarkDeep: {
+    backgroundColor: C.strokeInk,
+  },
+  scrollMarkMoon: {
+    flex: 0,
+    width: 9,
+    height: 9,
+    borderRadius: 999,
+    backgroundColor: C.bg,
+    borderWidth: 1.5,
+    borderColor: GOLD_FOIL,
+  },
+  swatchRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 8,
+  },
+  swatchDots: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  swatchChip: {
+    width: 11,
+    height: 11,
+    borderRadius: 3,
+    borderWidth: 1,
+    borderColor: C.wash,
+  },
+  swatchHanji: {
+    backgroundColor: C.bgShade,
+  },
+  swatchWash: {
+    backgroundColor: C.wash,
+  },
+  swatchInk: {
+    backgroundColor: C.text,
+    borderColor: C.text,
+  },
+  swatchGold: {
+    backgroundColor: GOLD_FOIL,
+    borderColor: GOLD_FOIL,
+  },
+  swatchLabel: {
+    fontFamily: SANS,
+    fontSize: 12,
+    lineHeight: 17,
+    color: C.textSub,
+    flexShrink: 1,
+  },
+  previewCaption: {
+    fontFamily: SANS,
+    fontSize: 13,
+    lineHeight: 19,
+    color: C.text,
+    flexShrink: 1,
   },
   planList: { gap: 10 },
   planBtn: {
@@ -242,6 +518,13 @@ const styles = StyleSheet.create({
     backgroundColor: C.bgShade,
     borderColor: C.accent,
   },
+  btnPressed: {
+    opacity: 0.88,
+    transform: [{ scale: 0.99 }],
+  },
+  btnPressedReduced: {
+    backgroundColor: C.bgShade,
+  },
   planHead: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -249,22 +532,30 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 8,
   },
+  planHeadStacked: {
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+    gap: 4,
+  },
   planTitle: {
     fontFamily: SERIF,
     fontSize: 15,
     color: C.text,
     letterSpacing: track.serif(15),
+    flexShrink: 1,
   },
   planPrice: {
     fontFamily: SANS,
     fontSize: 15,
     color: C.text,
+    flexShrink: 1,
   },
   planSummary: {
     fontFamily: SANS,
     fontSize: 13,
     lineHeight: 19,
     color: C.textSub,
+    flexShrink: 1,
   },
   planSummaryPicked: {
     color: C.text,
@@ -282,6 +573,7 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 19,
     color: C.text,
+    flexShrink: 1,
   },
   freeBtn: {
     minHeight: SUPPORTER_MIN_TOUCH_HEIGHT,
@@ -298,6 +590,8 @@ const styles = StyleSheet.create({
     fontFamily: SANS,
     fontSize: 15,
     color: C.text,
+    flexShrink: 1,
+    textAlign: 'center',
   },
   footnote: {
     fontFamily: SANS,
@@ -305,5 +599,6 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     color: C.textSub,
     textAlign: 'center',
+    flexShrink: 1,
   },
 });

@@ -681,6 +681,21 @@ describe('Wave 5 /try/ Low 3건(L1·L2·L3) 및 24KB HTML 예산 회귀 검증',
     }
   });
 
+  it('[Wave 6] 데스크톱(1440×900) 1행 헤더(max-width:58rem · flex-wrap:nowrap · <=72px)와 24KB HTML 예산 300B+ 여유를 확보한다', () => {
+    const BUDGET = 24 * 1024;
+    const MIN_HEADROOM = 300;
+    for (const file of ['try/index.html', 'en/try/index.html']) {
+      const html = pages.read(file);
+      expect(html, file).toContain('@media(min-width:44rem){body:has(#try-app) header{max-width:58rem;flex-wrap:nowrap;padding-top:.5rem;padding-bottom:.5rem}');
+      expect(html, file).toContain('body:has(#try-app) .home,body:has(#try-app) nav a{white-space:nowrap}');
+      expect(html, file).toContain('body:has(#try-app) nav ul{flex-wrap:nowrap;gap:0 .5rem}');
+      const pagesBytes = statSync(join(pages.out, file)).size;
+      const fullBytes = statSync(join(full.out, file)).size;
+      expect(BUDGET - pagesBytes, `pages:${file} headroom >= ${MIN_HEADROOM}B (size=${pagesBytes}B)`).toBeGreaterThanOrEqual(MIN_HEADROOM);
+      expect(BUDGET - fullBytes, `full:${file} headroom >= ${MIN_HEADROOM}B (size=${fullBytes}B)`).toBeGreaterThanOrEqual(MIN_HEADROOM);
+    }
+  });
+
   it('[L3] URLSearchParams·Canvas·toBlob·createObjectURL·share가 예외를 던지는 환경에서도 pageerror 없이 안전 폴백한다', () => {
     const throwingCanvas = {
       width: 1080,

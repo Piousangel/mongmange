@@ -599,3 +599,82 @@ describe('6. Wave 5 SupporterSheet 잔여 Low-1(AAA 대비) · Low-2(Promise 방
     expect(src).not.toMatch(/setInterestNoted\(true\)/);
   });
 });
+
+describe('7. Wave 6 SupporterSheet 28밤 두루마리 미니 견본 · useEffect 동기 throw 방어 · 200% 글자 크기 & Reduce Motion', () => {
+  it('useEffect 포함 모든 관심 기록 호출이 safeRecordSupporterInterest로 통일되어 동기 throw까지 100% 방어한다', async () => {
+    const src = readSrc('apps/mobile/src/screens/SupporterSheet.tsx');
+    expect(src).not.toMatch(/activeAdapter\s*\.\s*recordInterest\s*\(/);
+    expect(src).not.toMatch(/activeAdapter\s*\.\s*purchase\s*\(/);
+    const safeCalls = src.match(/safeRecordSupporterInterest\(\s*activeAdapter/g) ?? [];
+    expect(safeCalls.length).toBe(3); // supporter_sheet_opened, supporter_plan_tapped, supporter_continue_free_tapped
+
+    // supporter_sheet_opened 경로에서 동기 throw 발생 시 예외 전파 없이 false 반환
+    const throwingOpenAdapter: Pick<SupporterBillingAdapter, 'recordInterest'> = {
+      recordInterest: () => {
+        throw new Error('sync_open_throw');
+      },
+    };
+    await expect(
+      safeRecordSupporterInterest(throwingOpenAdapter, {
+        event: 'supporter_sheet_opened',
+        source: 'milestone',
+        locale: 'ko',
+      }),
+    ).resolves.toBe(false);
+  });
+
+  it('순수 RN View/KText와 한지·먹·금박·주홍 낙관(#B84336) 토큰만으로 28밤 두루마리 미니 견본을 구성한다(이미지·신규 SDK 0)', () => {
+    const src = readSrc('apps/mobile/src/screens/SupporterSheet.tsx');
+    expect(src).toContain('testID="supporter-scroll-preview"');
+    expect(src).toContain('testID="supporter-scroll-seal"');
+    expect(src).toContain('testID="supporter-scroll-folio"');
+    expect(src).toContain("const SEAL_VERMILION = '#B84336';");
+    expect(src).toContain('const GOLD_FOIL = PALETTE.night.gold;');
+    expect(src).not.toMatch(/<Image\b|\bImage\b/);
+    expect(src).not.toMatch(/require\(['"][^'"]*\.(png|jpe?g|webp|svg)/i);
+
+    // KO/EN 신규 견본 문구 검증
+    expect(tIn('ko', 'supporter.preview.title')).toBe('28밤 두루마리 견본');
+    expect(tIn('en', 'supporter.preview.title')).toBe('28-Night Scroll Specimen');
+    expect(tIn('ko', 'supporter.preview.seal')).toBe('몽');
+    expect(tIn('en', 'supporter.preview.seal')).toBe('M');
+    expect(tIn('ko', 'supporter.preview.caption')).toContain('두루마리 PDF');
+    expect(tIn('en', 'supporter.preview.caption')).toContain('scroll PDF');
+  });
+
+  it('200% 글자 크기(useFontScale · flexShrink · stackPlanHead · ScrollView 여백)와 Reduce Motion(useReduceMotion)을 준수한다', () => {
+    const src = readSrc('apps/mobile/src/screens/SupporterSheet.tsx');
+    expect(src).toContain('useFontScale()');
+    expect(src).toContain('useReduceMotion()');
+    expect(src).toContain('supporterSheetLayoutFor(fontScale, reducedMotion)');
+    expect(src).toContain('planHeadStacked');
+    expect(src).toContain('btnPressedReduced');
+    expect(src).toContain('paddingBottom: layout.contentPaddingBottom');
+    expect((src.match(/flexShrink:\s*1/g) ?? []).length).toBeGreaterThanOrEqual(8);
+  });
+
+  it('supporterStore: false 기본 격리 · K3/애도 72h fail-closed · R11 무추적 불변식이 Wave 6 변경 후에도 그대로 유지된다', () => {
+    expect(FEATURE_DEFAULTS.supporterStore).toBe(false);
+    expect(isSupporterStoreEnabled()).toBe(false);
+    expect(
+      evaluatePaywallGuard(
+        allowedInput({
+          supporterStore: true,
+          isCrisis: false,
+          isMourn: false,
+          lastCrisisOrMournAtMs: BASE_NOW_MS - (K3_MOURN_COOLDOWN_MS - 1000),
+          source: 'user_settings',
+          scroll28Completed: true,
+        }),
+      ),
+    ).toEqual({ allowed: false, reason: 'blocked_k3_mourn_cooldown_72h' });
+
+    const openedEv: SupporterInterestEvent = {
+      event: 'supporter_sheet_opened',
+      source: 'scroll_28',
+      locale: 'ko',
+    };
+    expect(isR11CleanRecord(openedEv)).toBe(true);
+    expect(findR11ForbiddenKeys(openedEv)).toEqual([]);
+  });
+});
