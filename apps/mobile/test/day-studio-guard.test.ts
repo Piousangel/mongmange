@@ -1,4 +1,6 @@
 // 낮 서실 3기둥 · 뭉실단 4친구 가드(dayStudioGuard) · 97종 30일 데이터팩 · 비침습 스토어(mong.dayStudio.v1) 단위 테스트.
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mem = new Map<string, string>();
@@ -36,6 +38,7 @@ import {
   exchangeMungsilGift,
   getDayStudioState,
   giveDaySnack,
+  recordCrisisOrMournAt,
   recordDayPet,
   resetDayStudioState,
   selectDayMoodInk,
@@ -187,5 +190,57 @@ describe('dayStudioStore (mong.dayStudio.v1) — packages/core 무변경 & R11 �
     expect(parsed.visitors.enabled).toBe(false);
     expect(parsed.visitors.collectedSeals).toContain('ppogwin');
     expect(parsed.moodInk?.moodId).toBe('warm');
+  });
+
+  it('K3/애도 72h 쿨다운: 기록 시점부터 24h·71h59m에는 fail-closed 차단, 72h+ 경과 시 자동 해제 및 GameApp 런타임 배선 검증', () => {
+    const t0 = DAY_KST_MS;
+    const saved = recordCrisisOrMournAt(t0);
+    expect(saved.lastCrisisOrMournAtMs).toBe(t0);
+    expect(isDayStudioStateR11Clean(saved)).toBe(true);
+
+    // 24시간 경과 (다음 날 낮 14:00 KST) — 차단
+    const at24h = evaluateDayStudioGuard({
+      nowMs: t0 + 24 * 3600 * 1000,
+      phase: 'awake',
+      isCrisis: false,
+      isMourn: false,
+      lastCrisisOrMournAtMs: saved.lastCrisisOrMournAtMs,
+      visitorsEnabled: true,
+    });
+    expect(at24h.crisisOrMournQuiet).toBe(true);
+    expect(at24h.showMungsilVisitors).toBe(false);
+    expect(at24h.showDayGifts).toBe(false);
+    expect(at24h.allowSupporterEntry).toBe(false);
+
+    // 71시간 59분 경과 — 여전히 차단
+    const at71h59m = evaluateDayStudioGuard({
+      nowMs: t0 + (72 * 3600 - 60) * 1000,
+      phase: 'awake',
+      isCrisis: false,
+      isMourn: false,
+      lastCrisisOrMournAtMs: saved.lastCrisisOrMournAtMs,
+      visitorsEnabled: true,
+    });
+    expect(at71h59m.crisisOrMournQuiet).toBe(true);
+    expect(at71h59m.showMungsilVisitors).toBe(false);
+
+    // 72시간 1분 경과 (낮 14:01 KST) — 정상 해제
+    const at72h01m = evaluateDayStudioGuard({
+      nowMs: t0 + (72 * 3600 + 60) * 1000,
+      phase: 'awake',
+      isCrisis: false,
+      isMourn: false,
+      lastCrisisOrMournAtMs: saved.lastCrisisOrMournAtMs,
+      visitorsEnabled: true,
+    });
+    expect(at72h01m.crisisOrMournQuiet).toBe(false);
+    expect(at72h01m.showMungsilVisitors).toBe(true);
+    expect(at72h01m.showDayGifts).toBe(true);
+    expect(at72h01m.allowSupporterEntry).toBe(true);
+
+    // GameApp.tsx 런타임 배선 정적 확인
+    const appSrc = readFileSync(path.join(__dirname, '../src/game/GameApp.tsx'), 'utf8');
+    expect(appSrc).toContain('recordCrisisOrMournAt(');
+    expect(appSrc).toContain('lastCrisisOrMournAtMs: dayStudio.lastCrisisOrMournAtMs');
   });
 });

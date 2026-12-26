@@ -1,9 +1,7 @@
 import {
-  BlendColor,
   BlendMode,
   BlurMask,
   ColorMatrix,
-  Morphology,
   Circle,
   DashPathEffect,
   Group,
@@ -852,9 +850,6 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
   const rasRect = { x: -RB.cx / RB.bodyW, y: -shape.core.h / 2 - (RB.top / RB.bodyW) * rasSy, width: RB.size[0] / RB.bodyW, height: (RB.size[1] / RB.bodyW) * rasSy };
   const rasOpacity = useDerivedValue(() => (char2 ? frame.value.ink : 0));
   const rasTexOpacity = useDerivedValue(() => (char2 ? 0.45 * (1 - Math.min(1, Math.max(0, frame.value.night))) * frame.value.ink : 0));
-  const rasRimOpacity = useDerivedValue(() => (char2 ? NIGHT_BODY_V3.rimAlpha * Math.min(1, Math.max(0, frame.value.night)) * frame.value.ink : 0));
-  // 밤 테 두께 = 1.6pt(벡터 밤 몸 테와 같은 굵기) — 몸 좌표 단위로
-  const rasRimR = useDerivedValue(() => (char2 ? 1.6 / Math.max(frame.value.wpx * frame.value.s, 1) : 0));
   // 붓 꼬리 래스터 자세: 가중(정면 · T1 · T2 · T3)과 회전(도 — 뿌리 축). 애도 날 = T3만 · 움직임 0, 자세 값이 없으면 정면 붓끝
   // 64pt 아래는 흔들림 끔 · 가중 × 먹 농도(인트로 낙하 전 꼬리만 허공에 뜨지 않게, 리뷰 2). char2 없음(v2 운영) = 상수 — 프레임을 읽지 않아 다시 돌지 않는다
   const tailState = useDerivedValue(() => {
@@ -1051,16 +1046,8 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
                       </SkImageNode>
                     </Group>
                   ))}
-                <Group opacity={rasRimOpacity}>
-                  <SkImageNode image={ras.body} rect={rasRect} fit="fill">
-                    <Morphology radius={rasRimR} operator="dilate" />
-                    <BlendColor color={NIGHT_BODY_V3.rim} mode="srcIn" />
-                  </SkImageNode>
-                </Group>
                 <Group opacity={rasOpacity}>
-                  <SkImageNode image={ras.body} rect={rasRect} fit="fill">
-                    <BlendColor color={bleedColor} mode="srcIn" />
-                  </SkImageNode>
+                  <SkImageNode image={ras.body} rect={rasRect} fit="fill" />
                 </Group>
                 {ras.tex && <SkImageNode image={ras.tex} rect={rasRect} fit="fill" opacity={rasTexOpacity} blendMode="srcATop" />}
                 {ras.earInner && !mournOn && (

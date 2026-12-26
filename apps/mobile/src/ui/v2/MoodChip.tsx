@@ -121,9 +121,10 @@ const styles = StyleSheet.create({
   compactText: { fontFamily: SANS, fontSize: 12, fontWeight: '700' },
   stamp: {
     flex: 1,
-    minHeight: 88,
+    minHeight: 98,
     borderRadius: 16,
-    paddingVertical: 11,
+    paddingTop: 22,
+    paddingBottom: 10,
     paddingHorizontal: 8,
     alignItems: 'center',
     justifyContent: 'center',
@@ -148,8 +149,8 @@ const styles = StyleSheet.create({
   },
   badge: {
     position: 'absolute',
-    top: 5,
-    right: 6,
+    top: 4,
+    right: 5,
     backgroundColor: MONG_COLORS.hanjiElevated,
     borderRadius: 999,
     paddingHorizontal: 6,

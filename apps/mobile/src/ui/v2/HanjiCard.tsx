@@ -13,7 +13,7 @@ export function WarmBubble({
 }: {
   text: string;
   night?: boolean;
-  tailAlign?: 'left' | 'center';
+  tailAlign?: 'left' | 'center' | 'right';
   testID?: string;
   style?: ViewStyle;
 }) {
@@ -38,7 +38,11 @@ export function WarmBubble({
         pointerEvents="none"
         style={[
           styles.tail,
-          tailAlign === 'center' ? styles.tailCenter : styles.tailLeft,
+          tailAlign === 'center'
+            ? styles.tailCenter
+            : tailAlign === 'right'
+              ? styles.tailRight
+              : styles.tailLeft,
           night ? styles.tailNight : styles.tailDay,
         ]}
       />
@@ -118,6 +122,7 @@ const styles = StyleSheet.create({
   },
   tailLeft: { left: 48 },
   tailCenter: { alignSelf: 'center' },
+  tailRight: { right: 44 },
   tailDay: {
     backgroundColor: MONG_COLORS.hanjiElevated,
     borderRightColor: '#D7C6AF',

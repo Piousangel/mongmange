@@ -40,6 +40,7 @@ export interface DayStudyHeroProps {
   timeSlot: StudyTimeSlot;
   pose: PlushPoseId;
   speechText: string;
+  speaker?: 'mong' | 'visitor';
   bounceKey: number;
   mourn?: boolean;
   shelfProps: readonly StudyPropId[];
@@ -54,6 +55,7 @@ export function DayStudyHero({
   timeSlot,
   pose,
   speechText,
+  speaker = 'mong',
   bounceKey,
   mourn = false,
   shelfProps,
@@ -64,6 +66,8 @@ export function DayStudyHero({
   onVisitorPress,
 }: DayStudyHeroProps) {
   const isNight = timeSlot === 'night';
+  const showVisitor = Boolean(visitorFriendId && !isNight);
+  const bubbleOnRight = speaker === 'visitor' && showVisitor;
   const skyLabelKey =
     timeSlot === 'morning'
       ? 'dayStudio.sky.morning'
@@ -85,8 +89,19 @@ export function DayStudyHero({
       ]}
       testID="day-study-hero"
     >
-      {/* 한옥 창살 배경 & 햇살 빛무늬 */}
+      {/* 한옥 창살 배경 & 햇살/달빛 무늬 */}
       <View pointerEvents="none" style={[styles.sunbeam, { backgroundColor: SKY_GLOW[timeSlot] }]} />
+      {isNight ? (
+        <>
+          <View pointerEvents="none" style={styles.nightMoonWrap}>
+            <View style={styles.nightMoonBody} />
+            <View style={styles.nightMoonCut} />
+          </View>
+          <View pointerEvents="none" style={[styles.starDot, styles.star1]} />
+          <View pointerEvents="none" style={[styles.starDot, styles.star2]} />
+          <View pointerEvents="none" style={[styles.starDot, styles.star3]} />
+        </>
+      ) : null}
       <View pointerEvents="none" style={styles.latticeV1} />
       <View pointerEvents="none" style={styles.latticeV2} />
       <View pointerEvents="none" style={styles.latticeH} />
@@ -101,6 +116,7 @@ export function DayStudyHero({
 
       {/* 우측 상단 원목 선반 + 3D 소품 */}
       <View style={styles.shelfWrap} pointerEvents="none">
+        {isNight ? <View style={styles.lanternHalo} /> : null}
         <View style={styles.shelfPropsRow}>
           {visibleShelf.map((propId) => (
             <Image
@@ -115,18 +131,19 @@ export function DayStudyHero({
         <View style={styles.wallShelf} />
       </View>
 
-      {/* 볼록한 한지 말풍선 */}
+      {/* 볼록한 한지 말풍선 (화자 방향 일치 · 귀 겹침 0) */}
       <WarmBubble
         text={speechText}
         night={isNight}
-        style={styles.bubble}
+        tailAlign={bubbleOnRight ? 'right' : 'left'}
+        style={bubbleOnRight ? styles.bubbleRight : styles.bubbleLeft}
         testID="day-study-bubble"
       />
 
       {/* 원목 마루 바닥 */}
       <View pointerEvents="none" style={[styles.floor, isNight && styles.floorNight]} />
       <View pointerEvents="none" style={[styles.cushionMain, isNight && styles.cushionNight]} />
-      {visitorFriendId && !isNight ? <View pointerEvents="none" style={styles.cushionGuest} /> : null}
+      {showVisitor ? <View pointerEvents="none" style={styles.cushionGuest} /> : null}
 
       {/* 3D 부클 플러시 몽망이 (터치 = 쓰다듬기) */}
       <Pressable
@@ -141,7 +158,7 @@ export function DayStudyHero({
       >
         <PlushMongmangi
           pose={pose}
-          size={168}
+          size={146}
           bounceKey={bounceKey}
           nightGlow={isNight}
           mourn={mourn}
@@ -150,7 +167,7 @@ export function DayStudyHero({
       </Pressable>
 
       {/* 낮 서실 뭉실단 방문 친구 (밤 21:00~05:59 및 K3/애도 시 완전 언마운트, 폭솜 scaleX >= 0 고정) */}
-      {visitorFriendId && friendMeta && !isNight ? (
+      {showVisitor && visitorFriendId && friendMeta ? (
         <Pressable
           onPress={() => {
             triggerTactileHaptic('tonal');
@@ -164,7 +181,7 @@ export function DayStudyHero({
           <MungsilFriendPlush
             friendId={visitorFriendId}
             variant="welcome"
-            size={112}
+            size={104}
             bounceKey={visitorBounceKey}
             scaleX={1}
           />
@@ -222,7 +239,7 @@ export function DayStudyHero({
 
 const styles = StyleSheet.create({
   window: {
-    height: 304,
+    height: 320,
     borderRadius: 24,
     borderWidth: 3,
     borderColor: MONG_COLORS.woodFrame,
@@ -324,12 +341,62 @@ const styles = StyleSheet.create({
     borderBottomWidth: 3,
     borderBottomColor: MONG_COLORS.woodDeep,
   },
-  bubble: {
+  bubbleLeft: {
     position: 'absolute',
-    top: 46,
+    top: 42,
     left: 12,
-    maxWidth: 220,
+    maxWidth: 216,
     zIndex: 6,
+  },
+  bubbleRight: {
+    position: 'absolute',
+    top: 56,
+    right: 12,
+    maxWidth: 218,
+    zIndex: 6,
+  },
+  nightMoonWrap: {
+    position: 'absolute',
+    top: 48,
+    left: 28,
+    width: 30,
+    height: 30,
+  },
+  nightMoonBody: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: '#F3D899',
+    opacity: 0.85,
+  },
+  nightMoonCut: {
+    position: 'absolute',
+    top: -3,
+    left: 8,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: '#1A233A',
+  },
+  starDot: {
+    position: 'absolute',
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#F6E7C1',
+    opacity: 0.72,
+  },
+  star1: { top: 34, left: 118 },
+  star2: { top: 68, left: 162, width: 3, height: 3 },
+  star3: { top: 44, left: 196, opacity: 0.52 },
+  lanternHalo: {
+    position: 'absolute',
+    top: -10,
+    left: 2,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: 'rgba(244, 198, 114, 0.24)',
   },
   floor: {
     position: 'absolute',
@@ -373,14 +440,14 @@ const styles = StyleSheet.create({
   },
   mongSpot: {
     position: 'absolute',
-    bottom: 36,
-    left: 26,
+    bottom: 40,
+    left: 34,
     zIndex: 4,
   },
   guestSpot: {
     position: 'absolute',
     bottom: 44,
-    right: 14,
+    right: 18,
     zIndex: 4,
   },
   quickBar: {

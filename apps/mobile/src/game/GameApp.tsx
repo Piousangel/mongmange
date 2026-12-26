@@ -15,7 +15,7 @@ import { BreatheCareSheet } from '../screens/day/BreatheCareSheet';
 import { MoodInkSheet } from '../screens/day/MoodInkSheet';
 import { WalkMungsilSheet } from '../screens/day/WalkMungsilSheet';
 import { evaluateDayStudioGuard } from '../dayStudio/dayStudioGuard';
-import { selectDayMoodInk, useDayStudio } from '../dayStudio/dayStudioStore';
+import { recordCrisisOrMournAt, selectDayMoodInk, useDayStudio } from '../dayStudio/dayStudioStore';
 import { MOOD_META, pickMoodBridgeById } from '../content/daytimeContent';
 import { CloudSheetHost, cloudRowState } from '../screens/CloudSheet';
 import { MyDataSheet } from '../screens/MyDataSheet';
@@ -1079,17 +1079,28 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
     return undefined;
   }, []);
 
+  const crisisNow = state ? isCrisisDay(crisisSession, state.dayIndex) : false;
+
+  // K3 위기·애도 관측 시각을 로컬 스토어(mong.dayStudio.v1)에 기록해 이후 72시간 fail-closed 가드를 유지한다
+  useEffect(() => {
+    if (crisisNow || mournNow) {
+      recordCrisisOrMournAt(nowT);
+    }
+    return undefined;
+  }, [crisisNow, mournNow, nowT]);
+
   const dayStudioGuardDecision = useMemo(
     () =>
       evaluateDayStudioGuard({
         nowMs: nowT,
         phase: state?.phase === 'asleep' ? 'asleep' : 'awake',
-        isCrisis: state ? isCrisisDay(crisisSession, state.dayIndex) : false,
+        isCrisis: crisisNow,
         isMourn: mournNow,
+        lastCrisisOrMournAtMs: dayStudio.lastCrisisOrMournAtMs,
         visitorsEnabled: dayStudio.visitors.enabled,
         isOnboarding: kind === 'intro',
       }),
-    [nowT, state, crisisSession, mournNow, dayStudio.visitors.enabled, kind],
+    [nowT, state, crisisNow, mournNow, dayStudio.lastCrisisOrMournAtMs, dayStudio.visitors.enabled, kind],
   );
 
   const activeMoodBridge = useMemo(() => {

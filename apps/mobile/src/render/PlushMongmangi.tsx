@@ -109,17 +109,30 @@ export function PlushMongmangi({
       testID={testID}
     >
       {nightGlow && (
-        <View
-          pointerEvents="none"
-          style={[
-            styles.nightAura,
-            {
-              width: size * 0.92,
-              height: size * 0.92,
-              borderRadius: size * 0.46,
-            },
-          ]}
-        />
+        <>
+          <View
+            pointerEvents="none"
+            style={[
+              styles.nightGlowOuter,
+              {
+                width: size * 1.12,
+                height: size * 1.12,
+                borderRadius: size * 0.56,
+              },
+            ]}
+          />
+          <View
+            pointerEvents="none"
+            style={[
+              styles.nightGlowInner,
+              {
+                width: size * 0.84,
+                height: size * 0.84,
+                borderRadius: size * 0.42,
+              },
+            ]}
+          />
+        </>
       )}
       <Animated.View style={[styles.imgWrap, animStyle, mourn && styles.mournTone]}>
         <Image
@@ -220,10 +233,12 @@ const styles = StyleSheet.create({
   wrap: { alignItems: 'center', justifyContent: 'center' },
   imgWrap: { alignItems: 'center', justifyContent: 'center' },
   mournTone: { opacity: 0.78 },
-  nightAura: {
+  nightGlowOuter: {
     position: 'absolute',
-    backgroundColor: 'rgba(201, 164, 92, 0.14)',
-    borderWidth: 1,
-    borderColor: 'rgba(239, 232, 218, 0.16)',
+    backgroundColor: 'rgba(201, 164, 92, 0.08)',
+  },
+  nightGlowInner: {
+    position: 'absolute',
+    backgroundColor: 'rgba(244, 212, 152, 0.13)',
   },
 });

@@ -1,7 +1,6 @@
 import {
   BlendColor,
   ColorMatrix,
-  Morphology,
   BlendMode,
   Blur,
   BlurMask,
@@ -375,32 +374,14 @@ function rasterGeo(s: number, shape: BodyShape) {
   return { s, body, tail };
 }
 
-/** 정본 래스터 몸(몸 + 귀 둘) — 색을 입혀 그린다. 래스터가 없으면 null(벡터 몸) */
-function RasterBody({ k, color, rim = 0 }: { k: NonNullable<BodyGeo['rb']>; color: string; /** > 0 = 테 판(몸 · 꼬리를 이만큼 부풀려 한 색으로 — 밤 달빛 테) */ rim?: number }) {
+/** 정본 래스터 몸(몸 + 귀 둘) — BlendColor srcIn 없이 직접 출력(3D 부클 플러시 디코드 전 폴백) */
+function RasterBody({ k, rim = 0 }: { k: NonNullable<BodyGeo['rb']>; color?: string; rim?: number }) {
   const r = charRasters();
-  if (!r) return null;
-  if (rim > 0) {
-    return (
-      <>
-        {r.tails && (
-          <SkImageNode image={r.tails.t3} rect={k.tail} fit="fill">
-            <Morphology radius={rim} operator="dilate" />
-            <BlendColor color={color} mode="srcIn" />
-          </SkImageNode>
-        )}
-        <SkImageNode image={r.body} rect={k.body} fit="fill">
-          <Morphology radius={rim} operator="dilate" />
-          <BlendColor color={color} mode="srcIn" />
-        </SkImageNode>
-      </>
-    );
-  }
+  if (!r || rim > 0) return null;
   return (
     <>
       {r.tails && <SkImageNode image={r.tails.t3} rect={k.tail} fit="fill" />}
-      <SkImageNode image={r.body} rect={k.body} fit="fill">
-        <BlendColor color={color} mode="srcIn" />
-      </SkImageNode>
+      <SkImageNode image={r.body} rect={k.body} fit="fill" />
       {r.tex && <SkImageNode image={r.tex} rect={k.body} fit="fill" opacity={0.45} blendMode="srcATop" />}
     </>
   );

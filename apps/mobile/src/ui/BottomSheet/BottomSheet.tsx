@@ -530,7 +530,10 @@ const styles = StyleSheet.create({
   grabber: { width: 36, height: 4, borderRadius: 2, opacity: 0.8 },
   webNoSelect: Platform.select({ web: { userSelect: 'none', cursor: 'grab' } as unknown as ViewStyle, default: {} }),
   head: { marginTop: HANDLE_H, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingBottom: 8, borderBottomWidth: StyleSheet.hairlineWidth },
-  titleBox: { flexShrink: 1 },
+  titleBox: {
+    flexShrink: 1,
+    ...(Platform.OS === 'web' ? ({ outlineStyle: 'none', outlineWidth: 0 } as unknown as ViewStyle) : null),
+  },
   title: { fontFamily: SERIF, fontSize: 19, letterSpacing: track.serif(19) },
   close: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'flex-end' },
   closeText: { fontFamily: SANS, fontSize: 15 },

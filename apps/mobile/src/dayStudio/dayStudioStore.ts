@@ -49,6 +49,8 @@ export interface DayStudioState {
     readonly exchangedDayKey: number | null;
     readonly chosenReplyByVisitId: Readonly<Record<string, string>>;
   };
+  /** K3 위기 또는 애도 상태가 관측된 마지막 시각(epoch ms, 72시간 fail-closed 가드용 — R11 무추적 준수) */
+  readonly lastCrisisOrMournAtMs: number | null;
 }
 
 export function createInitialDayStudioState(): DayStudioState {
@@ -69,6 +71,7 @@ export function createInitialDayStudioState(): DayStudioState {
       exchangedDayKey: null,
       chosenReplyByVisitId: {},
     },
+    lastCrisisOrMournAtMs: null,
   };
 }
 
@@ -127,6 +130,11 @@ function sanitizeState(raw: unknown): DayStudioState {
     }
   }
 
+  const lastCrisisOrMournAtMs =
+    typeof obj.lastCrisisOrMournAtMs === 'number' && Number.isFinite(obj.lastCrisisOrMournAtMs) && obj.lastCrisisOrMournAtMs >= 0
+      ? obj.lastCrisisOrMournAtMs
+      : null;
+
   return {
     v: 1,
     inkDrops,
@@ -144,6 +152,7 @@ function sanitizeState(raw: unknown): DayStudioState {
       exchangedDayKey: typeof visRaw.exchangedDayKey === 'number' ? visRaw.exchangedDayKey : null,
       chosenReplyByVisitId,
     },
+    lastCrisisOrMournAtMs,
   };
 }
 
@@ -307,6 +316,19 @@ export function setMungsilVisitorsEnabled(enabled: boolean): DayStudioState {
       ...prev.visitors,
       enabled,
     },
+  });
+}
+
+/** K3 위기 또는 애도 상태가 관측된 시각을 로컬 스토어에 기록(72시간 fail-closed 보호) */
+export function recordCrisisOrMournAt(nowMs: number): DayStudioState {
+  const prev = loadOnce();
+  if (!Number.isFinite(nowMs) || nowMs < 0) return prev;
+  if (prev.lastCrisisOrMournAtMs !== null && Math.abs(nowMs - prev.lastCrisisOrMournAtMs) < 60_000) {
+    return prev;
+  }
+  return commit({
+    ...prev,
+    lastCrisisOrMournAtMs: nowMs,
   });
 }
 

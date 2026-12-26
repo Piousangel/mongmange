@@ -237,7 +237,7 @@ export function BreatheCareSheet({
                 <KText style={styles.routineTitle} numberOfLines={2}>
                   {r.title}
                 </KText>
-                <KText style={styles.routinePrompt} numberOfLines={2}>
+                <KText style={styles.routinePrompt} numberOfLines={3}>
                   {r.prompt}
                 </KText>
                 <View style={[styles.routinePill, done && styles.routinePillDone]}>
@@ -348,7 +348,7 @@ const styles = StyleSheet.create({
   routineGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   routineBtn: {
     width: '48%',
-    minHeight: 104,
+    minHeight: 118,
     borderRadius: 14,
     backgroundColor: MONG_COLORS.hanjiBase,
     borderWidth: 1.5,

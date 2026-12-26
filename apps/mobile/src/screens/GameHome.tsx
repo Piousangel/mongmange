@@ -1,7 +1,7 @@
 import { Canvas, Circle, Group, Path, Rect, Shader } from '@shopify/react-native-skia';
 import { BASE_LOOK, COMB_REST, EYE, PALETTE, bodyScaleOf, grammarOf, sim, type MongLook, type v3 as core3 } from '@mong/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type GestureResponderEvent } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type GestureResponderEvent } from 'react-native';
 import Animated, { Easing, cancelAnimation, runOnJS, useAnimatedReaction, useAnimatedStyle, useDerivedValue, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PARAMS, clamp01, clock, ease, easeOut } from '../render/clock';
@@ -28,7 +28,7 @@ import { ITEM_DOT } from './V3Sheets';
 import { nightLineTop, nightToastTop } from './screenA11yLayout';
 import { CAPTION_FADE_MS, CAPTION_HOLD_MS, NIGHT_TITLE_K, inkstoneA11yActions, inkstoneGesture, nightTitleChange, v3HomeTitle } from '../game/v3Flow';
 import { sound } from '../audio/sound';
-import { MUNGSIL_FRIENDS, type PlushPoseId } from '../assets/plushRegistry';
+import { MUNGSIL_FRIENDS, getStudyPropSource, type PlushPoseId } from '../assets/plushRegistry';
 import {
   MOOD_META,
   MOOD_ORDER,
@@ -620,16 +620,17 @@ export function GameHome({
   const [heroPose, setHeroPose] = useState<PlushPoseId>('01-idle-welcome');
   const [heroBounce, setHeroBounce] = useState(0);
   const [heroLine, setHeroLine] = useState<string | null>(null);
+  const [heroSpeaker, setHeroSpeaker] = useState<'mong' | 'visitor'>('mong');
   const dayKey = kstEpochDay(now);
   const todayCareRoutines = useMemo(() => pickTodayCareRoutines(now), [now]);
   const completedCareIds = studio.careDayKey === dayKey ? studio.completedCareIds : [];
-  const allowVisitors = (dayStudio?.showVisitors ?? true) && !asleep && !mournHome && !quietActive && studio.visitors.enabled;
+  const skySlot = asleep ? 'night' : studyTimeSlotKst(now);
+  const nightAwake = !asleep && skySlot === 'night';
+  const allowVisitors = (dayStudio?.showVisitors ?? true) && !asleep && !nightAwake && !mournHome && !quietActive && studio.visitors.enabled;
   const todayVisit = useMemo(
     () => (allowVisitors ? pickTodayMungsilVisit(now) : null),
     [allowVisitors, now],
   );
-  const skySlot = asleep ? 'night' : studyTimeSlotKst(now);
-  const effectiveSky = skySlot === 'night' && !asleep ? 'day' : skySlot;
   const currentMoodId = studio.moodInk?.dayKey === dayKey ? studio.moodInk.moodId : null;
   const currentMoodLabel = currentMoodId ? t(MOOD_META[currentMoodId].labelKey) : null;
 
@@ -638,6 +639,7 @@ export function GameHome({
     const rx = pickSnackOrPetReaction('pet', next.petCount);
     setHeroPose('04-pet-purr');
     setHeroBounce((n) => n + 1);
+    setHeroSpeaker('mong');
     setHeroLine(rx.dialogue);
     actions.onPet(ox, oy, 0, 0);
   };
@@ -647,6 +649,7 @@ export function GameHome({
     const rx = pickSnackOrPetReaction(action, res.state.snackCount);
     setHeroPose('03-eat-snack');
     setHeroBounce((n) => n + 1);
+    setHeroSpeaker('mong');
     setHeroLine(rx.dialogue);
     sound.play(rx.soundCue);
   };
@@ -655,6 +658,7 @@ export function GameHome({
     completeDayCareRoutine(routineId, now, 2);
     setHeroPose('02-happy-smile');
     setHeroBounce((n) => n + 1);
+    setHeroSpeaker('mong');
     setHeroLine(reaction);
     sound.play('inkDropLand');
   };
@@ -663,10 +667,13 @@ export function GameHome({
     selectDayMoodInk(moodId, now);
     setHeroPose('07-ink-cheer');
     setHeroBounce((n) => n + 1);
+    setHeroSpeaker('mong');
     sound.play('inkDropLand');
     dayStudio?.onOpenMood();
   };
 
+  const showingVisitorSpeech = line === '' && heroLine === null && todayVisit !== null;
+  const activeSpeaker: 'mong' | 'visitor' = showingVisitorSpeech ? 'visitor' : heroSpeaker;
   const activeSpeechText =
     line !== ''
       ? line
@@ -708,27 +715,61 @@ export function GameHome({
             </View>
           </View>
 
-          <View style={styles.v2NightStage}>
+          {/* 고요한 밤 서실 창가 히어로 (한옥 야간 창살 · 초승달 · 별빛 · 원목 선반 호롱불 · 밤 방석 · 3D 잠든 몽망이) */}
+          <View style={styles.v2NightWindow} testID="night-study-window">
+            <View pointerEvents="none" style={styles.v2NightMoonGlow} />
+            <View pointerEvents="none" style={styles.v2NightMoonWrap}>
+              <View style={styles.v2NightMoonBody} />
+              <View style={styles.v2NightMoonCut} />
+            </View>
+            <View pointerEvents="none" style={[styles.v2NightStar, styles.v2NightStar1]} />
+            <View pointerEvents="none" style={[styles.v2NightStar, styles.v2NightStar2]} />
+            <View pointerEvents="none" style={[styles.v2NightStar, styles.v2NightStar3]} />
+            <View pointerEvents="none" style={[styles.v2NightStar, styles.v2NightStar4]} />
+            <View pointerEvents="none" style={styles.v2NightLatticeV1} />
+            <View pointerEvents="none" style={styles.v2NightLatticeV2} />
+            <View pointerEvents="none" style={styles.v2NightLatticeH} />
+
+            {/* 우측 원목 선반 위 호롱불 + 은은한 등불 빛 */}
+            <View pointerEvents="none" style={styles.v2NightShelfWrap}>
+              <View style={styles.v2NightLanternHalo} />
+              <Image
+                source={getStudyPropSource('prop-moon-lantern')}
+                style={styles.v2NightLanternImg}
+                resizeMode="contain"
+                accessibilityIgnoresInvertColors
+              />
+              <View style={styles.v2NightShelfBar} />
+            </View>
+
+            {/* 밤 속삭임 카드 */}
             <HanjiCard tone="night" style={styles.v2NightSpeech}>
-              <KText style={styles.v2NightWake} serif="title">
+              <KText style={styles.v2NightWhisperText} serif="title">
                 {nightWhisper}
               </KText>
             </HanjiCard>
+
+            {/* 서실 밤 마루 & 포근한 밤 방석 */}
+            <View pointerEvents="none" style={styles.v2NightFloor} />
+            <View pointerEvents="none" style={styles.v2NightCushion} />
+
             <Pressable
               onPress={() => actions.onPaper(ox, oy)}
               accessibilityRole="button"
               accessibilityLabel={t('home.mong.a11y', { day: v3Label ?? dayName(state.dayIndex), state: 'asleep' })}
               testID="mong-body"
+              style={styles.v2NightPlushSpot}
             >
-              <PlushMongmangi pose="08-night-sleep" size={206} nightGlow mourn={mournHome} testID="night-plush-mong" />
+              <PlushMongmangi pose="08-night-sleep" size={196} nightGlow mourn={mournHome} testID="night-plush-mong" />
             </Pressable>
-            <HanjiCard tone="night" style={styles.v2NightCard}>
-              <KText style={styles.v2NightWake} serif="title">
-                {wakeMsg}
-              </KText>
-              <KText style={styles.v2NightQuiet}>{t('dayStudio.walk.quietNotice')}</KText>
-            </HanjiCard>
           </View>
+
+          <HanjiCard tone="night" style={styles.v2NightCard}>
+            <KText style={styles.v2NightWake} serif="title">
+              {wakeMsg}
+            </KText>
+            <KText style={styles.v2NightQuiet}>{t('dayStudio.walk.quietNotice')}</KText>
+          </HanjiCard>
 
           <CraftDock
             night
@@ -743,7 +784,7 @@ export function GameHome({
     }
 
     return (
-      <View style={[styles.root, styles.v2DayRoot]} testID="game-home">
+      <View style={[styles.root, nightAwake ? styles.v2NightRoot : styles.v2DayRoot]} testID="game-home">
         <ScrollView
           contentContainerStyle={[
             styles.v2DayContent,
@@ -755,14 +796,14 @@ export function GameHome({
           <View style={styles.v2TopBar}>
             <SealChip
               label={title !== '' ? title : dayName(state.dayIndex)}
-              tone="hanji"
-              dotColor="#E89B4F"
+              tone={nightAwake ? 'night' : 'hanji'}
+              dotColor={nightAwake ? MONG_COLORS.nightGold : '#E89B4F'}
               testID="v-title"
             />
             <View style={styles.v2TopRight}>
               <SealChip
                 label={t('dayStudio.dropCount', { n: studio.inkDrops })}
-                tone="drop"
+                tone={nightAwake ? 'night' : 'drop'}
                 onPress={() => dayStudio?.onOpenCare()}
                 testID="header-drop-count"
               />
@@ -786,12 +827,13 @@ export function GameHome({
             </KText>
           )}
 
-          {/* 살아있는 4시간대 서실 창가 + 3D 몽망이 + 뭉실단 방문 친구 */}
+          {/* 살아있는 4시간대 서실 창가 + 3D 몽망이 + 뭉실단 방문 친구 (밤 21:00~05:59 고요 분리) */}
           <View testID="mong-body">
             <DayStudyHero
-              timeSlot={effectiveSky}
+              timeSlot={skySlot}
               pose={mournHome ? '05-day-nap' : heroPose}
               speechText={activeSpeechText}
+              speaker={activeSpeaker}
               bounceKey={heroBounce}
               mourn={mournHome}
               shelfProps={studio.shelfPropIds}
@@ -843,57 +885,63 @@ export function GameHome({
             </Pressable>
           ) : null}
 
-          {/* 오늘의 작은 돌봄 2x2 촉각 카드 */}
-          <HanjiCard style={styles.v2CareCard} testID="home-care-card">
-            <View style={styles.v2CardHead}>
-              <KText style={styles.v2CardTitle} serif="title">
-                {t('dayStudio.careCardTitle')}
-              </KText>
-              <Pressable onPress={() => dayStudio?.onOpenCare()} accessibilityRole="button" testID="open-breath-pill">
-                <KText style={styles.v2CarePill}>{t('dayStudio.breath.badge')}</KText>
-              </Pressable>
-            </View>
-            <View style={styles.v2CareGrid}>
-              {todayCareRoutines.map((r) => {
-                const done = completedCareIds.includes(r.id);
-                return (
-                  <Pressable
-                    key={r.id}
-                    onPress={() => {
-                      triggerTactileHaptic('tonal');
-                      handleQuickCare(r.id, r.afterTapReaction);
-                    }}
-                    accessibilityRole="button"
-                    accessibilityLabel={r.title}
-                    accessibilityState={{ selected: done }}
-                    testID={`home-care-${r.id}`}
-                    style={({ pressed }) => [
-                      styles.v2CareTile,
-                      done && styles.v2CareTileDone,
-                      pressed && styles.v2Pressed,
-                    ]}
-                  >
-                    <KText style={styles.v2CareTileText} numberOfLines={1}>
-                      {r.title}
-                    </KText>
-                    <KText style={[styles.v2CareTileBadge, done && styles.v2CareTileBadgeDone]} numberOfLines={1}>
-                      {done ? t('dayStudio.careDone') : '+2'}
-                    </KText>
-                  </Pressable>
-                );
-              })}
-            </View>
-          </HanjiCard>
+          {/* 오늘의 작은 돌봄 2x2 촉각 카드 (낮 시간대 전용) */}
+          {!nightAwake ? (
+            <HanjiCard style={styles.v2CareCard} testID="home-care-card">
+              <View style={styles.v2CardHead}>
+                <KText style={styles.v2CardTitle} serif="title">
+                  {t('dayStudio.careCardTitle')}
+                </KText>
+                <Pressable onPress={() => dayStudio?.onOpenCare()} accessibilityRole="button" testID="open-breath-pill">
+                  <KText style={styles.v2CarePill}>{t('dayStudio.breath.badge')}</KText>
+                </Pressable>
+              </View>
+              <View style={styles.v2CareGrid}>
+                {todayCareRoutines.map((r) => {
+                  const done = completedCareIds.includes(r.id);
+                  return (
+                    <Pressable
+                      key={r.id}
+                      onPress={() => {
+                        triggerTactileHaptic('tonal');
+                        handleQuickCare(r.id, r.afterTapReaction);
+                      }}
+                      accessibilityRole="button"
+                      accessibilityLabel={r.title}
+                      accessibilityState={{ selected: done }}
+                      testID={`home-care-${r.id}`}
+                      style={({ pressed }) => [
+                        styles.v2CareTile,
+                        done && styles.v2CareTileDone,
+                        pressed && styles.v2Pressed,
+                      ]}
+                    >
+                      <KText style={styles.v2CareTileText} numberOfLines={2}>
+                        {r.title}
+                      </KText>
+                      <KText style={[styles.v2CareTileBadge, done && styles.v2CareTileBadgeDone]} numberOfLines={1}>
+                        {done ? t('dayStudio.careDone') : '+2'}
+                      </KText>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </HanjiCard>
+          ) : (
+            <HanjiCard tone="night" style={styles.v2NightCard}>
+              <KText style={styles.v2NightQuiet}>{t('dayStudio.walk.quietNotice')}</KText>
+            </HanjiCard>
+          )}
 
           {/* 3초 5색 기분 먹물 빠른 띠 */}
-          <HanjiCard style={styles.v2MoodCard} testID="home-mood-strip">
+          <HanjiCard tone={nightAwake ? 'night' : 'day'} style={styles.v2MoodCard} testID="home-mood-strip">
             <View style={styles.v2CardHead}>
-              <KText style={styles.v2CardTitle} serif="title">
+              <KText style={[styles.v2CardTitle, nightAwake && styles.v2NightTitleText]} serif="title">
                 {currentMoodLabel
                   ? t('dayStudio.moodStripSelected', { mood: currentMoodLabel })
                   : t('dayStudio.moodStripLabel')}
               </KText>
-              <KText style={styles.v2MoodHint}>{t('dayStudio.moodStripHint')}</KText>
+              <KText style={[styles.v2MoodHint, nightAwake && styles.v2NightQuiet]}>{t('dayStudio.moodStripHint')}</KText>
             </View>
             <View style={styles.v2MoodRow}>
               {MOOD_ORDER.map((m) => (
@@ -908,35 +956,60 @@ export function GameHome({
             </View>
           </HanjiCard>
 
-          {/* 완성형 원목·한지 하단 4슬롯 도구 독 (구형 선형 막대 ObjectIcons 완전 교체) */}
+          {/* 완성형 원목·한지 하단 도구 독 (밤 깨어있음에는 먹 갈기·한 마디·재우기만 고요히 표시) */}
           <CraftDock
-            slots={[
-              {
-                id: 'care',
-                label: t('dayStudio.dock.care'),
-                propId: 'tool-inkstone',
-                onPress: () => (dayStudio ? dayStudio.onOpenCare() : v3?.onInkstoneTap()),
-                onLongPress: () => v3?.onInkstoneTap(),
-              },
-              {
-                id: 'word',
-                label: t('dayStudio.dock.study'),
-                propId: 'tool-brush',
-                onPress: onBrushPress,
-              },
-              {
-                id: 'friends',
-                label: t('dayStudio.dock.friends'),
-                propId: 'snack-gotgam',
-                onPress: () => (dayStudio ? dayStudio.onOpenWalk() : actions.onNote()),
-              },
-              {
-                id: 'sleep',
-                label: t('dayStudio.dock.sleep'),
-                propId: 'prop-moon-lantern',
-                onPress: actions.onSleep,
-              },
-            ]}
+            night={nightAwake}
+            slots={
+              nightAwake
+                ? [
+                    {
+                      id: 'inkstone',
+                      label: t('dayStudio.dock.inkstone'),
+                      propId: 'tool-inkstone',
+                      onPress: () => v3?.onInkstoneTap(),
+                    },
+                    {
+                      id: 'word',
+                      label: t('dayStudio.dock.study'),
+                      propId: 'tool-brush',
+                      onPress: onBrushPress,
+                    },
+                    {
+                      id: 'sleep',
+                      label: t('dayStudio.dock.sleep'),
+                      propId: 'prop-moon-lantern',
+                      active: true,
+                      onPress: actions.onSleep,
+                    },
+                  ]
+                : [
+                    {
+                      id: 'care',
+                      label: t('dayStudio.dock.care'),
+                      propId: 'tool-inkstone',
+                      onPress: () => (dayStudio ? dayStudio.onOpenCare() : v3?.onInkstoneTap()),
+                      onLongPress: () => v3?.onInkstoneTap(),
+                    },
+                    {
+                      id: 'word',
+                      label: t('dayStudio.dock.study'),
+                      propId: 'tool-brush',
+                      onPress: onBrushPress,
+                    },
+                    {
+                      id: 'friends',
+                      label: t('dayStudio.dock.friends'),
+                      propId: 'snack-gotgam',
+                      onPress: () => (dayStudio ? dayStudio.onOpenWalk() : actions.onNote()),
+                    },
+                    {
+                      id: 'sleep',
+                      label: t('dayStudio.dock.sleep'),
+                      propId: 'prop-moon-lantern',
+                      onPress: actions.onSleep,
+                    },
+                  ]
+            }
           />
         </ScrollView>
       </View>
@@ -1243,7 +1316,144 @@ const styles = StyleSheet.create({
   nightText: { position: 'relative', color: PALETTE.night.textSub, fontFamily: SERIF },
   v2DayRoot: { backgroundColor: MONG_COLORS.hanjiBase },
   v2DayContent: { paddingHorizontal: 16, gap: 10 },
-  v2NightRoot: { backgroundColor: MONG_COLORS.nightSurface, paddingHorizontal: 16, justifyContent: 'space-between' },
+  v2NightRoot: { backgroundColor: MONG_COLORS.nightSurface, paddingHorizontal: 16, gap: 12 },
+  v2NightTitleText: { color: MONG_COLORS.nightText },
+  v2NightWindow: {
+    flex: 1,
+    minHeight: 430,
+    borderRadius: 26,
+    backgroundColor: '#1B2540',
+    borderWidth: 3,
+    borderColor: '#3B4B75',
+    borderBottomWidth: 6,
+    borderBottomColor: '#0B0F1A',
+    overflow: 'hidden',
+    position: 'relative',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 68,
+    paddingBottom: 24,
+    paddingHorizontal: 16,
+  },
+  v2NightMoonGlow: {
+    position: 'absolute',
+    top: -18,
+    left: -8,
+    width: 170,
+    height: 170,
+    borderRadius: 85,
+    backgroundColor: 'rgba(243, 216, 153, 0.1)',
+  },
+  v2NightMoonWrap: {
+    position: 'absolute',
+    top: 20,
+    left: 22,
+    width: 34,
+    height: 34,
+  },
+  v2NightMoonBody: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: '#F6DF9F',
+  },
+  v2NightMoonCut: {
+    position: 'absolute',
+    top: -4,
+    left: 10,
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: '#1B2540',
+  },
+  v2NightStar: {
+    position: 'absolute',
+    width: 4,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: '#F6E7C1',
+    opacity: 0.78,
+  },
+  v2NightStar1: { top: 26, left: 108 },
+  v2NightStar2: { top: 48, left: 164, width: 3, height: 3, opacity: 0.55 },
+  v2NightStar3: { top: 22, left: 196, opacity: 0.65 },
+  v2NightStar4: { top: 64, left: 76, width: 3, height: 3, opacity: 0.45 },
+  v2NightLatticeV1: {
+    position: 'absolute',
+    top: 0,
+    bottom: 112,
+    left: '33%',
+    width: 2,
+    backgroundColor: 'rgba(201, 164, 92, 0.12)',
+  },
+  v2NightLatticeV2: {
+    position: 'absolute',
+    top: 0,
+    bottom: 112,
+    left: '67%',
+    width: 2,
+    backgroundColor: 'rgba(201, 164, 92, 0.12)',
+  },
+  v2NightLatticeH: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 138,
+    height: 2,
+    backgroundColor: 'rgba(201, 164, 92, 0.1)',
+  },
+  v2NightShelfWrap: {
+    position: 'absolute',
+    top: 14,
+    right: 16,
+    alignItems: 'center',
+    zIndex: 3,
+  },
+  v2NightLanternHalo: {
+    position: 'absolute',
+    top: -10,
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    backgroundColor: 'rgba(244, 198, 114, 0.22)',
+  },
+  v2NightLanternImg: { width: 38, height: 38, marginBottom: -4 },
+  v2NightShelfBar: {
+    width: 78,
+    height: 9,
+    borderRadius: 5,
+    backgroundColor: '#6D4B33',
+    borderTopWidth: 1.5,
+    borderTopColor: '#9C7352',
+    borderBottomWidth: 3,
+    borderBottomColor: '#3E2819',
+  },
+  v2NightFloor: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 112,
+    backgroundColor: '#131A2D',
+    borderTopWidth: 3,
+    borderTopColor: '#2B385C',
+  },
+  v2NightCushion: {
+    position: 'absolute',
+    bottom: 34,
+    width: 204,
+    height: 34,
+    borderRadius: 20,
+    backgroundColor: '#253152',
+    borderWidth: 1.5,
+    borderColor: 'rgba(201, 164, 92, 0.22)',
+  },
+  v2NightPlushSpot: { zIndex: 4, marginTop: 14 },
+  v2NightSpeech: { width: '100%', paddingVertical: 11, paddingHorizontal: 14, zIndex: 5 },
+  v2NightWhisperText: { fontFamily: SERIF, fontSize: 13.5, lineHeight: 20, color: MONG_COLORS.nightText, textAlign: 'center' },
+  v2NightCard: { width: '100%', gap: 6, padding: 13 },
+  v2NightWake: { fontFamily: SERIF, fontSize: 14.5, color: MONG_COLORS.nightText, textAlign: 'center' },
+  v2NightQuiet: { fontFamily: SANS, fontSize: 12, lineHeight: 18, color: MONG_COLORS.nightTextSub, textAlign: 'center' },
   v2TopBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   v2TopRight: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   v2IreMark: { fontFamily: SERIF, fontSize: 13, color: MONG_COLORS.woodDeep, textAlign: 'center' },
@@ -1279,7 +1489,7 @@ const styles = StyleSheet.create({
   v2CareGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
   v2CareTile: {
     width: '48.5%',
-    minHeight: 42,
+    minHeight: 50,
     borderRadius: 13,
     backgroundColor: MONG_COLORS.hanjiBase,
     borderWidth: 1.5,
@@ -1287,7 +1497,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 3,
     borderBottomColor: '#BEA98D',
     paddingHorizontal: 10,
-    paddingVertical: 8,
+    paddingVertical: 7,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -1298,7 +1508,7 @@ const styles = StyleSheet.create({
     borderColor: MONG_COLORS.inkDropBorder,
     borderBottomColor: '#8BAAC6',
   },
-  v2CareTileText: { fontFamily: SANS, fontSize: 11.5, fontWeight: '700', color: MONG_COLORS.inkPrimary, flex: 1, flexShrink: 1 },
+  v2CareTileText: { fontFamily: SANS, fontSize: 11.5, lineHeight: 15.5, fontWeight: '700', color: MONG_COLORS.inkPrimary, flex: 1, flexShrink: 1 },
   v2CareTileBadge: {
     fontFamily: SANS,
     fontSize: 10.5,
@@ -1315,10 +1525,5 @@ const styles = StyleSheet.create({
   v2MoodCard: { gap: 8, padding: 11 },
   v2MoodHint: { fontFamily: SANS, fontSize: 11, color: MONG_COLORS.inkSecondary },
   v2MoodRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  v2NightStage: { alignItems: 'center', justifyContent: 'center', gap: 16, paddingVertical: 12 },
-  v2NightSpeech: { width: '100%', maxWidth: 310, paddingVertical: 11, paddingHorizontal: 14 },
-  v2NightCard: { width: '100%', gap: 6, padding: 14 },
-  v2NightWake: { fontFamily: SERIF, fontSize: 14.5, color: MONG_COLORS.nightText, textAlign: 'center' },
-  v2NightQuiet: { fontFamily: SANS, fontSize: 12, lineHeight: 18, color: MONG_COLORS.nightTextSub, textAlign: 'center' },
   v2Pressed: { transform: [{ translateY: 2 }], opacity: 0.92 },
 });
