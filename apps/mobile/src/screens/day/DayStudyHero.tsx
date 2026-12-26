@@ -2,7 +2,7 @@
 // - 4시간대(아침/낮/노을/밤) 창가 배경 + 원목 창틀 + 벽 선반 3D 소품 + 볼록한 한지 말풍선
 // - 3D 부클 플러시 몽망이(8포즈 전환 + 쓰다듬기/간식 바운스) + 낮 시간대 뭉실단 친구 동반 착석(폭솜 좌우반전 0%)
 // - 하단 쓰다듬기 + 간식 3종(곶감·약과·유자차) 촉각 바
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Image, Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 import {
   MUNGSIL_FRIENDS,
   getStudyPropSource,
@@ -391,12 +391,17 @@ const styles = StyleSheet.create({
   star3: { top: 44, left: 196, opacity: 0.52 },
   lanternHalo: {
     position: 'absolute',
-    top: -10,
-    left: 2,
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: 'rgba(244, 198, 114, 0.24)',
+    top: -28,
+    left: -16,
+    width: 96,
+    height: 96,
+    borderRadius: 48,
+    ...(Platform.OS === 'web'
+      ? ({
+          backgroundImage:
+            'radial-gradient(circle at 50% 48%, rgba(252, 212, 128, 0.34) 0%, rgba(244, 198, 114, 0.14) 38%, rgba(244, 198, 114, 0.03) 62%, rgba(244, 198, 114, 0) 76%)',
+        } as ViewStyle)
+      : { backgroundColor: 'rgba(244, 198, 114, 0.14)' }),
   },
   floor: {
     position: 'absolute',

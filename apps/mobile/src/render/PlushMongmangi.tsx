@@ -3,7 +3,7 @@
 // - react-native-reanimated 4.7.1 스프링 호흡 · 쓰다듬기 바운스 모션(useReduceMotion 존중).
 // - 폭솜은 정면 기준 왼쪽 귀 접힘이 정본이므로 scaleX(-1) 좌우반전을 원천 차단한다.
 import { useEffect } from 'react';
-import { Image, StyleSheet, View, type ViewStyle } from 'react-native';
+import { Image, Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 import Animated, {
   Easing,
   cancelAnimation,
@@ -108,32 +108,51 @@ export function PlushMongmangi({
       accessibilityLabel={accessibilityLabel}
       testID={testID}
     >
-      {nightGlow && (
-        <>
+      {nightGlow &&
+        (Platform.OS === 'web' ? (
           <View
             pointerEvents="none"
             style={[
-              styles.nightGlowOuter,
+              styles.nightGlowWeb,
               {
-                width: size * 1.12,
-                height: size * 1.12,
-                borderRadius: size * 0.56,
+                width: size * 1.46,
+                height: size * 1.46,
+                borderRadius: size * 0.73,
               },
             ]}
           />
-          <View
-            pointerEvents="none"
-            style={[
-              styles.nightGlowInner,
-              {
-                width: size * 0.84,
-                height: size * 0.84,
-                borderRadius: size * 0.42,
-              },
-            ]}
-          />
-        </>
-      )}
+        ) : (
+          <>
+            <View
+              pointerEvents="none"
+              style={[
+                styles.nightGlowStep1,
+                { width: size * 1.32, height: size * 1.32, borderRadius: size * 0.66 },
+              ]}
+            />
+            <View
+              pointerEvents="none"
+              style={[
+                styles.nightGlowStep2,
+                { width: size * 1.12, height: size * 1.12, borderRadius: size * 0.56 },
+              ]}
+            />
+            <View
+              pointerEvents="none"
+              style={[
+                styles.nightGlowStep3,
+                { width: size * 0.92, height: size * 0.92, borderRadius: size * 0.46 },
+              ]}
+            />
+            <View
+              pointerEvents="none"
+              style={[
+                styles.nightGlowStep4,
+                { width: size * 0.72, height: size * 0.72, borderRadius: size * 0.36 },
+              ]}
+            />
+          </>
+        ))}
       <Animated.View style={[styles.imgWrap, animStyle, mourn && styles.mournTone]}>
         <Image
           source={getPlushPoseSource(pose)}
@@ -233,12 +252,29 @@ const styles = StyleSheet.create({
   wrap: { alignItems: 'center', justifyContent: 'center' },
   imgWrap: { alignItems: 'center', justifyContent: 'center' },
   mournTone: { opacity: 0.78 },
-  nightGlowOuter: {
+  nightGlowWeb: {
     position: 'absolute',
-    backgroundColor: 'rgba(201, 164, 92, 0.08)',
+    ...(Platform.OS === 'web'
+      ? ({
+          backgroundImage:
+            'radial-gradient(circle at 50% 52%, rgba(244, 212, 152, 0.24) 0%, rgba(214, 178, 108, 0.14) 34%, rgba(201, 164, 92, 0.05) 56%, rgba(201, 164, 92, 0) 74%)',
+        } as ViewStyle)
+      : {}),
   },
-  nightGlowInner: {
+  nightGlowStep1: {
     position: 'absolute',
-    backgroundColor: 'rgba(244, 212, 152, 0.13)',
+    backgroundColor: 'rgba(201, 164, 92, 0.025)',
+  },
+  nightGlowStep2: {
+    position: 'absolute',
+    backgroundColor: 'rgba(214, 178, 108, 0.04)',
+  },
+  nightGlowStep3: {
+    position: 'absolute',
+    backgroundColor: 'rgba(232, 198, 132, 0.055)',
+  },
+  nightGlowStep4: {
+    position: 'absolute',
+    backgroundColor: 'rgba(244, 212, 152, 0.075)',
   },
 });

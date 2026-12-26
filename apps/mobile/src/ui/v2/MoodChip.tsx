@@ -11,6 +11,8 @@ export interface MoodChipProps {
   selected: boolean;
   selectedBadgeLabel?: string;
   compact?: boolean;
+  /** 밤(21:00~05:59) 깨어있음 고요한 야간 톤 */
+  night?: boolean;
   onPress: (moodId: MongMoodId) => void;
   testID?: string;
 }
@@ -20,6 +22,7 @@ export function MoodChip({
   selected,
   selectedBadgeLabel,
   compact = false,
+  night = false,
   onPress,
   testID,
 }: MoodChipProps) {
@@ -29,6 +32,32 @@ export function MoodChip({
   const glyph = title.slice(0, 1);
 
   if (compact) {
+    const compactBg = night
+      ? selected
+        ? meta.lipHex
+        : 'rgba(29, 38, 62, 0.88)'
+      : selected
+        ? meta.inkHex
+        : MONG_COLORS.hanjiElevated;
+    const compactBorder = night
+      ? selected
+        ? MONG_COLORS.nightGold
+        : 'rgba(201, 164, 92, 0.36)'
+      : selected
+        ? meta.inkHex
+        : MONG_COLORS.hanjiCardBorder;
+    const compactLip = night
+      ? MONG_COLORS.nightCardLip
+      : selected
+        ? meta.lipHex
+        : MONG_COLORS.hanjiCardLip;
+    const compactTextColor = night
+      ? selected
+        ? MONG_COLORS.hanjiElevated
+        : MONG_COLORS.nightText
+      : selected
+        ? MONG_COLORS.hanjiElevated
+        : MONG_COLORS.inkPrimary;
     return (
       <Pressable
         onPress={() => {
@@ -42,16 +71,22 @@ export function MoodChip({
         style={({ pressed }) => [
           styles.compactBtn,
           {
-            backgroundColor: selected ? meta.inkHex : MONG_COLORS.hanjiElevated,
-            borderColor: selected ? meta.inkHex : MONG_COLORS.hanjiCardBorder,
-            borderBottomColor: selected ? meta.lipHex : MONG_COLORS.hanjiCardLip,
+            backgroundColor: compactBg,
+            borderColor: compactBorder,
+            borderBottomColor: compactLip,
           },
           pressed && styles.pressed,
         ]}
       >
-        <View style={[styles.compactDot, { backgroundColor: selected ? MONG_COLORS.hanjiElevated : meta.inkHex }]} />
+        <View
+          style={[
+            styles.compactDot,
+            { backgroundColor: selected ? MONG_COLORS.hanjiElevated : meta.inkHex },
+            night && !selected && styles.compactDotNight,
+          ]}
+        />
         <KText
-          style={[styles.compactText, { color: selected ? MONG_COLORS.hanjiElevated : MONG_COLORS.inkPrimary }]}
+          style={[styles.compactText, { color: compactTextColor }]}
           numberOfLines={1}
           maxFontSizeMultiplier={1.3}
         >
@@ -118,6 +153,7 @@ const styles = StyleSheet.create({
     gap: 5,
   },
   compactDot: { width: 9, height: 9, borderRadius: 5 },
+  compactDotNight: { borderWidth: 1, borderColor: 'rgba(239, 232, 218, 0.48)' },
   compactText: { fontFamily: SANS, fontSize: 12, fontWeight: '700' },
   stamp: {
     flex: 1,

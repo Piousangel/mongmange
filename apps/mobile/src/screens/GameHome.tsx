@@ -1,7 +1,7 @@
 import { Canvas, Circle, Group, Path, Rect, Shader } from '@shopify/react-native-skia';
 import { BASE_LOOK, COMB_REST, EYE, PALETTE, bodyScaleOf, grammarOf, sim, type MongLook, type v3 as core3 } from '@mong/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type GestureResponderEvent } from 'react-native';
+import { Image, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions, type GestureResponderEvent, type ViewStyle } from 'react-native';
 import Animated, { Easing, cancelAnimation, runOnJS, useAnimatedReaction, useAnimatedStyle, useDerivedValue, useSharedValue, withDelay, withSequence, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PARAMS, clamp01, clock, ease, easeOut } from '../render/clock';
@@ -726,6 +726,9 @@ export function GameHome({
             <View pointerEvents="none" style={[styles.v2NightStar, styles.v2NightStar2]} />
             <View pointerEvents="none" style={[styles.v2NightStar, styles.v2NightStar3]} />
             <View pointerEvents="none" style={[styles.v2NightStar, styles.v2NightStar4]} />
+            <View pointerEvents="none" style={[styles.v2NightStar, styles.v2NightStar5]} />
+            <View pointerEvents="none" style={styles.v2NightHillBack} />
+            <View pointerEvents="none" style={styles.v2NightHillFront} />
             <View pointerEvents="none" style={styles.v2NightLatticeV1} />
             <View pointerEvents="none" style={styles.v2NightLatticeV2} />
             <View pointerEvents="none" style={styles.v2NightLatticeH} />
@@ -742,16 +745,18 @@ export function GameHome({
               <View style={styles.v2NightShelfBar} />
             </View>
 
-            {/* 밤 속삭임 카드 */}
+            {/* 서실 밤 마루 & 포근한 밤 방석 */}
+            <View pointerEvents="none" style={styles.v2NightFloor} />
+            <View pointerEvents="none" style={styles.v2NightCushion}>
+              <View style={styles.v2NightCushionInner} />
+            </View>
+
+            {/* 밤 속삭임 카드 (창가와 잠든 몽망이 사이를 자연스럽게 잇는 수직 리듬) */}
             <HanjiCard tone="night" style={styles.v2NightSpeech}>
               <KText style={styles.v2NightWhisperText} serif="title">
                 {nightWhisper}
               </KText>
             </HanjiCard>
-
-            {/* 서실 밤 마루 & 포근한 밤 방석 */}
-            <View pointerEvents="none" style={styles.v2NightFloor} />
-            <View pointerEvents="none" style={styles.v2NightCushion} />
 
             <Pressable
               onPress={() => actions.onPaper(ox, oy)}
@@ -760,7 +765,7 @@ export function GameHome({
               testID="mong-body"
               style={styles.v2NightPlushSpot}
             >
-              <PlushMongmangi pose="08-night-sleep" size={196} nightGlow mourn={mournHome} testID="night-plush-mong" />
+              <PlushMongmangi pose="08-night-sleep" size={222} nightGlow mourn={mournHome} testID="night-plush-mong" />
             </Pressable>
           </View>
 
@@ -949,6 +954,7 @@ export function GameHome({
                   key={m}
                   moodId={m}
                   compact
+                  night={nightAwake}
                   selected={currentMoodId === m}
                   onPress={handleQuickMood}
                 />
@@ -1330,24 +1336,30 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     position: 'relative',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 68,
-    paddingBottom: 24,
+    justifyContent: 'flex-end',
+    gap: 14,
+    paddingTop: 112,
+    paddingBottom: 20,
     paddingHorizontal: 16,
   },
   v2NightMoonGlow: {
     position: 'absolute',
-    top: -18,
-    left: -8,
-    width: 170,
-    height: 170,
-    borderRadius: 85,
-    backgroundColor: 'rgba(243, 216, 153, 0.1)',
+    top: -42,
+    left: -34,
+    width: 224,
+    height: 224,
+    borderRadius: 112,
+    ...(Platform.OS === 'web'
+      ? ({
+          backgroundImage:
+            'radial-gradient(circle at 46% 46%, rgba(246, 223, 159, 0.2) 0%, rgba(243, 216, 153, 0.09) 38%, rgba(243, 216, 153, 0.02) 64%, rgba(243, 216, 153, 0) 76%)',
+        } as ViewStyle)
+      : { backgroundColor: 'rgba(243, 216, 153, 0.06)' }),
   },
   v2NightMoonWrap: {
     position: 'absolute',
-    top: 20,
-    left: 22,
+    top: 24,
+    left: 26,
     width: 34,
     height: 34,
   },
@@ -1374,14 +1386,33 @@ const styles = StyleSheet.create({
     backgroundColor: '#F6E7C1',
     opacity: 0.78,
   },
-  v2NightStar1: { top: 26, left: 108 },
-  v2NightStar2: { top: 48, left: 164, width: 3, height: 3, opacity: 0.55 },
-  v2NightStar3: { top: 22, left: 196, opacity: 0.65 },
-  v2NightStar4: { top: 64, left: 76, width: 3, height: 3, opacity: 0.45 },
+  v2NightStar1: { top: 28, left: 112 },
+  v2NightStar2: { top: 52, left: 168, width: 3, height: 3, opacity: 0.55 },
+  v2NightStar3: { top: 24, left: 202, opacity: 0.65 },
+  v2NightStar4: { top: 68, left: 78, width: 3, height: 3, opacity: 0.45 },
+  v2NightStar5: { top: 82, left: 138, width: 2.5, height: 2.5, opacity: 0.42 },
+  v2NightHillBack: {
+    position: 'absolute',
+    bottom: 104,
+    left: -34,
+    width: 260,
+    height: 92,
+    borderRadius: 110,
+    backgroundColor: 'rgba(15, 22, 40, 0.52)',
+  },
+  v2NightHillFront: {
+    position: 'absolute',
+    bottom: 98,
+    right: -46,
+    width: 248,
+    height: 82,
+    borderRadius: 100,
+    backgroundColor: 'rgba(17, 25, 46, 0.62)',
+  },
   v2NightLatticeV1: {
     position: 'absolute',
     top: 0,
-    bottom: 112,
+    bottom: 126,
     left: '33%',
     width: 2,
     backgroundColor: 'rgba(201, 164, 92, 0.12)',
@@ -1389,7 +1420,7 @@ const styles = StyleSheet.create({
   v2NightLatticeV2: {
     position: 'absolute',
     top: 0,
-    bottom: 112,
+    bottom: 126,
     left: '67%',
     width: 2,
     backgroundColor: 'rgba(201, 164, 92, 0.12)',
@@ -1398,28 +1429,33 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 0,
     right: 0,
-    top: 138,
+    top: 124,
     height: 2,
     backgroundColor: 'rgba(201, 164, 92, 0.1)',
   },
   v2NightShelfWrap: {
     position: 'absolute',
-    top: 14,
-    right: 16,
+    top: 20,
+    right: 18,
     alignItems: 'center',
     zIndex: 3,
   },
   v2NightLanternHalo: {
     position: 'absolute',
-    top: -10,
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    backgroundColor: 'rgba(244, 198, 114, 0.22)',
+    top: -34,
+    width: 126,
+    height: 126,
+    borderRadius: 63,
+    ...(Platform.OS === 'web'
+      ? ({
+          backgroundImage:
+            'radial-gradient(circle at 50% 46%, rgba(252, 212, 128, 0.34) 0%, rgba(244, 198, 114, 0.16) 36%, rgba(244, 198, 114, 0.04) 60%, rgba(244, 198, 114, 0) 76%)',
+        } as ViewStyle)
+      : { backgroundColor: 'rgba(244, 198, 114, 0.14)' }),
   },
-  v2NightLanternImg: { width: 38, height: 38, marginBottom: -4 },
+  v2NightLanternImg: { width: 42, height: 42, marginBottom: -4 },
   v2NightShelfBar: {
-    width: 78,
+    width: 82,
     height: 9,
     borderRadius: 5,
     backgroundColor: '#6D4B33',
@@ -1433,23 +1469,31 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-    height: 112,
+    height: 126,
     backgroundColor: '#131A2D',
     borderTopWidth: 3,
     borderTopColor: '#2B385C',
   },
   v2NightCushion: {
     position: 'absolute',
-    bottom: 34,
-    width: 204,
-    height: 34,
+    bottom: 32,
+    width: 222,
+    height: 38,
     borderRadius: 20,
     backgroundColor: '#253152',
     borderWidth: 1.5,
-    borderColor: 'rgba(201, 164, 92, 0.22)',
+    borderColor: 'rgba(201, 164, 92, 0.24)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  v2NightPlushSpot: { zIndex: 4, marginTop: 14 },
-  v2NightSpeech: { width: '100%', paddingVertical: 11, paddingHorizontal: 14, zIndex: 5 },
+  v2NightCushionInner: {
+    width: 186,
+    height: 18,
+    borderRadius: 10,
+    backgroundColor: 'rgba(201, 164, 92, 0.07)',
+  },
+  v2NightPlushSpot: { zIndex: 4, marginTop: 2 },
+  v2NightSpeech: { width: '100%', paddingVertical: 11, paddingHorizontal: 14, zIndex: 5, marginBottom: 4 },
   v2NightWhisperText: { fontFamily: SERIF, fontSize: 13.5, lineHeight: 20, color: MONG_COLORS.nightText, textAlign: 'center' },
   v2NightCard: { width: '100%', gap: 6, padding: 13 },
   v2NightWake: { fontFamily: SERIF, fontSize: 14.5, color: MONG_COLORS.nightText, textAlign: 'center' },

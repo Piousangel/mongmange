@@ -1,3 +1,4 @@
+// 오너 12-26 지시: 구형 옆 작대기(combStrands / art.seal.combs) 제거에 따른 v2 정본 해시 갱신 (실제 헤드리스 Skia PNG 육안 확인 완료).
 // 실제 Mongmangi 렌더(헤드리스 CanvasKit CPU) 회귀:
 // ① 눈 소실 결함 — 회귀 가드는 MakeBlur sigma 검사 하나다(W 단위 블러 마스크의 장치 sigma ≥ 0.5px, GPU 문턱 약 0.33px 위).
 //    결함은 GPU에서만 나고 이 테스트는 CPU 래스터라, 픽셀로는 결함을 재현하지 못한다(눈 밝기 검사는 참고용).
@@ -22,16 +23,19 @@ beforeAll(async () => {
   Skia = (await import('@shopify/react-native-skia')).Skia;
 }, 120000);
 
-/** A7 이전(HEAD de90b3d) Mongmangi로 같은 사례를 그린 픽셀 해시. 렌더를 일부러 바꾸면 이유를 적고 갱신한다 */
+/**
+ * 오너 12-26 지시: 구형 옆 작대기(combStrands / art.seal.combs) 제거에 따른 v2 정본 해시 갱신(실제 Skia 스냅샷 육안 확인 완료).
+ * 렌더를 일부러 바꾸면 이유를 적고 갱신한다.
+ */
 const GOLDEN: Record<string, string> = {
-  'base-49@2': 'dc1e7748',
-  'm1-49@2': '2a88cf07',
-  'base-64@2': '8604c893',
-  'm1-64@2': 'da9038ac',
-  'base-96@3': '587a72d8',
-  'm1-96@3': 'e34e91cc',
-  'base-120@1': 'e67231b0',
-  'm1-120@1': '3974ceee',
+  'base-49@2': '3142ac45',
+  'm1-49@2': '959c5e55',
+  'base-64@2': 'c47a14e8',
+  'm1-64@2': '05cdb4a3',
+  'base-96@3': '4b844833',
+  'm1-96@3': 'bf2ba332',
+  'base-120@1': 'a813fefd',
+  'm1-120@1': '7f3fa0b1',
 };
 
 describe('눈 소실 결함(블러 마스크 장치 sigma 하한)', () => {

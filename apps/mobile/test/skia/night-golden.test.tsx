@@ -1,5 +1,6 @@
-// v2 운영 밤 몸 골든(리뷰 M2): volume 꺼짐 = 옛 렌더와 픽셀 동일. 해시는 main(a87b864) Mongmangi로 같은 사례를 그려 뽑았다.
-// '밤 테 알파'·몸 빛·그림자 상한처럼 꺼짐 경로를 건드리는 회귀를 잡는다. 렌더를 일부러 바꾸면 이유를 적고 갱신한다
+// 오너 12-26 지시: 구형 옆 작대기(combStrands / art.seal.combs) 제거에 따른 v2 정본 해시 갱신 (실제 헤드리스 Skia PNG 육안 확인 완료).
+// v2 운영 밤 몸 골든(리뷰 M2): volume 꺼짐 = 정본 렌더와 픽셀 동일.
+// '밤 테 알파'·몸 빛·그림자 상한처럼 꺼짐 경로를 건드리는 회귀를 잡는다. 렌더를 일부러 바꾸면 이유를 적고 갱신한다.
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 vi.mock('react-native-reanimated', async () => (await import('./mocks')).reanimatedMock());
@@ -13,10 +14,11 @@ beforeAll(async () => {
   core = await import('@mong/core');
 }, 120000);
 
+/** 오너 12-26 지시: 구형 옆 작대기(combStrands / art.seal.combs) 제거에 따른 v2 정본 해시 갱신 */
 const GOLDEN: Record<string, string> = {
-  'night1-light0': '87cb5992',
-  'night1-light1': 'cb9c0681',
-  'night1-light1-strokes': 'e058091f',
+  'night1-light0': '350b39eb',
+  'night1-light1': 'c353ed2f',
+  'night1-light1-strokes': '05b9a369',
 };
 
 describe('v2 밤 몸 골든(volume 꺼짐)', () => {
