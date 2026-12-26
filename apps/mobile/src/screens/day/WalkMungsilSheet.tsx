@@ -109,7 +109,7 @@ export function WalkMungsilSheet({
         <HanjiCard style={styles.letterCard} testID="walk-letter-card">
           <View style={styles.letterTop}>
             <View style={styles.letterImgBox}>
-              <PlushMongmangi pose="06-walk-bundle" size={76} testID="walk-letter-mong" />
+              <PlushMongmangi pose="06-walk-bundle" size={76} groundShadow={false} testID="walk-letter-mong" />
             </View>
             <View style={styles.letterHeadCopy}>
               <SealChip label={t('dayStudio.walk.letterTag')} tone="hanji" style={styles.smallTag} />
@@ -170,6 +170,7 @@ export function WalkMungsilSheet({
                   size={68}
                   bounceKey={friendBounce}
                   scaleX={1}
+                  groundShadow={false}
                 />
               </View>
               <View style={styles.featuredCopy}>

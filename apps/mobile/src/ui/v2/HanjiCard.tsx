@@ -92,12 +92,12 @@ const styles = StyleSheet.create({
     position: 'relative',
   },
   bubbleDay: {
-    backgroundColor: 'rgba(255, 253, 248, 0.96)',
+    backgroundColor: '#FFFDF8',
     borderColor: 'rgba(182, 165, 142, 0.38)',
   },
   bubbleNight: {
-    backgroundColor: 'rgba(22, 30, 50, 0.9)',
-    borderColor: 'rgba(255, 255, 255, 0.09)',
+    backgroundColor: '#182136',
+    borderColor: 'rgba(255, 255, 255, 0.11)',
     shadowColor: '#050812',
     shadowOpacity: 0.28,
   },
@@ -122,14 +122,14 @@ const styles = StyleSheet.create({
   tailCenter: { alignSelf: 'center' },
   tailRight: { right: 44 },
   tailDay: {
-    backgroundColor: 'rgba(255, 253, 248, 0.96)',
+    backgroundColor: '#FFFDF8',
     borderRightColor: 'rgba(182, 165, 142, 0.38)',
     borderBottomColor: 'rgba(182, 165, 142, 0.38)',
   },
   tailNight: {
-    backgroundColor: 'rgba(22, 30, 50, 0.9)',
-    borderRightColor: 'rgba(255, 255, 255, 0.09)',
-    borderBottomColor: 'rgba(255, 255, 255, 0.09)',
+    backgroundColor: '#182136',
+    borderRightColor: 'rgba(255, 255, 255, 0.11)',
+    borderBottomColor: 'rgba(255, 255, 255, 0.11)',
   },
   card: {
     backgroundColor: MONG_COLORS.hanjiElevated,

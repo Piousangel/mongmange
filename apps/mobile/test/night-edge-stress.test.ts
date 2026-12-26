@@ -361,5 +361,19 @@ describe('5. 200% 폰트 · 소형 화면(320×568, 360×640) · en/02 NBSP · A
     const moodSheetSrc = readFileSync(path.join(srcRoot, 'screens/day/MoodInkSheet.tsx'), 'utf8');
     expect(moodSheetSrc).not.toContain('slice(0, 3)');
     expect(moodSheetSrc).not.toContain('slice(3, 5)');
+
+    // H-1: IntroScreen 한국어 환영 문구는 해요체 100% 일관 (반말 혼용 0건)
+    expect(tIn('ko', 'intro.v2.welcomeTitle')).toMatch(/요\.$/);
+    expect(tIn('ko', 'intro.v2.welcomeSub')).toMatch(/요\.$/);
+    expect(tIn('ko', 'intro.v2.welcomeTitle')).not.toMatch(/이야\.$/);
+    expect(tIn('ko', 'intro.v2.welcomeSub')).not.toMatch(/둘게\.$/);
+
+    // M-1: WalkMungsilSheet 카드 아바타 내 단색 캡슐 그림자 0건 (groundShadow={false} 강제)
+    const walkSheetSrc = readFileSync(path.join(srcRoot, 'screens/day/WalkMungsilSheet.tsx'), 'utf8');
+    const plushCalls = walkSheetSrc.match(/<(?:PlushMongmangi|MungsilFriendPlush)[\s\S]*?\/>/g) ?? [];
+    expect(plushCalls.length).toBeGreaterThanOrEqual(3);
+    for (const call of plushCalls) {
+      expect(call).toContain('groundShadow={false}');
+    }
   });
 });

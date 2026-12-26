@@ -140,8 +140,8 @@ export function DayStudyHero({
       ]}
       testID="day-study-hero"
     >
-      {/* 한옥 창살 배경 & 절제된 햇살/달빛 호흡광 (평면 초승달·원형 점 별 0%) */}
-      <View pointerEvents="none" style={[styles.sunbeam, { backgroundColor: SKY_GLOW[timeSlot] }]} />
+      {/* 한옥 창살 배경 & 절제된 햇살/달빛 호흡광 (평면 초승달·원형 점 별·밤 각진 광선 0%) */}
+      {!isNight ? <View pointerEvents="none" style={[styles.sunbeam, { backgroundColor: SKY_GLOW[timeSlot] }]} /> : null}
       {isNight ? <NightRadialGlow size={210} variant="moon" style={styles.nightGlowPos} /> : null}
       {!isNight ? (
         <>
