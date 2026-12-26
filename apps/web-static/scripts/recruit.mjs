@@ -126,13 +126,15 @@ const COPY = {
 
 export function renderRecruitBody({ lang, scope, facts, ui, contact, fig, pathOf }) {
   const c = COPY[lang];
-  const actions = `<div class="actions"><a class="btn" href="${esc(RECRUIT_FORM_URL)}" rel="noopener">${esc(c.formBtn)}</a><a class="btn-sub" href="${esc(RECRUIT_GROUP_URL)}" rel="noopener">${esc(c.groupBtn)}</a></div>`;
+  const actionsHtml = `<a class="btn" href="${esc(RECRUIT_FORM_URL)}" rel="noopener">${esc(c.formBtn)}</a><a class="btn-sub" href="${esc(RECRUIT_GROUP_URL)}" rel="noopener">${esc(c.groupBtn)}</a>`;
+  const topActions = `<div id="apply" class="actions">${actionsHtml}</div>`;
+  const contactActions = `<div class="actions">${actionsHtml}</div>`;
   return `<section id="top" aria-labelledby="top-h" class="hero recruit-hero">
 ${fig('face', lang, { eager: true, caption: false })}
 <h1 id="top-h">${esc(c.h1)}</h1>
 <p class="tagline">${esc(facts.tagline)}</p>
 <p>${esc(c.lead)}</p>
-${actions}
+${topActions}
 <p class="cond">${esc(c.cond)}</p>
 </section>
 <section id="steps" aria-labelledby="steps-h"><h2 id="steps-h">${esc(c.stepsH)}</h2>
@@ -152,7 +154,7 @@ ${fig('ire', lang)}
 <p><a href="${pathOf('/privacy', lang, scope)}">${esc(c.privacyLink)}</a></p>
 </section>
 <section id="contact" aria-labelledby="contact-h"><h2 id="contact-h">${esc(c.contactH)}</h2>
-${actions}
+${contactActions}
 <p>${esc(c.contactBody)}</p>
 <p class="mail">${contact}</p>
 <ul class="links"><li><a href="${pathOf('/', lang, scope)}">${esc(c.homeLink)}</a></li><li><a href="${pathOf('/facts', lang, scope)}">${esc(ui.factsH)}</a></li><li><a href="${pathOf('/press', lang, scope)}">${esc(ui.pressH)}</a></li><li><a href="${pathOf('/privacy', lang, scope)}">${esc(ui.nav[3][1])}</a></li>${scope === 'pages' ? '' : `<li><a href="/delete">${esc(ui.delete)}</a></li>`}</ul>

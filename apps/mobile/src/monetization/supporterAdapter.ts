@@ -101,6 +101,40 @@ export function sanitizeSupporterInterestEvent(raw: SupporterInterestEvent): Sup
   return isR11CleanRecord(clean) ? clean : null;
 }
 
+/** purchase() 반환 상태가 실제 관심 접수 또는 결제 완료일 때만 확인 안내를 표시한다(취소·불가·오류 차단) */
+export function shouldAcknowledgeSupporterPurchase(result: SupporterPurchaseResult | null | undefined): boolean {
+  return result?.status === 'interest_recorded' || result?.status === 'purchased';
+}
+
+/** adapter.recordInterest 호출 시 동기 예외·비동기 거부 모두 안전하게 흡수한다 */
+export async function safeRecordSupporterInterest(
+  adapter: Pick<SupporterBillingAdapter, 'recordInterest'>,
+  event: SupporterInterestEvent,
+): Promise<boolean> {
+  try {
+    await adapter.recordInterest(event);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** adapter.purchase 호출 시 예외를 흡수하고 반환 상태(interest_recorded/purchased)에 따라 정확히 분기한다 */
+export async function safePurchaseSupporterPlan(
+  adapter: Pick<SupporterBillingAdapter, 'purchase'>,
+  planId: SupporterPlanId,
+): Promise<{ acknowledged: boolean; result: SupporterPurchaseResult | null }> {
+  try {
+    const result = await adapter.purchase(planId);
+    return {
+      acknowledged: shouldAcknowledgeSupporterPurchase(result),
+      result,
+    };
+  } catch {
+    return { acknowledged: false, result: null };
+  }
+}
+
 /**
  * SDK 0줄 로컬 Painted-Door 어댑터.
  * 실제 과금이나 외부 네트워크 전송을 절대 수행하지 않으며,

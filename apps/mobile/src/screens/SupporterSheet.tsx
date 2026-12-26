@@ -12,6 +12,8 @@ import {
   SUPPORTER_MIN_TOUCH_HEIGHT,
   SUPPORTER_PLANS,
   createPaintedDoorSupporterAdapter,
+  safePurchaseSupporterPlan,
+  safeRecordSupporterInterest,
   shouldRenderSupporterSheet,
   useSupporterStoreEnabled,
   type PaywallGuardDecision,
@@ -54,6 +56,8 @@ export function SupporterSheet({
   const [selectedPlan, setSelectedPlan] = useState<SupporterPlanId | null>(null);
   const [interestNoted, setInterestNoted] = useState(false);
   const openedRef = useRef(false);
+  const mountedRef = useRef(true);
+  const purchaseSeqRef = useRef(0);
 
   const canRender = supporterEnabled && (!guardDecision || guardDecision.allowed);
   const effectiveVisible = shouldRenderSupporterSheet({
@@ -63,8 +67,16 @@ export function SupporterSheet({
   });
 
   useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
     if (!effectiveVisible) {
       openedRef.current = false;
+      purchaseSeqRef.current += 1;
       setSelectedPlan(null);
       setInterestNoted(false);
       return;
@@ -89,28 +101,31 @@ export function SupporterSheet({
   // supporterStore === false 또는 가드 차단 시 트리·모달을 아예 마운트하지 않아 기존 v1 RC2에 0% 영향 보장
   if (!canRender) return null;
 
-  const handlePlanPress = (planId: SupporterPlanId) => {
+  const handlePlanPress = async (planId: SupporterPlanId) => {
+    const seq = ++purchaseSeqRef.current;
     setSelectedPlan(planId);
-    setInterestNoted(true);
+    setInterestNoted(false);
     const locale = getLocale();
-    void activeAdapter.recordInterest({
+    void safeRecordSupporterInterest(activeAdapter, {
       event: 'supporter_plan_tapped',
       planId,
       source,
       locale,
-    });
-    void activeAdapter.purchase(planId);
-    if (Platform.OS === 'ios') {
+    }).catch(() => false);
+    const { acknowledged } = await safePurchaseSupporterPlan(activeAdapter, planId);
+    if (!mountedRef.current || purchaseSeqRef.current !== seq) return;
+    setInterestNoted(acknowledged);
+    if (acknowledged && Platform.OS === 'ios') {
       AccessibilityInfo.announceForAccessibility(t('supporter.paintedDoor.ack'));
     }
   };
 
   const handleContinueFree = () => {
-    void activeAdapter.recordInterest({
+    void safeRecordSupporterInterest(activeAdapter, {
       event: 'supporter_continue_free_tapped',
       source,
       locale: getLocale(),
-    });
+    }).catch(() => false);
     onClose();
   };
 
@@ -141,7 +156,9 @@ export function SupporterSheet({
           return (
             <Pressable
               key={plan.id}
-              onPress={() => handlePlanPress(plan.id)}
+              onPress={() => {
+                void handlePlanPress(plan.id);
+              }}
               style={[styles.planBtn, picked && styles.planBtnPicked]}
               accessibilityRole="button"
               accessibilityLabel={t('supporter.plan.a11y', { title, price, summary })}
@@ -154,7 +171,7 @@ export function SupporterSheet({
                 </KText>
                 <KText style={styles.planPrice}>{price}</KText>
               </View>
-              <KText style={styles.planSummary}>{summary}</KText>
+              <KText style={[styles.planSummary, picked && styles.planSummaryPicked]}>{summary}</KText>
             </Pressable>
           );
         })}
@@ -248,6 +265,9 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 19,
     color: C.textSub,
+  },
+  planSummaryPicked: {
+    color: C.text,
   },
   ackBox: {
     paddingHorizontal: 14,

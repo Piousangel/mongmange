@@ -3,7 +3,7 @@
 // R11 무추적(입력 텍스트·시각이 엽서에 단 1글자도 노출되지 않음), 스미나가시 4종(moon·sea·teacup·dawn),
 // 포인터 드래그 먹 갈기(0%→100%)·블룸 전환, Low-1(EN 세리프 스택)·Low-2(직접 입력 시 칩 aria-pressed 동기화)·
 // Low-3(Web Share AbortError 시 강제 다운로드 방지), UTM 화이트리스트 /recruit/ 전달, Cloudflare _headers 캐시 분리, 금지어 0건.
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import vm from 'node:vm';
@@ -217,7 +217,7 @@ function createTryHarness({ lang = 'ko', search = '', recruitHref = '/recruit/',
     'try-status': makeEl('try-status'),
     'try-postcard-caption': makeEl('try-postcard-caption'),
     'try-recruit-cta': makeEl('try-recruit-cta', { href: recruitHref }),
-    'try-ios-cta': makeEl('try-ios-cta', { href: iosHref ?? `${recruitHref}#steps` }),
+    'try-ios-cta': makeEl('try-ios-cta', { href: iosHref ?? `${recruitHref}#apply` }),
   };
 
   const doc = {
@@ -351,25 +351,30 @@ describe('/try · /en/try HTML 생성 · CSP · OG 1200x630 · 홈 연결', () =
       expect(enHome, scope).toContain(scope === 'pages' ? 'href="/en/try/"' : 'href="/en/try"');
       expect(enHome, scope).toContain('Try 15-second preview');
 
-      expect(ko, scope).toContain(scope === 'pages' ? 'id="try-ios-cta" href="/recruit/#steps"' : 'id="try-ios-cta" href="/recruit#steps"');
-      expect(ko, scope).toContain('iPhone이신가요? 출시 알림 바로 가기');
-      expect(en, scope).toContain(scope === 'pages' ? 'id="try-ios-cta" href="/en/recruit/#steps"' : 'id="try-ios-cta" href="/en/recruit#steps"');
-      expect(en, scope).toContain('On iPhone? Jump to launch alerts');
+      expect(ko, scope).toContain(scope === 'pages' ? 'id="try-ios-cta" href="/recruit/#apply"' : 'id="try-ios-cta" href="/recruit#apply"');
+      expect(ko, scope).toContain('iPhone이신가요? 출시 알림 신청 폼 바로 가기');
+      expect(en, scope).toContain(scope === 'pages' ? 'id="try-ios-cta" href="/en/recruit/#apply"' : 'id="try-ios-cta" href="/en/recruit#apply"');
+      expect(en, scope).toContain('On iPhone? Go straight to the launch alert form');
     }
   });
 
-  it('금지어·느낌표·이모지가 0건이고 CTA 문구가 매일 대신 내일 아침에도를 사용한다', () => {
+  it('금지어·느낌표·이모지가 0건이고 CTA 문구가 매일 대신 내일 아침에도를 사용하며 stage-3 중복 안내가 없다', () => {
     const koVis = visibleText(pages.read('try/index.html'));
     const enVis = visibleText(pages.read('en/try/index.html'));
 
     expect(koVis).toContain('내일 아침에도 이런 한지 엽서를 받아 보려면');
-    expect(koVis).toContain('Android 테스터 · iOS 출시 알림 신청하기');
+    expect(koVis).toContain('Android 비공개 테스트 참여하기');
+    expect(koVis).toContain('iPhone이신가요? 출시 알림 신청 폼 바로 가기');
     expect(koVis).toContain('한지 엽서 저장하기 (9:16 PNG)');
     expect(koVis).toContain('다른 밤 꿈 다시 열기');
+    expect(koVis).not.toContain('Android 테스터 · iOS 출시 알림 신청하기');
     expect(koVis).not.toMatch(/죄책감|벌칙|스트릭|연속|놓치지 마세요|불면증\s*치료|우울증\s*치료|매일|낱말|[!！]|\p{Extended_Pictographic}/u);
 
     expect(enVis).toContain('Wake up to a quiet hanji postcard');
+    expect(enVis).toContain('Join the Android closed test');
+    expect(enVis).toContain('On iPhone? Go straight to the launch alert form');
     expect(enVis).toContain('Save Hanji Postcard (9:16 PNG)');
+    expect(enVis).not.toContain('Join Android Test · iOS Launch Alert');
     expect(enVis).not.toMatch(/\bstreaks?\b|\bguilt(?:y)?\b|\bpunish(?:ment)?s?\b|don't miss|insomnia|[!！]|\p{Extended_Pictographic}/iu);
   });
 
@@ -517,14 +522,14 @@ describe('무쿠키 UTM 화이트리스트 /try/ → /recruit/ → Google Form �
     expect(rKeys).toContain('try_preview');
   });
 
-  it('허용 utm_source는 #try-recruit-cta·#try-ios-cta 모두에 원본 채널로 보존되고 recruit-utm.js가 Google Form entry.1933707440까지 귀속한다', () => {
+  it('허용 utm_source는 #try-recruit-cta·#try-ios-cta(#apply 앵커) 모두에 원본 채널로 보존되고 recruit-utm.js가 Google Form entry.1933707440까지 귀속한다', () => {
     const recruitUtmCode = pages.read('js/recruit-utm.js');
     for (const src of ['instagram', 'threads', 'disquiet', 'naver_blog', 'kakao', 'youtube']) {
       const h = createTryHarness({ lang: 'ko', search: `?utm_source=${src}`, recruitHref: '/recruit/' });
       const nextHref = h.byId['try-recruit-cta'].getAttribute('href');
       const nextIosHref = h.byId['try-ios-cta'].getAttribute('href');
       expect(nextHref, src).toBe(`/recruit/?utm_source=${src}`);
-      expect(nextIosHref, src).toBe(`/recruit/?utm_source=${src}#steps`);
+      expect(nextIosHref, src).toBe(`/recruit/?utm_source=${src}#apply`);
 
       let formHref = RECRUIT_FORM_URL;
       const formAnchor = {
@@ -545,7 +550,7 @@ describe('무쿠키 UTM 화이트리스트 /try/ → /recruit/ → Google Form �
 
     const enH = createTryHarness({ lang: 'en', search: '?utm_source=THREADS', recruitHref: '/en/recruit/' });
     expect(enH.byId['try-recruit-cta'].getAttribute('href')).toBe('/en/recruit/?utm_source=threads');
-    expect(enH.byId['try-ios-cta'].getAttribute('href')).toBe('/en/recruit/?utm_source=threads#steps');
+    expect(enH.byId['try-ios-cta'].getAttribute('href')).toBe('/en/recruit/?utm_source=threads#apply');
   });
 
   it('직접 방문·허용 외 값·XSS 인젝션 시 untrusted 값은 무시하고 try_preview 폴백을 부여하며, Google Form entry.1933707440=try_preview까지 귀속한다', () => {
@@ -561,12 +566,12 @@ describe('무쿠키 UTM 화이트리스트 /try/ → /recruit/ → Google Form �
     ]) {
       const h = createTryHarness({ lang: 'ko', search: bad, recruitHref: '/recruit/' });
       expect(h.byId['try-recruit-cta'].getAttribute('href'), bad).toBe('/recruit/?utm_source=try_preview');
-      expect(h.byId['try-ios-cta'].getAttribute('href'), bad).toBe('/recruit/?utm_source=try_preview#steps');
+      expect(h.byId['try-ios-cta'].getAttribute('href'), bad).toBe('/recruit/?utm_source=try_preview#apply');
     }
 
     const enDirect = createTryHarness({ lang: 'en', search: '', recruitHref: '/en/recruit/' });
     expect(enDirect.byId['try-recruit-cta'].getAttribute('href')).toBe('/en/recruit/?utm_source=try_preview');
-    expect(enDirect.byId['try-ios-cta'].getAttribute('href')).toBe('/en/recruit/?utm_source=try_preview#steps');
+    expect(enDirect.byId['try-ios-cta'].getAttribute('href')).toBe('/en/recruit/?utm_source=try_preview#apply');
 
     // try_preview → recruit-utm.js → Google Form entry.1933707440=try_preview
     let formHref = RECRUIT_FORM_URL;
@@ -584,16 +589,218 @@ describe('무쿠키 UTM 화이트리스트 /try/ → /recruit/ → Google Form �
     });
     expect(new URL(formHref).searchParams.get('entry.1933707440')).toBe('try_preview');
 
-    // 기존 쿼리·해시(#steps)가 있어도 보존하면서 화이트리스트 utm_source만 안전하게 합친다
-    const withHash = createTryHarness({ lang: 'ko', search: '?utm_source=%20Instagram%20&other=1', recruitHref: '/recruit/?from=try#steps' });
-    expect(withHash.byId['try-recruit-cta'].getAttribute('href')).toBe('/recruit/?from=try&utm_source=instagram#steps');
+    // 기존 쿼리·해시(#apply)가 있어도 보존하면서 화이트리스트 utm_source만 안전하게 합친다
+    const withHash = createTryHarness({ lang: 'ko', search: '?utm_source=%20Instagram%20&other=1', recruitHref: '/recruit/?from=try#apply' });
+    expect(withHash.byId['try-recruit-cta'].getAttribute('href')).toBe('/recruit/?from=try&utm_source=instagram#apply');
 
     // 외부·프로토콜 상대 href는 절대 건드리지 않는다
     for (const externalHref of ['https://evil.example/recruit/', '//evil.example/recruit/']) {
-      const extH = createTryHarness({ lang: 'ko', search: '?utm_source=instagram', recruitHref: externalHref, iosHref: `${externalHref}#steps` });
+      const extH = createTryHarness({ lang: 'ko', search: '?utm_source=instagram', recruitHref: externalHref, iosHref: `${externalHref}#apply` });
       expect(extH.byId['try-recruit-cta'].getAttribute('href'), externalHref).toBe(externalHref);
-      expect(extH.byId['try-ios-cta'].getAttribute('href'), externalHref).toBe(`${externalHref}#steps`);
+      expect(extH.byId['try-ios-cta'].getAttribute('href'), externalHref).toBe(`${externalHref}#apply`);
     }
+  });
+
+  it('풀퍼널 무쿠키 UTM 전달: / → /try/ → /recruit/#apply → Google Form(entry.1933707440) 전 단계가 한·영 모두 보존된다', () => {
+    const recruitUtmCode = pages.read('js/recruit-utm.js');
+    for (const [lang, tryPath, recruitPath] of [
+      ['ko', '/try/', '/recruit/'],
+      ['en', '/en/try/', '/en/recruit/'],
+    ]) {
+      for (const src of ['instagram', 'threads']) {
+        // 1단계: 홈(/) → /try/ 링크에 utm_source 패스스루
+        let tryLinkHref = tryPath;
+        const homeTryAnchor = {
+          getAttribute: (k) => (k === 'href' ? tryLinkHref : null),
+          setAttribute: (k, v) => {
+            if (k === 'href') tryLinkHref = v;
+          },
+        };
+        vm.runInNewContext(recruitUtmCode, {
+          URL,
+          URLSearchParams,
+          location: { search: `?utm_source=${src}` },
+          document: { querySelectorAll: () => [homeTryAnchor] },
+        });
+        expect(tryLinkHref, `${lang}:${src}:home->try`).toBe(`${tryPath}?utm_source=${src}`);
+
+        // 2단계: /try/ → /recruit/#apply (#try-ios-cta)
+        const trySearch = tryLinkHref.slice(tryLinkHref.indexOf('?'));
+        const h = createTryHarness({ lang, search: trySearch, recruitHref: recruitPath });
+        const iosHref = h.byId['try-ios-cta'].getAttribute('href');
+        expect(iosHref, `${lang}:${src}:try->recruit#apply`).toBe(`${recruitPath}?utm_source=${src}#apply`);
+
+        // 3단계: /recruit/#apply → Google Form entry.1933707440
+        const recruitSearch = iosHref.slice(iosHref.indexOf('?'), iosHref.indexOf('#'));
+        let formHref = RECRUIT_FORM_URL;
+        const formAnchor = {
+          getAttribute: (k) => (k === 'href' ? formHref : null),
+          setAttribute: (k, v) => {
+            if (k === 'href') formHref = v;
+          },
+        };
+        vm.runInNewContext(recruitUtmCode, {
+          URL,
+          URLSearchParams,
+          location: { search: recruitSearch },
+          document: { querySelectorAll: () => [formAnchor] },
+        });
+        expect(new URL(formHref).searchParams.get('entry.1933707440'), `${lang}:${src}:recruit->form`).toBe(src);
+      }
+    }
+  });
+});
+
+describe('Wave 5 /try/ Low 3건(L1·L2·L3) 및 24KB HTML 예산 회귀 검증', () => {
+  it('[L1] /recruit/·/en/recruit/에 신청 폼 버튼 묶음 고유 앵커 id="apply"가 존재하고 #try-ios-cta가 이를 직접 가리킨다', () => {
+    for (const [scope, b] of [['pages', pages], ['full', full]]) {
+      for (const [recruitFile, tryFile, wantHref] of [
+        ['recruit/index.html', 'try/index.html', scope === 'pages' ? '/recruit/#apply' : '/recruit#apply'],
+        ['en/recruit/index.html', 'en/try/index.html', scope === 'pages' ? '/en/recruit/#apply' : '/en/recruit#apply'],
+      ]) {
+        const recruitHtml = b.read(recruitFile);
+        const matches = recruitHtml.match(/id="apply"/g) ?? [];
+        expect(matches, `${scope}:${recruitFile}: unique id="apply"`).toHaveLength(1);
+        const escapedForm = RECRUIT_FORM_URL.replace(/&/g, '&amp;');
+        expect(recruitHtml, `${scope}:${recruitFile}`).toContain(`<div id="apply" class="actions"><a class="btn" href="${escapedForm}"`);
+        expect(b.read(tryFile), `${scope}:${tryFile}`).toContain(`id="try-ios-cta" href="${wantHref}"`);
+      }
+    }
+  });
+
+  it('[L2] 390px 모바일 단일 행 헤더 압축 CSS(flex-wrap:nowrap · nav overflow-x:auto · 3rem 터치 타깃)와 24KB HTML 예산을 만족한다', () => {
+    for (const file of ['try/index.html', 'en/try/index.html']) {
+      const html = pages.read(file);
+      expect(html, file).toContain('@media(max-width:43.99rem){body:has(#try-app) header{flex-wrap:nowrap;');
+      expect(html, file).toContain('body:has(#try-app) nav{min-width:0;flex:1 1 auto;overflow-x:auto;');
+      expect(html, file).toContain('body:has(#try-app) nav ul{flex-wrap:nowrap;');
+      expect(html, file).toContain('body:has(#try-app) nav a{white-space:nowrap;');
+      expect(html, file).toContain('header nav a, footer ul a {display:inline-flex;align-items:center;justify-content:center;min-height:3rem;min-width:3rem;');
+      expect(statSync(join(pages.out, file)).size, `${file} <= 24KB`).toBeLessThan(24 * 1024);
+      expect(statSync(join(full.out, file)).size, `full:${file} <= 24KB`).toBeLessThan(24 * 1024);
+    }
+  });
+
+  it('[L3] URLSearchParams·Canvas·toBlob·createObjectURL·share가 예외를 던지는 환경에서도 pageerror 없이 안전 폴백한다', () => {
+    const throwingCanvas = {
+      width: 1080,
+      height: 1920,
+      getContext: () => {
+        throw new Error('CanvasBlockedError');
+      },
+      toBlob: () => {
+        throw new Error('SecurityError');
+      },
+    };
+    const makeStub = (id, initAttrs = {}) => {
+      const attrs = new Map(Object.entries(initAttrs));
+      const listeners = new Map();
+      return {
+        id,
+        value: '',
+        hidden: id === 'try-result' || id === 'try-share-btn',
+        disabled: false,
+        textContent: '',
+        style: { width: '0%' },
+        classList: { add: () => {}, remove: () => {}, contains: () => false },
+        getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null),
+        setAttribute: (k, v) => attrs.set(k, String(v)),
+        getBoundingClientRect: () => {
+          throw new Error('LayoutBlocked');
+        },
+        addEventListener: (ev, fn) => listeners.set(ev, fn),
+        focus: () => {
+          throw new Error('FocusBlocked');
+        },
+        click(e = {}) {
+          listeners.get('click')?.call(this, e);
+        },
+        trigger(ev, e = {}) {
+          listeners.get(ev)?.call(this, e);
+        },
+      };
+    };
+
+    const byId = {
+      'try-app': makeStub('try-app', { 'data-lang': 'ko' }),
+      'try-canvas-wrap': makeStub('try-canvas-wrap'),
+      'try-mong-canvas': throwingCanvas,
+      'try-postcard': throwingCanvas,
+      'try-stage': makeStub('try-stage'),
+      'try-result': makeStub('try-result'),
+      'try-word': makeStub('try-word'),
+      'try-grind-btn': makeStub('try-grind-btn'),
+      'try-offer-btn': makeStub('try-offer-btn'),
+      'try-save-btn': makeStub('try-save-btn'),
+      'try-share-btn': makeStub('try-share-btn'),
+      'try-again-btn': makeStub('try-again-btn'),
+      'try-tone-label': makeStub('try-tone-label'),
+      'try-meter-fill': makeStub('try-meter-fill'),
+      'try-status': makeStub('try-status'),
+      'try-postcard-caption': makeStub('try-postcard-caption'),
+      'try-recruit-cta': makeStub('try-recruit-cta', { href: '/recruit/' }),
+      'try-ios-cta': makeStub('try-ios-cta', { href: '/recruit/#apply' }),
+    };
+
+    const hostileCtx = {
+      Math,
+      Number,
+      String,
+      Object,
+      Boolean,
+      Array,
+      Uint8ClampedArray,
+      URL: {
+        createObjectURL: () => {
+          throw new Error('BlobBlocked');
+        },
+        revokeObjectURL: () => {
+          throw new Error('RevokeBlocked');
+        },
+      },
+      URLSearchParams: function () {
+        throw new Error('URLSearchParamsBlocked');
+      },
+      location: { search: '?utm_source=instagram' },
+      document: {
+        body: {
+          appendChild: () => {
+            throw new Error('DomBlocked');
+          },
+          removeChild: () => {},
+        },
+        getElementById: (id) => byId[id] ?? null,
+        querySelectorAll: () => [],
+        createElement: () => {
+          throw new Error('CreateElementBlocked');
+        },
+      },
+      navigator: {
+        share: () => {
+          throw new Error('ShareSyncError');
+        },
+        canShare: () => {
+          throw new Error('CanShareBlocked');
+        },
+      },
+      matchMedia: () => {
+        throw new Error('MatchMediaBlocked');
+      },
+      setTimeout: (fn) => {
+        fn();
+        return 1;
+      },
+      clearTimeout: () => {},
+      addEventListener: () => {},
+    };
+
+    expect(() => runTryPreview(hostileCtx)).not.toThrow();
+    expect(() => byId['try-canvas-wrap'].trigger('click', { clientX: 10, clientY: 10 })).not.toThrow();
+    expect(() => byId['try-grind-btn'].click()).not.toThrow();
+    expect(() => byId['try-offer-btn'].click()).not.toThrow();
+    expect(() => byId['try-save-btn'].click()).not.toThrow();
+    expect(() => byId['try-share-btn'].click()).not.toThrow();
+    expect(() => byId['try-again-btn'].click()).not.toThrow();
   });
 });
 

@@ -35,7 +35,10 @@ export {
 export {
   SUPPORTER_PLANS,
   createPaintedDoorSupporterAdapter,
+  safePurchaseSupporterPlan,
+  safeRecordSupporterInterest,
   sanitizeSupporterInterestEvent,
+  shouldAcknowledgeSupporterPurchase,
   type PaintedDoorSupporterAdapter,
   type SupporterBillingAdapter,
   type SupporterInterestEvent,

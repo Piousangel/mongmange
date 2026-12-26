@@ -1,5 +1,6 @@
 // Studio OS v5 Wave 3 Stage 1 — 윤리적 수익화 가드(paywallGuard) · 기본 OFF 격리(supporterStore: false) ·
 // 결제 어댑터(supporterAdapter) · 한지 톤 서포터 시트(SupporterSheet) 전수 단위 테스트.
+import { PALETTE } from '@mong/core';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -21,10 +22,14 @@ import {
   findR11ForbiddenKeys,
   isR11CleanRecord,
   isSupporterStoreEnabled,
+  safePurchaseSupporterPlan,
+  safeRecordSupporterInterest,
   sanitizeSupporterInterestEvent,
   setSupporterStoreOverride,
+  shouldAcknowledgeSupporterPurchase,
   shouldRenderSupporterSheet,
   type PaywallGuardInput,
+  type SupporterBillingAdapter,
   type SupporterInterestEvent,
 } from '../src/monetization';
 
@@ -456,5 +461,141 @@ describe('5. SupporterSheet 한지 톤 · KO/EN 현지화 · 죄책감/다크패
     // 기존 App/GameApp에 supporterStore OFF 상태에서 무단 렌더링 없음 확인
     const gameApp = readSrc('apps/mobile/src/game/GameApp.tsx');
     expect(gameApp).not.toContain('SupporterSheet');
+  });
+});
+
+describe('6. Wave 5 SupporterSheet 잔여 Low-1(AAA 대비) · Low-2(Promise 방어 & purchase 상태 분기)', () => {
+  const wcagLuminance = (hex: string) => {
+    const [r, g, b] = [1, 3, 5]
+      .map((i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const contrastRatio = (a: string, b: string) => {
+    const [hi, lo] = [wcagLuminance(a), wcagLuminance(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+  };
+
+  it('[Low-1] 플랜 선택 상태(planBtnPicked: C.bgShade #E3DACA)에서 planSummary가 C.text(#2A2622)로 전환되어 AAA 대비(>= 10.8:1)를 달성한다', () => {
+    const ratio = contrastRatio(PALETTE.day.text, PALETTE.day.bgShade);
+    expect(PALETTE.day.bgShade).toBe('#E3DACA');
+    expect(PALETTE.day.text).toBe('#2A2622');
+    expect(ratio).toBeGreaterThanOrEqual(10.8);
+    expect(ratio).toBeLessThan(10.9);
+
+    const src = readSrc('apps/mobile/src/screens/SupporterSheet.tsx');
+    expect(src).toMatch(/planSummaryPicked:\s*\{\s*color:\s*C\.text,\s*\}/);
+    expect(src).toContain('style={[styles.planSummary, picked && styles.planSummaryPicked]}');
+  });
+
+  it('[Low-2] shouldAcknowledgeSupporterPurchase · safePurchaseSupporterPlan · safeRecordSupporterInterest가 취소·불가·거부·동기 예외를 안전하게 처리한다', async () => {
+    expect(
+      shouldAcknowledgeSupporterPurchase({
+        status: 'interest_recorded',
+        planId: 'supporter_yearly',
+        messageKey: 'supporter.paintedDoor.ack',
+      }),
+    ).toBe(true);
+    expect(
+      shouldAcknowledgeSupporterPurchase({
+        status: 'purchased',
+        planId: 'atelier_lifetime',
+        messageKey: 'supporter.paintedDoor.ack',
+      }),
+    ).toBe(true);
+    expect(
+      shouldAcknowledgeSupporterPurchase({
+        status: 'cancelled',
+        planId: 'supporter_yearly',
+        messageKey: 'supporter.paintedDoor.ack',
+      }),
+    ).toBe(false);
+    expect(
+      shouldAcknowledgeSupporterPurchase({
+        status: 'unavailable',
+        planId: 'atelier_lifetime',
+        messageKey: 'supporter.paintedDoor.ack',
+      }),
+    ).toBe(false);
+    expect(shouldAcknowledgeSupporterPurchase(null)).toBe(false);
+    expect(shouldAcknowledgeSupporterPurchase(undefined)).toBe(false);
+
+    // Painted-Door 정상 접수
+    const pdAdapter = createPaintedDoorSupporterAdapter();
+    expect(await safePurchaseSupporterPlan(pdAdapter, 'supporter_yearly')).toEqual({
+      acknowledged: true,
+      result: {
+        status: 'interest_recorded',
+        planId: 'supporter_yearly',
+        messageKey: 'supporter.paintedDoor.ack',
+      },
+    });
+    expect(
+      await safeRecordSupporterInterest(pdAdapter, {
+        event: 'supporter_continue_free_tapped',
+        source: 'milestone',
+        locale: 'ko',
+      }),
+    ).toBe(true);
+
+    // cancelled / unavailable 반환 시 acknowledged === false (잘못된 ack 표시 차단)
+    for (const status of ['cancelled', 'unavailable'] as const) {
+      const adapter: Pick<SupporterBillingAdapter, 'purchase'> = {
+        purchase: async (planId) => ({ status, planId, messageKey: 'supporter.paintedDoor.ack' }),
+      };
+      const out = await safePurchaseSupporterPlan(adapter, 'atelier_lifetime');
+      expect(out.acknowledged, status).toBe(false);
+      expect(out.result?.status, status).toBe(status);
+    }
+
+    // 비동기 reject 및 동기 throw 모두 unhandled rejection 없이 흡수
+    const rejectingAdapter: Pick<SupporterBillingAdapter, 'recordInterest' | 'purchase'> = {
+      recordInterest: async () => {
+        throw new Error('record_rejected');
+      },
+      purchase: async () => {
+        throw new Error('purchase_rejected');
+      },
+    };
+    expect(
+      await safeRecordSupporterInterest(rejectingAdapter, {
+        event: 'supporter_plan_tapped',
+        planId: 'supporter_yearly',
+        source: 'scroll_28',
+        locale: 'ko',
+      }),
+    ).toBe(false);
+    expect(await safePurchaseSupporterPlan(rejectingAdapter, 'supporter_yearly')).toEqual({
+      acknowledged: false,
+      result: null,
+    });
+
+    const syncThrowAdapter: Pick<SupporterBillingAdapter, 'recordInterest' | 'purchase'> = {
+      recordInterest: () => {
+        throw new Error('sync_record_throw');
+      },
+      purchase: () => {
+        throw new Error('sync_purchase_throw');
+      },
+    };
+    expect(
+      await safeRecordSupporterInterest(syncThrowAdapter, {
+        event: 'supporter_continue_free_tapped',
+        source: 'user_settings',
+        locale: 'en',
+      }),
+    ).toBe(false);
+    expect(await safePurchaseSupporterPlan(syncThrowAdapter, 'atelier_lifetime')).toEqual({
+      acknowledged: false,
+      result: null,
+    });
+
+    // SupporterSheet.tsx에서 handlePlanPress·handleContinueFree가 safe 헬퍼 + .catch() 방어와 acknowledged 분기를 연결했는지 확인
+    const src = readSrc('apps/mobile/src/screens/SupporterSheet.tsx');
+    expect(src).toContain('safeRecordSupporterInterest(activeAdapter, {');
+    expect(src).toContain('const { acknowledged } = await safePurchaseSupporterPlan(activeAdapter, planId);');
+    expect(src).toContain('setInterestNoted(acknowledged);');
+    expect(src).toContain("if (acknowledged && Platform.OS === 'ios')");
+    expect(src).not.toMatch(/setInterestNoted\(true\)/);
   });
 });
