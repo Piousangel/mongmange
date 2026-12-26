@@ -42,8 +42,10 @@ export const PAGES = [
   { path: '/en/recruit', file: 'en/recruit/index.html', lang: 'en', index: true, pair: '/recruit' },
   { path: '/try', file: 'try/index.html', lang: 'ko', index: true, pair: '/en/try' },
   { path: '/en/try', file: 'en/try/index.html', lang: 'en', index: true, pair: '/try' },
-  // 손으로 쓴 기존 페이지(B2) — 한·영 한 파일
-  { path: '/delete', file: 'delete/index.html', lang: 'ko', index: true, handwritten: true, appOnly: true },
+  // /delete · /en/delete: pages 모드에서는 site.mjs가 정적 삭제 안내(스크립트 0)를 생성하고,
+  // full 모드에서는 handwritten 폼(src/delete/index.html + en/delete/index.html, API_ORIGIN 연동)을 사용한다.
+  { path: '/delete', file: 'delete/index.html', lang: 'ko', index: true, pair: '/en/delete', deletePage: true },
+  { path: '/en/delete', file: 'en/delete/index.html', lang: 'en', index: true, pair: '/delete', deletePage: true },
   // 페이지만 모드 전용 404(Cloudflare Pages는 맨 위 404.html이 없으면 없는 주소에 첫 화면을 200으로 준다 — 12-13 총괄 curl).
   // 검색 제외. Firebase(전체 모드)는 기본 404가 있어 싣지 않는다
   { path: '/404', file: '404.html', lang: 'ko', index: false, pair: '/en', notFound: true },
@@ -56,8 +58,11 @@ export const PAGES = [
  */
 export const urlOf = (path, scope = 'full') => (scope === 'pages' && path !== '/' && path !== '/404' && !path.endsWith('/') ? `${path}/` : path);
 
-/** 범위에 실리는 페이지 — 페이지만 모드는 서버가 답하는 appOnly(/delete)를 뺀다(sitemap·llms.txt·링크·검사의 기준) */
-export const pagesOf = (scope = 'full') => PAGES.filter((pg) => (scope === 'pages' ? !pg.appOnly : !pg.notFound));
+/** 범위에 실리는 페이지 — deletePage는 full 모드에서 handwritten 폼, pages 모드에서 생성 안내 페이지로 동작한다 */
+export const pagesOf = (scope = 'full') =>
+  PAGES.filter((pg) => (scope === 'pages' ? !pg.appOnly : !pg.notFound)).map((pg) =>
+    pg.deletePage ? { ...pg, handwritten: scope === 'full' } : pg,
+  );
 
 /** 실제 렌더 캡처(D-04). 원본은 docs/app/ — 출처는 geo-v1.md 4절 */
 export const IMAGES = {
@@ -323,6 +328,7 @@ const HOME_CSS = [
   '.join-panel h2{margin-top:0}',
   '.join-lead{font-size:1.125rem;color:var(--ink);margin:0 0 1rem}',
   '.join-panel .mail{background:var(--paper)}',
+  '@media(max-width:39.99rem){header{flex-wrap:nowrap;gap:.5rem;padding-top:.25rem;padding-bottom:.25rem}header .home{flex:0 0 auto;min-height:3rem;min-width:3rem;white-space:nowrap}header nav{flex:1 1 auto;min-width:0;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}header nav::-webkit-scrollbar{display:none}header nav ul{flex-wrap:nowrap;gap:.25rem;font-size:.875rem}header nav a{min-height:3rem;min-width:3rem;padding:.25rem .45rem;white-space:nowrap}main{padding-top:.75rem}.hero-home{gap:1rem;padding:.25rem 0 2.25rem}.hero-stage{max-width:16.5rem;max-height:11rem}.hero-copy h1{margin:0 0 .45rem}.hero-copy .tagline{margin:0 0 .5rem}.hero-lead{margin:0 0 .75rem}.ios-alt,.try-alt{margin:.125rem 0 0}}',
   '@media(min-width:52rem){.hero-home{grid-template-columns:minmax(0,1.06fr) minmax(0,.94fr);gap:3.25rem;padding:3rem 0 4.75rem}.hero-stage{max-width:none}.home-sec{padding:4.5rem 0}.steps-cards,.trust-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:1.25rem}.not-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ire-frame{padding:2.25rem}.join-panel{padding:3rem 3rem 2.5rem;margin-top:2.5rem}}',
 ].join('');
 
@@ -426,7 +432,7 @@ ${body}
 </main>
 <footer>
   <p>${esc(u.footer)} · <span class="mailtext">${CONTACT}</span></p>
-  <ul>${u.nav.slice(1).map(([href, label]) => `<li><a href="${urlOf(href, scope)}">${esc(label)}</a></li>`).join('')}${scope === 'pages' ? '' : `<li><a href="/delete">${esc(u.delete)}</a></li>`}</ul>
+  <ul>${u.nav.slice(1).map(([href, label]) => `<li><a href="${urlOf(href, scope)}">${esc(label)}</a></li>`).join('')}<li><a href="${p('/delete', page.lang, scope)}">${esc(u.delete)}</a></li></ul>
 </footer>
 <!--/email_off-->
 </body>
@@ -497,7 +503,7 @@ ${joinCtaPair(u, ctaUrl, tryUrl, ctaExternal, 'actions')}
 <p>${esc(u.testerBtn)}</p>
 <p class="mail">${CONTACT}</p>
 <p class="note">${esc(u.iphone)}</p>
-<ul class="links"><li><a href="${p('/facts', lang, scope)}">${esc(u.factsH)}</a></li><li><a href="${p('/press', lang, scope)}">${esc(u.pressH)}</a></li><li><a href="${p('/privacy', lang, scope)}">${esc(u.nav[3][1])}</a></li>${scope === 'pages' ? '' : `<li><a href="/delete">${esc(u.delete)}</a></li>`}</ul></section>`;
+<ul class="links"><li><a href="${p('/facts', lang, scope)}">${esc(u.factsH)}</a></li><li><a href="${p('/press', lang, scope)}">${esc(u.pressH)}</a></li><li><a href="${p('/privacy', lang, scope)}">${esc(u.nav[3][1])}</a></li><li><a href="${p('/delete', lang, scope)}">${esc(u.delete)}</a></li></ul></section>`;
 }
 
 function facts(lang, mode, scope = 'full') {
@@ -531,6 +537,41 @@ function press(lang, scope = 'full') {
 <section aria-labelledby="video"><h2 id="video">${esc(u.videoH)}</h2><p class="box">${esc(u.videoBody)}</p></section>
 <section aria-labelledby="maker"><h2 id="maker">${esc(u.makerH)}</h2><p>${esc(u.makerBody)}</p></section>
 <section aria-labelledby="contact"><h2 id="contact">${esc(u.contactH)}</h2><p>${esc(u.contactBody)}</p><p class="mail">${CONTACT}</p></section>`;
+}
+
+/** 페이지만 모드(SITE_SCOPE=pages) 정적 데이터·계정 삭제 안내(스크립트 0 · 이메일 가림 해제 · KO/EN 대칭) */
+function deleteGuide(lang, scope = 'pages') {
+  const privacyHref = p('/privacy', lang, scope);
+  if (lang === 'en') {
+    return {
+      title: 'Delete your data and account',
+      description: 'How to delete on-device Mongmangi data and closed-test or launch-alert email addresses.',
+      body: `<h1>Delete your data and account</h1>
+<p><strong>Mongmangi</strong> does not require sign-in in the closed test build and keeps your progress quietly on your device.</p>
+<section aria-labelledby="del-device"><h2 id="del-device">Current closed test build</h2>
+<p>The closed test build does not create an account or send game data to a server. One quiet word typed each day is not stored, and all local data on your device (name, ink, strokes, daytime study records, and dream cards) is <strong>removed immediately when you uninstall the app</strong> or clear app storage in device settings.</p></section>
+<section aria-labelledby="del-email"><h2 id="del-email">Delete test sign-up or launch alert email</h2>
+<p>Email addresses submitted for closed testing or launch alerts are used only to register and contact testers, and are deleted automatically 30 days after the official launch. To delete yours earlier, send a request to the address below and we will remove it within 7 business days.</p>
+<p class="mail">${CONTACT}</p></section>
+<section aria-labelledby="del-cloud"><h2 id="del-cloud">After launch, if cloud backup is enabled</h2>
+<p>Once cloud backup or link sharing is available and turned on, you can delete server data right away inside the app (<strong>Studio Notebook → Delete what’s kept on the server</strong>) or from the web deletion form hosted at this URL without the app. Backup copies are cleared within 7 days.</p>
+<p><a href="${privacyHref}">Test Build Privacy Policy</a></p></section>`,
+    };
+  }
+  return {
+    title: '데이터 및 계정 삭제 안내',
+    description: '몽망이 키우기 앱의 기기 안 기록과 테스트 신청·출시 알림 이메일 삭제 방법을 안내해요.',
+    body: `<h1>데이터 및 계정 삭제 안내</h1>
+<p><strong>몽망이 키우기</strong> 테스트 빌드는 별도 가입이나 계정을 만들지 않고 기기 안에서 조용히 기록을 보관해요.</p>
+<section aria-labelledby="del-device"><h2 id="del-device">지금(비공개 테스트 빌드)</h2>
+<p>이 테스트 빌드는 계정을 만들지 않고 게임 기록을 서버로 보내지 않아요. 날마다 적는 한 마디 글자는 저장되지 않으며, 기기 안의 기록(몽망이 이름·먹·획·낮 서실 기록·꿈 카드)은 <strong>앱을 지우면 즉시 모두 삭제</strong>돼요.</p></section>
+<section aria-labelledby="del-email"><h2 id="del-email">테스트 신청 및 출시 알림 이메일 지우기</h2>
+<p>테스트 신청이나 출시 알림으로 남긴 이메일 주소는 테스터 등록과 연락에만 쓰고, 별도로 요청하지 않아도 정식 출시 30일 뒤 자동으로 파기돼요. 그 전에 먼저 지우고 싶으시면 아래 주소로 요청해 주세요. 확인 후 영업일 기준 7일 안에 지우고 안내해 드려요.</p>
+<p class="mail">${CONTACT}</p></section>
+<section aria-labelledby="del-cloud"><h2 id="del-cloud">정식 출시 후 클라우드 보관 기능을 켠 경우</h2>
+<p>정식 출시 이후 ‘맡겨 두기’나 ‘링크로 공유’를 켠 경우에는 앱 안 <strong>공방 노트 → 서버에 맡긴 것 지우기</strong>에서 즉시 삭제할 수 있고, 앱이 없을 때를 위한 웹 삭제 폼이 바로 이 주소에서 열려요. 서버 백업 사본은 최대 7일 안에 사라져요.</p>
+<p><a href="${privacyHref}">테스트 빌드 개인정보처리방침</a></p></section>`,
+  };
 }
 
 /** 출시 전 모드 /privacy 제목(llms.txt 링크 글) — 테스터판 H1과 같은 뜻 */
@@ -629,6 +670,12 @@ export function renderSite({ origin, privacyMd, mode = 'prelaunch', scope = 'ful
       ld = jsonLd('try', lang, origin, scope);
       scriptSrc = '/js/try-preview.js';
       extraCss = TRY_CSS;
+    } else if (page.deletePage) {
+      const d = deleteGuide(lang, scope);
+      title = `${d.title} · ${f.name}`;
+      description = d.description;
+      body = d.body;
+      ld = jsonLd('delete', lang, origin, scope);
     } else if (page.path.endsWith('/privacy')) {
       const md = mode === 'launch' ? privacyMd[lang] : privacyMd.tester?.[lang];
       if (typeof md !== 'string') throw new Error(`${mode === 'launch' ? '처리방침 정본' : '테스터판 방침'}(${lang})이 없다`);
@@ -703,8 +750,9 @@ ${list(ko.rows)}
 - [테스터 모집](${origin}${urlOf('/recruit', scope)}): Android 비공개 테스트 참여 안내, 신청 링크, 구글 그룹과 개인정보 안내
 - [15-second ink preview](${origin}${urlOf('/en/try', scope)}): interactive browser preview and 9:16 hanji dream postcard generator
 - [15초 한지 꿈 엽서 체험](${origin}${urlOf('/try', scope)}): 브라우저 안에서 즐기는 15초 체험과 9:16 한지 꿈 엽서 생성기
-${scope === 'pages' ? '' : `- [Delete your data](${origin}${urlOf('/delete', scope)}): how to delete what you stored on the server
-`}
+- [Delete your data](${origin}${urlOf('/en/delete', scope)}): how to delete on-device data, test emails, or server records
+- [데이터 삭제 안내](${origin}${urlOf('/delete', scope)}): 기기 안 기록·테스트 이메일·서버 보관 기록 삭제 안내
+
 ## Optional
 
 - [Home](${origin}${urlOf('/en', scope)}): pre-launch page and closed test information

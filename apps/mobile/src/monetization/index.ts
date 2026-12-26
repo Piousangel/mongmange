@@ -33,14 +33,17 @@ export {
   type SupporterScreen,
 } from './paywallGuard';
 export {
+  SUPPORTER_COMPARISON_ROWS,
   SUPPORTER_PLANS,
   createPaintedDoorSupporterAdapter,
   safePurchaseSupporterPlan,
   safeRecordSupporterInterest,
+  safeRestoreSupporterPlans,
   sanitizeSupporterInterestEvent,
   shouldAcknowledgeSupporterPurchase,
   type PaintedDoorSupporterAdapter,
   type SupporterBillingAdapter,
+  type SupporterComparisonRow,
   type SupporterInterestEvent,
   type SupporterInterestEventName,
   type SupporterPlan,

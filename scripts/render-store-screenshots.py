@@ -46,79 +46,79 @@ CSS_W, CSS_H = 645, 1398  # Rendered at --force-device-scale-factor=2 -> 1290x27
 SLIDE_COPY = {
     "01-grown-morning.png": {
         "ko": {
-            "h1": ["하루를 조용히 여는", "수묵 반려"],
-            "sub": "한지 위에서 자란 몽망이와 아침 꿈 카드",
+            "h1": ["보들보들 한옥 서실", "털실 몽망이"],
+            "sub": "낮엔 다정하게 놀고 밤엔 고요히 함께 잠들어요",
         },
         "en": {
-            "h1": ["A Quiet Ink Companion", "for Your Day"],
-            "sub": "Raised on hanji paper, with a dream card each morning",
+            "h1": ["Soft Wool Companion", "in a Hanok Study"],
+            "sub": "Play gently by day, rest quietly together by night",
         },
     },
     "02-night-water.png": {
         "ko": {
-            "h1": ["채점 없는 밤 물결,", "조용히 잠들어요"],
-            "sub": "연적의 물 한 방울, 몇 초 만에 바로 잠들어요",
+            "h1": ["밤 아홉 시부턴", "단둘의 고요"],
+            "sub": "밤엔 방문과 알림을 쉬고 잔잔한 서실에서 잠들어요",
         },
         "en": {
-            "h1": ["No Sleep Scores.", "Drift Into Ink Water."],
-            "sub": "One drop of water, and it settles to sleep in seconds",
+            "h1": ["Quiet Nights from", "Nine Until Dawn"],
+            "sub": "Visits pause at night for one quiet word by moonlight",
         },
     },
     "03-inkstone-word.png": {
         "ko": {
-            "h1": ["오늘의 한 마디를", "먹으로 남겨요"],
-            "sub": "벼루에 먹을 갈고 낱말을 건네면 몸짓으로 대답해요",
+            "h1": ["뭉실단 친구들의", "낮 서실 방문"],
+            "sub": "폭솜·졸구·뽀귄·도톨령이 작은 선물을 들고 와요",
         },
         "en": {
-            "h1": ["Grind Ink.", "Leave One Quiet Word."],
-            "sub": "Offer one word on the inkstone and watch it answer",
+            "h1": ["Daytime Visits from", "Four Cozy Friends"],
+            "sub": "Poksom, Jolgu, Ppogwin, and Dotolryeong bring tiny gifts",
         },
     },
     "04-hanji-postcard.png": {
         "ko": {
-            "h1": ["아침마다 도착하는", "9:16 한지 엽서"],
-            "sub": "적은 낱말과 개인 시각 없이, 간밤의 꿈만 담아 나눠요",
+            "h1": ["낮 먹빛이 번지는", "아침 한지 엽서"],
+            "sub": "다섯 빛깔 먹물과 간밤 꿈이 세로 한지 엽서로 남아요",
             "footer": "9:16 한지 꿈 엽서 · mongmang.ink",
         },
         "en": {
-            "h1": ["Morning Hanji Postcards", "Worth Sharing"],
-            "sub": "Deckled ink art with zero typed words or timestamps",
+            "h1": ["Daylight Ink Tints", "Your Morning Card"],
+            "sub": "Five ink shades and last night’s dream on vertical hanji",
             "footer": "9:16 Hanji Postcard · mongmang.ink",
         },
     },
     # === WIDGET_COPY_START ===
     "05-quiet-widget.png": {
         "ko": {
-            "h1": ["홈과 잠금 화면에", "조용히 머물러요"],
-            "sub": "계절과 낮밤의 한지 결만 남기는 iOS · Android 위젯",
+            "h1": ["간식 한 조각과", "서른 초 숨고르기"],
+            "sub": "곶감·약과·유자차 건네고 서실 위젯으로 하루를 이어가요",
             "weekday": "목요일",
             "name": "몽망이",
             "note_asleep": "밤물 위에서 쉬어요",
             "note_morning": "아침 한지 결",
             "note_evening": "저녁 먹빛이 스며요",
-            "caption": "iOS 홈 · 잠금 화면 위젯  ·  Android 한지 위젯",
+            "caption": "곶감 · 약과 · 유자차 · 먹물 원 숨고르기 · 한지 위젯",
         },
         "en": {
-            "h1": ["Quietly Present on", "Home & Lock Screen"],
-            "sub": "Seasonal hanji tones with zero counts or reminders",
+            "h1": ["One Tap for Snacks", "and Gentle Care"],
+            "sub": "Share persimmon, yakgwa, yuja tea, or a quiet thirty-second pause",
             "weekday": "Thursday",
             "name": "Mongmangi",
             "note_asleep": "Quiet ink at rest",
             "note_morning": "Morning hanji",
             "note_evening": "Evening ink settles",
-            "caption": "iOS Home & Lock Screen  ·  Android Hanji Widget",
+            "caption": "Snacks · Thirty-Second Ink Ring · Quiet Hanji Widget",
         },
     },
     # === WIDGET_COPY_END ===
     "06-offline-private.png": {
         "ko": {
-            "h1": ["하루를 걸러도", "그대로 반겨요"],
-            "sub": "달력이 아니라 함께 잔 잠으로 이어가는 스물여덟 밤",
+            "h1": ["하루 쉬어도 그대로인", "스물여덟 밤"],
+            "sub": "로그인과 점수 없이 언제든 같은 자리에서 기다려요",
             "trust": "로그인·추적 없음 · 마이크·카메라·위치 권한 0",
         },
         "en": {
-            "h1": ["Skip a Day.", "It Still Welcomes You."],
-            "sub": "Twenty-eight nights counted in shared sleeps, at your pace",
+            "h1": ["Skip a Day.", "Nothing Resets Here."],
+            "sub": "Twenty-eight nights at your pace with no sign-in or scores",
             "trust": "No Accounts · No Tracking · Offline First",
         },
     },
@@ -584,204 +584,64 @@ def header_html(copy: dict) -> str:
 # ---------------------------------------------------------------------------
 # Slide Builders (6 editorial templates)
 # ---------------------------------------------------------------------------
+def load_plush_rgba_uri(rel_path: str) -> str:
+    """Load a transparent 3D plush PNG as a data URI (Poksom is NEVER flipped horizontally)."""
+    im = Image.open(ROOT / rel_path).convert("RGBA")
+    return _to_data_uri(im, "PNG")
+
+
 def build_s1(lang: str) -> str:
     copy = SLIDE_COPY["01-grown-morning.png"][lang]
-    wash = load_wash_data_uri("yard", (242, 235, 222), 0.34)
-    scr = (
-        load_real_screen("docs/app/build1/02-ire-card-share-buttons.png", clean_dev_badge=True)
-        if lang == "ko"
-        else load_real_screen("docs/app/build1/06-ire-card-share-buttons.en.png", clean_dev_badge=True)
-    )
+    wash = load_wash_data_uri("yard", (247, 242, 232), 0.30)
+    scr = load_real_screen(f"docs/app/v2-store-screens/{lang}/01-day-study-home.png")
     return f"""<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><style>{base_css(lang, False)}</style></head>
     <body><div class="page">
       <div class="paper-grain"></div>
       <img class="wash" src="{wash}" alt=""/>
       {header_html(copy)}
       <main class="stage" style="padding-top: 12px; padding-bottom: 34px;">
-        {phone_markup(scr, dark=False, safe_bg="#E9E0D2")}
+        {phone_markup(scr, dark=False, safe_bg="#F7F2E8", capture_fit="cover")}
       </main>
     </div></body></html>"""
 
 
 def build_s2(lang: str) -> str:
     copy = SLIDE_COPY["02-night-water.png"][lang]
-    if lang == "ko":
-        scr = load_real_screen("docs/app/v8-three-tools/05-after-sleep-water.png", clean_dev_badge=True)
-        return f"""<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><style>{base_css(lang, True)}</style></head>
-        <body><div class="page">
-          <div class="night-glow"></div>
-          {header_html(copy)}
-          <main class="stage" style="padding-top: 12px; padding-bottom: 34px;">
-            {phone_markup(scr, dark=True, safe_bg="#12182A")}
-          </main>
-        </div></body></html>"""
-
-    # English S2: genuine Skia sleeping canvas + exact canonical apps/mobile/src/i18n/en.ts UI strings
-    # (v3.night: 'Night 1', v3.inkstone.label: 'Grind ink', v3.brush.label: 'Word', v3.dropper.label: 'Sleep').
-    scr = load_en_night_screen()
-    en_overlay_css = """
-    .en-night-stage {
-      position: relative;
-      width: 410.33px;
-      height: 888px;
-      margin: 0 auto;
-      flex: 0 0 888px;
-    }
-    .en-night-stage img.capture-fill {
-      width: 100%;
-      height: 100%;
-      display: block;
-    }
-    .en-night-title {
-      position: absolute;
-      left: 0;
-      right: 0;
-      top: 11.49%;
-      transform: translateY(-50%);
-      text-align: center;
-      font-family: 'Georgia', 'Baskerville', 'Iowan Old Style', serif;
-      font-size: 16.5px;
-      font-weight: 400;
-      letter-spacing: 0.015em;
-      color: #E9E2D2;
-      pointer-events: none;
-    }
-    .en-night-tool {
-      position: absolute;
-      top: 88.65%;
-      transform: translate(-50%, -50%);
-      font-family: -apple-system, 'SF Pro Text', 'Avenir Next', sans-serif;
-      font-size: 12px;
-      font-weight: 400;
-      letter-spacing: 0.005em;
-      white-space: nowrap;
-      pointer-events: none;
-    }
-    .en-night-tool.left { left: 19.87%; color: rgba(212, 214, 222, 0.34); }
-    .en-night-tool.mid  { left: 49.80%; color: rgba(188, 196, 218, 0.21); }
-    .en-night-tool.right { left: 79.74%; color: rgba(212, 214, 222, 0.34); }
-    """
-    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><style>{base_css("en", True)}{en_overlay_css}</style></head>
+    scr = load_real_screen(f"docs/app/v2-store-screens/{lang}/02-night-home.png")
+    return f"""<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><style>{base_css(lang, True)}</style></head>
     <body><div class="page">
       <div class="night-glow"></div>
       {header_html(copy)}
       <main class="stage" style="padding-top: 12px; padding-bottom: 34px;">
-        <div class="phone">
-          <div class="phone-screen dark" style="background: #12182A;">
-            <div class="status-bar light">
-              <span class="status-time">9:41</span>
-              <div class="status-icons">{status_icons_svg(True)}</div>
-            </div>
-            <div class="dynamic-island"></div>
-            <div class="safe-top" style="background: #12182A;"></div>
-            <div class="en-night-stage">
-              <img class="capture-fill" src="{scr}" alt=""/>
-              <div class="en-night-title">Night 1</div>
-              <span class="en-night-tool left">Grind ink</span>
-              <span class="en-night-tool mid">Word</span>
-              <span class="en-night-tool right">Sleep</span>
-            </div>
-            <div class="safe-bottom" style="background: #12182A;"></div>
-            <div class="home-bar light"></div>
-          </div>
-        </div>
+        {phone_markup(scr, dark=True, safe_bg="#141A2C", capture_fit="cover")}
       </main>
     </div></body></html>"""
 
 
 def build_s3(lang: str) -> str:
     copy = SLIDE_COPY["03-inkstone-word.png"][lang]
-    wash = load_wash_data_uri("path", (242, 235, 222), 0.32)
-    scr = (
-        load_real_screen("docs/app/v8-three-tools/03-release-mid-water.png", clean_dev_badge=True)
-        if lang == "ko"
-        else load_real_screen("docs/app/m2/en-390-9-call.png", clean_dev_badge=True)
-    )
-    safe_bg = "#E9E0D2"
-    return f"""<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><style>{base_css(lang, False)}</style></head>
-    <body><div class="page">
-      <div class="paper-grain"></div>
-      <img class="wash" src="{wash}" alt=""/>
-      {header_html(copy)}
-      <main class="stage" style="padding-top: 12px; padding-bottom: 24px;">
-        {phone_markup(scr, dark=False, safe_bg=safe_bg, safe_bottom_bg=safe_bg)}
-      </main>
-    </div></body></html>"""
-
-
-def build_s4(lang: str) -> str:
-    copy = SLIDE_COPY["04-hanji-postcard.png"][lang]
-    wash = load_wash_data_uri("shore", (242, 235, 222), 0.30)
-    if lang == "ko":
-        left_card = load_real_screen("docs/app/i18n-v1/ko-card-export.png")
-        right_card = load_real_screen("docs/app/i18n-v1/ko-card-916.png")
-        center_card = load_real_screen("docs/app/build1/share-ire-card-9x16.ko.png")
-    else:
-        left_card = load_real_screen("docs/app/i18n-v1/en-card-export.png")
-        right_card = load_real_screen("docs/app/i18n-v1/en-card-916.png")
-        center_card = load_real_screen("docs/app/build1/share-ire-card-9x16.en.png")
-
+    wash = load_wash_data_uri("path", (247, 242, 232), 0.28)
+    scr = load_real_screen(f"docs/app/v2-store-screens/{lang}/03-day-walk-mungsil.png")
+    poksom = load_plush_rgba_uri("apps/mobile/assets/plush/friends/poksom-welcome.png")
+    ppogwin = load_plush_rgba_uri("apps/mobile/assets/plush/friends/ppogwin-welcome.png")
     extra_css = """
-    .fan-wrap {
-      position: relative;
-      width: 645px;
-      height: 860px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      margin-top: -12px;
-    }
-    .pcard {
+    .friend-float {
       position: absolute;
-      border-radius: 22px;
-      overflow: hidden;
-      background: #141B29;
-      box-shadow: 0 32px 68px rgba(24, 20, 14, 0.34), 0 10px 24px rgba(24, 20, 14, 0.18);
-      border: 1px solid rgba(255, 255, 255, 0.14);
+      z-index: 8;
+      pointer-events: none;
+      filter: drop-shadow(0 16px 24px rgba(34, 24, 14, 0.24));
     }
-    .pcard img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
+    .friend-float.poksom {
+      left: 16px;
+      bottom: 42px;
+      width: 112px;
+      height: 112px;
     }
-    .pcard.left {
-      width: 318px;
-      height: 566px;
-      left: 14px;
-      top: 148px;
-      transform: rotate(-9deg);
-      opacity: 0.95;
-      z-index: 1;
-    }
-    .pcard.right {
-      width: 318px;
-      height: 566px;
-      right: 14px;
-      top: 148px;
-      transform: rotate(9deg);
-      opacity: 0.95;
-      z-index: 2;
-    }
-    .pcard.center {
-      width: 416px;
-      height: 740px;
-      left: 50%;
-      top: 48px;
-      transform: translateX(-50%);
-      z-index: 3;
-      box-shadow: 0 44px 92px rgba(20, 17, 12, 0.42), 0 18px 36px rgba(20, 17, 12, 0.22);
-    }
-    .gallery-caption {
-      margin-top: 26px;
-      padding: 12px 24px;
-      border-radius: 999px;
-      background: rgba(252, 249, 243, 0.84);
-      border: 1px solid rgba(196, 186, 168, 0.72);
-      font-size: 14.5px;
-      color: #554E45;
-      letter-spacing: 0.01em;
-      box-shadow: 0 8px 22px rgba(34, 28, 18, 0.07);
+    .friend-float.ppogwin {
+      right: 18px;
+      bottom: 52px;
+      width: 98px;
+      height: 98px;
     }
     """
     return f"""<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><style>{base_css(lang, False)}{extra_css}</style></head>
@@ -789,11 +649,87 @@ def build_s4(lang: str) -> str:
       <div class="paper-grain"></div>
       <img class="wash" src="{wash}" alt=""/>
       {header_html(copy)}
-      <main class="stage" style="justify-content: flex-start; padding-top: 28px;">
-        <div class="fan-wrap">
-          <div class="pcard left"><img src="{left_card}" alt=""/></div>
-          <div class="pcard right"><img src="{right_card}" alt=""/></div>
-          <div class="pcard center"><img src="{center_card}" alt=""/></div>
+      <main class="stage" style="padding-top: 12px; padding-bottom: 24px;">
+        {phone_markup(scr, dark=False, safe_bg="#F7F2E8", capture_fit="cover")}
+        <img class="friend-float poksom" src="{poksom}" alt=""/>
+        <img class="friend-float ppogwin" src="{ppogwin}" alt=""/>
+      </main>
+    </div></body></html>"""
+
+
+def build_s4(lang: str) -> str:
+    copy = SLIDE_COPY["04-hanji-postcard.png"][lang]
+    wash = load_wash_data_uri("shore", (247, 242, 232), 0.30)
+    mood_scr = load_real_screen(f"docs/app/v2-store-screens/{lang}/04-day-mood-ink.png")
+    morning_scr = load_real_screen(f"docs/app/v2-store-screens/{lang}/05-morning-scroll.png")
+
+    extra_css = """
+    .duo-wrap {
+      position: relative;
+      width: 645px;
+      height: 910px;
+      margin-top: 6px;
+    }
+    .duo-card {
+      position: absolute;
+      border-radius: 40px;
+      padding: 10px;
+      background: linear-gradient(145deg, #32302C 0%, #1C1B19 60%, #121110 100%);
+      box-shadow: 0 34px 72px rgba(24, 20, 14, 0.32), 0 12px 26px rgba(24, 20, 14, 0.16);
+    }
+    .duo-card-inner {
+      width: 100%;
+      height: 100%;
+      border-radius: 31px;
+      overflow: hidden;
+      background: #F7F2E8;
+    }
+    .duo-card img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center top;
+      display: block;
+    }
+    .duo-card.back {
+      width: 310px;
+      height: 672px;
+      left: 28px;
+      top: 122px;
+      transform: rotate(-5deg);
+      z-index: 1;
+    }
+    .duo-card.front {
+      width: 392px;
+      height: 848px;
+      left: 214px;
+      top: 26px;
+      transform: rotate(2deg);
+      z-index: 3;
+      box-shadow: 0 44px 92px rgba(20, 17, 12, 0.38), 0 18px 36px rgba(20, 17, 12, 0.20);
+    }
+    .gallery-caption {
+      margin-top: 18px;
+      padding: 12px 24px;
+      border-radius: 999px;
+      background: rgba(252, 249, 243, 0.88);
+      border: 1px solid rgba(196, 186, 168, 0.78);
+      font-size: 14.5px;
+      font-weight: 500;
+      color: #4A433B;
+      letter-spacing: 0.01em;
+      box-shadow: 0 8px 22px rgba(34, 28, 18, 0.08);
+    }
+    """
+    return f"""<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><style>{base_css(lang, False)}{extra_css}</style></head>
+    <body><div class="page">
+      <div class="paper-grain"></div>
+      <img class="wash" src="{wash}" alt=""/>
+      {header_html(copy)}
+      <main class="stage" style="justify-content: flex-start; padding-top: 14px;">
+        <div class="duo-wrap">
+          <div class="duo-card back"><div class="duo-card-inner"><img src="{mood_scr}" alt=""/></div></div>
+          <div class="duo-card front"><div class="duo-card-inner"><img src="{morning_scr}" alt=""/></div></div>
         </div>
         <div class="gallery-caption">{html.escape(copy["footer"])}</div>
       </main>
@@ -802,224 +738,103 @@ def build_s4(lang: str) -> str:
 
 def build_s5(lang: str) -> str:
     copy = SLIDE_COPY["05-quiet-widget.png"][lang]
-    wash = load_wash_data_uri("field", (242, 235, 222), 0.28)
-    lock_wall = load_dark_mist_uri("shore")
+    wash = load_wash_data_uri("field", (247, 242, 232), 0.26)
+    care_scr = load_real_screen(f"docs/app/v2-store-screens/{lang}/06-day-care-breath.png")
     serif = "'AppleMyungjo', 'Nanum Myeongjo', serif" if lang == "ko" else "'Georgia', 'Baskerville', serif"
-
-    svg_lock_circ = mong_widget_svg("asleep", dark=True, accented=True, size=42)
-    svg_lock_rect = mong_widget_svg("asleep", dark=True, accented=True, size=40)
-    svg_small_day = mong_widget_svg("awake", dark=False, accented=False, size=92)
-    svg_small_night = mong_widget_svg("asleep", dark=True, accented=False, size=92)
-    svg_med_dusk = mong_widget_svg("sleepy", dark=False, accented=False, size=106)
+    svg_small_day = mong_widget_svg("awake", dark=False, accented=False, size=70)
+    svg_small_night = mong_widget_svg("asleep", dark=True, accented=False, size=70)
 
     extra_css = f"""
-    .widget-showcase {{
-      width: 548px;
-      display: flex;
-      flex-direction: column;
-      gap: 32px;
-      margin-top: 14px;
-    }}
-    /* Authentic iOS Lock Screen surface */
-    .lock-panel {{
+    .hybrid-wrap {{
       position: relative;
-      width: 100%;
-      height: 312px;
-      border-radius: 40px;
-      overflow: hidden;
-      background: #141B29;
-      box-shadow: 0 30px 64px rgba(22, 26, 36, 0.34), 0 10px 24px rgba(22, 26, 36, 0.20), inset 0 0 0 1.5px rgba(255,255,255,0.14);
+      width: 560px;
       display: flex;
       flex-direction: column;
       align-items: center;
-      padding: 28px 30px 30px 30px;
+      gap: 18px;
+      margin-top: 10px;
     }}
-    .lock-panel img.wall {{
-      position: absolute;
-      inset: 0;
+    .care-frame {{
+      width: 424px;
+      height: 706px;
+      padding: 10px;
+      border-radius: 50px;
+      background: linear-gradient(145deg, #32302C 0%, #1C1B19 60%, #121110 100%);
+      box-shadow: 0 32px 68px rgba(34, 28, 18, 0.24), 0 12px 24px rgba(34, 28, 18, 0.14);
+    }}
+    .care-inner {{
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 40px;
+      overflow: hidden;
+      background: #F7F2E8;
+    }}
+    .care-inner img {{
       width: 100%;
       height: 100%;
       object-fit: cover;
-      opacity: 0.92;
-      filter: blur(1px);
+      object-position: center top;
+      display: block;
     }}
-    .lock-content {{
-      position: relative;
-      z-index: 2;
-      width: 100%;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-    }}
-    .lock-weekday {{
-      font-size: 16px;
-      font-weight: 500;
-      color: rgba(244, 240, 232, 0.82);
-      letter-spacing: 0.02em;
-    }}
-    .lock-clock {{
-      margin-top: 2px;
-      font-family: -apple-system, 'SF Pro Display', 'Avenir Next', sans-serif;
-      font-size: 74px;
-      font-weight: 600;
-      line-height: 1.02;
-      letter-spacing: -0.02em;
-      color: rgba(250, 247, 240, 0.95);
-    }}
-    .lock-widgets-row {{
-      margin-top: 22px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 18px;
-    }}
-    /* Exact MongWidget.swift .accessoryCircular (silhouette ONLY, zero numbers) */
-    .acc-circular {{
-      width: 78px;
-      height: 78px;
-      border-radius: 50%;
-      background: rgba(255, 255, 255, 0.14);
-      backdrop-filter: blur(16px);
-      border: 1px solid rgba(255, 255, 255, 0.20);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }}
-    /* Exact MongWidget.swift .accessoryRectangular (silhouette + name + short note) */
-    .acc-rect {{
-      height: 78px;
-      min-width: 282px;
-      padding: 0 22px 0 16px;
-      border-radius: 24px;
-      background: rgba(255, 255, 255, 0.14);
-      backdrop-filter: blur(16px);
-      border: 1px solid rgba(255, 255, 255, 0.20);
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }}
-    .acc-rect-text {{
-      display: flex;
-      flex-direction: column;
-      gap: 3px;
-    }}
-    .acc-name {{
-      font-family: {serif};
-      font-size: 18px;
-      font-weight: 600;
-      color: rgba(252, 249, 243, 0.95);
-      line-height: 1.2;
-    }}
-    .acc-note {{
-      font-family: {serif};
-      font-size: 14px;
-      color: rgba(242, 236, 224, 0.78);
-      line-height: 1.2;
-    }}
-    /* Authentic iOS Home Screen Widget Grid (2x .systemSmall + 1x .systemMedium) */
-    .home-row {{
+    .widget-duo {{
+      width: 548px;
       display: grid;
       grid-template-columns: 1fr 1fr;
-      gap: 24px;
+      gap: 18px;
     }}
     .w-card {{
       position: relative;
-      border-radius: 38px;
-      overflow: hidden;
-      box-shadow: 0 24px 52px rgba(34, 28, 18, 0.16), 0 8px 18px rgba(34, 28, 18, 0.09);
-    }}
-    .w-card::after {{
-      content: "";
-      position: absolute;
-      inset: 0;
-      pointer-events: none;
-      background: radial-gradient(circle at 10% 8%, rgba(255,255,255,0.34), transparent 58%);
-    }}
-    .w-card.night::after {{
-      background: radial-gradient(circle at 10% 8%, rgba(255,255,255,0.07), transparent 58%);
-    }}
-    .w-small {{
-      height: 262px;
-      padding: 24px 20px;
+      height: 196px;
+      border-radius: 32px;
+      padding: 18px 16px;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       text-align: center;
+      box-shadow: 0 20px 42px rgba(34, 28, 18, 0.16), 0 6px 14px rgba(34, 28, 18, 0.09);
     }}
-    .w-small.hanji {{
+    .w-card.hanji {{
       background: #EFE8DA;
-      border: 1px solid rgba(196, 186, 168, 0.72);
+      border: 1.5px solid rgba(196, 186, 168, 0.78);
     }}
-    .w-small.night {{
+    .w-card.night {{
       background: #181C28;
-      border: 1px solid rgba(120, 134, 162, 0.28);
-    }}
-    .w-medium {{
-      height: 222px;
-      padding: 26px 34px;
-      background: #E8DFCE;
-      border: 1px solid rgba(188, 177, 158, 0.76);
-      display: flex;
-      align-items: center;
-      gap: 28px;
+      border: 1.5px solid rgba(120, 134, 162, 0.32);
     }}
     .seal-dot {{
-      width: 11px;
-      height: 11px;
-      border-radius: 3px;
-      background: #B84033;
-      flex-shrink: 0;
-    }}
-    .seal-dot.corner {{
       position: absolute;
-      top: 22px;
-      right: 22px;
+      top: 18px;
+      right: 18px;
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+      background: #B83B22;
     }}
     .w-name {{
       font-family: {serif};
-      font-size: 22px;
+      font-size: 19px;
       font-weight: 700;
       color: #2B2A28;
-      line-height: 1.25;
-      margin-top: 10px;
+      margin-top: 6px;
     }}
     .w-card.night .w-name {{ color: #E9E2D2; }}
     .w-note {{
       font-family: {serif};
-      font-size: 15.5px;
-      color: #6B665C;
-      margin-top: 4px;
-      line-height: 1.3;
+      font-size: 13.5px;
+      color: #5F554C;
+      margin-top: 3px;
     }}
     .w-card.night .w-note {{ color: #BFB8A8; }}
-    .w-med-copy {{
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }}
-    .w-med-title-row {{
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }}
-    .w-med-name {{
-      font-family: {serif};
-      font-size: 27px;
-      font-weight: 700;
-      color: #2B2A28;
-      line-height: 1.2;
-    }}
-    .w-med-note {{
-      font-family: {serif};
-      font-size: 18px;
-      color: #5E584F;
-      line-height: 1.35;
-    }}
     .platform-caption {{
-      margin-top: 22px;
-      font-size: 14.5px;
-      color: #686055;
+      padding: 11px 22px;
+      border-radius: 999px;
+      background: rgba(252, 249, 243, 0.88);
+      border: 1px solid rgba(196, 186, 168, 0.76);
+      font-size: 14px;
+      font-weight: 500;
+      color: #4A433B;
       letter-spacing: 0.01em;
     }}
     """
@@ -1029,74 +844,46 @@ def build_s5(lang: str) -> str:
       <div class="paper-grain"></div>
       <img class="wash" src="{wash}" alt=""/>
       {header_html(copy)}
-      <main class="stage" style="justify-content: flex-start; padding-top: 34px;">
-        <div class="widget-showcase">
-          <section class="lock-panel">
-            <img class="wall" src="{lock_wall}" alt=""/>
-            <div class="lock-content">
-              <div class="lock-weekday">{html.escape(copy["weekday"])}</div>
-              <div class="lock-clock">9:41</div>
-              <div class="lock-widgets-row">
-                <div class="acc-circular">{svg_lock_circ}</div>
-                <div class="acc-rect">
-                  {svg_lock_rect}
-                  <div class="acc-rect-text">
-                    <span class="acc-name">{html.escape(copy["name"])}</span>
-                    <span class="acc-note">{html.escape(copy["note_asleep"])}</span>
-                  </div>
-                </div>
-              </div>
+      <main class="stage" style="justify-content: flex-start; padding-top: 14px;">
+        <div class="hybrid-wrap">
+          <div class="care-frame">
+            <div class="care-inner">
+              <img src="{care_scr}" alt=""/>
             </div>
-          </section>
-
-          <section class="home-row">
-            <div class="w-card w-small hanji">
-              <span class="seal-dot corner"></span>
+          </div>
+          <section class="widget-duo">
+            <div class="w-card hanji">
+              <span class="seal-dot"></span>
               {svg_small_day}
               <div class="w-name">{html.escape(copy["name"])}</div>
               <div class="w-note">{html.escape(copy["note_morning"])}</div>
             </div>
-            <div class="w-card w-small night">
-              <span class="seal-dot corner"></span>
+            <div class="w-card night">
+              <span class="seal-dot"></span>
               {svg_small_night}
               <div class="w-name">{html.escape(copy["name"])}</div>
               <div class="w-note">{html.escape(copy["note_asleep"])}</div>
             </div>
           </section>
-
-          <section class="w-card w-medium">
-            {svg_med_dusk}
-            <div class="w-med-copy">
-              <div class="w-med-title-row">
-                <span class="w-med-name">{html.escape(copy["name"])}</span>
-                <span class="seal-dot"></span>
-              </div>
-              <div class="w-med-note">{html.escape(copy["note_evening"])}</div>
-            </div>
-          </section>
+          <div class="platform-caption">{html.escape(copy["caption"])}</div>
         </div>
-        <div class="platform-caption">{html.escape(copy["caption"])}</div>
       </main>
     </div></body></html>"""
 
 
 def build_s6(lang: str) -> str:
     copy = SLIDE_COPY["06-offline-private.png"][lang]
-    wash = load_wash_data_uri("field", (242, 235, 222), 0.26)
-    scr = (
-        load_real_screen("docs/app/build1/share-ire-scroll-9x16.ko.png")
-        if lang == "ko"
-        else load_real_screen("docs/app/build1/share-ire-scroll-9x16.en.png")
-    )
+    wash = load_wash_data_uri("field", (247, 242, 232), 0.26)
+    scr = load_real_screen(f"docs/app/v2-store-screens/{lang}/07-walk-shelf-scroll.png")
     extra_css = """
     .trust-strip {
-      margin-top: 26px;
+      margin-top: 22px;
       padding: 13px 26px;
       border-radius: 999px;
-      background: rgba(252, 249, 243, 0.88);
-      border: 1px solid rgba(196, 186, 168, 0.78);
+      background: rgba(252, 249, 243, 0.90);
+      border: 1px solid rgba(196, 186, 168, 0.80);
       font-size: 14.5px;
-      font-weight: 500;
+      font-weight: 600;
       color: #423D36;
       letter-spacing: -0.01em;
       box-shadow: 0 10px 24px rgba(34, 28, 18, 0.08);
@@ -1108,7 +895,7 @@ def build_s6(lang: str) -> str:
       <img class="wash" src="{wash}" alt=""/>
       {header_html(copy)}
       <main class="stage" style="padding-top: 8px; padding-bottom: 18px;">
-        {phone_markup(scr, dark=False, extra_style="width: 432px; height: 910px;", object_pos="center top", safe_bg="#EFE8DA", capture_fit="contain")}
+        {phone_markup(scr, dark=False, extra_style="width: 432px; height: 916px;", object_pos="center top", safe_bg="#F7F2E8", capture_fit="cover")}
         <div class="trust-strip">{html.escape(copy["trust"])}</div>
       </main>
     </div></body></html>"""

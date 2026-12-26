@@ -1,9 +1,9 @@
-// 3D 부클 플러시 몽망이 & 뭉실단 친구 RN 렌더러.
+// 3D 부클 플러시 몽망이 & 뭉실단 친구 RN 렌더러(v7 촉각 크래프트).
 // - 풀컬러 3D PNG 직출력(BlendColor srcIn 절대 미사용, 구형 옆 작대기/검은 덩어리 0%).
-// - react-native-reanimated 4.7.1 스프링 호흡 · 쓰다듬기 바운스 모션(useReduceMotion 존중).
+// - 3단계 스쿼시-스트레치 Reanimated 4.7.1 스프링 + 접지 그림자(AO) 역연동 + Skia 무밴딩 밤 글로우.
 // - 폭솜은 정면 기준 왼쪽 귀 접힘이 정본이므로 scaleX(-1) 좌우반전을 원천 차단한다.
 import { useEffect } from 'react';
-import { Image, Platform, StyleSheet, View, type ViewStyle } from 'react-native';
+import { Image, StyleSheet, View, type ViewStyle } from 'react-native';
 import Animated, {
   Easing,
   cancelAnimation,
@@ -21,17 +21,20 @@ import {
   type MungsilFriendId,
   type PlushPoseId,
 } from '../assets/plushRegistry';
+import { NightRadialGlow } from './NightAmbientSkia';
 import { useReduceMotion } from './reduceMotion';
 
 export interface PlushMongmangiProps {
   pose?: PlushPoseId;
   size?: number;
-  /** 쓰다듬기·간식 등 바운스 트리거 키(바뀔 때마다 스프링 점프) */
+  /** 쓰다듬기·간식 등 바운스 트리거 키(바뀔 때마다 3단계 플러시 스프링) */
   bounceKey?: number;
   /** 고요한 호흡 모션 ON/OFF */
   breathing?: boolean;
-  /** 밤 모드 은은한 달빛 후광 */
+  /** 밤 모드 은은한 Skia 달빛 후광 & 5.6초 깊은 수면 호흡 */
   nightGlow?: boolean;
+  /** 접지 그림자(AO) 표시 여부(기본 true) */
+  groundShadow?: boolean;
   /** 애도/K3 저채도 고요 모드 */
   mourn?: boolean;
   accessibilityLabel?: string;
@@ -45,6 +48,7 @@ export function PlushMongmangi({
   bounceKey = 0,
   breathing = true,
   nightGlow = false,
+  groundShadow = true,
   mourn = false,
   accessibilityLabel,
   testID = 'plush-mongmangi',
@@ -53,7 +57,9 @@ export function PlushMongmangi({
   const reducedMotion = useReduceMotion();
   const breath = useSharedValue(0);
   const hop = useSharedValue(0);
-  const squish = useSharedValue(1);
+  const scaleXVal = useSharedValue(1);
+  const scaleYVal = useSharedValue(1);
+  const tiltDeg = useSharedValue(0);
 
   useEffect(() => {
     if (reducedMotion || !breathing || mourn) {
@@ -61,10 +67,11 @@ export function PlushMongmangi({
       breath.value = 0;
       return;
     }
+    const halfDuration = nightGlow ? 2800 : 1900;
     breath.value = withRepeat(
       withSequence(
-        withTiming(1, { duration: 1900, easing: Easing.inOut(Easing.sin) }),
-        withTiming(0, { duration: 1900, easing: Easing.inOut(Easing.sin) }),
+        withTiming(1, { duration: halfDuration, easing: Easing.inOut(Easing.sin) }),
+        withTiming(0, { duration: halfDuration, easing: Easing.inOut(Easing.sin) }),
       ),
       -1,
       false,
@@ -72,33 +79,63 @@ export function PlushMongmangi({
     return () => {
       cancelAnimation(breath);
     };
-  }, [reducedMotion, breathing, mourn, breath]);
+  }, [reducedMotion, breathing, mourn, nightGlow, breath]);
 
   useEffect(() => {
     if (bounceKey <= 0 || reducedMotion || mourn) return;
+    // Phase A (눌림 95ms) → Phase B (보들 반동) → Phase C (안착)
     hop.value = withSequence(
-      withSpring(-10, { damping: 12, stiffness: 280 }),
-      withSpring(0, { damping: 14, stiffness: 220 }),
+      withTiming(4, { duration: 95, easing: Easing.out(Easing.quad) }),
+      withSpring(-8, { damping: 11, stiffness: 300, mass: 0.85 }),
+      withSpring(0, { damping: 15, stiffness: 210, mass: 0.9 }),
     );
-    squish.value = withSequence(
-      withTiming(1.05, { duration: 110 }),
-      withSpring(1, { damping: 14, stiffness: 240 }),
+    scaleYVal.value = withSequence(
+      withTiming(0.91, { duration: 95, easing: Easing.out(Easing.quad) }),
+      withSpring(1.04, { damping: 11, stiffness: 300, mass: 0.85 }),
+      withSpring(1, { damping: 15, stiffness: 210, mass: 0.9 }),
     );
-  }, [bounceKey, reducedMotion, mourn, hop, squish]);
+    scaleXVal.value = withSequence(
+      withTiming(1.07, { duration: 95, easing: Easing.out(Easing.quad) }),
+      withSpring(0.97, { damping: 11, stiffness: 300, mass: 0.85 }),
+      withSpring(1, { damping: 15, stiffness: 210, mass: 0.9 }),
+    );
+    tiltDeg.value = withSequence(
+      withTiming(-2.2, { duration: 95, easing: Easing.out(Easing.quad) }),
+      withSpring(1.8, { damping: 11, stiffness: 300, mass: 0.85 }),
+      withSpring(0, { damping: 15, stiffness: 210, mass: 0.9 }),
+    );
+  }, [bounceKey, reducedMotion, mourn, hop, scaleXVal, scaleYVal, tiltDeg]);
 
   const animStyle = useAnimatedStyle(() => {
     if (reducedMotion) {
-      return { transform: [{ translateY: 0 }, { scale: 1 }] };
+      return { transform: [{ translateY: 0 }, { scaleX: 1 }, { scaleY: 1 }, { rotate: '0deg' }] };
     }
-    const breathY = -breath.value * 3.5;
-    const breathScale = 1 + breath.value * 0.018;
+    const breathY = nightGlow ? -breath.value * 2.2 : -breath.value * 3.2;
+    const bScaleX = 1 + breath.value * (nightGlow ? 0.008 : 0.012);
+    const bScaleY = 1 + breath.value * (nightGlow ? 0.016 : 0.018);
     return {
       transform: [
         { translateY: breathY + hop.value },
-        { scale: breathScale * squish.value },
+        { scaleX: bScaleX * scaleXVal.value },
+        { scaleY: bScaleY * scaleYVal.value },
+        { rotate: `${tiltDeg.value}deg` },
       ],
     };
   });
+
+  const shadowStyle = useAnimatedStyle(() => {
+    if (reducedMotion) {
+      return { opacity: 1, transform: [{ scaleX: 1 }] };
+    }
+    const sx = Math.max(0.82, Math.min(1.14, 1 + hop.value * 0.015 - breath.value * 0.025));
+    const op = Math.max(0.55, Math.min(1.15, 1 + hop.value * 0.035));
+    return { opacity: op, transform: [{ scaleX: sx }] };
+  });
+
+  const outerShadowW = Math.round(size * 0.74);
+  const outerShadowH = Math.max(12, Math.round(size * 0.13));
+  const coreShadowW = Math.round(size * 0.5);
+  const coreShadowH = Math.max(7, Math.round(size * 0.075));
 
   return (
     <View
@@ -108,51 +145,40 @@ export function PlushMongmangi({
       accessibilityLabel={accessibilityLabel}
       testID={testID}
     >
-      {nightGlow &&
-        (Platform.OS === 'web' ? (
+      {nightGlow ? <NightRadialGlow size={Math.round(size * 1.42)} variant="plush" /> : null}
+      {groundShadow && !mourn ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.shadowWrap,
+            { bottom: Math.max(2, Math.round(size * 0.03)) },
+            shadowStyle,
+          ]}
+        >
           <View
-            pointerEvents="none"
             style={[
-              styles.nightGlowWeb,
+              styles.shadowOuter,
               {
-                width: size * 1.46,
-                height: size * 1.46,
-                borderRadius: size * 0.73,
+                width: outerShadowW,
+                height: outerShadowH,
+                borderRadius: outerShadowH,
+                backgroundColor: nightGlow ? 'rgba(6, 10, 20, 0.34)' : 'rgba(72, 46, 24, 0.12)',
               },
             ]}
           />
-        ) : (
-          <>
-            <View
-              pointerEvents="none"
-              style={[
-                styles.nightGlowStep1,
-                { width: size * 1.32, height: size * 1.32, borderRadius: size * 0.66 },
-              ]}
-            />
-            <View
-              pointerEvents="none"
-              style={[
-                styles.nightGlowStep2,
-                { width: size * 1.12, height: size * 1.12, borderRadius: size * 0.56 },
-              ]}
-            />
-            <View
-              pointerEvents="none"
-              style={[
-                styles.nightGlowStep3,
-                { width: size * 0.92, height: size * 0.92, borderRadius: size * 0.46 },
-              ]}
-            />
-            <View
-              pointerEvents="none"
-              style={[
-                styles.nightGlowStep4,
-                { width: size * 0.72, height: size * 0.72, borderRadius: size * 0.36 },
-              ]}
-            />
-          </>
-        ))}
+          <View
+            style={[
+              styles.shadowCore,
+              {
+                width: coreShadowW,
+                height: coreShadowH,
+                borderRadius: coreShadowH,
+                backgroundColor: nightGlow ? 'rgba(6, 10, 20, 0.48)' : 'rgba(54, 32, 14, 0.22)',
+              },
+            ]}
+          />
+        </Animated.View>
+      ) : null}
       <Animated.View style={[styles.imgWrap, animStyle, mourn && styles.mournTone]}>
         <Image
           source={getPlushPoseSource(pose)}
@@ -172,6 +198,7 @@ export interface MungsilFriendPlushProps {
   bounceKey?: number;
   /** 폭솜은 내부 가드로 음수 스케일이 원천 차단된다 */
   scaleX?: number;
+  groundShadow?: boolean;
   accessibilityLabel?: string;
   testID?: string;
   style?: ViewStyle;
@@ -183,6 +210,7 @@ export function MungsilFriendPlush({
   size = 112,
   bounceKey = 0,
   scaleX = 1,
+  groundShadow = true,
   accessibilityLabel,
   testID,
   style,
@@ -191,6 +219,8 @@ export function MungsilFriendPlush({
   const safeX = safeFriendScaleX(friendId, scaleX);
   const floatY = useSharedValue(0);
   const pop = useSharedValue(0);
+  const tilt = useSharedValue(0);
+  const squishY = useSharedValue(1);
 
   useEffect(() => {
     if (reducedMotion) {
@@ -213,20 +243,61 @@ export function MungsilFriendPlush({
 
   useEffect(() => {
     if (bounceKey <= 0 || reducedMotion) return;
-    pop.value = withSequence(
-      withSpring(-8, { damping: 12, stiffness: 280 }),
-      withSpring(0, { damping: 14, stiffness: 220 }),
-    );
-  }, [bounceKey, reducedMotion, pop]);
+    if (friendId === 'poksom') {
+      // 폭솜: 왼쪽 접힌 귀 강조 갸우뚱 (scaleX >= 0 불변)
+      pop.value = withSequence(
+        withSpring(-6, { damping: 13, stiffness: 240, mass: 0.9 }),
+        withSpring(0, { damping: 14, stiffness: 220, mass: 0.9 }),
+      );
+      tilt.value = withSequence(
+        withTiming(-2.5, { duration: 110, easing: Easing.out(Easing.quad) }),
+        withSpring(1.5, { damping: 13, stiffness: 240, mass: 0.9 }),
+        withSpring(0, { damping: 15, stiffness: 210, mass: 0.9 }),
+      );
+    } else if (friendId === 'jolgu') {
+      // 졸구: 느긋한 좌우 흔들림
+      tilt.value = withSequence(
+        withSpring(-3, { damping: 16, stiffness: 150, mass: 1.15 }),
+        withSpring(3, { damping: 16, stiffness: 150, mass: 1.15 }),
+        withSpring(0, { damping: 16, stiffness: 160, mass: 1.1 }),
+      );
+    } else if (friendId === 'ppogwin') {
+      // 뽀귄: 딱 떨어지는 배달 점프
+      pop.value = withSequence(
+        withSpring(-9, { damping: 12, stiffness: 310, mass: 0.8 }),
+        withSpring(0, { damping: 13, stiffness: 260, mass: 0.85 }),
+      );
+    } else {
+      // 도톨령: 둥근 포근 안착
+      squishY.value = withSequence(
+        withTiming(0.93, { duration: 95, easing: Easing.out(Easing.quad) }),
+        withSpring(1.03, { damping: 14, stiffness: 220, mass: 1.0 }),
+        withSpring(1, { damping: 15, stiffness: 210, mass: 1.0 }),
+      );
+    }
+  }, [bounceKey, reducedMotion, friendId, pop, tilt, squishY]);
 
   const animStyle = useAnimatedStyle(() => ({
     transform: [
       { translateY: reducedMotion ? 0 : floatY.value + pop.value },
       { scaleX: safeX },
+      { scaleY: reducedMotion ? 1 : squishY.value },
+      { rotate: reducedMotion ? '0deg' : `${tilt.value}deg` },
     ],
   }));
 
+  const shadowStyle = useAnimatedStyle(() => {
+    if (reducedMotion) return { opacity: 1, transform: [{ scaleX: 1 }] };
+    const lift = floatY.value + pop.value;
+    const sx = Math.max(0.82, Math.min(1.08, 1 + lift * 0.018));
+    return { opacity: Math.max(0.55, 1 + lift * 0.03), transform: [{ scaleX: sx }] };
+  });
+
   const src = getFriendPoseSource(friendId, variant);
+  const outerW = Math.round(size * 0.68);
+  const outerH = Math.max(9, Math.round(size * 0.13));
+  const coreW = Math.round(size * 0.46);
+  const coreH = Math.max(6, Math.round(size * 0.075));
 
   return (
     <View
@@ -236,6 +307,39 @@ export function MungsilFriendPlush({
       accessibilityLabel={accessibilityLabel}
       testID={testID ?? `mungsil-friend-${friendId}`}
     >
+      {groundShadow && size >= 64 ? (
+        <Animated.View
+          pointerEvents="none"
+          style={[
+            styles.shadowWrap,
+            { bottom: Math.max(1, Math.round(size * 0.02)) },
+            shadowStyle,
+          ]}
+        >
+          <View
+            style={[
+              styles.shadowOuter,
+              {
+                width: outerW,
+                height: outerH,
+                borderRadius: outerH,
+                backgroundColor: 'rgba(78, 50, 30, 0.11)',
+              },
+            ]}
+          />
+          <View
+            style={[
+              styles.shadowCore,
+              {
+                width: coreW,
+                height: coreH,
+                borderRadius: coreH,
+                backgroundColor: 'rgba(58, 36, 18, 0.2)',
+              },
+            ]}
+          />
+        </Animated.View>
+      ) : null}
       <Animated.View style={[styles.imgWrap, animStyle]}>
         <Image
           source={src}
@@ -252,29 +356,15 @@ const styles = StyleSheet.create({
   wrap: { alignItems: 'center', justifyContent: 'center' },
   imgWrap: { alignItems: 'center', justifyContent: 'center' },
   mournTone: { opacity: 0.78 },
-  nightGlowWeb: {
+  shadowWrap: {
     position: 'absolute',
-    ...(Platform.OS === 'web'
-      ? ({
-          backgroundImage:
-            'radial-gradient(circle at 50% 52%, rgba(244, 212, 152, 0.24) 0%, rgba(214, 178, 108, 0.14) 34%, rgba(201, 164, 92, 0.05) 56%, rgba(201, 164, 92, 0) 74%)',
-        } as ViewStyle)
-      : {}),
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  nightGlowStep1: {
+  shadowOuter: {
     position: 'absolute',
-    backgroundColor: 'rgba(201, 164, 92, 0.025)',
   },
-  nightGlowStep2: {
+  shadowCore: {
     position: 'absolute',
-    backgroundColor: 'rgba(214, 178, 108, 0.04)',
-  },
-  nightGlowStep3: {
-    position: 'absolute',
-    backgroundColor: 'rgba(232, 198, 132, 0.055)',
-  },
-  nightGlowStep4: {
-    position: 'absolute',
-    backgroundColor: 'rgba(244, 212, 152, 0.075)',
   },
 });

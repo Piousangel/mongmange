@@ -29,17 +29,26 @@ import {
   pickTodayCareRoutines,
   pickTodayMungsilVisit,
   pickTodayWalkLetter,
+  resolveTodayMungsilFriend,
 } from '../src/content/daytimeContent';
 import { evaluateDayStudioGuard, isDayStudioStateR11Clean } from '../src/dayStudio/dayStudioGuard';
 import {
   DAY_STUDIO_STORAGE_KEY,
+  claimIreWeekKeepsake,
+  claimMungsilAlbumReward,
   completeDayBreath,
   completeDayCareRoutine,
+  dismissFirst60Guide,
+  ensureTodayAssignedFriend,
   exchangeMungsilGift,
   getDayStudioState,
   giveDaySnack,
+  isSupporterDismissedRecently,
+  markFirstMorningSeen,
   recordCrisisOrMournAt,
   recordDayPet,
+  recordPostcardShared,
+  recordSupporterDismissed,
   resetDayStudioState,
   selectDayMoodInk,
   setMungsilVisitorsEnabled,
@@ -242,5 +251,57 @@ describe('dayStudioStore (mong.dayStudio.v1) — packages/core 무변경 & R11 �
     const appSrc = readFileSync(path.join(__dirname, '../src/game/GameApp.tsx'), 'utf8');
     expect(appSrc).toContain('recordCrisisOrMournAt(');
     expect(appSrc).toContain('lastCrisisOrMournAtMs: dayStudio.lastCrisisOrMournAtMs');
+  });
+
+  it('v7 Day-1~7 리텐션 훅: 초기 미수집([]) · 비연속 4일 내 4친구 전원 도감 보장 · 4/4 다과회 +5 · 첫 60초 체인 · 첫 이레 +7 · 7일 닫기 쿨다운 · R11 100% 청결', () => {
+    const init = getDayStudioState();
+    expect(init.seenLetterIds).toEqual([]);
+    expect(init.visitors.collectedSeals).toEqual([]);
+    expect(init.first60GuideStep).toBe('pet');
+    expect(init.firstMorningSeen).toBe(false);
+    expect(init.postcardsSharedCount).toBe(0);
+    expect(init.claimedIreWeeks).toEqual([]);
+
+    // 첫 60초 체인: pet -> mood -> done
+    expect(recordDayPet().first60GuideStep).toBe('mood');
+    expect(selectDayMoodInk('warm', DAY_KST_MS).first60GuideStep).toBe('done');
+    expect(dismissFirst60Guide().first60GuideStep).toBe('done');
+
+    // 비연속 4일(Day 0, Day 4, Day 8, Day 12 — 기존 %4였으면 4번 모두 같은 친구였던 케이스!)에서도 4친구 전원 보장
+    const met: string[] = [];
+    for (let i = 0; i < 4; i++) {
+      const tDay = DAY_KST_MS + i * 4 * 86_400_000;
+      const fid = ensureTodayAssignedFriend(tDay);
+      expect(fid).not.toBeNull();
+      met.push(fid!);
+      exchangeMungsilGift(fid!, tDay);
+    }
+    expect(met).toEqual(['poksom', 'jolgu', 'ppogwin', 'dotolryeong']);
+    expect(getDayStudioState().visitors.collectedSeals).toHaveLength(4);
+    expect(resolveTodayMungsilFriend(NIGHT_KST_MS, getDayStudioState().visitors)).toBeNull();
+
+    // 4/4 완성 보상 (+5, 1회 한정)
+    const beforeAlbum = getDayStudioState().inkDrops;
+    const afterAlbum = claimMungsilAlbumReward();
+    expect(afterAlbum.inkDrops).toBe(beforeAlbum + 5);
+    expect(afterAlbum.visitors.albumRewardClaimed).toBe(true);
+    expect(claimMungsilAlbumReward().inkDrops).toBe(afterAlbum.inkDrops);
+
+    // 첫 아침 + 엽서 공유 누적 + 첫 이레(+7, 1회 한정) + 서포터 7일 닫기 쿨다운
+    expect(markFirstMorningSeen().firstMorningSeen).toBe(true);
+    recordPostcardShared();
+    recordPostcardShared();
+    expect(recordPostcardShared().postcardsSharedCount).toBe(3);
+
+    const beforeIre = getDayStudioState().inkDrops;
+    const afterIre = claimIreWeekKeepsake(1);
+    expect(afterIre.inkDrops).toBe(beforeIre + 7);
+    expect(afterIre.claimedIreWeeks).toEqual([1]);
+    expect(claimIreWeekKeepsake(1).inkDrops).toBe(afterIre.inkDrops);
+
+    const dismissed = recordSupporterDismissed(DAY_KST_MS);
+    expect(isSupporterDismissedRecently(dismissed, DAY_KST_MS + 6 * 86_400_000)).toBe(true);
+    expect(isSupporterDismissedRecently(dismissed, DAY_KST_MS + 7 * 86_400_000)).toBe(false);
+    expect(isDayStudioStateR11Clean(getDayStudioState())).toBe(true);
   });
 });

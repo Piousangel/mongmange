@@ -104,3 +104,8 @@ Play Console 개인정보처리방침 칸에는 `https://mongmang.ink/privacy` �
 - 방침 제목은 '테스트 빌드'/'Test Build'이고, 시행일은 2026-12-17이다. 방침 본문이 12-16에 바뀌어(5b44ca8 ML Kit 문장 삭제, 7a8601d OTA 문구) 새 날짜가 규칙에 맞다. `hello@mongmang.ink`가 한·영 방침에 6번씩 나오고 `__cf_email__`은 0이다.
 - 테스터 버튼(`entry.1933707440=site`)은 한·영 첫 화면에 2개씩 있다. 분석 스크립트(cloudflareinsights·beacon·gtag)는 0이다. sitemap·robots·llms에 `/delete`는 없다.
 - 알아 둘 것: `mongmang.ink`의 그림 캐시는 `max-age=14400`으로 나간다. `_headers`의 3600은 pages.dev에서만 보인다. 영역 단위 브라우저 캐시 설정이 덮는 것으로 보인다[추정]. 해는 없어 그대로 둔다. `www.mongmang.ink`는 apex로 넘기지 않고 같은 내용을 200으로 준다(총괄 확인).
+
+## 12-26 v7 정합화 (코드 반영 완료 · 오너 승인 후 배포)
+- `SITE_SCOPE=pages` 빌드에서도 `/delete/`(`delete/index.html`)와 `/en/delete/`(`en/delete/index.html`) 정적 삭제 안내 페이지가 `script-src 'self'`·인라인 JS 0·`<!--email_off-->`·`hreflang` KO↔EN 대칭으로 자동 생성되도록 전환했다(`sitemap.xml`·`llms.txt`·푸터 링크 포함). `/m/abc`·`/.well-known/assetlinks.json` 등 미배포 경로만 계속 404다.
+- `_headers`에 `Permissions-Policy: camera=(), microphone=(), geolocation=()`와 HTML `Cache-Control: public, max-age=300`을 명시하고 `/img/*`·`/js/*`에 `! Cache-Control` 재정의 규칙을 추가했다.
+- Cloudflare Web Analytics(Beacon)는 개인정보처리방침 9절(추적 0)과 일치하도록 **대안 B(strict `script-src 'self'` 유지 + Cloudflare 대시보드 Web Analytics OFF)** 를 채택한다. (실제 Cloudflare Pages 배포는 오너 승인 후 실행)

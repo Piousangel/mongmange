@@ -5,6 +5,7 @@
 //   3) 첫 60초 온보딩 보호(sessionAgeMs < 60_000 또는 온보딩 화면) -> blocked_first_60s
 //   4) 취침 직전·수면 중 보호(bedtime/sleeping/night_ritual 등) -> blocked_sleep_ritual
 // R11 불변식: 입력·출력 타입과 계측 페이로드에 수면 시각·수면 시간·연속 스트릭·건강지표 필드가 0개다.
+import { isQuietNightWindowKst } from '../content/daytimeContent';
 
 export const FIRST_60S_MS = 60_000;
 export const K3_MOURN_COOLDOWN_MS = 72 * 60 * 60 * 1000;
@@ -209,8 +210,8 @@ export function evaluatePaywallGuard(input: PaywallGuardInput): PaywallGuardDeci
     return { allowed: false, reason: 'blocked_first_60s' };
   }
 
-  // 차단 3: 취침 직전·수면 중 보호
-  if (isSleepRitualPhase(input.phase)) {
+  // 차단 3: 취침 직전·수면 중 및 밤 21:00~05:59 KST 고요 구간 보호
+  if (isSleepRitualPhase(input.phase) || !Number.isFinite(input.nowMs) || isQuietNightWindowKst(input.nowMs)) {
     return { allowed: false, reason: 'blocked_sleep_ritual' };
   }
 

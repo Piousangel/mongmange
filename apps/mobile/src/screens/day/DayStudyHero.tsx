@@ -2,7 +2,15 @@
 // - 4시간대(아침/낮/노을/밤) 창가 배경 + 원목 창틀 + 벽 선반 3D 소품 + 볼록한 한지 말풍선
 // - 3D 부클 플러시 몽망이(8포즈 전환 + 쓰다듬기/간식 바운스) + 낮 시간대 뭉실단 친구 동반 착석(폭솜 좌우반전 0%)
 // - 하단 쓰다듬기 + 간식 3종(곶감·약과·유자차) 촉각 바
-import { Image, Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Image, Pressable, StyleSheet, View } from 'react-native';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withTiming,
+} from 'react-native-reanimated';
 import {
   MUNGSIL_FRIENDS,
   getStudyPropSource,
@@ -12,7 +20,9 @@ import {
 } from '../../assets/plushRegistry';
 import type { MongSnackOrPetAction, StudyTimeSlot } from '../../content/daytimeContent';
 import { t } from '../../i18n';
+import { NightCrescentMoon, NightRadialGlow } from '../../render/NightAmbientSkia';
 import { MungsilFriendPlush, PlushMongmangi } from '../../render/PlushMongmangi';
+import { useReduceMotion } from '../../render/reduceMotion';
 import { KText, SANS } from '../../ui/type';
 import { MONG_COLORS, WarmBubble, triggerTactileHaptic } from '../../ui/v2';
 
@@ -79,6 +89,39 @@ export function DayStudyHero({
 
   const visibleShelf = shelfProps.slice(0, 3);
   const friendMeta = visitorFriendId ? MUNGSIL_FRIENDS[visitorFriendId] : null;
+  const reducedMotion = useReduceMotion();
+  const [flyingSnack, setFlyingSnack] = useState<{ propId: StudyPropId; key: number } | null>(null);
+  const flyProgress = useSharedValue(0);
+
+  useEffect(() => {
+    if (!flyingSnack || reducedMotion) return;
+    flyProgress.value = 0;
+    flyProgress.value = withSequence(
+      withTiming(1, { duration: 280, easing: Easing.out(Easing.cubic) }),
+      withTiming(1.15, { duration: 120 }),
+    );
+    const id = setTimeout(() => setFlyingSnack(null), 420);
+    return () => clearTimeout(id);
+  }, [flyingSnack, reducedMotion, flyProgress]);
+
+  const flyingStyle = useAnimatedStyle(() => {
+    const p = Math.min(1, flyProgress.value);
+    const tx = (1 - p) * 96;
+    const ty = -Math.sin(Math.PI * p) * 44 - p * 48;
+    const sc = p < 0.7 ? 0.75 + p * 0.45 : Math.max(0.2, 1.06 - (p - 0.7) * 2.8);
+    const op = flyProgress.value > 1 ? Math.max(0, 1 - (flyProgress.value - 1) * 6.5) : 1;
+    return {
+      opacity: op,
+      transform: [{ translateX: tx }, { translateY: ty }, { scale: sc }],
+    };
+  });
+
+  const triggerSnack = (action: MongSnackOrPetAction, propId: StudyPropId) => {
+    if (!reducedMotion) {
+      setFlyingSnack((prev) => ({ propId, key: (prev?.key ?? 0) + 1 }));
+    }
+    onSnack(action);
+  };
 
   return (
     <View
@@ -93,10 +136,7 @@ export function DayStudyHero({
       <View pointerEvents="none" style={[styles.sunbeam, { backgroundColor: SKY_GLOW[timeSlot] }]} />
       {isNight ? (
         <>
-          <View pointerEvents="none" style={styles.nightMoonWrap}>
-            <View style={styles.nightMoonBody} />
-            <View style={styles.nightMoonCut} />
-          </View>
+          <NightCrescentMoon size={28} color="#F3D899" style={styles.nightMoonWrap} />
           <View pointerEvents="none" style={[styles.starDot, styles.star1]} />
           <View pointerEvents="none" style={[styles.starDot, styles.star2]} />
           <View pointerEvents="none" style={[styles.starDot, styles.star3]} />
@@ -116,7 +156,7 @@ export function DayStudyHero({
 
       {/* 우측 상단 원목 선반 + 3D 소품 */}
       <View style={styles.shelfWrap} pointerEvents="none">
-        {isNight ? <View style={styles.lanternHalo} /> : null}
+        {isNight ? <NightRadialGlow size={96} variant="lantern" style={styles.lanternHaloPos} /> : null}
         <View style={styles.shelfPropsRow}>
           {visibleShelf.map((propId) => (
             <Image
@@ -147,10 +187,7 @@ export function DayStudyHero({
 
       {/* 3D 부클 플러시 몽망이 (터치 = 쓰다듬기) */}
       <Pressable
-        onPress={() => {
-          triggerTactileHaptic('tonal');
-          onPet();
-        }}
+        onPress={onPet}
         accessibilityRole="button"
         accessibilityLabel={t('dayStudio.petBtn')}
         testID="hero-mong-plush"
@@ -165,6 +202,18 @@ export function DayStudyHero({
           testID="hero-mong-image"
         />
       </Pressable>
+
+      {/* 간식 포물선 비행 오버레이 (280ms · Reduce Motion 생략) */}
+      {flyingSnack && !reducedMotion ? (
+        <Animated.View pointerEvents="none" style={[styles.flyingSnackWrap, flyingStyle]}>
+          <Image
+            source={getStudyPropSource(flyingSnack.propId)}
+            style={styles.flyingSnackImg}
+            resizeMode="contain"
+            accessibilityIgnoresInvertColors
+          />
+        </Animated.View>
+      ) : null}
 
       {/* 낮 서실 뭉실단 방문 친구 (밤 21:00~05:59 및 K3/애도 시 완전 언마운트, 폭솜 scaleX >= 0 고정) */}
       {showVisitor && visitorFriendId && friendMeta ? (
@@ -192,10 +241,8 @@ export function DayStudyHero({
       {!isNight && !mourn ? (
         <View style={styles.quickBar}>
           <Pressable
-            onPress={() => {
-              triggerTactileHaptic('primary');
-              onPet();
-            }}
+            onPress={onPet}
+            hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }}
             accessibilityRole="button"
             accessibilityLabel={t('dayStudio.petBtn')}
             testID="quick-pet-btn"
@@ -210,10 +257,8 @@ export function DayStudyHero({
             {SNACKS.map((sn) => (
               <Pressable
                 key={sn.action}
-                onPress={() => {
-                  triggerTactileHaptic('tonal');
-                  onSnack(sn.action);
-                }}
+                onPress={() => triggerSnack(sn.action, sn.propId)}
+                hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }}
                 accessibilityRole="button"
                 accessibilityLabel={t(sn.labelKey)}
                 testID={`quick-${sn.action}`}
@@ -239,7 +284,7 @@ export function DayStudyHero({
 
 const styles = StyleSheet.create({
   window: {
-    height: 320,
+    height: 336,
     borderRadius: 24,
     borderWidth: 3,
     borderColor: MONG_COLORS.woodFrame,
@@ -359,24 +404,6 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: 48,
     left: 28,
-    width: 30,
-    height: 30,
-  },
-  nightMoonBody: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
-    backgroundColor: '#F3D899',
-    opacity: 0.85,
-  },
-  nightMoonCut: {
-    position: 'absolute',
-    top: -3,
-    left: 8,
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: '#1A233A',
   },
   starDot: {
     position: 'absolute',
@@ -389,19 +416,19 @@ const styles = StyleSheet.create({
   star1: { top: 34, left: 118 },
   star2: { top: 68, left: 162, width: 3, height: 3 },
   star3: { top: 44, left: 196, opacity: 0.52 },
-  lanternHalo: {
-    position: 'absolute',
+  lanternHaloPos: {
     top: -28,
     left: -16,
-    width: 96,
-    height: 96,
-    borderRadius: 48,
-    ...(Platform.OS === 'web'
-      ? ({
-          backgroundImage:
-            'radial-gradient(circle at 50% 48%, rgba(252, 212, 128, 0.34) 0%, rgba(244, 198, 114, 0.14) 38%, rgba(244, 198, 114, 0.03) 62%, rgba(244, 198, 114, 0) 76%)',
-        } as ViewStyle)
-      : { backgroundColor: 'rgba(244, 198, 114, 0.14)' }),
+  },
+  flyingSnackWrap: {
+    position: 'absolute',
+    bottom: 62,
+    left: 96,
+    zIndex: 8,
+  },
+  flyingSnackImg: {
+    width: 26,
+    height: 26,
   },
   floor: {
     position: 'absolute',
@@ -419,7 +446,7 @@ const styles = StyleSheet.create({
   },
   cushionMain: {
     position: 'absolute',
-    bottom: 42,
+    bottom: 50,
     left: 34,
     width: 152,
     height: 26,
@@ -434,7 +461,7 @@ const styles = StyleSheet.create({
   },
   cushionGuest: {
     position: 'absolute',
-    bottom: 46,
+    bottom: 54,
     right: 18,
     width: 106,
     height: 22,
@@ -445,13 +472,13 @@ const styles = StyleSheet.create({
   },
   mongSpot: {
     position: 'absolute',
-    bottom: 40,
+    bottom: 52,
     left: 34,
     zIndex: 4,
   },
   guestSpot: {
     position: 'absolute',
-    bottom: 44,
+    bottom: 54,
     right: 18,
     zIndex: 4,
   },
@@ -459,7 +486,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 10,
     right: 10,
-    bottom: 8,
+    bottom: 10,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
@@ -467,8 +494,8 @@ const styles = StyleSheet.create({
     zIndex: 7,
   },
   petPill: {
-    minHeight: 34,
-    paddingHorizontal: 11,
+    minHeight: 40,
+    paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 999,
     backgroundColor: MONG_COLORS.sealRed,
@@ -480,9 +507,9 @@ const styles = StyleSheet.create({
   petPillText: { fontFamily: SANS, fontSize: 11.5, fontWeight: '700', color: MONG_COLORS.hanjiElevated },
   snackRow: { flexDirection: 'row', gap: 5 },
   snackBtn: {
-    minHeight: 34,
+    minHeight: 40,
     paddingHorizontal: 8,
-    paddingVertical: 4,
+    paddingVertical: 5,
     borderRadius: 999,
     backgroundColor: MONG_COLORS.hanjiElevated,
     borderWidth: 1.5,

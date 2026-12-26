@@ -57,6 +57,40 @@ export interface PaintedDoorSupporterAdapter extends SupporterBillingAdapter {
   clearRecordedEvents(): void;
 }
 
+export interface SupporterComparisonRow {
+  readonly id: 'day_care' | 'mungsil' | 'night_loop' | 'themes' | 'props' | 'hanji';
+  readonly featureKey:
+    | 'supporter.compare.dayCare.feature'
+    | 'supporter.compare.mungsil.feature'
+    | 'supporter.compare.nightLoop.feature'
+    | 'supporter.compare.themes.feature'
+    | 'supporter.compare.props.feature'
+    | 'supporter.compare.hanji.feature';
+  readonly freeKey:
+    | 'supporter.compare.dayCare.free'
+    | 'supporter.compare.mungsil.free'
+    | 'supporter.compare.nightLoop.free'
+    | 'supporter.compare.themes.free'
+    | 'supporter.compare.props.free'
+    | 'supporter.compare.hanji.free';
+  readonly plusKey:
+    | 'supporter.compare.dayCare.plus'
+    | 'supporter.compare.mungsil.plus'
+    | 'supporter.compare.nightLoop.plus'
+    | 'supporter.compare.themes.plus'
+    | 'supporter.compare.props.plus'
+    | 'supporter.compare.hanji.plus';
+}
+
+export const SUPPORTER_COMPARISON_ROWS: readonly SupporterComparisonRow[] = [
+  { id: 'day_care', featureKey: 'supporter.compare.dayCare.feature', freeKey: 'supporter.compare.dayCare.free', plusKey: 'supporter.compare.dayCare.plus' },
+  { id: 'mungsil', featureKey: 'supporter.compare.mungsil.feature', freeKey: 'supporter.compare.mungsil.free', plusKey: 'supporter.compare.mungsil.plus' },
+  { id: 'night_loop', featureKey: 'supporter.compare.nightLoop.feature', freeKey: 'supporter.compare.nightLoop.free', plusKey: 'supporter.compare.nightLoop.plus' },
+  { id: 'themes', featureKey: 'supporter.compare.themes.feature', freeKey: 'supporter.compare.themes.free', plusKey: 'supporter.compare.themes.plus' },
+  { id: 'props', featureKey: 'supporter.compare.props.feature', freeKey: 'supporter.compare.props.free', plusKey: 'supporter.compare.props.plus' },
+  { id: 'hanji', featureKey: 'supporter.compare.hanji.feature', freeKey: 'supporter.compare.hanji.free', plusKey: 'supporter.compare.hanji.plus' },
+] as const;
+
 /** 2가지 정중한 선택지(구독 강요 없음: 연간 서실 서포터 vs 평생 공방함 1회 소장) */
 export const SUPPORTER_PLANS: readonly SupporterPlan[] = [
   {
@@ -132,6 +166,21 @@ export async function safePurchaseSupporterPlan(
     };
   } catch {
     return { acknowledged: false, result: null };
+  }
+}
+
+/** adapter.restore 호출 시 동기·비동기 예외를 모두 안전하게 흡수한다(Apple 3.1.1 구독 복원 대응) */
+export async function safeRestoreSupporterPlans(
+  adapter: Pick<SupporterBillingAdapter, 'restore'>,
+): Promise<SupporterRestoreResult> {
+  try {
+    const result = await adapter.restore();
+    if (result && (result.status === 'none' || result.status === 'restored' || result.status === 'unavailable')) {
+      return result;
+    }
+    return { status: 'unavailable', restoredPlanIds: [] };
+  } catch {
+    return { status: 'unavailable', restoredPlanIds: [] };
   }
 }
 

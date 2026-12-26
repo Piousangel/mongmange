@@ -107,8 +107,8 @@ export const MUNGSIL_FRIENDS: Readonly<Record<MungsilFriendId, MungsilFriendAsse
     nameKey: 'dayStudio.friend.poksom',
     surfaceColor: '#FCF8F2',
     lipColor: '#DFCFC0',
-    badgeColor: '#D8847B',
-    sealColor: '#D8847B',
+    badgeColor: '#B05249',
+    sealColor: '#B05249',
     allowHorizontalFlip: false,
   },
   jolgu: {
@@ -116,8 +116,8 @@ export const MUNGSIL_FRIENDS: Readonly<Record<MungsilFriendId, MungsilFriendAsse
     nameKey: 'dayStudio.friend.jolgu',
     surfaceColor: '#F8F1E4',
     lipColor: '#D4B595',
-    badgeColor: '#9F6F47',
-    sealColor: '#9F6F47',
+    badgeColor: '#855834',
+    sealColor: '#855834',
     allowHorizontalFlip: true,
   },
   ppogwin: {
@@ -125,8 +125,8 @@ export const MUNGSIL_FRIENDS: Readonly<Record<MungsilFriendId, MungsilFriendAsse
     nameKey: 'dayStudio.friend.ppogwin',
     surfaceColor: '#F4F5F7',
     lipColor: '#BFC2C8',
-    badgeColor: '#C89328',
-    sealColor: '#C89328',
+    badgeColor: '#8D6210',
+    sealColor: '#8D6210',
     allowHorizontalFlip: true,
   },
   dotolryeong: {

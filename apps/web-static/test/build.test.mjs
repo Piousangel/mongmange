@@ -94,6 +94,7 @@ describe('정상 빌드', () => {
       'config/v1.json',
       'content/v1.json',
       'delete/index.html',
+      'en/delete/index.html',
       'en/facts/index.html',
       'en/index.html',
       'en/press/index.html',

@@ -27,6 +27,7 @@ export function HanjiPostcardButton({
   tzOffsetMin,
   restricted = false,
   dark = false,
+  onShared,
 }: {
   input: DreamCardInput;
   owner?: Pick<sim.State, 'name'> | null;
@@ -38,6 +39,8 @@ export function HanjiPostcardButton({
   /** 제한 세션 여부(중립 불리언: true이면 버튼을 노출하지 않는다) */
   restricted?: boolean;
   dark?: boolean;
+  /** 엽서 저장/공유 완료 시 누적 카운터 콜백 */
+  onShared?: () => void;
 }) {
   const shareOn = useFeature('share');
   const [busy, setBusy] = useState(false);
@@ -73,6 +76,7 @@ export function HanjiPostcardButton({
       if (outcome.status === 'shared' || outcome.status === 'saved') {
         triggerHaptic('postcardShare');
         if (!restricted) sound.play('postcardShare');
+        onShared?.();
       }
       const msg =
         outcome.status === 'failed'

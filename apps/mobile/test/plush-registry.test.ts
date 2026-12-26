@@ -16,7 +16,20 @@ import {
   STUDY_PROP_IDS,
   safeFriendScaleX,
 } from '../src/assets/plushRegistry';
+import { MOOD_META, MOOD_ORDER } from '../src/content/daytimeContent';
 import { tIn } from '../src/i18n';
+import { MONG_COLORS } from '../src/ui/v2/mongTokens';
+
+function contrastRatio(hexA: string, hexB: string): number {
+  const lum = (hex: string) => {
+    const [r, g, b] = [1, 3, 5]
+      .map((i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255)
+      .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const [hi, lo] = [lum(hexA), lum(hexB)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+}
 
 const PLUSH_DIR = path.join(__dirname, '../assets/plush');
 
@@ -84,5 +97,31 @@ describe('구형 옆 작대기(combStrands) 영구 제거 정적 검사', () => 
     expect(mongSrc).not.toMatch(/\bcombStrands\s*\(/);
     expect(cardSrc).not.toMatch(/\bcombStrands\s*\(/);
     expect(cardSrc).not.toContain('art.seal.combs');
+  });
+});
+
+describe('v7 WCAG AA+ 색채 대비 & 한국어 조사 자동 교정 검증', () => {
+  it('5색 기분 먹물 · 뭉실단 4친구 배지 · inkMuted · sealRed 모두 WCAG AA(>= 4.5:1) 이상이다', () => {
+    for (const moodId of MOOD_ORDER) {
+      const ratio = contrastRatio(MOOD_META[moodId].inkHex, MONG_COLORS.hanjiElevated);
+      expect(ratio, `mood:${moodId}`).toBeGreaterThanOrEqual(4.5);
+    }
+    for (const fid of MUNGSIL_FRIEND_IDS) {
+      const ratio = contrastRatio(MUNGSIL_FRIENDS[fid].badgeColor, MONG_COLORS.hanjiElevated);
+      expect(ratio, `friend:${fid}`).toBeGreaterThanOrEqual(4.5);
+    }
+    expect(contrastRatio(MONG_COLORS.inkMuted, MONG_COLORS.hanjiBase)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(MONG_COLORS.sealRed, MONG_COLORS.hanjiElevated)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio('#6E6358', MONG_COLORS.hanjiElevated)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('받침 유무에 따른 한국어 조사 교정: 졸구가 · 폭솜이 · 뽀귄이 · 도톨령이 · 곶감을 · 약과를 · 유자차를', () => {
+    expect(tIn('ko', 'dayStudio.visitorBanner', { name: '졸구' })).toBe('졸구가 서실에 놀러 왔어요');
+    expect(tIn('ko', 'dayStudio.visitorBanner', { name: '폭솜' })).toBe('폭솜이 서실에 놀러 왔어요');
+    expect(tIn('ko', 'dayStudio.visitorBanner', { name: '뽀귄' })).toBe('뽀귄이 서실에 놀러 왔어요');
+    expect(tIn('ko', 'dayStudio.visitorBanner', { name: '도톨령' })).toBe('도톨령이 서실에 놀러 왔어요');
+    expect(tIn('ko', 'dayStudio.walk.giftDone', { gift: '곶감' })).toBe('곶감을 소중히 받았어요');
+    expect(tIn('ko', 'dayStudio.walk.giftDone', { gift: '약과' })).toBe('약과를 소중히 받았어요');
+    expect(tIn('ko', 'dayStudio.walk.giftDone', { gift: '유자차' })).toBe('유자차를 소중히 받았어요');
   });
 });

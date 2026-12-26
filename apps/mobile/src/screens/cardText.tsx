@@ -48,11 +48,14 @@ export function ShareBar({
   input,
   owner,
   dark = false,
+  subtle = false,
 }: {
   input: DreamCardInput;
   /** 이 카드의 몽망이. 공유 이름은 shareDreamCard가 이 값으로 sharedName을 거쳐 정한다(없으면 이름 없음) */
   owner?: Pick<sim.State, 'name'> | null;
   dark?: boolean;
+  /** 9:16 한지 엽서가 대표 보조 액션일 때 시각적으로 가벼운 보조 텍스트 행으로 축약 */
+  subtle?: boolean;
 }) {
   const on = useFeature('share');
   const [busy, setBusy] = useState<ShareKind | null>(null);
@@ -92,14 +95,18 @@ export function ShareBar({
     <Pressable
       key={kind}
       onPress={() => void run(kind)}
-      style={[styles.btn, dark && styles.btnDark, busy !== null && busy !== kind && styles.dim]}
+      style={[
+        subtle ? styles.subtleBtn : styles.btn,
+        !subtle && dark && styles.btnDark,
+        busy !== null && busy !== kind && styles.dim,
+      ]}
       accessibilityRole="button"
       accessibilityLabel={a11y}
       accessibilityState={{ busy: busy === kind, disabled: busy !== null }}
       testID={`share-${kind}`}
       hitSlop={6}
     >
-      <KText style={[styles.text, dark && { color: PALETTE.night.textSub }]} maxFontSizeMultiplier={1.5}>
+      <KText style={[subtle ? styles.subtleText : styles.text, dark && { color: PALETTE.night.textSub }]} maxFontSizeMultiplier={1.5}>
         {busy === kind ? t('share.busy') : label}
       </KText>
     </Pressable>
@@ -141,6 +148,19 @@ const styles = StyleSheet.create({
     borderBottomColor: '#101627',
   },
   dim: { opacity: 0.45 },
+  subtleBtn: {
+    minHeight: 40,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  subtleText: {
+    fontFamily: SANS,
+    fontSize: 12.5,
+    color: PALETTE.day.textSub,
+    textDecorationLine: 'underline',
+  },
   text: { fontFamily: SANS, fontSize: 13, fontWeight: '700', color: '#231F1C' },
   note: { fontFamily: SANS, fontSize: 12, color: PALETTE.day.textSub, textAlign: 'center' },
 });

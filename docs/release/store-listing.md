@@ -355,12 +355,12 @@ A brush, an inkstone, a water dropper, and a single drop of ink. A story of twen
 
 | 코드 | 화면 | 한국어 헤드라인 | English headline | 파일 (`docs/release/screenshots/{ko,en}/`) |
 |---|---|---|---|---|
-| S1 | 다 자란 몽망이 + 실제 아침 꿈 카드 | 하루를 조용히 여는 수묵 반려 | A Quiet Ink Companion for Your Day | `01-grown-morning.png` |
-| S2 | 어두운 밤 물결 위 잠든 몽망이 | 채점 없는 밤 물결, 조용히 잠들어요 | No Sleep Scores. Drift Into Ink Water. | `02-night-water.png` |
-| S3 | 실제 벼루·오늘의 한 마디 입력 시트 | 오늘의 한 마디를 먹으로 남겨요 | Grind Ink. Leave One Quiet Word. | `03-inkstone-word.png` |
-| S4 | 실제 9:16 한지 꿈 엽서 3종 갤러리 | 아침마다 도착하는 9:16 한지 엽서 | Morning Hanji Postcards Worth Sharing | `04-hanji-postcard.png` |
-| S5 | iOS 홈·잠금화면 및 Android 한지 위젯(숫자·카운트 0) | 홈과 잠금 화면에 조용히 머물러요 | Quietly Present on Home & Lock Screen | `05-quiet-widget.png` |
-| S6 | 실제 이레(7일) 두루마리·오프라인 로컬 신뢰 | 하루를 걸러도 그대로 반겨요 | Skip a Day. It Still Welcomes You. | `06-offline-private.png` |
+| S1 | 3D 부클 플러시 몽망이 & 한옥 서실 낮 홈 | 보들보들 한옥 서실 털실 몽망이 | Soft Wool Companion in a Hanok Study | `01-grown-morning.png` |
+| S2 | 밤 아홉 시 고요한 수면 서실 | 밤 아홉 시부턴 단둘의 고요 | Quiet Nights from Nine Until Dawn | `02-night-water.png` |
+| S3 | 뭉실단 4친구 낮 방문 & 산책 편지 | 뭉실단 친구들의 낮 서실 방문 | Daytime Visits from Four Cozy Friends | `03-inkstone-word.png` |
+| S4 | 5색 먹물과 아침 9:16 한지 꿈 엽서 | 낮 먹빛이 번지는 아침 한지 엽서 | Daylight Ink Tints Your Morning Card | `04-hanji-postcard.png` |
+| S5 | 간식·30초 먹물 원 숨고르기 및 한지 위젯(숫자·카운트 0) | 간식 한 조각과 서른 초 숨고르기 | One Tap for Snacks and Gentle Care | `05-quiet-widget.png` |
+| S6 | 4친구 도감·서실 선반·오프라인 로컬 신뢰 | 하루 쉬어도 그대로인 스물여덟 밤 | Skip a Day. Nothing Resets Here. | `06-offline-private.png` |
 - 미리보기 영상 흐름(25초 안팎): 눈 열림(3초) → 먹 갈기(4초) → 낱말 쓰기·마시기·몸짓(8초) → 연적·잠(4초) → 아침 카드(4초) → 태그라인 한 줄. 자막은 위 캡션에서만 고른다. 음악·성우 없음(risk-check 3 TikTok 음원 판단과 같음).
 
 ---

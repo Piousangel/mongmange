@@ -16,9 +16,11 @@ import {
   kstEpochDay,
   pickTodayMungsilVisit,
   pickTodayWalkLetter,
+  resolveTodayMungsilFriend,
 } from '../../content/daytimeContent';
 import {
   chooseMungsilReply,
+  claimMungsilAlbumReward,
   exchangeMungsilGift,
   markWalkLetterSeen,
   toggleStudyShelfProp,
@@ -35,12 +37,15 @@ export function WalkMungsilSheet({
   nowMs,
   allowVisitors,
   allowWalkLetters,
+  onOpenSupporter,
   onClose,
 }: {
   visible: boolean;
   nowMs: number;
   allowVisitors: boolean;
   allowWalkLetters: boolean;
+  /** 서포터 가드 허용 시에만 전달(기본 supporterStore: false 시 undefined) */
+  onOpenSupporter?: () => void;
   onClose: () => void;
 }) {
   const studio = useDayStudio();
@@ -57,18 +62,25 @@ export function WalkMungsilSheet({
     );
   }, [allowWalkLetters, nowMs, letterOffset]);
 
+  const resolvedFriend = useMemo(
+    () => selectedFriend ?? resolveTodayMungsilFriend(nowMs, studio.visitors),
+    [selectedFriend, nowMs, studio.visitors],
+  );
+
   const visit = useMemo(() => {
     if (!allowVisitors) return null;
     return (
-      pickTodayMungsilVisit(nowMs, selectedFriend) ??
-      MONG_DAYTIME_PACK.mungsilVisits.find((v) => v.friendId === (selectedFriend ?? 'poksom')) ??
+      pickTodayMungsilVisit(nowMs, resolvedFriend) ??
+      MONG_DAYTIME_PACK.mungsilVisits.find((v) => v.friendId === (resolvedFriend ?? 'poksom')) ??
       MONG_DAYTIME_PACK.mungsilVisits[0]!
     );
-  }, [allowVisitors, nowMs, selectedFriend]);
+  }, [allowVisitors, nowMs, resolvedFriend]);
 
   const giftDoneToday = studio.visitors.exchangedDayKey === dayKey;
   const chosenChoiceId = visit ? studio.visitors.chosenReplyByVisitId[visit.id] : undefined;
   const chosenChoice = visit?.userTapChoices.find((c) => c.choiceId === chosenChoiceId);
+  const stackChoices = Boolean(visit?.userTapChoices.some((c) => c.label.length > 14));
+  const albumComplete = studio.visitors.collectedSeals.length >= MUNGSIL_FRIEND_IDS.length;
 
   return (
     <BottomSheet
@@ -186,15 +198,14 @@ export function WalkMungsilSheet({
               testID="mungsil-gift-btn"
             />
 
-            {/* 2택 대화 반응 */}
-            <View style={styles.choiceRow}>
+            {/* 2택 대화 반응 (긴 라벨 시 세로 스택으로 2글자 고아 줄바꿈 방지) */}
+            <View style={[styles.choiceRow, stackChoices && styles.choiceCol]}>
               {visit.userTapChoices.map((ch) => {
                 const active = chosenChoiceId === ch.choiceId;
                 return (
                   <Pressable
                     key={ch.choiceId}
                     onPress={() => {
-                      triggerTactileHaptic('tonal');
                       chooseMungsilReply(visit.id, ch.choiceId, visit.friendId);
                       sound.play('pet');
                       setFriendBounce((n) => n + 1);
@@ -205,6 +216,7 @@ export function WalkMungsilSheet({
                     testID={`mungsil-choice-${ch.choiceId}`}
                     style={({ pressed }) => [
                       styles.choiceBtn,
+                      stackChoices && styles.choiceBtnStacked,
                       active && styles.choiceBtnActive,
                       pressed && styles.pressed,
                     ]}
@@ -225,6 +237,34 @@ export function WalkMungsilSheet({
               </View>
             ) : null}
           </View>
+
+          {/* 4/4 도감 완성 다과회 기념 보상 카드 (100% 무료 · 1회 한정 +5 먹방울) */}
+          {albumComplete ? (
+            <View style={styles.albumCompleteCard} testID="mungsil-album-complete">
+              <KText style={styles.albumCompleteTitle} serif="title">
+                {t('dayStudio.walk.albumCompleteTitle')}
+              </KText>
+              <KText style={styles.albumCompleteBody}>
+                {t('dayStudio.walk.albumCompleteBody')}
+              </KText>
+              {studio.visitors.albumRewardClaimed ? (
+                <KText style={styles.albumClaimedText} testID="mungsil-album-claimed">
+                  {t('dayStudio.walk.albumClaimed')}
+                </KText>
+              ) : (
+                <TactileButton
+                  label={t('dayStudio.walk.albumClaimBtn')}
+                  tone="seal"
+                  onPress={() => {
+                    claimMungsilAlbumReward();
+                    sound.play('mongJoy');
+                    setFriendBounce((n) => n + 1);
+                  }}
+                  testID="mungsil-album-claim-btn"
+                />
+              )}
+            </View>
+          ) : null}
 
           {/* 4친구 서실 도감 그리드 */}
           <KText style={styles.subSecTitle}>
@@ -253,12 +293,12 @@ export function WalkMungsilSheet({
                     pressed && styles.pressed,
                   ]}
                 >
-                  <MungsilFriendPlush friendId={fid} variant="secondary" size={48} scaleX={1} />
+                  <MungsilFriendPlush friendId={fid} variant="secondary" size={48} scaleX={1} groundShadow={false} />
                   <KText style={styles.tileName}>{t(fm.nameKey)}</KText>
                   <View
                     style={[
                       styles.sealBadge,
-                      { backgroundColor: collected ? fm.sealColor : '#B5AA9D' },
+                      { backgroundColor: collected ? fm.sealColor : '#6E6358' },
                     ]}
                   >
                     <KText style={styles.sealBadgeText}>
@@ -286,7 +326,7 @@ export function WalkMungsilSheet({
               <Pressable
                 key={pid}
                 onPress={() => {
-                  triggerTactileHaptic('tonal');
+                  sound.play('handover');
                   toggleStudyShelfProp(pid);
                 }}
                 accessibilityRole="button"
@@ -312,6 +352,17 @@ export function WalkMungsilSheet({
             );
           })}
         </View>
+        {onOpenSupporter ? (
+          <Pressable
+            onPress={onOpenSupporter}
+            accessibilityRole="button"
+            accessibilityLabel={t('dayStudio.walk.supporterHint')}
+            testID="walk-supporter-hint"
+            style={styles.supporterHintBtn}
+          >
+            <KText style={styles.supporterHintText}>{t('dayStudio.walk.supporterHint')}</KText>
+          </Pressable>
+        ) : null}
       </HanjiCard>
     </BottomSheet>
   );
@@ -325,9 +376,9 @@ const styles = StyleSheet.create({
     width: 84,
     height: 84,
     borderRadius: 16,
-    backgroundColor: '#E8F2E7',
+    backgroundColor: '#F4ECE0',
     borderWidth: 1.5,
-    borderColor: '#CAD7C6',
+    borderColor: '#DFCDBA',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -370,6 +421,7 @@ const styles = StyleSheet.create({
   dialogueText: { fontFamily: SERIF, fontSize: 14, lineHeight: 20, color: MONG_COLORS.inkPrimary },
   mongReactText: { fontFamily: SANS, fontSize: 12.5, lineHeight: 18, color: MONG_COLORS.inkSecondary },
   choiceRow: { flexDirection: 'row', gap: 8 },
+  choiceCol: { flexDirection: 'column', gap: 7 },
   choiceBtn: {
     flex: 1,
     minHeight: 44,
@@ -379,18 +431,48 @@ const styles = StyleSheet.create({
     borderColor: '#D3C0A5',
     borderBottomWidth: 3,
     borderBottomColor: '#B59F82',
-    paddingHorizontal: 8,
+    paddingHorizontal: 10,
     paddingVertical: 8,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  choiceBtnStacked: {
+    flex: 0,
+    width: '100%',
   },
   choiceBtnActive: {
     backgroundColor: MONG_COLORS.inkDropSoft,
     borderColor: MONG_COLORS.inkDropBlue,
     borderBottomColor: MONG_COLORS.inkDropLip,
   },
-  choiceText: { fontFamily: SANS, fontSize: 12, fontWeight: '700', color: MONG_COLORS.inkPrimary, textAlign: 'center' },
+  choiceText: { fontFamily: SANS, fontSize: 12, lineHeight: 17, fontWeight: '700', color: MONG_COLORS.inkPrimary, textAlign: 'center' },
   choiceTextActive: { color: MONG_COLORS.inkDropLip },
+  albumCompleteCard: {
+    borderRadius: 15,
+    backgroundColor: MONG_COLORS.promiseBg,
+    borderWidth: 1.5,
+    borderColor: MONG_COLORS.promiseBorder,
+    borderBottomWidth: 3.5,
+    borderBottomColor: MONG_COLORS.promiseLip,
+    padding: 12,
+    gap: 8,
+  },
+  albumCompleteTitle: { fontFamily: SERIF, fontSize: 14.5, color: MONG_COLORS.promiseInk },
+  albumCompleteBody: { fontFamily: SANS, fontSize: 12, lineHeight: 18, color: MONG_COLORS.promiseInk },
+  albumClaimedText: { fontFamily: SANS, fontSize: 12.5, fontWeight: '700', color: MONG_COLORS.promiseInk },
+  supporterHintBtn: {
+    marginTop: 6,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 10,
+  },
+  supporterHintText: {
+    fontFamily: SANS,
+    fontSize: 12.5,
+    color: MONG_COLORS.woodDeep,
+    textDecorationLine: 'underline',
+  },
   replyBox: {
     borderRadius: 12,
     backgroundColor: 'rgba(255, 253, 248, 0.9)',

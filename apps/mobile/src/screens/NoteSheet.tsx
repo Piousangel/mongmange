@@ -19,7 +19,7 @@ import { KText, track } from '../ui/type';
 import { BottomSheet } from '../ui/BottomSheet';
 import { SANS, SERIF } from './ui';
 import { MONG_COLORS, TactileButton } from '../ui/v2';
-import { setMungsilVisitorsEnabled, useDayStudio } from '../dayStudio/dayStudioStore';
+import { recordPostcardShared, setMungsilVisitorsEnabled, useDayStudio } from '../dayStudio/dayStudioStore';
 
 /**
  * 공방 노트(아트 7-2, D-08): 평범한 목록 UI. 앨범·설정(소리·진동·알림)·접근성·잠/아침 시각·오늘 상태 한 줄.
@@ -158,6 +158,7 @@ export function NoteSheet({
       {onCrisis && (
         <Pressable style={styles.row} onPress={onCrisis} accessibilityRole="button" accessibilityLabel={t('note.crisis.a11y')} testID="note-crisis">
           <KText style={styles.rowText}>{t('note.crisis')}</KText>
+          <KText style={styles.chevron} importantForAccessibility="no">{'>'}</KText>
         </Pressable>
       )}
       <KText style={styles.section} serif="title">{t('note.today')}</KText>
@@ -345,6 +346,7 @@ function CardViewer({ card, strokes, onClose, look, owner, nowMs, restricted = f
             nowMs={nowMs}
             tzOffsetMin={owner.clock.tzOffsetMin}
             restricted={restricted}
+            onShared={() => recordPostcardShared()}
           />
           <Pressable onPress={onClose} style={styles.viewerClose} accessibilityRole="button" accessibilityLabel={t('note.viewer.back.a11y')} testID="viewer-close">
             <KText style={[styles.closeText, { color: PALETTE.night.text, textDecorationLine: 'underline' }]}>{t('note.viewer.back')}</KText>
@@ -437,8 +439,9 @@ const styles = StyleSheet.create({
   rowText: { fontFamily: SANS, fontSize: 15, color: PALETTE.day.text, flexShrink: 1 },
   rowWrap: { flexWrap: 'wrap' },
   rowValue: { color: PALETTE.day.textSub, textAlign: 'right' },
+  chevron: { fontFamily: SANS, fontSize: 18, color: MONG_COLORS.inkSecondary, paddingLeft: 4 },
   stepGroup: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', marginLeft: 'auto', maxWidth: '100%', gap: 6 },
-  time: { minWidth: 56, textAlign: 'center', fontVariant: ['tabular-nums'] },
+  time: { minWidth: 88, textAlign: 'center', fontVariant: ['tabular-nums'] },
   step: {
     minWidth: 52,
     minHeight: 40,
@@ -454,7 +457,7 @@ const styles = StyleSheet.create({
   },
   stepText: { fontFamily: SANS, fontSize: 12.5, fontWeight: '700', color: MONG_COLORS.inkPrimary },
   toggleHit: { minHeight: 44, justifyContent: 'center' },
-  subHint: { fontFamily: SANS, fontSize: 12, lineHeight: 17, color: MONG_COLORS.inkSecondary, marginTop: 4 },
+  subHint: { fontFamily: SANS, fontSize: 12, lineHeight: 17, color: MONG_COLORS.inkSecondary, marginTop: 6, marginBottom: 8 },
   supporterWrap: { marginTop: 12 },
   aiCard: {
     marginTop: 22,

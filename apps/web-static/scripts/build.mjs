@@ -162,12 +162,13 @@ export function cloudflareHeaders(firebase) {
   const of = (src) => rules.find((r) => r.source === src)?.headers ?? [];
   const lines = (hs) => hs.map((h) => `  ${h.key}: ${h.value}`).join('\n');
   const all = [...of('**'), ...of('/').filter((h) => h.key !== 'Cache-Control')];
+  const htmlCache = of('/').find((h) => h.key === 'Cache-Control')?.value ?? 'public, max-age=300';
   const recruitUtm = of('/js/recruit-utm.js');
   const tryPreview = of('/js/try-preview.js');
   const blocks = [
-    `/*\n${lines(all)}`,
-    `/img/*\n${lines(of('/img/**'))}`,
-    `/js/*\n${lines(of('/js/hero.*.js'))}`,
+    `/*\n${lines(all)}\n  Cache-Control: ${htmlCache}`,
+    `/img/*\n  ! Cache-Control\n${lines(of('/img/**'))}`,
+    `/js/*\n  ! Cache-Control\n${lines(of('/js/hero.*.js'))}`,
     ...(recruitUtm.length ? [`/js/recruit-utm.js\n  ! Cache-Control\n${lines(recruitUtm)}`] : []),
     ...(tryPreview.length ? [`/js/try-preview.js\n  ! Cache-Control\n${lines(tryPreview)}`] : []),
     `/llms.txt\n${lines(of('/llms.txt'))}`,
@@ -382,6 +383,16 @@ export function build({
     if (TEXT.test(rel)) {
       const text = readFileSync(src, 'utf8').replace(/\{\{([A-Z0-9_]+)\}\}/g, (m, k) => (k in tokens ? tokens[k] : m));
       writeFileSync(dest, text);
+      // full 모드에서 /en/delete도 동일 웹 삭제 폼으로 함께 생성(영문 진입·canonical·hreflang 정합)
+      if (!pagesOnly && rel === 'delete/index.html') {
+        const enDest = join(outDir, 'en/delete/index.html');
+        mkdirSync(dirname(enDest), { recursive: true });
+        const enText = text
+          .replace('<html lang="ko">', '<html lang="en">')
+          .replace(`<link rel="canonical" href="${values.origin}/delete">`, `<link rel="canonical" href="${values.origin}/en/delete">`);
+        writeFileSync(enDest, enText);
+        files.push('en/delete/index.html');
+      }
     } else cpSync(src, dest);
     files.push(rel);
   }
@@ -536,7 +547,7 @@ export function check(out, v) {
   const pagesOnly = v.scope === 'pages';
   // ② 딥링크 파일(페이지만 모드는 만들지 않으니 있어서도 안 된다)
   if (pagesOnly) {
-    for (const rel of ['.well-known', 'delete', 'm', 'w', 'config', 'content']) if (existsSync(join(out, rel))) problems.push(`${rel}/: 페이지만 모드(SITE_SCOPE=pages)에 앱 링크·서버 의존 산출물이 있다`);
+    for (const rel of ['.well-known', 'm', 'w', 'config', 'content']) if (existsSync(join(out, rel))) problems.push(`${rel}/: 페이지만 모드(SITE_SCOPE=pages)에 앱 링크·서버 의존 산출물이 있다`);
   }
   const aasa = pagesOnly ? null : json('.well-known/apple-app-site-association');
   const ids = aasa?.applinks?.details?.flatMap((d) => d.appIDs ?? []) ?? [];
@@ -593,7 +604,7 @@ export function check(out, v) {
   for (const f of walk(out).filter((p) => p.endsWith('.html'))) {
     const rel = relative(out, f);
     const html = read(out, rel);
-    const isDelete = rel === 'delete/index.html';
+    const isDeleteForm = !pagesOnly && (rel === 'delete/index.html' || rel === 'en/delete/index.html');
     const isHome = rel === 'index.html' || rel === 'en/index.html';
     const isRecruit = rel === 'recruit/index.html' || rel === 'en/recruit/index.html';
     const isTry = rel === 'try/index.html' || rel === 'en/try/index.html';
@@ -605,12 +616,12 @@ export function check(out, v) {
     }
     // 통신·분석 흔적은 '코드'에서만 찾는다(태그·주석·스크립트 본문). 처리방침 본문의 낱말(예: 'usage analytics')은 코드가 아니다
     const code = codeOf(html);
-    const comms = isDelete ? /sendBeacon|XMLHttpRequest|gtag|googletagmanager|analytics|<iframe|<link[^>]+rel=["']?(?:stylesheet|preconnect|dns-prefetch)|\sping\s*=|innerHTML/i : /sendBeacon|XMLHttpRequest|fetch\(|gtag|googletagmanager|analytics|<iframe|<link[^>]+rel=["']?(?:stylesheet|preconnect|dns-prefetch)|\sping\s*=/i;
+    const comms = isDeleteForm ? /sendBeacon|XMLHttpRequest|gtag|googletagmanager|analytics|<iframe|<link[^>]+rel=["']?(?:stylesheet|preconnect|dns-prefetch)|\sping\s*=|innerHTML/i : /sendBeacon|XMLHttpRequest|fetch\(|gtag|googletagmanager|analytics|<iframe|<link[^>]+rel=["']?(?:stylesheet|preconnect|dns-prefetch)|\sping\s*=/i;
     if (comms.test(code)) problems.push(`${rel}: 분석·통신·외부 자원 흔적`);
     if (!/<meta name="referrer" content="no-referrer">/.test(html)) problems.push(`${rel}: referrer no-referrer가 없다`);
     const csp = /<meta http-equiv="Content-Security-Policy" content="([^"]+)">/.exec(html)?.[1] ?? '';
     if (!/(^|;\s*)default-src 'none'/.test(csp)) problems.push(`${rel}: CSP meta(default-src 'none')가 없다`);
-    if (isDelete) {
+    if (isDeleteForm) {
       const connect = /(?:^|;\s*)connect-src ([^;]+)/.exec(csp)?.[1]?.trim();
       if (connect !== v.apiOrigin) problems.push(`${rel}: CSP connect-src는 API_ORIGIN 하나여야 한다`);
       if (/fetch\(/.test(html) && [...html.matchAll(/fetch\('([^']+)'/g)].some(([, u]) => !u.startsWith(`${v.apiOrigin}/api/v1/deletion/web`))) {
@@ -619,7 +630,7 @@ export function check(out, v) {
       if (!/href="\/privacy"/.test(html)) problems.push(`${rel}: 처리방침(/privacy) 링크가 없다`);
     }
     const allowed = [/^https:\/\/apps\.apple\.com\//, /^https:\/\/play\.google\.com\//, new RegExp(`^${v.origin.replace(/[.]/g, '\\.')}/`)];
-    if (isDelete && v.apiOrigin) allowed.push(new RegExp(`^${v.apiOrigin.replace(/[.]/g, '\\.')}/api/v1/deletion/web$`));
+    if (isDeleteForm && v.apiOrigin) allowed.push(new RegExp(`^${v.apiOrigin.replace(/[.]/g, '\\.')}/api/v1/deletion/web$`));
     if (rel === 'privacy/index.html' || rel === 'en/privacy/index.html') allowed.push(...PRIVACY_EXTERNAL);
     // 테스터 버튼 주소(TESTER_JOIN_URL) 하나만, 첫 화면에서만
     // HTML 속성에는 &가 &amp;로 들어간다(구글 폼 미리 채운 링크 등). 형식 검사가 따옴표·꺾쇠를 막으므로 바뀌는 글자는 &뿐이다
@@ -863,6 +874,7 @@ function checkPages(out, v, problems) {
     const headers = v.firebaseJson.hosting?.headers ?? [];
     const frameSources = PAGES.filter((q) => !q.notFound).map((q) => q.path);
     if (PAGES.some((q) => q.path === '/delete')) frameSources.push('/delete/**');
+    if (PAGES.some((q) => q.path === '/en/delete')) frameSources.push('/en/delete/**');
     for (const src of frameSources) {
       const hs = headers.find((h) => h.source === src)?.headers ?? [];
       if (!hs.some((h) => h.key === 'Content-Security-Policy' && /frame-ancestors 'none'/.test(h.value))) problems.push(`firebase.json: ${src}에 frame-ancestors 'none' 헤더가 없다`);

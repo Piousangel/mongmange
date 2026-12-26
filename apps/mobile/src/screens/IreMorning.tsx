@@ -9,6 +9,7 @@ import { Canvas } from '@shopify/react-native-skia';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useFeature } from '../features';
+import { claimIreWeekKeepsake } from '../dayStudio/dayStudioStore';
 import { useStrokeInks } from '../game/look';
 import { ireScreenPlan } from '../game/ireMorning';
 import { t } from '../i18n';
@@ -27,6 +28,7 @@ export function IreMorning({
   sketch,
   look,
   omitNights,
+  onOpenSupporter,
   onDone,
 }: {
   state: sim.State;
@@ -37,8 +39,13 @@ export function IreMorning({
   look?: MongLook;
   /** 이레 공유본에서 뺄 카드의 밤(GameApp shareOmitNights). 이유는 이 화면이 모른다 */
   omitNights?: ReadonlySet<number>;
+  /** 서포터 가드 허용 시에만 전달(기본 supporterStore: false 시 undefined) */
+  onOpenSupporter?: () => void;
   onDone: () => void;
 }) {
+  useEffect(() => {
+    claimIreWeekKeepsake(week);
+  }, [week]);
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const fadeMs = useReduceMotion() ? 300 : 700;
@@ -109,6 +116,11 @@ export function IreMorning({
         <KText style={styles.title} serif="title" maxFontSizeMultiplier={1.5} accessibilityRole="header">
           {t('v3.ire', { n: week })}
         </KText>
+        <View style={styles.keepsakeBadge} testID="ire-keepsake-badge">
+          <KText style={styles.keepsakeText} maxFontSizeMultiplier={1.4}>
+            {t('dayStudio.ire.keepsakeBadge', { n: week })}
+          </KText>
+        </View>
         <IreSketch sketch={sketch} width={sketchW} a11yLabel={t(plan.sketchA11yKey, { n: week })} />
         <KText style={styles.line} maxFontSizeMultiplier={1.5}>
           {t(plan.lineKey)}
@@ -125,6 +137,20 @@ export function IreMorning({
           >
             <KText style={styles.sendText} maxFontSizeMultiplier={1.5}>
               {busy ? t('share.busy') : t(plan.sendKey)}
+            </KText>
+          </Pressable>
+        )}
+        {onOpenSupporter && (
+          <Pressable
+            onPress={onOpenSupporter}
+            style={styles.supporterHint}
+            accessibilityRole="button"
+            accessibilityLabel={t('dayStudio.ire.supporterHint')}
+            testID="ire-supporter-hint"
+            hitSlop={6}
+          >
+            <KText style={styles.supporterHintText} maxFontSizeMultiplier={1.4}>
+              {t('dayStudio.ire.supporterHint')}
             </KText>
           </Pressable>
         )}
@@ -147,6 +173,17 @@ const styles = StyleSheet.create({
   scroll: { flex: 1 },
   col: { flexGrow: 1, alignItems: 'center', paddingHorizontal: 16, gap: 14 },
   title: { fontFamily: SERIF, fontSize: 18, color: PALETTE.day.text, letterSpacing: track.serif(18), textAlign: 'center' },
+  keepsakeBadge: {
+    paddingHorizontal: 12,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: '#FFFDF8',
+    borderWidth: 1,
+    borderColor: '#DDD0BC',
+  },
+  keepsakeText: { fontFamily: SANS, fontSize: 12, color: '#5C3D28', textAlign: 'center' },
+  supporterHint: { minHeight: 44, paddingHorizontal: 12, justifyContent: 'center', alignItems: 'center' },
+  supporterHintText: { fontFamily: SANS, fontSize: 13, color: '#5C3D28', textDecorationLine: 'underline', textAlign: 'center' },
   line: { fontFamily: SERIF, fontSize: 16, lineHeight: 26, color: PALETTE.day.text, letterSpacing: track.serif(16), textAlign: 'center' },
   send: { minHeight: 48, minWidth: 160, maxWidth: '100%', paddingHorizontal: 24, paddingVertical: 10, borderRadius: 24, justifyContent: 'center', alignItems: 'center', backgroundColor: PALETTE.day.body },
   sendText: { fontFamily: SANS, fontSize: 15, color: PALETTE.day.bg, textAlign: 'center' },

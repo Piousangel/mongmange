@@ -24,10 +24,12 @@ import {
   isSupporterStoreEnabled,
   safePurchaseSupporterPlan,
   safeRecordSupporterInterest,
+  safeRestoreSupporterPlans,
   sanitizeSupporterInterestEvent,
   setSupporterStoreOverride,
   shouldAcknowledgeSupporterPurchase,
   shouldRenderSupporterSheet,
+  SUPPORTER_COMPARISON_ROWS,
   type PaywallGuardInput,
   type SupporterBillingAdapter,
   type SupporterInterestEvent,
@@ -36,7 +38,8 @@ import {
 const ROOT = path.resolve(__dirname, '../../..');
 const readSrc = (rel: string) => readFileSync(path.join(ROOT, rel), 'utf8');
 
-const BASE_NOW_MS = Date.UTC(2026, 11, 25, 12, 0, 0);
+// KST 2026-12-25 13:00 (= UTC 04:00, 낮 06:00~20:59 구간)
+const BASE_NOW_MS = Date.UTC(2026, 11, 25, 4, 0, 0);
 
 function allowedInput(overrides: Partial<PaywallGuardInput> = {}): PaywallGuardInput {
   return {
@@ -145,6 +148,29 @@ describe('2. paywallGuard 4대 하드 차단 규칙 및 우선순위', () => {
     expect(evaluatePaywallGuard(allowedInput({ phase: 'BEDTIME' }))).toEqual({
       allowed: false,
       reason: 'blocked_sleep_ritual',
+    });
+
+    // KST 21:00~05:59 시계 차단 (phase가 'day'여도 밤 시간대에는 무조건 차단)
+    const kst2100 = Date.UTC(2026, 11, 25, 12, 0, 0); // KST 21:00
+    const kst0230 = Date.UTC(2026, 11, 25, 17, 30, 0); // KST 02:30
+    const kst0559 = Date.UTC(2026, 11, 25, 20, 59, 0); // KST 05:59
+    for (const nightMs of [kst2100, kst0230, kst0559]) {
+      expect(
+        evaluatePaywallGuard(allowedInput({ phase: 'day', nowMs: nightMs, source: 'user_settings' })),
+        `nightMs=${nightMs}`,
+      ).toEqual({
+        allowed: false,
+        reason: 'blocked_sleep_ritual',
+      });
+    }
+    // KST 06:00 / 20:59 낮 경계는 허용
+    expect(evaluatePaywallGuard(allowedInput({ nowMs: Date.UTC(2026, 11, 25, 21, 0, 0) }))).toEqual({
+      allowed: true,
+      reason: 'allowed_day_7',
+    });
+    expect(evaluatePaywallGuard(allowedInput({ nowMs: Date.UTC(2026, 11, 25, 11, 59, 0) }))).toEqual({
+      allowed: true,
+      reason: 'allowed_day_7',
     });
   });
 
@@ -420,8 +446,11 @@ describe('5. SupporterSheet 한지 톤 · KO/EN 현지화 · 죄책감/다크패
     expect(tIn('en', 'supporter.plan.yearly.price')).toBe('$17.99 / yr');
     expect(tIn('ko', 'supporter.plan.lifetime.price')).toBe('₩39,000 평생');
     expect(tIn('en', 'supporter.plan.lifetime.price')).toBe('$29.99 once');
-    expect(tIn('ko', 'supporter.continueFree')).toBe('무료로 계속하기');
-    expect(tIn('en', 'supporter.continueFree')).toBe('Continue for free');
+    expect(tIn('ko', 'supporter.continueFree')).toBe('무료로 천천히 함께할게요');
+    expect(tIn('en', 'supporter.continueFree')).toBe('Continue with Free');
+    expect(tIn('ko', 'supporter.restore.btn')).toBe('이전 후원 복원하기');
+    expect(tIn('en', 'supporter.restore.btn')).toBe('Restore purchases');
+    expect(SUPPORTER_COMPARISON_ROWS).toHaveLength(6);
     expect(tIn('ko', 'supporter.paintedDoor.ack')).toContain('관심만 조용히 남겨두었어요');
     expect(tIn('en', 'supporter.paintedDoor.ack')).toContain('noted your interest');
 
@@ -458,9 +487,12 @@ describe('5. SupporterSheet 한지 톤 · KO/EN 현지화 · 죄책감/다크패
     // 기존 한지 BottomSheet 및 PALETTE.day 토큰 사용
     expect(src).toContain("import { BottomSheet } from '../ui/BottomSheet'");
     expect(src).toContain('const C = PALETTE.day;');
-    // 기존 App/GameApp에 supporterStore OFF 상태에서 무단 렌더링 없음 확인
+    // GameApp.tsx는 supporterFlagOn + evaluatePaywallGuard 이중 가드 뒤에서만 SupporterSheet를 마운트한다(supporterStore: false 기본 0% 영향)
     const gameApp = readSrc('apps/mobile/src/game/GameApp.tsx');
-    expect(gameApp).not.toContain('SupporterSheet');
+    expect(gameApp).toContain('useSupporterStoreEnabled()');
+    expect(gameApp).toContain('evaluatePaywallGuard(');
+    expect(gameApp).toContain('{supporterFlagOn && (');
+    expect(gameApp).toContain('<SupporterSheet');
   });
 });
 
@@ -590,10 +622,33 @@ describe('6. Wave 5 SupporterSheet 잔여 Low-1(AAA 대비) · Low-2(Promise 방
       result: null,
     });
 
-    // SupporterSheet.tsx에서 handlePlanPress·handleContinueFree가 safe 헬퍼 + .catch() 방어와 acknowledged 분기를 연결했는지 확인
+    // safeRestoreSupporterPlans: 정상 none/restored 및 동기·비동기 예외 안전 흡수(Apple 3.1.1)
+    expect(await safeRestoreSupporterPlans(pdAdapter)).toEqual({ status: 'none', restoredPlanIds: [] });
+    expect(
+      await safeRestoreSupporterPlans({
+        restore: async () => ({ status: 'restored', restoredPlanIds: ['atelier_lifetime'] }),
+      }),
+    ).toEqual({ status: 'restored', restoredPlanIds: ['atelier_lifetime'] });
+    expect(
+      await safeRestoreSupporterPlans({
+        restore: async () => {
+          throw new Error('restore_rejected');
+        },
+      }),
+    ).toEqual({ status: 'unavailable', restoredPlanIds: [] });
+    expect(
+      await safeRestoreSupporterPlans({
+        restore: () => {
+          throw new Error('restore_sync_throw');
+        },
+      }),
+    ).toEqual({ status: 'unavailable', restoredPlanIds: [] });
+
+    // SupporterSheet.tsx에서 handlePrimaryCta·handleContinueFree·handleRestore가 safe 헬퍼를 연결했는지 확인
     const src = readSrc('apps/mobile/src/screens/SupporterSheet.tsx');
     expect(src).toContain('safeRecordSupporterInterest(activeAdapter, {');
     expect(src).toContain('const { acknowledged } = await safePurchaseSupporterPlan(activeAdapter, planId);');
+    expect(src).toContain('safeRestoreSupporterPlans(activeAdapter)');
     expect(src).toContain('setInterestNoted(acknowledged);');
     expect(src).toContain("if (acknowledged && Platform.OS === 'ios')");
     expect(src).not.toMatch(/setInterestNoted\(true\)/);

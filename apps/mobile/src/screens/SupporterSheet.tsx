@@ -1,21 +1,21 @@
-// 정중한 한지 톤 28밤 두루마리 서포터 프리뷰 시트(기본 supporterStore: false 격리).
+// 정중한 한지 톤 28밤 두루마리 서포터 프리뷰 시트 v2(기본 supporterStore: false 격리).
 // - supporterStore === false 또는 guardDecision.allowed === false이면 아무것도 렌더하지 않는다(RC2 0% 영향).
-// - 최상단에 핵심 치유 영구 무료 약속을 투명하게 표기한다.
-// - 순수 RN View/KText와 기존 한지·먹·금박·주홍 낙관 토큰만으로 28밤 두루마리 아카이브 미니 견본을 보여 준다.
-// - 구독 강요 없이 2가지 정중한 선택지(연간 서실 서포터 · 평생 공방함)를 제공하며,
-//   '무료로 계속하기' 버튼은 유료 선택 버튼과 동등한 대비·글자 크기·48px 이상 터치 높이를 보장한다.
+// - 최상단에 핵심 기능 영구 무료 약속 · 28밤 두루마리 미니 견본(단일 주홍 낙관) · 무료 vs 후원 6행 가치 비교표를 제공한다.
+// - 2가지 정중한 선택지(연간 서실 서포터 · 평생 공방함) 라디오 선택 + Primary 3D 촉각 CTA + 동등 대비 No-Shame 거절 버튼 + Apple 3.1.1 구독 복원.
 // - 200% 큰 글자(fontScale)와 동작 줄이기(Reduce Motion)를 준수한다.
-// - 실제 결제 SDK 0줄: 모든 관심·선택 호출을 safe 헬퍼로 감싸 동기 throw·비동기 거부를 100% 방어한다.
+// - 실제 결제 SDK 0줄: 모든 관심·선택·복원 호출을 safe 헬퍼로 감싸 동기 throw·비동기 거부를 100% 방어한다.
 import { PALETTE } from '@mong/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { getLocale, t } from '../i18n';
 import {
+  SUPPORTER_COMPARISON_ROWS,
   SUPPORTER_MIN_TOUCH_HEIGHT,
   SUPPORTER_PLANS,
   createPaintedDoorSupporterAdapter,
   safePurchaseSupporterPlan,
   safeRecordSupporterInterest,
+  safeRestoreSupporterPlans,
   shouldRenderSupporterSheet,
   useSupporterStoreEnabled,
   type PaywallGuardDecision,
@@ -37,8 +37,8 @@ const SEAL_LIP = '#8A2D23';
 const HANJI_CARD = '#FFFDF8';
 const HANJI_BORDER = '#DDD0BC';
 const HANJI_LIP = '#C8B69D';
-const PROMISE_BG = '#EBF5EE';
-const PROMISE_BORDER = '#A8CEB6';
+const PROMISE_BG = '#EEF4EE';
+const PROMISE_BORDER = '#B3CBB8';
 const PROMISE_LIP = '#7FB292';
 const PROMISE_INK = '#1D4B2E';
 
@@ -76,6 +76,8 @@ export function supporterSheetLayoutFor(fontScale: number, reducedMotion: boolea
 export interface SupporterSheetProps {
   visible: boolean;
   onClose: () => void;
+  /** 사용자가 '무료로 천천히 함께할게요'를 선택해 닫을 때(7일 자동 힌트 쿨다운 기록용) */
+  onDismissFree?: () => void;
   /** 진입 경로(Painted-Door R11 무추적 계측용) */
   source?: SupporterPromptSource;
   /** 선택적 가드 판정 전달 시 allowed === false이면 이중 방어로 렌더 차단 */
@@ -89,6 +91,7 @@ export interface SupporterSheetProps {
 export function SupporterSheet({
   visible,
   onClose,
+  onDismissFree,
   source = 'milestone',
   guardDecision,
   adapter,
@@ -100,8 +103,9 @@ export function SupporterSheet({
   const layout = useMemo(() => supporterSheetLayoutFor(fontScale, reducedMotion), [fontScale, reducedMotion]);
   const fallbackAdapter = useMemo(() => createPaintedDoorSupporterAdapter(), []);
   const activeAdapter = adapter ?? fallbackAdapter;
-  const [selectedPlan, setSelectedPlan] = useState<SupporterPlanId | null>(null);
+  const [selectedPlan, setSelectedPlan] = useState<SupporterPlanId>('supporter_yearly');
   const [interestNoted, setInterestNoted] = useState(false);
+  const [restoreMsg, setRestoreMsg] = useState<string | null>(null);
   const openedRef = useRef(false);
   const mountedRef = useRef(true);
   const purchaseSeqRef = useRef(0);
@@ -124,8 +128,9 @@ export function SupporterSheet({
     if (!effectiveVisible) {
       openedRef.current = false;
       purchaseSeqRef.current += 1;
-      setSelectedPlan(null);
+      setSelectedPlan('supporter_yearly');
       setInterestNoted(false);
+      setRestoreMsg(null);
       return;
     }
     if (openedRef.current) return;
@@ -150,10 +155,17 @@ export function SupporterSheet({
   // supporterStore === false 또는 가드 차단 시 트리·모달을 아예 마운트하지 않아 기존 v1 RC2에 0% 영향 보장
   if (!canRender) return null;
 
-  const handlePlanPress = async (planId: SupporterPlanId) => {
+  const handlePlanSelect = (planId: SupporterPlanId) => {
+    setSelectedPlan(planId);
+    setInterestNoted(false);
+    setRestoreMsg(null);
+  };
+
+  const handlePrimaryCta = async (planId: SupporterPlanId) => {
     const seq = ++purchaseSeqRef.current;
     setSelectedPlan(planId);
     setInterestNoted(false);
+    setRestoreMsg(null);
     const locale = getLocale();
     void safeRecordSupporterInterest(activeAdapter, {
       event: 'supporter_plan_tapped',
@@ -169,14 +181,36 @@ export function SupporterSheet({
     }
   };
 
+  const handleRestore = async () => {
+    setInterestNoted(false);
+    const res = await safeRestoreSupporterPlans(activeAdapter);
+    if (!mountedRef.current) return;
+    const msg =
+      res.status === 'restored'
+        ? t('supporter.restore.restored')
+        : res.status === 'unavailable'
+          ? t('supporter.restore.unavailable')
+          : t('supporter.restore.none');
+    setRestoreMsg(msg);
+    if (Platform.OS === 'ios') {
+      AccessibilityInfo.announceForAccessibility(msg);
+    }
+  };
+
   const handleContinueFree = () => {
     void safeRecordSupporterInterest(activeAdapter, {
       event: 'supporter_continue_free_tapped',
       source,
       locale: getLocale(),
     }).catch(() => false);
+    onDismissFree?.();
     onClose();
   };
+
+  const primaryLabel =
+    activeAdapter.mode === 'painted_door'
+      ? t('supporter.primaryCta.prep')
+      : t('supporter.primaryCta.live');
 
   return (
     <BottomSheet
@@ -214,16 +248,6 @@ export function SupporterSheet({
             </KText>
             <KText style={styles.previewSub}>{t('supporter.preview.subtitle')}</KText>
           </View>
-          <View
-            style={styles.previewSeal}
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-            testID="supporter-scroll-seal"
-          >
-            <KText style={styles.previewSealText} serif="title" maxFontSizeMultiplier={1.3}>
-              {t('supporter.preview.seal')}
-            </KText>
-          </View>
         </View>
 
         <View
@@ -252,7 +276,8 @@ export function SupporterSheet({
                 </View>
               ))}
             </View>
-            <View style={styles.scrollCrest}>
+            {/* 두루마리 안 유일한 주홍 낙관(중복 제거 · 기존 testID 100% 호환) */}
+            <View style={styles.scrollCrest} testID="supporter-scroll-seal">
               <View style={styles.scrollCrestInner}>
                 <KText style={styles.scrollCrestText} serif="title" maxFontSizeMultiplier={1.2}>
                   {t('supporter.preview.seal')}
@@ -280,32 +305,83 @@ export function SupporterSheet({
         <KText style={styles.previewCaption}>{t('supporter.preview.caption')}</KText>
       </View>
 
+      {/* 무료 vs 서실 공방 후원 6행 가치 비교표 (fontScale >= 1.5 시 수직 스택 대응) */}
+      <View style={styles.compareCard} testID="supporter-comparison-table">
+        <View style={[styles.compareHeader, layout.largeText && styles.compareHeaderStacked]}>
+          <KText style={styles.compareTitle} serif="title">
+            {t('supporter.compare.title')}
+          </KText>
+          {!layout.largeText && (
+            <View style={styles.compareColsHead}>
+              <KText style={styles.compareColLabel}>{t('supporter.compare.colFree')}</KText>
+              <KText style={[styles.compareColLabel, styles.compareColPlus]}>
+                {t('supporter.compare.colPlus')}
+              </KText>
+            </View>
+          )}
+        </View>
+        {SUPPORTER_COMPARISON_ROWS.map((row) => (
+          <View
+            key={row.id}
+            style={[styles.compareRow, layout.largeText && styles.compareRowStacked]}
+          >
+            <KText style={styles.compareFeature}>{t(row.featureKey)}</KText>
+            <View style={styles.compareValues}>
+              <KText style={styles.compareFree}>{t(row.freeKey)}</KText>
+              <KText style={styles.comparePlus}>{t(row.plusKey)}</KText>
+            </View>
+          </View>
+        ))}
+      </View>
+
       <View style={styles.planList}>
         {plans.map((plan) => {
           const title = t(plan.titleKey);
           const price = t(plan.priceKey);
           const summary = t(plan.summaryKey);
+          const badge =
+            plan.id === 'supporter_yearly'
+              ? t('supporter.plan.yearly.badge')
+              : t('supporter.plan.lifetime.badge');
           const picked = selectedPlan === plan.id;
           return (
             <Pressable
               key={plan.id}
-              onPress={() => {
-                void handlePlanPress(plan.id);
-              }}
+              onPress={() => handlePlanSelect(plan.id)}
               style={({ pressed }) => [
                 styles.planBtn,
                 picked && styles.planBtnPicked,
                 pressed && (layout.animatePress ? styles.btnPressed : styles.btnPressedReduced),
               ]}
-              accessibilityRole="button"
+              accessibilityRole="radio"
               accessibilityLabel={t('supporter.plan.a11y', { title, price, summary })}
-              accessibilityState={{ selected: picked }}
+              accessibilityState={{ selected: picked, checked: picked }}
               testID={`supporter-plan-${plan.id}`}
             >
               <View style={[styles.planHead, layout.stackPlanHead && styles.planHeadStacked]}>
-                <KText style={styles.planTitle} serif="title">
-                  {title}
-                </KText>
+                <View style={styles.planTitleRow}>
+                  <KText style={styles.planTitle} serif="title">
+                    {title}
+                  </KText>
+                  <View
+                    style={[
+                      styles.planBadge,
+                      plan.id === 'supporter_yearly' ? styles.planBadgeSeal : styles.planBadgeHanji,
+                    ]}
+                  >
+                    <KText
+                      style={[
+                        styles.planBadgeText,
+                        plan.id === 'supporter_yearly'
+                          ? styles.planBadgeTextSeal
+                          : styles.planBadgeTextHanji,
+                      ]}
+                      maxFontSizeMultiplier={1.25}
+                    >
+                      {badge}
+                    </KText>
+                  </View>
+                </View>
                 <KText style={styles.planPrice}>{price}</KText>
               </View>
               <KText style={[styles.planSummary, picked && styles.planSummaryPicked]}>{summary}</KText>
@@ -320,6 +396,29 @@ export function SupporterSheet({
         </View>
       )}
 
+      {restoreMsg !== null && (
+        <View style={styles.ackBox} accessibilityLiveRegion="polite" testID="supporter-restore-status">
+          <KText style={styles.ackText}>{restoreMsg}</KText>
+        </View>
+      )}
+
+      {/* Primary 3D 촉각 CTA */}
+      <Pressable
+        onPress={() => {
+          void handlePrimaryCta(selectedPlan);
+        }}
+        style={({ pressed }) => [
+          styles.primaryBtn,
+          pressed && (layout.animatePress ? styles.btnPressed : styles.btnPressedReduced),
+        ]}
+        accessibilityRole="button"
+        accessibilityLabel={primaryLabel}
+        testID="supporter-primary-cta"
+      >
+        <KText style={styles.primaryBtnText}>{primaryLabel}</KText>
+      </Pressable>
+
+      {/* 동등 대비 No-Shame 거절 버튼 (48dp+ · AAA 대비) */}
       <Pressable
         onPress={handleContinueFree}
         style={({ pressed }) => [
@@ -333,6 +432,19 @@ export function SupporterSheet({
         <KText style={styles.freeBtnText}>{t('supporter.continueFree')}</KText>
       </Pressable>
 
+      {/* Apple 3.1.1 필수 구독 복원 버튼 (44dp+) */}
+      <Pressable
+        onPress={() => {
+          void handleRestore();
+        }}
+        style={styles.restoreBtn}
+        accessibilityRole="button"
+        accessibilityLabel={t('supporter.restore.btn')}
+        testID="supporter-restore-btn"
+      >
+        <KText style={styles.restoreBtnText}>{t('supporter.restore.btn')}</KText>
+      </Pressable>
+
       <KText style={styles.footnote}>{t('supporter.footnote')}</KText>
     </BottomSheet>
   );
@@ -342,7 +454,7 @@ const styles = StyleSheet.create({
   content: { paddingTop: 8, paddingBottom: 14, gap: 8 },
   promiseBox: {
     paddingHorizontal: 13,
-    paddingVertical: 8,
+    paddingVertical: 9,
     borderRadius: 15,
     backgroundColor: PROMISE_BG,
     borderWidth: 1.5,
@@ -419,21 +531,6 @@ const styles = StyleSheet.create({
     lineHeight: 17,
     color: C.textSub,
     flexShrink: 1,
-  },
-  previewSeal: {
-    width: 28,
-    height: 28,
-    borderRadius: 7,
-    backgroundColor: SEAL_VERMILION,
-    borderBottomWidth: 2.5,
-    borderBottomColor: SEAL_LIP,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  previewSealText: {
-    fontFamily: SERIF,
-    fontSize: 13,
-    color: HANJI_CARD,
   },
   scrollFolio: {
     paddingHorizontal: 12,
@@ -540,20 +637,10 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: C.wash,
   },
-  swatchHanji: {
-    backgroundColor: C.bgShade,
-  },
-  swatchWash: {
-    backgroundColor: C.wash,
-  },
-  swatchInk: {
-    backgroundColor: C.text,
-    borderColor: C.text,
-  },
-  swatchGold: {
-    backgroundColor: GOLD_FOIL,
-    borderColor: GOLD_FOIL,
-  },
+  swatchHanji: { backgroundColor: C.bgShade },
+  swatchWash: { backgroundColor: C.wash },
+  swatchInk: { backgroundColor: C.text, borderColor: C.text },
+  swatchGold: { backgroundColor: GOLD_FOIL, borderColor: GOLD_FOIL },
   swatchLabel: {
     fontFamily: SANS,
     fontSize: 12,
@@ -566,6 +653,97 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 19,
     color: C.text,
+    flexShrink: 1,
+  },
+  compareCard: {
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    borderRadius: 16,
+    backgroundColor: HANJI_CARD,
+    borderWidth: 1.5,
+    borderColor: HANJI_BORDER,
+    borderBottomWidth: 3.5,
+    borderBottomColor: HANJI_LIP,
+    gap: 6,
+  },
+  compareHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    paddingBottom: 4,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: HANJI_BORDER,
+  },
+  compareHeaderStacked: {
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+  },
+  compareTitle: {
+    fontFamily: SERIF,
+    fontSize: 13.5,
+    color: C.text,
+    flexShrink: 1,
+  },
+  compareColsHead: {
+    flexDirection: 'row',
+    gap: 10,
+  },
+  compareColLabel: {
+    width: 68,
+    fontFamily: SANS,
+    fontSize: 11,
+    fontWeight: '700',
+    color: C.textSub,
+    textAlign: 'center',
+  },
+  compareColPlus: {
+    color: SEAL_VERMILION,
+  },
+  compareRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    paddingVertical: 4,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderBottomColor: 'rgba(221, 208, 188, 0.6)',
+  },
+  compareRowStacked: {
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+    gap: 4,
+  },
+  compareFeature: {
+    flex: 1,
+    fontFamily: SANS,
+    fontSize: 12,
+    lineHeight: 16.5,
+    color: C.text,
+    flexShrink: 1,
+  },
+  compareValues: {
+    flexDirection: 'row',
+    gap: 10,
+    alignItems: 'center',
+  },
+  compareFree: {
+    width: 68,
+    fontFamily: SANS,
+    fontSize: 11,
+    lineHeight: 15,
+    color: C.textSub,
+    textAlign: 'center',
+    flexShrink: 1,
+  },
+  comparePlus: {
+    width: 68,
+    fontFamily: SANS,
+    fontSize: 11,
+    lineHeight: 15,
+    fontWeight: '700',
+    color: PROMISE_INK,
+    textAlign: 'center',
     flexShrink: 1,
   },
   planList: { gap: 8 },
@@ -587,7 +765,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   planBtnPicked: {
-    backgroundColor: '#FBEAE5',
+    backgroundColor: C.bgShade,
     borderColor: SEAL_VERMILION,
     borderBottomColor: SEAL_LIP,
   },
@@ -601,7 +779,7 @@ const styles = StyleSheet.create({
   planHead: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    alignItems: 'baseline',
+    alignItems: 'center',
     justifyContent: 'space-between',
     gap: 8,
   },
@@ -610,6 +788,13 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     gap: 4,
   },
+  planTitleRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 6,
+    flexShrink: 1,
+  },
   planTitle: {
     fontFamily: SERIF,
     fontSize: 15,
@@ -617,9 +802,34 @@ const styles = StyleSheet.create({
     letterSpacing: track.serif(15),
     flexShrink: 1,
   },
+  planBadge: {
+    borderRadius: 999,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+  },
+  planBadgeSeal: {
+    backgroundColor: SEAL_VERMILION,
+  },
+  planBadgeHanji: {
+    backgroundColor: '#EFE6D5',
+    borderWidth: 1,
+    borderColor: HANJI_BORDER,
+  },
+  planBadgeText: {
+    fontFamily: SANS,
+    fontSize: 10.5,
+    fontWeight: '700',
+  },
+  planBadgeTextSeal: {
+    color: HANJI_CARD,
+  },
+  planBadgeTextHanji: {
+    color: '#5C3D28',
+  },
   planPrice: {
     fontFamily: SANS,
     fontSize: 15,
+    fontWeight: '700',
     color: C.text,
     flexShrink: 1,
   },
@@ -648,6 +858,32 @@ const styles = StyleSheet.create({
     color: C.text,
     flexShrink: 1,
   },
+  primaryBtn: {
+    minHeight: 52,
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+    borderRadius: 16,
+    backgroundColor: SEAL_VERMILION,
+    borderWidth: 1.5,
+    borderColor: SEAL_VERMILION,
+    borderBottomWidth: 4.5,
+    borderBottomColor: SEAL_LIP,
+    shadowColor: '#2A1D12',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.16,
+    shadowRadius: 6,
+    elevation: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  primaryBtnText: {
+    fontFamily: SANS,
+    fontSize: 15.5,
+    fontWeight: '700',
+    color: HANJI_CARD,
+    flexShrink: 1,
+    textAlign: 'center',
+  },
   freeBtn: {
     minHeight: SUPPORTER_MIN_TOUCH_HEIGHT,
     paddingHorizontal: 18,
@@ -674,12 +910,25 @@ const styles = StyleSheet.create({
     flexShrink: 1,
     textAlign: 'center',
   },
+  restoreBtn: {
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 12,
+  },
+  restoreBtnText: {
+    fontFamily: SANS,
+    fontSize: 13,
+    color: '#5F554C',
+    textDecorationLine: 'underline',
+    textAlign: 'center',
+  },
   footnote: {
     fontFamily: SANS,
     fontSize: 12,
     lineHeight: 17,
     paddingBottom: 6,
-    color: C.textSub,
+    color: '#5F554C',
     textAlign: 'center',
     flexShrink: 1,
   },

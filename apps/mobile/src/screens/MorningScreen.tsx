@@ -55,6 +55,10 @@ export function MorningScreen({
   shareRestricted = false,
   nowMs,
   moodBridge = null,
+  onPostcardShared,
+  onOpenSupporterPostcard,
+  onOpenSupporterIre,
+  postcardsSharedCount = 0,
 }: {
   /** 어제 낮 기분 먹물에서 이어진 아침 한지 두루마리 연결 문구(기둥 B) */
   moodBridge?: { moodLabel: string; scrollLine: string } | null;
@@ -62,6 +66,14 @@ export function MorningScreen({
   shareRestricted?: boolean;
   /** 계절·달 위상 변주 계산용 현재 시각(epoch ms) */
   nowMs?: number;
+  /** 한지 엽서 저장/공유 완료 시 호출 */
+  onPostcardShared?: () => void;
+  /** 엽서 3회+ 공유 후 서포터 가드 허용 시에만 전달 */
+  onOpenSupporterPostcard?: () => void;
+  /** 이레 완성 시 서포터 가드 허용 시에만 전달 */
+  onOpenSupporterIre?: () => void;
+  /** 누적 엽서 저장/공유 횟수 */
+  postcardsSharedCount?: number;
   /** A16: 7번째 아침이면 카드 뒤에 보일 이레 그림 한 장(GameApp이 core ireSketchLayout으로 만든다). 없으면 7번째여도 바로 낮 */
   ire?: { week: number; sketch: v3.IreSketch };
   /** v3 몸 양감 v4.1 + 확정 밤 몸(Mongmangi volume). 없으면 지금 몸 그대로 */
@@ -94,6 +106,7 @@ export function MorningScreen({
   const liftAt = useSharedValue(developed ? -1e9 : 1e12);
   const [lifted, setLifted] = useState(!!developed);
   const [stage, setStage] = useState<MorningStage>('card');
+  const [justSharedPostcard, setJustSharedPostcard] = useState(false);
   // 이레 그림이 덮인 동안 아래 카드 층(카드·공유 줄·접어 두기)은 읽지 않는다 — iOS는 IreMorning의 accessibilityViewIsModal, Android(TalkBack)는 이것(PM 리뷰)
   const underIre = stage === 'ire' ? ({ importantForAccessibility: 'no-hide-descendants', accessibilityElementsHidden: true } as const) : {};
   // 라이브 카드(마블링 셰이더 2~3개 + makeDreamArt)는 물 빠짐 연출이 끝난 뒤에 마운트한다 — 셰이더 컴파일이 물 빠짐 프레임을 잡지 않게(v1.2 리뷰 ①).
@@ -344,9 +357,14 @@ export function MorningScreen({
                 {firstDream}
               </KText>
             )}
+            {state.cards.length === 1 && !shareRestricted && (
+              <View style={styles.firstMorningWrap} testID="morning-first-badge">
+                <SealChip label={t('dayStudio.firstMorning.badge')} tone="hanji" style={styles.flatSealChip} />
+              </View>
+            )}
             {moodBridge && (
               <View style={styles.moodCarryBox} testID="morning-mood-bridge">
-                <SealChip label={t('dayStudio.morningMoodTag', { mood: moodBridge.moodLabel })} tone="hanji" />
+                <SealChip label={t('dayStudio.morningMoodTag', { mood: moodBridge.moodLabel })} tone="hanji" style={styles.flatSealChip} />
                 <KText style={styles.moodCarryLine} serif="title">
                   {moodBridge.scrollLine}
                 </KText>
@@ -356,7 +374,6 @@ export function MorningScreen({
               {text}
             </KText>
             {!lightReturn && developed.card.nightsMerged > 1 && <KText style={styles.sub}>{t('morning.merged', { n: developed.card.nightsMerged })}</KText>}
-            {labels && <ShareBar input={{ card: developed.card, strokes: cardStrokes, labels, look, sealSeed }} owner={state} />}
             {labels && (
               <HanjiPostcardButton
                 input={{ card: developed.card, strokes: cardStrokes, labels, look, sealSeed }}
@@ -367,8 +384,26 @@ export function MorningScreen({
                 nowMs={nowMs ?? Date.now()}
                 tzOffsetMin={state.clock.tzOffsetMin}
                 restricted={shareRestricted}
+                onShared={() => {
+                  setJustSharedPostcard(true);
+                  onPostcardShared?.();
+                }}
               />
             )}
+            {justSharedPostcard && postcardsSharedCount >= 3 && onOpenSupporterPostcard && (
+              <Pressable
+                style={styles.supporterHintLink}
+                onPress={onOpenSupporterPostcard}
+                accessibilityRole="button"
+                accessibilityLabel={t('dayStudio.morning.supporterHint')}
+                testID="morning-supporter-hint"
+              >
+                <KText style={styles.supporterHintText} maxFontSizeMultiplier={1.4}>
+                  {t('dayStudio.morning.supporterHint')}
+                </KText>
+              </Pressable>
+            )}
+            {labels && <ShareBar subtle input={{ card: developed.card, strokes: cardStrokes, labels, look, sealSeed }} owner={state} />}
             {onFold && (
               <Pressable style={styles.foldLink} onPress={() => onFold(!folded)} accessibilityRole="button" accessibilityLabel={folded ? t('morning.unfold.a11y') : t('morning.fold.a11y')} accessibilityState={{ selected: folded }} testID="card-fold" hitSlop={8}>
                 <KText style={styles.linkText} maxFontSizeMultiplier={1.5}>{folded ? t('morning.unfold') : t('morning.fold')}</KText>
@@ -389,7 +424,17 @@ export function MorningScreen({
           />
         </Animated.View>
       )}
-      {developed && ire && stage === 'ire' && <IreMorning state={state} week={ire.week} sketch={ire.sketch} look={look} omitNights={omitNights} onDone={onDone} />}
+      {developed && ire && stage === 'ire' && (
+        <IreMorning
+          state={state}
+          week={ire.week}
+          sketch={ire.sketch}
+          look={look}
+          omitNights={omitNights}
+          onOpenSupporter={onOpenSupporterIre}
+          onDone={onDone}
+        />
+      )}
     </View>
   );
 }
@@ -415,6 +460,22 @@ const styles = StyleSheet.create({
   link: { position: 'absolute', alignSelf: 'center', minHeight: 44, minWidth: 88, paddingHorizontal: 12, justifyContent: 'center', alignItems: 'center' },
   doneWrap: { position: 'absolute', left: 20, right: 20, alignItems: 'center' },
   doneBtn: { width: '100%', maxWidth: 280 },
+  firstMorningWrap: { marginBottom: 8, alignItems: 'center' },
+  flatSealChip: { shadowOpacity: 0, elevation: 0, borderBottomWidth: 2 },
+  supporterHintLink: {
+    minHeight: 40,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  supporterHintText: {
+    fontFamily: SANS,
+    fontSize: 12.5,
+    color: MONG_COLORS.woodDeep,
+    textDecorationLine: 'underline',
+    textAlign: 'center',
+  },
   moodCarryBox: {
     marginBottom: 10,
     paddingHorizontal: 14,

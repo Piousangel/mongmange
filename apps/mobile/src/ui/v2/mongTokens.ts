@@ -16,13 +16,13 @@ export const MONG_COLORS = {
   // 먹빛 텍스트 & 선
   inkPrimary: '#231F1C',
   inkSecondary: '#5F554C',
-  inkMuted: '#8B8075',
+  inkMuted: '#6B6056',
   hairline: 'rgba(92, 61, 40, 0.14)',
   specularTop: 'rgba(255, 255, 255, 0.72)',
 
   // 촉각 CTA & 낙관 강조
-  sealRed: '#C8462C',
-  sealRedLip: '#8F2D1A',
+  sealRed: '#B83B22',
+  sealRedLip: '#842614',
   sealRedSoft: '#FBEAE5',
   boucleCharcoal: '#1C1B1A',
   boucleLip: '#090808',
@@ -32,8 +32,8 @@ export const MONG_COLORS = {
   inkDropBorder: '#B7CDE0',
 
   // 약속/안전 포레스트 그린
-  promiseBg: '#EBF5EE',
-  promiseBorder: '#A8CEB6',
+  promiseBg: '#EEF4EE',
+  promiseBorder: '#B3CBB8',
   promiseLip: '#7FB292',
   promiseInk: '#1D4B2E',
 

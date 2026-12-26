@@ -81,7 +81,7 @@ describe('SupporterSheet 렌더 & 28밤 두루마리 미니 견본 검증', () =
 
   it('K3 위기·애도 72시간 쿨다운 가드가 차단하면 supporterStore가 켜져 있어도 아무것도 렌더하지 않는다', () => {
     setSupporterStoreOverride(true);
-    const nowMs = Date.UTC(2026, 11, 26, 12, 0, 0);
+    const nowMs = Date.UTC(2026, 11, 26, 4, 0, 0); // KST 13:00
     const blocked = evaluatePaywallGuard({
       supporterStore: true,
       sessionAgeMs: 120_000,
@@ -116,16 +116,21 @@ describe('SupporterSheet 렌더 & 28밤 두루마리 미니 견본 검증', () =
     expect(htmlKo).toContain('data-testid="supporter-scroll-preview"');
     expect(htmlKo).toContain('data-testid="supporter-scroll-seal"');
     expect(htmlKo).toContain('data-testid="supporter-scroll-folio"');
+    expect(htmlKo).toContain('data-testid="supporter-comparison-table"');
+    expect(htmlKo).toContain('data-testid="supporter-primary-cta"');
+    expect(htmlKo).toContain('data-testid="supporter-restore-btn"');
     expect(htmlKo).toContain('28밤 두루마리 견본');
     expect(htmlKo).toContain('data-testid="supporter-plan-supporter_yearly"');
     expect(htmlKo).toContain('data-testid="supporter-plan-atelier_lifetime"');
     expect(htmlKo).toContain('data-testid="supporter-continue-free"');
-    expect(htmlKo).toContain('무료로 계속하기');
+    expect(htmlKo).toContain('무료로 천천히 함께할게요');
+    expect(htmlKo).toContain('이전 후원 복원하기');
 
     setLanguagePref('en');
     const htmlEn = renderToStaticMarkup(React.createElement(SupporterSheet, { visible: true, onClose: () => {} }));
     expect(htmlEn).toContain('28-Night Scroll Specimen');
-    expect(htmlEn).toContain('Continue for free');
+    expect(htmlEn).toContain('Continue with Free');
+    expect(htmlEn).toContain('Restore purchases');
   });
 
   it('200% 글자 크기(fontScale: 2)와 Reduce Motion(true)에서 스택 레이아웃·ScrollView 여백·무동작 피드백으로 전환된다', () => {

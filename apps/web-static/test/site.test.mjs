@@ -71,8 +71,9 @@ describe('출시 전 판 페이지', () => {
       expect(h).not.toMatch(/morning-card/);
       expect(h).toContain(`<p class="mail">${CONTACT}</p>`);
       expect(h).not.toContain('mailto:');
-      expect(h).toContain('href="/delete"');
     }
+    expect(ko).toContain('href="/delete"');
+    expect(en).toContain('href="/en/delete"');
     expect(ko).toContain('href="/privacy"');
     expect(en).toContain('href="/en/privacy"');
     expect(ko).toContain('href="/en" hreflang="en" lang="en"');

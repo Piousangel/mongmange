@@ -124,11 +124,11 @@ export const MOOD_META: Readonly<
     }
   >
 > = {
-  warm: { inkHex: '#C97A32', lipHex: '#8E5019', labelKey: 'dayStudio.mood.warm.label', descKey: 'dayStudio.mood.warm.desc' },
-  calm: { inkHex: '#4E725E', lipHex: '#334E3F', labelKey: 'dayStudio.mood.calm.label', descKey: 'dayStudio.mood.calm.desc' },
-  flutter: { inkHex: '#C25F67', lipHex: '#893B42', labelKey: 'dayStudio.mood.flutter.label', descKey: 'dayStudio.mood.flutter.desc' },
-  tangled: { inkHex: '#5D667E', lipHex: '#3E4558', labelKey: 'dayStudio.mood.tangled.label', descKey: 'dayStudio.mood.tangled.desc' },
-  cloudy: { inkHex: '#7A6E63', lipHex: '#544B43', labelKey: 'dayStudio.mood.cloudy.label', descKey: 'dayStudio.mood.cloudy.desc' },
+  warm: { inkHex: '#9E5616', lipHex: '#6F3A0C', labelKey: 'dayStudio.mood.warm.label', descKey: 'dayStudio.mood.warm.desc' },
+  calm: { inkHex: '#3F624F', lipHex: '#294234', labelKey: 'dayStudio.mood.calm.label', descKey: 'dayStudio.mood.calm.desc' },
+  flutter: { inkHex: '#A8414C', lipHex: '#772A33', labelKey: 'dayStudio.mood.flutter.label', descKey: 'dayStudio.mood.flutter.desc' },
+  tangled: { inkHex: '#515A72', lipHex: '#353C4E', labelKey: 'dayStudio.mood.tangled.label', descKey: 'dayStudio.mood.tangled.desc' },
+  cloudy: { inkHex: '#695E54', lipHex: '#484039', labelKey: 'dayStudio.mood.cloudy.label', descKey: 'dayStudio.mood.cloudy.desc' },
 };
 
 /** KST 로컬 시(0..23) 반환 */
@@ -166,9 +166,36 @@ export function pickTodayWalkLetter(nowMs: number, offset = 0): WalkLetterItem |
   return MONG_DAYTIME_PACK.walkLetters[idx] ?? null;
 }
 
-const FRIEND_ROTATION: readonly MungsilFriendId[] = ['poksom', 'jolgu', 'ppogwin', 'dotolryeong'];
+export const FRIEND_ROTATION: readonly MungsilFriendId[] = ['poksom', 'jolgu', 'ppogwin', 'dotolryeong'];
 
-/** 오늘의 뭉실단 낮 방문 친구 (첫 4일 내 4친구 전원 보장, 21:00~05:59에는 항상 null) */
+/**
+ * 오늘 배정할 뭉실단 친구 결정(순수 함수 · 결석 벌점 0 · 비연속 활동 4일 내 4친구 전원 도감 보장).
+ * 1) 밤 21:00~05:59 KST는 항상 null
+ * 2) 같은 KST 일차에 이미 배정된 친구가 있으면 당일 일관성 유지
+ * 3) 미수집 친구가 남아 있으면 FRIEND_ROTATION 순서대로 첫 미수집 친구 우선 배정
+ * 4) 4/4 전원 수집 완료 후에는 결정론적 일차 순환(FRIEND_ROTATION[day % 4])
+ */
+export function resolveTodayMungsilFriend(
+  nowMs: number,
+  state?: {
+    readonly assignedDayKey: number | null;
+    readonly assignedFriendId: MungsilFriendId | null;
+    readonly collectedSeals: readonly MungsilFriendId[];
+  } | null,
+): MungsilFriendId | null {
+  if (isQuietNightWindowKst(nowMs)) return null;
+  const day = Math.abs(kstEpochDay(nowMs));
+  if (state) {
+    if (state.assignedDayKey === day && state.assignedFriendId) {
+      return state.assignedFriendId;
+    }
+    const uncollected = FRIEND_ROTATION.find((fid) => !state.collectedSeals.includes(fid));
+    if (uncollected) return uncollected;
+  }
+  return FRIEND_ROTATION[day % FRIEND_ROTATION.length]!;
+}
+
+/** 오늘의 뭉실단 낮 방문 친구 (활동 4일 내 4친구 전원 보장, 21:00~05:59에는 항상 null) */
 export function pickTodayMungsilVisit(nowMs: number, friendOverride?: MungsilFriendId | null): MungsilVisitItem | null {
   if (isQuietNightWindowKst(nowMs)) return null;
   const day = Math.abs(kstEpochDay(nowMs));

@@ -50,7 +50,7 @@ export function MoodInkSheet({
       <HanjiCard style={styles.heroCard}>
         <View style={styles.heroRow}>
           <View style={styles.avatarBox}>
-            <PlushMongmangi pose="07-ink-cheer" size={82} bounceKey={bounce} testID="mood-mong-plush" />
+            <PlushMongmangi pose="07-ink-cheer" size={68} bounceKey={bounce} groundShadow={false} testID="mood-mong-plush" />
           </View>
           <View style={styles.heroCopy}>
             <KText style={styles.heroTitle} serif="title">
@@ -137,13 +137,13 @@ export function MoodInkSheet({
 }
 
 const styles = StyleSheet.create({
-  content: { paddingTop: 8, paddingBottom: 28, gap: 12 },
-  heroCard: { padding: 12 },
-  heroRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  content: { paddingTop: 6, paddingBottom: 28, gap: 10 },
+  heroCard: { padding: 10 },
+  heroRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   avatarBox: {
-    width: 88,
-    height: 88,
-    borderRadius: 18,
+    width: 72,
+    height: 72,
+    borderRadius: 16,
     backgroundColor: MONG_COLORS.hanjiBase,
     borderWidth: 1.5,
     borderColor: '#D5C3AA',

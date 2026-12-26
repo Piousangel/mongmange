@@ -13,11 +13,14 @@ import {
   MOOD_ORDER,
   kstEpochDay,
   pickMoodBridgeById,
+  resolveTodayMungsilFriend,
   type MongMoodId,
 } from '../content/daytimeContent';
 import { kv } from '../game/storage';
 
 export const DAY_STUDIO_STORAGE_KEY = 'mong.dayStudio.v1';
+
+export type First60GuideStep = 'pet' | 'mood' | 'done';
 
 export interface DayMoodSelection {
   readonly dayKey: number;
@@ -48,7 +51,22 @@ export interface DayStudioState {
     readonly collectedSeals: readonly MungsilFriendId[];
     readonly exchangedDayKey: number | null;
     readonly chosenReplyByVisitId: Readonly<Record<string, string>>;
+    /** 해당 KST 일차에 배정된 방문 친구(미수집 친구 우선 보장, 결석 벌점 0) */
+    readonly assignedDayKey: number | null;
+    readonly assignedFriendId: MungsilFriendId | null;
+    /** 4친구 도감 4/4 완성 다과회 보상 수령 여부 */
+    readonly albumRewardClaimed: boolean;
   };
+  /** Day-1 첫 60초 부드러운 2단계 안내 진행 상태 */
+  readonly first60GuideStep: First60GuideStep;
+  /** Day-2 첫 아침 한지 환영 확인 여부 */
+  readonly firstMorningSeen: boolean;
+  /** 누적 한지 엽서 저장/공유 횟수(줄어들지 않는 누적치, 서포터 3회 트리거 연동) */
+  readonly postcardsSharedCount: number;
+  /** 첫 이레(week 1) 등 이레 기념 서실 인장 수령 완료 주차 목록 */
+  readonly claimedIreWeeks: readonly number[];
+  /** 서포터 시트 최근 닫기 KST 일차(7일간 비강압 자동 힌트 숨김용, R11 무추적) */
+  readonly supporterClosedDayKey: number | null;
   /** K3 위기 또는 애도 상태가 관측된 마지막 시각(epoch ms, 72시간 fail-closed 가드용 — R11 무추적 준수) */
   readonly lastCrisisOrMournAtMs: number | null;
 }
@@ -63,14 +81,22 @@ export function createInitialDayStudioState(): DayStudioState {
     breathDayKey: null,
     snackCount: 0,
     petCount: 0,
-    seenLetterIds: ['MWL-01'],
+    seenLetterIds: [],
     shelfPropIds: ['prop-moon-lantern', 'snack-yuja-tea'],
     visitors: {
       enabled: true,
-      collectedSeals: ['poksom'],
+      collectedSeals: [],
       exchangedDayKey: null,
       chosenReplyByVisitId: {},
+      assignedDayKey: null,
+      assignedFriendId: null,
+      albumRewardClaimed: false,
     },
+    first60GuideStep: 'pet',
+    firstMorningSeen: false,
+    postcardsSharedCount: 0,
+    claimedIreWeeks: [],
+    supporterClosedDayKey: null,
     lastCrisisOrMournAtMs: null,
   };
 }
@@ -130,6 +156,31 @@ function sanitizeState(raw: unknown): DayStudioState {
     }
   }
 
+  const assignedDayKey = typeof visRaw.assignedDayKey === 'number' ? visRaw.assignedDayKey : null;
+  const assignedFriendId =
+    typeof visRaw.assignedFriendId === 'string' &&
+    (MUNGSIL_FRIEND_IDS as readonly string[]).includes(visRaw.assignedFriendId)
+      ? (visRaw.assignedFriendId as MungsilFriendId)
+      : null;
+  const albumRewardClaimed = typeof visRaw.albumRewardClaimed === 'boolean' ? visRaw.albumRewardClaimed : false;
+
+  const first60GuideStep: First60GuideStep =
+    obj.first60GuideStep === 'pet' || obj.first60GuideStep === 'mood' || obj.first60GuideStep === 'done'
+      ? obj.first60GuideStep
+      : 'pet';
+  const firstMorningSeen = typeof obj.firstMorningSeen === 'boolean' ? obj.firstMorningSeen : false;
+  const postcardsSharedCount =
+    typeof obj.postcardsSharedCount === 'number' && Number.isFinite(obj.postcardsSharedCount) && obj.postcardsSharedCount >= 0
+      ? Math.floor(obj.postcardsSharedCount)
+      : 0;
+  const claimedIreWeeks = Array.isArray(obj.claimedIreWeeks)
+    ? obj.claimedIreWeeks.filter((x): x is number => typeof x === 'number' && Number.isInteger(x) && x >= 1)
+    : [];
+  const supporterClosedDayKey =
+    typeof obj.supporterClosedDayKey === 'number' && Number.isFinite(obj.supporterClosedDayKey)
+      ? Math.floor(obj.supporterClosedDayKey)
+      : null;
+
   const lastCrisisOrMournAtMs =
     typeof obj.lastCrisisOrMournAtMs === 'number' && Number.isFinite(obj.lastCrisisOrMournAtMs) && obj.lastCrisisOrMournAtMs >= 0
       ? obj.lastCrisisOrMournAtMs
@@ -151,7 +202,15 @@ function sanitizeState(raw: unknown): DayStudioState {
       collectedSeals,
       exchangedDayKey: typeof visRaw.exchangedDayKey === 'number' ? visRaw.exchangedDayKey : null,
       chosenReplyByVisitId,
+      assignedDayKey,
+      assignedFriendId,
+      albumRewardClaimed,
     },
+    first60GuideStep,
+    firstMorningSeen,
+    postcardsSharedCount,
+    claimedIreWeeks,
+    supporterClosedDayKey,
     lastCrisisOrMournAtMs,
   };
 }
@@ -200,6 +259,7 @@ export function recordDayPet(): DayStudioState {
     ...prev,
     petCount: prev.petCount + 1,
     inkDrops: Math.min(999, prev.inkDrops + 1),
+    first60GuideStep: prev.first60GuideStep === 'pet' ? 'mood' : prev.first60GuideStep,
   });
 }
 
@@ -210,6 +270,7 @@ export function giveDaySnack(cost = 0): { state: DayStudioState; ok: boolean } {
     ...prev,
     inkDrops: Math.max(0, prev.inkDrops - spend),
     snackCount: prev.snackCount + 1,
+    first60GuideStep: prev.first60GuideStep === 'pet' ? 'mood' : prev.first60GuideStep,
   });
   return { state: next, ok: true };
 }
@@ -247,7 +308,104 @@ export function selectDayMoodInk(moodId: MongMoodId, nowMs: number): DayStudioSt
     ...prev,
     moodInk: { dayKey, moodId, bridgeId: bridge.id },
     inkDrops: Math.min(999, prev.inkDrops + (firstToday ? 2 : 0)),
+    first60GuideStep: 'done',
   });
+}
+
+/** 오늘 배정된 방문 친구를 스토어에 고정해 당일 일관성과 4일 내 4친구 전원 만남을 보장한다 */
+export function ensureTodayAssignedFriend(nowMs: number): MungsilFriendId | null {
+  const prev = loadOnce();
+  const resolved = resolveTodayMungsilFriend(nowMs, prev.visitors);
+  if (!resolved) return null;
+  const dayKey = Math.abs(kstEpochDay(nowMs));
+  if (prev.visitors.assignedDayKey === dayKey && prev.visitors.assignedFriendId === resolved) {
+    return resolved;
+  }
+  commit({
+    ...prev,
+    visitors: {
+      ...prev.visitors,
+      assignedDayKey: dayKey,
+      assignedFriendId: resolved,
+    },
+  });
+  return resolved;
+}
+
+/** 뭉실단 4친구 도감 4/4 완성 다과회 보상(1회 한정 +5 먹방울) */
+export function claimMungsilAlbumReward(): DayStudioState {
+  const prev = loadOnce();
+  if (prev.visitors.albumRewardClaimed || prev.visitors.collectedSeals.length < MUNGSIL_FRIEND_IDS.length) {
+    return prev;
+  }
+  return commit({
+    ...prev,
+    inkDrops: Math.min(999, prev.inkDrops + 5),
+    visitors: {
+      ...prev.visitors,
+      albumRewardClaimed: true,
+    },
+  });
+}
+
+/** Day-1 첫 60초 부드러운 안내 리본 닫기 */
+export function dismissFirst60Guide(): DayStudioState {
+  const prev = loadOnce();
+  if (prev.first60GuideStep === 'done') return prev;
+  return commit({
+    ...prev,
+    first60GuideStep: 'done',
+  });
+}
+
+/** Day-2 첫 아침 한지 환영 확인 기록 */
+export function markFirstMorningSeen(): DayStudioState {
+  const prev = loadOnce();
+  if (prev.firstMorningSeen) return prev;
+  return commit({
+    ...prev,
+    firstMorningSeen: true,
+  });
+}
+
+/** 한지 엽서 저장/공유 누적 횟수 기록(R11 무추적 카운터) */
+export function recordPostcardShared(): DayStudioState {
+  const prev = loadOnce();
+  return commit({
+    ...prev,
+    postcardsSharedCount: prev.postcardsSharedCount + 1,
+  });
+}
+
+/** 첫 이레(week >= 1) 두루마리 완성 기념 보상(주차별 1회 +7 먹방울, 결석 벌점 0) */
+export function claimIreWeekKeepsake(week: number): DayStudioState {
+  const prev = loadOnce();
+  if (!Number.isInteger(week) || week < 1 || prev.claimedIreWeeks.includes(week)) {
+    return prev;
+  }
+  return commit({
+    ...prev,
+    inkDrops: Math.min(999, prev.inkDrops + 7),
+    claimedIreWeeks: [...prev.claimedIreWeeks, week],
+  });
+}
+
+/** 서포터 시트 최근 닫기 일차 기록(7일간 자동 힌트 비강압 숨김용) */
+export function recordSupporterDismissed(nowMs: number): DayStudioState {
+  const prev = loadOnce();
+  if (!Number.isFinite(nowMs) || nowMs < 0) return prev;
+  return commit({
+    ...prev,
+    supporterClosedDayKey: kstEpochDay(nowMs),
+  });
+}
+
+/** 최근 7일 이내 서포터 시트를 닫았는지 판정(순수 함수) */
+export function isSupporterDismissedRecently(state: DayStudioState, nowMs: number): boolean {
+  if (state.supporterClosedDayKey === null) return false;
+  if (!Number.isFinite(nowMs) || nowMs < 0) return true;
+  const diff = kstEpochDay(nowMs) - state.supporterClosedDayKey;
+  return diff >= 0 && diff < 7;
 }
 
 export function markWalkLetterSeen(letterId: string): DayStudioState {
