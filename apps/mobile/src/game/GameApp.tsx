@@ -1130,13 +1130,13 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
 
   const activeMoodBridge = useMemo(() => {
     if (!dayStudio.moodInk) return null;
-    const bridge = pickMoodBridgeById(dayStudio.moodInk.moodId, nowT);
+    const bridge = pickMoodBridgeById(dayStudio.moodInk.moodId, nowT, locale);
     const metaMood = MOOD_META[dayStudio.moodInk.moodId];
     return {
       bridge,
       moodLabel: t(metaMood.labelKey),
     };
-  }, [dayStudio.moodInk, nowT]);
+  }, [dayStudio.moodInk, nowT, locale]);
 
   const scroll28Done = Boolean(state && snap.v3 && v3.isComplete({ sim: state, v3: snap.v3 }));
 

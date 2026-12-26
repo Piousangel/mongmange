@@ -16,7 +16,24 @@ import {
   STUDY_PROP_IDS,
   safeFriendScaleX,
 } from '../src/assets/plushRegistry';
-import { MOOD_META, MOOD_ORDER } from '../src/content/daytimeContent';
+import {
+  MONG_DAYTIME_PACK,
+  MOOD_META,
+  MOOD_ORDER,
+  pickMoodBridgeById,
+  pickSnackOrPetReaction,
+  pickTodayCareRoutines,
+  pickTodayMungsilVisit,
+  pickTodayWalkLetter,
+} from '../src/content/daytimeContent';
+import {
+  toEnCareRoutine,
+  toEnMoodBridge,
+  toEnMungsilVisit,
+  toEnSnackOrPet,
+  toEnWalkLetter,
+} from '../src/content/daytimeContentEn';
+import { en } from '../src/i18n/en';
 import { tIn } from '../src/i18n';
 import { MONG_COLORS } from '../src/ui/v2/mongTokens';
 
@@ -123,5 +140,69 @@ describe('v7 WCAG AA+ 색채 대비 & 한국어 조사 자동 교정 검증', ()
     expect(tIn('ko', 'dayStudio.walk.giftDone', { gift: '곶감' })).toBe('곶감을 소중히 받았어요');
     expect(tIn('ko', 'dayStudio.walk.giftDone', { gift: '약과' })).toBe('약과를 소중히 받았어요');
     expect(tIn('ko', 'dayStudio.walk.giftDone', { gift: '유자차' })).toBe('유자차를 소중히 받았어요');
+  });
+});
+
+describe('v7 M-1 EN 현지화 · 금지어 0건 & L-1 간식 햅틱 검증', () => {
+  const HANGUL_RE = /[가-힣]/;
+  const BANNED_EN_RE = /\b(?:calm\w*|moods?|relax\w*|zen|therapy|journal\w*|guilt\w*|streaks?|finch|tamagotchi)\b/i;
+  const EXCL_RE = /[!！]/;
+
+  it('en.ts 전체 사용자 문구에 금지어(calm/mood)가 0건이다', () => {
+    for (const [key, val] of Object.entries(en)) {
+      const rendered = val.replace(/\{[^}]+\}/g, '');
+      expect(rendered, `en.${key}`).not.toMatch(/\bcalm\w*\b/i);
+      expect(rendered, `en.${key}`).not.toMatch(/\bmoods?\b/i);
+    }
+    expect(tIn('en', 'dayStudio.mood.calm.label')).toBe('Still');
+    expect(tIn('en', 'dayStudio.moodStripLabel')).toBe('3-sec ink tone');
+    expect(tIn('en', 'dayStudio.mood.title')).toBe('3-Second Ink Tone');
+  });
+
+  it('97종 낮 콘텐츠 전체의 EN 번역에 한글·느낌표·금지어(calm/mood 등)가 0건이다', () => {
+    const checkAllStrings = (label: string, obj: unknown) => {
+      const text = JSON.stringify(obj);
+      expect(text, `${label} hangul`).not.toMatch(HANGUL_RE);
+      expect(text, `${label} excl`).not.toMatch(EXCL_RE);
+      expect(text, `${label} banned`).not.toMatch(BANNED_EN_RE);
+    };
+
+    for (const w of MONG_DAYTIME_PACK.walkLetters) checkAllStrings(w.id, toEnWalkLetter(w));
+    for (const v of MONG_DAYTIME_PACK.mungsilVisits) checkAllStrings(v.id, toEnMungsilVisit(v));
+    for (const m of MONG_DAYTIME_PACK.moodBridges) {
+      // moodId 내부 키('calm')를 제외한 사용자 노출 필드만 검증
+      const tr = toEnMoodBridge(m);
+      checkAllStrings(m.id, {
+        moodColorKr: tr.moodColorKr,
+        suggestedWordChips: tr.suggestedWordChips,
+        dayAck: tr.dayAck,
+        nightWhisper: tr.nightWhisper,
+        morningHanjiScroll: tr.morningHanjiScroll,
+      });
+    }
+    for (const c of MONG_DAYTIME_PACK.daytimeCareRoutines) checkAllStrings(c.id, toEnCareRoutine(c));
+    for (const s of MONG_DAYTIME_PACK.snackAndPetReactions) checkAllStrings(s.id, toEnSnackOrPet(s));
+
+    // pick* 함수의 locale='en' 경로 검증 (낮 시간대 2026-12-26 15:00 KST)
+    const dayMs = Date.parse('2026-12-26T06:00:00Z');
+    const enWalk = pickTodayWalkLetter(dayMs, 0, 'en');
+    const enVisit = pickTodayMungsilVisit(dayMs, 'poksom', 'en');
+    const enBridge = pickMoodBridgeById('calm', dayMs, 'en');
+    const enCare = pickTodayCareRoutines(dayMs, 'en');
+    const enSnack = pickSnackOrPetReaction('snack_gotgam', 1, 'en');
+    expect(enWalk?.title).not.toMatch(HANGUL_RE);
+    expect(enVisit?.friendNameKr).toBe('Poksom');
+    expect(enVisit?.friendDialogue).not.toMatch(HANGUL_RE);
+    expect(enBridge.moodColorKr).toBe('Still');
+    expect(enBridge.nightWhisper).not.toMatch(HANGUL_RE);
+    expect(enCare.every((r) => !HANGUL_RE.test(r.title))).toBe(true);
+    expect(enSnack.actionLabelKr).toBe('Persimmon');
+    expect(enSnack.dialogue).not.toMatch(HANGUL_RE);
+  });
+
+  it('L-1: GameHome handleDaySnack에서 간식 햅틱 triggerTactileHaptic(primary/medium)이 연동된다', () => {
+    const src = readFileSync(path.join(__dirname, '../src/screens/GameHome.tsx'), 'utf8');
+    const fnMatch = src.match(/const handleDaySnack = [\s\S]*?\n\s*\};/);
+    expect(fnMatch?.[0] ?? '').toContain("triggerTactileHaptic('primary')");
   });
 });

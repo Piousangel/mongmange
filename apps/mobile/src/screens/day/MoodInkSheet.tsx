@@ -10,6 +10,7 @@ import {
 } from '../../content/daytimeContent';
 import { selectDayMoodInk, useDayStudio } from '../../dayStudio/dayStudioStore';
 import { t } from '../../i18n';
+import { useLocale } from '../../i18n/react';
 import { PlushMongmangi } from '../../render/PlushMongmangi';
 import { BottomSheet } from '../../ui/BottomSheet';
 import { KText, SANS, SERIF, track } from '../../ui/type';
@@ -24,11 +25,12 @@ export function MoodInkSheet({
   nowMs: number;
   onClose: () => void;
 }) {
+  const locale = useLocale();
   const studio = useDayStudio();
   const [picked, setPicked] = useState<MongMoodId>(studio.moodInk?.moodId ?? 'calm');
   const [bounce, setBounce] = useState(0);
 
-  const bridge = pickMoodBridgeById(picked, nowMs);
+  const bridge = pickMoodBridgeById(picked, nowMs, locale);
 
   const handleSelect = (moodId: MongMoodId) => {
     setPicked(moodId);

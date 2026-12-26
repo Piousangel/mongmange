@@ -14,6 +14,8 @@ import { sound } from '../../audio/sound';
 import {
   MONG_DAYTIME_PACK,
   kstEpochDay,
+  localizeMungsilVisit,
+  localizeWalkLetter,
   pickTodayMungsilVisit,
   pickTodayWalkLetter,
   resolveTodayMungsilFriend,
@@ -27,6 +29,7 @@ import {
   useDayStudio,
 } from '../../dayStudio/dayStudioStore';
 import { t } from '../../i18n';
+import { useLocale } from '../../i18n/react';
 import { MungsilFriendPlush, PlushMongmangi } from '../../render/PlushMongmangi';
 import { BottomSheet } from '../../ui/BottomSheet';
 import { KText, SANS, SERIF, track } from '../../ui/type';
@@ -48,6 +51,7 @@ export function WalkMungsilSheet({
   onOpenSupporter?: () => void;
   onClose: () => void;
 }) {
+  const locale = useLocale();
   const studio = useDayStudio();
   const [letterOffset, setLetterOffset] = useState(0);
   const [selectedFriend, setSelectedFriend] = useState<MungsilFriendId | null>(null);
@@ -57,10 +61,13 @@ export function WalkMungsilSheet({
   const letter = useMemo(() => {
     if (!allowWalkLetters) return null;
     return (
-      pickTodayWalkLetter(nowMs, letterOffset) ??
-      MONG_DAYTIME_PACK.walkLetters[Math.abs(letterOffset) % MONG_DAYTIME_PACK.walkLetters.length]!
+      pickTodayWalkLetter(nowMs, letterOffset, locale) ??
+      localizeWalkLetter(
+        MONG_DAYTIME_PACK.walkLetters[Math.abs(letterOffset) % MONG_DAYTIME_PACK.walkLetters.length]!,
+        locale,
+      )
     );
-  }, [allowWalkLetters, nowMs, letterOffset]);
+  }, [allowWalkLetters, nowMs, letterOffset, locale]);
 
   const resolvedFriend = useMemo(
     () => selectedFriend ?? resolveTodayMungsilFriend(nowMs, studio.visitors),
@@ -70,11 +77,14 @@ export function WalkMungsilSheet({
   const visit = useMemo(() => {
     if (!allowVisitors) return null;
     return (
-      pickTodayMungsilVisit(nowMs, resolvedFriend) ??
-      MONG_DAYTIME_PACK.mungsilVisits.find((v) => v.friendId === (resolvedFriend ?? 'poksom')) ??
-      MONG_DAYTIME_PACK.mungsilVisits[0]!
+      pickTodayMungsilVisit(nowMs, resolvedFriend, locale) ??
+      localizeMungsilVisit(
+        MONG_DAYTIME_PACK.mungsilVisits.find((v) => v.friendId === (resolvedFriend ?? 'poksom')) ??
+          MONG_DAYTIME_PACK.mungsilVisits[0]!,
+        locale,
+      )
     );
-  }, [allowVisitors, nowMs, resolvedFriend]);
+  }, [allowVisitors, nowMs, resolvedFriend, locale]);
 
   const giftDoneToday = studio.visitors.exchangedDayKey === dayKey;
   const chosenChoiceId = visit ? studio.visitors.chosenReplyByVisitId[visit.id] : undefined;
@@ -116,7 +126,7 @@ export function WalkMungsilSheet({
             onPress={() => {
               const nextOffset = letterOffset + 1;
               setLetterOffset(nextOffset);
-              const nextLetter = pickTodayWalkLetter(nowMs, nextOffset);
+              const nextLetter = pickTodayWalkLetter(nowMs, nextOffset, locale);
               if (nextLetter) markWalkLetterSeen(nextLetter.id);
             }}
             testID="walk-next-letter-btn"

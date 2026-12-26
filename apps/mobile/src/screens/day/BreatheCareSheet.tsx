@@ -31,6 +31,7 @@ import {
   useDayStudio,
 } from '../../dayStudio/dayStudioStore';
 import { t } from '../../i18n';
+import { useLocale } from '../../i18n/react';
 import { PlushMongmangi } from '../../render/PlushMongmangi';
 import { useReduceMotion } from '../../render/reduceMotion';
 import { BottomSheet } from '../../ui/BottomSheet';
@@ -56,6 +57,7 @@ export function BreatheCareSheet({
   mourn?: boolean;
   onClose: () => void;
 }) {
+  const locale = useLocale();
   const studio = useDayStudio();
   const reducedMotion = useReduceMotion();
   const [running, setRunning] = useState(false);
@@ -65,7 +67,7 @@ export function BreatheCareSheet({
   const pulse = useSharedValue(0);
 
   const dayKey = kstEpochDay(nowMs);
-  const todayRoutines = useMemo(() => pickTodayCareRoutines(nowMs), [nowMs]);
+  const todayRoutines = useMemo(() => pickTodayCareRoutines(nowMs, locale), [nowMs, locale]);
   const completedIds = studio.careDayKey === dayKey ? studio.completedCareIds : [];
   const breathDoneToday = studio.breathDayKey === dayKey;
 
@@ -163,7 +165,8 @@ export function BreatheCareSheet({
 
   const onSnackPress = (action: MongSnackOrPetAction, cost: number) => {
     const res = giveDaySnack(cost);
-    const rx = pickSnackOrPetReaction(action, res.state.snackCount);
+    const rx = pickSnackOrPetReaction(action, res.state.snackCount, locale);
+    triggerHaptic('meal');
     sound.play(rx.soundCue);
     setReactionLine(rx.dialogue);
     setSnackBounce((n) => n + 1);

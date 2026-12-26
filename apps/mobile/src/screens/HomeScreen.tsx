@@ -11,6 +11,7 @@ import { PlushMongmangi } from '../render/PlushMongmangi';
 import { DayStudyHero } from './day/DayStudyHero';
 import { SERIF, styles as ui } from './ui';
 import { SEAL_GLYPH, dayName, nightName, t } from '../i18n';
+import { useLocale } from '../i18n/react';
 import { KText, localizeSerif } from '../ui/type';
 import { CraftDock, HanjiCard, MONG_COLORS, SealChip, WarmBubble } from '../ui/v2';
 import { pickSnackOrPetReaction, pickTodayMungsilVisit, studyTimeSlotKst, type MongSnackOrPetAction } from '../content/daytimeContent';
@@ -18,15 +19,16 @@ import { MUNGSIL_FRIENDS } from '../assets/plushRegistry';
 
 export function HomeScreen({ day, startNight }: { day: number; startNight: boolean }) {
   useSyncReduceMotion();
+  const locale = useLocale();
   const insets = useSafeAreaInsets();
   const [phase, setPhase] = useState<'day' | 'night'>(startNight ? 'night' : 'day');
   const [petCount, setPetCount] = useState(0);
   const [pose, setPose] = useState<'01-idle-welcome' | '03-eat-snack' | '04-pet-purr'>('01-idle-welcome');
-  const [bubble, setBubble] = useState(() => pickSnackOrPetReaction('pet', 0).dialogue);
+  const [bubble, setBubble] = useState(() => pickSnackOrPetReaction('pet', 0, locale).dialogue);
   const nightAt = useSharedValue(startNight ? 0 : 1e12);
   const nowMs = Date.now();
   const daySlot = studyTimeSlotKst(nowMs);
-  const visit = useMemo(() => pickTodayMungsilVisit(nowMs), [nowMs]);
+  const visit = useMemo(() => pickTodayMungsilVisit(nowMs, null, locale), [nowMs, locale]);
   const records = useMemo(() => (day >= 7 ? (PARAMS.pose === 'clumsy' ? day7ClumsyRecords : day7Records)(PARAMS.attach) : []), [day]);
   const vis = selectVisual({ phase: 'awake', strokes: records });
   void vis;
@@ -36,14 +38,14 @@ export function HomeScreen({ day, startNight }: { day: number; startNight: boole
     const next = petCount + 1;
     setPetCount(next);
     setPose('04-pet-purr');
-    setBubble(pickSnackOrPetReaction('pet', next).dialogue);
+    setBubble(pickSnackOrPetReaction('pet', next, locale).dialogue);
   };
 
   const onSnack = (action: MongSnackOrPetAction) => {
     const next = petCount + 1;
     setPetCount(next);
     setPose('03-eat-snack');
-    setBubble(pickSnackOrPetReaction(action, next).dialogue);
+    setBubble(pickSnackOrPetReaction(action, next, locale).dialogue);
   };
 
   if (phase === 'night') {

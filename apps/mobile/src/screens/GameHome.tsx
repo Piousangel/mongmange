@@ -13,6 +13,7 @@ import { blinkAt, breathAt, wobble } from '../render/idle';
 import { Mongmangi, REST_FRAME, type BodyFrame } from '../render/Mongmangi';
 import { tideFx } from '../render/shaders';
 import { SEAL_GLYPH, dayName, nightName, t, wakeClock } from '../i18n';
+import { useLocale } from '../i18n/react';
 import { KText, track, useFontScale } from '../ui/type';
 import { NightRings, NightWater } from './HomeScreen';
 import { ObjectIcons, Paper, SANS, SERIF, VerticalTitle, inkPool, layout, styles as ui } from './ui';
@@ -621,13 +622,14 @@ export function GameHome({
   const sticksAt = useMemo(() => clock.value + (animateReveal ? 2400 : 0), [pickInk, animateReveal]); // eslint-disable-line react-hooks/exhaustive-deps -- clock.value는 공유값(렌더 의존 아님): 먹 자루가 나타나는 순간의 시각만 잡는다
 
   // ── v2 낮 서실 3기둥 + 뭉실단 4친구 라이브 인터랙션 상태 ──
+  const locale = useLocale();
   const studio = useDayStudio();
   const [heroPose, setHeroPose] = useState<PlushPoseId>('01-idle-welcome');
   const [heroBounce, setHeroBounce] = useState(0);
   const [heroLine, setHeroLine] = useState<string | null>(null);
   const [heroSpeaker, setHeroSpeaker] = useState<'mong' | 'visitor'>('mong');
   const dayKey = kstEpochDay(now);
-  const todayCareRoutines = useMemo(() => pickTodayCareRoutines(now), [now]);
+  const todayCareRoutines = useMemo(() => pickTodayCareRoutines(now, locale), [now, locale]);
   const completedCareIds = studio.careDayKey === dayKey ? studio.completedCareIds : [];
   const skySlot = asleep ? 'night' : studyTimeSlotKst(now);
   const nightAwake = !asleep && skySlot === 'night';
@@ -644,8 +646,8 @@ export function GameHome({
     [allowVisitors, now, studio.visitors],
   );
   const todayVisit = useMemo(
-    () => (assignedFriendId ? pickTodayMungsilVisit(now, assignedFriendId) : null),
-    [assignedFriendId, now],
+    () => (assignedFriendId ? pickTodayMungsilVisit(now, assignedFriendId, locale) : null),
+    [assignedFriendId, now, locale],
   );
   const currentMoodId = studio.moodInk?.dayKey === dayKey ? studio.moodInk.moodId : null;
   const currentMoodLabel = currentMoodId ? t(MOOD_META[currentMoodId].labelKey) : null;
@@ -654,7 +656,7 @@ export function GameHome({
 
   const handleDayPet = () => {
     const next = recordDayPet();
-    const rx = pickSnackOrPetReaction('pet', next.petCount);
+    const rx = pickSnackOrPetReaction('pet', next.petCount, locale);
     setHeroPose('04-pet-purr');
     setHeroBounce((n) => n + 1);
     setHeroSpeaker('mong');
@@ -664,11 +666,12 @@ export function GameHome({
 
   const handleDaySnack = (action: MongSnackOrPetAction) => {
     const res = giveDaySnack(2);
-    const rx = pickSnackOrPetReaction(action, res.state.snackCount);
+    const rx = pickSnackOrPetReaction(action, res.state.snackCount, locale);
     setHeroPose('03-eat-snack');
     setHeroBounce((n) => n + 1);
     setHeroSpeaker('mong');
     setHeroLine(rx.dialogue);
+    triggerTactileHaptic('primary');
     sound.play(rx.soundCue);
   };
 
@@ -684,7 +687,7 @@ export function GameHome({
   const handleQuickMood = (moodId: MongMoodId) => {
     const wasFirst60Mood = state.cards.length === 0 && studio.first60GuideStep === 'mood';
     selectDayMoodInk(moodId, now);
-    const bridge = pickMoodBridgeById(moodId, now);
+    const bridge = pickMoodBridgeById(moodId, now, locale);
     setHeroPose('07-ink-cheer');
     setHeroBounce((n) => n + 1);
     setHeroSpeaker('mong');
@@ -703,7 +706,7 @@ export function GameHome({
       ? line
       : heroLine ??
         firstMorningTease ??
-        (todayVisit ? todayVisit.friendDialogue : gentleNote ?? pickSnackOrPetReaction('pet', 0).dialogue);
+        (todayVisit ? todayVisit.friendDialogue : gentleNote ?? pickSnackOrPetReaction('pet', 0, locale).dialogue);
 
   if (!listView) {
     if (asleep) {
@@ -1631,6 +1634,6 @@ const styles = StyleSheet.create({
   v2NightMoodMore: {
     color: MONG_COLORS.nightGold,
   },
-  v2MoodRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  v2MoodRow: { flexDirection: 'row', flexWrap: 'nowrap', alignItems: 'center', gap: 4 },
   v2Pressed: { transform: [{ translateY: 2 }], opacity: 0.92 },
 });

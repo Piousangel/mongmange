@@ -2,6 +2,14 @@
 // SCHEMA-AND-IMPORT-GUIDE.md 규격 그대로 직접 JSON import + KST 결정론적 순환 + 밤(21:00~05:59) 고요 분리.
 import rawMongPack from './mongmang-daytime-content-30d.json';
 import type { MungsilFriendId } from '../assets/plushRegistry';
+import type { Locale } from '../i18n/types';
+import {
+  toEnCareRoutine,
+  toEnMoodBridge,
+  toEnMungsilVisit,
+  toEnSnackOrPet,
+  toEnWalkLetter,
+} from './daytimeContentEn';
 
 export type MongSeasonTag = 'winter' | 'spring' | 'summer' | 'autumn';
 export type MongMoodId = 'calm' | 'cloudy' | 'warm' | 'tangled' | 'flutter';
@@ -159,11 +167,20 @@ export function kstEpochDay(nowMs: number): number {
   return Math.floor((nowMs + 9 * 3600 * 1000) / 86_400_000);
 }
 
+export function localizeWalkLetter(item: WalkLetterItem, locale: Locale = 'ko'): WalkLetterItem {
+  return locale === 'en' ? toEnWalkLetter(item) : item;
+}
+
+export function localizeMungsilVisit(item: MungsilVisitItem, locale: Locale = 'ko'): MungsilVisitItem {
+  return locale === 'en' ? toEnMungsilVisit(item) : item;
+}
+
 /** 오늘의 낮 산책 편지 (20편 순환, 낮 시간대 전용) */
-export function pickTodayWalkLetter(nowMs: number, offset = 0): WalkLetterItem | null {
+export function pickTodayWalkLetter(nowMs: number, offset = 0, locale: Locale = 'ko'): WalkLetterItem | null {
   if (isQuietNightWindowKst(nowMs)) return null;
   const idx = Math.abs(kstEpochDay(nowMs) + offset) % MONG_DAYTIME_PACK.walkLetters.length;
-  return MONG_DAYTIME_PACK.walkLetters[idx] ?? null;
+  const item = MONG_DAYTIME_PACK.walkLetters[idx] ?? null;
+  return item ? localizeWalkLetter(item, locale) : null;
 }
 
 export const FRIEND_ROTATION: readonly MungsilFriendId[] = ['poksom', 'jolgu', 'ppogwin', 'dotolryeong'];
@@ -196,37 +213,49 @@ export function resolveTodayMungsilFriend(
 }
 
 /** 오늘의 뭉실단 낮 방문 친구 (활동 4일 내 4친구 전원 보장, 21:00~05:59에는 항상 null) */
-export function pickTodayMungsilVisit(nowMs: number, friendOverride?: MungsilFriendId | null): MungsilVisitItem | null {
+export function pickTodayMungsilVisit(
+  nowMs: number,
+  friendOverride?: MungsilFriendId | null,
+  locale: Locale = 'ko',
+): MungsilVisitItem | null {
   if (isQuietNightWindowKst(nowMs)) return null;
   const day = Math.abs(kstEpochDay(nowMs));
   const friendId = friendOverride ?? FRIEND_ROTATION[day % FRIEND_ROTATION.length]!;
   const pool = MONG_DAYTIME_PACK.mungsilVisits.filter((v) => v.friendId === friendId);
   if (pool.length === 0) return null;
   const visitIdx = Math.floor(day / FRIEND_ROTATION.length) % pool.length;
-  return pool[visitIdx] ?? null;
+  const item = pool[visitIdx] ?? null;
+  return item ? localizeMungsilVisit(item, locale) : null;
 }
 
 /** 5색 기분 먹물 ID 기준 오늘의 밤·아침 연결 브리지 선택 (25종 순환) */
-export function pickMoodBridgeById(moodId: MongMoodId, nowMs: number): MoodBridgeItem {
+export function pickMoodBridgeById(moodId: MongMoodId, nowMs: number, locale: Locale = 'ko'): MoodBridgeItem {
   const pool = MONG_DAYTIME_PACK.moodBridges.filter((m) => m.moodId === moodId);
   const idx = Math.abs(kstEpochDay(nowMs)) % pool.length;
-  return pool[idx] ?? MONG_DAYTIME_PACK.moodBridges[0]!;
+  const item = pool[idx] ?? MONG_DAYTIME_PACK.moodBridges[0]!;
+  return locale === 'en' ? toEnMoodBridge(item) : item;
 }
 
 /** 오늘의 낮 작은 돌봄 루틴 4개 선정 (16종 결정론적 순환) */
-export function pickTodayCareRoutines(nowMs: number): DaytimeCareRoutineItem[] {
+export function pickTodayCareRoutines(nowMs: number, locale: Locale = 'ko'): DaytimeCareRoutineItem[] {
   const all = MONG_DAYTIME_PACK.daytimeCareRoutines;
   const start = (Math.abs(kstEpochDay(nowMs)) * 4) % all.length;
   const out: DaytimeCareRoutineItem[] = [];
   for (let i = 0; i < 4; i++) {
-    out.push(all[(start + i) % all.length]!);
+    const item = all[(start + i) % all.length]!;
+    out.push(locale === 'en' ? toEnCareRoutine(item) : item);
   }
   return out;
 }
 
 /** 간식/쓰다듬기 반응 선택 (16종: 4유형 × 4회차 순환) */
-export function pickSnackOrPetReaction(actionType: MongSnackOrPetAction, interactionCount: number): SnackAndPetReactionItem {
+export function pickSnackOrPetReaction(
+  actionType: MongSnackOrPetAction,
+  interactionCount: number,
+  locale: Locale = 'ko',
+): SnackAndPetReactionItem {
   const pool = MONG_DAYTIME_PACK.snackAndPetReactions.filter((r) => r.actionType === actionType);
   const idx = Math.abs(interactionCount) % pool.length;
-  return pool[idx] ?? MONG_DAYTIME_PACK.snackAndPetReactions[0]!;
+  const item = pool[idx] ?? MONG_DAYTIME_PACK.snackAndPetReactions[0]!;
+  return locale === 'en' ? toEnSnackOrPet(item) : item;
 }

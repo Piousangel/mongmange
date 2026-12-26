@@ -108,7 +108,7 @@ export function MoodChip({
         ? MONG_COLORS.hanjiElevated
         : MONG_COLORS.inkPrimary;
     return (
-      <Animated.View style={scaleAnimStyle}>
+      <Animated.View style={[styles.compactWrap, scaleAnimStyle]}>
         <Pressable
           onPress={triggerSpringTap}
           accessibilityRole="button"
@@ -135,7 +135,9 @@ export function MoodChip({
           <KText
             style={[styles.compactText, { color: compactTextColor }]}
             numberOfLines={1}
-            maxFontSizeMultiplier={1.3}
+            adjustsFontSizeToFit
+            minimumFontScale={0.8}
+            maxFontSizeMultiplier={1.2}
           >
             {title}
           </KText>
@@ -196,20 +198,26 @@ export function MoodChip({
 }
 
 const styles = StyleSheet.create({
+  compactWrap: {
+    flexGrow: 1,
+    flexShrink: 1,
+    minWidth: 0,
+  },
   compactBtn: {
-    minHeight: 40,
-    paddingHorizontal: 9,
+    minHeight: 38,
+    paddingHorizontal: 6,
     paddingVertical: 6,
     borderRadius: 999,
     borderWidth: 1.5,
     borderBottomWidth: 3,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    justifyContent: 'center',
+    gap: 3.5,
   },
-  compactDot: { width: 9, height: 9, borderRadius: 5 },
+  compactDot: { width: 6.5, height: 6.5, borderRadius: 4, flexShrink: 0 },
   compactDotNight: { borderWidth: 1, borderColor: 'rgba(239, 232, 218, 0.48)' },
-  compactText: { fontFamily: SANS, fontSize: 12, fontWeight: '700' },
+  compactText: { fontFamily: SANS, fontSize: 11, fontWeight: '700', flexShrink: 1 },
   stampWrap: { flex: 1 },
   stamp: {
     flex: 1,
