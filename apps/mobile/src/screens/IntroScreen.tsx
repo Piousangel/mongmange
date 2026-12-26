@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { AccessibilityInfo, Image, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { runOnJS, useAnimatedReaction, useDerivedValue, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { getArtV3Source } from '../assets/artV3Registry';
 import { getStudyPropSource } from '../assets/plushRegistry';
 import { useLater } from '../lib/useLater';
 import { PARAMS, clamp01, clock, ease, easeOut, springStep } from '../render/clock';
@@ -309,8 +310,12 @@ export function IntroScreen({
         onAccessibilityAction={() => handleTap(L.cx, oy)}
         style={styles.stageCard}
       >
-        <View pointerEvents="none" style={styles.stageGlow} />
-        <View pointerEvents="none" style={styles.stageFloor} />
+        <Image
+          source={getArtV3Source('bg-study-day-diorama')}
+          style={{ position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' }}
+          resizeMode="cover"
+          accessibilityIgnoresInvertColors
+        />
         <WarmBubble
           text={awoke ? t('intro.awoke') : t('intro.v2.welcomeTitle')}
           tailAlign="center"
@@ -363,10 +368,8 @@ const styles = StyleSheet.create({
   stageCard: {
     flex: 1,
     minHeight: 320,
-    borderRadius: 24,
-    backgroundColor: '#EFE4D1',
-    borderWidth: 1,
-    borderColor: 'rgba(136, 102, 70, 0.24)',
+    borderRadius: 22,
+    backgroundColor: MONG_COLORS.hanjiWarmTint,
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: 22,
@@ -378,25 +381,6 @@ const styles = StyleSheet.create({
     shadowOpacity: 0.08,
     shadowRadius: 16,
     elevation: 3,
-  },
-  stageGlow: {
-    position: 'absolute',
-    top: -16,
-    left: 24,
-    width: 220,
-    height: 220,
-    borderRadius: 110,
-    backgroundColor: 'rgba(255, 250, 232, 0.72)',
-  },
-  stageFloor: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: 82,
-    backgroundColor: MONG_COLORS.woodFloorMid,
-    borderTopWidth: 1,
-    borderTopColor: 'rgba(136, 102, 70, 0.2)',
   },
   welcomeBubble: { maxWidth: 280, zIndex: 4 },
   bottomCard: { gap: 10 },

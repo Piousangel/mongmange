@@ -365,7 +365,7 @@ export function InkToggle({ value, onChange, label }: { value: boolean; onChange
     k.value = withTiming(value ? 1 : 0, { duration: rm ? 0 : 180 });
   }, [value, rm, k]);
   const knob = useAnimatedStyle(() => ({ transform: [{ translateX: 3 + k.value * 20 }] }));
-  const track_ = useAnimatedStyle(() => ({ backgroundColor: k.value > 0.5 ? PALETTE.day.text : PALETTE.day.bgShade }));
+  const track_ = useAnimatedStyle(() => ({ backgroundColor: k.value > 0.5 ? MONG_COLORS.inkPrimary : '#DFD6C7' }));
   return (
     <Pressable
       onPress={() => onChange(!value)}
@@ -376,7 +376,7 @@ export function InkToggle({ value, onChange, label }: { value: boolean; onChange
       style={styles.toggleHit}
     >
       <Animated.View style={[styles.toggle, track_]}>
-        <Animated.View style={[styles.knob, knob, { backgroundColor: value ? PALETTE.day.bg : PALETTE.day.textSub }]} />
+        <Animated.View style={[styles.knob, knob, { backgroundColor: value ? MONG_COLORS.hanjiElevated : MONG_COLORS.inkSecondary }]} />
       </Animated.View>
     </Pressable>
   );
@@ -420,11 +420,11 @@ function Stepper({ label, value, onMinus, onPlus }: { label: string; value: stri
       {/* 글자 200%·영어 12시간제에서 한 줄에 안 들어가면 조절 묶음이 다음 줄 오른쪽으로 내려간다(i18n-v1 캡처) */}
       <View style={styles.stepGroup}>
         <Pressable onPress={onMinus} style={styles.step} accessibilityRole="button" accessibilityLabel={t('note.earlier.a11y', { label })}>
-          <KText style={styles.stepText} maxFontSizeMultiplier={1.4}>{t('note.earlier')}</KText>
+          <KText style={styles.stepText} maxFontSizeMultiplier={1.35}>{'−'}</KText>
         </Pressable>
         <KText style={[styles.rowText, styles.time]}>{value}</KText>
         <Pressable onPress={onPlus} style={styles.step} accessibilityRole="button" accessibilityLabel={t('note.later.a11y', { label })}>
-          <KText style={styles.stepText} maxFontSizeMultiplier={1.4}>{t('note.later')}</KText>
+          <KText style={styles.stepText} maxFontSizeMultiplier={1.35}>{'+'}</KText>
         </Pressable>
       </View>
     </View>
@@ -440,20 +440,29 @@ const styles = StyleSheet.create({
   rowWrap: { flexWrap: 'wrap' },
   rowValue: { color: PALETTE.day.textSub, textAlign: 'right' },
   chevron: { fontFamily: SANS, fontSize: 18, color: MONG_COLORS.inkSecondary, paddingLeft: 4 },
-  stepGroup: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', marginLeft: 'auto', maxWidth: '100%', gap: 6 },
-  time: { minWidth: 88, textAlign: 'center', fontVariant: ['tabular-nums'] },
+  stepGroup: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    marginLeft: 'auto',
+    maxWidth: '100%',
+    backgroundColor: MONG_COLORS.hanjiWarmTint,
+    borderRadius: 12,
+    padding: 3,
+    gap: 2,
+  },
+  time: { minWidth: 84, textAlign: 'center', fontVariant: ['tabular-nums'], fontSize: 13.5, fontWeight: '600', color: MONG_COLORS.inkPrimary },
   step: {
-    minWidth: 52,
-    minHeight: 44,
-    paddingHorizontal: 10,
-    borderRadius: 11,
-    backgroundColor: MONG_COLORS.hanjiElevated,
-    borderWidth: 1,
-    borderColor: 'rgba(182, 165, 142, 0.42)',
+    minWidth: 40,
+    minHeight: 38,
+    paddingHorizontal: 8,
+    borderRadius: 9,
+    backgroundColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  stepText: { fontFamily: SANS, fontSize: 12.5, fontWeight: '700', color: MONG_COLORS.inkPrimary },
+  stepText: { fontFamily: SANS, fontSize: 17, lineHeight: 20, fontWeight: '600', color: MONG_COLORS.inkPrimary },
   toggleHit: { minHeight: 44, justifyContent: 'center' },
   subHint: { fontFamily: SANS, fontSize: 12, lineHeight: 17, color: MONG_COLORS.inkSecondary, marginTop: 6, marginBottom: 8 },
   supporterWrap: { marginTop: 12 },

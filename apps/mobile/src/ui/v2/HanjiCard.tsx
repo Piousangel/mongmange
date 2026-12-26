@@ -10,12 +10,14 @@ export function WarmBubble({
   text,
   night = false,
   tailAlign = 'left',
+  numberOfLines = 2,
   testID,
   style,
 }: {
   text: string;
   night?: boolean;
   tailAlign?: 'left' | 'center' | 'right';
+  numberOfLines?: number;
   testID?: string;
   style?: ViewStyle;
 }) {
@@ -31,7 +33,9 @@ export function WarmBubble({
       <KText
         style={[styles.bubbleText, night && styles.bubbleTextNight]}
         serif="title"
-        maxFontSizeMultiplier={1.4}
+        numberOfLines={numberOfLines}
+        ellipsizeMode="tail"
+        maxFontSizeMultiplier={1.35}
       >
         {text}
       </KText>
@@ -80,33 +84,33 @@ export function HanjiCard({
 
 const styles = StyleSheet.create({
   bubble: {
-    borderRadius: 18,
-    paddingHorizontal: 15,
-    paddingVertical: 12,
+    borderRadius: 16,
+    paddingHorizontal: 14,
+    paddingVertical: 9,
     borderWidth: 1,
     shadowColor: '#2E2318',
-    shadowOffset: { width: 0, height: 6 },
+    shadowOffset: { width: 0, height: 5 },
     shadowOpacity: 0.08,
-    shadowRadius: 14,
-    elevation: 3,
+    shadowRadius: 12,
+    elevation: 2,
     position: 'relative',
   },
   bubbleDay: {
-    backgroundColor: '#FFFDF8',
-    borderColor: 'rgba(182, 165, 142, 0.38)',
+    backgroundColor: 'rgba(252, 249, 242, 0.92)',
+    borderColor: MONG_COLORS.hanjiHairline,
   },
   bubbleNight: {
-    backgroundColor: '#182136',
-    borderColor: 'rgba(255, 255, 255, 0.11)',
+    backgroundColor: 'rgba(18, 24, 38, 0.88)',
+    borderColor: MONG_COLORS.nightGlassBorder,
     shadowColor: '#050812',
-    shadowOpacity: 0.28,
+    shadowOpacity: 0.24,
   },
   bubbleText: {
     fontFamily: SERIF,
-    fontSize: 13.5,
-    lineHeight: 21,
+    fontSize: 13,
+    lineHeight: 19.5,
     color: MONG_COLORS.inkPrimary,
-    letterSpacing: track.serif(13.5),
+    letterSpacing: track.serif(13),
   },
   bubbleTextNight: { color: MONG_COLORS.nightText },
   tail: {
@@ -122,40 +126,40 @@ const styles = StyleSheet.create({
   tailCenter: { alignSelf: 'center' },
   tailRight: { right: 44 },
   tailDay: {
-    backgroundColor: '#FFFDF8',
-    borderRightColor: 'rgba(182, 165, 142, 0.38)',
-    borderBottomColor: 'rgba(182, 165, 142, 0.38)',
+    backgroundColor: 'rgba(252, 249, 242, 0.92)',
+    borderRightColor: MONG_COLORS.hanjiHairline,
+    borderBottomColor: MONG_COLORS.hanjiHairline,
   },
   tailNight: {
-    backgroundColor: '#182136',
-    borderRightColor: 'rgba(255, 255, 255, 0.11)',
-    borderBottomColor: 'rgba(255, 255, 255, 0.11)',
+    backgroundColor: 'rgba(18, 24, 38, 0.88)',
+    borderRightColor: MONG_COLORS.nightGlassBorder,
+    borderBottomColor: MONG_COLORS.nightGlassBorder,
   },
   card: {
     backgroundColor: MONG_COLORS.hanjiElevated,
     borderRadius: 20,
     borderWidth: 1,
-    borderColor: 'rgba(182, 165, 142, 0.32)',
+    borderColor: MONG_COLORS.hanjiHairline,
     padding: 14,
     shadowColor: '#2E2318',
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.06,
+    shadowOpacity: 0.05,
     shadowRadius: 14,
     elevation: 2,
     overflow: 'hidden',
   },
   cardWood: {
-    backgroundColor: '#F3E9DA',
-    borderColor: 'rgba(148, 114, 80, 0.24)',
+    backgroundColor: MONG_COLORS.hanjiWarmTint,
+    borderColor: 'rgba(36, 31, 27, 0.08)',
   },
   cardNight: {
-    backgroundColor: 'rgba(255, 255, 255, 0.05)',
-    borderColor: 'rgba(255, 255, 255, 0.08)',
+    backgroundColor: MONG_COLORS.nightGlass,
+    borderColor: MONG_COLORS.nightGlassBorder,
     shadowOpacity: 0,
     elevation: 0,
   },
   cardPromise: {
-    backgroundColor: MONG_COLORS.promiseBg,
-    borderColor: 'rgba(122, 166, 136, 0.38)',
+    backgroundColor: MONG_COLORS.hanjiWarmTint,
+    borderColor: 'rgba(36, 31, 27, 0.08)',
   },
 });

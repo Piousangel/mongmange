@@ -1,9 +1,10 @@
 import { Canvas, Fill, Group, Oval, Shader } from '@shopify/react-native-skia';
 import { CHAR2_BASE_LOOK, PALETTE, day7ClumsyRecords, day7Records, selectVisual } from '@mong/core';
 import { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { useAnimatedStyle, useDerivedValue, useSharedValue } from 'react-native-reanimated';
+import { getArtV3Source } from '../assets/artV3Registry';
 import { PARAMS, clamp01, clock } from '../render/clock';
 import { useSyncReduceMotion } from '../render/reduceMotion';
 import { nightFx } from '../render/shaders';
@@ -13,9 +14,8 @@ import { SERIF, styles as ui } from './ui';
 import { SEAL_GLYPH, dayName, nightName, t } from '../i18n';
 import { useLocale } from '../i18n/react';
 import { KText, localizeSerif } from '../ui/type';
-import { CraftDock, HanjiCard, MONG_COLORS, SealChip, WarmBubble } from '../ui/v2';
+import { CraftDock, MONG_COLORS, SealChip } from '../ui/v2';
 import { pickSnackOrPetReaction, pickTodayMungsilVisit, studyTimeSlotKst, type MongSnackOrPetAction } from '../content/daytimeContent';
-import { MUNGSIL_FRIENDS } from '../assets/plushRegistry';
 
 export function HomeScreen({ day, startNight }: { day: number; startNight: boolean }) {
   useSyncReduceMotion();
@@ -50,80 +50,90 @@ export function HomeScreen({ day, startNight }: { day: number; startNight: boole
 
   if (phase === 'night') {
     return (
-      <View style={[styles.root, styles.nightRoot, { paddingTop: insets.top + 14, paddingBottom: insets.bottom + 14 }]} testID="home">
-        <View style={styles.topBar}>
-          <SealChip label={nightName(day >= 7 ? 6 : 0)} tone="night" serif />
-          <SealChip label={t('dayStudio.sky.night')} tone="night" dotColor={MONG_COLORS.nightGold} />
-        </View>
-        <View style={styles.nightStage}>
-          <WarmBubble text={t('night.soothe')} night tailAlign="center" style={styles.nightBubble} />
-          <PlushMongmangi pose="08-night-sleep" size={204} nightGlow testID="night-home-plush" />
+      <View style={[styles.root, styles.nightRoot]} testID="home">
+        <View style={styles.nightHero}>
+          <Image
+            source={getArtV3Source('bg-study-night-diorama')}
+            style={styles.nightHeroBg}
+            resizeMode="cover"
+            accessibilityIgnoresInvertColors
+          />
+          <View style={[styles.topBarOverlay, { top: insets.top + 10 }]}>
+            <SealChip label={nightName(day >= 7 ? 6 : 0)} tone="night" serif />
+            <SealChip label={t('dayStudio.sky.night')} tone="night" dotColor={MONG_COLORS.nightAmber} />
+          </View>
+          <View style={styles.nightPlushSpot}>
+            <PlushMongmangi pose="08-night-sleep" size={196} nightGlow testID="night-home-plush" />
+          </View>
           <Soothe since={nightAt} />
         </View>
-        <HanjiCard tone="night" style={styles.nightNoteCard}>
+        <View style={[styles.nightLower, { paddingBottom: insets.bottom + 14 }]}>
           <KText style={styles.nightHintText} serif="title">
             {t('dayStudio.walk.quietNotice')}
           </KText>
-        </HanjiCard>
-        <CraftDock
-          night
-          slots={[
-            { id: 'care', label: t('dayStudio.dock.care'), propId: 'tool-inkstone', disabled: true, onPress: () => {} },
-            { id: 'mood', label: t('dayStudio.dock.mood'), propId: 'tool-brush', disabled: true, onPress: () => {} },
-            { id: 'sleep', label: t('dayStudio.dock.sleep'), propId: 'prop-moon-lantern', active: true, onPress: () => setPhase('day') },
-          ]}
-        />
+          <CraftDock
+            night
+            slots={[
+              { id: 'care', label: t('dayStudio.dock.care'), propId: 'tool-inkstone', disabled: true, onPress: () => {} },
+              { id: 'mood', label: t('dayStudio.dock.mood'), propId: 'tool-brush', disabled: true, onPress: () => {} },
+              { id: 'sleep', label: t('dayStudio.dock.sleep'), propId: 'prop-moon-lantern', active: true, onPress: () => setPhase('day') },
+            ]}
+          />
+        </View>
       </View>
     );
   }
 
+  const headerNode = (
+    <View style={styles.topBar}>
+      <SealChip
+        label={`${day >= 7 ? t('day.title', { day: dayName(6) }) : dayName(0)} · ${t('dayStudio.sky.day')}`}
+        tone="hanji"
+        dotColor={MONG_COLORS.sealRed}
+      />
+      <View style={styles.topRight}>
+        <SealChip label={t('dayStudio.dropCount', { n: 12 })} tone="hanji" />
+        <SealChip label={SEAL_GLYPH} tone="seal" serif compactSquare />
+      </View>
+    </View>
+  );
+
   return (
     <View style={[styles.root, styles.dayRoot]} testID="home">
       <ScrollView
-        contentContainerStyle={[styles.dayContent, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 14 }]}
+        contentContainerStyle={[styles.dayContent, { paddingBottom: insets.bottom + 14 }]}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.topBar}>
-          <SealChip label={day >= 7 ? t('day.title', { day: dayName(6) }) : dayName(0)} tone="hanji" dotColor="#E89B4F" />
-          <View style={styles.topRight}>
-            <SealChip label={t('dayStudio.dropCount', { n: 12 })} tone="drop" />
-            <SealChip label={SEAL_GLYPH} tone="seal" serif compactSquare />
-          </View>
-        </View>
-
         <DayStudyHero
           timeSlot={daySlot === 'night' ? 'day' : daySlot}
           pose={pose}
           speechText={visit ? visit.friendDialogue : bubble}
           bounceKey={petCount}
-          shelfProps={['prop-moon-lantern', 'snack-yuja-tea']}
           visitorFriendId={visit?.friendId ?? 'poksom'}
+          topInset={insets.top}
+          headerSlot={headerNode}
           onPet={onPet}
           onSnack={onSnack}
         />
 
-        <HanjiCard style={styles.visitorCard}>
-          <KText style={styles.visitorText} serif="title">
-            {t('dayStudio.visitorBanner', { name: visit ? visit.friendNameKr : t(MUNGSIL_FRIENDS.poksom.nameKey) })}
-          </KText>
-        </HanjiCard>
-
-        <CraftDock
-          slots={[
-            { id: 'care', label: t('dayStudio.dock.care'), propId: 'tool-inkstone', onPress: onPet },
-            { id: 'mood', label: t('dayStudio.dock.mood'), propId: 'tool-brush', onPress: () => onSnack('snack_yakgwa') },
-            { id: 'friends', label: t('dayStudio.dock.friends'), propId: 'snack-gotgam', onPress: () => onSnack('snack_gotgam') },
-            {
-              id: 'sleep',
-              label: t('dayStudio.dock.sleep'),
-              propId: 'prop-moon-lantern',
-              onPress: () => {
-                nightAt.value = clock.value;
-                setPhase('night');
+        <View style={styles.dayLower}>
+          <CraftDock
+            slots={[
+              { id: 'care', label: t('dayStudio.dock.care'), propId: 'tool-inkstone', onPress: onPet },
+              { id: 'mood', label: t('dayStudio.dock.mood'), propId: 'tool-brush', onPress: () => onSnack('snack_yakgwa') },
+              { id: 'friends', label: t('dayStudio.dock.friends'), propId: 'snack-gotgam', onPress: () => onSnack('snack_gotgam') },
+              {
+                id: 'sleep',
+                label: t('dayStudio.dock.sleep'),
+                propId: 'prop-moon-lantern',
+                onPress: () => {
+                  nightAt.value = clock.value;
+                  setPhase('night');
+                },
               },
-            },
-          ]}
-        />
+            ]}
+          />
+        </View>
       </ScrollView>
     </View>
   );
@@ -218,14 +228,15 @@ function TouchRipple({ ripple, wpx }: { ripple: { value: { x: number; y: number;
 const styles = StyleSheet.create({
   root: { flex: 1 },
   dayRoot: { backgroundColor: MONG_COLORS.hanjiBase },
-  dayContent: { paddingHorizontal: 16, gap: 12 },
-  nightRoot: { backgroundColor: MONG_COLORS.nightSurface, paddingHorizontal: 16, justifyContent: 'space-between' },
+  dayContent: { flexGrow: 1 },
+  dayLower: { paddingHorizontal: 16, paddingTop: 12, gap: 10 },
+  nightRoot: { backgroundColor: MONG_COLORS.nightSurface, justifyContent: 'space-between' },
+  nightHero: { flex: 1, position: 'relative', overflow: 'hidden' },
+  nightHeroBg: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
+  topBarOverlay: { position: 'absolute', left: 16, right: 16, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', zIndex: 10 },
+  nightPlushSpot: { position: 'absolute', bottom: 18, right: '10%', zIndex: 4 },
+  nightLower: { paddingHorizontal: 16, paddingTop: 12, gap: 12 },
   topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   topRight: { flexDirection: 'row', alignItems: 'center', gap: 7 },
-  nightStage: { alignItems: 'center', justifyContent: 'center', gap: 18, paddingVertical: 16 },
-  nightBubble: { maxWidth: 280 },
-  nightNoteCard: { padding: 14 },
   nightHintText: { fontFamily: SERIF, fontSize: 13.5, lineHeight: 20, color: MONG_COLORS.nightTextSub, textAlign: 'center' },
-  visitorCard: { paddingVertical: 11, paddingHorizontal: 14 },
-  visitorText: { fontFamily: SERIF, fontSize: 14, color: MONG_COLORS.inkPrimary },
 });

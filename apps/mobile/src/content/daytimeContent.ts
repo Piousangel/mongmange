@@ -116,6 +116,8 @@ export const MOOD_META: Readonly<
     MongMoodId,
     {
       inkHex: string;
+      washHex: string;
+      washEdgeRgba: string;
       lipHex: string;
       tintHex: string;
       haloHex: string;
@@ -134,11 +136,11 @@ export const MOOD_META: Readonly<
     }
   >
 > = {
-  warm: { inkHex: '#9E5616', lipHex: '#6F3A0C', tintHex: '#FBF3E8', haloHex: 'rgba(158, 86, 22, 0.16)', labelKey: 'dayStudio.mood.warm.label', descKey: 'dayStudio.mood.warm.desc' },
-  calm: { inkHex: '#3F624F', lipHex: '#294234', tintHex: '#EFF5F1', haloHex: 'rgba(63, 98, 79, 0.16)', labelKey: 'dayStudio.mood.calm.label', descKey: 'dayStudio.mood.calm.desc' },
-  flutter: { inkHex: '#A8414C', lipHex: '#772A33', tintHex: '#FAF0F1', haloHex: 'rgba(168, 65, 76, 0.16)', labelKey: 'dayStudio.mood.flutter.label', descKey: 'dayStudio.mood.flutter.desc' },
-  tangled: { inkHex: '#515A72', lipHex: '#353C4E', tintHex: '#EFF1F6', haloHex: 'rgba(81, 90, 114, 0.16)', labelKey: 'dayStudio.mood.tangled.label', descKey: 'dayStudio.mood.tangled.desc' },
-  cloudy: { inkHex: '#695E54', lipHex: '#484039', tintHex: '#F3EFEA', haloHex: 'rgba(105, 94, 84, 0.16)', labelKey: 'dayStudio.mood.cloudy.label', descKey: 'dayStudio.mood.cloudy.desc' },
+  warm: { inkHex: '#9E5A1E', washHex: '#C78A4E', washEdgeRgba: 'rgba(158, 90, 30, 0.16)', lipHex: '#723D0E', tintHex: '#F9F0E3', haloHex: 'rgba(158, 90, 30, 0.18)', labelKey: 'dayStudio.mood.warm.label', descKey: 'dayStudio.mood.warm.desc' },
+  calm: { inkHex: '#476152', washHex: '#6D8978', washEdgeRgba: 'rgba(71, 97, 82, 0.16)', lipHex: '#2F4338', tintHex: '#EEF3EF', haloHex: 'rgba(71, 97, 82, 0.18)', labelKey: 'dayStudio.mood.calm.label', descKey: 'dayStudio.mood.calm.desc' },
+  flutter: { inkHex: '#A83E2B', washHex: '#C86855', washEdgeRgba: 'rgba(168, 62, 43, 0.16)', lipHex: '#8B2F1E', tintHex: '#F7ECE8', haloHex: 'rgba(168, 62, 43, 0.18)', labelKey: 'dayStudio.mood.flutter.label', descKey: 'dayStudio.mood.flutter.desc' },
+  tangled: { inkHex: '#4A5266', washHex: '#6F788E', washEdgeRgba: 'rgba(74, 82, 102, 0.16)', lipHex: '#333949', tintHex: '#EFF0F4', haloHex: 'rgba(74, 82, 102, 0.18)', labelKey: 'dayStudio.mood.tangled.label', descKey: 'dayStudio.mood.tangled.desc' },
+  cloudy: { inkHex: '#6E655D', washHex: '#948B82', washEdgeRgba: 'rgba(110, 101, 93, 0.16)', lipHex: '#4E4741', tintHex: '#F2EEE8', haloHex: 'rgba(110, 101, 93, 0.18)', labelKey: 'dayStudio.mood.cloudy.label', descKey: 'dayStudio.mood.cloudy.desc' },
 };
 
 /** KST 로컬 시(0..23) 반환 */

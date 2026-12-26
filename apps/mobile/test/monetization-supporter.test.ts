@@ -678,15 +678,14 @@ describe('7. Wave 6 SupporterSheet 28밤 두루마리 미니 견본 · useEffect
     ).resolves.toBe(false);
   });
 
-  it('순수 RN View/KText와 한지·먹·금박·주홍 낙관(#B84336) 토큰만으로 28밤 두루마리 미니 견본을 구성한다(이미지·신규 SDK 0)', () => {
+  it('v3 정본 실물 한지 두루마리 아트(art-28nights-scroll-preview)와 단일 인주(#A83E2B) 팔레트로 28밤 두루마리 견본을 구성한다(신규 SDK 0)', () => {
     const src = readSrc('apps/mobile/src/screens/SupporterSheet.tsx');
     expect(src).toContain('testID="supporter-scroll-preview"');
     expect(src).toContain('testID="supporter-scroll-seal"');
     expect(src).toContain('testID="supporter-scroll-folio"');
-    expect(src).toContain("const SEAL_VERMILION = '#B84336';");
-    expect(src).toContain('const GOLD_FOIL = PALETTE.night.gold;');
-    expect(src).not.toMatch(/<Image\b|\bImage\b/);
-    expect(src).not.toMatch(/require\(['"][^'"]*\.(png|jpe?g|webp|svg)/i);
+    expect(src).toContain("getArtV3Source('art-28nights-scroll-preview')");
+    expect(src).toContain('MONG_COLORS.sealRed');
+    expect(src).not.toContain('scrollMarkFaded');
 
     // KO/EN 신규 견본 문구 검증
     expect(tIn('ko', 'supporter.preview.title')).toBe('28밤 두루마리 견본');

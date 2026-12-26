@@ -36,8 +36,8 @@ function SoftGroundShadow({
 }) {
   if (Platform.OS === 'web') {
     const grad = night
-      ? 'radial-gradient(ellipse at 50% 50%, rgba(4, 7, 15, 0.56) 0%, rgba(4, 7, 15, 0.24) 44%, rgba(4, 7, 15, 0) 74%)'
-      : 'radial-gradient(ellipse at 50% 50%, rgba(58, 36, 18, 0.26) 0%, rgba(72, 46, 24, 0.1) 46%, rgba(72, 46, 24, 0) 74%)';
+      ? 'radial-gradient(ellipse at 50% 50%, rgba(4, 7, 15, 0.62) 0%, rgba(4, 7, 15, 0.28) 44%, rgba(4, 7, 15, 0) 74%)'
+      : 'radial-gradient(ellipse at 50% 50%, rgba(48, 28, 12, 0.30) 0%, rgba(58, 34, 16, 0.13) 48%, rgba(58, 34, 16, 0) 76%)';
     return (
       <View
         pointerEvents="none"
@@ -49,7 +49,7 @@ function SoftGroundShadow({
       />
     );
   }
-  const pad = 10;
+  const pad = 12;
   const cw = width + pad * 2;
   const ch = height + pad * 2;
   return (
@@ -59,9 +59,9 @@ function SoftGroundShadow({
         y={pad}
         width={width}
         height={height}
-        color={night ? 'rgba(4, 7, 15, 0.44)' : 'rgba(58, 36, 18, 0.22)'}
+        color={night ? 'rgba(4, 7, 15, 0.48)' : 'rgba(48, 28, 12, 0.28)'}
       >
-        <BlurMask blur={7} style="normal" />
+        <BlurMask blur={9} style="normal" />
       </Oval>
     </Canvas>
   );

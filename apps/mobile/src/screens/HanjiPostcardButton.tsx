@@ -27,6 +27,7 @@ export function HanjiPostcardButton({
   tzOffsetMin,
   restricted = false,
   dark = false,
+  fullWidth = false,
   onShared,
 }: {
   input: DreamCardInput;
@@ -39,6 +40,7 @@ export function HanjiPostcardButton({
   /** 제한 세션 여부(중립 불리언: true이면 버튼을 노출하지 않는다) */
   restricted?: boolean;
   dark?: boolean;
+  fullWidth?: boolean;
   /** 엽서 저장/공유 완료 시 누적 카운터 콜백 */
   onShared?: () => void;
 }) {
@@ -100,10 +102,10 @@ export function HanjiPostcardButton({
   };
 
   return (
-    <View style={styles.wrap}>
+    <View style={[styles.wrap, fullWidth && styles.wrapFull]}>
       <Pressable
         onPress={() => void onPress()}
-        style={[styles.btn, dark && styles.btnDark, busy && styles.dim]}
+        style={[styles.btn, fullWidth && styles.btnFull, dark && styles.btnDark, busy && styles.dim]}
         accessibilityRole="button"
         accessibilityLabel={t('postcard.btn.a11y')}
         accessibilityHint={t('postcard.btn.hint')}
@@ -126,21 +128,25 @@ export function HanjiPostcardButton({
 
 const styles = StyleSheet.create({
   wrap: { marginTop: 6, alignItems: 'center', gap: 4, maxWidth: '100%' },
+  wrapFull: { marginTop: 0, width: '100%', maxWidth: 320 },
   btn: {
-    minHeight: 46,
+    minHeight: 48,
     paddingHorizontal: 18,
-    paddingVertical: 9,
+    paddingVertical: 10,
     justifyContent: 'center',
     alignItems: 'center',
     borderRadius: 15,
-    backgroundColor: '#FFFDF8',
+    backgroundColor: '#FCF9F2',
     borderWidth: 1,
-    borderColor: 'rgba(182, 165, 142, 0.42)',
+    borderColor: 'rgba(36, 31, 27, 0.16)',
     shadowColor: '#2E2318',
     shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.06,
+    shadowOpacity: 0.05,
     shadowRadius: 8,
     elevation: 2,
+  },
+  btnFull: {
+    width: '100%',
   },
   btnDark: {
     backgroundColor: 'rgba(255, 255, 255, 0.08)',
@@ -149,7 +155,7 @@ const styles = StyleSheet.create({
     elevation: 0,
   },
   dim: { opacity: 0.45 },
-  text: { fontFamily: SANS, fontSize: 13, fontWeight: '700', color: '#231F1C', textAlign: 'center' },
+  text: { fontFamily: SANS, fontSize: 14, fontWeight: '700', color: '#241F1B', textAlign: 'center' },
   textDark: { color: PALETTE.night.textSub },
   note: { fontFamily: SANS, fontSize: 12, color: PALETTE.day.textSub, textAlign: 'center' },
 });

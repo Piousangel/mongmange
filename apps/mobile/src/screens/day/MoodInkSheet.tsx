@@ -1,10 +1,23 @@
-// 기둥 B: 3초 5색 기분 먹물 시트(MoodInkSheet) — 한지·먹물 정갈 크래프트(Stoic · Muji · Toss 수준).
-// - 3+2 비대칭 그리드 · 플라스틱 3D 버튼 · 원형 한 글자 배지 · 4px 검은 링 · 방어 문구 0%.
-// - 5개 모두 완전 동일 폭·높이 1열 5행 한지 먹물 카드 + 97종 정품 데이터팩 moodBridges 25종 직접 연동.
-import { useState } from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+// 기둥 B: 3초 5색 기분 먹물 수채 리추얼 시트(MoodInkSheet v3).
+// - 설문 라디오 리스트 · 3단 분리 카드 · 다크 네이비 카드 100% 폐기.
+// - art-mood-hanji-canvas.jpg 풀블리드 배경: 상단 0~18% 흑석 벼루·대나무 붓 구도는 시트 헤더 아래에 0px 겹침으로 온전히 보존.
+// - 중앙 InkWashCanvas: 한지 닥나무 결이 비쳐 보이는 반투명 멀티 레이어 유기적 수채·먹물 번짐(웹 multiply 비대칭 블러 로브 / 네이티브 저투명 Skia BlurMask).
+// - 하단 5개 유기적 먹물 방울 스와치(단일 가로 1행) + 단일 조용한 CTA 1개.
+import { BlurMask, Canvas, Circle, Oval, RadialGradient, vec } from '@shopify/react-native-skia';
+import { useEffect, useState } from 'react';
+import { Image, Platform, StyleSheet, View, useWindowDimensions, type ImageStyle, type ViewStyle } from 'react-native';
+import Animated, {
+  Easing,
+  cancelAnimation,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { getArtV3Source } from '../../assets/artV3Registry';
 import { sound } from '../../audio/sound';
 import {
+  MOOD_META,
   MOOD_ORDER,
   pickMoodBridgeById,
   type MongMoodId,
@@ -13,9 +26,138 @@ import { selectDayMoodInk, useDayStudio } from '../../dayStudio/dayStudioStore';
 import { t } from '../../i18n';
 import { useLocale } from '../../i18n/react';
 import { PlushMongmangi } from '../../render/PlushMongmangi';
+import { useReduceMotion } from '../../render/reduceMotion';
 import { BottomSheet } from '../../ui/BottomSheet';
 import { KText, SANS, SERIF, track, useFontScale } from '../../ui/type';
-import { HanjiCard, MONG_COLORS, MoodChip, SealChip, TactileButton } from '../../ui/v2';
+import { MONG_COLORS, MoodChip, TactileButton } from '../../ui/v2';
+
+function InkWashCanvas({
+  moodId,
+  bloomKey,
+  bounce,
+}: {
+  moodId: MongMoodId;
+  bloomKey: number;
+  bounce: number;
+}) {
+  const meta = MOOD_META[moodId];
+  const reducedMotion = useReduceMotion();
+  const bloomScale = useSharedValue(1);
+  const bloomOpacity = useSharedValue(1);
+
+  useEffect(() => {
+    if (reducedMotion) {
+      cancelAnimation(bloomScale);
+      cancelAnimation(bloomOpacity);
+      bloomScale.value = 1;
+      bloomOpacity.value = 1;
+      return;
+    }
+    bloomScale.value = 0.42;
+    bloomOpacity.value = 0.15;
+    bloomScale.value = withTiming(1, { duration: 640, easing: Easing.out(Easing.cubic) });
+    bloomOpacity.value = withTiming(1, { duration: 540, easing: Easing.out(Easing.cubic) });
+  }, [moodId, bloomKey, reducedMotion, bloomScale, bloomOpacity]);
+
+  const bloomStyle = useAnimatedStyle(() => ({
+    opacity: bloomOpacity.value,
+    transform: [{ scale: bloomScale.value }],
+  }));
+
+  return (
+    <View style={styles.washStage} testID="mood-ink-wash-canvas">
+      <Animated.View style={[styles.washLayersWrap, bloomStyle]} pointerEvents="none">
+        {Platform.OS === 'web' ? (
+          <>
+            {/* 1층: 넓은 수채 번짐 외곽 (한지 닥나무 결이 투과되는 multiply 저투명 비대칭 로브) */}
+            <View
+              style={[
+                styles.webLobeOuter,
+                {
+                  backgroundImage: `radial-gradient(ellipse 66% 58% at 44% 52%, ${meta.washHex}5A 0%, ${meta.inkHex}36 44%, ${meta.washHex}16 70%, rgba(246,240,228,0) 92%)`,
+                  mixBlendMode: 'multiply',
+                  filter: 'blur(13px)',
+                } as ViewStyle,
+              ]}
+            />
+            {/* 2층: 좌상~우하 비대칭 먹물 확산 로브 */}
+            <View
+              style={[
+                styles.webLobeMidA,
+                {
+                  backgroundImage: `radial-gradient(ellipse 60% 72% at 56% 44%, ${meta.inkHex}50 0%, ${meta.washHex}2C 54%, rgba(246,240,228,0) 86%)`,
+                  mixBlendMode: 'multiply',
+                  filter: 'blur(9px)',
+                } as ViewStyle,
+              ]}
+            />
+            {/* 3층: 우상~좌하 붓결 번짐 로브 */}
+            <View
+              style={[
+                styles.webLobeMidB,
+                {
+                  backgroundImage: `radial-gradient(ellipse 72% 54% at 42% 58%, ${meta.washHex}48 0%, ${meta.inkHex}26 52%, rgba(246,240,228,0) 86%)`,
+                  mixBlendMode: 'multiply',
+                  filter: 'blur(10px)',
+                } as ViewStyle,
+              ]}
+            />
+            {/* 4층: 중앙 농묵 심지 (은은하게 퍼지며 종이결 유지) */}
+            <View
+              style={[
+                styles.webLobeCore,
+                {
+                  backgroundImage: `radial-gradient(circle at 48% 50%, ${meta.inkHex}52 0%, ${meta.washHex}2A 50%, rgba(246,240,228,0) 84%)`,
+                  mixBlendMode: 'multiply',
+                  filter: 'blur(7px)',
+                } as ViewStyle,
+              ]}
+            />
+          </>
+        ) : (
+          <Canvas style={styles.skiaWashCanvas}>
+            <Oval x={16} y={24} width={224} height={192} opacity={0.34}>
+              <RadialGradient
+                c={vec(124, 118)}
+                r={116}
+                colors={[`${meta.washHex}88`, `${meta.inkHex}44`, `${meta.washHex}00`]}
+                positions={[0, 0.56, 1]}
+              />
+              <BlurMask blur={24} style="normal" />
+            </Oval>
+            <Oval x={44} y={32} width={178} height={168} opacity={0.32}>
+              <RadialGradient
+                c={vec(136, 112)}
+                r={92}
+                colors={[`${meta.inkHex}80`, `${meta.washHex}38`, `${meta.washHex}00`]}
+                positions={[0, 0.58, 1]}
+              />
+              <BlurMask blur={18} style="normal" />
+            </Oval>
+            <Circle cx={116} cy={126} r={74} opacity={0.28}>
+              <RadialGradient
+                c={vec(116, 126)}
+                r={74}
+                colors={[`${meta.inkHex}75`, `${meta.washHex}26`, `${meta.washHex}00`]}
+                positions={[0, 0.52, 1]}
+              />
+              <BlurMask blur={16} style="normal" />
+            </Circle>
+          </Canvas>
+        )}
+      </Animated.View>
+
+      {/* 수채 먹물 번짐 한가운데 조용히 고개 끄덕이는 3D 몽망이 */}
+      <PlushMongmangi
+        pose="07-ink-cheer"
+        size={96}
+        bounceKey={bounce}
+        groundShadow={false}
+        testID="mood-mong-plush"
+      />
+    </View>
+  );
+}
 
 export function MoodInkSheet({
   visible,
@@ -27,6 +169,7 @@ export function MoodInkSheet({
   onClose: () => void;
 }) {
   const locale = useLocale();
+  const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const fs = useFontScale();
   const studio = useDayStudio();
@@ -34,6 +177,10 @@ export function MoodInkSheet({
   const [bounce, setBounce] = useState(0);
 
   const bridge = pickMoodBridgeById(picked, nowMs, locale);
+  const wrapSwatches = fs >= 1.5 || width < 330;
+  // 상단 0~18% 흑석 벼루·대나무 붓 구도를 0px 침범 없이 온전히 보존하기 위한 상단 여백(캔버스 폭 기준 9:16 비율)
+  const inkstoneClearance = Math.round(Math.min(width, 430) * 0.31);
+  const bgImgHeight = Math.round(Math.min(width, 480) * (1344 / 756));
 
   const handleSelect = (moodId: MongMoodId) => {
     setPicked(moodId);
@@ -48,149 +195,192 @@ export function MoodInkSheet({
       onClose={onClose}
       title={t('dayStudio.mood.title')}
       theme="day"
-      contentContainerStyle={styles.content}
+      fullBleedContent
+      contentContainerStyle={styles.scrollContent}
       testID="mood-ink-sheet"
     >
-      {/* 상단 몽망이 3D 플러시 + 안내 */}
-      <HanjiCard style={styles.heroCard}>
-        <View style={[styles.heroRow, fs >= 1.7 && width < 360 && styles.heroRowStacked]}>
-          <View style={styles.avatarBox}>
-            <PlushMongmangi pose="07-ink-cheer" size={64} bounceKey={bounce} groundShadow={false} testID="mood-mong-plush" />
-          </View>
-          <View style={styles.heroCopy}>
-            <KText style={styles.heroTitle} serif="title">
-              {t('dayStudio.mood.heroTitle')}
+      {/* 시트 헤더 아래로 100% 분리 배치된 풀블리드 한지·흑석 벼루 캔버스 */}
+      <View style={styles.canvasShell}>
+        <Image
+          source={getArtV3Source('art-mood-hanji-canvas')}
+          style={[
+            styles.canvasBgImg,
+            { height: Math.max(bgImgHeight, 720) },
+            Platform.OS === 'web' ? ({ objectPosition: 'center top' } as unknown as ImageStyle) : null,
+          ]}
+          resizeMode="cover"
+          accessibilityIgnoresInvertColors
+        />
+
+        <View
+          style={[
+            styles.ritualBody,
+            {
+              paddingTop: inkstoneClearance,
+              paddingBottom: Math.max(24, insets.bottom + 18),
+            },
+          ]}
+        >
+          {/* 중앙 수채 먹물 번짐 캔버스 (카드 테두리 0%) */}
+          <InkWashCanvas moodId={picked} bloomKey={bounce} bounce={bounce} />
+
+          {/* 시적 1줄 응답 + 조용한 밤 연결 1줄 (상자·다크 카드 0%) */}
+          <View style={styles.poeticBlock}>
+            <KText style={styles.dayAckText} serif="title" testID="mood-day-ack" maxFontSizeMultiplier={1.4}>
+              {bridge.dayAck}
             </KText>
-            <KText style={styles.heroSub}>{t('dayStudio.mood.heroSub')}</KText>
+            <KText style={styles.nightWhisperText} testID="mood-night-whisper" maxFontSizeMultiplier={1.35}>
+              {bridge.nightWhisper}
+            </KText>
+          </View>
+
+          {/* 하단 5색 유기적 먹물 방울 스와치 바 (설문 라디오 0%) */}
+          <View
+            style={[styles.swatchRow, wrapSwatches && styles.swatchRowWrapped]}
+            accessibilityRole="radiogroup"
+            testID="mood-ink-swatch-row"
+          >
+            {MOOD_ORDER.map((m) => (
+              <MoodChip
+                key={m}
+                moodId={m}
+                selected={picked === m}
+                wrapped={wrapSwatches}
+                onPress={handleSelect}
+              />
+            ))}
+          </View>
+
+          {/* 단일 조용한 CTA 1개 */}
+          <View style={styles.ctaWrap}>
+            <TactileButton
+              label={t('dayStudio.mood.applyBtn')}
+              tone="seal"
+              onPress={() => {
+                selectDayMoodInk(picked, nowMs);
+                onClose();
+              }}
+              testID="mood-apply-btn"
+            />
           </View>
         </View>
-      </HanjiCard>
-
-      {/* 5색 한지 먹물 균등 1열 5행 리스트 (동일 폭·동일 높이, 비대칭 0%) */}
-      <HanjiCard style={styles.stampsCard} testID="mood-ink-list-card">
-        <View style={styles.stampsHead}>
-          <KText style={styles.secTitle} serif="title">
-            {t('dayStudio.mood.gridTitle')}
-          </KText>
-          <KText style={styles.secHint}>{t('dayStudio.mood.gridHint')}</KText>
-        </View>
-        <View style={styles.moodList} accessibilityRole="radiogroup" testID="mood-ink-uniform-list">
-          {MOOD_ORDER.map((m) => (
-            <MoodChip
-              key={m}
-              moodId={m}
-              selected={picked === m}
-              onPress={handleSelect}
-            />
-          ))}
-        </View>
-        <View style={styles.ackBox} testID="mood-day-ack">
-          <KText style={styles.ackText} serif="title">
-            {bridge.dayAck}
-          </KText>
-        </View>
-      </HanjiCard>
-
-      {/* 밤 한 마디 & 내일 아침 한지 두루마리 연결 미리보기 */}
-      <HanjiCard tone="night" style={styles.bridgeCard} testID="mood-bridge-preview">
-        <View style={styles.bridgeHead}>
-          <SealChip label={t('dayStudio.mood.bridgeTag')} tone="night" />
-        </View>
-        <KText style={styles.bridgeLabel}>{t('dayStudio.mood.nightLabel')}</KText>
-        <KText style={styles.bridgeLine} serif="title">
-          {bridge.nightWhisper}
-        </KText>
-        <KText style={styles.bridgeLabel}>{t('dayStudio.mood.chipsLabel')}</KText>
-        <View style={styles.wordChipsRow}>
-          {bridge.suggestedWordChips.map((chip) => (
-            <View key={chip} style={styles.wordChip}>
-              <KText style={styles.wordChipText}>{chip}</KText>
-            </View>
-          ))}
-        </View>
-        <View style={styles.morningPreview}>
-          <KText style={styles.morningLabel}>{t('dayStudio.mood.morningLabel')}</KText>
-          <KText style={styles.morningText} serif="title">
-            {bridge.morningHanjiScroll}
-          </KText>
-        </View>
-      </HanjiCard>
-
-      <TactileButton
-        label={t('dayStudio.mood.applyBtn')}
-        tone="seal"
-        onPress={() => {
-          selectDayMoodInk(picked, nowMs);
-          onClose();
-        }}
-        testID="mood-apply-btn"
-      />
+      </View>
     </BottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  content: { paddingTop: 6, paddingBottom: 28, gap: 12 },
-  heroCard: { padding: 12 },
-  heroRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
-  heroRowStacked: { flexDirection: 'column', alignItems: 'flex-start' },
-  avatarBox: {
-    width: 68,
-    height: 68,
-    borderRadius: 16,
+  scrollContent: {
+    flexGrow: 1,
+  },
+  canvasShell: {
+    width: '100%',
+    minHeight: 620,
+    position: 'relative',
+    overflow: 'hidden',
     backgroundColor: MONG_COLORS.hanjiBase,
-    borderWidth: 1,
-    borderColor: 'rgba(182, 165, 142, 0.34)',
+  },
+  canvasBgImg: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    width: '100%',
+  },
+  ritualBody: {
+    width: '100%',
+    paddingHorizontal: 22,
+    alignItems: 'center',
+    gap: 18,
+  },
+  washStage: {
+    width: 256,
+    height: 216,
+    alignItems: 'center',
+    justifyContent: 'center',
+    position: 'relative',
+  },
+  washLayersWrap: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  heroCopy: { flex: 1, gap: 4 },
-  heroTitle: {
+  skiaWashCanvas: {
+    width: 256,
+    height: 216,
+  },
+  webLobeOuter: {
+    position: 'absolute',
+    width: 236,
+    height: 186,
+    borderRadius: 108,
+    transform: [{ rotate: '-9deg' }],
+  },
+  webLobeMidA: {
+    position: 'absolute',
+    width: 178,
+    height: 158,
+    left: 28,
+    top: 22,
+    borderRadius: 88,
+    transform: [{ rotate: '14deg' }],
+  },
+  webLobeMidB: {
+    position: 'absolute',
+    width: 168,
+    height: 138,
+    right: 22,
+    bottom: 24,
+    borderRadius: 82,
+    transform: [{ rotate: '-18deg' }],
+  },
+  webLobeCore: {
+    position: 'absolute',
+    width: 126,
+    height: 118,
+    borderRadius: 62,
+  },
+  poeticBlock: {
+    width: '100%',
+    maxWidth: 320,
+    alignItems: 'center',
+    gap: 7,
+    paddingHorizontal: 6,
+  },
+  dayAckText: {
     fontFamily: SERIF,
-    fontSize: 16,
-    lineHeight: 22,
+    fontSize: 17,
+    lineHeight: 26,
     color: MONG_COLORS.inkPrimary,
-    letterSpacing: track.serif(16),
+    letterSpacing: track.serif(17),
+    textAlign: 'center',
   },
-  heroSub: { fontFamily: SANS, fontSize: 12, lineHeight: 17.5, color: MONG_COLORS.inkSecondary },
-  stampsCard: { gap: 10 },
-  stampsHead: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 6 },
-  secTitle: { fontFamily: SERIF, fontSize: 15, color: MONG_COLORS.inkPrimary, flexShrink: 1 },
-  secHint: { fontFamily: SANS, fontSize: 11.5, color: MONG_COLORS.inkSecondary },
-  moodList: { gap: 8 },
-  ackBox: {
-    marginTop: 2,
-    paddingHorizontal: 13,
-    paddingVertical: 11,
-    borderRadius: 14,
-    backgroundColor: MONG_COLORS.hanjiBase,
-    borderWidth: 1,
-    borderColor: 'rgba(182, 165, 142, 0.28)',
+  nightWhisperText: {
+    fontFamily: SANS,
+    fontSize: 12.5,
+    lineHeight: 19,
+    color: MONG_COLORS.inkSecondary,
+    textAlign: 'center',
   },
-  ackText: { fontFamily: SERIF, fontSize: 13.5, lineHeight: 20, color: MONG_COLORS.inkPrimary },
-  bridgeCard: { gap: 8, backgroundColor: '#161F35', borderColor: 'rgba(255, 255, 255, 0.08)' },
-  bridgeHead: { flexDirection: 'row', alignItems: 'center' },
-  bridgeLabel: { fontFamily: SANS, fontSize: 11, color: MONG_COLORS.nightGold, fontWeight: '700' },
-  bridgeLine: { fontFamily: SERIF, fontSize: 14, lineHeight: 21, color: MONG_COLORS.nightText },
-  wordChipsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  wordChip: {
-    paddingHorizontal: 11,
-    paddingVertical: 5,
-    borderRadius: 999,
-    backgroundColor: 'rgba(255, 255, 255, 0.09)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.14)',
-  },
-  wordChipText: { fontFamily: SANS, fontSize: 12, fontWeight: '700', color: MONG_COLORS.nightText },
-  morningPreview: {
+  swatchRow: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 4,
     marginTop: 4,
-    padding: 11,
-    borderRadius: 13,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.1)',
-    gap: 3,
   },
-  morningLabel: { fontFamily: SANS, fontSize: 11, color: MONG_COLORS.nightGold },
-  morningText: { fontFamily: SERIF, fontSize: 13, lineHeight: 19, color: MONG_COLORS.nightText },
+  swatchRowWrapped: {
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 12,
+  },
+  ctaWrap: {
+    width: '100%',
+    marginTop: 4,
+  },
 });

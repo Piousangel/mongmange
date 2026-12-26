@@ -153,15 +153,9 @@ export function WalkMungsilSheet({
             <KText style={styles.secSub}>{t('dayStudio.walk.friendsSub')}</KText>
           </View>
 
-          <View
-            style={[
-              styles.featuredCard,
-              {
-                backgroundColor: MUNGSIL_FRIENDS[visit.friendId].surfaceColor,
-                borderColor: MUNGSIL_FRIENDS[visit.friendId].lipColor,
-              },
-            ]}
-          >
+          <View style={styles.featuredDivider} />
+
+          <View style={styles.featuredSection}>
             <View style={styles.featuredTop}>
               <View style={styles.friendAvatarBox}>
                 <MungsilFriendPlush
@@ -178,12 +172,7 @@ export function WalkMungsilSheet({
                   <KText style={styles.friendName} serif="title">
                     {visit.friendNameKr}
                   </KText>
-                  <View
-                    style={[
-                      styles.guestBadge,
-                      { backgroundColor: MUNGSIL_FRIENDS[visit.friendId].badgeColor },
-                    ]}
-                  >
+                  <View style={styles.guestBadge}>
                     <KText style={styles.guestBadgeText} maxFontSizeMultiplier={1.25}>
                       {t('dayStudio.walk.todayGuest')}
                     </KText>
@@ -204,7 +193,7 @@ export function WalkMungsilSheet({
                   ? t('dayStudio.walk.giftDone', { gift: visit.giftItem.name })
                   : t('dayStudio.walk.giftReceive', { gift: visit.giftItem.name })
               }
-              tone={giftDoneToday ? 'drop' : 'seal'}
+              tone={giftDoneToday ? 'hanji' : 'seal'}
               onPress={() => {
                 exchangeMungsilGift(visit.friendId, nowMs);
                 sound.play('mongJoy');
@@ -322,7 +311,7 @@ export function WalkMungsilSheet({
                   <View
                     style={[
                       styles.sealBadge,
-                      { backgroundColor: collected ? fm.sealColor : '#6E6358' },
+                      { backgroundColor: collected ? MONG_COLORS.sealRed : MONG_COLORS.inkSecondary },
                     ]}
                   >
                     <KText
@@ -400,16 +389,14 @@ export function WalkMungsilSheet({
 }
 
 const styles = StyleSheet.create({
-  content: { paddingTop: 8, paddingBottom: 28, gap: 12 },
+  content: { paddingTop: 8, paddingBottom: 36, gap: 12 },
   letterCard: { gap: 10 },
   letterTop: { flexDirection: 'row', gap: 11, alignItems: 'center' },
   letterImgBox: {
     width: 84,
     height: 84,
     borderRadius: 16,
-    backgroundColor: '#F4ECE0',
-    borderWidth: 1.5,
-    borderColor: '#DFCDBA',
+    backgroundColor: MONG_COLORS.hanjiBase,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -425,27 +412,27 @@ const styles = StyleSheet.create({
   secHead: { gap: 2 },
   secTitle: { fontFamily: SERIF, fontSize: 15, color: MONG_COLORS.inkPrimary },
   secSub: { fontFamily: SANS, fontSize: 11.5, color: MONG_COLORS.inkSecondary },
-  featuredCard: {
-    borderRadius: 16,
-    borderWidth: 1,
-    padding: 13,
-    gap: 8,
+  featuredDivider: {
+    height: 1,
+    backgroundColor: 'rgba(36, 31, 27, 0.08)',
+  },
+  featuredSection: {
+    gap: 10,
+    paddingTop: 2,
   },
   featuredTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   friendAvatarBox: {
     width: 74,
     height: 74,
     borderRadius: 16,
-    backgroundColor: '#FFFFFF',
-    borderWidth: 1.5,
-    borderColor: 'rgba(92, 61, 40, 0.14)',
+    backgroundColor: MONG_COLORS.hanjiBase,
     alignItems: 'center',
     justifyContent: 'center',
   },
   featuredCopy: { flex: 1, gap: 4 },
   nameRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
   friendName: { fontFamily: SERIF, fontSize: 16, color: MONG_COLORS.inkPrimary },
-  guestBadge: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
+  guestBadge: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, backgroundColor: MONG_COLORS.sealRed },
   guestBadgeText: { fontFamily: SANS, fontSize: 10.5, fontWeight: '700', color: MONG_COLORS.hanjiElevated },
   sceneText: { fontFamily: SANS, fontSize: 12, lineHeight: 17, color: MONG_COLORS.inkSecondary },
   dialogueText: { fontFamily: SERIF, fontSize: 14, lineHeight: 20, color: MONG_COLORS.inkPrimary },
@@ -456,11 +443,11 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 44,
     borderRadius: 13,
-    backgroundColor: MONG_COLORS.hanjiElevated,
+    backgroundColor: MONG_COLORS.hanjiBase,
     borderWidth: 1,
-    borderColor: 'rgba(182, 165, 142, 0.42)',
+    borderColor: MONG_COLORS.hanjiHairline,
     paddingHorizontal: 10,
-    paddingVertical: 8,
+    paddingVertical: 9,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -469,22 +456,22 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   choiceBtnActive: {
-    backgroundColor: MONG_COLORS.inkDropSoft,
-    borderColor: MONG_COLORS.inkDropBlue,
+    backgroundColor: MONG_COLORS.sealRedSoft,
+    borderColor: MONG_COLORS.sealRed,
   },
   choiceText: { fontFamily: SANS, fontSize: 12, lineHeight: 17, fontWeight: '700', color: MONG_COLORS.inkPrimary, textAlign: 'center' },
-  choiceTextActive: { color: MONG_COLORS.inkDropLip },
+  choiceTextActive: { color: MONG_COLORS.sealRedDeep },
   albumCompleteCard: {
     borderRadius: 15,
-    backgroundColor: MONG_COLORS.promiseBg,
+    backgroundColor: MONG_COLORS.hanjiWarmTint,
     borderWidth: 1,
-    borderColor: 'rgba(122, 166, 136, 0.42)',
+    borderColor: 'rgba(168, 62, 43, 0.28)',
     padding: 13,
     gap: 8,
   },
-  albumCompleteTitle: { fontFamily: SERIF, fontSize: 14.5, color: MONG_COLORS.promiseInk },
-  albumCompleteBody: { fontFamily: SANS, fontSize: 12, lineHeight: 18, color: MONG_COLORS.promiseInk },
-  albumClaimedText: { fontFamily: SANS, fontSize: 12.5, fontWeight: '700', color: MONG_COLORS.promiseInk },
+  albumCompleteTitle: { fontFamily: SERIF, fontSize: 14.5, color: MONG_COLORS.inkPrimary },
+  albumCompleteBody: { fontFamily: SANS, fontSize: 12, lineHeight: 18, color: MONG_COLORS.inkSecondary },
+  albumClaimedText: { fontFamily: SANS, fontSize: 12.5, fontWeight: '700', color: MONG_COLORS.sealRedDeep },
   supporterHintBtn: {
     marginTop: 6,
     minHeight: 44,
@@ -495,25 +482,23 @@ const styles = StyleSheet.create({
   supporterHintText: {
     fontFamily: SANS,
     fontSize: 12.5,
-    color: MONG_COLORS.woodDeep,
-    textDecorationLine: 'underline',
+    fontWeight: '600',
+    color: MONG_COLORS.inkSecondary,
   },
   replyBox: {
     borderRadius: 12,
-    backgroundColor: 'rgba(255, 253, 248, 0.9)',
-    borderWidth: 1,
-    borderColor: 'rgba(92, 61, 40, 0.16)',
+    backgroundColor: MONG_COLORS.hanjiWarmTint,
     padding: 10,
   },
   replyText: { fontFamily: SERIF, fontSize: 13, lineHeight: 19, color: MONG_COLORS.inkPrimary },
-  subSecTitle: { fontFamily: SANS, fontSize: 12.5, fontWeight: '700', color: MONG_COLORS.woodDeep },
+  subSecTitle: { fontFamily: SANS, fontSize: 12.5, fontWeight: '700', color: MONG_COLORS.inkSecondary },
   fourGrid: { flexDirection: 'row', gap: 6 },
   fourGridWrap: { flexWrap: 'wrap' },
   friendTile: {
     flex: 1,
     borderRadius: 14,
     borderWidth: 1,
-    borderColor: MONG_COLORS.hanjiCardBorder,
+    borderColor: MONG_COLORS.hanjiHairline,
     paddingVertical: 8,
     paddingHorizontal: 4,
     alignItems: 'center',

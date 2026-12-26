@@ -6,7 +6,8 @@
 // - 실제 결제 SDK 0줄: 모든 관심·선택·복원 호출을 safe 헬퍼로 감싸 동기 throw·비동기 거부를 100% 방어한다.
 import { PALETTE } from '@mong/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AccessibilityInfo, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Image, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { getArtV3Source } from '../assets/artV3Registry';
 import { getLocale, t } from '../i18n';
 import {
   SUPPORTER_COMPARISON_ROWS,
@@ -27,17 +28,19 @@ import {
 import { useReduceMotion } from '../render/reduceMotion';
 import { BottomSheet } from '../ui/BottomSheet';
 import { KText, SANS, SERIF, track, useFontScale } from '../ui/type';
+import { MONG_COLORS } from '../ui/v2/mongTokens';
 
 export { SUPPORTER_MIN_TOUCH_HEIGHT, shouldRenderSupporterSheet };
 
 const C = PALETTE.day;
-const GOLD_FOIL = PALETTE.night.gold;
-const SEAL_VERMILION = '#B84336';
-const HANJI_CARD = '#FFFDF8';
-const HANJI_BORDER = '#DDD0BC';
-const PROMISE_BG = '#EEF4EE';
-const PROMISE_BORDER = '#B3CBB8';
-const PROMISE_INK = '#1D4B2E';
+const SEAL_VERMILION = MONG_COLORS.sealRed;
+const SEAL_DEEP = MONG_COLORS.sealRedDeep;
+const HANJI_CARD = MONG_COLORS.hanjiElevated;
+const HANJI_BORDER = MONG_COLORS.hanjiHairline;
+const PROMISE_BG = MONG_COLORS.hanjiWarmTint;
+const PROMISE_BORDER = MONG_COLORS.hanjiHairline;
+const PROMISE_INK_TITLE = MONG_COLORS.inkPrimary;
+const PROMISE_INK_BODY = MONG_COLORS.inkSecondary;
 
 type ScrollMarkTone = 'faded' | 'mid' | 'deep' | 'moon';
 
@@ -237,7 +240,6 @@ export function SupporterSheet({
         accessibilityLabel={t('supporter.preview.a11y')}
         testID="supporter-scroll-preview"
       >
-        <View style={styles.previewGoldRule} />
         <View style={styles.previewHead}>
           <View style={styles.previewHeadCopy}>
             <KText style={styles.previewTitle} serif="title">
@@ -247,56 +249,20 @@ export function SupporterSheet({
           </View>
         </View>
 
+        {/* 실제 한지 두루마리 에디토리얼 아트 (CSS 막대 24개 가짜 두루마리 100% 영구 폐기) */}
         <View
-          style={styles.scrollFolio}
+          style={styles.scrollArtFrame}
           accessibilityElementsHidden
           importantForAccessibility="no-hide-descendants"
           testID="supporter-scroll-folio"
         >
-          <View style={styles.scrollRoller} />
-          <View style={styles.scrollSpread}>
-            <View style={styles.scrollRows}>
-              {SCROLL_PREVIEW_WEEKS.map((week, wi) => (
-                <View key={wi} style={styles.scrollWeekRow}>
-                  {week.map((tone, ni) => (
-                    <View
-                      key={ni}
-                      style={[
-                        styles.scrollMark,
-                        tone === 'faded' && styles.scrollMarkFaded,
-                        tone === 'mid' && styles.scrollMarkMid,
-                        tone === 'deep' && styles.scrollMarkDeep,
-                        tone === 'moon' && styles.scrollMarkMoon,
-                      ]}
-                    />
-                  ))}
-                </View>
-              ))}
-            </View>
-            {/* 두루마리 안 유일한 주홍 낙관(중복 제거 · 기존 testID 100% 호환) */}
-            <View style={styles.scrollCrest} testID="supporter-scroll-seal">
-              <View style={styles.scrollCrestInner}>
-                <KText style={styles.scrollCrestText} serif="title" maxFontSizeMultiplier={1.2}>
-                  {t('supporter.preview.seal')}
-                </KText>
-              </View>
-            </View>
-          </View>
-          <View style={styles.scrollRoller} />
-        </View>
-
-        <View style={styles.swatchRow}>
-          <View
-            style={styles.swatchDots}
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-          >
-            <View style={[styles.swatchChip, styles.swatchHanji]} />
-            <View style={[styles.swatchChip, styles.swatchWash]} />
-            <View style={[styles.swatchChip, styles.swatchInk]} />
-            <View style={[styles.swatchChip, styles.swatchGold]} />
-          </View>
-          <KText style={styles.swatchLabel}>{t('supporter.preview.swatches')}</KText>
+          <Image
+            source={getArtV3Source('art-28nights-scroll-preview')}
+            style={styles.scrollArtImg}
+            resizeMode="cover"
+            accessibilityIgnoresInvertColors
+            testID="supporter-scroll-seal"
+          />
         </View>
 
         <KText style={styles.previewCaption}>{t('supporter.preview.caption')}</KText>
@@ -465,7 +431,7 @@ const styles = StyleSheet.create({
   promiseTitle: {
     fontFamily: SERIF,
     fontSize: 14.5,
-    color: PROMISE_INK,
+    color: PROMISE_INK_TITLE,
     letterSpacing: track.serif(14.5),
     flexShrink: 1,
   },
@@ -473,36 +439,30 @@ const styles = StyleSheet.create({
     fontFamily: SANS,
     fontSize: 13,
     lineHeight: 18,
-    color: PROMISE_INK,
+    color: PROMISE_INK_BODY,
     flexShrink: 1,
   },
   lead: {
     fontFamily: SANS,
     fontSize: 13,
     lineHeight: 19,
-    color: C.textSub,
+    color: MONG_COLORS.inkSecondary,
     flexShrink: 1,
   },
   previewCard: {
     paddingHorizontal: 14,
-    paddingTop: 11,
-    paddingBottom: 11,
+    paddingTop: 12,
+    paddingBottom: 12,
     borderRadius: 18,
     backgroundColor: HANJI_CARD,
     borderWidth: 1,
     borderColor: HANJI_BORDER,
     shadowColor: '#2E2318',
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.06,
+    shadowOpacity: 0.05,
     shadowRadius: 14,
     elevation: 2,
-    gap: 8,
-  },
-  previewGoldRule: {
-    height: 2,
-    backgroundColor: GOLD_FOIL,
-    opacity: 0.82,
-    borderRadius: 1,
+    gap: 10,
   },
   previewHead: {
     flexDirection: 'row',
@@ -518,7 +478,7 @@ const styles = StyleSheet.create({
   previewTitle: {
     fontFamily: SERIF,
     fontSize: 15,
-    color: C.text,
+    color: MONG_COLORS.inkPrimary,
     letterSpacing: track.serif(15),
     flexShrink: 1,
   },
@@ -526,126 +486,25 @@ const styles = StyleSheet.create({
     fontFamily: SANS,
     fontSize: 12,
     lineHeight: 17,
-    color: C.textSub,
+    color: MONG_COLORS.inkSecondary,
     flexShrink: 1,
   },
-  scrollFolio: {
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    borderRadius: 12,
-    backgroundColor: '#FAF3E5',
-    borderWidth: 1.5,
-    borderColor: GOLD_FOIL,
-    gap: 8,
-  },
-  scrollSpread: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  scrollCrest: {
-    width: 52,
-    height: 52,
+  scrollArtFrame: {
+    width: '100%',
+    aspectRatio: 16 / 9,
     borderRadius: 14,
-    backgroundColor: '#F3E7D2',
-    borderWidth: 1,
-    borderColor: GOLD_FOIL,
-    alignItems: 'center',
-    justifyContent: 'center',
+    overflow: 'hidden',
+    backgroundColor: MONG_COLORS.hanjiWarmTint,
   },
-  scrollCrestInner: {
-    width: 34,
-    height: 34,
-    borderRadius: 9,
-    backgroundColor: SEAL_VERMILION,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  scrollCrestText: {
-    fontFamily: SERIF,
-    fontSize: 16,
-    color: HANJI_CARD,
-  },
-  scrollRoller: {
-    height: 2.5,
-    borderRadius: 1.5,
-    backgroundColor: C.strokeInk,
-    opacity: 0.55,
-  },
-  scrollRows: {
-    flex: 1,
-    gap: 6,
-    paddingVertical: 2,
-  },
-  scrollWeekRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 6,
-  },
-  scrollMark: {
-    flex: 1,
-    height: 6,
-    borderRadius: 999,
-    backgroundColor: C.inkFaded,
-  },
-  scrollMarkFaded: {
-    backgroundColor: C.inkFaded,
-    opacity: 0.65,
-  },
-  scrollMarkMid: {
-    backgroundColor: C.inkMid,
-  },
-  scrollMarkDeep: {
-    backgroundColor: C.strokeInk,
-  },
-  scrollMarkMoon: {
-    flex: 0,
-    flexGrow: 0,
-    flexShrink: 0,
-    width: 10,
-    height: 10,
-    minWidth: 10,
-    minHeight: 10,
-    borderRadius: 5,
-    backgroundColor: C.bg,
-    borderWidth: 1.5,
-    borderColor: GOLD_FOIL,
-  },
-  swatchRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    gap: 8,
-  },
-  swatchDots: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  swatchChip: {
-    width: 11,
-    height: 11,
-    borderRadius: 3,
-    borderWidth: 1,
-    borderColor: C.wash,
-  },
-  swatchHanji: { backgroundColor: C.bgShade },
-  swatchWash: { backgroundColor: C.wash },
-  swatchInk: { backgroundColor: C.text, borderColor: C.text },
-  swatchGold: { backgroundColor: GOLD_FOIL, borderColor: GOLD_FOIL },
-  swatchLabel: {
-    fontFamily: SANS,
-    fontSize: 12,
-    lineHeight: 17,
-    color: C.textSub,
-    flexShrink: 1,
+  scrollArtImg: {
+    width: '100%',
+    height: '100%',
   },
   previewCaption: {
     fontFamily: SANS,
     fontSize: 13,
     lineHeight: 19,
-    color: C.text,
+    color: MONG_COLORS.inkPrimary,
     flexShrink: 1,
   },
   compareCard: {
@@ -689,7 +548,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   compareColPlus: {
-    color: SEAL_VERMILION,
+    color: SEAL_DEEP,
   },
   compareRow: {
     flexDirection: 'row',
@@ -743,7 +602,7 @@ const styles = StyleSheet.create({
     fontSize: 11,
     lineHeight: 15,
     fontWeight: '700',
-    color: PROMISE_INK,
+    color: SEAL_DEEP,
     textAlign: 'center',
     flexShrink: 1,
   },
@@ -912,8 +771,8 @@ const styles = StyleSheet.create({
   restoreBtnText: {
     fontFamily: SANS,
     fontSize: 13,
-    color: '#5F554C',
-    textDecorationLine: 'underline',
+    fontWeight: '600',
+    color: MONG_COLORS.inkSecondary,
     textAlign: 'center',
   },
   footnote: {
@@ -921,7 +780,7 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 17,
     paddingBottom: 6,
-    color: '#5F554C',
+    color: MONG_COLORS.inkSecondary,
     textAlign: 'center',
     flexShrink: 1,
   },

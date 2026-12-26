@@ -185,7 +185,7 @@ export function BreatheCareSheet({
       testID="breathe-care-sheet"
     >
       <View style={styles.topRow}>
-        <SealChip label={t('dayStudio.breath.badge')} tone="drop" />
+        <SealChip label={t('dayStudio.breath.badge')} tone="hanji" />
         <SealChip label={t('dayStudio.dropCount', { n: studio.inkDrops })} tone="hanji" testID="breath-drop-count" />
       </View>
 
@@ -203,13 +203,13 @@ export function BreatheCareSheet({
                 <RadialGradient
                   c={vec(92, 92)}
                   r={84}
-                  colors={['rgba(58, 90, 120, 0.22)', 'rgba(58, 90, 120, 0.12)', 'rgba(58, 90, 120, 0)']}
-                  positions={[0, 0.6, 1]}
+                  colors={['rgba(36, 31, 27, 0.16)', 'rgba(168, 62, 43, 0.10)', 'rgba(168, 62, 43, 0)']}
+                  positions={[0, 0.62, 1]}
                 />
                 <BlurMask blur={14} style="normal" />
               </Circle>
-              <Circle cx={92} cy={92} r={skiaMidR} color="rgba(58, 90, 120, 0.34)" style="stroke" strokeWidth={3.5} />
-              <Circle cx={92} cy={92} r={52} color="rgba(255, 253, 248, 0.88)" />
+              <Circle cx={92} cy={92} r={skiaMidR} color="rgba(168, 62, 43, 0.32)" style="stroke" strokeWidth={2.5} />
+              <Circle cx={92} cy={92} r={52} color="rgba(252, 249, 242, 0.92)" />
             </Canvas>
           )}
           <Animated.View style={mongBreathStyle}>
@@ -241,7 +241,7 @@ export function BreatheCareSheet({
         <View style={[styles.breathActions, stackLayout && styles.breathActionsStacked]}>
           <TactileButton
             label={running ? t('dayStudio.breath.stop') : t('dayStudio.breath.start')}
-            tone="drop"
+            tone="ink"
             onPress={() => {
               if (!running && elapsed >= BREATH_TOTAL_SEC) setElapsed(0);
               setRunning((r) => !r);
@@ -260,7 +260,7 @@ export function BreatheCareSheet({
       </HanjiCard>
 
       {reactionLine ? (
-        <HanjiCard tone="promise" style={styles.reactionBox} testID="care-reaction-box">
+        <HanjiCard tone="wood" style={styles.reactionBox} testID="care-reaction-box">
           <KText style={styles.reactionText} serif="title">
             {reactionLine}
           </KText>
@@ -369,18 +369,18 @@ const styles = StyleSheet.create({
     ...(Platform.OS === 'web'
       ? ({
           backgroundImage:
-            'radial-gradient(circle at 50% 50%, rgba(58, 90, 120, 0.22) 0%, rgba(58, 90, 120, 0.14) 56%, rgba(58, 90, 120, 0.04) 76%, rgba(58, 90, 120, 0) 92%)',
+            'radial-gradient(circle at 50% 50%, rgba(36, 31, 27, 0.16) 0%, rgba(168, 62, 43, 0.12) 54%, rgba(168, 62, 43, 0.03) 76%, rgba(168, 62, 43, 0) 92%)',
         } as ViewStyle)
-      : { backgroundColor: 'rgba(58, 90, 120, 0.12)' }),
+      : { backgroundColor: 'rgba(36, 31, 27, 0.10)' }),
   },
   ringMid: {
     position: 'absolute',
     width: 138,
     height: 138,
     borderRadius: 69,
-    backgroundColor: 'rgba(255, 253, 248, 0.88)',
-    borderWidth: 3.5,
-    borderColor: 'rgba(58, 90, 120, 0.36)',
+    backgroundColor: 'rgba(252, 249, 242, 0.92)',
+    borderWidth: 2.5,
+    borderColor: 'rgba(168, 62, 43, 0.32)',
   },
   guideMain: {
     fontFamily: SERIF,
@@ -392,16 +392,15 @@ const styles = StyleSheet.create({
   },
   progressTrack: {
     width: '100%',
-    height: 10,
+    height: 6,
     borderRadius: 999,
-    backgroundColor: '#E2D6C3',
+    backgroundColor: '#E8DEC9',
     overflow: 'hidden',
-    padding: 2,
   },
   progressFill: {
     height: '100%',
     borderRadius: 999,
-    backgroundColor: MONG_COLORS.inkDropBlue,
+    backgroundColor: MONG_COLORS.sealRed,
   },
   rhythmCaption: {
     fontFamily: SANS,
@@ -419,7 +418,7 @@ const styles = StyleSheet.create({
     fontFamily: SERIF,
     fontSize: 14,
     lineHeight: 21,
-    color: MONG_COLORS.promiseInk,
+    color: MONG_COLORS.inkPrimary,
     textAlign: 'center',
   },
   sectionCard: { gap: 8 },
@@ -433,7 +432,7 @@ const styles = StyleSheet.create({
     borderRadius: 15,
     backgroundColor: MONG_COLORS.hanjiBase,
     borderWidth: 1,
-    borderColor: 'rgba(182, 165, 142, 0.34)',
+    borderColor: MONG_COLORS.hanjiHairline,
     padding: 11,
     justifyContent: 'space-between',
     gap: 5,
@@ -442,25 +441,22 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   routineBtnDone: {
-    backgroundColor: MONG_COLORS.inkDropSoft,
-    borderColor: 'rgba(58, 90, 120, 0.34)',
+    backgroundColor: MONG_COLORS.sealRedSoft,
+    borderColor: 'rgba(168, 62, 43, 0.30)',
   },
   routineTitle: { fontFamily: SANS, fontSize: 13, fontWeight: '700', color: MONG_COLORS.inkPrimary },
   routinePrompt: { fontFamily: SANS, fontSize: 11, lineHeight: 15, color: MONG_COLORS.inkSecondary },
   routinePill: {
     alignSelf: 'flex-start',
-    backgroundColor: MONG_COLORS.hanjiElevated,
-    borderWidth: 1,
-    borderColor: 'rgba(58, 90, 120, 0.28)',
+    backgroundColor: MONG_COLORS.hanjiWarmTint,
     borderRadius: 999,
-    paddingHorizontal: 9,
-    paddingVertical: 3,
+    paddingHorizontal: 10,
+    paddingVertical: 3.5,
   },
   routinePillDone: {
-    backgroundColor: MONG_COLORS.inkDropBlue,
-    borderColor: MONG_COLORS.inkDropBlue,
+    backgroundColor: MONG_COLORS.sealRed,
   },
-  routinePillText: { fontFamily: SANS, fontSize: 11, fontWeight: '700', color: MONG_COLORS.inkDropLip },
+  routinePillText: { fontFamily: SANS, fontSize: 11, fontWeight: '700', color: MONG_COLORS.inkPrimary },
   routinePillTextDone: { color: MONG_COLORS.hanjiElevated },
   snackGrid: { flexDirection: 'row', gap: 8 },
   snackGridWrap: { flexWrap: 'wrap' },

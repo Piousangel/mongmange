@@ -11,7 +11,7 @@ import { KText, SANS, SERIF, track } from '../type';
 import { MONG_COLORS } from './mongTokens';
 
 export type TactileTier = 'primary' | 'secondary' | 'tonal' | 'seal';
-export type TactileTone = 'seal' | 'ink' | 'drop' | 'hanji' | 'night';
+export type TactileTone = 'seal' | 'ink' | 'hanji' | 'night';
 
 interface ExpoHapticsLike {
   impactAsync?: (style: unknown) => Promise<void>;
@@ -44,21 +44,22 @@ export interface TactilePalette {
 export function tactilePaletteOf(tier: TactileTier, tone?: TactileTone): TactilePalette {
   if (tone === 'night') {
     return {
-      surface: 'rgba(255, 255, 255, 0.08)',
+      surface: MONG_COLORS.nightGlass,
       text: MONG_COLORS.nightText,
-      border: 'rgba(255, 255, 255, 0.12)',
+      border: MONG_COLORS.nightGlassBorder,
     };
   }
   if (tone === 'ink') {
     return {
-      surface: MONG_COLORS.boucleCharcoal,
+      surface: MONG_COLORS.inkPrimary,
       text: MONG_COLORS.hanjiElevated,
     };
   }
-  if (tone === 'drop') {
+  if (tone === 'hanji') {
     return {
-      surface: MONG_COLORS.inkDropBlue,
-      text: MONG_COLORS.hanjiElevated,
+      surface: MONG_COLORS.hanjiWarmTint,
+      text: MONG_COLORS.inkPrimary,
+      border: MONG_COLORS.hanjiHairline,
     };
   }
   if (tier === 'primary' || tier === 'seal' || tone === 'seal') {
@@ -69,15 +70,15 @@ export function tactilePaletteOf(tier: TactileTier, tone?: TactileTone): Tactile
   }
   if (tier === 'tonal') {
     return {
-      surface: MONG_COLORS.inkDropSoft,
-      text: MONG_COLORS.inkDropLip,
-      border: 'rgba(58, 90, 120, 0.2)',
+      surface: MONG_COLORS.hanjiWarmTint,
+      text: MONG_COLORS.inkPrimary,
+      border: MONG_COLORS.hanjiHairline,
     };
   }
   return {
     surface: MONG_COLORS.hanjiElevated,
     text: MONG_COLORS.inkPrimary,
-    border: 'rgba(182, 165, 142, 0.42)',
+    border: 'rgba(36, 31, 27, 0.16)',
   };
 }
 

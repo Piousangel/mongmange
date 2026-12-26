@@ -1,57 +1,46 @@
-// 몽망이 UI 키트 v2 정본 토큰(01-UI-COMPONENT-CRAFT-BIBLE.md 1:1 준수).
-// 한지 서실 × 3D 부클 플러시 · WCAG AA/AAA 실측 대비율 유지.
+// 몽망이 UI 키트 v3 단일 절제 팔레트 정본(v3-holistic-redesign-spec.md Part A.1).
+// 낮 = 한지(#F6F0E4)·표면(#FCF9F2)·먹빛(#241F1B)·유일 포인트 인주(#A83E2B).
+// 밤 = 밤먹(#121826)·다크 글래스·밤 한지(#EFE9DC)·유일 포인트 등불 호박빛(#C9A46B).
+// 파랑(inkDropBlue)·민트(promiseBg)·오렌지 점·CSS 바닥/하늘 그라데이션 0% 완전 제거.
 export const MONG_COLORS = {
-  // 한지 & 원목 서실 서피스 (Day)
-  hanjiBase: '#F7F2E8',
-  hanjiElevated: '#FFFDF8',
-  hanjiWarmTint: '#EFE6D5',
-  hanjiCardBorder: '#DDD0BC',
-  hanjiCardLip: '#C8B69D',
+  // 낮 서피스 (Day — 한지·원목 절제)
+  hanjiBase: '#F6F0E4',
+  hanjiElevated: '#FCF9F2',
+  hanjiWarmTint: '#EFE7D8',
+  hanjiHairline: 'rgba(36, 31, 27, 0.10)',
+  hanjiGlass: 'rgba(252, 249, 242, 0.86)',
+  hanjiCardBorder: '#DFD4C2',
+  hanjiCardLip: '#CBBCA5',
   woodFrame: '#8C6242',
   woodDeep: '#5C3D28',
   woodRim: '#B98B62',
-  woodFloorTop: '#D9BE98',
-  woodFloorMid: '#C7A479',
 
   // 먹빛 텍스트 & 선
-  inkPrimary: '#231F1C',
-  inkSecondary: '#5F554C',
-  inkMuted: '#6B6056',
-  hairline: 'rgba(92, 61, 40, 0.14)',
+  inkPrimary: '#241F1B',
+  inkSecondary: '#6A6056',
+  inkMuted: '#6A6056',
+  hairline: 'rgba(36, 31, 27, 0.10)',
   specularTop: 'rgba(255, 255, 255, 0.72)',
 
-  // 촉각 CTA & 낙관 강조
-  sealRed: '#B83B22',
-  sealRedLip: '#842614',
-  sealRedSoft: '#FBEAE5',
-  boucleCharcoal: '#1C1B1A',
-  boucleLip: '#090808',
-  inkDropBlue: '#3A5A78',
-  inkDropLip: '#263E54',
-  inkDropSoft: '#E6EFF6',
-  inkDropBorder: '#B7CDE0',
+  // 낮 유일 포인트 — 인주 낙관 (AA+ 5.89:1 / Deep AAA 7.92:1)
+  sealRed: '#A83E2B',
+  sealRedDeep: '#8B2F1E',
+  sealRedLip: '#8B2F1E',
+  sealRedSoft: '#F7ECE8',
+  boucleCharcoal: '#241F1B',
+  boucleLip: '#151210',
 
-  // 약속/안전 포레스트 그린
-  promiseBg: '#EEF4EE',
-  promiseBorder: '#B3CBB8',
-  promiseLip: '#7FB292',
-  promiseInk: '#1D4B2E',
-
-  // 밤 서피스 (21:00~05:59 고요한 밤)
-  nightSurface: '#141A2C',
-  nightCard: '#1D263E',
-  nightCardBorder: '#354368',
+  // 밤 서피스 (21:00~05:59 고요한 밤 — 밤먹 + 다크 글래스 + 등불 호박빛)
+  nightSurface: '#121826',
+  nightGlass: 'rgba(255, 255, 255, 0.06)',
+  nightGlassActive: 'rgba(201, 164, 107, 0.16)',
+  nightGlassBorder: 'rgba(255, 255, 255, 0.10)',
+  nightCard: '#1A2236',
+  nightCardBorder: 'rgba(255, 255, 255, 0.10)',
   nightCardLip: '#0B0F1A',
-  nightText: '#EFE8DA',
-  nightTextSub: '#A9A295',
-  nightGold: '#C9A45C',
+  nightText: '#EFE9DC',
+  nightTextSub: '#B5ADA0',
+  nightAmber: '#C9A46B',
+  nightGold: '#C9A46B',
   nightGoldDeep: '#96722E',
-
-  // 4시간대 서실 창가 하늘
-  windowSky: {
-    morning: ['#FDEBD0', '#F7D7B5', '#E8C5A8'],
-    day: ['#D9EEF8', '#EDF6EE', '#F5EBDC'],
-    sunset: ['#F3B37A', '#E68A6E', '#8F6A7E'],
-    night: ['#141A2C', '#1C2540', '#0D1120'],
-  },
 } as const;

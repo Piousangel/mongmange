@@ -1,9 +1,8 @@
-// 5색 기분 먹물 칩(MoodChip) — 한지·먹물 정갈 크래프트(Stoic · Muji · Toss 수준):
-// - 플라스틱 3D 립(borderBottomWidth) · 4px 검은 선택 링 · 원형 한 글자 배지 · "찍힘" 알약 0%.
-// - 시트(기본)에서는 동일 폭·높이 1열 한지 먹물 행 + 무테 먹물 방울 스와치 + 은은한 틴트/1.5px 헤어라인/섬세한 체크 표시.
-// - 홈(compact)에서는 균일 1px 헤어라인 + >= 44pt 터치 타깃(hitSlop) + Reanimated scale(0.975) 눌림.
+// 5색 기분 먹물 방울 스와치(MoodChip) — 한지·수채 먹빛 리추얼 v3:
+// - 설문 라디오 행·체크마크·원형 한 글자 배지·4px 검은 링·플라스틱 립 0%.
+// - 한지 위에 떨어뜨린 유기적 먹물 방울(34×34) + 선택 시 은은한 수채 헤일로(48×48) + 1.12 스프링 스케일 + 1단어 라벨.
 import { useEffect } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 import Animated, {
   Easing,
   cancelAnimation,
@@ -25,9 +24,7 @@ export interface MoodChipProps {
   /** 하위 호환용(시각 알약 대신 접근성 상태만으로 전달) */
   selectedBadgeLabel?: string;
   compact?: boolean;
-  /** 좁은 폭/큰 글자에서 2줄 래핑 시 최소 폭 확보 */
   wrapped?: boolean;
-  /** 밤(21:00~05:59) 깨어있음 고요한 야간 톤 */
   night?: boolean;
   onPress: (moodId: MongMoodId) => void;
   testID?: string;
@@ -47,37 +44,44 @@ export function MoodChip({
   const title = t(meta.labelKey);
   const sub = t(meta.descKey);
 
-  const rippleScale = useSharedValue(0.35);
+  const rippleScale = useSharedValue(0.45);
   const rippleOpacity = useSharedValue(0);
-  const pressScale = useSharedValue(1);
+  const dropScale = useSharedValue(selected ? 1.12 : 1);
 
   useEffect(() => {
-    if (!selected || reducedMotion) {
+    if (reducedMotion) {
+      cancelAnimation(dropScale);
       cancelAnimation(rippleScale);
       cancelAnimation(rippleOpacity);
+      dropScale.value = selected ? 1.08 : 1;
       rippleOpacity.value = 0;
       return;
     }
-    rippleScale.value = 0.4;
-    rippleOpacity.value = 0.24;
-    rippleScale.value = withTiming(1.65, { duration: 420, easing: Easing.out(Easing.cubic) });
-    rippleOpacity.value = withTiming(0, { duration: 420, easing: Easing.out(Easing.cubic) });
-  }, [selected, reducedMotion, rippleScale, rippleOpacity]);
+    dropScale.value = withSpring(selected ? 1.12 : 1, { damping: 16, stiffness: 280, mass: 0.8 });
+    if (selected) {
+      rippleScale.value = 0.5;
+      rippleOpacity.value = 0.28;
+      rippleScale.value = withTiming(1.55, { duration: 480, easing: Easing.out(Easing.cubic) });
+      rippleOpacity.value = withTiming(0, { duration: 480, easing: Easing.out(Easing.cubic) });
+    } else {
+      rippleOpacity.value = 0;
+    }
+  }, [selected, reducedMotion, dropScale, rippleScale, rippleOpacity]);
 
   const rippleStyle = useAnimatedStyle(() => ({
     opacity: rippleOpacity.value,
     transform: [{ scale: rippleScale.value }],
   }));
 
-  const scaleAnimStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: reducedMotion ? 1 : pressScale.value }],
+  const dropAnimStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: dropScale.value }],
   }));
 
-  const triggerSpringTap = () => {
+  const handleTap = () => {
     if (!reducedMotion) {
-      pressScale.value = withSequence(
-        withSpring(0.975, { damping: 20, stiffness: 420, mass: 0.7 }),
-        withSpring(1, { damping: 16, stiffness: 300, mass: 0.85 }),
+      dropScale.value = withSequence(
+        withSpring(0.92, { damping: 20, stiffness: 420, mass: 0.65 }),
+        withSpring(1.12, { damping: 15, stiffness: 280, mass: 0.8 }),
       );
     }
     onPress(moodId);
@@ -86,27 +90,27 @@ export function MoodChip({
   if (compact) {
     const compactBg = night
       ? selected
-        ? 'rgba(255, 255, 255, 0.14)'
-        : 'rgba(255, 255, 255, 0.05)'
+        ? MONG_COLORS.nightGlassActive
+        : MONG_COLORS.nightGlass
       : selected
         ? meta.inkHex
         : MONG_COLORS.hanjiElevated;
     const compactBorder = night
       ? selected
-        ? 'rgba(232, 200, 134, 0.42)'
-        : 'rgba(255, 255, 255, 0.1)'
+        ? 'rgba(201, 164, 107, 0.42)'
+        : MONG_COLORS.nightGlassBorder
       : selected
         ? meta.inkHex
-        : 'rgba(182, 165, 142, 0.36)';
+        : MONG_COLORS.hanjiHairline;
     const compactTextColor = night
       ? MONG_COLORS.nightText
       : selected
         ? MONG_COLORS.hanjiElevated
         : MONG_COLORS.inkPrimary;
     return (
-      <Animated.View style={[styles.compactWrap, wrapped && styles.compactWrapMulti, scaleAnimStyle]}>
+      <View style={[styles.compactWrap, wrapped && styles.compactWrapMulti]}>
         <Pressable
-          onPress={triggerSpringTap}
+          onPress={handleTap}
           hitSlop={{ top: 6, bottom: 6, left: 2, right: 2 }}
           accessibilityRole="button"
           accessibilityLabel={title}
@@ -114,10 +118,7 @@ export function MoodChip({
           testID={testID ?? `mood-chip-compact-${moodId}`}
           style={({ pressed }) => [
             styles.compactBtn,
-            {
-              backgroundColor: compactBg,
-              borderColor: compactBorder,
-            },
+            { backgroundColor: compactBg, borderColor: compactBorder },
             pressed && styles.pressed,
           ]}
         >
@@ -137,70 +138,65 @@ export function MoodChip({
             {title}
           </KText>
         </Pressable>
-      </Animated.View>
+      </View>
     );
   }
 
   return (
-    <Animated.View style={[styles.rowWrap, scaleAnimStyle]}>
-      <Pressable
-        onPress={triggerSpringTap}
-        accessibilityRole="radio"
-        accessibilityLabel={t('dayStudio.mood.a11y', { title, sub })}
-        accessibilityState={{ selected, checked: selected }}
-        testID={testID ?? `mood-stamp-${moodId}`}
-        style={({ pressed }) => [
-          styles.rowCard,
-          {
-            backgroundColor: selected ? meta.tintHex : MONG_COLORS.hanjiElevated,
-            borderColor: selected ? meta.inkHex : 'rgba(182, 165, 142, 0.3)',
-            borderWidth: selected ? 1.5 : 1,
-          },
-          pressed && styles.pressed,
-        ]}
-      >
-        {/* 무테 부드러운 먹물 방울 스와치 (원형 한 글자 배지 0%) */}
-        <View style={styles.swatchWrap} pointerEvents="none">
-          <Animated.View
-            style={[styles.swatchRipple, { backgroundColor: meta.inkHex }, rippleStyle]}
+    <Pressable
+      onPress={handleTap}
+      hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
+      accessibilityRole="radio"
+      accessibilityLabel={t('dayStudio.mood.a11y', { title, sub })}
+      accessibilityState={{ selected, checked: selected }}
+      testID={testID ?? `mood-stamp-${moodId}`}
+      style={({ pressed }) => [
+        styles.swatchBtn,
+        wrapped && styles.swatchBtnWrapped,
+        pressed && styles.pressed,
+      ]}
+    >
+      <View style={styles.dropStage} pointerEvents="none">
+        <Animated.View
+          style={[styles.dropRipple, { backgroundColor: meta.washHex }, rippleStyle]}
+        />
+        {selected ? (
+          <View
+            style={[
+              styles.dropHalo,
+              {
+                backgroundColor: meta.haloHex,
+                borderColor: meta.washEdgeRgba,
+              },
+            ]}
           />
-          <View style={[styles.swatchHalo, { backgroundColor: meta.haloHex }]} />
-          <View style={[styles.swatchCore, { backgroundColor: meta.inkHex }]} />
-        </View>
-
-        {/* 일관된 2줄 한지 먹물 라벨 */}
-        <View style={styles.rowCopy}>
-          <KText
-            style={[styles.rowTitle, selected && { color: meta.lipHex }]}
-            numberOfLines={1}
-            maxFontSizeMultiplier={1.4}
-          >
-            {title}
-          </KText>
-          <KText style={styles.rowSub} numberOfLines={2} maxFontSizeMultiplier={1.35}>
-            {sub}
-          </KText>
-        </View>
-
-        {/* 우측 섬세한 체크 표시 (글꼴 의존 0% 순수 벡터 체크) */}
-        <View
-          pointerEvents="none"
+        ) : null}
+        <Animated.View
           style={[
-            styles.checkCircle,
-            selected
-              ? { backgroundColor: meta.inkHex, borderColor: meta.inkHex }
-              : styles.checkCircleIdle,
+            styles.dropCore,
+            dropAnimStyle,
+            Platform.OS === 'web'
+              ? ({
+                  backgroundImage: `radial-gradient(circle at 38% 36%, ${meta.washHex} 0%, ${meta.inkHex} 72%, ${meta.lipHex} 100%)`,
+                  mixBlendMode: 'multiply',
+                } as ViewStyle)
+              : { backgroundColor: meta.inkHex },
           ]}
-        >
-          {selected ? (
-            <View style={styles.checkMark}>
-              <View style={styles.checkShort} />
-              <View style={styles.checkLong} />
-            </View>
-          ) : null}
-        </View>
-      </Pressable>
-    </Animated.View>
+        />
+      </View>
+      <KText
+        style={[
+          styles.swatchLabel,
+          selected ? styles.swatchLabelActive : styles.swatchLabelIdle,
+        ]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.78}
+        maxFontSizeMultiplier={1.35}
+      >
+        {title}
+      </KText>
+    </Pressable>
   );
 }
 
@@ -227,101 +223,61 @@ const styles = StyleSheet.create({
   },
   compactDot: { width: 7, height: 7, borderRadius: 4, flexShrink: 0 },
   compactText: { fontFamily: SANS, fontSize: 11, fontWeight: '700', flexShrink: 1 },
-  rowWrap: { width: '100%' },
-  rowCard: {
-    width: '100%',
-    minHeight: 60,
-    borderRadius: 16,
-    paddingHorizontal: 14,
-    paddingVertical: 11,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    shadowColor: '#2E2318',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.05,
-    shadowRadius: 8,
-    elevation: 1,
-  },
-  swatchWrap: {
-    width: 34,
-    height: 34,
+  swatchBtn: {
+    flex: 1,
+    minWidth: 52,
+    minHeight: 68,
     alignItems: 'center',
     justifyContent: 'center',
-    flexShrink: 0,
+    gap: 7,
+    paddingVertical: 4,
   },
-  swatchRipple: {
-    position: 'absolute',
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+  swatchBtnWrapped: {
+    flex: 0,
+    minWidth: 68,
   },
-  swatchHalo: {
+  dropStage: {
+    width: 48,
+    height: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  dropRipple: {
     position: 'absolute',
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+  },
+  dropHalo: {
+    position: 'absolute',
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    borderWidth: 1,
+  },
+  dropCore: {
     width: 32,
     height: 32,
     borderRadius: 16,
+    shadowColor: '#241F1B',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.14,
+    shadowRadius: 4,
+    elevation: 1,
   },
-  swatchCore: {
-    width: 18,
-    height: 18,
-    borderRadius: 9,
-  },
-  rowCopy: {
-    flex: 1,
-    minWidth: 0,
-    gap: 2,
-  },
-  rowTitle: {
+  swatchLabel: {
     fontFamily: SANS,
-    fontSize: 14.5,
-    lineHeight: 20,
+    fontSize: 12,
+    lineHeight: 16,
+    textAlign: 'center',
+  },
+  swatchLabelActive: {
     fontWeight: '700',
     color: MONG_COLORS.inkPrimary,
   },
-  rowSub: {
-    fontFamily: SANS,
-    fontSize: 12,
-    lineHeight: 17,
+  swatchLabelIdle: {
+    fontWeight: '500',
     color: MONG_COLORS.inkSecondary,
   },
-  checkCircle: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    borderWidth: 1.5,
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-  },
-  checkCircleIdle: {
-    backgroundColor: 'transparent',
-    borderColor: 'rgba(154, 138, 120, 0.36)',
-  },
-  checkMark: {
-    width: 11,
-    height: 9,
-    position: 'relative',
-  },
-  checkShort: {
-    position: 'absolute',
-    left: 1,
-    top: 4,
-    width: 4.5,
-    height: 2,
-    borderRadius: 1,
-    backgroundColor: MONG_COLORS.hanjiElevated,
-    transform: [{ rotate: '45deg' }],
-  },
-  checkLong: {
-    position: 'absolute',
-    left: 3.5,
-    top: 3.5,
-    width: 7.5,
-    height: 2,
-    borderRadius: 1,
-    backgroundColor: MONG_COLORS.hanjiElevated,
-    transform: [{ rotate: '-45deg' }],
-  },
-  pressed: { opacity: 0.9 },
+  pressed: { opacity: 0.88 },
 });

@@ -36,6 +36,7 @@ vi.mock('react-native', () => {
     };
   return {
     AccessibilityInfo: { announceForAccessibility: vi.fn() },
+    Image: renderEl('img'),
     Platform: { OS: 'ios', select: (m: Record<string, unknown>) => m.ios ?? m.default },
     Pressable: renderEl('button'),
     StyleSheet: { create: <T,>(s: T) => s, flatten },
@@ -60,6 +61,10 @@ vi.mock('../src/ui/type', () => ({
 
 vi.mock('../src/render/reduceMotion', () => ({
   useReduceMotion: () => mockState.reducedMotion,
+}));
+
+vi.mock('../src/assets/artV3Registry', () => ({
+  getArtV3Source: (id: string) => ({ uri: `mock://${id}` }),
 }));
 
 import { setLanguagePref } from '../src/i18n';

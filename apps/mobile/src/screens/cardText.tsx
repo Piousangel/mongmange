@@ -127,8 +127,8 @@ export function ShareBar({
 }
 
 const styles = StyleSheet.create({
-  bar: { marginTop: 10, alignItems: 'center', gap: 6 },
-  row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
+  bar: { marginTop: 4, alignItems: 'center', gap: 4 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 14 },
   btn: {
     minHeight: 46,
     paddingHorizontal: 16,
@@ -136,12 +136,12 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     borderRadius: 15,
-    backgroundColor: '#FFFDF8',
+    backgroundColor: '#FCF9F2',
     borderWidth: 1,
-    borderColor: 'rgba(182, 165, 142, 0.42)',
+    borderColor: 'rgba(36, 31, 27, 0.16)',
     shadowColor: '#2E2318',
     shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.06,
+    shadowOpacity: 0.05,
     shadowRadius: 8,
     elevation: 2,
   },
@@ -153,18 +153,18 @@ const styles = StyleSheet.create({
   },
   dim: { opacity: 0.45 },
   subtleBtn: {
-    minHeight: 40,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    minHeight: 34,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
     justifyContent: 'center',
     alignItems: 'center',
   },
   subtleText: {
     fontFamily: SANS,
-    fontSize: 12.5,
-    color: PALETTE.day.textSub,
-    textDecorationLine: 'underline',
+    fontSize: 12,
+    fontWeight: '500',
+    color: '#6A6056',
   },
-  text: { fontFamily: SANS, fontSize: 13, fontWeight: '700', color: '#231F1C' },
+  text: { fontFamily: SANS, fontSize: 13, fontWeight: '700', color: '#241F1B' },
   note: { fontFamily: SANS, fontSize: 12, color: PALETTE.day.textSub, textAlign: 'center' },
 });

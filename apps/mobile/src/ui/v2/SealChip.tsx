@@ -5,7 +5,7 @@ import { KText, SANS, SERIF } from '../type';
 import { MONG_COLORS } from './mongTokens';
 import { triggerTactileHaptic } from './TactileButton';
 
-export type SealChipTone = 'hanji' | 'drop' | 'seal' | 'night';
+export type SealChipTone = 'hanji' | 'seal' | 'night' | 'nightSeal';
 
 export interface SealChipProps {
   label: string;
@@ -20,25 +20,29 @@ export interface SealChipProps {
   style?: ViewStyle;
 }
 
-const TONE_MAP: Record<SealChipTone, { bg: string; border: string; text: string }> = {
+const TONE_MAP: Record<SealChipTone, { bg: string; border: string; borderWidth: number; text: string }> = {
   hanji: {
-    bg: MONG_COLORS.hanjiElevated,
-    border: 'rgba(182, 165, 142, 0.38)',
+    bg: MONG_COLORS.hanjiGlass,
+    border: MONG_COLORS.hanjiHairline,
+    borderWidth: 1,
     text: MONG_COLORS.inkPrimary,
   },
-  drop: {
-    bg: MONG_COLORS.inkDropSoft,
-    border: 'rgba(58, 90, 120, 0.22)',
-    text: MONG_COLORS.inkDropLip,
-  },
   seal: {
-    bg: MONG_COLORS.sealRed,
-    border: 'transparent',
-    text: MONG_COLORS.hanjiElevated,
+    bg: 'rgba(252, 249, 242, 0.90)',
+    border: MONG_COLORS.sealRed,
+    borderWidth: 1.5,
+    text: MONG_COLORS.sealRed,
   },
   night: {
-    bg: 'rgba(255, 255, 255, 0.06)',
-    border: 'rgba(255, 255, 255, 0.1)',
+    bg: MONG_COLORS.nightGlass,
+    border: MONG_COLORS.nightGlassBorder,
+    borderWidth: 1,
+    text: MONG_COLORS.nightText,
+  },
+  nightSeal: {
+    bg: 'rgba(201, 164, 107, 0.14)',
+    border: 'rgba(201, 164, 107, 0.38)',
+    borderWidth: 1,
     text: MONG_COLORS.nightText,
   },
 };
@@ -61,11 +65,11 @@ export function SealChip({
       style={[
         styles.chip,
         compactSquare && styles.square,
-        tone === 'night' && styles.chipNight,
+        tone === 'night' || tone === 'nightSeal' ? styles.chipNight : null,
         {
           backgroundColor: pal.bg,
           borderColor: pal.border,
-          borderWidth: pal.border === 'transparent' ? 0 : 1,
+          borderWidth: pal.borderWidth,
         },
         style,
       ]}
@@ -133,14 +137,14 @@ const styles = StyleSheet.create({
     elevation: 0,
   },
   square: {
-    width: 38,
-    height: 38,
-    minHeight: 38,
+    width: 36,
+    height: 36,
+    minHeight: 36,
     paddingHorizontal: 0,
     paddingVertical: 0,
-    borderRadius: 11,
+    borderRadius: 10,
   },
-  dot: { width: 8, height: 8, borderRadius: 4 },
+  dot: { width: 6, height: 6, borderRadius: 3 },
   text: { fontFamily: SANS, fontSize: 12.5, fontWeight: '700', flexShrink: 1 },
   serif: { fontFamily: SERIF, fontSize: 15 },
   pressed: { transform: [{ scale: 0.97 }], opacity: 0.9 },
