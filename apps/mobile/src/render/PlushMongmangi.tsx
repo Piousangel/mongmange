@@ -2,8 +2,9 @@
 // - 풀컬러 3D PNG 직출력(BlendColor srcIn 절대 미사용, 구형 옆 작대기/검은 덩어리 0%).
 // - 3단계 스쿼시-스트레치 Reanimated 4.7.1 스프링 + 접지 그림자(AO) 역연동 + Skia 무밴딩 밤 글로우.
 // - 폭솜은 정면 기준 왼쪽 귀 접힘이 정본이므로 scaleX(-1) 좌우반전을 원천 차단한다.
+import { BlurMask, Canvas, Oval } from '@shopify/react-native-skia';
 import { useEffect } from 'react';
-import { Image, StyleSheet, View, type ViewStyle } from 'react-native';
+import { Image, Platform, StyleSheet, View, type ViewStyle } from 'react-native';
 import Animated, {
   Easing,
   cancelAnimation,
@@ -23,6 +24,48 @@ import {
 } from '../assets/plushRegistry';
 import { NightRadialGlow } from './NightAmbientSkia';
 import { useReduceMotion } from './reduceMotion';
+
+function SoftGroundShadow({
+  width,
+  height,
+  night = false,
+}: {
+  width: number;
+  height: number;
+  night?: boolean;
+}) {
+  if (Platform.OS === 'web') {
+    const grad = night
+      ? 'radial-gradient(ellipse at 50% 50%, rgba(4, 7, 15, 0.56) 0%, rgba(4, 7, 15, 0.24) 44%, rgba(4, 7, 15, 0) 74%)'
+      : 'radial-gradient(ellipse at 50% 50%, rgba(58, 36, 18, 0.26) 0%, rgba(72, 46, 24, 0.1) 46%, rgba(72, 46, 24, 0) 74%)';
+    return (
+      <View
+        pointerEvents="none"
+        style={{
+          width,
+          height,
+          backgroundImage: grad,
+        } as ViewStyle}
+      />
+    );
+  }
+  const pad = 10;
+  const cw = width + pad * 2;
+  const ch = height + pad * 2;
+  return (
+    <Canvas style={{ width: cw, height: ch }} pointerEvents="none">
+      <Oval
+        x={pad}
+        y={pad}
+        width={width}
+        height={height}
+        color={night ? 'rgba(4, 7, 15, 0.44)' : 'rgba(58, 36, 18, 0.22)'}
+      >
+        <BlurMask blur={7} style="normal" />
+      </Oval>
+    </Canvas>
+  );
+}
 
 export interface PlushMongmangiProps {
   pose?: PlushPoseId;
@@ -132,10 +175,8 @@ export function PlushMongmangi({
     return { opacity: op, transform: [{ scaleX: sx }] };
   });
 
-  const outerShadowW = Math.round(size * 0.74);
-  const outerShadowH = Math.max(12, Math.round(size * 0.13));
-  const coreShadowW = Math.round(size * 0.5);
-  const coreShadowH = Math.max(7, Math.round(size * 0.075));
+  const shadowW = Math.round(size * 0.78);
+  const shadowH = Math.max(16, Math.round(size * 0.16));
 
   return (
     <View
@@ -151,32 +192,11 @@ export function PlushMongmangi({
           pointerEvents="none"
           style={[
             styles.shadowWrap,
-            { bottom: Math.max(2, Math.round(size * 0.03)) },
+            { bottom: Math.max(0, Math.round(size * 0.02)) },
             shadowStyle,
           ]}
         >
-          <View
-            style={[
-              styles.shadowOuter,
-              {
-                width: outerShadowW,
-                height: outerShadowH,
-                borderRadius: outerShadowH,
-                backgroundColor: nightGlow ? 'rgba(6, 10, 20, 0.34)' : 'rgba(72, 46, 24, 0.12)',
-              },
-            ]}
-          />
-          <View
-            style={[
-              styles.shadowCore,
-              {
-                width: coreShadowW,
-                height: coreShadowH,
-                borderRadius: coreShadowH,
-                backgroundColor: nightGlow ? 'rgba(6, 10, 20, 0.48)' : 'rgba(54, 32, 14, 0.22)',
-              },
-            ]}
-          />
+          <SoftGroundShadow width={shadowW} height={shadowH} night={nightGlow} />
         </Animated.View>
       ) : null}
       <Animated.View style={[styles.imgWrap, animStyle, mourn && styles.mournTone]}>
@@ -294,10 +314,8 @@ export function MungsilFriendPlush({
   });
 
   const src = getFriendPoseSource(friendId, variant);
-  const outerW = Math.round(size * 0.68);
-  const outerH = Math.max(9, Math.round(size * 0.13));
-  const coreW = Math.round(size * 0.46);
-  const coreH = Math.max(6, Math.round(size * 0.075));
+  const shadowW = Math.round(size * 0.72);
+  const shadowH = Math.max(12, Math.round(size * 0.16));
 
   return (
     <View
@@ -312,32 +330,11 @@ export function MungsilFriendPlush({
           pointerEvents="none"
           style={[
             styles.shadowWrap,
-            { bottom: Math.max(1, Math.round(size * 0.02)) },
+            { bottom: Math.max(0, Math.round(size * 0.01)) },
             shadowStyle,
           ]}
         >
-          <View
-            style={[
-              styles.shadowOuter,
-              {
-                width: outerW,
-                height: outerH,
-                borderRadius: outerH,
-                backgroundColor: 'rgba(78, 50, 30, 0.11)',
-              },
-            ]}
-          />
-          <View
-            style={[
-              styles.shadowCore,
-              {
-                width: coreW,
-                height: coreH,
-                borderRadius: coreH,
-                backgroundColor: 'rgba(58, 36, 18, 0.2)',
-              },
-            ]}
-          />
+          <SoftGroundShadow width={shadowW} height={shadowH} />
         </Animated.View>
       ) : null}
       <Animated.View style={[styles.imgWrap, animStyle]}>
@@ -360,11 +357,5 @@ const styles = StyleSheet.create({
     position: 'absolute',
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  shadowOuter: {
-    position: 'absolute',
-  },
-  shadowCore: {
-    position: 'absolute',
   },
 });

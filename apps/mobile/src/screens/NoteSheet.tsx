@@ -420,11 +420,11 @@ function Stepper({ label, value, onMinus, onPlus }: { label: string; value: stri
       {/* 글자 200%·영어 12시간제에서 한 줄에 안 들어가면 조절 묶음이 다음 줄 오른쪽으로 내려간다(i18n-v1 캡처) */}
       <View style={styles.stepGroup}>
         <Pressable onPress={onMinus} style={styles.step} accessibilityRole="button" accessibilityLabel={t('note.earlier.a11y', { label })}>
-          <KText style={styles.stepText}>{t('note.earlier')}</KText>
+          <KText style={styles.stepText} maxFontSizeMultiplier={1.4}>{t('note.earlier')}</KText>
         </Pressable>
         <KText style={[styles.rowText, styles.time]}>{value}</KText>
         <Pressable onPress={onPlus} style={styles.step} accessibilityRole="button" accessibilityLabel={t('note.later.a11y', { label })}>
-          <KText style={styles.stepText}>{t('note.later')}</KText>
+          <KText style={styles.stepText} maxFontSizeMultiplier={1.4}>{t('note.later')}</KText>
         </Pressable>
       </View>
     </View>
@@ -444,14 +444,12 @@ const styles = StyleSheet.create({
   time: { minWidth: 88, textAlign: 'center', fontVariant: ['tabular-nums'] },
   step: {
     minWidth: 52,
-    minHeight: 40,
+    minHeight: 44,
     paddingHorizontal: 10,
     borderRadius: 11,
     backgroundColor: MONG_COLORS.hanjiElevated,
-    borderWidth: 1.5,
-    borderColor: MONG_COLORS.hanjiCardBorder,
-    borderBottomWidth: 3,
-    borderBottomColor: MONG_COLORS.hanjiCardLip,
+    borderWidth: 1,
+    borderColor: 'rgba(182, 165, 142, 0.42)',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -465,10 +463,8 @@ const styles = StyleSheet.create({
     paddingVertical: 12,
     borderRadius: 16,
     backgroundColor: MONG_COLORS.hanjiWarmTint,
-    borderWidth: 1.5,
-    borderColor: MONG_COLORS.hanjiCardBorder,
-    borderBottomWidth: 3,
-    borderBottomColor: MONG_COLORS.hanjiCardLip,
+    borderWidth: 1,
+    borderColor: 'rgba(182, 165, 142, 0.34)',
     gap: 5,
   },
   aiTitle: { fontFamily: SERIF, fontSize: 13, color: MONG_COLORS.woodDeep },
@@ -486,10 +482,8 @@ const styles = StyleSheet.create({
     width: 48,
     height: 28,
     borderRadius: 14,
-    borderWidth: 1.5,
-    borderColor: MONG_COLORS.hanjiCardBorder,
-    borderBottomWidth: 3,
-    borderBottomColor: MONG_COLORS.hanjiCardLip,
+    borderWidth: 1,
+    borderColor: 'rgba(182, 165, 142, 0.4)',
     justifyContent: 'center',
   },
   knob: { width: 19, height: 19, borderRadius: 10 },

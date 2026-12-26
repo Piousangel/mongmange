@@ -311,7 +311,6 @@ export function IntroScreen({
       >
         <View pointerEvents="none" style={styles.stageGlow} />
         <View pointerEvents="none" style={styles.stageFloor} />
-        <View pointerEvents="none" style={styles.stageCushion} />
         <WarmBubble
           text={awoke ? t('intro.awoke') : t('intro.v2.welcomeTitle')}
           tailAlign="center"
@@ -364,18 +363,21 @@ const styles = StyleSheet.create({
   stageCard: {
     flex: 1,
     minHeight: 320,
-    borderRadius: 26,
+    borderRadius: 24,
     backgroundColor: '#EFE4D1',
-    borderWidth: 3,
-    borderColor: MONG_COLORS.woodFrame,
-    borderBottomWidth: 6,
-    borderBottomColor: MONG_COLORS.woodDeep,
+    borderWidth: 1,
+    borderColor: 'rgba(136, 102, 70, 0.24)',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: 22,
     paddingHorizontal: 16,
     overflow: 'hidden',
     position: 'relative',
+    shadowColor: '#2E2318',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.08,
+    shadowRadius: 16,
+    elevation: 3,
   },
   stageGlow: {
     position: 'absolute',
@@ -393,18 +395,8 @@ const styles = StyleSheet.create({
     bottom: 0,
     height: 82,
     backgroundColor: MONG_COLORS.woodFloorMid,
-    borderTopWidth: 3,
-    borderTopColor: '#E9D5B7',
-  },
-  stageCushion: {
-    position: 'absolute',
-    bottom: 24,
-    width: 174,
-    height: 30,
-    borderRadius: 18,
-    backgroundColor: '#D6BE9B',
-    borderWidth: 1.5,
-    borderColor: 'rgba(92, 61, 40, 0.24)',
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(136, 102, 70, 0.2)',
   },
   welcomeBubble: { maxWidth: 280, zIndex: 4 },
   bottomCard: { gap: 10 },

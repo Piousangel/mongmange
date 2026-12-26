@@ -365,7 +365,7 @@ export function MorningScreen({
             {moodBridge && (
               <View style={styles.moodCarryBox} testID="morning-mood-bridge">
                 <SealChip label={t('dayStudio.morningMoodTag', { mood: moodBridge.moodLabel })} tone="hanji" style={styles.flatSealChip} />
-                <KText style={styles.moodCarryLine} serif="title">
+                <KText style={styles.moodCarryLine} serif="title" maxFontSizeMultiplier={1.5}>
                   {moodBridge.scrollLine}
                 </KText>
               </View>
@@ -461,9 +461,9 @@ const styles = StyleSheet.create({
   doneWrap: { position: 'absolute', left: 20, right: 20, alignItems: 'center' },
   doneBtn: { width: '100%', maxWidth: 280 },
   firstMorningWrap: { marginBottom: 8, alignItems: 'center' },
-  flatSealChip: { shadowOpacity: 0, elevation: 0, borderBottomWidth: 2 },
+  flatSealChip: { shadowOpacity: 0, elevation: 0 },
   supporterHintLink: {
-    minHeight: 40,
+    minHeight: 44,
     paddingHorizontal: 12,
     paddingVertical: 6,
     justifyContent: 'center',
@@ -479,15 +479,14 @@ const styles = StyleSheet.create({
   moodCarryBox: {
     marginBottom: 10,
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingVertical: 11,
     borderRadius: 16,
     backgroundColor: MONG_COLORS.hanjiElevated,
-    borderWidth: 1.5,
-    borderColor: MONG_COLORS.hanjiCardBorder,
-    borderBottomWidth: 3.5,
-    borderBottomColor: MONG_COLORS.hanjiCardLip,
+    borderWidth: 1,
+    borderColor: 'rgba(182, 165, 142, 0.34)',
     alignItems: 'center',
     gap: 6,
+    width: '100%',
     maxWidth: 340,
   },
   moodCarryLine: {

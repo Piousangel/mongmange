@@ -1,6 +1,6 @@
-// 완성형 원목·한지 하단 도구 독 트레이(CraftDock):
-// - 텅 빈 배경 위 선형 막대 아이콘(ui.tsx ObjectIcons)을 100% 대체한다.
-// - 3D 소품 PNG(tool-inkstone, tool-brush, snack-gotgam, prop-moon-lantern) + 명확한 한글/영어 라벨 + 3D 촉각 슬롯.
+// 정갈한 원목·한지 하단 도구 독(CraftDock):
+// - 플라스틱 3D 립(borderBottomWidth) · 이중 중첩 테두리 0%.
+// - 낮에는 따뜻한 한지 트레이 + 부드러운 그림자, 밤에는 고요한 다크 글래스 세그먼트 톤으로 통일한다.
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { getStudyPropSource, type StudyPropId } from '../../assets/plushRegistry';
 import { KText, SANS } from '../type';
@@ -33,7 +33,6 @@ export function CraftDock({
       style={[styles.tray, night ? styles.trayNight : styles.trayDay]}
       testID={testID}
     >
-      <View pointerEvents="none" style={[styles.topRim, night && styles.topRimNight]} />
       <View style={styles.row}>
         {slots.map((slot) => (
           <Pressable
@@ -57,7 +56,6 @@ export function CraftDock({
               pressed && !slot.disabled && styles.slotPressed,
             ]}
           >
-            <View pointerEvents="none" style={styles.slotSpecular} />
             {slot.badge ? (
               <View style={styles.badge}>
                 <KText style={styles.badgeText} maxFontSizeMultiplier={1.2}>
@@ -76,11 +74,12 @@ export function CraftDock({
                 styles.slotLabel,
                 night && styles.slotLabelNight,
                 slot.active && !night && styles.slotLabelActive,
+                slot.active && night && styles.slotLabelNightActive,
               ]}
-              numberOfLines={1}
+              numberOfLines={2}
               adjustsFontSizeToFit
               minimumFontScale={0.75}
-              maxFontSizeMultiplier={1.3}
+              maxFontSizeMultiplier={1.25}
             >
               {slot.label}
             </KText>
@@ -94,92 +93,69 @@ export function CraftDock({
 const styles = StyleSheet.create({
   tray: {
     borderRadius: 22,
-    paddingHorizontal: 10,
-    paddingTop: 10,
-    paddingBottom: 9,
-    borderWidth: 2,
-    borderBottomWidth: 5,
-    shadowColor: '#3B2B1E',
-    shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.16,
-    shadowRadius: 12,
-    elevation: 6,
+    paddingHorizontal: 8,
+    paddingVertical: 8,
+    borderWidth: 1,
     overflow: 'hidden',
   },
   trayDay: {
-    backgroundColor: '#EFE4D1',
-    borderColor: '#9F7450',
-    borderBottomColor: MONG_COLORS.woodDeep,
+    backgroundColor: '#F3EAE0',
+    borderColor: 'rgba(154, 126, 94, 0.24)',
+    shadowColor: '#2E2318',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.08,
+    shadowRadius: 14,
+    elevation: 3,
   },
   trayNight: {
-    backgroundColor: '#1B2339',
-    borderColor: '#334166',
-    borderBottomColor: '#0B0F1A',
+    backgroundColor: 'rgba(255, 255, 255, 0.04)',
+    borderColor: 'rgba(255, 255, 255, 0.08)',
   },
-  topRim: {
-    position: 'absolute',
-    top: 0,
-    left: 10,
-    right: 10,
-    height: 2,
-    backgroundColor: 'rgba(255, 250, 240, 0.6)',
-  },
-  topRimNight: { backgroundColor: 'rgba(201, 164, 92, 0.28)' },
-  row: { flexDirection: 'row', gap: 7 },
+  row: { flexDirection: 'row', gap: 6 },
   slot: {
     flex: 1,
     minHeight: 62,
     borderRadius: 15,
-    paddingVertical: 6,
+    paddingVertical: 7,
     paddingHorizontal: 4,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 3,
-    borderWidth: 1.5,
-    borderBottomWidth: 3.5,
+    gap: 4,
     position: 'relative',
     overflow: 'hidden',
   },
   slotDay: {
     backgroundColor: MONG_COLORS.hanjiElevated,
-    borderColor: '#D7C8B2',
-    borderBottomColor: '#B8A286',
+    borderWidth: 1,
+    borderColor: 'rgba(182, 165, 142, 0.26)',
   },
   slotDayActive: {
-    backgroundColor: MONG_COLORS.sealRedSoft,
-    borderColor: '#E2A493',
-    borderBottomColor: MONG_COLORS.sealRed,
+    backgroundColor: 'rgba(184, 67, 54, 0.09)',
+    borderColor: 'rgba(184, 67, 54, 0.34)',
   },
   slotNight: {
-    backgroundColor: '#242F4D',
-    borderColor: '#3A4A73',
-    borderBottomColor: '#101627',
+    backgroundColor: 'transparent',
+    borderWidth: 1,
+    borderColor: 'transparent',
   },
   slotNightActive: {
-    backgroundColor: '#2E3C62',
-    borderColor: MONG_COLORS.nightGold,
-    borderBottomColor: '#101627',
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    borderColor: 'rgba(255, 255, 255, 0.14)',
   },
-  slotDisabled: { opacity: 0.45 },
-  slotPressed: { transform: [{ translateY: 2 }], opacity: 0.92 },
-  slotSpecular: {
-    position: 'absolute',
-    top: 0,
-    left: 8,
-    right: 8,
-    height: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.55)',
-  },
-  propImg: { width: 30, height: 30 },
+  slotDisabled: { opacity: 0.4 },
+  slotPressed: { transform: [{ scale: 0.97 }], opacity: 0.9 },
+  propImg: { width: 28, height: 28 },
   slotLabel: {
     fontFamily: SANS,
-    fontSize: 11.5,
+    fontSize: 11,
+    lineHeight: 13.5,
     fontWeight: '700',
     color: MONG_COLORS.inkPrimary,
     textAlign: 'center',
   },
   slotLabelActive: { color: MONG_COLORS.sealRedLip },
-  slotLabelNight: { color: MONG_COLORS.nightText },
+  slotLabelNight: { color: MONG_COLORS.nightTextSub },
+  slotLabelNightActive: { color: MONG_COLORS.nightText },
   badge: {
     position: 'absolute',
     top: 4,

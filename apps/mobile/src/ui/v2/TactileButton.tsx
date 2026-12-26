@@ -1,7 +1,7 @@
-// 4티어 3D 촉각 버튼(01-UI-COMPONENT-CRAFT-BIBLE.md 규격):
-// - 하단 3D 베젤 립(3~4dp) + 상단 1px 내부 하이라이트(specular) + react-native-reanimated 스프링 눌림
-// - expo-haptics 140ms 쿨다운 저자극 촉각 피드백 + useReduceMotion() 존중
-// - 최소 터치 높이 48dp+ 보장, 플랫 1px 외곽선 전용 버튼 0%
+// 정갈한 한지 촉각 버튼(TactileButton):
+// - 플라스틱 3D 립(borderBottomWidth/이중 플린스) 0% — 균일 1px 헤어라인 또는 무테 표면 + 부드러운 소프트 섀도우.
+// - react-native-reanimated 부드러운 scale(0.975) 눌림 + expo-haptics 140ms 쿨다운 + useReduceMotion() 존중.
+// - 최소 터치 높이 48dp+ 보장.
 import type { ReactNode } from 'react';
 import { Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
@@ -37,7 +37,6 @@ export function triggerTactileHaptic(tier: TactileTier): void {
 
 export interface TactilePalette {
   surface: string;
-  lip: string;
   text: string;
   border?: string;
 }
@@ -45,46 +44,40 @@ export interface TactilePalette {
 export function tactilePaletteOf(tier: TactileTier, tone?: TactileTone): TactilePalette {
   if (tone === 'night') {
     return {
-      surface: '#263252',
-      lip: '#0B0F1A',
+      surface: 'rgba(255, 255, 255, 0.08)',
       text: MONG_COLORS.nightText,
-      border: '#3C4D77',
+      border: 'rgba(255, 255, 255, 0.12)',
     };
   }
   if (tone === 'ink') {
     return {
       surface: MONG_COLORS.boucleCharcoal,
-      lip: MONG_COLORS.boucleLip,
       text: MONG_COLORS.hanjiElevated,
     };
   }
   if (tone === 'drop') {
     return {
       surface: MONG_COLORS.inkDropBlue,
-      lip: MONG_COLORS.inkDropLip,
       text: MONG_COLORS.hanjiElevated,
     };
   }
   if (tier === 'primary' || tier === 'seal' || tone === 'seal') {
     return {
       surface: MONG_COLORS.sealRed,
-      lip: MONG_COLORS.sealRedLip,
       text: MONG_COLORS.hanjiElevated,
     };
   }
   if (tier === 'tonal') {
     return {
       surface: MONG_COLORS.inkDropSoft,
-      lip: '#93B2CC',
       text: MONG_COLORS.inkDropLip,
-      border: MONG_COLORS.inkDropBorder,
+      border: 'rgba(58, 90, 120, 0.2)',
     };
   }
   return {
     surface: MONG_COLORS.hanjiElevated,
-    lip: MONG_COLORS.hanjiCardLip,
     text: MONG_COLORS.inkPrimary,
-    border: MONG_COLORS.hanjiCardBorder,
+    border: 'rgba(182, 165, 142, 0.42)',
   };
 }
 
@@ -120,24 +113,19 @@ export function TactileButton({
   const reducedMotion = useReduceMotion();
   const pressed = useSharedValue(0);
   const pal = tactilePaletteOf(tier, tone);
-  const lipHeight = tier === 'secondary' ? 3 : 4;
-  const pressDepth = tier === 'secondary' ? 2 : 3;
-  const minHeight = tier === 'seal' ? 52 : tier === 'tonal' ? 48 : 52;
-  const radius = tier === 'secondary' ? 999 : tier === 'seal' ? 14 : 16;
+  const minHeight = tier === 'tonal' ? 48 : 50;
+  const radius = tier === 'secondary' ? 999 : 15;
 
   const faceStyle = useAnimatedStyle(() => {
     if (reducedMotion) {
       return {
         opacity: pressed.value > 0.5 ? 0.88 : 1,
-        transform: [{ translateY: 0 }, { scale: 1 }],
+        transform: [{ scale: 1 }],
       };
     }
     return {
-      opacity: 1,
-      transform: [
-        { translateY: pressed.value * pressDepth },
-        { scale: 1 - pressed.value * 0.025 },
-      ],
+      opacity: 1 - pressed.value * 0.06,
+      transform: [{ scale: 1 - pressed.value * 0.025 }],
     };
   });
 
@@ -150,22 +138,18 @@ export function TactileButton({
       accessibilityState={{ disabled, ...(selected !== undefined ? { selected } : {}) }}
       testID={testID}
       onPressIn={() => {
-        pressed.value = reducedMotion ? 1 : withSpring(1, { damping: 18, stiffness: 360 });
+        pressed.value = reducedMotion ? 1 : withSpring(1, { damping: 20, stiffness: 380 });
       }}
       onPressOut={() => {
-        pressed.value = reducedMotion ? 0 : withSpring(0, { damping: 16, stiffness: 320 });
+        pressed.value = reducedMotion ? 0 : withSpring(0, { damping: 18, stiffness: 320 });
       }}
       onPress={() => {
         if (disabled) return;
         triggerTactileHaptic(tier);
         onPress();
       }}
-      style={[styles.wrap, { paddingBottom: lipHeight, opacity: disabled ? 0.45 : 1 }, style]}
+      style={[styles.wrap, { opacity: disabled ? 0.45 : 1 }, style]}
     >
-      <View
-        pointerEvents="none"
-        style={[styles.lipBase, { top: lipHeight, borderRadius: radius, backgroundColor: pal.lip }]}
-      />
       <Animated.View
         style={[
           styles.face,
@@ -175,14 +159,11 @@ export function TactileButton({
             borderRadius: radius,
             backgroundColor: pal.surface,
             borderColor: pal.border ?? 'transparent',
-            borderWidth: pal.border ? 1.5 : 0,
+            borderWidth: pal.border ? 1 : 0,
           },
+          tone === 'night' && styles.faceNightShadow,
         ]}
       >
-        <View
-          pointerEvents="none"
-          style={[styles.specular, { borderTopLeftRadius: radius, borderTopRightRadius: radius }]}
-        />
         <View style={styles.row}>
           {icon ? <View style={styles.iconSlot}>{icon}</View> : null}
           <KText
@@ -204,28 +185,23 @@ export function TactileButton({
 
 const styles = StyleSheet.create({
   wrap: { position: 'relative' },
-  lipBase: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   face: {
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 18,
-    paddingVertical: 10,
+    paddingVertical: 11,
     shadowColor: '#2A1D12',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.14,
-    shadowRadius: 6,
-    elevation: 4,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.1,
+    shadowRadius: 12,
+    elevation: 3,
     overflow: 'hidden',
   },
-  specular: {
-    position: 'absolute',
-    top: 0,
-    left: 10,
-    right: 10,
-    height: 1.5,
-    backgroundColor: 'rgba(255, 255, 255, 0.42)',
+  faceNightShadow: {
+    shadowOpacity: 0,
+    elevation: 0,
   },
-  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 },
+  row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, flexShrink: 1, maxWidth: '100%' },
   iconSlot: { alignItems: 'center', justifyContent: 'center' },
   label: { fontSize: 15, lineHeight: 21, fontWeight: '700', textAlign: 'center', flexShrink: 1 },
   labelSans: { fontFamily: SANS, letterSpacing: track.sans },

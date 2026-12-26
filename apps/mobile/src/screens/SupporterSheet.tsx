@@ -33,13 +33,10 @@ export { SUPPORTER_MIN_TOUCH_HEIGHT, shouldRenderSupporterSheet };
 const C = PALETTE.day;
 const GOLD_FOIL = PALETTE.night.gold;
 const SEAL_VERMILION = '#B84336';
-const SEAL_LIP = '#8A2D23';
 const HANJI_CARD = '#FFFDF8';
 const HANJI_BORDER = '#DDD0BC';
-const HANJI_LIP = '#C8B69D';
 const PROMISE_BG = '#EEF4EE';
 const PROMISE_BORDER = '#B3CBB8';
-const PROMISE_LIP = '#7FB292';
 const PROMISE_INK = '#1D4B2E';
 
 type ScrollMarkTone = 'faded' | 'mid' | 'deep' | 'moon';
@@ -326,9 +323,13 @@ export function SupporterSheet({
             style={[styles.compareRow, layout.largeText && styles.compareRowStacked]}
           >
             <KText style={styles.compareFeature}>{t(row.featureKey)}</KText>
-            <View style={styles.compareValues}>
-              <KText style={styles.compareFree}>{t(row.freeKey)}</KText>
-              <KText style={styles.comparePlus}>{t(row.plusKey)}</KText>
+            <View style={[styles.compareValues, layout.largeText && styles.compareValuesStacked]}>
+              <KText style={[styles.compareFree, layout.largeText && styles.compareCellStacked]}>
+                {layout.largeText ? `${t('supporter.compare.colFree')}: ${t(row.freeKey)}` : t(row.freeKey)}
+              </KText>
+              <KText style={[styles.comparePlus, layout.largeText && styles.compareCellStacked]}>
+                {layout.largeText ? `${t('supporter.compare.colPlus')}: ${t(row.plusKey)}` : t(row.plusKey)}
+              </KText>
             </View>
           </View>
         ))}
@@ -415,7 +416,7 @@ export function SupporterSheet({
         accessibilityLabel={primaryLabel}
         testID="supporter-primary-cta"
       >
-        <KText style={styles.primaryBtnText}>{primaryLabel}</KText>
+        <KText style={styles.primaryBtnText} maxFontSizeMultiplier={1.5}>{primaryLabel}</KText>
       </Pressable>
 
       {/* 동등 대비 No-Shame 거절 버튼 (48dp+ · AAA 대비) */}
@@ -429,7 +430,7 @@ export function SupporterSheet({
         accessibilityLabel={t('supporter.continueFree.a11y')}
         testID="supporter-continue-free"
       >
-        <KText style={styles.freeBtnText}>{t('supporter.continueFree')}</KText>
+        <KText style={styles.freeBtnText} maxFontSizeMultiplier={1.5}>{t('supporter.continueFree')}</KText>
       </Pressable>
 
       {/* Apple 3.1.1 필수 구독 복원 버튼 (44dp+) */}
@@ -442,7 +443,7 @@ export function SupporterSheet({
         accessibilityLabel={t('supporter.restore.btn')}
         testID="supporter-restore-btn"
       >
-        <KText style={styles.restoreBtnText}>{t('supporter.restore.btn')}</KText>
+        <KText style={styles.restoreBtnText} maxFontSizeMultiplier={1.5}>{t('supporter.restore.btn')}</KText>
       </Pressable>
 
       <KText style={styles.footnote}>{t('supporter.footnote')}</KText>
@@ -453,15 +454,13 @@ export function SupporterSheet({
 const styles = StyleSheet.create({
   content: { paddingTop: 8, paddingBottom: 14, gap: 8 },
   promiseBox: {
-    paddingHorizontal: 13,
-    paddingVertical: 9,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
     borderRadius: 15,
     backgroundColor: PROMISE_BG,
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderColor: PROMISE_BORDER,
-    borderBottomWidth: 3.5,
-    borderBottomColor: PROMISE_LIP,
-    gap: 2,
+    gap: 3,
   },
   promiseTitle: {
     fontFamily: SERIF,
@@ -485,21 +484,19 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   previewCard: {
-    paddingHorizontal: 13,
-    paddingTop: 9,
-    paddingBottom: 9,
+    paddingHorizontal: 14,
+    paddingTop: 11,
+    paddingBottom: 11,
     borderRadius: 18,
     backgroundColor: HANJI_CARD,
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderColor: HANJI_BORDER,
-    borderBottomWidth: 4,
-    borderBottomColor: HANJI_LIP,
-    shadowColor: '#3B2B1E',
-    shadowOffset: { width: 0, height: 5 },
-    shadowOpacity: 0.1,
-    shadowRadius: 10,
-    elevation: 4,
-    gap: 7,
+    shadowColor: '#2E2318',
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.06,
+    shadowRadius: 14,
+    elevation: 2,
+    gap: 8,
   },
   previewGoldRule: {
     height: 2,
@@ -551,10 +548,8 @@ const styles = StyleSheet.create({
     height: 52,
     borderRadius: 14,
     backgroundColor: '#F3E7D2',
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderColor: GOLD_FOIL,
-    borderBottomWidth: 3.5,
-    borderBottomColor: '#A8823B',
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -563,8 +558,6 @@ const styles = StyleSheet.create({
     height: 34,
     borderRadius: 9,
     backgroundColor: SEAL_VERMILION,
-    borderBottomWidth: 2.5,
-    borderBottomColor: SEAL_LIP,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -656,14 +649,12 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   compareCard: {
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+    paddingHorizontal: 13,
+    paddingVertical: 11,
     borderRadius: 16,
     backgroundColor: HANJI_CARD,
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderColor: HANJI_BORDER,
-    borderBottomWidth: 3.5,
-    borderBottomColor: HANJI_LIP,
     gap: 6,
   },
   compareHeader: {
@@ -727,6 +718,16 @@ const styles = StyleSheet.create({
     gap: 10,
     alignItems: 'center',
   },
+  compareValuesStacked: {
+    width: '100%',
+    flexDirection: 'column',
+    alignItems: 'flex-start',
+    gap: 2,
+  },
+  compareCellStacked: {
+    width: '100%',
+    textAlign: 'left',
+  },
   compareFree: {
     width: 68,
     fontFamily: SANS,
@@ -750,28 +751,26 @@ const styles = StyleSheet.create({
   planBtn: {
     minHeight: SUPPORTER_MIN_TOUCH_HEIGHT,
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingVertical: 11,
     borderRadius: 15,
     backgroundColor: HANJI_CARD,
     borderWidth: 1.5,
     borderColor: HANJI_BORDER,
-    borderBottomWidth: 4,
-    borderBottomColor: HANJI_LIP,
-    shadowColor: '#2A1D12',
+    shadowColor: '#2E2318',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 6,
-    elevation: 3,
+    shadowOpacity: 0.05,
+    shadowRadius: 10,
+    elevation: 2,
     gap: 4,
   },
   planBtnPicked: {
     backgroundColor: C.bgShade,
+    borderWidth: 1.5,
     borderColor: SEAL_VERMILION,
-    borderBottomColor: SEAL_LIP,
   },
   btnPressed: {
     opacity: 0.92,
-    transform: [{ translateY: 2 }, { scale: 0.985 }],
+    transform: [{ scale: 0.98 }],
   },
   btnPressedReduced: {
     backgroundColor: C.bgShade,
@@ -862,17 +861,13 @@ const styles = StyleSheet.create({
     minHeight: 52,
     paddingHorizontal: 18,
     paddingVertical: 12,
-    borderRadius: 16,
+    borderRadius: 15,
     backgroundColor: SEAL_VERMILION,
-    borderWidth: 1.5,
-    borderColor: SEAL_VERMILION,
-    borderBottomWidth: 4.5,
-    borderBottomColor: SEAL_LIP,
     shadowColor: '#2A1D12',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.16,
-    shadowRadius: 6,
-    elevation: 4,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.12,
+    shadowRadius: 12,
+    elevation: 3,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -887,18 +882,16 @@ const styles = StyleSheet.create({
   freeBtn: {
     minHeight: SUPPORTER_MIN_TOUCH_HEIGHT,
     paddingHorizontal: 18,
-    paddingVertical: 10,
+    paddingVertical: 11,
     borderRadius: 15,
     backgroundColor: HANJI_CARD,
     borderWidth: 1.5,
     borderColor: C.text,
-    borderBottomWidth: 4,
-    borderBottomColor: '#5C3D28',
     shadowColor: '#2A1D12',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.12,
-    shadowRadius: 5,
-    elevation: 3,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.06,
+    shadowRadius: 10,
+    elevation: 2,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -101,9 +101,11 @@ export function createInitialDayStudioState(): DayStudioState {
   };
 }
 
-function sanitizeState(raw: unknown): DayStudioState {
+const FORBIDDEN_PROTO_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+export function sanitizeDayStudioState(raw: unknown): DayStudioState {
   const base = createInitialDayStudioState();
-  if (!raw || typeof raw !== 'object') return base;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
   const obj = raw as Record<string, unknown>;
   if (obj.v !== 1) return base;
 
@@ -113,28 +115,36 @@ function sanitizeState(raw: unknown): DayStudioState {
       : base.inkDrops;
 
   let moodInk: DayMoodSelection | null = null;
-  if (obj.moodInk && typeof obj.moodInk === 'object') {
+  if (obj.moodInk && typeof obj.moodInk === 'object' && !Array.isArray(obj.moodInk)) {
     const m = obj.moodInk as Record<string, unknown>;
     if (
       typeof m.dayKey === 'number' &&
+      Number.isFinite(m.dayKey) &&
       typeof m.moodId === 'string' &&
       (MOOD_ORDER as readonly string[]).includes(m.moodId) &&
-      typeof m.bridgeId === 'string'
+      typeof m.bridgeId === 'string' &&
+      m.bridgeId.length <= 64
     ) {
-      moodInk = { dayKey: m.dayKey, moodId: m.moodId as MongMoodId, bridgeId: m.bridgeId };
+      moodInk = { dayKey: Math.floor(m.dayKey), moodId: m.moodId as MongMoodId, bridgeId: m.bridgeId };
     }
   }
 
-  const careDayKey = typeof obj.careDayKey === 'number' ? obj.careDayKey : null;
+  const careDayKey = typeof obj.careDayKey === 'number' && Number.isFinite(obj.careDayKey) ? Math.floor(obj.careDayKey) : null;
   const completedCareIds = Array.isArray(obj.completedCareIds)
-    ? obj.completedCareIds.filter((x): x is string => typeof x === 'string')
+    ? obj.completedCareIds.filter((x): x is string => typeof x === 'string' && x.length <= 64).slice(0, 32)
     : [];
-  const breathDayKey = typeof obj.breathDayKey === 'number' ? obj.breathDayKey : null;
-  const snackCount = typeof obj.snackCount === 'number' && obj.snackCount >= 0 ? Math.floor(obj.snackCount) : 0;
-  const petCount = typeof obj.petCount === 'number' && obj.petCount >= 0 ? Math.floor(obj.petCount) : 0;
+  const breathDayKey = typeof obj.breathDayKey === 'number' && Number.isFinite(obj.breathDayKey) ? Math.floor(obj.breathDayKey) : null;
+  const snackCount =
+    typeof obj.snackCount === 'number' && Number.isFinite(obj.snackCount) && obj.snackCount >= 0
+      ? Math.floor(obj.snackCount)
+      : 0;
+  const petCount =
+    typeof obj.petCount === 'number' && Number.isFinite(obj.petCount) && obj.petCount >= 0
+      ? Math.floor(obj.petCount)
+      : 0;
 
   const seenLetterIds = Array.isArray(obj.seenLetterIds)
-    ? obj.seenLetterIds.filter((x): x is string => typeof x === 'string')
+    ? obj.seenLetterIds.filter((x): x is string => typeof x === 'string' && x.length <= 64).slice(0, 64)
     : base.seenLetterIds;
 
   const shelfPropIds = Array.isArray(obj.shelfPropIds)
@@ -143,20 +153,36 @@ function sanitizeState(raw: unknown): DayStudioState {
         .slice(0, 3)
     : base.shelfPropIds;
 
-  const visRaw = obj.visitors && typeof obj.visitors === 'object' ? (obj.visitors as Record<string, unknown>) : {};
+  const visRaw =
+    obj.visitors && typeof obj.visitors === 'object' && !Array.isArray(obj.visitors)
+      ? (obj.visitors as Record<string, unknown>)
+      : {};
   const collectedSeals = Array.isArray(visRaw.collectedSeals)
-    ? visRaw.collectedSeals.filter(
-        (x): x is MungsilFriendId => typeof x === 'string' && (MUNGSIL_FRIEND_IDS as readonly string[]).includes(x),
+    ? Array.from(
+        new Set(
+          visRaw.collectedSeals.filter(
+            (x): x is MungsilFriendId => typeof x === 'string' && (MUNGSIL_FRIEND_IDS as readonly string[]).includes(x),
+          ),
+        ),
       )
     : base.visitors.collectedSeals;
   const chosenReplyByVisitId: Record<string, string> = {};
-  if (visRaw.chosenReplyByVisitId && typeof visRaw.chosenReplyByVisitId === 'object') {
+  if (
+    visRaw.chosenReplyByVisitId &&
+    typeof visRaw.chosenReplyByVisitId === 'object' &&
+    !Array.isArray(visRaw.chosenReplyByVisitId)
+  ) {
     for (const [k, v] of Object.entries(visRaw.chosenReplyByVisitId as Record<string, unknown>)) {
-      if (typeof v === 'string') chosenReplyByVisitId[k] = v;
+      if (!FORBIDDEN_PROTO_KEYS.has(k) && k.length <= 64 && typeof v === 'string' && v.length <= 64) {
+        chosenReplyByVisitId[k] = v;
+      }
     }
   }
 
-  const assignedDayKey = typeof visRaw.assignedDayKey === 'number' ? visRaw.assignedDayKey : null;
+  const assignedDayKey =
+    typeof visRaw.assignedDayKey === 'number' && Number.isFinite(visRaw.assignedDayKey)
+      ? Math.floor(visRaw.assignedDayKey)
+      : null;
   const assignedFriendId =
     typeof visRaw.assignedFriendId === 'string' &&
     (MUNGSIL_FRIEND_IDS as readonly string[]).includes(visRaw.assignedFriendId)
@@ -174,7 +200,7 @@ function sanitizeState(raw: unknown): DayStudioState {
       ? Math.floor(obj.postcardsSharedCount)
       : 0;
   const claimedIreWeeks = Array.isArray(obj.claimedIreWeeks)
-    ? obj.claimedIreWeeks.filter((x): x is number => typeof x === 'number' && Number.isInteger(x) && x >= 1)
+    ? Array.from(new Set(obj.claimedIreWeeks.filter((x): x is number => typeof x === 'number' && Number.isInteger(x) && x >= 1)))
     : [];
   const supporterClosedDayKey =
     typeof obj.supporterClosedDayKey === 'number' && Number.isFinite(obj.supporterClosedDayKey)
@@ -200,7 +226,10 @@ function sanitizeState(raw: unknown): DayStudioState {
     visitors: {
       enabled: typeof visRaw.enabled === 'boolean' ? visRaw.enabled : true,
       collectedSeals,
-      exchangedDayKey: typeof visRaw.exchangedDayKey === 'number' ? visRaw.exchangedDayKey : null,
+      exchangedDayKey:
+        typeof visRaw.exchangedDayKey === 'number' && Number.isFinite(visRaw.exchangedDayKey)
+          ? Math.floor(visRaw.exchangedDayKey)
+          : null,
       chosenReplyByVisitId,
       assignedDayKey,
       assignedFriendId,
@@ -222,11 +251,19 @@ function loadOnce(): DayStudioState {
   if (current) return current;
   try {
     const raw = kv.getString(DAY_STUDIO_STORAGE_KEY);
-    current = raw ? sanitizeState(JSON.parse(raw)) : createInitialDayStudioState();
+    current = raw ? sanitizeDayStudioState(JSON.parse(raw)) : createInitialDayStudioState();
   } catch {
     current = createInitialDayStudioState();
   }
   return current;
+}
+
+/** 저장소에서 다시 읽기(손상 JSON 복구 검증·콜드 부트 시뮬레이션용) */
+export function reloadDayStudioFromStorage(): DayStudioState {
+  current = null;
+  const loaded = loadOnce();
+  listeners.forEach((fn) => fn());
+  return loaded;
 }
 
 function commit(next: DayStudioState): DayStudioState {
@@ -265,7 +302,8 @@ export function recordDayPet(): DayStudioState {
 
 export function giveDaySnack(cost = 0): { state: DayStudioState; ok: boolean } {
   const prev = loadOnce();
-  const spend = Math.max(0, Math.min(cost, prev.inkDrops));
+  const safeCost = Number.isFinite(cost) && cost > 0 ? Math.floor(cost) : 0;
+  const spend = Math.min(safeCost, prev.inkDrops);
   const next = commit({
     ...prev,
     inkDrops: Math.max(0, prev.inkDrops - spend),
@@ -277,6 +315,8 @@ export function giveDaySnack(cost = 0): { state: DayStudioState; ok: boolean } {
 
 export function completeDayCareRoutine(routineId: string, nowMs: number, reward = 2): DayStudioState {
   const prev = loadOnce();
+  if (!Number.isFinite(nowMs)) return prev;
+  const safeReward = Number.isFinite(reward) && reward > 0 ? Math.floor(reward) : 0;
   const dayKey = kstEpochDay(nowMs);
   const existing = prev.careDayKey === dayKey ? prev.completedCareIds : [];
   if (existing.includes(routineId)) return prev;
@@ -284,7 +324,7 @@ export function completeDayCareRoutine(routineId: string, nowMs: number, reward 
     ...prev,
     careDayKey: dayKey,
     completedCareIds: [...existing, routineId],
-    inkDrops: Math.min(999, prev.inkDrops + reward),
+    inkDrops: Math.min(999, prev.inkDrops + safeReward),
   });
 }
 

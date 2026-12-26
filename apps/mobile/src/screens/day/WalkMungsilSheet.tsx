@@ -2,7 +2,7 @@
 // - 밤 21:00~05:59 및 K3/애도 72h에는 친구 방문·선물을 고요히 분리한다(dayStudioGuard).
 // - 폭솜 좌우반전(scaleX(-1))은 MungsilFriendPlush 내부에서 원천 차단한다.
 import { useMemo, useState } from 'react';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import {
   MUNGSIL_FRIENDS,
   MUNGSIL_FRIEND_IDS,
@@ -32,7 +32,7 @@ import { t } from '../../i18n';
 import { useLocale } from '../../i18n/react';
 import { MungsilFriendPlush, PlushMongmangi } from '../../render/PlushMongmangi';
 import { BottomSheet } from '../../ui/BottomSheet';
-import { KText, SANS, SERIF, track } from '../../ui/type';
+import { KText, SANS, SERIF, track, useFontScale } from '../../ui/type';
 import { HanjiCard, MONG_COLORS, SealChip, TactileButton, triggerTactileHaptic } from '../../ui/v2';
 
 export function WalkMungsilSheet({
@@ -52,6 +52,9 @@ export function WalkMungsilSheet({
   onClose: () => void;
 }) {
   const locale = useLocale();
+  const { width } = useWindowDimensions();
+  const fs = useFontScale();
+  const compactGrid = fs >= 1.35 || width < 365;
   const studio = useDayStudio();
   const [letterOffset, setLetterOffset] = useState(0);
   const [selectedFriend, setSelectedFriend] = useState<MungsilFriendId | null>(null);
@@ -89,7 +92,7 @@ export function WalkMungsilSheet({
   const giftDoneToday = studio.visitors.exchangedDayKey === dayKey;
   const chosenChoiceId = visit ? studio.visitors.chosenReplyByVisitId[visit.id] : undefined;
   const chosenChoice = visit?.userTapChoices.find((c) => c.choiceId === chosenChoiceId);
-  const stackChoices = Boolean(visit?.userTapChoices.some((c) => c.label.length > 14));
+  const stackChoices = compactGrid || Boolean(visit?.userTapChoices.some((c) => c.label.length > 14));
   const albumComplete = studio.visitors.collectedSeals.length >= MUNGSIL_FRIEND_IDS.length;
 
   return (
@@ -156,7 +159,6 @@ export function WalkMungsilSheet({
               {
                 backgroundColor: MUNGSIL_FRIENDS[visit.friendId].surfaceColor,
                 borderColor: MUNGSIL_FRIENDS[visit.friendId].lipColor,
-                borderBottomColor: MUNGSIL_FRIENDS[visit.friendId].lipColor,
               },
             ]}
           >
@@ -181,7 +183,9 @@ export function WalkMungsilSheet({
                       { backgroundColor: MUNGSIL_FRIENDS[visit.friendId].badgeColor },
                     ]}
                   >
-                    <KText style={styles.guestBadgeText}>{t('dayStudio.walk.todayGuest')}</KText>
+                    <KText style={styles.guestBadgeText} maxFontSizeMultiplier={1.25}>
+                      {t('dayStudio.walk.todayGuest')}
+                    </KText>
                   </View>
                 </View>
                 <KText style={styles.sceneText}>{visit.arrivalScene}</KText>
@@ -280,7 +284,7 @@ export function WalkMungsilSheet({
           <KText style={styles.subSecTitle}>
             {t('dayStudio.walk.sealsTitle', { n: studio.visitors.collectedSeals.length })}
           </KText>
-          <View style={styles.fourGrid}>
+          <View style={[styles.fourGrid, compactGrid && styles.fourGridWrap]}>
             {MUNGSIL_FRIEND_IDS.map((fid) => {
               const fm = MUNGSIL_FRIENDS[fid];
               const collected = studio.visitors.collectedSeals.includes(fid);
@@ -298,20 +302,35 @@ export function WalkMungsilSheet({
                   testID={`album-friend-${fid}`}
                   style={({ pressed }) => [
                     styles.friendTile,
-                    { backgroundColor: fm.surfaceColor, borderBottomColor: fm.lipColor },
+                    compactGrid && styles.friendTileTwoCol,
+                    { backgroundColor: fm.surfaceColor, borderColor: fm.lipColor },
                     isCurrent && styles.friendTileCurrent,
                     pressed && styles.pressed,
                   ]}
                 >
                   <MungsilFriendPlush friendId={fid} variant="secondary" size={48} scaleX={1} groundShadow={false} />
-                  <KText style={styles.tileName}>{t(fm.nameKey)}</KText>
+                  <KText
+                    style={styles.tileName}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.75}
+                    maxFontSizeMultiplier={1.3}
+                  >
+                    {t(fm.nameKey)}
+                  </KText>
                   <View
                     style={[
                       styles.sealBadge,
                       { backgroundColor: collected ? fm.sealColor : '#6E6358' },
                     ]}
                   >
-                    <KText style={styles.sealBadgeText}>
+                    <KText
+                      style={styles.sealBadgeText}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.75}
+                      maxFontSizeMultiplier={1.25}
+                    >
                       {collected ? t('dayStudio.walk.sealGot') : t('dayStudio.walk.sealWait')}
                     </KText>
                   </View>
@@ -345,6 +364,7 @@ export function WalkMungsilSheet({
                 testID={`shelf-prop-${pid}`}
                 style={({ pressed }) => [
                   styles.propTile,
+                  compactGrid && styles.propTileTwoCol,
                   onShelf && styles.propTileOn,
                   pressed && styles.pressed,
                 ]}
@@ -355,7 +375,7 @@ export function WalkMungsilSheet({
                   resizeMode="contain"
                   accessibilityIgnoresInvertColors
                 />
-                <KText style={styles.propLabel} numberOfLines={1}>
+                <KText style={styles.propLabel} numberOfLines={1} maxFontSizeMultiplier={1.3}>
                   {label}
                 </KText>
               </Pressable>
@@ -406,9 +426,8 @@ const styles = StyleSheet.create({
   secSub: { fontFamily: SANS, fontSize: 11.5, color: MONG_COLORS.inkSecondary },
   featuredCard: {
     borderRadius: 16,
-    borderWidth: 1.5,
-    borderBottomWidth: 4,
-    padding: 12,
+    borderWidth: 1,
+    padding: 13,
     gap: 8,
   },
   featuredTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
@@ -423,7 +442,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   featuredCopy: { flex: 1, gap: 4 },
-  nameRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  nameRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
   friendName: { fontFamily: SERIF, fontSize: 16, color: MONG_COLORS.inkPrimary },
   guestBadge: { borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2 },
   guestBadgeText: { fontFamily: SANS, fontSize: 10.5, fontWeight: '700', color: MONG_COLORS.hanjiElevated },
@@ -437,10 +456,8 @@ const styles = StyleSheet.create({
     minHeight: 44,
     borderRadius: 13,
     backgroundColor: MONG_COLORS.hanjiElevated,
-    borderWidth: 1.5,
-    borderColor: '#D3C0A5',
-    borderBottomWidth: 3,
-    borderBottomColor: '#B59F82',
+    borderWidth: 1,
+    borderColor: 'rgba(182, 165, 142, 0.42)',
     paddingHorizontal: 10,
     paddingVertical: 8,
     alignItems: 'center',
@@ -453,18 +470,15 @@ const styles = StyleSheet.create({
   choiceBtnActive: {
     backgroundColor: MONG_COLORS.inkDropSoft,
     borderColor: MONG_COLORS.inkDropBlue,
-    borderBottomColor: MONG_COLORS.inkDropLip,
   },
   choiceText: { fontFamily: SANS, fontSize: 12, lineHeight: 17, fontWeight: '700', color: MONG_COLORS.inkPrimary, textAlign: 'center' },
   choiceTextActive: { color: MONG_COLORS.inkDropLip },
   albumCompleteCard: {
     borderRadius: 15,
     backgroundColor: MONG_COLORS.promiseBg,
-    borderWidth: 1.5,
-    borderColor: MONG_COLORS.promiseBorder,
-    borderBottomWidth: 3.5,
-    borderBottomColor: MONG_COLORS.promiseLip,
-    padding: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(122, 166, 136, 0.42)',
+    padding: 13,
     gap: 8,
   },
   albumCompleteTitle: { fontFamily: SERIF, fontSize: 14.5, color: MONG_COLORS.promiseInk },
@@ -493,20 +507,25 @@ const styles = StyleSheet.create({
   replyText: { fontFamily: SERIF, fontSize: 13, lineHeight: 19, color: MONG_COLORS.inkPrimary },
   subSecTitle: { fontFamily: SANS, fontSize: 12.5, fontWeight: '700', color: MONG_COLORS.woodDeep },
   fourGrid: { flexDirection: 'row', gap: 6 },
+  fourGridWrap: { flexWrap: 'wrap' },
   friendTile: {
     flex: 1,
     borderRadius: 14,
-    borderWidth: 1.5,
+    borderWidth: 1,
     borderColor: MONG_COLORS.hanjiCardBorder,
-    borderBottomWidth: 3,
-    paddingVertical: 7,
-    paddingHorizontal: 3,
+    paddingVertical: 8,
+    paddingHorizontal: 4,
     alignItems: 'center',
-    gap: 3,
+    gap: 4,
   },
-  friendTileCurrent: { borderColor: MONG_COLORS.sealRed, borderWidth: 2 },
+  friendTileTwoCol: {
+    flex: 0,
+    width: '48%',
+    paddingHorizontal: 8,
+  },
+  friendTileCurrent: { borderColor: MONG_COLORS.sealRed, borderWidth: 1.5 },
   tileName: { fontFamily: SANS, fontSize: 11, fontWeight: '700', color: MONG_COLORS.inkPrimary },
-  sealBadge: { borderRadius: 999, paddingHorizontal: 6, paddingVertical: 1 },
+  sealBadge: { borderRadius: 999, paddingHorizontal: 6, paddingVertical: 1.5 },
   sealBadgeText: { fontFamily: SANS, fontSize: 9.5, fontWeight: '700', color: MONG_COLORS.hanjiElevated },
   shelfCard: { gap: 8 },
   propsGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
@@ -515,21 +534,21 @@ const styles = StyleSheet.create({
     minHeight: 74,
     borderRadius: 14,
     backgroundColor: MONG_COLORS.hanjiElevated,
-    borderWidth: 1.5,
-    borderColor: '#D3C0A5',
-    borderBottomWidth: 3,
-    borderBottomColor: '#B59F82',
+    borderWidth: 1,
+    borderColor: 'rgba(182, 165, 142, 0.36)',
     alignItems: 'center',
     justifyContent: 'center',
     padding: 6,
     gap: 3,
   },
+  propTileTwoCol: {
+    width: '48%',
+  },
   propTileOn: {
     backgroundColor: MONG_COLORS.sealRedSoft,
     borderColor: MONG_COLORS.sealRed,
-    borderBottomColor: MONG_COLORS.sealRedLip,
   },
   propImg: { width: 34, height: 34 },
   propLabel: { fontFamily: SANS, fontSize: 11, fontWeight: '700', color: MONG_COLORS.inkPrimary },
-  pressed: { transform: [{ translateY: 2 }], opacity: 0.92 },
+  pressed: { transform: [{ scale: 0.975 }], opacity: 0.9 },
 });

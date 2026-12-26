@@ -3,7 +3,7 @@
 // - 97종 정품 데이터팩의 daytimeCareRoutines(16종) + snackAndPetReactions(16종) 직접 연동
 import { BlurMask, Canvas, Circle, RadialGradient, vec } from '@shopify/react-native-skia';
 import { useEffect, useMemo, useState } from 'react';
-import { Image, Platform, Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
+import { Image, Platform, Pressable, StyleSheet, View, useWindowDimensions, type ViewStyle } from 'react-native';
 import Animated, {
   Easing,
   cancelAnimation,
@@ -35,7 +35,7 @@ import { useLocale } from '../../i18n/react';
 import { PlushMongmangi } from '../../render/PlushMongmangi';
 import { useReduceMotion } from '../../render/reduceMotion';
 import { BottomSheet } from '../../ui/BottomSheet';
-import { KText, SANS, SERIF, track } from '../../ui/type';
+import { KText, SANS, SERIF, track, useFontScale } from '../../ui/type';
 import { HanjiCard, MONG_COLORS, SealChip, TactileButton } from '../../ui/v2';
 
 const BREATH_TOTAL_SEC = 30;
@@ -58,6 +58,9 @@ export function BreatheCareSheet({
   onClose: () => void;
 }) {
   const locale = useLocale();
+  const { width } = useWindowDimensions();
+  const fs = useFontScale();
+  const stackLayout = fs >= 1.45 || width < 360;
   const studio = useDayStudio();
   const reducedMotion = useReduceMotion();
   const [running, setRunning] = useState(false);
@@ -232,10 +235,10 @@ export function BreatheCareSheet({
         <View style={styles.progressTrack}>
           <View style={[styles.progressFill, { width: `${Math.max(8, progressPct)}%` }]} />
         </View>
-        <KText style={styles.rhythmCaption} testID="breath-rhythm-caption">
+        <KText style={styles.rhythmCaption} maxFontSizeMultiplier={1.45} testID="breath-rhythm-caption">
           {t('dayStudio.breath.rhythmCaption')}
         </KText>
-        <View style={styles.breathActions}>
+        <View style={[styles.breathActions, stackLayout && styles.breathActionsStacked]}>
           <TactileButton
             label={running ? t('dayStudio.breath.stop') : t('dayStudio.breath.start')}
             tone="drop"
@@ -243,13 +246,14 @@ export function BreatheCareSheet({
               if (!running && elapsed >= BREATH_TOTAL_SEC) setElapsed(0);
               setRunning((r) => !r);
             }}
-            style={styles.flexBtn}
+            style={stackLayout ? styles.fullBtn : styles.flexBtn}
             testID="breath-toggle-btn"
           />
           <TactileButton
             label={t('dayStudio.breath.finish')}
             tier="secondary"
             onPress={onClose}
+            style={stackLayout ? styles.fullBtn : undefined}
             testID="breath-close-btn"
           />
         </View>
@@ -284,18 +288,19 @@ export function BreatheCareSheet({
                 testID={`care-routine-${r.id}`}
                 style={({ pressed }) => [
                   styles.routineBtn,
+                  stackLayout && styles.routineBtnFull,
                   done && styles.routineBtnDone,
                   pressed && styles.pressed,
                 ]}
               >
-                <KText style={styles.routineTitle} numberOfLines={2}>
+                <KText style={styles.routineTitle} numberOfLines={2} maxFontSizeMultiplier={1.5}>
                   {r.title}
                 </KText>
-                <KText style={styles.routinePrompt} numberOfLines={3}>
+                <KText style={styles.routinePrompt} numberOfLines={3} maxFontSizeMultiplier={1.45}>
                   {r.prompt}
                 </KText>
                 <View style={[styles.routinePill, done && styles.routinePillDone]}>
-                  <KText style={[styles.routinePillText, done && styles.routinePillTextDone]}>
+                  <KText style={[styles.routinePillText, done && styles.routinePillTextDone]} maxFontSizeMultiplier={1.35}>
                     {done ? t('dayStudio.careDone') : r.buttonLabel}
                   </KText>
                 </View>
@@ -312,7 +317,7 @@ export function BreatheCareSheet({
             {t('dayStudio.breath.snackTitle')}
           </KText>
           <KText style={styles.secSub}>{t('dayStudio.breath.snackSub')}</KText>
-          <View style={styles.snackGrid}>
+          <View style={[styles.snackGrid, stackLayout && styles.snackGridWrap]}>
             {SNACK_TRAY.map((sn) => (
               <Pressable
                 key={sn.action}
@@ -320,7 +325,11 @@ export function BreatheCareSheet({
                 accessibilityRole="button"
                 accessibilityLabel={t(sn.labelKey)}
                 testID={`tray-${sn.action}`}
-                style={({ pressed }) => [styles.snackTile, pressed && styles.pressed]}
+                style={({ pressed }) => [
+                  styles.snackTile,
+                  stackLayout && styles.snackTileWrap,
+                  pressed && styles.pressed,
+                ]}
               >
                 <Image
                   source={getStudyPropSource(sn.propId)}
@@ -328,7 +337,15 @@ export function BreatheCareSheet({
                   resizeMode="contain"
                   accessibilityIgnoresInvertColors
                 />
-                <KText style={styles.snackName}>{t(sn.labelKey)}</KText>
+                <KText
+                  style={styles.snackName}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.75}
+                  maxFontSizeMultiplier={1.35}
+                >
+                  {t(sn.labelKey)}
+                </KText>
               </Pressable>
             ))}
           </View>
@@ -340,7 +357,7 @@ export function BreatheCareSheet({
 
 const styles = StyleSheet.create({
   content: { paddingTop: 8, paddingBottom: 32, gap: 14 },
-  topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  topRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
   breathCard: { alignItems: 'center', gap: 10 },
   ringStage: { width: 184, height: 184, alignItems: 'center', justifyContent: 'center' },
   skiaRingCanvas: { position: 'absolute', width: 184, height: 184 },
@@ -394,7 +411,9 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   breathActions: { width: '100%', flexDirection: 'row', gap: 8, marginTop: 2 },
+  breathActionsStacked: { flexDirection: 'column' },
   flexBtn: { flex: 1 },
+  fullBtn: { width: '100%' },
   reactionBox: { paddingVertical: 10 },
   reactionText: {
     fontFamily: SERIF,
@@ -404,27 +423,27 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   sectionCard: { gap: 8 },
-  secHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
-  secTitle: { fontFamily: SERIF, fontSize: 15, color: MONG_COLORS.inkPrimary },
+  secHead: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'center', gap: 6 },
+  secTitle: { fontFamily: SERIF, fontSize: 15, color: MONG_COLORS.inkPrimary, flexShrink: 1 },
   secSub: { fontFamily: SANS, fontSize: 12, color: MONG_COLORS.inkSecondary },
   routineGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   routineBtn: {
     width: '48%',
-    minHeight: 118,
-    borderRadius: 14,
+    minHeight: 116,
+    borderRadius: 15,
     backgroundColor: MONG_COLORS.hanjiBase,
-    borderWidth: 1.5,
-    borderColor: '#D7C8B2',
-    borderBottomWidth: 3.5,
-    borderBottomColor: '#BEA98D',
-    padding: 10,
+    borderWidth: 1,
+    borderColor: 'rgba(182, 165, 142, 0.34)',
+    padding: 11,
     justifyContent: 'space-between',
     gap: 5,
   },
+  routineBtnFull: {
+    width: '100%',
+  },
   routineBtnDone: {
     backgroundColor: MONG_COLORS.inkDropSoft,
-    borderColor: MONG_COLORS.inkDropBorder,
-    borderBottomColor: '#8BAAC6',
+    borderColor: 'rgba(58, 90, 120, 0.34)',
   },
   routineTitle: { fontFamily: SANS, fontSize: 13, fontWeight: '700', color: MONG_COLORS.inkPrimary },
   routinePrompt: { fontFamily: SANS, fontSize: 11, lineHeight: 15, color: MONG_COLORS.inkSecondary },
@@ -432,9 +451,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
     backgroundColor: MONG_COLORS.hanjiElevated,
     borderWidth: 1,
-    borderColor: 'rgba(58, 90, 120, 0.32)',
-    borderBottomWidth: 2,
-    borderBottomColor: '#8BAAC6',
+    borderColor: 'rgba(58, 90, 120, 0.28)',
     borderRadius: 999,
     paddingHorizontal: 9,
     paddingVertical: 3,
@@ -442,26 +459,32 @@ const styles = StyleSheet.create({
   routinePillDone: {
     backgroundColor: MONG_COLORS.inkDropBlue,
     borderColor: MONG_COLORS.inkDropBlue,
-    borderBottomColor: MONG_COLORS.inkDropLip,
   },
   routinePillText: { fontFamily: SANS, fontSize: 11, fontWeight: '700', color: MONG_COLORS.inkDropLip },
   routinePillTextDone: { color: MONG_COLORS.hanjiElevated },
   snackGrid: { flexDirection: 'row', gap: 8 },
+  snackGridWrap: { flexWrap: 'wrap' },
   snackTile: {
     flex: 1,
     minHeight: 84,
     borderRadius: 15,
     backgroundColor: MONG_COLORS.hanjiElevated,
-    borderWidth: 1.5,
-    borderColor: '#D3C0A5',
-    borderBottomWidth: 3.5,
-    borderBottomColor: '#B59F82',
+    borderWidth: 1,
+    borderColor: 'rgba(182, 165, 142, 0.36)',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 4,
     padding: 8,
+    shadowColor: '#2E2318',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 1,
+  },
+  snackTileWrap: {
+    minWidth: '46%',
   },
   snackImg: { width: 42, height: 42 },
   snackName: { fontFamily: SANS, fontSize: 12.5, fontWeight: '700', color: MONG_COLORS.inkPrimary },
-  pressed: { transform: [{ translateY: 2 }], opacity: 0.92 },
+  pressed: { transform: [{ scale: 0.975 }], opacity: 0.9 },
 });

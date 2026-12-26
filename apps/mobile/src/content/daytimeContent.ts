@@ -117,6 +117,8 @@ export const MOOD_META: Readonly<
     {
       inkHex: string;
       lipHex: string;
+      tintHex: string;
+      haloHex: string;
       labelKey:
         | 'dayStudio.mood.warm.label'
         | 'dayStudio.mood.calm.label'
@@ -132,11 +134,11 @@ export const MOOD_META: Readonly<
     }
   >
 > = {
-  warm: { inkHex: '#9E5616', lipHex: '#6F3A0C', labelKey: 'dayStudio.mood.warm.label', descKey: 'dayStudio.mood.warm.desc' },
-  calm: { inkHex: '#3F624F', lipHex: '#294234', labelKey: 'dayStudio.mood.calm.label', descKey: 'dayStudio.mood.calm.desc' },
-  flutter: { inkHex: '#A8414C', lipHex: '#772A33', labelKey: 'dayStudio.mood.flutter.label', descKey: 'dayStudio.mood.flutter.desc' },
-  tangled: { inkHex: '#515A72', lipHex: '#353C4E', labelKey: 'dayStudio.mood.tangled.label', descKey: 'dayStudio.mood.tangled.desc' },
-  cloudy: { inkHex: '#695E54', lipHex: '#484039', labelKey: 'dayStudio.mood.cloudy.label', descKey: 'dayStudio.mood.cloudy.desc' },
+  warm: { inkHex: '#9E5616', lipHex: '#6F3A0C', tintHex: '#FBF3E8', haloHex: 'rgba(158, 86, 22, 0.16)', labelKey: 'dayStudio.mood.warm.label', descKey: 'dayStudio.mood.warm.desc' },
+  calm: { inkHex: '#3F624F', lipHex: '#294234', tintHex: '#EFF5F1', haloHex: 'rgba(63, 98, 79, 0.16)', labelKey: 'dayStudio.mood.calm.label', descKey: 'dayStudio.mood.calm.desc' },
+  flutter: { inkHex: '#A8414C', lipHex: '#772A33', tintHex: '#FAF0F1', haloHex: 'rgba(168, 65, 76, 0.16)', labelKey: 'dayStudio.mood.flutter.label', descKey: 'dayStudio.mood.flutter.desc' },
+  tangled: { inkHex: '#515A72', lipHex: '#353C4E', tintHex: '#EFF1F6', haloHex: 'rgba(81, 90, 114, 0.16)', labelKey: 'dayStudio.mood.tangled.label', descKey: 'dayStudio.mood.tangled.desc' },
+  cloudy: { inkHex: '#695E54', lipHex: '#484039', tintHex: '#F3EFEA', haloHex: 'rgba(105, 94, 84, 0.16)', labelKey: 'dayStudio.mood.cloudy.label', descKey: 'dayStudio.mood.cloudy.desc' },
 };
 
 /** KST 로컬 시(0..23) 반환 */
@@ -145,18 +147,20 @@ export function kstHourOf(nowMs: number): number {
   return kst.getUTCHours();
 }
 
-/** 21:00~05:59 고요한 밤 수면 루프 여부 (true면 4친구 방문·낮 팝업 완전 비활성) */
+/** 21:00~05:59 고요한 밤 수면 루프 여부 (true면 4친구 방문·낮 팝업 완전 비활성 · 비정상 시각은 fail-closed) */
 export function isQuietNightWindowKst(nowMs: number): boolean {
+  if (!Number.isFinite(nowMs)) return true;
   const h = kstHourOf(nowMs);
-  return h >= 21 || h < 6;
+  return !Number.isFinite(h) || h >= 21 || h < 6;
 }
 
 /** 시간대 창가 하늘 슬롯 */
 export type StudyTimeSlot = 'morning' | 'day' | 'sunset' | 'night';
 
 export function studyTimeSlotKst(nowMs: number): StudyTimeSlot {
+  if (!Number.isFinite(nowMs)) return 'night';
   const h = kstHourOf(nowMs);
-  if (h >= 21 || h < 6) return 'night';
+  if (!Number.isFinite(h) || h >= 21 || h < 6) return 'night';
   if (h < 11) return 'morning';
   if (h < 17) return 'day';
   return 'sunset';
@@ -164,6 +168,7 @@ export function studyTimeSlotKst(nowMs: number): StudyTimeSlot {
 
 /** KST 기준 결정론적 일차 인덱스 */
 export function kstEpochDay(nowMs: number): number {
+  if (!Number.isFinite(nowMs)) return 0;
   return Math.floor((nowMs + 9 * 3600 * 1000) / 86_400_000);
 }
 
@@ -231,7 +236,7 @@ export function pickTodayMungsilVisit(
 /** 5색 기분 먹물 ID 기준 오늘의 밤·아침 연결 브리지 선택 (25종 순환) */
 export function pickMoodBridgeById(moodId: MongMoodId, nowMs: number, locale: Locale = 'ko'): MoodBridgeItem {
   const pool = MONG_DAYTIME_PACK.moodBridges.filter((m) => m.moodId === moodId);
-  const idx = Math.abs(kstEpochDay(nowMs)) % pool.length;
+  const idx = pool.length > 0 ? Math.abs(kstEpochDay(nowMs)) % pool.length : 0;
   const item = pool[idx] ?? MONG_DAYTIME_PACK.moodBridges[0]!;
   return locale === 'en' ? toEnMoodBridge(item) : item;
 }
@@ -255,7 +260,8 @@ export function pickSnackOrPetReaction(
   locale: Locale = 'ko',
 ): SnackAndPetReactionItem {
   const pool = MONG_DAYTIME_PACK.snackAndPetReactions.filter((r) => r.actionType === actionType);
-  const idx = Math.abs(interactionCount) % pool.length;
+  const safeCount = Number.isFinite(interactionCount) ? Math.floor(Math.abs(interactionCount)) : 0;
+  const idx = pool.length > 0 ? safeCount % pool.length : 0;
   const item = pool[idx] ?? MONG_DAYTIME_PACK.snackAndPetReactions[0]!;
   return locale === 'en' ? toEnSnackOrPet(item) : item;
 }

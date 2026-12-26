@@ -3,7 +3,7 @@
 // - 3D 부클 플러시 몽망이(8포즈 전환 + 쓰다듬기/간식 바운스) + 낮 시간대 뭉실단 친구 동반 착석(폭솜 좌우반전 0%)
 // - 하단 쓰다듬기 + 간식 3종(곶감·약과·유자차) 촉각 바
 import { useEffect, useState } from 'react';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -20,10 +20,10 @@ import {
 } from '../../assets/plushRegistry';
 import type { MongSnackOrPetAction, StudyTimeSlot } from '../../content/daytimeContent';
 import { t } from '../../i18n';
-import { NightCrescentMoon, NightRadialGlow } from '../../render/NightAmbientSkia';
+import { NightRadialGlow } from '../../render/NightAmbientSkia';
 import { MungsilFriendPlush, PlushMongmangi } from '../../render/PlushMongmangi';
 import { useReduceMotion } from '../../render/reduceMotion';
-import { KText, SANS } from '../../ui/type';
+import { KText, SANS, useFontScale } from '../../ui/type';
 import { MONG_COLORS, WarmBubble, triggerTactileHaptic } from '../../ui/v2';
 
 const SKY_BG: Record<StudyTimeSlot, string> = {
@@ -75,9 +75,16 @@ export function DayStudyHero({
   onSnack,
   onVisitorPress,
 }: DayStudyHeroProps) {
+  const { width } = useWindowDimensions();
+  const fs = useFontScale();
+  const compactBar = width < 370 || fs >= 1.35;
+  const ultraNarrow = width < 350;
   const isNight = timeSlot === 'night';
   const showVisitor = Boolean(visitorFriendId && !isNight);
   const bubbleOnRight = speaker === 'visitor' && showVisitor;
+  const bubbleMaxW = Math.min(216, Math.max(168, width - 116));
+  const mongSize = ultraNarrow ? 122 : 146;
+  const guestSize = ultraNarrow ? 88 : 104;
   const skyLabelKey =
     timeSlot === 'morning'
       ? 'dayStudio.sky.morning'
@@ -127,24 +134,22 @@ export function DayStudyHero({
     <View
       style={[
         styles.window,
+        compactBar && styles.windowCompact,
         { backgroundColor: SKY_BG[timeSlot] },
         isNight && styles.windowNight,
       ]}
       testID="day-study-hero"
     >
-      {/* 한옥 창살 배경 & 햇살/달빛 무늬 */}
+      {/* 한옥 창살 배경 & 절제된 햇살/달빛 호흡광 (평면 초승달·원형 점 별 0%) */}
       <View pointerEvents="none" style={[styles.sunbeam, { backgroundColor: SKY_GLOW[timeSlot] }]} />
-      {isNight ? (
+      {isNight ? <NightRadialGlow size={210} variant="moon" style={styles.nightGlowPos} /> : null}
+      {!isNight ? (
         <>
-          <NightCrescentMoon size={28} color="#F3D899" style={styles.nightMoonWrap} />
-          <View pointerEvents="none" style={[styles.starDot, styles.star1]} />
-          <View pointerEvents="none" style={[styles.starDot, styles.star2]} />
-          <View pointerEvents="none" style={[styles.starDot, styles.star3]} />
+          <View pointerEvents="none" style={styles.latticeV1} />
+          <View pointerEvents="none" style={styles.latticeV2} />
+          <View pointerEvents="none" style={styles.latticeH} />
         </>
       ) : null}
-      <View pointerEvents="none" style={styles.latticeV1} />
-      <View pointerEvents="none" style={styles.latticeV2} />
-      <View pointerEvents="none" style={styles.latticeH} />
 
       {/* 상태 칩 */}
       <View style={[styles.skyPill, isNight && styles.skyPillNight]}>
@@ -176,14 +181,12 @@ export function DayStudyHero({
         text={speechText}
         night={isNight}
         tailAlign={bubbleOnRight ? 'right' : 'left'}
-        style={bubbleOnRight ? styles.bubbleRight : styles.bubbleLeft}
+        style={{ ...(bubbleOnRight ? styles.bubbleRight : styles.bubbleLeft), maxWidth: bubbleMaxW }}
         testID="day-study-bubble"
       />
 
-      {/* 원목 마루 바닥 */}
-      <View pointerEvents="none" style={[styles.floor, isNight && styles.floorNight]} />
-      <View pointerEvents="none" style={[styles.cushionMain, isNight && styles.cushionNight]} />
-      {showVisitor ? <View pointerEvents="none" style={styles.cushionGuest} /> : null}
+      {/* 원목 마루 바닥 (테두리 있는 UFO 타원 받침 0%, 무테 AO 접촉 그림자만 사용) */}
+      <View pointerEvents="none" style={[styles.floor, compactBar && styles.floorCompact, isNight && styles.floorNight]} />
 
       {/* 3D 부클 플러시 몽망이 (터치 = 쓰다듬기) */}
       <Pressable
@@ -191,11 +194,11 @@ export function DayStudyHero({
         accessibilityRole="button"
         accessibilityLabel={t('dayStudio.petBtn')}
         testID="hero-mong-plush"
-        style={styles.mongSpot}
+        style={[styles.mongSpot, compactBar && styles.mongSpotCompact, ultraNarrow && styles.mongSpotNarrow]}
       >
         <PlushMongmangi
           pose={pose}
-          size={146}
+          size={mongSize}
           bounceKey={bounceKey}
           nightGlow={isNight}
           mourn={mourn}
@@ -225,12 +228,12 @@ export function DayStudyHero({
           accessibilityRole="button"
           accessibilityLabel={t('dayStudio.visitorBanner', { name: t(friendMeta.nameKey) })}
           testID={`hero-visitor-${visitorFriendId}`}
-          style={styles.guestSpot}
+          style={[styles.guestSpot, compactBar && styles.guestSpotCompact, ultraNarrow && styles.guestSpotNarrow]}
         >
           <MungsilFriendPlush
             friendId={visitorFriendId}
             variant="welcome"
-            size={104}
+            size={guestSize}
             bounceKey={visitorBounceKey}
             scaleX={1}
           />
@@ -239,7 +242,7 @@ export function DayStudyHero({
 
       {/* 하단 빠른 쓰다듬기 + 3D 간식 바 (낮 시간대 전용) */}
       {!isNight && !mourn ? (
-        <View style={styles.quickBar}>
+        <View style={[styles.quickBar, compactBar && styles.quickBarCompact]}>
           <Pressable
             onPress={onPet}
             hitSlop={{ top: 4, bottom: 4, left: 2, right: 2 }}
@@ -248,12 +251,12 @@ export function DayStudyHero({
             testID="quick-pet-btn"
             style={({ pressed }) => [styles.petPill, pressed && styles.pressed]}
           >
-            <KText style={styles.petPillText} maxFontSizeMultiplier={1.3}>
+            <KText style={styles.petPillText} numberOfLines={1} maxFontSizeMultiplier={1.2}>
               {t('dayStudio.petBtn')}
             </KText>
           </Pressable>
 
-          <View style={styles.snackRow}>
+          <View style={[styles.snackRow, compactBar && styles.snackRowCompact]}>
             {SNACKS.map((sn) => (
               <Pressable
                 key={sn.action}
@@ -270,7 +273,7 @@ export function DayStudyHero({
                   resizeMode="contain"
                   accessibilityIgnoresInvertColors
                 />
-                <KText style={styles.snackText} maxFontSizeMultiplier={1.25}>
+                <KText style={styles.snackText} numberOfLines={1} maxFontSizeMultiplier={1.2}>
                   {t(sn.labelKey)}
                 </KText>
               </Pressable>
@@ -286,21 +289,23 @@ const styles = StyleSheet.create({
   window: {
     height: 336,
     borderRadius: 24,
-    borderWidth: 3,
-    borderColor: MONG_COLORS.woodFrame,
-    borderBottomWidth: 6,
-    borderBottomColor: MONG_COLORS.woodDeep,
+    borderWidth: 1,
+    borderColor: 'rgba(136, 102, 70, 0.24)',
     overflow: 'hidden',
     position: 'relative',
-    shadowColor: '#3B2B1E',
+    shadowColor: '#2E2318',
     shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.16,
-    shadowRadius: 14,
-    elevation: 5,
+    shadowOpacity: 0.1,
+    shadowRadius: 16,
+    elevation: 4,
+  },
+  windowCompact: {
+    height: 382,
   },
   windowNight: {
-    borderColor: '#334166',
-    borderBottomColor: '#0B0F1A',
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    shadowOpacity: 0,
+    elevation: 0,
   },
   sunbeam: {
     position: 'absolute',
@@ -337,27 +342,24 @@ const styles = StyleSheet.create({
   },
   skyPill: {
     position: 'absolute',
-    top: 11,
+    top: 12,
     left: 12,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     backgroundColor: 'rgba(255, 253, 248, 0.92)',
     borderWidth: 1,
-    borderColor: 'rgba(140, 98, 66, 0.24)',
-    borderBottomWidth: 2.5,
-    borderBottomColor: '#D5C3AA',
+    borderColor: 'rgba(140, 98, 66, 0.22)',
     borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 4,
     zIndex: 5,
   },
   skyPillNight: {
-    backgroundColor: 'rgba(29, 38, 62, 0.92)',
-    borderColor: '#3D4D76',
-    borderBottomColor: '#0B0F1A',
+    backgroundColor: 'rgba(255, 255, 255, 0.07)',
+    borderColor: 'rgba(255, 255, 255, 0.1)',
   },
-  skyDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#E89B4F' },
+  skyDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: '#E89B4F' },
   skyDotNight: { backgroundColor: MONG_COLORS.nightGold },
   skyPillText: { fontFamily: SANS, fontSize: 11, fontWeight: '700', color: MONG_COLORS.woodDeep },
   skyPillTextNight: { color: MONG_COLORS.nightText },
@@ -372,23 +374,19 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-end',
     gap: 4,
-    marginBottom: -4,
+    marginBottom: -3,
     paddingHorizontal: 6,
   },
   shelfPropImg: { width: 32, height: 32 },
   wallShelf: {
-    width: 114,
-    height: 10,
-    borderRadius: 5,
-    backgroundColor: MONG_COLORS.woodFrame,
-    borderTopWidth: 1.5,
-    borderTopColor: MONG_COLORS.woodRim,
-    borderBottomWidth: 3,
-    borderBottomColor: MONG_COLORS.woodDeep,
+    width: 112,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: 'rgba(122, 86, 56, 0.85)',
   },
   bubbleLeft: {
     position: 'absolute',
-    top: 42,
+    top: 46,
     left: 12,
     maxWidth: 216,
     zIndex: 6,
@@ -400,22 +398,10 @@ const styles = StyleSheet.create({
     maxWidth: 218,
     zIndex: 6,
   },
-  nightMoonWrap: {
-    position: 'absolute',
-    top: 48,
-    left: 28,
+  nightGlowPos: {
+    top: -48,
+    left: -34,
   },
-  starDot: {
-    position: 'absolute',
-    width: 4,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: '#F6E7C1',
-    opacity: 0.72,
-  },
-  star1: { top: 34, left: 118 },
-  star2: { top: 68, left: 162, width: 3, height: 3 },
-  star3: { top: 44, left: 196, opacity: 0.52 },
   lanternHaloPos: {
     top: -28,
     left: -16,
@@ -437,38 +423,15 @@ const styles = StyleSheet.create({
     bottom: 0,
     height: 86,
     backgroundColor: MONG_COLORS.woodFloorMid,
-    borderTopWidth: 3,
-    borderTopColor: '#E9D5B7',
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(136, 102, 70, 0.2)',
+  },
+  floorCompact: {
+    height: 122,
   },
   floorNight: {
-    backgroundColor: '#13192B',
-    borderTopColor: '#2A3658',
-  },
-  cushionMain: {
-    position: 'absolute',
-    bottom: 50,
-    left: 34,
-    width: 152,
-    height: 26,
-    borderRadius: 18,
-    backgroundColor: '#D6BE9B',
-    borderWidth: 1.5,
-    borderColor: 'rgba(92, 61, 40, 0.24)',
-  },
-  cushionNight: {
-    backgroundColor: '#25304F',
-    borderColor: 'rgba(201, 164, 92, 0.25)',
-  },
-  cushionGuest: {
-    position: 'absolute',
-    bottom: 54,
-    right: 18,
-    width: 106,
-    height: 22,
-    borderRadius: 15,
-    backgroundColor: '#EBD3C5',
-    borderWidth: 1.5,
-    borderColor: 'rgba(143, 45, 26, 0.18)',
+    backgroundColor: '#11182B',
+    borderTopColor: 'rgba(255, 255, 255, 0.06)',
   },
   mongSpot: {
     position: 'absolute',
@@ -476,11 +439,23 @@ const styles = StyleSheet.create({
     left: 34,
     zIndex: 4,
   },
+  mongSpotCompact: {
+    bottom: 94,
+  },
+  mongSpotNarrow: {
+    left: 16,
+  },
   guestSpot: {
     position: 'absolute',
     bottom: 54,
     right: 18,
     zIndex: 4,
+  },
+  guestSpotCompact: {
+    bottom: 96,
+  },
+  guestSpotNarrow: {
+    right: 10,
   },
   quickBar: {
     position: 'absolute',
@@ -493,34 +468,46 @@ const styles = StyleSheet.create({
     gap: 6,
     zIndex: 7,
   },
+  quickBarCompact: {
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    rowGap: 6,
+  },
   petPill: {
     minHeight: 40,
-    paddingHorizontal: 12,
+    paddingHorizontal: 13,
     paddingVertical: 6,
     borderRadius: 999,
     backgroundColor: MONG_COLORS.sealRed,
-    borderBottomWidth: 3,
-    borderBottomColor: MONG_COLORS.sealRedLip,
     justifyContent: 'center',
     alignItems: 'center',
+    shadowColor: '#2E2318',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.12,
+    shadowRadius: 8,
+    elevation: 2,
   },
   petPillText: { fontFamily: SANS, fontSize: 11.5, fontWeight: '700', color: MONG_COLORS.hanjiElevated },
-  snackRow: { flexDirection: 'row', gap: 5 },
+  snackRow: { flexDirection: 'row', gap: 5, flexShrink: 1 },
+  snackRowCompact: { flexWrap: 'wrap', justifyContent: 'center' },
   snackBtn: {
     minHeight: 40,
-    paddingHorizontal: 8,
+    paddingHorizontal: 9,
     paddingVertical: 5,
     borderRadius: 999,
-    backgroundColor: MONG_COLORS.hanjiElevated,
-    borderWidth: 1.5,
-    borderColor: '#D3C0A5',
-    borderBottomWidth: 3,
-    borderBottomColor: '#B59F82',
+    backgroundColor: 'rgba(255, 253, 248, 0.94)',
+    borderWidth: 1,
+    borderColor: 'rgba(182, 165, 142, 0.42)',
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
+    shadowColor: '#2E2318',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.07,
+    shadowRadius: 6,
+    elevation: 1,
   },
   snackIcon: { width: 18, height: 18 },
   snackText: { fontFamily: SANS, fontSize: 10.5, fontWeight: '700', color: MONG_COLORS.inkPrimary },
-  pressed: { transform: [{ translateY: 2 }], opacity: 0.92 },
+  pressed: { transform: [{ scale: 0.97 }], opacity: 0.9 },
 });

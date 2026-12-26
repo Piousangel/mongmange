@@ -1,4 +1,4 @@
-// 3D 촉각 낙관·상태·먹방울 칩(SealChip): 헤더 날짜 리본, 먹방울 칩, 주홍 낙관 버튼에 사용.
+// 정갈한 낙관·상태·먹방울 칩(SealChip): 균일 1px 헤어라인 또는 무테 표면 + 부드러운 그림자(borderBottomWidth 0%).
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 import { KText, SANS, SERIF } from '../type';
@@ -20,29 +20,25 @@ export interface SealChipProps {
   style?: ViewStyle;
 }
 
-const TONE_MAP: Record<SealChipTone, { bg: string; border: string; lip: string; text: string }> = {
+const TONE_MAP: Record<SealChipTone, { bg: string; border: string; text: string }> = {
   hanji: {
     bg: MONG_COLORS.hanjiElevated,
-    border: MONG_COLORS.hanjiCardBorder,
-    lip: MONG_COLORS.hanjiCardLip,
+    border: 'rgba(182, 165, 142, 0.38)',
     text: MONG_COLORS.inkPrimary,
   },
   drop: {
     bg: MONG_COLORS.inkDropSoft,
-    border: MONG_COLORS.inkDropBorder,
-    lip: '#93B2CC',
+    border: 'rgba(58, 90, 120, 0.22)',
     text: MONG_COLORS.inkDropLip,
   },
   seal: {
     bg: MONG_COLORS.sealRed,
-    border: MONG_COLORS.sealRed,
-    lip: MONG_COLORS.sealRedLip,
+    border: 'transparent',
     text: MONG_COLORS.hanjiElevated,
   },
   night: {
-    bg: MONG_COLORS.nightCard,
-    border: MONG_COLORS.nightCardBorder,
-    lip: MONG_COLORS.nightCardLip,
+    bg: 'rgba(255, 255, 255, 0.06)',
+    border: 'rgba(255, 255, 255, 0.1)',
     text: MONG_COLORS.nightText,
   },
 };
@@ -65,21 +61,23 @@ export function SealChip({
       style={[
         styles.chip,
         compactSquare && styles.square,
+        tone === 'night' && styles.chipNight,
         {
           backgroundColor: pal.bg,
           borderColor: pal.border,
-          borderBottomColor: pal.lip,
+          borderWidth: pal.border === 'transparent' ? 0 : 1,
         },
         style,
       ]}
     >
-      <View pointerEvents="none" style={styles.specular} />
       {dotColor ? <View style={[styles.dot, { backgroundColor: dotColor }]} /> : null}
       {icon}
       <KText
         style={[styles.text, serif && styles.serif, { color: pal.text }]}
         serif={serif ? 'title' : undefined}
         numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.8}
         maxFontSizeMultiplier={1.35}
       >
         {label}
@@ -115,21 +113,24 @@ export function SealChip({
 const styles = StyleSheet.create({
   chip: {
     minHeight: 36,
-    paddingHorizontal: 11,
+    maxWidth: '100%',
+    paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 999,
-    borderWidth: 1.5,
-    borderBottomWidth: 3.5,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    shadowColor: '#3B2B1E',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
+    shadowColor: '#2E2318',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
     elevation: 2,
     overflow: 'hidden',
+  },
+  chipNight: {
+    shadowOpacity: 0,
+    elevation: 0,
   },
   square: {
     width: 38,
@@ -139,16 +140,8 @@ const styles = StyleSheet.create({
     paddingVertical: 0,
     borderRadius: 11,
   },
-  specular: {
-    position: 'absolute',
-    top: 0,
-    left: 6,
-    right: 6,
-    height: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.55)',
-  },
-  dot: { width: 9, height: 9, borderRadius: 5 },
-  text: { fontFamily: SANS, fontSize: 12.5, fontWeight: '700' },
+  dot: { width: 8, height: 8, borderRadius: 4 },
+  text: { fontFamily: SANS, fontSize: 12.5, fontWeight: '700', flexShrink: 1 },
   serif: { fontFamily: SERIF, fontSize: 15 },
-  pressed: { transform: [{ translateY: 2 }], opacity: 0.92 },
+  pressed: { transform: [{ scale: 0.97 }], opacity: 0.9 },
 });
