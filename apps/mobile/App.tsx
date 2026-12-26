@@ -15,6 +15,7 @@ import { DreamCardPreview } from './src/render/dreamCard/DreamCardPreview';
 import { M1Board } from './src/screens/M1Board';
 import { IreFramesBoard } from './src/screens/IreFramesBoard';
 import { SheetBoard } from './src/screens/SheetBoard';
+import { SupporterSheet } from './src/screens/SupporterSheet';
 import { NetBridge } from './src/net/NetBridge';
 import { LinkReceiver } from './src/net/LinkReceiver';
 import { registerIreEncoder } from './src/share/ireVideo';
@@ -65,6 +66,7 @@ function Root() {
       {screen === 'm1' && <M1Board />}
       {screen === 'ire' && <IreFramesBoard />}
       {screen === 'sheet' && <SheetBoard />}
+      {screen === 'supporter' && __DEV__ && <SupporterSheet visible onClose={() => undefined} source="user_settings" />}
       {screen === 'cloud' && __DEV__ && <DevCloudBoard />}
       {screen === 'net' && __DEV__ && <DevNetBoard />}
       {screen === 'stroke' && <StrokeScreen initial={p.day} />}

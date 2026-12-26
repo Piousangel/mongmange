@@ -4,6 +4,7 @@ import { footerSpot, ireScrollLayout } from '../../share/layout';
 import { CARD_TEXT_W, DreamCardArt, cardFontFor, cardTextBoxes, defaultLabels, makeDreamArt, textOf, type DreamCardInput } from './DreamCard';
 import { ensureMotifRasters } from './motifRasters';
 import { loadCharRasters } from '../charRasters';
+import { loadPlushSkiaPoses } from '../plushSkia';
 import { SHARE_INK, cardTextColor, type DreamCardImage, type DreamCardImageOptions, type IreScrollInput } from './renderImage.types';
 
 export type { DreamCardImage, DreamCardImageOptions, IreScrollInput } from './renderImage.types';
@@ -31,6 +32,7 @@ export async function renderDreamCardImage(input: DreamCardInput, opts: DreamCar
   const width = opts.width ?? 1080;
   // 사물 한 겹 래스터 — 공유 이미지는 그 카드 판의 래스터를 기다린다(없으면 한 번 더 시도, 끝내 없으면 기록하고 코드판)
   if (!(await ensureMotifRasters(input.card))) console.warn('[dreamCard] share: motif raster missing, code fallback', input.card.motifId);
+  await loadPlushSkiaPoses();
   if (input.look?.shape.char2) await loadCharRasters(); // 캐릭터 정본 v2 래스터(리뷰 1)
   const art = makeDreamArt(input, opts.aspect, width, 4, { theme: opts.theme });
   const height = Math.round(art.H);
@@ -111,6 +113,7 @@ export async function renderIreScrollImage(input: IreScrollInput, width = 1080):
   const sub = cardFontFor('sub', true);
   const all = [input.title, input.subtitle, input.footer, ...input.dayLabels].join('');
   await Promise.all([document.fonts.load(`40px ${serif.split(',')[0]}`, all), document.fonts.load(`40px ${sub.split(',')[0]}`, all)]).catch(() => undefined);
+  await loadPlushSkiaPoses();
   if (input.cards.some((c) => c.look?.shape.char2)) await loadCharRasters();
   for (let i = 0; i < L.cards.length; i++) {
     const r = L.cards[i]!;

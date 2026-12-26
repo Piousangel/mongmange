@@ -27,6 +27,29 @@ import type { SlidePlan } from '../game/mealDrop';
 import { ITEM_DOT } from './V3Sheets';
 import { nightLineTop, nightToastTop } from './screenA11yLayout';
 import { CAPTION_FADE_MS, CAPTION_HOLD_MS, NIGHT_TITLE_K, inkstoneA11yActions, inkstoneGesture, nightTitleChange, v3HomeTitle } from '../game/v3Flow';
+import { sound } from '../audio/sound';
+import { MUNGSIL_FRIENDS, type PlushPoseId } from '../assets/plushRegistry';
+import {
+  MOOD_META,
+  MOOD_ORDER,
+  kstEpochDay,
+  pickSnackOrPetReaction,
+  pickTodayCareRoutines,
+  pickTodayMungsilVisit,
+  studyTimeSlotKst,
+  type MongMoodId,
+  type MongSnackOrPetAction,
+} from '../content/daytimeContent';
+import {
+  completeDayCareRoutine,
+  giveDaySnack,
+  recordDayPet,
+  selectDayMoodInk,
+  useDayStudio,
+} from '../dayStudio/dayStudioStore';
+import { MungsilFriendPlush, PlushMongmangi } from '../render/PlushMongmangi';
+import { CraftDock, HanjiCard, MONG_COLORS, MoodChip, SealChip, triggerTactileHaptic } from '../ui/v2';
+import { DayStudyHero } from './day/DayStudyHero';
 
 const TIDE_NORMAL_MS = 2400;
 const TIDE_RM_MS = 400;
@@ -104,7 +127,16 @@ export function GameHome({
   gentleNote = null,
   quietActive = false,
   releasing = false,
+  dayStudio = null,
 }: {
+  dayStudio?: {
+    onOpenCare: () => void;
+    onOpenMood: () => void;
+    onOpenWalk: () => void;
+    showVisitors: boolean;
+    nightIsolated: boolean;
+    moodHint?: { moodLabel: string; whisper: string } | null;
+  } | null;
   state: sim.State;
   now: number;
   actions: HomeActions;
@@ -583,6 +615,334 @@ export function GameHome({
   const keptInk = inkChoice && !asleep && reveal === 'all' && !pickInk ? currentInk : null;
   const sticksAt = useMemo(() => clock.value + (animateReveal ? 2400 : 0), [pickInk, animateReveal]); // eslint-disable-line react-hooks/exhaustive-deps -- clock.value는 공유값(렌더 의존 아님): 먹 자루가 나타나는 순간의 시각만 잡는다
 
+  // ── v2 낮 서실 3기둥 + 뭉실단 4친구 라이브 인터랙션 상태 ──
+  const studio = useDayStudio();
+  const [heroPose, setHeroPose] = useState<PlushPoseId>('01-idle-welcome');
+  const [heroBounce, setHeroBounce] = useState(0);
+  const [heroLine, setHeroLine] = useState<string | null>(null);
+  const dayKey = kstEpochDay(now);
+  const todayCareRoutines = useMemo(() => pickTodayCareRoutines(now), [now]);
+  const completedCareIds = studio.careDayKey === dayKey ? studio.completedCareIds : [];
+  const allowVisitors = (dayStudio?.showVisitors ?? true) && !asleep && !mournHome && !quietActive && studio.visitors.enabled;
+  const todayVisit = useMemo(
+    () => (allowVisitors ? pickTodayMungsilVisit(now) : null),
+    [allowVisitors, now],
+  );
+  const skySlot = asleep ? 'night' : studyTimeSlotKst(now);
+  const effectiveSky = skySlot === 'night' && !asleep ? 'day' : skySlot;
+  const currentMoodId = studio.moodInk?.dayKey === dayKey ? studio.moodInk.moodId : null;
+  const currentMoodLabel = currentMoodId ? t(MOOD_META[currentMoodId].labelKey) : null;
+
+  const handleDayPet = () => {
+    const next = recordDayPet();
+    const rx = pickSnackOrPetReaction('pet', next.petCount);
+    setHeroPose('04-pet-purr');
+    setHeroBounce((n) => n + 1);
+    setHeroLine(rx.dialogue);
+    actions.onPet(ox, oy, 0, 0);
+  };
+
+  const handleDaySnack = (action: MongSnackOrPetAction) => {
+    const res = giveDaySnack(2);
+    const rx = pickSnackOrPetReaction(action, res.state.snackCount);
+    setHeroPose('03-eat-snack');
+    setHeroBounce((n) => n + 1);
+    setHeroLine(rx.dialogue);
+    sound.play(rx.soundCue);
+  };
+
+  const handleQuickCare = (routineId: string, reaction: string) => {
+    completeDayCareRoutine(routineId, now, 2);
+    setHeroPose('02-happy-smile');
+    setHeroBounce((n) => n + 1);
+    setHeroLine(reaction);
+    sound.play('inkDropLand');
+  };
+
+  const handleQuickMood = (moodId: MongMoodId) => {
+    selectDayMoodInk(moodId, now);
+    setHeroPose('07-ink-cheer');
+    setHeroBounce((n) => n + 1);
+    sound.play('inkDropLand');
+    dayStudio?.onOpenMood();
+  };
+
+  const activeSpeechText =
+    line !== ''
+      ? line
+      : heroLine ??
+        (todayVisit ? todayVisit.friendDialogue : gentleNote ?? pickSnackOrPetReaction('pet', 0).dialogue);
+
+  if (!listView) {
+    if (asleep) {
+      const wakeMsg = t('night.stillAsleep', { time: wakeClock(sim.wakeableAt(state), state.clock.tzOffsetMin) });
+      const nightWhisper = dayStudio?.moodHint
+        ? t('dayStudio.nightMoodHint', { mood: dayStudio.moodHint.moodLabel, whisper: dayStudio.moodHint.whisper })
+        : soothe
+          ? t('night.soothe')
+          : wakeMsg;
+      return (
+        <View
+          style={[
+            styles.root,
+            styles.v2NightRoot,
+            { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 14 },
+          ]}
+          testID="game-home"
+        >
+          <View style={styles.v2TopBar}>
+            <SealChip label={v3Label ?? nightName(state.dayIndex)} tone="night" serif />
+            <View style={styles.v2TopRight}>
+              <SealChip label={t('dayStudio.sky.night')} tone="night" dotColor={MONG_COLORS.nightGold} />
+              {reveal === 'all' && (
+                <SealChip
+                  label={SEAL_GLYPH}
+                  tone="seal"
+                  serif
+                  compactSquare
+                  onPress={actions.onNote}
+                  accessibilityLabel={t('home.seal.a11y')}
+                  testID="seal"
+                />
+              )}
+            </View>
+          </View>
+
+          <View style={styles.v2NightStage}>
+            <HanjiCard tone="night" style={styles.v2NightSpeech}>
+              <KText style={styles.v2NightWake} serif="title">
+                {nightWhisper}
+              </KText>
+            </HanjiCard>
+            <Pressable
+              onPress={() => actions.onPaper(ox, oy)}
+              accessibilityRole="button"
+              accessibilityLabel={t('home.mong.a11y', { day: v3Label ?? dayName(state.dayIndex), state: 'asleep' })}
+              testID="mong-body"
+            >
+              <PlushMongmangi pose="08-night-sleep" size={206} nightGlow mourn={mournHome} testID="night-plush-mong" />
+            </Pressable>
+            <HanjiCard tone="night" style={styles.v2NightCard}>
+              <KText style={styles.v2NightWake} serif="title">
+                {wakeMsg}
+              </KText>
+              <KText style={styles.v2NightQuiet}>{t('dayStudio.walk.quietNotice')}</KText>
+            </HanjiCard>
+          </View>
+
+          <CraftDock
+            night
+            slots={[
+              { id: 'care', label: t('dayStudio.dock.care'), propId: 'tool-inkstone', disabled: true, onPress: () => {} },
+              { id: 'word', label: t('dayStudio.dock.study'), propId: 'tool-brush', disabled: true, onPress: () => {} },
+              { id: 'sleep', label: t('dayStudio.dock.sleep'), propId: 'prop-moon-lantern', active: true, onPress: actions.onNote },
+            ]}
+          />
+        </View>
+      );
+    }
+
+    return (
+      <View style={[styles.root, styles.v2DayRoot]} testID="game-home">
+        <ScrollView
+          contentContainerStyle={[
+            styles.v2DayContent,
+            { paddingTop: insets.top + 10, paddingBottom: insets.bottom + 14 },
+          ]}
+          showsVerticalScrollIndicator={false}
+        >
+          {/* 상단 서실 헤더 바 */}
+          <View style={styles.v2TopBar}>
+            <SealChip
+              label={title !== '' ? title : dayName(state.dayIndex)}
+              tone="hanji"
+              dotColor="#E89B4F"
+              testID="v-title"
+            />
+            <View style={styles.v2TopRight}>
+              <SealChip
+                label={t('dayStudio.dropCount', { n: studio.inkDrops })}
+                tone="drop"
+                onPress={() => dayStudio?.onOpenCare()}
+                testID="header-drop-count"
+              />
+              {reveal === 'all' && (
+                <SealChip
+                  label={SEAL_GLYPH}
+                  tone="seal"
+                  serif
+                  compactSquare
+                  onPress={actions.onNote}
+                  accessibilityLabel={t('home.seal.a11y')}
+                  testID="seal"
+                />
+              )}
+            </View>
+          </View>
+
+          {showIre && (
+            <KText style={styles.v2IreMark} serif="title" testID="v3-ire-mark">
+              {t('v3.ire', { n: v3!.ire! })}
+            </KText>
+          )}
+
+          {/* 살아있는 4시간대 서실 창가 + 3D 몽망이 + 뭉실단 방문 친구 */}
+          <View testID="mong-body">
+            <DayStudyHero
+              timeSlot={effectiveSky}
+              pose={mournHome ? '05-day-nap' : heroPose}
+              speechText={activeSpeechText}
+              bounceKey={heroBounce}
+              mourn={mournHome}
+              shelfProps={studio.shelfPropIds}
+              visitorFriendId={todayVisit?.friendId ?? null}
+              visitorBounceKey={heroBounce}
+              onPet={handleDayPet}
+              onSnack={handleDaySnack}
+              onVisitorPress={() => dayStudio?.onOpenWalk()}
+            />
+          </View>
+
+          {/* 뭉실단 오늘의 손님 빠른 배너 (낮 + 방문 허용 시에만) */}
+          {todayVisit ? (
+            <Pressable
+              onPress={() => {
+                triggerTactileHaptic('tonal');
+                dayStudio?.onOpenWalk();
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={t('dayStudio.visitorBanner', { name: todayVisit.friendNameKr })}
+              testID="home-visitor-banner"
+              style={({ pressed }) => [
+                styles.v2VisitorBanner,
+                {
+                  backgroundColor: MUNGSIL_FRIENDS[todayVisit.friendId].surfaceColor,
+                  borderColor: MUNGSIL_FRIENDS[todayVisit.friendId].lipColor,
+                  borderBottomColor: MUNGSIL_FRIENDS[todayVisit.friendId].lipColor,
+                },
+                pressed && styles.v2Pressed,
+              ]}
+            >
+              <MungsilFriendPlush friendId={todayVisit.friendId} variant="secondary" size={40} scaleX={1} />
+              <View style={styles.v2VisitorCopy}>
+                <KText style={styles.v2VisitorTitle} serif="title">
+                  {t('dayStudio.visitorBanner', { name: todayVisit.friendNameKr })}
+                </KText>
+                <KText style={styles.v2VisitorSub} numberOfLines={1}>
+                  {todayVisit.giftItem.name}
+                </KText>
+              </View>
+              <View
+                style={[
+                  styles.v2VisitorPill,
+                  { backgroundColor: MUNGSIL_FRIENDS[todayVisit.friendId].badgeColor },
+                ]}
+              >
+                <KText style={styles.v2VisitorPillText}>{t('dayStudio.visitorTap')}</KText>
+              </View>
+            </Pressable>
+          ) : null}
+
+          {/* 오늘의 작은 돌봄 2x2 촉각 카드 */}
+          <HanjiCard style={styles.v2CareCard} testID="home-care-card">
+            <View style={styles.v2CardHead}>
+              <KText style={styles.v2CardTitle} serif="title">
+                {t('dayStudio.careCardTitle')}
+              </KText>
+              <Pressable onPress={() => dayStudio?.onOpenCare()} accessibilityRole="button" testID="open-breath-pill">
+                <KText style={styles.v2CarePill}>{t('dayStudio.breath.badge')}</KText>
+              </Pressable>
+            </View>
+            <View style={styles.v2CareGrid}>
+              {todayCareRoutines.map((r) => {
+                const done = completedCareIds.includes(r.id);
+                return (
+                  <Pressable
+                    key={r.id}
+                    onPress={() => {
+                      triggerTactileHaptic('tonal');
+                      handleQuickCare(r.id, r.afterTapReaction);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityLabel={r.title}
+                    accessibilityState={{ selected: done }}
+                    testID={`home-care-${r.id}`}
+                    style={({ pressed }) => [
+                      styles.v2CareTile,
+                      done && styles.v2CareTileDone,
+                      pressed && styles.v2Pressed,
+                    ]}
+                  >
+                    <KText style={styles.v2CareTileText} numberOfLines={1}>
+                      {r.title}
+                    </KText>
+                    <KText style={[styles.v2CareTileBadge, done && styles.v2CareTileBadgeDone]} numberOfLines={1}>
+                      {done ? t('dayStudio.careDone') : '+2'}
+                    </KText>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </HanjiCard>
+
+          {/* 3초 5색 기분 먹물 빠른 띠 */}
+          <HanjiCard style={styles.v2MoodCard} testID="home-mood-strip">
+            <View style={styles.v2CardHead}>
+              <KText style={styles.v2CardTitle} serif="title">
+                {currentMoodLabel
+                  ? t('dayStudio.moodStripSelected', { mood: currentMoodLabel })
+                  : t('dayStudio.moodStripLabel')}
+              </KText>
+              <KText style={styles.v2MoodHint}>{t('dayStudio.moodStripHint')}</KText>
+            </View>
+            <View style={styles.v2MoodRow}>
+              {MOOD_ORDER.map((m) => (
+                <MoodChip
+                  key={m}
+                  moodId={m}
+                  compact
+                  selected={currentMoodId === m}
+                  onPress={handleQuickMood}
+                />
+              ))}
+            </View>
+          </HanjiCard>
+
+          {/* 완성형 원목·한지 하단 4슬롯 도구 독 (구형 선형 막대 ObjectIcons 완전 교체) */}
+          <CraftDock
+            slots={[
+              {
+                id: 'care',
+                label: t('dayStudio.dock.care'),
+                propId: 'tool-inkstone',
+                onPress: () => (dayStudio ? dayStudio.onOpenCare() : v3?.onInkstoneTap()),
+                onLongPress: () => v3?.onInkstoneTap(),
+              },
+              {
+                id: 'word',
+                label: t('dayStudio.dock.study'),
+                propId: 'tool-brush',
+                onPress: onBrushPress,
+              },
+              {
+                id: 'friends',
+                label: t('dayStudio.dock.friends'),
+                propId: 'snack-gotgam',
+                onPress: () => (dayStudio ? dayStudio.onOpenWalk() : actions.onNote()),
+              },
+              {
+                id: 'sleep',
+                label: t('dayStudio.dock.sleep'),
+                propId: 'prop-moon-lantern',
+                onPress: actions.onSleep,
+              },
+            ]}
+          />
+        </ScrollView>
+      </View>
+    );
+  }
+
   return (
     <View style={[styles.root, { backgroundColor: PALETTE.night.bg }]} testID="game-home">
       {asleep && <NightWater width={width} height={height} cx={ox} cy={oy} />}
@@ -881,4 +1241,84 @@ const styles = StyleSheet.create({
   caption: { position: 'absolute', left: 24, right: 24, alignItems: 'center' },
   captionText: { fontFamily: SERIF, fontSize: 14, lineHeight: 20, letterSpacing: track.serif(14), textAlign: 'center' },
   nightText: { position: 'relative', color: PALETTE.night.textSub, fontFamily: SERIF },
+  v2DayRoot: { backgroundColor: MONG_COLORS.hanjiBase },
+  v2DayContent: { paddingHorizontal: 16, gap: 10 },
+  v2NightRoot: { backgroundColor: MONG_COLORS.nightSurface, paddingHorizontal: 16, justifyContent: 'space-between' },
+  v2TopBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  v2TopRight: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  v2IreMark: { fontFamily: SERIF, fontSize: 13, color: MONG_COLORS.woodDeep, textAlign: 'center' },
+  v2VisitorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 9,
+    borderRadius: 18,
+    borderWidth: 1.5,
+    borderBottomWidth: 3.5,
+  },
+  v2VisitorCopy: { flex: 1, gap: 2 },
+  v2VisitorTitle: { fontFamily: SERIF, fontSize: 13.5, color: MONG_COLORS.inkPrimary },
+  v2VisitorSub: { fontFamily: SANS, fontSize: 11.5, color: MONG_COLORS.inkSecondary },
+  v2VisitorPill: { borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
+  v2VisitorPillText: { fontFamily: SANS, fontSize: 11, fontWeight: '700', color: MONG_COLORS.hanjiElevated },
+  v2CareCard: { gap: 8, padding: 12 },
+  v2CardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
+  v2CardTitle: { fontFamily: SERIF, fontSize: 14, color: MONG_COLORS.inkPrimary },
+  v2CarePill: {
+    fontFamily: SANS,
+    fontSize: 11,
+    fontWeight: '700',
+    color: MONG_COLORS.inkDropLip,
+    backgroundColor: MONG_COLORS.inkDropSoft,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderRadius: 999,
+    overflow: 'hidden',
+  },
+  v2CareGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 7 },
+  v2CareTile: {
+    width: '48.5%',
+    minHeight: 42,
+    borderRadius: 13,
+    backgroundColor: MONG_COLORS.hanjiBase,
+    borderWidth: 1.5,
+    borderColor: '#D7C8B2',
+    borderBottomWidth: 3,
+    borderBottomColor: '#BEA98D',
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 6,
+  },
+  v2CareTileDone: {
+    backgroundColor: MONG_COLORS.inkDropSoft,
+    borderColor: MONG_COLORS.inkDropBorder,
+    borderBottomColor: '#8BAAC6',
+  },
+  v2CareTileText: { fontFamily: SANS, fontSize: 11.5, fontWeight: '700', color: MONG_COLORS.inkPrimary, flex: 1, flexShrink: 1 },
+  v2CareTileBadge: {
+    fontFamily: SANS,
+    fontSize: 10.5,
+    fontWeight: '700',
+    color: MONG_COLORS.inkDropLip,
+    backgroundColor: 'rgba(58, 90, 120, 0.14)',
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    borderRadius: 999,
+    overflow: 'hidden',
+    flexShrink: 0,
+  },
+  v2CareTileBadgeDone: { backgroundColor: MONG_COLORS.inkDropBlue, color: MONG_COLORS.hanjiElevated },
+  v2MoodCard: { gap: 8, padding: 11 },
+  v2MoodHint: { fontFamily: SANS, fontSize: 11, color: MONG_COLORS.inkSecondary },
+  v2MoodRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  v2NightStage: { alignItems: 'center', justifyContent: 'center', gap: 16, paddingVertical: 12 },
+  v2NightSpeech: { width: '100%', maxWidth: 310, paddingVertical: 11, paddingHorizontal: 14 },
+  v2NightCard: { width: '100%', gap: 6, padding: 14 },
+  v2NightWake: { fontFamily: SERIF, fontSize: 14.5, color: MONG_COLORS.nightText, textAlign: 'center' },
+  v2NightQuiet: { fontFamily: SANS, fontSize: 12, lineHeight: 18, color: MONG_COLORS.nightTextSub, textAlign: 'center' },
+  v2Pressed: { transform: [{ translateY: 2 }], opacity: 0.92 },
 });

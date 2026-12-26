@@ -16,6 +16,14 @@ const SPIKES = [
   ['night', 'screen=night'],
 ] as const;
 
+function shouldShowDevBadge(): boolean {
+  if (typeof process !== 'undefined' && process.env?.EXPO_PUBLIC_SHOW_DEV_BADGE === '1') return true;
+  if (Platform.OS === 'web' && typeof window !== 'undefined' && window.location?.search) {
+    return new URLSearchParams(window.location.search).get('devbadge') === '1';
+  }
+  return false;
+}
+
 export function DevPanel({ onSpike, onReset, v3Only = false }: { onSpike: (q: string) => void; onReset: () => void; v3Only?: boolean }) {
   const [open, setOpen] = useState(false);
   const insets = useSafeAreaInsets();
@@ -30,6 +38,8 @@ export function DevPanel({ onSpike, onReset, v3Only = false }: { onSpike: (q: st
   const ffIreVideo = useFeature('ireVideo');
   const [loopMsg, setLoopMsg] = useState<string | null>(null);
   const fmt = (t: number) => new Date(t).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  // Zero-Developer-Chrome: 일반 사용자 화면·스크린샷에는 상시 플로팅 DEV 배지를 절대 노출하지 않는다.
+  if (!shouldShowDevBadge()) return null;
   return (
     <View style={[styles.wrap, { bottom: insets.bottom + 8 }]} pointerEvents="box-none">
       <Pressable style={styles.pill} onPress={() => setOpen((o) => !o)} accessibilityRole="button" accessibilityLabel="개발 메뉴" testID="dev-toggle">

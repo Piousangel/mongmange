@@ -8,6 +8,7 @@ import { blinkAt, breathAt } from '../render/idle';
 import { lockShape } from '../render/shapeLock';
 import { Mongmangi, REST_FRAME, type BodyFrame } from '../render/Mongmangi';
 import { KText, track, useFontScale } from '../ui/type';
+import { MONG_COLORS, SealChip, TactileButton } from '../ui/v2';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedReaction, useAnimatedStyle, useDerivedValue, useSharedValue, withSpring, cancelAnimation } from 'react-native-reanimated';
 import { SHEET_RETURN, morningCardLayout, sheetDrag, sheetRelease } from './morningLift';
@@ -53,7 +54,10 @@ export function MorningScreen({
   ire,
   shareRestricted = false,
   nowMs,
+  moodBridge = null,
 }: {
+  /** 어제 낮 기분 먹물에서 이어진 아침 한지 두루마리 연결 문구(기둥 B) */
+  moodBridge?: { moodLabel: string; scrollLine: string } | null;
   /** 제한 세션 여부(중립 불리언: 한지 엽서 공유 버튼 노출 가드) */
   shareRestricted?: boolean;
   /** 계절·달 위상 변주 계산용 현재 시각(epoch ms) */
@@ -270,9 +274,11 @@ export function MorningScreen({
       <Animated.View style={[StyleSheet.absoluteFill, waterSt]} pointerEvents="none">
         <NightWater width={width} height={height} cx={width / 2} cy={mongY} />
       </Animated.View>
-      <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
-        <Mongmangi frame={frame} records={state.strokes} mode={PARAMS.body} grammar={grammar} look={look} strokeInks={strokeInks} volume={volume} mourn={cardMong?.grief === true} />
-      </Canvas>
+      {!developed && (
+        <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
+          <Mongmangi frame={frame} records={state.strokes} mode={PARAMS.body} grammar={grammar} look={look} strokeInks={strokeInks} volume={volume} mourn={cardMong?.grief === true} />
+        </Canvas>
+      )}
 
       {!developed && (
         <KText style={[ui.line, { top: insets.top + height * 0.07, color: PALETTE.night.text, fontSize: 17, letterSpacing: track.serif(17) }]} pointerEvents="none" accessibilityRole="header" serif="title">
@@ -338,6 +344,14 @@ export function MorningScreen({
                 {firstDream}
               </KText>
             )}
+            {moodBridge && (
+              <View style={styles.moodCarryBox} testID="morning-mood-bridge">
+                <SealChip label={t('dayStudio.morningMoodTag', { mood: moodBridge.moodLabel })} tone="hanji" />
+                <KText style={styles.moodCarryLine} serif="title">
+                  {moodBridge.scrollLine}
+                </KText>
+              </View>
+            )}
             <KText style={[styles.lineText, { maxWidth: width - 32 }]} maxFontSizeMultiplier={1.5} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
               {text}
             </KText>
@@ -364,17 +378,15 @@ export function MorningScreen({
         </Animated.View>
       )}
       {developed && morningDoneVisible({ developed: true, cardLive, stage }) && (
-        <Animated.View style={[styles.doneWrap, { bottom: insets.bottom + 18 }, textSt]} pointerEvents="box-none" {...underIre}>
-          <Pressable
-            style={styles.doneLink}
+        <Animated.View style={[styles.doneWrap, { bottom: insets.bottom + 14 }, textSt]} pointerEvents="box-none" {...underIre}>
+          <TactileButton
+            label={t('morning.done')}
+            tone="seal"
             onPress={() => (morningNext(developed.line.kind, stage, !!ire) === 'ire' ? setStage('ire') : onDone())}
-            accessibilityRole="button"
             accessibilityLabel={t('morning.done.a11y')}
             testID="card-done"
-            hitSlop={8}
-          >
-            <KText style={styles.linkText}>{t('morning.done')}</KText>
-          </Pressable>
+            style={styles.doneBtn}
+          />
         </Animated.View>
       )}
       {developed && ire && stage === 'ire' && <IreMorning state={state} week={ire.week} sketch={ire.sketch} look={look} omitNights={omitNights} onDone={onDone} />}
@@ -401,7 +413,29 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   sheet: { position: 'absolute', borderRadius: 3, overflow: 'hidden' },
   link: { position: 'absolute', alignSelf: 'center', minHeight: 44, minWidth: 88, paddingHorizontal: 12, justifyContent: 'center', alignItems: 'center' },
-  doneWrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
+  doneWrap: { position: 'absolute', left: 20, right: 20, alignItems: 'center' },
+  doneBtn: { width: '100%', maxWidth: 280 },
+  moodCarryBox: {
+    marginBottom: 10,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 16,
+    backgroundColor: MONG_COLORS.hanjiElevated,
+    borderWidth: 1.5,
+    borderColor: MONG_COLORS.hanjiCardBorder,
+    borderBottomWidth: 3.5,
+    borderBottomColor: MONG_COLORS.hanjiCardLip,
+    alignItems: 'center',
+    gap: 6,
+    maxWidth: 340,
+  },
+  moodCarryLine: {
+    fontFamily: SERIF,
+    fontSize: 13.5,
+    lineHeight: 20,
+    color: MONG_COLORS.inkPrimary,
+    textAlign: 'center',
+  },
   doneLink: { minHeight: 44, minWidth: 88, paddingHorizontal: 12, justifyContent: 'center', alignItems: 'center' },
   foldLink: { minHeight: 44, minWidth: 88, paddingHorizontal: 12, justifyContent: 'center', alignItems: 'center', alignSelf: 'center' },
   linkText: { fontFamily: SANS, fontSize: 14, color: PALETTE.day.textSub, textDecorationLine: 'underline' },

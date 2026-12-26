@@ -1,142 +1,129 @@
-import { Canvas, Fill, Group, Oval, Rect, Shader } from '@shopify/react-native-skia';
-import { COMB_REST, PALETTE, day7ClumsyRecords, day7Records, grammarOf, selectVisual } from '@mong/core';
+import { Canvas, Fill, Group, Oval, Shader } from '@shopify/react-native-skia';
+import { CHAR2_BASE_LOOK, PALETTE, day7ClumsyRecords, day7Records, selectVisual } from '@mong/core';
 import { useMemo, useState } from 'react';
-import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { GestureDetector, useTapGesture } from 'react-native-gesture-handler';
-import Animated, { runOnJS, useAnimatedReaction, useAnimatedStyle, useDerivedValue, useSharedValue } from 'react-native-reanimated';
-import { PARAMS, clamp01, clock, ease } from '../render/clock';
-import { reduceMotion, useSyncReduceMotion } from '../render/reduceMotion';
-import { NO_GAZE, gazeOffset, type Gaze } from '../render/gaze';
-import { blinkAt, breathAt } from '../render/idle';
-import { Mongmangi, REST_FRAME, type BodyFrame } from '../render/Mongmangi';
-import { nightFx, tideFx } from '../render/shaders';
-import { ObjectIcons, ObjectLabels, Paper, SERIF, VerticalTitle, layout, styles as ui } from './ui';
-import { dayName, nightName, t } from '../i18n';
-import { localizeSerif } from '../ui/type';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated, { useAnimatedStyle, useDerivedValue, useSharedValue } from 'react-native-reanimated';
+import { PARAMS, clamp01, clock } from '../render/clock';
+import { useSyncReduceMotion } from '../render/reduceMotion';
+import { nightFx } from '../render/shaders';
+import { PlushMongmangi } from '../render/PlushMongmangi';
+import { DayStudyHero } from './day/DayStudyHero';
+import { SERIF, styles as ui } from './ui';
+import { SEAL_GLYPH, dayName, nightName, t } from '../i18n';
+import { KText, localizeSerif } from '../ui/type';
+import { CraftDock, HanjiCard, MONG_COLORS, SealChip, WarmBubble } from '../ui/v2';
+import { pickSnackOrPetReaction, pickTodayMungsilVisit, studyTimeSlotKst, type MongSnackOrPetAction } from '../content/daytimeContent';
+import { MUNGSIL_FRIENDS } from '../assets/plushRegistry';
 
-const TIDE_NORMAL_MS = 2400;
-const TIDE_RM_MS = 400;
-
-/**
- * 낮 홈 ↔ 밤 수면. 연적 탭 → 아래에서 조수 2400ms(아트 5절). 몽망이를 물로 끌어다 넣는 조작은 없다.
- * ?screen=night 이면 밤으로 시작(첫 밤 안심 문구 3초 포함).
- */
 export function HomeScreen({ day, startNight }: { day: number; startNight: boolean }) {
-  const { width, height } = useWindowDimensions();
   useSyncReduceMotion();
-  const L = layout(width, height);
-  const records = useMemo(() => (day >= 7 ? (PARAMS.pose === 'clumsy' ? day7ClumsyRecords : day7Records)(PARAMS.attach) : []), [day]);
-  const grammar = useMemo(() => grammarOf(PARAMS.grammar), []);
-  const vis = selectVisual({ phase: 'awake', strokes: records });
-  const s = vis.coreScale;
-  const ox = L.cx;
-  const oy = L.oyFor(s);
-
-  const tideAt = useSharedValue(startNight ? -1e9 : 1e12);
-  const gaze = useSharedValue<Gaze>(NO_GAZE);
-  const ripple = useSharedValue({ x: 0, y: 0, at: -1e9 });
-  const [phase, setPhase] = useState<'day' | 'tide' | 'night'>(startNight ? 'night' : 'day');
+  const insets = useSafeAreaInsets();
+  const [phase, setPhase] = useState<'day' | 'night'>(startNight ? 'night' : 'day');
+  const [petCount, setPetCount] = useState(0);
+  const [pose, setPose] = useState<'01-idle-welcome' | '03-eat-snack' | '04-pet-purr'>('01-idle-welcome');
+  const [bubble, setBubble] = useState(() => pickSnackOrPetReaction('pet', 0).dialogue);
   const nightAt = useSharedValue(startNight ? 0 : 1e12);
+  const nowMs = Date.now();
+  const daySlot = studyTimeSlotKst(nowMs);
+  const visit = useMemo(() => pickTodayMungsilVisit(nowMs), [nowMs]);
+  const records = useMemo(() => (day >= 7 ? (PARAMS.pose === 'clumsy' ? day7ClumsyRecords : day7Records)(PARAMS.attach) : []), [day]);
+  const vis = selectVisual({ phase: 'awake', strokes: records });
+  void vis;
+  void CHAR2_BASE_LOOK;
 
-  const level = useDerivedValue(() => {
-    const rm = reduceMotion.value;
-    const tideMs = rm ? TIDE_RM_MS : TIDE_NORMAL_MS;
-    return rm ? clamp01((clock.value - tideAt.value) / tideMs) : ease((clock.value - tideAt.value) / tideMs);
-  });
-  const nightK = useDerivedValue(() => (reduceMotion.value ? level.value : clamp01((level.value - 0.3) / 0.35)));
+  const onPet = () => {
+    const next = petCount + 1;
+    setPetCount(next);
+    setPose('04-pet-purr');
+    setBubble(pickSnackOrPetReaction('pet', next).dialogue);
+  };
 
-  useAnimatedReaction(
-    () => level.value >= 1,
-    (done, prev) => {
-      if (done && !prev) {
-        if (nightAt.value > 1e11) nightAt.value = clock.value;
-        runOnJS(setPhase)('night');
-      }
-    },
-  );
+  const onSnack = (action: MongSnackOrPetAction) => {
+    const next = petCount + 1;
+    setPetCount(next);
+    setPose('03-eat-snack');
+    setBubble(pickSnackOrPetReaction(action, next).dialogue);
+  };
 
-  const tap = useTapGesture({
-    onActivate: (e) => {
-      'worklet';
-      const t = clock.value;
-      if (level.value <= 0 && Math.abs(e.x - width * 0.8) < 34 && Math.abs(e.y - L.objectsY) < 40) {
-        tideAt.value = t; // 연적 = 물 한 방울: 물이 몽망이에게 온다
-        runOnJS(setPhase)('tide');
-        return;
-      }
-      if (level.value >= 1) {
-        ripple.value = { x: e.x, y: e.y, at: t }; // 밤 수면 터치: 잔물결만, 눈은 뜨지 않음
-        return;
-      }
-      gaze.value = { x: e.x, y: e.y, at: t, holdMs: 1500 };
-    },
-  });
-
-  const frame = useDerivedValue<BodyFrame>(() => {
-    const t = clock.value;
-    const nk = nightK.value;
-    const b = reduceMotion.value ? 0 : breathAt(t, nk > 0.5 ? 4400 : 3200);
-    const g = gazeOffset(gaze.value, t, ox, oy, L.wpx);
-    const bl = nk > 0.5 ? 0 : blinkAt(t);
-    // 밤: 수면 위에 떠서 아주 천천히 오르내림(잠기지 않음)
-    const bob = nk * Math.sin(t / 1400) * 0.012;
-    return {
-      ...REST_FRAME,
-      ox,
-      oy: oy - bob * L.wpx,
-      wpx: L.wpx,
-      s,
-      combN: records.length,
-      comb: { ...COMB_REST, angle: COMB_REST.angle - 18 * nk, wobble0: b * 1.2, wobble1: b * 0.9, wobble2: b * 0.6 },
-      sx: 1 - 0.01 * b + 0.04 * nk,
-      sy: 1 + 0.02 * b - 0.04 * nk,
-      tilt: g.tilt,
-      gx: g.gx * (1 - nk),
-      gy: g.gy * (1 - nk),
-      blink: bl,
-      eyeA: 'open',
-      eyeB: 'closed',
-      eyeMix: nk,
-      night: nk,
-      ringAlpha: 1 - nk,
-      attachK: records.map(() => 1),
-      fresh: records.map(() => 0),
-    };
-  });
-
-  // 조수 마스크: 알파 1 = 아직 한지
-  const tideU = useDerivedValue(() => ({ res: [width, height], level: level.value, time: clock.value / 1000 }));
-  const dim = useDerivedValue(() => nightK.value);
-  const title = day >= 7 ? t('day.title', { day: dayName(6) }) : '';
+  if (phase === 'night') {
+    return (
+      <View style={[styles.root, styles.nightRoot, { paddingTop: insets.top + 14, paddingBottom: insets.bottom + 14 }]} testID="home">
+        <View style={styles.topBar}>
+          <SealChip label={nightName(day >= 7 ? 6 : 0)} tone="night" serif />
+          <SealChip label={t('dayStudio.sky.night')} tone="night" dotColor={MONG_COLORS.nightGold} />
+        </View>
+        <View style={styles.nightStage}>
+          <WarmBubble text={t('night.soothe')} night tailAlign="center" style={styles.nightBubble} />
+          <PlushMongmangi pose="08-night-sleep" size={204} nightGlow testID="night-home-plush" />
+          <Soothe since={nightAt} />
+        </View>
+        <HanjiCard tone="night" style={styles.nightNoteCard}>
+          <KText style={styles.nightHintText} serif="title">
+            {t('dayStudio.walk.quietNotice')}
+          </KText>
+        </HanjiCard>
+        <CraftDock
+          night
+          slots={[
+            { id: 'care', label: t('dayStudio.dock.care'), propId: 'tool-inkstone', disabled: true, onPress: () => {} },
+            { id: 'mood', label: t('dayStudio.dock.mood'), propId: 'tool-brush', disabled: true, onPress: () => {} },
+            { id: 'sleep', label: t('dayStudio.dock.sleep'), propId: 'prop-moon-lantern', active: true, onPress: () => setPhase('day') },
+          ]}
+        />
+      </View>
+    );
+  }
 
   return (
-    <GestureDetector gesture={tap}>
-      <View style={[styles.root, { backgroundColor: PALETTE.night.bg }]} testID="home">
-        {phase !== 'day' && <NightWater width={width} height={height} cx={ox} cy={oy} />}
-        <Canvas style={StyleSheet.absoluteFill}>
-          <Group layer>
-            <Paper width={width} height={height} />
-            {/* 조수: 아래에서 위로 물이 차오른다 */}
-            <Rect x={0} y={0} width={width} height={height} blendMode="dstIn">
-              <Shader source={tideFx} uniforms={tideU} />
-            </Rect>
-          </Group>
-          {phase !== 'day' && <NightRings frameOx={ox} frameOy={oy} wpx={L.wpx} s={s} nightK={nightK} ripple={ripple} strokes={records.length} />}
-          <Mongmangi frame={frame} records={records} mode={PARAMS.body} grammar={grammar} />
-          <ObjectIcons width={width} y={L.objectsY} color={PALETTE.day.text} dim={dim} />
-        </Canvas>
-        {phase === 'day' && <ObjectLabels width={width} y={L.objectsY} color={PALETTE.day.textSub} />}
-        {phase === 'day' && title !== '' && <VerticalTitle text={title} color={PALETTE.day.text} />}
-        {phase === 'night' && (
-          <>
-            <Text style={[ui.line, { top: '14%', color: PALETTE.night.text, fontSize: 16 }]} pointerEvents="none">
-              {nightName(day >= 7 ? 6 : 0)}
-            </Text>
-            <Soothe since={nightAt} />
-          </>
-        )}
-      </View>
-    </GestureDetector>
+    <View style={[styles.root, styles.dayRoot]} testID="home">
+      <ScrollView
+        contentContainerStyle={[styles.dayContent, { paddingTop: insets.top + 12, paddingBottom: insets.bottom + 14 }]}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.topBar}>
+          <SealChip label={day >= 7 ? t('day.title', { day: dayName(6) }) : dayName(0)} tone="hanji" dotColor="#E89B4F" />
+          <View style={styles.topRight}>
+            <SealChip label={t('dayStudio.dropCount', { n: 12 })} tone="drop" />
+            <SealChip label={SEAL_GLYPH} tone="seal" serif compactSquare />
+          </View>
+        </View>
+
+        <DayStudyHero
+          timeSlot={daySlot === 'night' ? 'day' : daySlot}
+          pose={pose}
+          speechText={visit ? visit.friendDialogue : bubble}
+          bounceKey={petCount}
+          shelfProps={['prop-moon-lantern', 'snack-yuja-tea']}
+          visitorFriendId={visit?.friendId ?? 'poksom'}
+          onPet={onPet}
+          onSnack={onSnack}
+        />
+
+        <HanjiCard style={styles.visitorCard}>
+          <KText style={styles.visitorText} serif="title">
+            {t('dayStudio.visitorBanner', { name: visit ? visit.friendNameKr : t(MUNGSIL_FRIENDS.poksom.nameKey) })}
+          </KText>
+        </HanjiCard>
+
+        <CraftDock
+          slots={[
+            { id: 'care', label: t('dayStudio.dock.care'), propId: 'tool-inkstone', onPress: onPet },
+            { id: 'mood', label: t('dayStudio.dock.mood'), propId: 'tool-brush', onPress: () => onSnack('snack_yakgwa') },
+            { id: 'friends', label: t('dayStudio.dock.friends'), propId: 'snack-gotgam', onPress: () => onSnack('snack_gotgam') },
+            {
+              id: 'sleep',
+              label: t('dayStudio.dock.sleep'),
+              propId: 'prop-moon-lantern',
+              onPress: () => {
+                nightAt.value = clock.value;
+                setPhase('night');
+              },
+            },
+          ]}
+        />
+      </ScrollView>
+    </View>
   );
 }
 
@@ -226,4 +213,17 @@ function TouchRipple({ ripple, wpx }: { ripple: { value: { x: number; y: number;
   return <Oval rect={rect} style="stroke" strokeWidth={1} color="#6A7294" opacity={op} />;
 }
 
-const styles = StyleSheet.create({ root: { flex: 1 } });
+const styles = StyleSheet.create({
+  root: { flex: 1 },
+  dayRoot: { backgroundColor: MONG_COLORS.hanjiBase },
+  dayContent: { paddingHorizontal: 16, gap: 12 },
+  nightRoot: { backgroundColor: MONG_COLORS.nightSurface, paddingHorizontal: 16, justifyContent: 'space-between' },
+  topBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  topRight: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  nightStage: { alignItems: 'center', justifyContent: 'center', gap: 18, paddingVertical: 16 },
+  nightBubble: { maxWidth: 280 },
+  nightNoteCard: { padding: 14 },
+  nightHintText: { fontFamily: SERIF, fontSize: 13.5, lineHeight: 20, color: MONG_COLORS.nightTextSub, textAlign: 'center' },
+  visitorCard: { paddingVertical: 11, paddingHorizontal: 14 },
+  visitorText: { fontFamily: SERIF, fontSize: 14, color: MONG_COLORS.inkPrimary },
+});

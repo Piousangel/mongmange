@@ -1,6 +1,7 @@
 import { BlurMask, Canvas, Oval } from '@shopify/react-native-skia';
 import {
   ASSIST_DEFAULT,
+  CHAR2_BASE_LOOK,
   COMB_REST,
   assistStroke,
   clampChoice,
@@ -34,7 +35,8 @@ import { NO_GAZE, gazeOffset, type Gaze } from '../render/gaze';
 import { blinkAt, breathAt, wobble } from '../render/idle';
 import { Mongmangi, REST_FRAME, type BodyFrame } from '../render/Mongmangi';
 import { sound } from '../audio/sound';
-import { Caption, ObjectIcons, ObjectLabels, Paper, SANS, layout } from './ui';
+import { Caption, Paper, SANS, layout } from './ui';
+import { CraftDock } from '../ui/v2';
 import { t } from '../i18n';
 import { KText, useFontScale } from '../ui/type';
 import { StrokeDevBar, StudyMark } from './StrokeDevBar';
@@ -250,7 +252,6 @@ export function StrokeScreen({ initial, game }: { initial: number; game?: Stroke
   });
 
   const light = useDerivedValue(() => 1.02);
-  const halfDim = useDerivedValue(() => 0.5);
   const frame = useDerivedValue<BodyFrame>(() => {
     const rm = reduceMotion.value;
     const t = clock.value;
@@ -363,13 +364,37 @@ export function StrokeScreen({ initial, game }: { initial: number; game?: Stroke
                 <BlurMask blur={14} style="normal" />
               </Oval>
             )}
-            <Mongmangi frame={frame} records={records} live={live} mode={PARAMS.body} grammar={grammar} look={game?.look} strokeInks={game?.strokeInks} />
-            <ObjectIcons width={width} y={L.objectsY} color={PALETTE.day.text} dim={halfDim} order={order} />
+            <Mongmangi frame={frame} records={records} live={live} mode={PARAMS.body} grammar={grammar} look={game?.look ?? CHAR2_BASE_LOOK} strokeInks={game?.strokeInks} />
           </Canvas>
-          <ObjectLabels width={width} y={L.objectsY} color={PALETTE.day.textSub} labels={labels} order={order} />
           {!game && <Caption text={caption} color={PALETTE.day.textSub} />}
         </View>
       </GestureDetector>
+      <View style={[styles.dockWrap, { bottom: insets.bottom + 14 }]} pointerEvents="box-none">
+        <CraftDock
+          slots={[
+            {
+              id: 'brush',
+              label: labels[0]!,
+              propId: 'tool-brush',
+              active: true,
+              onPress: () => game?.onBrushTap(),
+            },
+            {
+              id: 'inkstone',
+              label: labels[1]!,
+              propId: 'tool-inkstone',
+              onPress: () => {},
+            },
+            {
+              id: 'dropper',
+              label: labels[2]!,
+              propId: 'prop-moon-lantern',
+              disabled: !!game?.v3,
+              onPress: () => game?.onJarTap(),
+            },
+          ]}
+        />
+      </View>
       {assist !== null && (
         // 보이는 사용자용 두 점 고르기. 스크린리더에는 숨긴다(두 번 탭이 같은 가운데 점이 된다 — C10-③)
         <Pressable
@@ -575,6 +600,7 @@ function JarBreath() {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
+  dockWrap: { position: 'absolute', left: 16, right: 16 },
   objHit: { position: 'absolute', width: 80, height: 72, alignItems: 'center' },
   jarRing: { marginTop: 6, width: 52, height: 52, borderRadius: 26, borderWidth: 1.5, borderColor: PALETTE.day.textSub },
   info: { position: 'absolute', top: 40, left: 10, right: 10, fontSize: 10, color: '#7a7066', fontFamily: SANS },

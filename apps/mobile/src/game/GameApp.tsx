@@ -11,6 +11,12 @@ import { GameHome, type RevealStage } from '../screens/GameHome';
 import { IntroScreen, type IntroBeat } from '../screens/IntroScreen';
 import { MorningScreen } from '../screens/MorningScreen';
 import { NoteSheet } from '../screens/NoteSheet';
+import { BreatheCareSheet } from '../screens/day/BreatheCareSheet';
+import { MoodInkSheet } from '../screens/day/MoodInkSheet';
+import { WalkMungsilSheet } from '../screens/day/WalkMungsilSheet';
+import { evaluateDayStudioGuard } from '../dayStudio/dayStudioGuard';
+import { selectDayMoodInk, useDayStudio } from '../dayStudio/dayStudioStore';
+import { MOOD_META, pickMoodBridgeById } from '../content/daytimeContent';
 import { CloudSheetHost, cloudRowState } from '../screens/CloudSheet';
 import { MyDataSheet } from '../screens/MyDataSheet';
 import { useCloudDeps } from '../cloud';
@@ -36,7 +42,7 @@ import { DevPanel } from './DevPanel';
 import { INTERNAL_TEST, devMenuMode } from '../buildKind';
 import { cancelMealNudge, cancelMorning, openSettings, permission, requestPermission, scheduleMorning } from './notify';
 import { cancelMealNudgeOnOpen, syncMealNudgeOnBackground } from './mealNudgeFlow';
-import { boot, dispatch, getSnapshot, getV3, goBackground, goForeground, install, isV3Mode, now, onEffects, readBusyOpenNow, saveBusyOpenNow, setMeta, takeBootGreeting, tickNow, tzOffsetNow, useGame } from './store';
+import { boot, devSleepCycle, dispatch, getSnapshot, getV3, goBackground, goForeground, install, isV3Mode, now, onEffects, readBusyOpenNow, saveBusyOpenNow, setMeta, takeBootGreeting, tickNow, tzOffsetNow, useGame } from './store';
 import { InkstoneSheet, WordSheet, type WordPick } from '../screens/V3Sheets';
 import { CrisisContactsSheet, CrisisNote } from '../screens/CrisisSheet';
 import { CRISIS_SESSION_INITIAL, crisisOnWake, dismissCrisisNote, isCrisisDay, isCrisisRestrictedCard, onCrisisInterpretation, type CrisisSessionState } from './crisisFlow';
@@ -174,6 +180,11 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
   const [noteOpen, setNoteOpen] = useState(false);
   const [noteViewerOpen, setNoteViewerOpen] = useState(false);
   const [noteTagOpen, setNoteTagOpen] = useState(false);
+  const [careSheetOpen, setCareSheetOpen] = useState(false);
+  const [moodSheetOpen, setMoodSheetOpen] = useState(false);
+  const [walkSheetOpen, setWalkSheetOpen] = useState(false);
+  const dayStudio = useDayStudio();
+  const demoApplied = useRef(false);
   /** K3 위기 안전 바닥 · strong 쪽지(메모리 전용, 세이브·클라우드 흔적 0) */
   const [crisisSession, setCrisisSession] = useState<CrisisSessionState>(CRISIS_SESSION_INITIAL);
   const crisisSessionRef = useRef<CrisisSessionState>(CRISIS_SESSION_INITIAL);
@@ -1043,6 +1054,54 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
       }
     : null;
 
+  // 개발 웹 프리뷰(?demo=day|care|mood|walk|night|morning|supporter|settings): 캡처·육안 검수용 결정적 진입(운영 빌드에서는 0 동작)
+  useEffect(() => {
+    if (!__DEV__ || Platform.OS !== 'web' || typeof window === 'undefined' || demoApplied.current) return;
+    const demo = new URLSearchParams(window.location.search).get('demo');
+    if (!demo) return;
+    demoApplied.current = true;
+    if (!getSnapshot().state) {
+      install({ x: 0, y: 0 });
+    }
+    setMeta({ notifAsked: true });
+    if (demo === 'care') setCareSheetOpen(true);
+    else if (demo === 'mood') setMoodSheetOpen(true);
+    else if (demo === 'walk') setWalkSheetOpen(true);
+    else if (demo === 'settings') setNoteOpen(true);
+    else if (demo === 'night') {
+      selectDayMoodInk('calm', now());
+      dispatch({ type: 'putToSleep' });
+    } else if (demo === 'morning') {
+      selectDayMoodInk('warm', now());
+      devSleepCycle();
+      dispatch({ type: 'developCard' });
+    }
+    return undefined;
+  }, []);
+
+  const dayStudioGuardDecision = useMemo(
+    () =>
+      evaluateDayStudioGuard({
+        nowMs: nowT,
+        phase: state?.phase === 'asleep' ? 'asleep' : 'awake',
+        isCrisis: state ? isCrisisDay(crisisSession, state.dayIndex) : false,
+        isMourn: mournNow,
+        visitorsEnabled: dayStudio.visitors.enabled,
+        isOnboarding: kind === 'intro',
+      }),
+    [nowT, state, crisisSession, mournNow, dayStudio.visitors.enabled, kind],
+  );
+
+  const activeMoodBridge = useMemo(() => {
+    if (!dayStudio.moodInk) return null;
+    const bridge = pickMoodBridgeById(dayStudio.moodInk.moodId, nowT);
+    const metaMood = MOOD_META[dayStudio.moodInk.moodId];
+    return {
+      bridge,
+      moodLabel: t(metaMood.labelKey),
+    };
+  }, [dayStudio.moodInk, nowT]);
+
   let body: ReactNode;
   if (snap.futureSave) {
     // 옛 빌드로 내려감: 인트로(첫 탭 = 설치)로 가면 본 세이브를 덮어쓴다 → 안내만(리뷰 M-5)
@@ -1096,6 +1155,7 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
         volume={v3On}
         shareRestricted={isCrisisRestrictedCard(crisisSession, state.dayIndex, developed?.card)}
         nowMs={nowT}
+        moodBridge={activeMoodBridge ? { moodLabel: activeMoodBridge.moodLabel, scrollLine: activeMoodBridge.bridge.morningHanjiScroll } : null}
         look={look}
         strokeInks={strokeInks}
         title={full ? (v3.isComplete(full) ? t('v3.complete') : t('v3.morning', { n: Math.max(1, full.v3.life.slept) })) : undefined}
@@ -1178,6 +1238,14 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
         gentleNote={gentleNote}
         quietActive={quietActive}
         releasing={release !== null}
+        dayStudio={{
+          onOpenCare: () => setCareSheetOpen(true),
+          onOpenMood: () => setMoodSheetOpen(true),
+          onOpenWalk: () => setWalkSheetOpen(true),
+          showVisitors: dayStudioGuardDecision.showMungsilVisitors,
+          nightIsolated: dayStudioGuardDecision.nightIsolated,
+          moodHint: activeMoodBridge ? { moodLabel: activeMoodBridge.moodLabel, whisper: activeMoodBridge.bridge.nightWhisper } : null,
+        }}
         actions={{
           onBrush: () => {
             if (sleepRelease.current?.isActive()) return;
@@ -1283,7 +1351,7 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
             covered={wordSheet.cover}
             ink={v3.inkCells(full)}
             names={state?.name?.text ? [state.name.text] : []}
-            chips={wordChipsShown(state?.cards.length ?? 0) ? chipsThatFit(WORD_CHIP_KEYS.map((k) => t(k)), v3.inkCells(full)) : undefined}
+            chips={wordChipsShown(state?.cards.length ?? 0) ? chipsThatFit(WORD_CHIP_KEYS.map((k) => t(k)), v3.inkCells(full)) : activeMoodBridge ? chipsThatFit(activeMoodBridge.bridge.suggestedWordChips, v3.inkCells(full)) : undefined}
             onClose={() => setWordSheet(wordSheetClose)}
             onPick={(p) => {
               // 12-02 결정 1: 긋기 단계 없음 — 시트를 닫고 바로 건넨다. 붓이 스스로 몽망이에게 닿는 연출은 wordAccepted의 대답 신호(붓 칸에서)
@@ -1475,6 +1543,28 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
         />
       )}
       <CrisisContactsSheet visible={crisisSheetOpen} onClose={() => setCrisisSheetOpen(false)} />
+      {kind === 'day' && state && (
+        <>
+          <BreatheCareSheet
+            visible={careSheetOpen}
+            nowMs={nowT}
+            mourn={mournNow || dayStudioGuardDecision.crisisOrMournQuiet}
+            onClose={() => setCareSheetOpen(false)}
+          />
+          <MoodInkSheet
+            visible={moodSheetOpen}
+            nowMs={nowT}
+            onClose={() => setMoodSheetOpen(false)}
+          />
+          <WalkMungsilSheet
+            visible={walkSheetOpen}
+            nowMs={nowT}
+            allowVisitors={dayStudioGuardDecision.showMungsilVisitors}
+            allowWalkLetters={dayStudioGuardDecision.showWalkLetters}
+            onClose={() => setWalkSheetOpen(false)}
+          />
+        </>
+      )}
       {METRICS_SETTING_CONNECTED && <MetricsSheet visible={metricsOpen} onClose={() => setMetricsOpen(false)} kv={kv} now={now} tzOffsetMin={tzOffsetNow} />}
       {cloudFlag && cloudDeps && (
         <MyDataSheet

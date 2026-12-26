@@ -92,7 +92,7 @@ export function ShareBar({
     <Pressable
       key={kind}
       onPress={() => void run(kind)}
-      style={[styles.btn, busy !== null && busy !== kind && styles.dim]}
+      style={[styles.btn, dark && styles.btnDark, busy !== null && busy !== kind && styles.dim]}
       accessibilityRole="button"
       accessibilityLabel={a11y}
       accessibilityState={{ busy: busy === kind, disabled: busy !== null }}
@@ -122,8 +122,25 @@ export function ShareBar({
 const styles = StyleSheet.create({
   bar: { marginTop: 10, alignItems: 'center', gap: 6 },
   row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
-  btn: { minHeight: 44, paddingHorizontal: 16, justifyContent: 'center', alignItems: 'center', borderRadius: 22, borderWidth: StyleSheet.hairlineWidth, borderColor: PALETTE.day.wash },
+  btn: {
+    minHeight: 46,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderRadius: 16,
+    backgroundColor: '#FFFDF8',
+    borderWidth: 1.5,
+    borderColor: '#DDD0BC',
+    borderBottomWidth: 3.5,
+    borderBottomColor: '#C8B69D',
+  },
+  btnDark: {
+    backgroundColor: '#242F4D',
+    borderColor: '#3A4A73',
+    borderBottomColor: '#101627',
+  },
   dim: { opacity: 0.45 },
-  text: { fontFamily: SANS, fontSize: 13, color: PALETTE.day.textSub },
+  text: { fontFamily: SANS, fontSize: 13, fontWeight: '700', color: '#231F1C' },
   note: { fontFamily: SANS, fontSize: 12, color: PALETTE.day.textSub, textAlign: 'center' },
 });

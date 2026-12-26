@@ -1,0 +1,173 @@
+// 5색 기분 먹물 3D 도장 칩(MoodChip): 3초 1탭 기분 기록용(따뜻·고요·설렘·복잡·흐림).
+import { Pressable, StyleSheet, View } from 'react-native';
+import { MOOD_META, type MongMoodId } from '../../content/daytimeContent';
+import { t } from '../../i18n';
+import { KText, SANS, SERIF } from '../type';
+import { MONG_COLORS } from './mongTokens';
+import { triggerTactileHaptic } from './TactileButton';
+
+export interface MoodChipProps {
+  moodId: MongMoodId;
+  selected: boolean;
+  selectedBadgeLabel?: string;
+  compact?: boolean;
+  onPress: (moodId: MongMoodId) => void;
+  testID?: string;
+}
+
+export function MoodChip({
+  moodId,
+  selected,
+  selectedBadgeLabel,
+  compact = false,
+  onPress,
+  testID,
+}: MoodChipProps) {
+  const meta = MOOD_META[moodId];
+  const title = t(meta.labelKey);
+  const sub = t(meta.descKey);
+  const glyph = title.slice(0, 1);
+
+  if (compact) {
+    return (
+      <Pressable
+        onPress={() => {
+          triggerTactileHaptic('tonal');
+          onPress(moodId);
+        }}
+        accessibilityRole="button"
+        accessibilityLabel={title}
+        accessibilityState={{ selected }}
+        testID={testID ?? `mood-chip-compact-${moodId}`}
+        style={({ pressed }) => [
+          styles.compactBtn,
+          {
+            backgroundColor: selected ? meta.inkHex : MONG_COLORS.hanjiElevated,
+            borderColor: selected ? meta.inkHex : MONG_COLORS.hanjiCardBorder,
+            borderBottomColor: selected ? meta.lipHex : MONG_COLORS.hanjiCardLip,
+          },
+          pressed && styles.pressed,
+        ]}
+      >
+        <View style={[styles.compactDot, { backgroundColor: selected ? MONG_COLORS.hanjiElevated : meta.inkHex }]} />
+        <KText
+          style={[styles.compactText, { color: selected ? MONG_COLORS.hanjiElevated : MONG_COLORS.inkPrimary }]}
+          numberOfLines={1}
+          maxFontSizeMultiplier={1.3}
+        >
+          {title}
+        </KText>
+      </Pressable>
+    );
+  }
+
+  return (
+    <Pressable
+      onPress={() => {
+        triggerTactileHaptic('primary');
+        onPress(moodId);
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={t('dayStudio.mood.a11y', { title, sub })}
+      accessibilityState={{ selected }}
+      testID={testID ?? `mood-stamp-${moodId}`}
+      style={({ pressed }) => [
+        styles.stamp,
+        {
+          backgroundColor: meta.inkHex,
+          borderColor: selected ? MONG_COLORS.inkPrimary : meta.inkHex,
+          borderBottomColor: meta.lipHex,
+        },
+        selected && styles.stampSelected,
+        pressed && styles.pressed,
+      ]}
+    >
+      <View pointerEvents="none" style={styles.specular} />
+      {selected && selectedBadgeLabel ? (
+        <View style={styles.badge}>
+          <KText style={[styles.badgeText, { color: meta.lipHex }]} maxFontSizeMultiplier={1.2}>
+            {selectedBadgeLabel}
+          </KText>
+        </View>
+      ) : null}
+      <View style={styles.orb}>
+        <KText style={styles.orbText} serif="title" maxFontSizeMultiplier={1.2}>
+          {glyph}
+        </KText>
+      </View>
+      <KText style={styles.title} maxFontSizeMultiplier={1.35}>
+        {title}
+      </KText>
+      <KText style={styles.sub} numberOfLines={1} maxFontSizeMultiplier={1.25}>
+        {sub}
+      </KText>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  compactBtn: {
+    minHeight: 38,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 999,
+    borderWidth: 1.5,
+    borderBottomWidth: 3,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  compactDot: { width: 9, height: 9, borderRadius: 5 },
+  compactText: { fontFamily: SANS, fontSize: 12, fontWeight: '700' },
+  stamp: {
+    flex: 1,
+    minHeight: 88,
+    borderRadius: 16,
+    paddingVertical: 11,
+    paddingHorizontal: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    borderWidth: 2,
+    borderBottomWidth: 4.5,
+    shadowColor: '#2A1D12',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.16,
+    shadowRadius: 8,
+    elevation: 4,
+    overflow: 'hidden',
+  },
+  stampSelected: { borderWidth: 2.5, transform: [{ translateY: 1 }] },
+  specular: {
+    position: 'absolute',
+    top: 0,
+    left: 10,
+    right: 10,
+    height: 1.5,
+    backgroundColor: 'rgba(255, 255, 255, 0.42)',
+  },
+  badge: {
+    position: 'absolute',
+    top: 5,
+    right: 6,
+    backgroundColor: MONG_COLORS.hanjiElevated,
+    borderRadius: 999,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+  },
+  badgeText: { fontFamily: SANS, fontSize: 10, fontWeight: '700' },
+  orb: {
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: 'rgba(255, 255, 255, 0.24)',
+    borderWidth: 1.5,
+    borderColor: 'rgba(255, 255, 255, 0.6)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  orbText: { fontFamily: SERIF, fontSize: 12, color: MONG_COLORS.hanjiElevated, fontWeight: '700' },
+  title: { fontFamily: SANS, fontSize: 13, fontWeight: '700', color: MONG_COLORS.hanjiElevated },
+  sub: { fontFamily: SANS, fontSize: 10.5, color: 'rgba(255, 253, 248, 0.92)' },
+  pressed: { transform: [{ translateY: 2 }], opacity: 0.92 },
+});

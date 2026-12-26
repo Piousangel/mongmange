@@ -26,11 +26,9 @@ import {
   type SkPoint,
 } from '@shopify/react-native-skia';
 import {
-  COMB_REST,
   PALETTE,
   buildDreamScene,
   buildRibbon,
-  combStrands,
   coreOutline,
   dreamCardLayout,
   eyeCenters,
@@ -70,6 +68,7 @@ import {
   tailBrush,
   CHAR2_RASTER,
 } from '@mong/core';
+import { getPlushSkiaPose, usePlushSkiaPose } from '../plushSkia';
 import { charRasters, useCharRasters } from '../charRasters';
 import { Image as SkImageNode } from '@shopify/react-native-skia';
 import { useMemo } from 'react';
@@ -333,15 +332,10 @@ function deckleRect(x: number, y: number, w: number, h: number, amp: number, ste
 /** 몽망이(감은 눈 — 꿈꾸는 중) 기하. 단위 W, 핵 중심 원점. 획 옷은 그리지 않는다 — 밤새 물에 풀려 마블링(획 빗질)이 됐다 */
 function bodyGeometry(nStrokes: number, s: number, comb = true, shape?: BodyShape, eyeScale0 = 1, combScale = 1) {
   const core = polyPath(coreOutline(s, 160, shape?.core));
-  // 썸네일 LOD(D-24): 빗 굵기·감은 눈 ×1.3까지(작은 카드에서 눈 호 두께 0.03W가 1px 아래로 내려가 사라지지 않게). 정본은 배율 1
-  // 정본 래스터 몸이면 두 가닥은 래스터에 있다(벡터 가닥 0 — 꼬리만)
-  const rasterBody = comb && !!shape?.char2 && charRasters() !== null;
-  const combs = comb && !rasterBody
-    ? combStrands(nStrokes, s, COMB_REST, shape).map((st) => buildRibbon(st.pts, { widths: combScale === 1 ? st.widths : st.widths.map((w) => w * combScale), roundStart: true, roundEnd: true }))
-    : [];
-  // 캐릭터 정본 v2(shape.char2): 꿈꾸는 몸 = 잠 → 붓 꼬리 T3(감음 · 움직임 0, 애도 날도 같음). 감은 정수리 가운데(그림은 몸 위에 따로)
+  // 3D 부클 플러시 전환: 구형 옆 작대기(combStrands) 영구 제거(0가닥)
+  const combs: Ribbon[] = [];
   const c2 = comb && shape?.char2 ? shape : null;
-  if (c2 && !charRasters()?.tails) {
+  if (c2 && !charRasters()?.tails && !getPlushSkiaPose('08-night-sleep')) {
     for (const tl of tailBrush(s, TAIL_T3, c2)) combs.push(buildRibbon(tl.pts, { widths: combScale === 1 ? tl.widths : tl.widths.map((w) => w * combScale), roundStart: true, roundEnd: true }));
   }
   const rb = c2 ? rasterGeo(s, c2) : null;
@@ -1157,6 +1151,28 @@ function Companion({ t, blob, hold = null, night = false }: { t: object[]; blob:
 }
 
 function Drop({ t, geo, color = PALETTE.day.body, eyes = true, night = false, grief = false }: { t: object[]; geo: BodyGeo; color?: string; eyes?: boolean; night?: boolean; /** 애도 날(캐릭터 정본 v2 감 = 먹색 엷게) */ grief?: boolean }) {
+  const plush = getPlushSkiaPose(grief ? '05-day-nap' : '08-night-sleep');
+  if (plush) {
+    const scaleS = geo.rb?.s ?? 1;
+    const plushRect = { x: -1.1 * scaleS, y: -1.2 * scaleS, width: 2.2 * scaleS, height: 2.2 * scaleS };
+    return (
+      <Group transform={t as never}>
+        {night && <Circle cx={0} cy={-0.1 * scaleS} r={1.05 * scaleS} color={PALETTE.night.gold} opacity={0.14} />}
+        <SkImageNode image={plush} rect={plushRect} fit="contain">
+          {grief ? (
+            <ColorMatrix
+              matrix={[
+                0.72, 0.2, 0.08, 0, 0,
+                0.2, 0.72, 0.08, 0, 0,
+                0.2, 0.2, 0.6, 0, 0,
+                0, 0, 0, 0.9, 0,
+              ]}
+            />
+          ) : null}
+        </SkImageNode>
+      </Group>
+    );
+  }
   const earMode: 'day' | 'night' | 'grief' = grief ? 'grief' : night ? 'night' : 'day';
   if (night && geo.rb && charRasters()) {
     // 밤 카드 · 래스터 몸(리뷰 1): 벡터 가닥 · 꼬리가 빠졌으므로 래스터로 — 달빛 테(같은 알파를 테 굵기 절반만큼 부풀림) → 몸
@@ -1288,10 +1304,14 @@ export function DreamCardArt({ art }: { art: DreamArt }) {
         )}
         {art.bg && art.mong ? (
           <>
-            {/* v3 바탕: 발치 그림자 → 먹 질감 몸 → 앞 풀(몸 위) */}
+            {/* v3 바탕: 발치 그림자 → 3D 부클 플러시 몸 → 앞 풀(몸 위) */}
             <FootShadow cx={c0.x} bottom={art.mong.bottom} bodyW={art.mong.bodyW} />
             {art.objectInk && <ObjectInk o={art.objectInk} />}
-            <InkBody t={bodyT} geo={art.body} color={art.mong.color} s={art.scene.body.s} matte={art.mong.matte} />
+            {getPlushSkiaPose(art.mong.matte ? '05-day-nap' : '08-night-sleep') ? (
+              <Drop t={bodyT} geo={art.body} color={art.mong.color} grief={art.mong.matte === true} />
+            ) : (
+              <InkBody t={bodyT} geo={art.body} color={art.mong.color} s={art.scene.body.s} matte={art.mong.matte} />
+            )}
             <CardBgFront bg={art.bg} W={W} />
           </>
         ) : (
@@ -1373,13 +1393,12 @@ export function DreamCardArt({ art }: { art: DreamArt }) {
             <Circle key={i} cx={d.x} cy={d.y} r={d.r} color={nightArt || art.dotsOnMargin ? (d.kind === 'now' ? PALETTE.night.text : NIGHT_SUB_TEXT) : d.kind === 'now' ? PALETTE.day.body : PALETTE.day.inkFaded} />
           ),
         )}
-        {/* 낙관(주사, 한 화면 한 곳) */}
+        {/* 낙관(주사, 한 화면 한 곳 — 구형 옆 작대기 0) */}
         {art.showSeal && (
           <Group opacity={0.93}>
             <Path path={art.seal.plate} color={PALETTE.day.accent} />
             <Group transform={sealT}>
               <Path path={art.seal.figure} color={PALETTE.day.bg} />
-              <Vertices vertices={art.seal.combs.vertices} indices={art.seal.combs.indices} mode="triangles" color={PALETTE.day.bg} />
               <Path path={art.seal.eyes} color={PALETTE.day.accent} />
             </Group>
           </Group>
@@ -1531,11 +1550,12 @@ export function DreamCard({
   const lod = useFeature('thumbLod');
   const rasters = useMotifRasters();
   const bgRasters = useCardBgRasters(cardBgWant(mong, theme));
-  // 캐릭터 정본 v2 래스터가 들어오면 카드를 한 번 다시 만든다
-  const charRas = useCharRasters(!!look?.shape.char2);
+  // 3D 부클 플러시 래스터가 들어오면 카드를 한 번 다시 만든다
+  const plushSleep = usePlushSkiaPose('08-night-sleep');
+  const charRas = useCharRasters(!!look?.shape.char2 && !plushSleep);
   const objRaster = useObjectRaster(objectWant(mong));
   // eslint-disable-next-line react-hooks/exhaustive-deps -- rasters는 래스터 사물을 불러온 뒤 다시 그리라는 신호(makeDreamArt가 캐시를 읽는다)
-  const art = useMemo(() => makeDreamArt({ card, strokes, look, sealSeed }, aspect, width, 2, { lod, devicePerUnit: PixelRatio.get(), theme, mong }), [card, strokes, aspect, width, look, lod, sealSeed, rasters, bgRasters, objRaster, theme, mong, charRas]);
+  const art = useMemo(() => makeDreamArt({ card, strokes, look, sealSeed }, aspect, width, 2, { lod, devicePerUnit: PixelRatio.get(), theme, mong }), [card, strokes, aspect, width, look, lod, sealSeed, rasters, bgRasters, objRaster, theme, mong, charRas, plushSleep]);
   const lb = labels ?? defaultLabels(card);
   const H = art.H;
   return (

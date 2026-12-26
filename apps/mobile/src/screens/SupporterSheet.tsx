@@ -33,6 +33,14 @@ export { SUPPORTER_MIN_TOUCH_HEIGHT, shouldRenderSupporterSheet };
 const C = PALETTE.day;
 const GOLD_FOIL = PALETTE.night.gold;
 const SEAL_VERMILION = '#B84336';
+const SEAL_LIP = '#8A2D23';
+const HANJI_CARD = '#FFFDF8';
+const HANJI_BORDER = '#DDD0BC';
+const HANJI_LIP = '#C8B69D';
+const PROMISE_BG = '#EBF5EE';
+const PROMISE_BORDER = '#A8CEB6';
+const PROMISE_LIP = '#7FB292';
+const PROMISE_INK = '#1D4B2E';
 
 type ScrollMarkTone = 'faded' | 'mid' | 'deep' | 'moon';
 
@@ -225,23 +233,32 @@ export function SupporterSheet({
           testID="supporter-scroll-folio"
         >
           <View style={styles.scrollRoller} />
-          <View style={styles.scrollRows}>
-            {SCROLL_PREVIEW_WEEKS.map((week, wi) => (
-              <View key={wi} style={styles.scrollWeekRow}>
-                {week.map((tone, ni) => (
-                  <View
-                    key={ni}
-                    style={[
-                      styles.scrollMark,
-                      tone === 'faded' && styles.scrollMarkFaded,
-                      tone === 'mid' && styles.scrollMarkMid,
-                      tone === 'deep' && styles.scrollMarkDeep,
-                      tone === 'moon' && styles.scrollMarkMoon,
-                    ]}
-                  />
-                ))}
+          <View style={styles.scrollSpread}>
+            <View style={styles.scrollRows}>
+              {SCROLL_PREVIEW_WEEKS.map((week, wi) => (
+                <View key={wi} style={styles.scrollWeekRow}>
+                  {week.map((tone, ni) => (
+                    <View
+                      key={ni}
+                      style={[
+                        styles.scrollMark,
+                        tone === 'faded' && styles.scrollMarkFaded,
+                        tone === 'mid' && styles.scrollMarkMid,
+                        tone === 'deep' && styles.scrollMarkDeep,
+                        tone === 'moon' && styles.scrollMarkMoon,
+                      ]}
+                    />
+                  ))}
+                </View>
+              ))}
+            </View>
+            <View style={styles.scrollCrest}>
+              <View style={styles.scrollCrestInner}>
+                <KText style={styles.scrollCrestText} serif="title" maxFontSizeMultiplier={1.2}>
+                  {t('supporter.preview.seal')}
+                </KText>
               </View>
-            ))}
+            </View>
           </View>
           <View style={styles.scrollRoller} />
         </View>
@@ -322,20 +339,22 @@ export function SupporterSheet({
 }
 
 const styles = StyleSheet.create({
-  content: { paddingTop: 14, paddingBottom: 24, gap: 12 },
+  content: { paddingTop: 10, paddingBottom: 16, gap: 9 },
   promiseBox: {
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderRadius: 10,
-    backgroundColor: C.bgShade,
-    borderWidth: 1,
-    borderColor: C.wash,
-    gap: 4,
+    paddingHorizontal: 13,
+    paddingVertical: 10,
+    borderRadius: 16,
+    backgroundColor: PROMISE_BG,
+    borderWidth: 1.5,
+    borderColor: PROMISE_BORDER,
+    borderBottomWidth: 3.5,
+    borderBottomColor: PROMISE_LIP,
+    gap: 3,
   },
   promiseTitle: {
     fontFamily: SERIF,
     fontSize: 15,
-    color: C.text,
+    color: PROMISE_INK,
     letterSpacing: track.serif(15),
     flexShrink: 1,
   },
@@ -343,7 +362,7 @@ const styles = StyleSheet.create({
     fontFamily: SANS,
     fontSize: 14,
     lineHeight: 20,
-    color: C.text,
+    color: PROMISE_INK,
     flexShrink: 1,
   },
   lead: {
@@ -354,19 +373,26 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   previewCard: {
-    paddingHorizontal: 14,
-    paddingTop: 11,
-    paddingBottom: 12,
-    borderRadius: 12,
-    backgroundColor: C.bg,
-    borderWidth: 1,
-    borderColor: C.wash,
-    gap: 10,
+    paddingHorizontal: 13,
+    paddingTop: 10,
+    paddingBottom: 10,
+    borderRadius: 20,
+    backgroundColor: HANJI_CARD,
+    borderWidth: 1.5,
+    borderColor: HANJI_BORDER,
+    borderBottomWidth: 4.5,
+    borderBottomColor: HANJI_LIP,
+    shadowColor: '#3B2B1E',
+    shadowOffset: { width: 0, height: 5 },
+    shadowOpacity: 0.1,
+    shadowRadius: 10,
+    elevation: 4,
+    gap: 8,
   },
   previewGoldRule: {
-    height: 1.5,
+    height: 2,
     backgroundColor: GOLD_FOIL,
-    opacity: 0.72,
+    opacity: 0.82,
     borderRadius: 1,
   },
   previewHead: {
@@ -395,34 +421,69 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   previewSeal: {
-    width: 24,
-    height: 24,
-    borderRadius: 4,
+    width: 28,
+    height: 28,
+    borderRadius: 7,
     backgroundColor: SEAL_VERMILION,
+    borderBottomWidth: 2.5,
+    borderBottomColor: SEAL_LIP,
     alignItems: 'center',
     justifyContent: 'center',
   },
   previewSealText: {
     fontFamily: SERIF,
-    fontSize: 12,
-    color: C.bg,
+    fontSize: 13,
+    color: HANJI_CARD,
   },
   scrollFolio: {
     paddingHorizontal: 12,
     paddingVertical: 10,
-    borderRadius: 8,
-    backgroundColor: C.bgShade,
-    borderWidth: 1,
-    borderColor: C.wash,
+    borderRadius: 12,
+    backgroundColor: '#FAF3E5',
+    borderWidth: 1.5,
+    borderColor: GOLD_FOIL,
     gap: 8,
   },
+  scrollSpread: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  scrollCrest: {
+    width: 52,
+    height: 52,
+    borderRadius: 14,
+    backgroundColor: '#F3E7D2',
+    borderWidth: 1.5,
+    borderColor: GOLD_FOIL,
+    borderBottomWidth: 3.5,
+    borderBottomColor: '#A8823B',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  scrollCrestInner: {
+    width: 34,
+    height: 34,
+    borderRadius: 9,
+    backgroundColor: SEAL_VERMILION,
+    borderBottomWidth: 2.5,
+    borderBottomColor: SEAL_LIP,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  scrollCrestText: {
+    fontFamily: SERIF,
+    fontSize: 16,
+    color: HANJI_CARD,
+  },
   scrollRoller: {
-    height: 2,
-    borderRadius: 1,
+    height: 2.5,
+    borderRadius: 1.5,
     backgroundColor: C.strokeInk,
     opacity: 0.55,
   },
   scrollRows: {
+    flex: 1,
     gap: 6,
     paddingVertical: 2,
   },
@@ -506,21 +567,29 @@ const styles = StyleSheet.create({
   planList: { gap: 10 },
   planBtn: {
     minHeight: SUPPORTER_MIN_TOUCH_HEIGHT,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    borderRadius: 12,
-    backgroundColor: C.bg,
+    paddingHorizontal: 15,
+    paddingVertical: 13,
+    borderRadius: 16,
+    backgroundColor: HANJI_CARD,
     borderWidth: 1.5,
-    borderColor: C.text,
+    borderColor: HANJI_BORDER,
+    borderBottomWidth: 4.5,
+    borderBottomColor: HANJI_LIP,
+    shadowColor: '#2A1D12',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.1,
+    shadowRadius: 6,
+    elevation: 3,
     gap: 6,
   },
   planBtnPicked: {
-    backgroundColor: C.bgShade,
-    borderColor: C.accent,
+    backgroundColor: '#FBEAE5',
+    borderColor: SEAL_VERMILION,
+    borderBottomColor: SEAL_LIP,
   },
   btnPressed: {
-    opacity: 0.88,
-    transform: [{ scale: 0.99 }],
+    opacity: 0.92,
+    transform: [{ translateY: 2 }, { scale: 0.985 }],
   },
   btnPressedReduced: {
     backgroundColor: C.bgShade,
@@ -576,19 +645,27 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   freeBtn: {
-    minHeight: SUPPORTER_MIN_TOUCH_HEIGHT,
-    paddingHorizontal: 16,
+    minHeight: SUPPORTER_MIN_TOUCH_HEIGHT + 4,
+    paddingHorizontal: 18,
     paddingVertical: 12,
-    borderRadius: 12,
-    backgroundColor: C.bg,
+    borderRadius: 16,
+    backgroundColor: HANJI_CARD,
     borderWidth: 1.5,
     borderColor: C.text,
+    borderBottomWidth: 4.5,
+    borderBottomColor: '#5C3D28',
+    shadowColor: '#2A1D12',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.12,
+    shadowRadius: 5,
+    elevation: 3,
     alignItems: 'center',
     justifyContent: 'center',
   },
   freeBtnText: {
     fontFamily: SANS,
     fontSize: 15,
+    fontWeight: '700',
     color: C.text,
     flexShrink: 1,
     textAlign: 'center',

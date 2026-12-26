@@ -7,12 +7,23 @@
 //    '먹 갈기'는 스크린리더면 한 번에 6칸(H1), 그 밖에는 눌러 시작·눌러 멈춤으로 길게 누르기와 같은 속도로 칸이 차오른다(리뷰 2차 L-d).
 import { PALETTE, v3 } from '@mong/core';
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Platform, Pressable, StyleSheet, TextInput, View, type ViewStyle } from 'react-native';
+import { AccessibilityInfo, Image, Platform, Pressable, StyleSheet, TextInput, View, type ViewStyle } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import { getStudyPropSource, type StudyPropId } from '../assets/plushRegistry';
 import { t, getLocale } from '../i18n';
 import { BottomSheet } from '../ui/BottomSheet';
 import { KText, SANS, SERIF, track, useFontScale } from '../ui/type';
+import { MONG_COLORS, TactileButton } from '../ui/v2';
+
+const PANTRY_PROP: Record<v3.PantryItem, StudyPropId> = {
+  clear: 'tool-inkstone',
+  pine: 'snack-yuja-tea',
+  dew: 'prop-moon-lantern',
+  pattern: 'snack-yakgwa',
+  ribbon: 'snack-gotgam',
+  dewdrop: 'snack-yuja-tea',
+};
 
 /** 끌어 낸 줄(밥 또는 작은 것) — offer 이벤트와 같은 모양 */
 export type DropPick = { kind: 'meal'; item: v3.MealItem } | { kind: 'treat'; item: v3.TreatItem };
@@ -115,12 +126,23 @@ export function WordSheet({
         {over ? t('v3.word.tooLong', { n: ink }) : t('v3.word.hint')}
       </KText>
       <View style={styles.actions}>
-        <Pressable onPress={confirm} style={[styles.btn, styles.primary, !ok && styles.dim]} accessibilityRole="button" accessibilityState={{ disabled: !ok }} accessibilityLabel={t('v3.word.next')} testID="v3-word-next">
-          <KText style={[styles.btnText, { color: PALETTE.day.bg }]}>{t('v3.word.next')}</KText>
-        </Pressable>
-        <Pressable onPress={close} style={styles.btn} accessibilityRole="button" accessibilityLabel={t('v3.word.cancel')} testID="v3-word-cancel">
-          <KText style={styles.btnText}>{t('v3.word.cancel')}</KText>
-        </Pressable>
+        <TactileButton
+          label={t('v3.word.next')}
+          tone="ink"
+          disabled={!ok}
+          onPress={confirm}
+          accessibilityLabel={t('v3.word.next')}
+          testID="v3-word-next"
+          style={styles.actionBtn}
+        />
+        <TactileButton
+          label={t('v3.word.cancel')}
+          tier="secondary"
+          onPress={close}
+          accessibilityLabel={t('v3.word.cancel')}
+          testID="v3-word-cancel"
+          style={styles.actionBtn}
+        />
       </View>
     </BottomSheet>
   );
@@ -277,7 +299,14 @@ function Row({ label, note, disabled, onPress, testID, dot, drag }: { label: str
       accessibilityLabel={note ? `${label}. ${note}` : label}
       testID={testID}
     >
-      <View style={styles.rowIcon}>{dot ? <View style={ITEM_DOT[dot]} /> : <View style={styles.dotStone} />}</View>
+      <View style={styles.rowIcon}>
+        <Image
+          source={getStudyPropSource(dot ? PANTRY_PROP[dot] : 'tool-inkstone')}
+          style={styles.propThumb}
+          resizeMode="contain"
+          accessibilityIgnoresInvertColors
+        />
+      </View>
       <View style={styles.rowText}>
         <KText style={styles.rowLabel}>{label}</KText>
         {note !== '' && <KText style={styles.rowNote}>{note}</KText>}
@@ -304,16 +333,42 @@ const styles = StyleSheet.create({
   inputRow: { alignSelf: 'center', width: '100%', maxWidth: 260, borderBottomWidth: 1, borderColor: PALETTE.day.textSub },
   input: { fontFamily: SERIF, fontSize: 26, lineHeight: 36, color: PALETTE.day.text, textAlign: 'center', paddingVertical: 8, minHeight: 52 },
   chips: { flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: 8 },
-  chip: { minHeight: 44, minWidth: 64, paddingHorizontal: 16, paddingVertical: 8, justifyContent: 'center', alignItems: 'center', borderRadius: 22, borderWidth: 1, borderColor: PALETTE.day.textSub },
+  chip: {
+    minHeight: 44,
+    minWidth: 68,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderRadius: 999,
+    backgroundColor: MONG_COLORS.hanjiElevated,
+    borderWidth: 1.5,
+    borderColor: MONG_COLORS.hanjiCardBorder,
+    borderBottomWidth: 3.5,
+    borderBottomColor: MONG_COLORS.hanjiCardLip,
+  },
   chipText: { fontFamily: SERIF, fontSize: 16, color: PALETTE.day.text, textAlign: 'center' },
   sub: { fontFamily: SANS, fontSize: 13, lineHeight: 19, color: PALETTE.day.textSub, textAlign: 'center' },
   warn: { color: PALETTE.day.text },
-  actions: { marginTop: 6, alignItems: 'center', gap: 4 },
+  actions: { marginTop: 8, alignItems: 'center', gap: 8, width: '100%' },
+  actionBtn: { width: '100%', maxWidth: 260 },
   btn: { minHeight: 48, minWidth: 180, maxWidth: '100%', paddingHorizontal: 20, paddingVertical: 10, justifyContent: 'center', alignItems: 'center', borderRadius: 24 },
-  primary: { backgroundColor: PALETTE.day.text },
+  propThumb: { width: 32, height: 32 },
   dim: { opacity: 0.4 },
-  btnText: { fontFamily: SANS, fontSize: 15, color: PALETTE.day.textSub, textAlign: 'center', letterSpacing: track.sans },
-  row: { flexDirection: 'row', alignItems: 'center', minHeight: 56, gap: 14, paddingVertical: 6 },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    minHeight: 60,
+    gap: 14,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 16,
+    backgroundColor: MONG_COLORS.hanjiElevated,
+    borderWidth: 1.5,
+    borderColor: MONG_COLORS.hanjiCardBorder,
+    borderBottomWidth: 3.5,
+    borderBottomColor: MONG_COLORS.hanjiCardLip,
+  },
   rowIcon: { width: 36, alignItems: 'center' },
   liftedChip: { position: 'absolute', left: 0, top: 0, width: CHIP, height: CHIP, borderRadius: CHIP_HALF, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(239,232,218,0.92)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(43,42,40,0.25)' },
   rowText: { flex: 1, gap: 2 },

@@ -1,23 +1,23 @@
-import { Canvas, Circle } from '@shopify/react-native-skia';
-import { CHAR2_BASE_LOOK, COMB_REST, PALETTE, grammarOf } from '@mong/core';
+import { CHAR2_BASE_LOOK, COMB_REST, PALETTE } from '@mong/core';
 import { useRef, useState } from 'react';
-import { AccessibilityInfo, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
-import { GestureDetector, useTapGesture } from 'react-native-gesture-handler';
-import Animated, { runOnJS, useAnimatedReaction, useAnimatedStyle, useDerivedValue, useSharedValue } from 'react-native-reanimated';
+import { AccessibilityInfo, Image, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { runOnJS, useAnimatedReaction, useDerivedValue, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { getStudyPropSource } from '../assets/plushRegistry';
 import { useLater } from '../lib/useLater';
 import { PARAMS, clamp01, clock, ease, easeOut, springStep } from '../render/clock';
 import { reduceMotion, useSyncReduceMotion } from '../render/reduceMotion';
 import { NO_GAZE, gazeOffset, type Gaze } from '../render/gaze';
 import { blinkAt, blinkShape, breathAt, wobble } from '../render/idle';
-import { Mongmangi, REST_FRAME, type BodyFrame } from '../render/Mongmangi';
+import { REST_FRAME, type BodyFrame } from '../render/Mongmangi';
+import { PlushMongmangi } from '../render/PlushMongmangi';
 import { lockShape, petResponse } from '../render/shapeLock';
-import { INTRO_AWOKE_DELAY_MS, introAskOpacity, introAskTop, introAwokeOpacity, introDoneDelayMs, introSkipBottom } from './first60';
-import { Caption, Paper, SANS, SERIF, layout, styles as ui } from './ui';
+import { INTRO_AWOKE_DELAY_MS, introDoneDelayMs } from './first60';
+import { Caption, SANS, SERIF, layout } from './ui';
 import { t } from '../i18n';
-import { KText, useFontScale } from '../ui/type';
+import { KText, track, useFontScale } from '../ui/type';
+import { HanjiCard, MONG_COLORS, SealChip, TactileButton, WarmBubble } from '../ui/v2';
 
-const GRAMMAR = grammarOf(PARAMS.grammar);
 const NEVER = 1e12;
 
 /**
@@ -73,9 +73,10 @@ export function IntroScreen({
   const insets = useSafeAreaInsets();
   const fs = useFontScale();
   const L = layout(width, height);
-  // 새 컨셉 v3(shapeLock)는 캐릭터 정본 v2 몸(1.46 · 두 가닥 · 감 · 붓 꼬리) — 바닥선을 그 몸 높이로 맞춘다
-  const look = shapeLock ? CHAR2_BASE_LOOK : undefined;
-  const oy = L.oyFor(1, look?.shape.core.h);
+  const look = CHAR2_BASE_LOOK;
+  const oy = L.oyFor(1, look.shape.core.h);
+  const [awoke, setAwoke] = useState(false);
+  const [petBounce, setPetBounce] = useState(0);
   const t0 = useSharedValue(-1);
   const dropAt = useSharedValue(NEVER);
   const dropX = useSharedValue(L.cx);
@@ -98,58 +99,27 @@ export function IntroScreen({
 
   const landAt = useDerivedValue(() => dropAt.value + (reduceMotion.value ? 300 : 400));
 
-  // 탭 처리(제스처 worklet과 스크린리더 동작이 같이 쓴다)
-  const handleTap = (ex: number, ey: number, onUI: boolean) => {
-    'worklet';
-    const e = { x: ex, y: ey };
-    const t = clock.value;
-    lastTap.value = { x: e.x, y: e.y, at: t };
+  const handleTap = (ex: number, ey: number) => {
+    const tNow = clock.value;
+    lastTap.value = { x: ex, y: ey, at: tNow };
     if (openAt.value < NEVER) {
-      // 눈 열림 뒤 연타: 비트를 앞당기지 않고 쓰다듬기 반응 + 그쪽 보기만
-      petAt.value = t;
-      gaze.value = { x: e.x, y: e.y, at: t, holdMs: 1500 };
-      if (onUI) runOnJS(pet)(e.x, e.y);
-      else pet(e.x, e.y);
+      petAt.value = tNow;
+      gaze.value = { x: ex, y: ey, at: tNow, holdMs: 1500 };
+      setPetBounce((n) => n + 1);
+      pet(ex, ey);
       return;
     }
-    if (onUI) runOnJS(first)(e.x, e.y);
-    else first(e.x, e.y);
-    if (t < dropAt.value) {
-      // 빈 한지에 탭: 탭한 자리 위에서 바로 떨어진다(가로 가운데 ±20%로 보정)
-      dropAt.value = t;
-      dropX.value = Math.min(Math.max(e.x, width * 0.3), width * 0.7);
+    setAwoke(true);
+    setPetBounce((n) => n + 1);
+    first(ex, ey);
+    if (tNow < dropAt.value) {
+      dropAt.value = tNow;
+      dropX.value = Math.min(Math.max(ex, width * 0.3), width * 0.7);
     }
-    openAt.value = Math.max(t, dropAt.value + (reduceMotion.value ? 300 : 400));
+    openAt.value = Math.max(tNow, dropAt.value + (reduceMotion.value ? 300 : 400));
   };
-  const tap = useTapGesture({
-    onActivate: (e) => {
-      'worklet';
-      handleTap(e.x, e.y, true);
-    },
-  });
 
-  // 먹물 깨어남 숨결 번짐(한지 위 미세한 원형 기운, OS 동작 줄이기면 정지)
-  const auraR = useDerivedValue(() => {
-    const rm = reduceMotion.value;
-    const t = clock.value;
-    const land = landAt.value;
-    const open = openAt.value;
-    if (t < land) return L.wpx * 0.5;
-    const base = L.wpx * 1.05;
-    if (rm) return open < NEVER ? base * 1.1 : base;
-    const b = breathAt(t - land, 3200);
-    const bloom = t >= open ? 0.18 * Math.sin(clamp01((t - open) / 1400) * Math.PI) : 0;
-    return base * (1 + 0.05 * b + bloom);
-  });
-  const auraOpacity = useDerivedValue(() => {
-    const t = clock.value;
-    const land = landAt.value;
-    if (t < land) return 0;
-    const k = clamp01((t - land) / 700);
-    return 0.075 * k;
-  });
-
-  const frame = useDerivedValue<BodyFrame>(() => {
+  const _frame = useDerivedValue<BodyFrame>(() => {
     const rm = reduceMotion.value;
     const t = clock.value;
     const land = landAt.value;
@@ -305,79 +275,153 @@ export function IntroScreen({
     },
   );
 
-  // 큰 글씨(200%)·소형 화면(320×568)에서도 안내 문장이 몽망이 머리·노치와 겹치지 않게 위로 비킨다
-  const askTop = Math.max(insets.top + 24, introAskTop({ insetTop: insets.top, oy, wpx: L.wpx, fontScale: fs }));
-  const skipBottom = introSkipBottom(insets.bottom);
-  const askStyle = useAnimatedStyle(() => ({
-    opacity: introAskOpacity(clock.value, t0.value, openAt.value, NEVER, reduceMotion.value),
-    top: askTop,
-  }));
-  const awokeStyle = useAnimatedStyle(() => ({
-    opacity: introAwokeOpacity(clock.value, openAt.value, NEVER, reduceMotion.value),
-    top: askTop,
-  }));
-
+  void _frame;
   const skipIntro = () => {
     if (!openedRef.current) first(L.cx, oy);
     done();
   };
 
   return (
-    <View style={styles.root}>
-      <GestureDetector gesture={tap}>
-        <View
-          style={styles.root}
-          testID="intro"
-          accessible
-          accessibilityRole="button"
-          accessibilityLabel={t('intro.a11y')}
-          accessibilityHint={t('intro.a11yHint')}
-          accessibilityActions={[{ name: 'activate', label: t('intro.a11yAction') }]}
-          onAccessibilityAction={() => handleTap(L.cx, oy, false)}
-        >
-          <Canvas style={StyleSheet.absoluteFill} opaque>
-            <Paper width={width} height={height} />
-            <Circle cx={dropX} cy={oy} r={auraR} color={PALETTE.day.wash} opacity={auraOpacity} />
-            <Mongmangi frame={frame} records={[]} mode={PARAMS.body} grammar={GRAMMAR} look={look} />
-          </Canvas>
-          <Animated.View style={[styles.ask, askStyle]} pointerEvents="none">
-            <KText style={[ui.line, styles.askText]} maxFontSizeMultiplier={2}>
-              {t('intro.ask')}
-            </KText>
-          </Animated.View>
-          <Animated.View style={[styles.ask, awokeStyle]} pointerEvents="none">
-            <KText style={[ui.line, styles.askText]} maxFontSizeMultiplier={2} testID="intro-awoke">
-              {t('intro.awoke')}
-            </KText>
-          </Animated.View>
-          {captions && <Caption text={caption} color={PALETTE.day.textSub} />}
-        </View>
-      </GestureDetector>
-      {hooks?.onDone && (
-        <View style={[styles.skipWrap, { bottom: skipBottom }]} pointerEvents="box-none">
-          <Pressable
-            onPress={skipIntro}
-            style={styles.skipBtn}
-            accessibilityRole="button"
-            accessibilityLabel={t('intro.skip.a11y')}
-            testID="intro-skip"
-            hitSlop={8}
-          >
-            <KText style={styles.skipText} maxFontSizeMultiplier={2}>
-              {t('intro.skip')}
-            </KText>
-          </Pressable>
-        </View>
-      )}
+    <View
+      style={[
+        styles.root,
+        { paddingTop: Math.max(insets.top + 24, 24), paddingBottom: insets.bottom + 18 },
+      ]}
+      testID="intro"
+    >
+      <View style={styles.topHeader}>
+        <SealChip label={t('dayStudio.sky.morning')} tone="hanji" dotColor="#E89B4F" />
+        <Image
+          source={getStudyPropSource('prop-moon-lantern')}
+          style={styles.lanternProp}
+          resizeMode="contain"
+          accessibilityIgnoresInvertColors
+        />
+      </View>
+
+      <Pressable
+        onPress={() => handleTap(L.cx, oy)}
+        accessible
+        accessibilityRole="button"
+        accessibilityLabel={t('intro.a11y')}
+        accessibilityHint={t('intro.a11yHint')}
+        accessibilityActions={[{ name: 'activate', label: t('intro.a11yAction') }]}
+        onAccessibilityAction={() => handleTap(L.cx, oy)}
+        style={styles.stageCard}
+      >
+        <View pointerEvents="none" style={styles.stageGlow} />
+        <View pointerEvents="none" style={styles.stageFloor} />
+        <View pointerEvents="none" style={styles.stageCushion} />
+        <WarmBubble
+          text={awoke ? t('intro.awoke') : t('intro.v2.welcomeTitle')}
+          tailAlign="center"
+          style={styles.welcomeBubble}
+          testID={awoke ? 'intro-awoke' : 'intro-welcome-bubble'}
+        />
+        <PlushMongmangi
+          pose={awoke ? (petBounce > 1 ? '04-pet-purr' : '02-happy-smile') : '01-idle-welcome'}
+          size={196}
+          bounceKey={petBounce}
+          testID="intro-plush-mong"
+        />
+      </Pressable>
+
+      <HanjiCard style={styles.bottomCard}>
+        <KText style={[styles.subCopy, fs >= 1.5 && styles.subCopyBig]} serif="title">
+          {t('intro.v2.welcomeSub')}
+        </KText>
+        <KText style={styles.askCopy} testID="intro-awoke">
+          {awoke ? t('intro.awoke') : t('intro.ask')}
+        </KText>
+        <TactileButton
+          label={hooks?.onDone ? t('intro.v2.openStudy') : t('intro.skip')}
+          tone="seal"
+          onPress={hooks?.onDone ? skipIntro : () => handleTap(L.cx, oy)}
+          accessibilityLabel={t('intro.skip.a11y')}
+          testID="intro-skip"
+          style={styles.openBtn}
+        />
+      </HanjiCard>
+      {captions && <Caption text={caption} color={PALETTE.day.textSub} />}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1 },
-  ask: { position: 'absolute', left: 0, right: 0 },
-  askText: { position: 'relative', color: PALETTE.day.textSub, fontFamily: SERIF, fontSize: 14 },
-  skipWrap: { position: 'absolute', left: 20, right: 20, alignItems: 'center' },
-  skipBtn: { minHeight: 44, minWidth: 116, paddingHorizontal: 18, paddingVertical: 10, justifyContent: 'center', alignItems: 'center', borderRadius: 22 },
-  skipText: { fontFamily: SANS, fontSize: 13, color: PALETTE.day.textSub, opacity: 0.78, textAlign: 'center' },
+  root: {
+    flex: 1,
+    backgroundColor: MONG_COLORS.hanjiBase,
+    paddingHorizontal: 18,
+    justifyContent: 'space-between',
+    gap: 14,
+  },
+  topHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  lanternProp: { width: 40, height: 40 },
+  stageCard: {
+    flex: 1,
+    minHeight: 320,
+    borderRadius: 26,
+    backgroundColor: '#EFE4D1',
+    borderWidth: 3,
+    borderColor: MONG_COLORS.woodFrame,
+    borderBottomWidth: 6,
+    borderBottomColor: MONG_COLORS.woodDeep,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 22,
+    paddingHorizontal: 16,
+    overflow: 'hidden',
+    position: 'relative',
+  },
+  stageGlow: {
+    position: 'absolute',
+    top: -16,
+    left: 24,
+    width: 220,
+    height: 220,
+    borderRadius: 110,
+    backgroundColor: 'rgba(255, 250, 232, 0.72)',
+  },
+  stageFloor: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: 82,
+    backgroundColor: MONG_COLORS.woodFloorMid,
+    borderTopWidth: 3,
+    borderTopColor: '#E9D5B7',
+  },
+  stageCushion: {
+    position: 'absolute',
+    bottom: 24,
+    width: 174,
+    height: 30,
+    borderRadius: 18,
+    backgroundColor: '#D6BE9B',
+    borderWidth: 1.5,
+    borderColor: 'rgba(92, 61, 40, 0.24)',
+  },
+  welcomeBubble: { maxWidth: 280, zIndex: 4 },
+  bottomCard: { gap: 10 },
+  subCopy: {
+    fontFamily: SERIF,
+    fontSize: 15,
+    lineHeight: 22,
+    color: MONG_COLORS.inkPrimary,
+    textAlign: 'center',
+    letterSpacing: track.serif(15),
+  },
+  subCopyBig: { fontSize: 14, lineHeight: 20 },
+  askCopy: {
+    fontFamily: SANS,
+    fontSize: 12.5,
+    color: MONG_COLORS.inkSecondary,
+    textAlign: 'center',
+  },
+  openBtn: { minHeight: 44 },
 });
