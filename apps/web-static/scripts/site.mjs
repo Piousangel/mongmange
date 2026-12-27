@@ -23,6 +23,10 @@ export const MODES = ['prelaunch', 'launch'];
  */
 export const SCOPES = ['full', 'pages'];
 export const CONTACT = 'hello@mongmang.ink';
+/** 뭉실단 공식 마플샵 22종 실물 굿즈 링크(KO 마케팅 푸터 전용 · /privacy·/delete·/recruit·/en 제외) */
+export const MARPPLE_GOODS_URL =
+  'https://marpple.shop/kr/mungsildan?utm_source=mongmang_web&utm_medium=site_footer&utm_campaign=week1_cash';
+export const MARPPLE_GOODS_PAGES = new Set(['/', '/try', '/facts', '/press']);
 
 /**
  * 색인 정책 표(빌드 검사의 기준). 여기 없는 HTML이 public/에 생기면 빌드 실패.
@@ -192,6 +196,7 @@ const UI = {
     descPrivacyLaunch: '몽망이 키우기가 모으지 않는 정보, 기기 안에만 남는 기록, 맡긴 기록을 지우는 방법을 차근차근 적은 개인정보처리방침이에요.',
     download: '원본 받기',
     footer: '몽망이 키우기',
+    goods: '뭉실단 공식 굿즈',
   },
   en: {
     nav: [['/en', 'About'], ['/en/facts', 'Facts'], ['/en/press', 'Press kit'], ['/en/privacy', 'Privacy'], ['/en/recruit', RECRUIT_META.en.navLabel], ['/en/try', TRY_META.en.navLabel]],
@@ -389,8 +394,12 @@ function layout({ page, title, description, body, ld, origin, scope = 'full', sc
     .filter(Boolean)
     .map((s) => `\n<script src="${esc(s)}" defer></script>`)
     .join('');
+  const goodsLi =
+    page.lang === 'ko' && MARPPLE_GOODS_PAGES.has(page.path)
+      ? `<li><a href="${esc(MARPPLE_GOODS_URL)}" target="_blank" rel="noopener noreferrer">${esc(u.goods)}</a></li>`
+      : '';
   return `<!doctype html>
-<!-- 생성 파일(scripts/site.mjs). 직접 고치지 말 것. 자체 스크립트만, 외부 자원 0, 추적 0 -->
+<!-- generated(scripts/site.mjs) -->
 <html lang="${page.lang}">
 <head>
 <meta charset="utf-8">
@@ -436,7 +445,7 @@ ${body}
 </main>
 <footer>
   <p>${esc(u.footer)} · <span class="mailtext">${CONTACT}</span></p>
-  <ul>${u.nav.slice(1).map(([href, label]) => `<li><a href="${urlOf(href, scope)}">${esc(label)}</a></li>`).join('')}<li><a href="${p('/delete', page.lang, scope)}">${esc(u.delete)}</a></li></ul>
+  <ul>${u.nav.slice(1).map(([href, label]) => `<li><a href="${urlOf(href, scope)}">${esc(label)}</a></li>`).join('')}<li><a href="${p('/delete', page.lang, scope)}">${esc(u.delete)}</a></li>${goodsLi}</ul>
 </footer>
 <!--/email_off-->
 </body>

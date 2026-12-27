@@ -53,7 +53,7 @@ import {
 import { buildSync } from 'esbuild';
 import { stripInternal } from './markdown.mjs';
 import { RECRUIT_EXTERNAL_URLS } from './recruit.mjs';
-import { CONTACT, effectiveLabels, hasOfficerSlot, MODES, pagesOf, readPrivacy, renderSite, SCOPES, urlOf } from './site.mjs';
+import { CONTACT, effectiveLabels, hasOfficerSlot, MARPPLE_GOODS_PAGES, MARPPLE_GOODS_URL, MODES, pagesOf, readPrivacy, renderSite, SCOPES, urlOf } from './site.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const ROOT = join(HERE, '..');
@@ -639,6 +639,9 @@ export function check(out, v) {
     if (rel === 'recruit/index.html' || rel === 'en/recruit/index.html') {
       for (const u of RECRUIT_EXTERNAL_URLS) allowed.push(new RegExp(`^${u.replace(/&/g, '&amp;').replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}$`));
     }
+    // 한국어 마케팅 페이지 푸터의 공식 뭉실단 마플샵 링크만 허용(/privacy·/delete·/recruit·/en 제외)
+    const goodsFile = rel === 'index.html' ? '/' : `/${rel.replace(/\/index\.html$/, '')}`;
+    if (MARPPLE_GOODS_PAGES.has(goodsFile)) allowed.push(new RegExp(`^${MARPPLE_GOODS_URL.replace(/&/g, '&amp;').replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}$`));
     // 위험한 스킴(javascript:·data:·vbscript:) 링크·자원 금지(리뷰 L4)
     for (const [, attr, url] of html.matchAll(/\s(href|src|action|formaction|srcset|poster)\s*=\s*["']?\s*((?:javascript|data|vbscript)\s*:[^"'\s>]*)/gi)) {
       problems.push(`${rel}: 위험한 스킴 ${attr}="${url.slice(0, 20)}"`);
