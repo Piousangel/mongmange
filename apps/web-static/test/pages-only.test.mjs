@@ -38,24 +38,53 @@ describe('페이지만 모드', () => {
     const { r } = run();
     expect(r.warnings.join('\n')).toMatch(/페이지만 모드/); // 로그에 드러난다
   });
-  it('AASA·assetlinks·/m·/delete·웹 뷰어·원격 문서가 산출물에 없다', () => {
+  it('AASA·assetlinks·/m·웹 뷰어·원격 문서는 없고 정적 /delete/·/en/delete/가 산출물에 포함된다', () => {
     const { o, r } = run();
-    for (const rel of ['.well-known', 'delete', 'm', 'w', 'config', 'content']) expect(existsSync(join(o, rel)), rel).toBe(false);
-    expect(r.files.filter((f) => /well-known|^delete\/|^m\/|^w\//.test(f))).toEqual([]);
-    expect(readdirSync(o).sort()).toEqual(['404.html', '_headers', 'apple-touch-icon.png', 'en', 'facts', 'favicon.ico', 'icon.png', 'img', 'index.html', 'js', 'llms.txt', 'press', 'privacy', 'recruit', 'robots.txt', 'sitemap.xml', 'try']);
+    for (const rel of ['.well-known', 'm', 'w', 'config', 'content']) expect(existsSync(join(o, rel)), rel).toBe(false);
+    expect(existsSync(join(o, 'delete/index.html'))).toBe(true);
+    expect(existsSync(join(o, 'en/delete/index.html'))).toBe(true);
+    expect(r.files.filter((f) => /well-known|^m\/|^w\//.test(f))).toEqual([]);
+    expect(readdirSync(o).sort()).toEqual(['404.html', '_headers', 'apple-touch-icon.png', 'delete', 'en', 'facts', 'favicon.ico', 'icon.png', 'img', 'index.html', 'js', 'llms.txt', 'press', 'privacy', 'recruit', 'robots.txt', 'sitemap.xml', 'try']);
   });
   it('/privacy(ko·en)가 있다', () => {
     const { read } = run();
     expect(read('privacy/index.html')).toMatch(/테스트 빌드/);
     expect(read('en/privacy/index.html')).toMatch(/Test Build/);
   });
-  it('sitemap·llms.txt·본문 링크에 /delete가 없다', () => {
+  it('sitemap·llms.txt·푸터 링크에 /delete/와 /en/delete/가 끝 슬래시 꼴로 포함된다', () => {
     const { o, read } = run();
-    expect(read('sitemap.xml')).not.toMatch(/\/delete/);
+    expect(read('sitemap.xml')).toMatch(/\/delete\/<\/loc>/);
+    expect(read('sitemap.xml')).toMatch(/\/en\/delete\/<\/loc>/);
     expect(read('sitemap.xml')).toMatch(/\/privacy\/<\/loc>/); // 끝 슬래시 꼴(Cloudflare Pages 폴더 주소)
-    expect(read('llms.txt')).not.toMatch(/\/delete/);
-    for (const f of ['index.html', 'en/index.html', 'facts/index.html', 'privacy/index.html']) expect(read(f), f).not.toMatch(/href="\/delete"/);
+    expect(read('llms.txt')).toMatch(/\/delete\//);
+    expect(read('llms.txt')).toMatch(/\/en\/delete\//);
+    for (const f of ['index.html', 'facts/index.html', 'privacy/index.html']) expect(read(f), f).toMatch(/href="\/delete\/"/);
+    expect(read('en/index.html')).toMatch(/href="\/en\/delete\/"/);
     expect(existsSync(join(o, 'robots.txt'))).toBe(true);
+  });
+  it('/delete/·/en/delete/ pages 모드 정적 페이지: 인라인 스크립트 0·fetch 0·strict script-src self·hreflang KO↔EN·문의 메일 포함', () => {
+    const { read } = run();
+    const ko = read('delete/index.html');
+    const en = read('en/delete/index.html');
+    expect(ko).toContain('<h1>데이터 및 계정 삭제 안내</h1>');
+    expect(en).toContain('<h1>Delete your data and account</h1>');
+    for (const [f, h] of [['delete/index.html', ko], ['en/delete/index.html', en]]) {
+      expect(h, f).toContain("default-src 'none'; script-src 'self'");
+      expect(h, f).not.toMatch(/fetch\(|API_ORIGIN/);
+      expect(h, f).not.toMatch(/<script(?! type="application\/ld\+json")/);
+      expect(h, f).toContain('hreflang="ko" href="https://mongmang.ink/delete/"');
+      expect(h, f).toContain('hreflang="en" href="https://mongmang.ink/en/delete/"');
+      expect(h, f).toContain('hello@mongmang.ink');
+    }
+  });
+  it('390px 모바일 첫 화면 폴드 CSS: 기본 .hero-lead 규칙 이후 @media(max-width:39.99rem) 배치 및 48px(3rem) 터치 타깃 유지', () => {
+    const { read } = run();
+    const html = read('index.html');
+    const baseIdx = html.indexOf('.hero-lead{margin:0 0 1.625rem');
+    const mqIdx = html.indexOf('@media(max-width:39.99rem){');
+    expect(baseIdx).toBeGreaterThan(0);
+    expect(mqIdx).toBeGreaterThan(baseIdx);
+    expect(html).toContain('header nav a{min-height:3rem;min-width:3rem');
   });
   it('SITE_MODE=launch와 함께면 실패한다', () => {
     expect(fails({ ...PAGES_ENV, SITE_MODE: 'launch' })).toMatch(/SITE_SCOPE=pages.*launch|launch.*SITE_SCOPE=pages/);
@@ -92,17 +121,25 @@ describe('페이지만 모드 PM 보강(12-12): 시행일 주입·Cloudflare _he
     expect(fails({ ...PAGES_ENV, POLICY_EFFECTIVE_DATE: '2026-13-01' })).toMatch(/POLICY_EFFECTIVE_DATE/);
     expect(fails({ ...PAGES_ENV, POLICY_EFFECTIVE_DATE: '12/14/2026' })).toMatch(/POLICY_EFFECTIVE_DATE/);
   });
-  it('_headers: firebase.json과 같은 보안 헤더(nosniff·no-referrer·frame-ancestors none·DENY)를 모든 경로에', () => {
+  it('_headers: firebase.json과 같은 보안 헤더(nosniff·no-referrer·Permissions-Policy·frame-ancestors none·DENY) + HTML max-age=300 + 정적 자산 ! Cache-Control', () => {
     const { read } = run();
     const h = read('_headers');
     expect(h).toMatch(/^\/\*\n/m);
-    for (const line of ['X-Content-Type-Options: nosniff', 'Referrer-Policy: no-referrer', "Content-Security-Policy: frame-ancestors 'none'", 'X-Frame-Options: DENY']) expect(h).toContain(`  ${line}`);
-    expect(h).toContain('/img/*\n  Cache-Control: public, max-age=3600');
-    expect(h).not.toMatch(/well-known|delete|\/m\//);
+    for (const line of [
+      'X-Content-Type-Options: nosniff',
+      'Referrer-Policy: no-referrer',
+      'Permissions-Policy: camera=(), microphone=(), geolocation=()',
+      "Content-Security-Policy: frame-ancestors 'none'",
+      'X-Frame-Options: DENY',
+      'Cache-Control: public, max-age=300',
+    ]) expect(h).toContain(`  ${line}`);
+    expect(h).toContain('/img/*\n  ! Cache-Control\n  Cache-Control: public, max-age=3600');
+    expect(h).toContain('/js/*\n  ! Cache-Control\n  Cache-Control: public, max-age=31536000, immutable');
+    expect(h).not.toMatch(/well-known|\/m\//);
   });
-  it('Cloudflare 이메일 가림 끄기: 모든 생성 페이지 본문을 <!--email_off-->로 감싸 메일 주소가 [email protected]·외부 스크립트로 바뀌지 않게 (PM 12-13 실서버에서 발견)', () => {
+  it('Cloudflare 이메일 가림 끄기: 모든 생성 페이지(/delete·/en/delete 포함) 본문을 <!--email_off-->로 감싸 메일 주소가 [email protected]·외부 스크립트로 바뀌지 않게 (PM 12-13 실서버에서 발견)', () => {
     const { read } = run();
-    for (const f of ['index.html', 'en/index.html', 'facts/index.html', 'en/facts/index.html', 'press/index.html', 'en/press/index.html', 'privacy/index.html', 'en/privacy/index.html', 'recruit/index.html', 'en/recruit/index.html', 'try/index.html', 'en/try/index.html', '404.html']) {
+    for (const f of ['index.html', 'en/index.html', 'facts/index.html', 'en/facts/index.html', 'press/index.html', 'en/press/index.html', 'privacy/index.html', 'en/privacy/index.html', 'recruit/index.html', 'en/recruit/index.html', 'try/index.html', 'en/try/index.html', 'delete/index.html', 'en/delete/index.html', '404.html']) {
       const h = read(f);
       const a = h.indexOf('<body>\n<!--email_off-->');
       const b = h.indexOf('<!--/email_off-->\n</body>');
@@ -115,7 +152,7 @@ describe('페이지만 모드 PM 보강(12-12): 시행일 주입·Cloudflare _he
       for (const m of h.matchAll(/hello@mongmang\.ink/g)) if (m.index > head.length) expect(m.index > a && m.index < b, `${f} @${m.index}`).toBe(true);
     }
   });
-  it('404.html: Cloudflare Pages가 없는 주소(/delete·/m/…·assetlinks)에 첫 화면을 200으로 주지 않게 — 한·영 안내, 검색 제외, 스크립트 0 (PM 12-13)', () => {
+  it('404.html: Cloudflare Pages가 없는 주소(/m/…·assetlinks)에 첫 화면을 200으로 주지 않게 — 한·영 안내, 검색 제외, 스크립트 0 (PM 12-13)', () => {
     const { read } = run();
     const h = read('404.html');
     expect(h).toContain('<meta name="robots" content="noindex">');

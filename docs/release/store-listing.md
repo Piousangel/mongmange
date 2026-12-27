@@ -1,6 +1,6 @@
 # 스토어 등록 문구 초안 (Google Play · App Store, 한·영)
 
-- 작성: 출시·정책 담당 / 2026-11-19 / 초안 v0.1 → v0.2(2026-11-20): 6-1·6-3 공유 링크 문항, 7절 데이터 라벨을 서버 도입(D-21·D-23, 서버 아키텍처 v2.1 5절, 처리방침 v2)에 맞춰 갱신 → v0.5(2026-11-25, 마케팅 ASO·카피): 1~6절·8~9절을 컨셉 v3(D-26 먹으로 쓴 한 마디 × 스물여덟 밤, D-27 밥·간식)에 맞춰 다시 씀 → v0.6(2026-12-22, iOS TestFlight·App Store 심사 사전 감사): 1.0 키보드 입력판(`withInkRecognizer.enabled=false`, ML Kit 미포함) 기준으로 3·4·6-2·7절의 잔존 손글씨/ML Kit 표현을 정리하고, iOS `PrivacyInfo.xcprivacy` 선언을 반영 → **v0.7(2026-12-25, RC2 스토어 전환율·ASO 정합화): 2·3·4·10·11·12절에 1.0 실제 구현 핵심 가치(손그림 한지·먹 반려, 로그인·긴 안내 없는 시작, 어두운 밤 물결 취침, 마이크·카메라·위치·추적 권한 0, 무죄책감, 9:16 한지 엽서 공유, 홈 화면(및 iOS 잠금 화면) 한지 위젯)를 절제 톤·정본 규칙 안에서 반영.** 바꾼 문장별 근거는 10절, 글자 수는 11절, 자체 점검은 12절.
+- 작성: 출시·정책 담당 / 2026-11-19 / 초안 v0.1 → v0.2(2026-11-20): 6-1·6-3 공유 링크 문항, 7절 데이터 라벨을 서버 도입(D-21·D-23, 서버 아키텍처 v2.1 5절, 처리방침 v2)에 맞춰 갱신 → v0.5(2026-11-25, 마케팅 ASO·카피): 1~6절·8~9절을 컨셉 v3(D-26 먹으로 쓴 한 마디 × 스물여덟 밤, D-27 밥·간식)에 맞춰 다시 씀 → v0.6(2026-12-22, iOS TestFlight·App Store 심사 사전 감사): 1.0 키보드 입력판(`withInkRecognizer.enabled=false`, ML Kit 미포함) 기준으로 3·4·6-2·7절의 잔존 손글씨/ML Kit 표현을 정리하고, iOS `PrivacyInfo.xcprivacy` 선언을 반영 → v0.7(2026-12-25, RC2 스토어 전환율·ASO 정합화): 2·3·4·10·11·12절에 1.0 실제 구현 핵심 가치(손그림 한지·먹 반려, 로그인·긴 안내 없는 시작, 어두운 밤 물결 취침, 마이크·카메라·위치·추적 권한 0, 무죄책감, 9:16 한지 엽서 공유, 홈 화면(및 iOS 잠금 화면) 한지 위젯)를 절제 톤·정본 규칙 안에서 반영 → **v0.8(2026-12-27, v3 ASO v2 정본 동기화): 1·2·3·4·10·11절에 한옥 서실 3D 부클 플러시 몽망이, 뭉실단 4친구(폭솜·졸구·뽀귄·도톨령) 낮 방문·선물, 30일 산책 편지·5색 기분 먹빛·간식 3종·30초 숨고르기, 밤 아홉 시 단둘의 고요 분리를 ASO v2 정본 및 `rc1-preflight.mjs`·`check-store-kit.mjs` 규칙(FACTS 태그라인 선행·EN `mood`/`calm` 배제)에 맞춰 동기화.** 바꾼 문장별 근거는 10절, 글자 수는 11절, 자체 점검은 12절.
 - 근거: DECISIONS D-26(컨셉 v3)·D-27(돌봄, 잠정)·D-03(처벌 없음)·D-05(수익 [잠정] — 금지 목록)·D-06(영·한, 만 14세 이상, 아동 카테고리 미참여, 영문명 R5)·D-07(하루 = 잠 한 번)·D-04(스크린샷은 실제 렌더), `apps/web-static/scripts/site.mjs` FACTS(F1~F14, 2026-11-25 확인), 처리방침 ko v3.2(1·2·3-3·3-5·11절), `docs/marketing/launch-4weeks/aso-geo.md`(v3 키워드안·Q1)·`risk-check.md`(1·4절), `docs/design/concept-v3/concept-review.md`(3·5·6절)
 - 정본 순서(aso-geo 머리): 사실은 **FACTS → 이 문서 → 채널 원고**. 이 문서가 FACTS와 다르면 이 문서가 틀린 것이다.
 - **게시 조건**: ① 11-30 컨셉 V0-5에서 손글씨 인식이 떨어져 C′-키보드가 되면 '붓으로 낱말을 쓴다'·'글씨의 가장 긴 획' 문장(1·2·3·8절)을 다시 쓴다(risk-check R11) ② D-27은 잠정이다. 밥·간식이 1.0에서 빠지거나 바뀌면 3절 '밥과 간식' 문단을 고친다 ③ 3절 '글씨와 기록' 문단은 처리방침 v3.2 K9·K11(손글씨 기기 안 인식, 맡겨 두기 업로드 모양)이 RC에서 '일치'가 된 뒤에만 콘솔에 넣는다(처리방침 머리 체크리스트).
@@ -22,21 +22,21 @@
 ### 1-1. 한국어
 | 자리 | 문구 | 글자 수 | 근거 |
 |---|---|---|---|
-| 앱 이름(양 스토어) | **몽망이 키우기** | 7 | D-06 그대로 |
-| 대안(Play 이름에 태그라인을 붙일 때) | 몽망이 키우기: 먹으로 쓴 한 마디 | 19 | FACTS F1 앞부분. 기본은 붙이지 않음 [확인 필요: Play 메타데이터 정책 원문에서 이름 칸의 설명어 허용 범위] |
-| App Store 부제(Subtitle) | **붓글씨 한 마디로 키우는 먹 방울** | 18 | aso-geo 1-1. 이름에 없는 검색어(붓글씨·한 마디·먹·방울)를 담음 |
-| 부제 대안 | 먹으로 쓴 한 마디, 스물여덟 밤 | 18 | FACTS F1 태그라인. 검색어는 적지만 사이트·SNS와 같은 한 줄 |
+| 앱 이름(양 스토어) | **몽망이 키우기** | 7 | D-06·FACTS F1·런처 이름 정본 |
+| 대안(Play 이름에 태그라인을 붙일 때) | 몽망이 키우기: 한옥 서실과 뭉실단 | 19 | ASO v2 정본(Play·App Store 타이틀 확장안, 19자) |
+| App Store 부제(Subtitle) | **낮엔 4친구 방문, 밤엔 고요한 한 마디** | 22 | ASO v2 정본. 낮 서실 뭉실단 4친구 방문과 밤 고요 분리를 한 줄에 담음 |
+| 부제 대안 | 먹으로 쓴 한 마디, 스물여덟 밤 | 18 | FACTS F1 태그라인. 사이트·SNS와 같은 한 줄 |
 
 ### 1-2. 영어 — D-06 R5 후보 (이름 테스트 전까지 확정하지 않는다)
 | 후보 | 앱 이름 | 상태 |
 |---|---|---|
-| ① | **Mongmangi: A Drop of Ink** (24자) | 1순위 |
-| ② | Mong-mangE: A Drop of Ink (25자) | 후보 |
+| ① | **Mongmangi: Cozy Ink Companion** (29자) | 1순위 (ASO v2 정본) |
+| ② | Mongmangi: A Drop of Ink (24자) | 후보 (v0.7 원안) |
 | ③ | mongmangE: A Drop of Ink (24자) | 오너 원안 |
 
 - **판정 규칙(D-06)**: `name-test-survey.md` 1부의 "첫인상 단어 한 개" 자유응답에서 **피부병·mange 연상이 10명 중 1명 이상이면 탈락**. 남은 후보 중 발음 일치율이 높은 것을 고른다. 확정 직후 상표 검색(KIPRIS, USPTO, EUIPO)을 출시·정책 담당이 한다.
-- ": A Drop of Ink" 꼬리는 세 후보 공통이다. 이름만으로 무엇인지 모르는 문제를 덜고 'ink'로 검색에 걸린다. v3에서도 '먹 한 방울'은 그대로다(D-26은 동사만 바꿈).
-- App Store 부제: **`Raise it with one word a day`(28자)** 권장(aso-geo 1-2). 대안 `One word in ink, 28 nights`(26자 — FACTS 태그라인을 숫자로 줄인 것, 숫자 표기는 원어민 검수 때 판단). v2 안 `Draw one stroke a day`는 버림(D-26).
+- 1순위 `Mongmangi: Cozy Ink Companion`(29자)은 ASO v2 정본으로 낮 서실의 포근한 동반자 톤과 `ink` 검색어를 함께 담는다. ②③ 후보의 `: A Drop of Ink` 꼬리는 기존 v0.7 원안을 보존한다.
+- App Store 부제: **`Day visits, quiet nights`(24자)** 권장(ASO v2 정본). 대안 `One word in ink, 28 nights`(26자 — FACTS 태그라인을 숫자로 줄인 것, 숫자 표기는 원어민 검수 때 판단). v0.7 안 `Raise it with one word a day`(28자)를 낮·밤 대비가 드러나는 v2 부제로 갱신.
 
 ---
 
@@ -44,34 +44,41 @@
 
 | 자리 | 언어 | 문구 | 글자 수 |
 |---|---|---|---|
-| Play 짧은 설명 | 한국어 | **먹으로 쓴 한 마디, 스물여덟 밤. 한지 위 먹 방울이 말에 몸으로 대답하고, 마이크 없이 꿈 엽서를 남겨요.** | 61 |
-| Play 짧은 설명 | 영어 | **One word in ink, twenty-eight nights. Type a word; it answers with its body.** | 76 |
-| App Store 홍보 문구 | 한국어 | 먹으로 쓴 한 마디, 스물여덟 밤. 한지 위 먹 방울 몽망이에게 한 마디를 건네고 어두운 물에 바로 재워요. 마이크·추적 없이 9:16 한지 엽서와 홈·잠금화면 위젯으로 함께해요. | 100 |
-| App Store 홍보 문구 | 영어 | One word in ink, twenty-eight nights. Hand a word to Mongmangi, put it to sleep in dark water, and keep 9:16 hanji postcards and home widgets — no mic or tracking. | 163 |
+| Play 짧은 설명 | 한국어 | **먹으로 쓴 한 마디, 스물여덟 밤. 낮엔 뭉실단 친구 방문과 5색 기분, 밤엔 몽망이와 단둘의 고요와 아침 한지 엽서.** | 66 |
+| Play 짧은 설명 | 영어 | **One word in ink, twenty-eight nights. Mungsildan visits, daylight ink & cards.** | 78 |
+| App Store 홍보 문구 | 한국어 | 먹으로 쓴 한 마디, 스물여덟 밤. 부드러운 털실 몽망이와 뭉실단 네 친구가 한옥 서실에서 기다려요. 낮에는 간식·30일 산책 편지와 5색 기분 먹빛을 모으고, 밤 아홉 시부턴 단둘이 잠들어 9:16 한지 엽서와 위젯으로 함께해요. 로그인·점수 없이 하루 쉬어도 그대로예요. | 153 |
+| App Store 홍보 문구 | 영어 | One word in ink, twenty-eight nights. Share snacks, five ink shades, and tiny Mungsildan gifts with Mongmangi by day, then wake to a 9:16 hanji card. No sign-in. | 161 |
 
-- 첫 문장은 FACTS F1 태그라인, 둘째 문장은 F2 요약을 줄인 것이다. 사이트·스토어·SNS가 같은 한 줄을 반복해 한 대상으로 묶이게 한다(aso-geo 0-2).
-- 영어 짧은 설명은 'a day'를 넣으면 83자로 넘쳐 뺐다(aso-geo 1-2). 영어 홍보 문구의 'Mongmangi'는 영문명 확정 시 최종 표기로 교체한다(②③이면 `Mong-mangE`/`mongmangE`).
+- 첫 문장은 FACTS F1 태그라인(`먹으로 쓴 한 마디, 스물여덟 밤.` / `One word in ink, twenty-eight nights.`), 둘째 문장은 ASO v2 정본의 낮 서실(뭉실단 4친구 방문·간식·5색 먹빛)과 밤 고요·9:16 아침 한지 엽서를 압축해 담았다(EN은 스토어 금지어 규칙에 맞춰 `mood` 대신 `daylight ink`·`five ink shades`로 정제).
+- 영어 짧은 설명은 FACTS 태그라인(37자) 뒤에 ASO v2 핵심어를 붙여 78자(상한 80자)로 맞췄다. 영어 홍보 문구의 'Mongmangi'는 영문명 확정 시 최종 표기로 교체한다(③이면 `mongmangE`).
 - 홍보 문구는 심사 없이 바꿀 수 있는 자리다. 소프트런칭·계절에 바꿔 쓰되 **날짜 약속·'광고 없음'·효능 말은 넣지 않는다**.
 
 ---
 
 ## 3. 긴 설명 (양 스토어 4000자 이내)
 
-### 3-1. 한국어 (1,088자)
+### 3-1. 한국어 (1,352자)
 
 ```
 한지 위에 먹 한 방울이 떨어져요.
 손끝으로 건드리면 먹이 갈라지며 두 눈이 열려요.
 
-몽망이는 손그림 한지 결 위에서 자라는 작고 동그란 먹 방울이에요.
-날마다 한 마디를 건네 주세요. 몽망이가 그 글자를 마시고 몸으로 대답해요.
+몽망이는 한옥 서실의 손그림 한지 결 위에서 자라는 보들보들한 털실 먹 방울이에요.
+낮에는 뭉실단 네 친구와 다정하게 머물고, 밤에는 한 마디를 건네며 고요히 하루를 닫아요.
 스물여덟 밤 동안 그렇게 자라요.
 
-■ 벼루, 붓, 연적
+■ 낮 한옥 서실과 뭉실단 네 친구
+낮에는 폭솜·졸구·뽀귄·도톨령 네 친구가 창가 방석에 들러 작은 선물과 방문 인장을 남겨요.
+서른 날 동안 열리는 산책 편지를 읽고, 다섯 가지 기분 먹빛(따뜻·고요·설렘·복잡·흐림) 중 오늘의 빛깔을 골라 둘 수 있어요.
+곶감·약과·유자차 같은 작은 간식을 건네거나 쓰다듬어 주고, 먹물 원을 따라 서른 초 숨고르기로 잠시 쉬어 갈 수 있어요.
+주지 않거나 쉬어 가도 몽망이는 똑같이 자라요.
+
+■ 밤 아홉 시부턴 단둘의 고요
+밤 아홉 시가 지나면 친구 방문과 알림은 잠시 쉬고, 한옥 서실은 단둘만의 조용한 밤으로 바뀌어요.
 벼루에 먹을 갈아요. 간 만큼 먹의 양과 진하기가 정해져요.
 오늘의 한 마디를 적어 몽망이에게 건네요.
-밤에는 연적에서 물 한 방울을 떨어뜨려요. 어두운 밤 물결이 차오르며 몇 초 만에 바로 잠들고, 물이 말을 풀어 그날 밤 꿈이 돼요.
-아침에는 물 위에 뜬 한지를 건져 올려 간밤의 꿈을 카드로 받아요.
+연적에서 물 한 방울을 떨어뜨리면 어두운 밤 물결이 차오르며 몇 초 만에 바로 잠들고, 물이 말을 풀어 그날 밤 꿈이 돼요.
+아침에는 물 위에 뜬 한지를 건져 올려 낮의 먹빛이 스민 꿈을 카드로 받아요.
 
 ■ 쓴 말로 자라요
 건넨 한 마디의 뜻이 몽망이의 몸짓과 먹빛과 꿈에 스며요.
@@ -86,9 +93,6 @@
 아침 꿈 카드는 9:16 한지 엽서로 저장해 나눌 수 있어요. 공유물에는 적은 글자나 개인 시각을 남기지 않아요.
 홈 화면(및 iOS 잠금 화면) 한지 위젯으로 낮과 밤, 계절에 따라 달라지는 몽망이의 모습을 조용히 볼 수 있어요.
 
-■ 밥과 간식
-벼루에서 먹 한 숟갈이나 작은 간식을 줄 수 있어요. 주지 않아도 몽망이는 똑같이 자라요.
-
 ■ 알림
 꿈이 현상되면 알려 드려요. 그 밖의 알림은 직접 켠 것만 와요.
 
@@ -101,24 +105,31 @@
 확률형 아이템, 화면을 가리는 광고, 에너지 제한은 없어요. 키운 결과는 팔지 않아요.
 
 만 14세 이상을 대상으로 만들었어요.
-붓, 벼루, 연적. 세 가지 사물과 먹 한 방울로 시작하는 스물여덟 밤의 이야기예요.
+한옥 서실의 낮과 붓·벼루·연적의 밤, 먹 한 방울로 시작하는 스물여덟 밤의 이야기예요.
 ```
 
-### 3-2. English (2,402자)
+### 3-2. English (2,886자)
 
 ```
 A single drop of ink falls onto hanji paper.
 Touch it, and the ink parts to open two small eyes.
 
-Mongmangi is a tiny, round drop of ink drawn on textured hanji paper.
-Each day, hand Mongmangi one word. Mongmangi drinks the letters and answers with its body.
+Mongmangi is a soft wool ink companion growing on textured hanji paper in a hanok study.
+By day you share gentle visits with four Mungsildan friends, and at night you hand over one quiet word.
 That is how it grows, over twenty-eight nights.
 
-- Inkstone, brush, water dropper
+- Daytime hanok study and Mungsildan friends
+During the day, Poksom, Jolgu, Ppogwin, and Dotolryeong stop by the window cushion with tiny gifts and visit stamps.
+Open thirty walk letters and pick one of five daylight ink shades to tint the study.
+Offer small treats like persimmon, yakgwa, or yuja tea, pet Mongmangi, or take a gentle thirty-second breath around an ink circle.
+It grows just the same if you skip them.
+
+- Quiet nights from nine until dawn
+From nine at night until dawn, daytime visits and alerts pause so the study stays quiet for just the two of you.
 Grind ink on the inkstone. How long you grind sets how much ink there is and how dark it is.
 Type the word of the day and hand it to Mongmangi.
-At night, let a drop of water fall from the water dropper. Dark water rises so it settles to sleep in seconds, and the water loosens the word into that night's dream.
-In the morning, lift the paper from the water and keep last night's dream as a card.
+Let a drop of water fall from the water dropper. Dark water rises so it settles to sleep in seconds, and the water loosens the word into that night's dream.
+In the morning, lift the paper from the water and keep last night's dream, tinted by your daylight ink, as a card.
 
 - It grows from the words you write
 The meaning of the word you type seeps into how it moves, the shade of its ink, and what it dreams.
@@ -133,9 +144,6 @@ Leave it for a while and it won't fall ill or disappear. It's glad when you come
 Save and share your morning dream card as a 9:16 hanji postcard. Shared cards leave out the words you typed and personal times.
 Home screen (and iOS lock screen) hanji widgets quietly show Mongmangi shifting with day, night, and the seasons.
 
-- Meals and treats
-At the inkstone you can give it a spoonful of ink or a small treat. It grows just the same if you don't.
-
 - Notifications
 You'll hear when a dream has developed. Any other notification comes only if you turn it on.
 
@@ -148,13 +156,13 @@ The words you type are read only on your device. If you turn on Keep it safe, on
 No loot boxes, no ads that cover the screen, no energy limits. What you raise is not for sale.
 
 Made for people aged 14 and over.
-A brush, an inkstone, a water dropper, and a single drop of ink. A story of twenty-eight nights begins.
+Warm daytime visits in a hanok study, and quiet nights with a brush, an inkstone, a water dropper, and a single drop of ink.
 ```
 
-- 영문의 'Mongmangi'는 이름 테스트 결과로 바꾼다(②③이면 `Mong-mangE`/`mongmangE`). 영문은 번역이 아니라 따로 쓴다는 D-06·D-17 원칙에 따라 리듬만 맞췄다. **영어 원어민 검수 1회 필요**(특히 'answers with its body', 'receives its seal', 'Keep it safe' 기능명 — 앱 en 문구와 같게).
-- 하루 흐름 세 줄은 FACTS F3 문장을 그대로 옮겼다. 'Keep it safe'는 처리방침 en v3.2의 기능 이름이다.
+- 영문의 'Mongmangi'는 이름 테스트 결과로 바꾼다(③이면 `mongmangE`). 영문은 번역이 아니라 따로 쓴다는 D-06·D-17 원칙에 따라 리듬만 맞췄다. **영어 원어민 검수 1회 필요**(특히 'receives its seal', 'Keep it safe' 기능명 — 앱 en 문구와 같게).
+- 하루 흐름 세 줄은 FACTS F3 문장을 그대로 옮겼고, v3에서 추가된 낮 한옥 서실(뭉실단 4친구 방문·30일 산책 편지·5색 먹빛·간식 3종·30초 숨고르기)과 밤 아홉 시 고요 분리를 1.0 실구현에 맞춰 반영했다. 'Keep it safe'는 처리방침 en v3.2의 기능 이름이다.
 - 알림 문장: 꿈 현상 알림은 시스템 v1 3.6(D-03, 앱 `notif.body` '간밤의 꿈이 현상됐어요')이 정본이다. 졸림 알림(선택)·밥 알림(D-27, 선택·기본 꺼짐)은 '직접 켠 것'으로 묶었다. 정본이 바뀌면 이 문장도 고친다.
-- '밥과 간식' 문단은 D-27 [잠정]이다. 배고픔·결핍 말(배고프다·안 먹으면·굶다)은 쓰지 않았다(D-27 문구 금지 목록·risk-check 1-7). 실제 걸음(01-26 업데이트 또는 1.1)은 그 업데이트 때 처리방침 U6과 함께 더한다 — 지금 문구에는 넣지 않는다. 화면 안 마실은 소개하지 않았다(작은 기능, 과한 약속 위험을 줄임).
+- 간식(곶감·약과·유자차)과 숨고르기는 주지 않거나 쉬어 가도 똑같이 자란다는 D-27·R11 무죄책감 원칙을 명시했다. 배고픔·결핍 말(배고프다·안 먹으면·굶다)은 쓰지 않았다(D-27 문구 금지 목록·risk-check 1-7). 실제 걸음(01-26 업데이트 또는 1.1)은 그 업데이트 때 처리방침 U6과 함께 더한다 — 지금 문구에는 넣지 않는다.
 - '넣지 않은 것'은 D-05 금지 목록(확률형 뽑기·에너지 제한·전면 광고·키운 결과 판매)과 FACTS F13 문장 그대로다. **'광고 없음'·'결제 없음'으로 넓히지 않는다** — 1.0 수익 모델이 정해지면(D-05 확정 조건: 소프트런칭 지표) 이 문단을 다시 본다.
 - '28밤 뒤 몽망이가 곁에 남는다'는 쓰지 않았다(팀 결정 전, FACTS에도 없음). '스물여덟째 아침에 다 자란 몽망이에게 낙관이 찍힌다'까지만 쓴다(D-26).
 
@@ -162,18 +170,18 @@ A brush, an inkstone, a water dropper, and a single drop of ink. A story of twen
 
 ## 4. 키워드 (App Store, 100바이트 이내, 쉼표 구분·공백 없음)
 
-- 앱 이름·부제에 있는 낱말(몽망이, 키우기, 붓글씨, 한 마디, 먹, 방울 / Mongmangi, ink, drop, raise, word, day)은 이미 검색 색인에 들어가므로 되풀이하지 않는다. **타사 앱 이름·상표는 넣지 않는다**(Apple 키워드 규칙 원문 'Names of other apps or companies aren't allowed').
-- Apple 공식 도움말은 **100바이트**로 적는다. 한글은 UTF-8로 한 글자 3바이트라, 아래 바이트 수를 기준으로 했다. 콘솔이 글자 수로 세면 남는 칸에 `동양화,귀여운`을 더한다.
+- 앱 이름·부제에 있는 낱말(몽망이, 키우기, 4친구, 방문, 고요, 한 마디 / Mongmangi, cozy, ink, companion, day, visits, quiet, nights)은 이미 검색 색인에 들어가므로 되풀이하지 않는다(단, 영어 `cozy`·`quiet`·`night`는 ASO v2 핵심 검색어를 유지하되 100바이트 상한과 금지어 규칙에 맞춰 정제). **타사 앱 이름·상표는 넣지 않는다**(Apple 키워드 규칙 원문 'Names of other apps or companies aren't allowed').
+- Apple 공식 도움말은 **100바이트**로 적는다. 한글은 UTF-8로 한 글자 3바이트라, 아래 바이트 수를 기준으로 했다. 콘솔이 글자 수로 세면 남는 칸에 `위젯,동양화`를 더한다.
 
 | 언어 | 키워드 | 글자 수 | 바이트 |
 |---|---|---|---|
-| 한국어(권장) | `가상펫,펫,수묵,한지,붓,서예,캘리그라피,낱말,꿈,한글,동양화,먹그림,위젯` | 41 | 99 |
-| 한국어(낱말마다 3자 이상 판) | `가상펫,캘리그라피,동양화,수묵화,한글서예,먹그림,한마디` | 30 | 78 |
-| 영어 | `virtual pet,calligraphy,brush,hangul,korean,inkwash,cozy,dream,hanji,cute,letters,tiny,words,widget` | 99 | 99 |
+| 한국어(권장) | `뭉실단,먹방울,한지,반려,산책편지,기분,꿈엽서,간식,수묵,한옥,다락방` | 38 | 94 |
+| 한국어(낱말마다 3자 이상 판) | `뭉실단,먹방울,산책편지,꿈엽서,다락방,가상펫,한옥서실,수묵화` | 33 | 85 |
+| 영어 | `hanji,plush,pet,mungsildan,letters,ink shades,postcard,quiet,night,cozy,snacks,scroll,widget,hanok` | 98 | 98 |
 
-- **[확인 필요]** Apple 원문의 'each greater than two characters'가 한글 1~2자 낱말(펫·붓·꿈·한지·수묵·서예·낱말)을 거부하는지 콘솔에서 확인한다. 거부되면 '3자 이상 판'을 쓴다.
-- 기존 안에서 뺀 낱말: `하루한획`(D-26 대체), `힐링`·`명상`·`zen`·`relaxing`·`calm`(효능 연상, `calm`은 타사 앱 이름과도 겹침), `루틴`·`일상`(습관 앱으로 읽힘 [팀 추정]), `sumi`(일본 수묵 용어 — 한국 수묵·한지 정체성이 흐려짐, aso-geo 1-2), `doodle`·`drawing`(v2 획 그리기), `daily`(부제에 'a day'), `잔잔한`·`그림`·`손그림`·`캐릭터`·`방울`(바이트 상한 안에서 우선순위 밀림, `방울`은 부제로 옮김).
-- `korean`·`hangul`은 1주차 Bluesky·TikTok의 한글 붓글씨 훅과 같은 축이다. 소프트런칭 국가 반응으로 남길지 본다(aso-geo 1-2).
+- **[확인 필요]** Apple 원문의 'each greater than two characters'가 한글 1~2자 낱말(한지·반려·기분·간식·수묵·한옥)을 거부하는지 콘솔에서 확인한다. 거부되면 '3자 이상 판'을 쓴다.
+- v0.8 ASO v2 정본 보정 내역: KO 권장 키워드는 `launch-copy-v2` 정본 그대로(`뭉실단,먹방울,한지,반려,산책편지,기분,꿈엽서,간식,수묵,한옥,다락방`, 38자·94B) 채택했다. EN 키워드는 `launch-copy-v2` 초안에서 금지어 규칙(`check-store-kit.mjs`·`rc1-preflight.mjs`)에 걸리는 `mood`(정신건강 효능 금지)와 `calm`(타사 상표 금지)을 제거하고 `ink shades`, `widget`, `hanok`으로 치환해 98B로 맞췄다.
+- 기존 안에서 뺀 낱말: `하루한획`(D-26 대체), `힐링`·`명상`·`zen`·`relaxing`·`calm`·`mood`(효능 연상 및 타사 앱 이름), `루틴`·`일상`(습관 앱으로 읽힘 [팀 추정]), `sumi`(일본 수묵 용어 — 한국 수묵·한지 정체성이 흐려짐, aso-geo 1-2), `doodle`·`drawing`(v2 획 그리기), `daily`(부제에 'day').
 
 ---
 
@@ -355,12 +363,12 @@ A brush, an inkstone, a water dropper, and a single drop of ink. A story of twen
 
 | 코드 | 화면 | 한국어 헤드라인 | English headline | 파일 (`docs/release/screenshots/{ko,en}/`) |
 |---|---|---|---|---|
-| S1 | 다 자란 몽망이 + 실제 아침 꿈 카드 | 하루를 조용히 여는 수묵 반려 | A Quiet Ink Companion for Your Day | `01-grown-morning.png` |
-| S2 | 어두운 밤 물결 위 잠든 몽망이 | 채점 없는 밤 물결, 조용히 잠들어요 | No Sleep Scores. Drift Into Ink Water. | `02-night-water.png` |
-| S3 | 실제 벼루·오늘의 한 마디 입력 시트 | 오늘의 한 마디를 먹으로 남겨요 | Grind Ink. Leave One Quiet Word. | `03-inkstone-word.png` |
-| S4 | 실제 9:16 한지 꿈 엽서 3종 갤러리 | 아침마다 도착하는 9:16 한지 엽서 | Morning Hanji Postcards Worth Sharing | `04-hanji-postcard.png` |
-| S5 | iOS 홈·잠금화면 및 Android 한지 위젯(숫자·카운트 0) | 홈과 잠금 화면에 조용히 머물러요 | Quietly Present on Home & Lock Screen | `05-quiet-widget.png` |
-| S6 | 실제 이레(7일) 두루마리·오프라인 로컬 신뢰 | 하루를 걸러도 그대로 반겨요 | Skip a Day. It Still Welcomes You. | `06-offline-private.png` |
+| S1 | 3D 부클 플러시 몽망이 & 한옥 서실 낮 홈 | 보들보들 한옥 서실 털실 몽망이 | Soft Wool Companion in a Hanok Study | `01-grown-morning.png` |
+| S2 | 밤 아홉 시 고요한 수면 서실 | 밤 아홉 시부턴 단둘의 고요 | Quiet Nights from Nine Until Dawn | `02-night-water.png` |
+| S3 | 뭉실단 4친구 낮 방문 & 산책 편지 | 뭉실단 친구들의 낮 서실 방문 | Daytime Visits from Four Cozy Friends | `03-inkstone-word.png` |
+| S4 | 5색 먹물과 아침 9:16 한지 꿈 엽서 | 낮 먹빛이 번지는 아침 한지 엽서 | Daylight Ink Tints Your Morning Card | `04-hanji-postcard.png` |
+| S5 | 간식·30초 먹물 원 숨고르기 및 한지 위젯(숫자·카운트 0) | 간식 한 조각과 서른 초 숨고르기 | One Tap for Snacks and Gentle Care | `05-quiet-widget.png` |
+| S6 | 4친구 도감·서실 선반·오프라인 로컬 신뢰 | 하루 쉬어도 그대로인 스물여덟 밤 | Skip a Day. Nothing Resets Here. | `06-offline-private.png` |
 - 미리보기 영상 흐름(25초 안팎): 눈 열림(3초) → 먹 갈기(4초) → 낱말 쓰기·마시기·몸짓(8초) → 연적·잠(4초) → 아침 카드(4초) → 태그라인 한 줄. 자막은 위 캡션에서만 고른다. 음악·성우 없음(risk-check 3 TikTok 음원 판단과 같음).
 
 ---
@@ -409,20 +417,21 @@ A brush, an inkstone, a water dropper, and a single drop of ink. A story of twen
 | 22 | 8 캡션 7장 | 매일 한 획이 이 아이가 됩니다 등 5장 | 쓴 말로 자란 몽망이 / 눈 열림 / 벼루 / 한 마디 / 마시고 대답 / 물이 말을 풀어 꿈 / 아침 꿈 | D-26 하루 의례, FACTS F3, D-04, risk-check 1-1·2-1 |
 | 23 | 9 심사 메모 | 로그인 없음·하루 경계 | + 1.0 키보드판 오프라인 안내, 28밤 화면 설명 | 처리방침 3-3, D-04·D-26 |
 | 24 | 2·3·4절 (v0.7 RC2 ASO) | 위젯·9:16 엽서·권한 0·다크 취침 미반영 | 손그림 한지·먹 반려, 어두운 밤 물결 빠른 취침, 마이크·카메라·위치·추적 권한 0, 9:16 한지 엽서 공유(원문·시각 미포함), 홈 화면(및 iOS 잠금 화면) 한지 위젯, 키워드 `위젯`/`widget` 추가 | PR #11(9:16 한지 엽서), PR #12(홈/잠금화면 한지 위젯), `app.json` 권한 0·`PrivacyInfo.xcprivacy` 정합 |
+| 25 | 1·2·3·4·11절 (v0.8 ASO v2 동기화) | v0.7 붓글씨·밤 단일 루프 중심 메타 | 한옥 서실 털실 몽망이, 뭉실단 4친구 낮 방문·선물, 30일 산책 편지·5색 기분 먹빛·간식·30초 숨고르기, 밤 아홉 시 단둘의 고요 분리, ASO v2 부제·짧은 설명·홍보 문구·키워드(EN `mood`/`calm` 배제·`ink shades`/`hanok`/`widget` 치환) | `mobile-sprint-1227-launch-copy-v2` Part B, Phase 4 전환 감사 P1, `rc1-preflight.mjs`·`check-store-kit.mjs` 정합 |
 
 ---
 
-## 11. 글자 수 표 (2026-12-25, python `len()` = 글자, UTF-8 = 바이트, 공백·문장부호 포함)
+## 11. 글자 수 표 (2026-12-27, python `len()` = 글자, UTF-8 = 바이트, 공백·문장부호 포함)
 
 | 자리 | 상한(공식) | 한국어 | 영어 | 판정 |
 |---|---|---|---|---|
-| Apple 앱 이름 | 30자 | 7 | 24~25(후보 ①~③) | 통과 |
-| Play 앱 이름 | 30자 | 7 (대안 19) | 24~25 | 통과 |
-| Apple 부제 | 30자 | 18 (대안 18) | 28 (대안 26) | 통과 |
-| Play 짧은 설명 | 80자 | 61 | 76 | 통과 |
-| Apple 홍보 문구 | 170자 | 100 | 163 | 통과 |
-| 긴 설명(양 스토어) | 4000자 | 1,088 | 2,402 | 통과 |
-| Apple 키워드 | **100바이트** | 99B(41자) / 3자 이상 판 78B(30자) | 99B | 통과 — 낱말 '2자 초과' 문구는 [확인 필요] |
+| Apple 앱 이름 | 30자 | 7 | 24~29(후보 ①~③) | 통과 |
+| Play 앱 이름 | 30자 | 7 (대안 19) | 24~29 | 통과 |
+| Apple 부제 | 30자 | 22 (대안 18) | 24 (대안 26) | 통과 |
+| Play 짧은 설명 | 80자 | 66 | 78 | 통과 |
+| Apple 홍보 문구 | 170자 | 153 | 161 | 통과 |
+| 긴 설명(양 스토어) | 4000자 | 1,352 | 2,886 | 통과 |
+| Apple 키워드 | **100바이트** | 94B(38자) / 3자 이상 판 85B(33자) | 98B | 통과 — 낱말 '2자 초과' 문구는 [확인 필요] |
 
 - 공식 출처: Apple App Store Connect 도움말 'Platform version information'(홍보 문구 170자, 설명 4000자, 키워드 100바이트·다른 앱/회사 이름 금지) https://developer.apple.com/help/app-store-connect/reference/app-information/platform-version-information · 'App information'(이름 30자, 부제 30자) https://developer.apple.com/help/app-store-connect/reference/app-information/app-information · Google Play Console 도움말 9859152(앱 이름 30자, 짧은 설명 80자, 자세한 설명 4000자, 전각·반각 같은 수) https://support.google.com/googleplay/android-developer/answer/9859152
 - 센 방법: 이 절의 문구를 그대로 문자열로 넣어 `len(s)`·`len(s.encode('utf-8'))`. 긴 설명은 코드 블록 안 본문(끝 줄바꿈 제외).

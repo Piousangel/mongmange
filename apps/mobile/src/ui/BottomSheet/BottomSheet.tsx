@@ -71,7 +71,7 @@ const HANDLE_H = 14;
 /** 열린 뒤 첫 포커스를 제목으로 보내기까지(ms): Modal이 제 포커스를 먼저 옮긴 뒤에 덮어쓴다 */
 export const FOCUS_DELAY_MS = 350;
 
-const BACKDROP: Record<SheetTheme, string> = { day: 'rgba(20,18,16,0.38)', night: 'rgba(5,7,14,0.55)' };
+const BACKDROP: Record<SheetTheme, string> = { day: 'rgba(24,20,16,0.42)', night: 'rgba(5,7,14,0.58)' };
 
 export type BottomSheetProps = {
   visible: boolean;
@@ -93,6 +93,8 @@ export type BottomSheetProps = {
   onOverlayBack?: () => void;
   /** I-230: 시트 판만 아래로 걷어 둔다(Modal·배경 그대로, onClose 없음). 걷힌 동안 그 위에 `overlay`를 그릴 수 있다. false로 돌리면 원래 자리로 올라온다 */
   stowed?: boolean;
+  /** 시트 본문을 좌우 패딩 없이 풀블리드(예: 한지 수채 리추얼 캔버스)로 표시할지 여부(기본 false) */
+  fullBleedContent?: boolean;
   /** 시트 `testID`. 닫기 버튼 `${testID}-close`, 손잡이 `-handle`, 스크롤 `-scroll`, 배경 `-backdrop`, 웹 크기 조절 `-size` */
   testID?: string;
 };
@@ -110,6 +112,7 @@ export function BottomSheet({
   overlay,
   onOverlayBack,
   stowed = false,
+  fullBleedContent = false,
   testID,
 }: BottomSheetProps) {
   const C = PALETTE[theme];
@@ -447,7 +450,12 @@ export function BottomSheet({
           </Animated.View>
           <Animated.View style={[styles.skirt, { backgroundColor: C.bg }, skirtSt]} pointerEvents="none" testID={tid('skirt')} />
           <Animated.View
-            style={[styles.sheet, { backgroundColor: C.bg, maxHeight: Math.max(0, container - insets.top - 24 - kb), paddingBottom: kb > 0 ? 16 : insets.bottom + 16 }, sheetSt]}
+            style={[
+              styles.sheet,
+              fullBleedContent && styles.sheetFullBleed,
+              { backgroundColor: C.bg, maxHeight: Math.max(0, container - insets.top - 24 - kb), paddingBottom: fullBleedContent ? 0 : kb > 0 ? 16 : insets.bottom + 16 },
+              sheetSt,
+            ]}
             onLayout={onSheet}
             accessibilityViewIsModal={!overlay}
             // 겹친 것(카드 보기)이 있으면 시트는 스크린리더에서 숨는다 — 두 modal 사이에서 갇힐 곳이 흔들리지 않게
@@ -458,7 +466,7 @@ export function BottomSheet({
           >
             <View style={[styles.grain, { backgroundColor: C.bgShade }]} pointerEvents="none" />
             <GestureDetector gesture={handlePan}>
-              <View style={styles.webNoSelect}>
+              <View style={[styles.webNoSelect, fullBleedContent && styles.headFullBleedWrap]}>
                 {/* 읽는 순서: 제목 → 닫기 → 손잡이. 손잡이 그림은 맨 위(absolute)지만 트리에서는 머리 줄 뒤(리뷰 M3) */}
                 <View style={[styles.head, { borderColor: C.wash }]}>
                   <View
@@ -523,6 +531,8 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   shrink: { flexShrink: 1 },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0, borderTopLeftRadius: 14, borderTopRightRadius: 14, paddingHorizontal: 20, overflow: 'hidden' },
+  sheetFullBleed: { paddingHorizontal: 0 },
+  headFullBleedWrap: { paddingHorizontal: 20 },
   skirt: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   // 노트의 유일한 장식: 상단 한지 결(아트 7-2)
   grain: { position: 'absolute', left: 0, right: 0, top: 0, height: 6, opacity: 0.7 },
@@ -530,7 +540,10 @@ const styles = StyleSheet.create({
   grabber: { width: 36, height: 4, borderRadius: 2, opacity: 0.8 },
   webNoSelect: Platform.select({ web: { userSelect: 'none', cursor: 'grab' } as unknown as ViewStyle, default: {} }),
   head: { marginTop: HANDLE_H, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingBottom: 8, borderBottomWidth: StyleSheet.hairlineWidth },
-  titleBox: { flexShrink: 1 },
+  titleBox: {
+    flexShrink: 1,
+    ...(Platform.OS === 'web' ? ({ outlineStyle: 'none', outlineWidth: 0 } as unknown as ViewStyle) : null),
+  },
   title: { fontFamily: SERIF, fontSize: 19, letterSpacing: track.serif(19) },
   close: { minHeight: 44, minWidth: 44, justifyContent: 'center', alignItems: 'flex-end' },
   closeText: { fontFamily: SANS, fontSize: 15 },

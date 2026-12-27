@@ -18,6 +18,8 @@ import { useReduceMotion } from '../render/reduceMotion';
 import { KText, track } from '../ui/type';
 import { BottomSheet } from '../ui/BottomSheet';
 import { SANS, SERIF } from './ui';
+import { MONG_COLORS, TactileButton } from '../ui/v2';
+import { recordPostcardShared, setMungsilVisitorsEnabled, useDayStudio } from '../dayStudio/dayStudioStore';
 
 /**
  * 공방 노트(아트 7-2, D-08): 평범한 목록 UI. 앨범·설정(소리·진동·알림)·접근성·잠/아침 시각·오늘 상태 한 줄.
@@ -42,6 +44,7 @@ export function NoteSheet({
   metrics,
   cardMongOf,
   onCrisis,
+  onSupporter,
   onViewerOpenChange,
   onTagOpenChange,
   shareRestricted = false,
@@ -53,6 +56,8 @@ export function NoteSheet({
   isCardShareRestricted?: (card: sim.DreamCard) => boolean;
   /** K3 안전 바닥('이야기 나눌 곳', heart-grain 8-5): 노트를 열면 맨 위 첫 번째 초점에 둔다 */
   onCrisis?: () => void;
+  /** 서포터 시트 진입(supporterStore 활성 + 가드 허용 시에만 전달) */
+  onSupporter?: () => void;
   /** 지난 카드 크게 보기(어두운 전면 오버레이) 열림 여부 — 상태바 밝기 동기화용 */
   onViewerOpenChange?: (open: boolean) => void;
   /** 이름표(밝은 한지 전면 오버레이) 열림 여부 — 밤 수면 위 상태바 밝기 동기화용 */
@@ -85,6 +90,7 @@ export function NoteSheet({
   metrics?: { on: boolean; open: () => void };
 }) {
   const look = useMongLook(state);
+  const dayStudio = useDayStudio();
   const inkFlag = useFeature('inkChoice');
   const namingFlag = useFeature('naming');
   const { width } = useWindowDimensions();
@@ -152,6 +158,7 @@ export function NoteSheet({
       {onCrisis && (
         <Pressable style={styles.row} onPress={onCrisis} accessibilityRole="button" accessibilityLabel={t('note.crisis.a11y')} testID="note-crisis">
           <KText style={styles.rowText}>{t('note.crisis')}</KText>
+          <KText style={styles.chevron} importantForAccessibility="no">{'>'}</KText>
         </Pressable>
       )}
       <KText style={styles.section} serif="title">{t('note.today')}</KText>
@@ -188,6 +195,21 @@ export function NoteSheet({
       <KText style={styles.section} serif="title">{t('note.timesSection')}</KText>
       <Stepper label={t('note.bedtime')} value={clockTime(state.bedtimeLocalMin)} onMinus={() => onTimes(shift(state.bedtimeLocalMin, -30), state.morningLocalMin)} onPlus={() => onTimes(shift(state.bedtimeLocalMin, 30), state.morningLocalMin)} />
       <Stepper label={t('note.morning')} value={clockTime(state.morningLocalMin)} onMinus={() => onTimes(state.bedtimeLocalMin, shift(state.morningLocalMin, -30))} onPlus={() => onTimes(state.bedtimeLocalMin, shift(state.morningLocalMin, 30))} />
+
+      <KText style={styles.section} serif="title">{t('note.visitorsSection')}</KText>
+      <Row label={t('note.visitorsToggle')} value={dayStudio.visitors.enabled} onChange={setMungsilVisitorsEnabled} />
+      <KText style={styles.subHint}>{t('note.visitorsSub')}</KText>
+
+      {onSupporter && (
+        <View style={styles.supporterWrap}>
+          <TactileButton
+            label={t('note.supporterRow')}
+            tier="secondary"
+            onPress={onSupporter}
+            testID="note-supporter-btn"
+          />
+        </View>
+      )}
 
       <KText style={styles.section} serif="title">{t('note.a11ySection')}</KText>
       <Row label={t('note.listView')} value={meta.listView} onChange={(v) => onMeta({ listView: v })} />
@@ -241,6 +263,11 @@ export function NoteSheet({
       <KText style={styles.section} serif="title">{t('note.cards', { n: state.cards.length })}</KText>
       {state.cards.length === 0 && <KText style={styles.status}>{t('note.cardsEmpty')}</KText>}
       <Album cards={state.cards} strokes={state.strokes} width={width} onOpen={setViewing} look={look} sealSeed={namingFlag ? state.birth.sealSeed : undefined} cardMongOf={cardMongOf} />
+
+      <View style={styles.aiCard} testID="note-ai-disclosure">
+        <KText style={styles.aiTitle} serif="title">{t('note.aiSection')}</KText>
+        <KText style={styles.aiBody}>{t('note.aiBody')}</KText>
+      </View>
     </BottomSheet>
   );
 }
@@ -319,6 +346,7 @@ function CardViewer({ card, strokes, onClose, look, owner, nowMs, restricted = f
             nowMs={nowMs}
             tzOffsetMin={owner.clock.tzOffsetMin}
             restricted={restricted}
+            onShared={() => recordPostcardShared()}
           />
           <Pressable onPress={onClose} style={styles.viewerClose} accessibilityRole="button" accessibilityLabel={t('note.viewer.back.a11y')} testID="viewer-close">
             <KText style={[styles.closeText, { color: PALETTE.night.text, textDecorationLine: 'underline' }]}>{t('note.viewer.back')}</KText>
@@ -337,7 +365,7 @@ export function InkToggle({ value, onChange, label }: { value: boolean; onChange
     k.value = withTiming(value ? 1 : 0, { duration: rm ? 0 : 180 });
   }, [value, rm, k]);
   const knob = useAnimatedStyle(() => ({ transform: [{ translateX: 3 + k.value * 20 }] }));
-  const track_ = useAnimatedStyle(() => ({ backgroundColor: k.value > 0.5 ? PALETTE.day.text : PALETTE.day.bgShade }));
+  const track_ = useAnimatedStyle(() => ({ backgroundColor: k.value > 0.5 ? MONG_COLORS.inkPrimary : '#DFD6C7' }));
   return (
     <Pressable
       onPress={() => onChange(!value)}
@@ -348,7 +376,7 @@ export function InkToggle({ value, onChange, label }: { value: boolean; onChange
       style={styles.toggleHit}
     >
       <Animated.View style={[styles.toggle, track_]}>
-        <Animated.View style={[styles.knob, knob, { backgroundColor: value ? PALETTE.day.bg : PALETTE.day.textSub }]} />
+        <Animated.View style={[styles.knob, knob, { backgroundColor: value ? MONG_COLORS.hanjiElevated : MONG_COLORS.inkSecondary }]} />
       </Animated.View>
     </Pressable>
   );
@@ -392,11 +420,11 @@ function Stepper({ label, value, onMinus, onPlus }: { label: string; value: stri
       {/* 글자 200%·영어 12시간제에서 한 줄에 안 들어가면 조절 묶음이 다음 줄 오른쪽으로 내려간다(i18n-v1 캡처) */}
       <View style={styles.stepGroup}>
         <Pressable onPress={onMinus} style={styles.step} accessibilityRole="button" accessibilityLabel={t('note.earlier.a11y', { label })}>
-          <KText style={styles.stepText}>{t('note.earlier')}</KText>
+          <KText style={styles.stepText} maxFontSizeMultiplier={1.35}>{'−'}</KText>
         </Pressable>
         <KText style={[styles.rowText, styles.time]}>{value}</KText>
         <Pressable onPress={onPlus} style={styles.step} accessibilityRole="button" accessibilityLabel={t('note.later.a11y', { label })}>
-          <KText style={styles.stepText}>{t('note.later')}</KText>
+          <KText style={styles.stepText} maxFontSizeMultiplier={1.35}>{'+'}</KText>
         </Pressable>
       </View>
     </View>
@@ -411,11 +439,45 @@ const styles = StyleSheet.create({
   rowText: { fontFamily: SANS, fontSize: 15, color: PALETTE.day.text, flexShrink: 1 },
   rowWrap: { flexWrap: 'wrap' },
   rowValue: { color: PALETTE.day.textSub, textAlign: 'right' },
-  stepGroup: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end', marginLeft: 'auto', maxWidth: '100%', gap: 6 },
-  time: { minWidth: 56, textAlign: 'center', fontVariant: ['tabular-nums'] },
-  step: { minWidth: 48, minHeight: 44, paddingHorizontal: 6, alignItems: 'center', justifyContent: 'center' },
-  stepText: { fontFamily: SANS, fontSize: 13, color: PALETTE.day.textSub, textDecorationLine: 'underline' },
+  chevron: { fontFamily: SANS, fontSize: 18, color: MONG_COLORS.inkSecondary, paddingLeft: 4 },
+  stepGroup: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    marginLeft: 'auto',
+    maxWidth: '100%',
+    backgroundColor: MONG_COLORS.hanjiWarmTint,
+    borderRadius: 12,
+    padding: 3,
+    gap: 2,
+  },
+  time: { minWidth: 84, textAlign: 'center', fontVariant: ['tabular-nums'], fontSize: 13.5, fontWeight: '600', color: MONG_COLORS.inkPrimary },
+  step: {
+    minWidth: 40,
+    minHeight: 38,
+    paddingHorizontal: 8,
+    borderRadius: 9,
+    backgroundColor: 'transparent',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepText: { fontFamily: SANS, fontSize: 17, lineHeight: 20, fontWeight: '600', color: MONG_COLORS.inkPrimary },
   toggleHit: { minHeight: 44, justifyContent: 'center' },
+  subHint: { fontFamily: SANS, fontSize: 12, lineHeight: 17, color: MONG_COLORS.inkSecondary, marginTop: 6, marginBottom: 8 },
+  supporterWrap: { marginTop: 12 },
+  aiCard: {
+    marginTop: 22,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
+    borderRadius: 16,
+    backgroundColor: MONG_COLORS.hanjiWarmTint,
+    borderWidth: 1,
+    borderColor: 'rgba(182, 165, 142, 0.34)',
+    gap: 5,
+  },
+  aiTitle: { fontFamily: SERIF, fontSize: 13, color: MONG_COLORS.woodDeep },
+  aiBody: { fontFamily: SANS, fontSize: 11.5, lineHeight: 18, color: MONG_COLORS.inkSecondary },
   album: { flexDirection: 'row', flexWrap: 'wrap', marginTop: 10 },
   thumbText: { marginTop: 6, fontFamily: SANS, fontSize: 12, lineHeight: 16, color: PALETTE.day.textSub },
   viewer: { backgroundColor: 'rgba(12,16,29,0.96)' },
@@ -425,8 +487,15 @@ const styles = StyleSheet.create({
   viewerLine: { marginTop: 12, textAlign: 'center', fontFamily: SERIF, fontSize: 15, lineHeight: 23, color: PALETTE.night.text, letterSpacing: track.serif(15) },
   viewerCaption: { marginTop: 12, textAlign: 'center', fontFamily: SERIF, fontSize: 14, lineHeight: 22, color: PALETTE.night.textSub, letterSpacing: track.serif(14) },
   viewerClose: { minHeight: 44, minWidth: 88, paddingHorizontal: 12, justifyContent: 'center', alignItems: 'center' },
-  toggle: { width: 46, height: 26, borderRadius: 13, borderWidth: 1, borderColor: PALETTE.day.textSub, justifyContent: 'center' },
-  knob: { width: 18, height: 18, borderRadius: 9 },
+  toggle: {
+    width: 48,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: 'rgba(182, 165, 142, 0.4)',
+    justifyContent: 'center',
+  },
+  knob: { width: 19, height: 19, borderRadius: 10 },
   radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 1, borderColor: PALETTE.day.textSub, alignItems: 'center', justifyContent: 'center', marginRight: 12 },
   radioOn: { borderColor: PALETTE.day.text },
   radioDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: PALETTE.day.text },

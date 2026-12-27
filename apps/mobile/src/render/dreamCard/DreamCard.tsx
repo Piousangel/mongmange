@@ -1,7 +1,6 @@
 import {
   BlendColor,
   ColorMatrix,
-  Morphology,
   BlendMode,
   Blur,
   BlurMask,
@@ -26,11 +25,9 @@ import {
   type SkPoint,
 } from '@shopify/react-native-skia';
 import {
-  COMB_REST,
   PALETTE,
   buildDreamScene,
   buildRibbon,
-  combStrands,
   coreOutline,
   dreamCardLayout,
   eyeCenters,
@@ -70,6 +67,7 @@ import {
   tailBrush,
   CHAR2_RASTER,
 } from '@mong/core';
+import { getPlushSkiaPose, usePlushSkiaPose } from '../plushSkia';
 import { charRasters, useCharRasters } from '../charRasters';
 import { Image as SkImageNode } from '@shopify/react-native-skia';
 import { useMemo } from 'react';
@@ -333,15 +331,10 @@ function deckleRect(x: number, y: number, w: number, h: number, amp: number, ste
 /** 몽망이(감은 눈 — 꿈꾸는 중) 기하. 단위 W, 핵 중심 원점. 획 옷은 그리지 않는다 — 밤새 물에 풀려 마블링(획 빗질)이 됐다 */
 function bodyGeometry(nStrokes: number, s: number, comb = true, shape?: BodyShape, eyeScale0 = 1, combScale = 1) {
   const core = polyPath(coreOutline(s, 160, shape?.core));
-  // 썸네일 LOD(D-24): 빗 굵기·감은 눈 ×1.3까지(작은 카드에서 눈 호 두께 0.03W가 1px 아래로 내려가 사라지지 않게). 정본은 배율 1
-  // 정본 래스터 몸이면 두 가닥은 래스터에 있다(벡터 가닥 0 — 꼬리만)
-  const rasterBody = comb && !!shape?.char2 && charRasters() !== null;
-  const combs = comb && !rasterBody
-    ? combStrands(nStrokes, s, COMB_REST, shape).map((st) => buildRibbon(st.pts, { widths: combScale === 1 ? st.widths : st.widths.map((w) => w * combScale), roundStart: true, roundEnd: true }))
-    : [];
-  // 캐릭터 정본 v2(shape.char2): 꿈꾸는 몸 = 잠 → 붓 꼬리 T3(감음 · 움직임 0, 애도 날도 같음). 감은 정수리 가운데(그림은 몸 위에 따로)
+  // 3D 부클 플러시 전환: 구형 옆 작대기(combStrands) 영구 제거(0가닥)
+  const combs: Ribbon[] = [];
   const c2 = comb && shape?.char2 ? shape : null;
-  if (c2 && !charRasters()?.tails) {
+  if (c2 && !charRasters()?.tails && !getPlushSkiaPose('08-night-sleep')) {
     for (const tl of tailBrush(s, TAIL_T3, c2)) combs.push(buildRibbon(tl.pts, { widths: combScale === 1 ? tl.widths : tl.widths.map((w) => w * combScale), roundStart: true, roundEnd: true }));
   }
   const rb = c2 ? rasterGeo(s, c2) : null;
@@ -381,32 +374,14 @@ function rasterGeo(s: number, shape: BodyShape) {
   return { s, body, tail };
 }
 
-/** 정본 래스터 몸(몸 + 귀 둘) — 색을 입혀 그린다. 래스터가 없으면 null(벡터 몸) */
-function RasterBody({ k, color, rim = 0 }: { k: NonNullable<BodyGeo['rb']>; color: string; /** > 0 = 테 판(몸 · 꼬리를 이만큼 부풀려 한 색으로 — 밤 달빛 테) */ rim?: number }) {
+/** 정본 래스터 몸(몸 + 귀 둘) — BlendColor srcIn 없이 직접 출력(3D 부클 플러시 디코드 전 폴백) */
+function RasterBody({ k, rim = 0 }: { k: NonNullable<BodyGeo['rb']>; color?: string; rim?: number }) {
   const r = charRasters();
-  if (!r) return null;
-  if (rim > 0) {
-    return (
-      <>
-        {r.tails && (
-          <SkImageNode image={r.tails.t3} rect={k.tail} fit="fill">
-            <Morphology radius={rim} operator="dilate" />
-            <BlendColor color={color} mode="srcIn" />
-          </SkImageNode>
-        )}
-        <SkImageNode image={r.body} rect={k.body} fit="fill">
-          <Morphology radius={rim} operator="dilate" />
-          <BlendColor color={color} mode="srcIn" />
-        </SkImageNode>
-      </>
-    );
-  }
+  if (!r || rim > 0) return null;
   return (
     <>
       {r.tails && <SkImageNode image={r.tails.t3} rect={k.tail} fit="fill" />}
-      <SkImageNode image={r.body} rect={k.body} fit="fill">
-        <BlendColor color={color} mode="srcIn" />
-      </SkImageNode>
+      <SkImageNode image={r.body} rect={k.body} fit="fill" />
       {r.tex && <SkImageNode image={r.tex} rect={k.body} fit="fill" opacity={0.45} blendMode="srcATop" />}
     </>
   );
@@ -1157,6 +1132,28 @@ function Companion({ t, blob, hold = null, night = false }: { t: object[]; blob:
 }
 
 function Drop({ t, geo, color = PALETTE.day.body, eyes = true, night = false, grief = false }: { t: object[]; geo: BodyGeo; color?: string; eyes?: boolean; night?: boolean; /** 애도 날(캐릭터 정본 v2 감 = 먹색 엷게) */ grief?: boolean }) {
+  const plush = getPlushSkiaPose(grief ? '05-day-nap' : '08-night-sleep');
+  if (plush) {
+    const scaleS = geo.rb?.s ?? 1;
+    const plushRect = { x: -1.1 * scaleS, y: -1.2 * scaleS, width: 2.2 * scaleS, height: 2.2 * scaleS };
+    return (
+      <Group transform={t as never}>
+        {night && <Circle cx={0} cy={-0.1 * scaleS} r={1.05 * scaleS} color={PALETTE.night.gold} opacity={0.14} />}
+        <SkImageNode image={plush} rect={plushRect} fit="contain">
+          {grief ? (
+            <ColorMatrix
+              matrix={[
+                0.72, 0.2, 0.08, 0, 0,
+                0.2, 0.72, 0.08, 0, 0,
+                0.2, 0.2, 0.6, 0, 0,
+                0, 0, 0, 0.9, 0,
+              ]}
+            />
+          ) : null}
+        </SkImageNode>
+      </Group>
+    );
+  }
   const earMode: 'day' | 'night' | 'grief' = grief ? 'grief' : night ? 'night' : 'day';
   if (night && geo.rb && charRasters()) {
     // 밤 카드 · 래스터 몸(리뷰 1): 벡터 가닥 · 꼬리가 빠졌으므로 래스터로 — 달빛 테(같은 알파를 테 굵기 절반만큼 부풀림) → 몸
@@ -1207,7 +1204,15 @@ function Drop({ t, geo, color = PALETTE.day.body, eyes = true, night = false, gr
 }
 
 /** 카드 그림(글 제외). Canvas 안에도, drawAsImage(오프스크린)에도 그대로 쓴다. 셰이더가 없으면 평평한 먹 층 */
-export function DreamCardArt({ art }: { art: DreamArt }) {
+export function DreamCardArt({
+  art,
+  frameTone = 'nightWater',
+  showDots = true,
+}: {
+  art: DreamArt;
+  frameTone?: 'nightWater' | 'hanji';
+  showDots?: boolean;
+}) {
   const { W, H, c0, layout } = art;
   const fx = getMarbleFx();
   const wpx = art.scene.body.w * W;
@@ -1217,20 +1222,32 @@ export function DreamCardArt({ art }: { art: DreamArt }) {
   const sealC = { x: (sl.x + sl.size / 2) * W, y: (sl.y + sl.size * 0.56) * W };
   const sealT = [{ translateX: sealC.x }, { translateY: sealC.y }, { scale: sl.size * W * 0.66 }];
   const nightArt = art.theme === 'night';
+  const isHanjiFrame = frameTone === 'hanji' && !nightArt;
   const paperU = { res: [W, H], base: nightArt ? hexRgb(PALETTE.night.bg).map((c) => c / 255) : PAPER_BASE, light: nightArt ? 0.6 : 1 };
   const lw = W * 0.0024;
   return (
     <Group>
-      {/* 밤 물(건져 올린 자리) */}
-      <Rect x={0} y={0} width={W} height={H}>
-        <LinearGradient start={vec(0, 0)} end={vec(0, H)} colors={['#1A2137', '#141A2C', '#0C101D']} />
-      </Rect>
-      <Rect x={0} y={0} width={W} height={H} opacity={0.5}>
-        <RadialGradient c={vec(W * 0.5, H * 0.42)} r={H * 0.6} colors={['rgba(201,164,92,0.10)', 'rgba(20,26,44,0)']} />
-      </Rect>
-      <Rect rect={art.shadowRect} color="rgba(0,0,0,0.55)">
-        <BlurMask blur={art.blur.shadow} style="normal" />
-      </Rect>
+      {/* 프레임 배경: 아침 화면(hanji)은 짙은 남색 액자 없이 한지 바탕 위 갤러리 프린트 그림자, 그 외/밤은 기존 밤 물 */}
+      {isHanjiFrame ? (
+        <>
+          <Rect x={0} y={0} width={W} height={H} color="#F6F0E4" />
+          <Rect rect={art.shadowRect} color="rgba(46, 35, 24, 0.14)">
+            <BlurMask blur={14} style="normal" />
+          </Rect>
+        </>
+      ) : (
+        <>
+          <Rect x={0} y={0} width={W} height={H}>
+            <LinearGradient start={vec(0, 0)} end={vec(0, H)} colors={['#1A2137', '#141A2C', '#0C101D']} />
+          </Rect>
+          <Rect x={0} y={0} width={W} height={H} opacity={0.5}>
+            <RadialGradient c={vec(W * 0.5, H * 0.42)} r={H * 0.6} colors={['rgba(201,164,92,0.10)', 'rgba(20,26,44,0)']} />
+          </Rect>
+          <Rect rect={art.shadowRect} color="rgba(0,0,0,0.55)">
+            <BlurMask blur={art.blur.shadow} style="normal" />
+          </Rect>
+        </>
+      )}
       <Group clip={art.sheetPath}>
         <Fill>
           <Shader source={paperFx} uniforms={paperU} />
@@ -1288,10 +1305,14 @@ export function DreamCardArt({ art }: { art: DreamArt }) {
         )}
         {art.bg && art.mong ? (
           <>
-            {/* v3 바탕: 발치 그림자 → 먹 질감 몸 → 앞 풀(몸 위) */}
+            {/* v3 바탕: 발치 그림자 → 3D 부클 플러시 몸 → 앞 풀(몸 위) */}
             <FootShadow cx={c0.x} bottom={art.mong.bottom} bodyW={art.mong.bodyW} />
             {art.objectInk && <ObjectInk o={art.objectInk} />}
-            <InkBody t={bodyT} geo={art.body} color={art.mong.color} s={art.scene.body.s} matte={art.mong.matte} />
+            {getPlushSkiaPose(art.mong.matte ? '05-day-nap' : '08-night-sleep') ? (
+              <Drop t={bodyT} geo={art.body} color={art.mong.color} grief={art.mong.matte === true} />
+            ) : (
+              <InkBody t={bodyT} geo={art.body} color={art.mong.color} s={art.scene.body.s} matte={art.mong.matte} />
+            )}
             <CardBgFront bg={art.bg} W={W} />
           </>
         ) : (
@@ -1364,7 +1385,8 @@ export function DreamCardArt({ art }: { art: DreamArt }) {
         )}
         {/* 일곱 날 점 줄(05b에서 가져온 장치) */}
         {/* 한지 밖 점 줄(v3 바탕)은 아래 — 한지 오림(clip) 밖에 그린다 */}
-        {!art.dotsStyle &&
+        {showDots &&
+          !art.dotsStyle &&
           art.dots.map((d, i) =>
           d.kind === 'future' ? (
             <Circle key={i} cx={d.x} cy={d.y} r={d.r} style="stroke" strokeWidth={W * 0.0012} color={nightArt || art.dotsOnMargin ? NIGHT_SUB_TEXT : PALETTE.day.inkFaded} />
@@ -1373,21 +1395,23 @@ export function DreamCardArt({ art }: { art: DreamArt }) {
             <Circle key={i} cx={d.x} cy={d.y} r={d.r} color={nightArt || art.dotsOnMargin ? (d.kind === 'now' ? PALETTE.night.text : NIGHT_SUB_TEXT) : d.kind === 'now' ? PALETTE.day.body : PALETTE.day.inkFaded} />
           ),
         )}
-        {/* 낙관(주사, 한 화면 한 곳) */}
+        {/* 낙관(주사, 한 화면 한 곳 — 구형 옆 작대기 0) */}
         {art.showSeal && (
           <Group opacity={0.93}>
             <Path path={art.seal.plate} color={PALETTE.day.accent} />
             <Group transform={sealT}>
               <Path path={art.seal.figure} color={PALETTE.day.bg} />
-              <Vertices vertices={art.seal.combs.vertices} indices={art.seal.combs.indices} mode="triangles" color={PALETTE.day.bg} />
               <Path path={art.seal.eyes} color={PALETTE.day.accent} />
             </Group>
           </Group>
         )}
       </Group>
+      {/* 한지 프레임일 때 1px 미세 종이결 테두리 */}
+      {isHanjiFrame && <Path path={art.sheetPath} style="stroke" strokeWidth={1} color="rgba(36, 31, 27, 0.08)" />}
       {/* 한지 밖 남색 여백의 점 줄(v3 바탕): 한지 오림 밖이라 여기서 그린다(오림 안에 두면 잘려 보이지 않았다 — 12-02 PM 렌더).
           한지색 알파 — 앞날 = 고리, 지난 날·오늘 = 찬 점(오늘이 가장 짙고 크다) */}
-      {art.dotsStyle &&
+      {showDots &&
+        art.dotsStyle &&
         art.dots.map((d, i) =>
           d.kind === 'future' ? (
             <Circle key={i} cx={d.x} cy={d.y} r={d.r} style="stroke" strokeWidth={art.dotsStyle!.ringW} color={art.dotsStyle!.color} opacity={art.dotsStyle!.alpha.future} />
@@ -1518,6 +1542,8 @@ export function DreamCard({
   look,
   sealSeed,
   theme = 'day',
+  frameTone = 'nightWater',
+  showDots = true,
   mong,
 }: DreamCardInput & {
   /** v3 아침 꿈 카드 몽망이(core cardMongSpec). 화면 카드만 — 공유 이미지는 받지 않는다(G4) */
@@ -1527,22 +1553,27 @@ export function DreamCard({
   /** 스크린리더 설명(모티프·아침 문장). 없으면 이름·문장 */ a11yLabel?: string;
   /** 밤 판(밤 화면에 카드를 얹는 곳 — 사물·마블링 먹은 MOTIF_NIGHT_INK, 곱하기 없음). 기본 낮 */
   theme?: 'day' | 'night';
+  /** 프레임 톤: 아침 갤러리 프린트('hanji') vs 밤 물 액자('nightWater', 기본) */
+  frameTone?: 'nightWater' | 'hanji';
+  /** 하단 7일 점 줄 표시 여부 (기본 true, 아침 화면에서는 false로 일러스트 보호) */
+  showDots?: boolean;
 }) {
   const lod = useFeature('thumbLod');
   const rasters = useMotifRasters();
   const bgRasters = useCardBgRasters(cardBgWant(mong, theme));
-  // 캐릭터 정본 v2 래스터가 들어오면 카드를 한 번 다시 만든다
-  const charRas = useCharRasters(!!look?.shape.char2);
+  // 3D 부클 플러시 래스터가 들어오면 카드를 한 번 다시 만든다
+  const plushSleep = usePlushSkiaPose('08-night-sleep');
+  const charRas = useCharRasters(!!look?.shape.char2 && !plushSleep);
   const objRaster = useObjectRaster(objectWant(mong));
   // eslint-disable-next-line react-hooks/exhaustive-deps -- rasters는 래스터 사물을 불러온 뒤 다시 그리라는 신호(makeDreamArt가 캐시를 읽는다)
-  const art = useMemo(() => makeDreamArt({ card, strokes, look, sealSeed }, aspect, width, 2, { lod, devicePerUnit: PixelRatio.get(), theme, mong }), [card, strokes, aspect, width, look, lod, sealSeed, rasters, bgRasters, objRaster, theme, mong, charRas]);
+  const art = useMemo(() => makeDreamArt({ card, strokes, look, sealSeed }, aspect, width, 2, { lod, devicePerUnit: PixelRatio.get(), theme, mong }), [card, strokes, aspect, width, look, lod, sealSeed, rasters, bgRasters, objRaster, theme, mong, charRas, plushSleep]);
   const lb = labels ?? defaultLabels(card);
   const H = art.H;
   return (
     <View style={{ width, height: H }} accessible accessibilityRole="image" accessibilityLabel={a11yLabel ?? t('card.a11y.fallback', { name: lb.name, line: lb.line })} testID="dream-card-art">
       {/* 카드 위 글은 그림의 일부(설명은 위 accessibilityLabel 하나로) */}
       <Canvas style={{ width, height: H }}>
-        <DreamCardArt art={art} />
+        <DreamCardArt art={art} frameTone={frameTone} showDots={showDots} />
       </Canvas>
       {cardTextBoxes(art.layout.text, lb).map(({ item: it, vertical, lines, ys, size: sz, spacing }) => {
         const size = sz * width;

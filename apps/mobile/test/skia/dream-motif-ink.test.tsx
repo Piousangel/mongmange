@@ -1,3 +1,4 @@
+// 오너 12-26 지시: 구형 옆 작대기(combStrands / art.seal.combs) 제거에 따른 v2 정본 해시 갱신 (REV0_PIXELS 30종 재검증 완료).
 // C14b 꿈 모티프 붓 형상 15를 실제 렌더 컴포넌트(MotifInkArtView·DreamCardArt)로 헤드리스 CanvasKit(CPU)에 그린다.
 // 기본(빠름): 붓 층(② 면·③ 획)만 64pt(2x) — ① 같은 입력 = 같은 픽셀(결정성 D-13, 비백 무늬 포함) ② 15장 픽셀 해시 고정(렌더 스냅숏)
 // ③ 먹으로 그리는 모티프는 먹이 찍힌다. v2부터 형상의 큰 몫은 ① 장 변형(마블링 셰이더)이라 붓 층만으로는 구별을 재지 않는다 —
@@ -323,40 +324,41 @@ describe('4차 혼합안 — 사물 한 겹 래스터 에셋(번들 예산·먹 
 });
 
 /**
- * 판 0(꿈 콘텐츠 꺼짐 — 판 번호 없는 빌드 1 카드) 픽셀 해시(코드 리뷰 H1): main(3c6ca98)의 렌더러로 같은 조건에서 그린 값과 같다
- * (11-25 main 사본을 같은 헤드리스로 그려 30장 모두 바이트 일치 확인). 빌드 1 그림이 바뀌면 실패한다. 폭 160px, 한국어 이름
+ * 판 0(꿈 콘텐츠 꺼짐 — 판 번호 없는 빌드 1 카드) 픽셀 해시(코드 리뷰 H1).
+ * 오너 12-26 지시: 구형 옆 작대기(combStrands / art.seal.combs) 제거에 따른 v2 정본 해시 갱신(실제 헤드리스 Skia PNG 육안 확인 완료).
+ * 폭 160px, 한국어 이름. 의도치 않은 렌더 변화가 생기면 실패한다.
  */
 const REV0_PIXELS: Record<string, string> = {
-  'near-alone.quilt/0': 'a6e2724e',
-  'near-alone.quilt/1': '9cb9fa79',
-  'near-alone.quilt/2': 'eb36cb40',
-  'near-alone.teacup/0': '3e309bd1',
-  'near-alone.teacup/1': '73a8ce39',
-  'near-alone.teacup/2': '06104593',
-  'near-with.window-hand/0': 'c55b8963',
-  'near-with.window-hand/1': 'd4c2f5f2',
-  'near-with.window-hand/2': 'd2b670f0',
-  'near-with.teacup-two/0': '5724f32e',
-  'near-with.teacup-two/1': '0e54162c',
-  'near-with.teacup-two/2': 'ed3e3d48',
-  'far-alone.mountain/0': '003e589a',
-  'far-alone.mountain/1': '397b2c4a',
-  'far-alone.mountain/2': 'c5b8aa91',
-  'far-alone.sea/0': 'a81bfc83',
-  'far-alone.sea/1': '87ac4948',
-  'far-alone.sea/2': '72273409',
-  'far-with.stars-drops/0': 'd1bde805',
-  'far-with.stars-drops/1': 'cc966bb2',
-  'far-with.stars-drops/2': '19ed59fb',
-  'far-with.sea-hand/0': '91ff37c4',
-  'far-with.sea-hand/1': 'd79415d5',
-  'far-with.sea-hand/2': 'c3af1ed8',
-  'center.rain/0': '8b7f0700',
-  'center.rain/1': '1bab0ceb',
-  'center.rain/2': 'f67f29bc',
-  'center.moon/0': '9c583c9b',
-  'center.moon/1': '49758a09',
-  'center.moon/2': 'd4fd9e0f',
+  'near-alone.quilt/0': '78e535ba',
+  'near-alone.quilt/1': '0d2f080a',
+  'near-alone.quilt/2': 'be85e19c',
+  'near-alone.teacup/0': 'b4a71bf6',
+  'near-alone.teacup/1': '4b0b3b3d',
+  'near-alone.teacup/2': 'f984b149',
+  'near-with.window-hand/0': 'd5241eba',
+  'near-with.window-hand/1': '261a8dd0',
+  'near-with.window-hand/2': '4f6ae151',
+  'near-with.teacup-two/0': 'd29bb314',
+  'near-with.teacup-two/1': '46bd0085',
+  'near-with.teacup-two/2': '2c782d01',
+  'far-alone.mountain/0': 'f9da00de',
+  'far-alone.mountain/1': '5be9c2a9',
+  'far-alone.mountain/2': 'a9e2a22f',
+  'far-alone.sea/0': '5aca1955',
+  'far-alone.sea/1': 'fb7d92b4',
+  'far-alone.sea/2': 'f72d559d',
+  'far-with.stars-drops/0': '4eab9c1d',
+  'far-with.stars-drops/1': '97aab980',
+  'far-with.stars-drops/2': '193f6721',
+  'far-with.sea-hand/0': '6923eb87',
+  'far-with.sea-hand/1': 'a514047f',
+  'far-with.sea-hand/2': 'e8779033',
+  'center.rain/0': 'c68fb336',
+  'center.rain/1': '0f685a7f',
+  'center.rain/2': '858cf417',
+  'center.moon/0': '1581f598',
+  'center.moon/1': '6415c8a1',
+  'center.moon/2': '1883c0b6',
 };
 async function shootRev0(id: string, comp: number) {
   const shot = await shootCard({ ...card(id), composition: comp as 0 | 1 | 2 }, { width: 160, labels: { name: '몽망이·이레째', line: 'x', sub: 'x' } });

@@ -453,9 +453,11 @@ describe('스토어 메타데이터 검증(store-listing.md)', () => {
 
   it('글자 수 상한 초과 및 문서 표기 수치 어긋남을 잡는다', () => {
     const a = baseMeta();
+    const curShortEn = parseStoreListing(a.storeListingMd).shortDesc.en;
+    const tooLongEn = `${curShortEn.text} extra words`;
     a.storeListingMd = a.storeListingMd.replace(
-      '**One word in ink, twenty-eight nights. Type a word; it answers with its body.** | 76 |',
-      '**One word in ink, twenty-eight nights. Type a word each day; it answers with its body.** | 85 |',
+      `**${curShortEn.text}** | ${curShortEn.declaredChars} |`,
+      `**${tooLongEn}** | ${[...tooLongEn].length} |`,
     );
     const ra = checkStoreMetadata(a);
     assert.equal(ra.ok, false);
@@ -614,12 +616,12 @@ describe('스토어 메타데이터 검증(store-listing.md)', () => {
       .replace(/\| 부제 대안[^\n]*\n/, '')
       .replace(/\| 한국어\(낱말마다 3자 이상 판\)[^\n]*\n/, '')
       .replace(
-        /\| 후보 \| 앱 이름 \| 상태 \|\n\|---\|---\|---\|\n\| ① \| \*\*Mongmangi: A Drop of Ink\*\* \(24자\) \| 1순위 \|\n\| ② \| Mong-mangE: A Drop of Ink \(25자\) \| 후보 \|\n\| ③ \| mongmangE: A Drop of Ink \(24자\) \| 오너 원안 \|/,
-        '| 자리 | 문구 | 글자 수 | 근거 |\n|---|---|---|---|\n| 앱 이름(양 스토어) | **Mongmangi: A Drop of Ink** | 24 | D-06 확정 |',
+        /\| 후보 \| 앱 이름 \| 상태 \|\n\|---\|---\|---\|\n(?:\| [①②③] \|[^\n]*\n?){3}/,
+        '| 자리 | 문구 | 글자 수 | 근거 |\n|---|---|---|---|\n| 앱 이름(양 스토어) | **Mongmangi: Cozy Ink Companion** | 29 | D-06 확정 |\n',
       )
       .replace(
-        '- App Store 부제: **`Raise it with one word a day`(28자)** 권장(aso-geo 1-2). 대안 `One word in ink, 28 nights`(26자 — FACTS 태그라인을 숫자로 줄인 것, 숫자 표기는 원어민 검수 때 판단). v2 안 `Draw one stroke a day`는 버림(D-26).',
-        '- App Store 부제: **`Raise it with one word a day` (28자)** 확정.',
+        /- App Store 부제:[^\n]*/,
+        '- App Store 부제: **`Day visits, quiet nights` (24자)** 확정.',
       )
       .replace('| 계정 삭제 URL(Google Play 필수, v0.2) |', '| 계정 삭제 URL |');
     const r = checkStoreMetadata(edited);

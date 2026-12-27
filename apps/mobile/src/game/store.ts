@@ -469,7 +469,7 @@ export function devReset() {
   if (v3Mode) v3.clearSaveV3(kv);
   else clearSave(kv);
   bootGreeting = [];
-  for (const k of [META_KEY, BUSY_KEY]) {
+  for (const k of [META_KEY, BUSY_KEY, 'mong.dayStudio.v1']) {
     try {
       kv.remove(k);
     } catch {

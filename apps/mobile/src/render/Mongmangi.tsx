@@ -1,9 +1,7 @@
 import {
-  BlendColor,
   BlendMode,
   BlurMask,
   ColorMatrix,
-  Morphology,
   Circle,
   DashPathEffect,
   Group,
@@ -27,7 +25,6 @@ import {
   PALETTE,
   RING,
   buildRibbon,
-  combStrands,
   coreOutline,
   eyeCenters,
   eyeMix,
@@ -77,6 +74,7 @@ import { runOnJS, useAnimatedReaction, useDerivedValue, useSharedValue, type Sha
 import { MAX_SEGS, bodyLightFx, bodySdfFx, hexToRgb, inkFillFx, strokeInkFx } from './shaders';
 import { strokeInkUniforms, strokeTexId } from './strokeInkSrc';
 import { useCharRasters } from './charRasters';
+import { usePlushSkiaPose } from './plushSkia';
 import { rasterTailState } from './brushMotion';
 import { Image as SkImageNode } from '@shopify/react-native-skia';
 
@@ -352,8 +350,9 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
   // 캐릭터 정본 v2(shape.char2): 눈 간격 0.38 · 높이 0.44 · 지름 0.11, 귀 둘 · 붓 꼬리 · 얇은 고임(감 · 두 가닥 없음, 오너 12-17 k0-tail). 없으면 지금 몸 그대로
   const char2 = shape.char2;
   const EYE_C = useMemo(() => eyeCenters(shape.core, shape.char2), [shape]);
-  // 정본 레이어 래스터(몸 + 귀 둘 · 질감 · 귀 안쪽 담채). 들어오기 전 · 후보 B 모드는 벡터 몸(실측 윤곽)
-  const ras = useCharRasters(!!char2);
+  // 3D 부클 플러시 풀컬러 PNG(구형 평면 검은 덩어리 · 옆 작대기 · BlendColor srcIn 완전 제거)
+  const plushImg = usePlushSkiaPose(mournOn ? '05-day-nap' : '01-idle-welcome');
+  const ras = useCharRasters(!!char2 && !plushImg);
   const rasOn = !!ras && mode === 'A';
   // 붓 꼬리 래스터(정면 붓끝 · T1 · T2 · T3): 있으면 벡터 꼬리 대신 — 몸 뒤에 회전 · 교체
   const rasTails = rasOn && !!ras?.tails;
@@ -468,21 +467,8 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
     if (prev.key === key) return prev;
     const mask: Ribbon[] = [];
     const ink: Ribbon[] = [];
-    // 캐릭터 정본 v2(k0-tail)는 가닥 0(core combStrands가 빈 배열) — 래스터 몸에도 없다. v2 운영(char2 없음) 벡터 몸만 옛 세 가닥
-    if (c.grow > 0.001 && !rasOn) {
-      const strands = combStrands(f.combN, f.s, c, shape);
-      const pad = (2 * OVERLAY_PAD_PT) / f.wpx;
-      for (let i = 0; i < strands.length; i++) {
-        // LOD: 빗 굵기 ×1.3(22px에서 2px 이상 → 블러 뒤 안쪽 문턱을 넘는다). 정본은 배율 1(같은 배열)
-        const sw = combScale === 1 ? strands[i]!.widths : strands[i]!.widths.map((x) => x * combScale);
-        // render-03: 빗 끝도 붓을 뗀 둥근 끝(실 테이퍼 금지)
-        mask.push(buildRibbon(strands[i]!.pts, { widths: sw, roundStart: true, roundEnd: true }));
-        const w: number[] = [];
-        for (let j = 0; j < sw.length; j++) w.push(sw[j]! + pad);
-        ink.push(buildRibbon(strands[i]!.pts, { widths: w, roundStart: true, roundEnd: true }));
-      }
-    }
-    if (tp && !rasTails) {
+    // 3D 부클 플러시 전환: 구형 옆 작대기(combStrands) 영구 제거(0가닥)
+    if (tp && !rasTails && !plushImg) {
       // 붓 꼬리: 붓대 + 끝 붓털 세 갈래를 몸 coverage에 합쳐 한 덩어리 먹(뿌리는 몸 뒤에 묻힘). 64pt 아래 LOD 굵기는 빗과 같은 배율
       const parts = tailBrush(f.s, tp, shape);
       for (let i = 0; i < parts.length; i++) {
@@ -700,8 +686,6 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
         const sp = strokeSpine(records[i]!, f.s, k, simplified[i], undefined, shape);
         addLine(sp.pts, sp.widths);
       }
-      const strands = combStrands(f.combN, f.s, f.comb, shape);
-      for (let i = 0; i < strands.length; i++) addLine(strands[i]!.pts, strands[i]!.widths);
     }
     while (segs.length < MAX_SEGS * 4) segs.push(0, 0, 0, 0);
     while (rads.length < MAX_SEGS * 2) rads.push(0, 0);
@@ -866,9 +850,6 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
   const rasRect = { x: -RB.cx / RB.bodyW, y: -shape.core.h / 2 - (RB.top / RB.bodyW) * rasSy, width: RB.size[0] / RB.bodyW, height: (RB.size[1] / RB.bodyW) * rasSy };
   const rasOpacity = useDerivedValue(() => (char2 ? frame.value.ink : 0));
   const rasTexOpacity = useDerivedValue(() => (char2 ? 0.45 * (1 - Math.min(1, Math.max(0, frame.value.night))) * frame.value.ink : 0));
-  const rasRimOpacity = useDerivedValue(() => (char2 ? NIGHT_BODY_V3.rimAlpha * Math.min(1, Math.max(0, frame.value.night)) * frame.value.ink : 0));
-  // 밤 테 두께 = 1.6pt(벡터 밤 몸 테와 같은 굵기) — 몸 좌표 단위로
-  const rasRimR = useDerivedValue(() => (char2 ? 1.6 / Math.max(frame.value.wpx * frame.value.s, 1) : 0));
   // 붓 꼬리 래스터 자세: 가중(정면 · T1 · T2 · T3)과 회전(도 — 뿌리 축). 애도 날 = T3만 · 움직임 0, 자세 값이 없으면 정면 붓끝
   // 64pt 아래는 흔들림 끔 · 가중 × 먹 농도(인트로 낙하 전 꼬리만 허공에 뜨지 않게, 리뷰 2). char2 없음(v2 운영) = 상수 — 프레임을 읽지 않아 다시 돌지 않는다
   const tailState = useDerivedValue(() => {
@@ -1000,8 +981,33 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
           </Group>
         </Group>
       )}
-      {/* 바깥 레이어: 눈 구멍(dstOut)을 칠한 몸에서만 빼기 위해 분리 */}
-      <Group layer>
+      {/* 3D 부클 플러시 직출력(BlendColor srcIn 0건): 풀컬러 텍스처 그대로 출력 */}
+      {plushImg ? (
+        <Group transform={base}>
+          <Group transform={anim}>
+            <Group transform={coreT}>
+              <SkImageNode
+                image={plushImg}
+                rect={{ x: -1.12, y: -1.32, width: 2.24, height: 2.24 }}
+                fit="contain"
+              >
+                {mournOn ? (
+                  <ColorMatrix
+                    matrix={[
+                      0.72, 0.2, 0.08, 0, 0,
+                      0.2, 0.72, 0.08, 0, 0,
+                      0.2, 0.2, 0.6, 0, 0,
+                      0, 0, 0, 0.88, 0,
+                    ]}
+                  />
+                ) : null}
+              </SkImageNode>
+            </Group>
+          </Group>
+        </Group>
+      ) : (
+        /* 바깥 레이어: 눈 구멍(dstOut)을 칠한 몸에서만 빼기 위해 분리 */
+        <Group layer>
         <Group layer={paint}>
           {mode === 'A' ? (
             <Group transform={base}>
@@ -1040,16 +1046,8 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
                       </SkImageNode>
                     </Group>
                   ))}
-                <Group opacity={rasRimOpacity}>
-                  <SkImageNode image={ras.body} rect={rasRect} fit="fill">
-                    <Morphology radius={rasRimR} operator="dilate" />
-                    <BlendColor color={NIGHT_BODY_V3.rim} mode="srcIn" />
-                  </SkImageNode>
-                </Group>
                 <Group opacity={rasOpacity}>
-                  <SkImageNode image={ras.body} rect={rasRect} fit="fill">
-                    <BlendColor color={bleedColor} mode="srcIn" />
-                  </SkImageNode>
+                  <SkImageNode image={ras.body} rect={rasRect} fit="fill" />
                 </Group>
                 {ras.tex && <SkImageNode image={ras.tex} rect={rasRect} fit="fill" opacity={rasTexOpacity} blendMode="srcATop" />}
                 {ras.earInner && !mournOn && (
@@ -1121,6 +1119,7 @@ export function Mongmangi({ frame, records, live, mode, grammar: grammarIn, look
           </Group>
         </Group>
       </Group>
+      )}
       {m1Path && (
         <Group transform={base}>
           <Group transform={anim}>

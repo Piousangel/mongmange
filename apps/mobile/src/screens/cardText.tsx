@@ -48,11 +48,14 @@ export function ShareBar({
   input,
   owner,
   dark = false,
+  subtle = false,
 }: {
   input: DreamCardInput;
   /** 이 카드의 몽망이. 공유 이름은 shareDreamCard가 이 값으로 sharedName을 거쳐 정한다(없으면 이름 없음) */
   owner?: Pick<sim.State, 'name'> | null;
   dark?: boolean;
+  /** 9:16 한지 엽서가 대표 보조 액션일 때 시각적으로 가벼운 보조 텍스트 행으로 축약 */
+  subtle?: boolean;
 }) {
   const on = useFeature('share');
   const [busy, setBusy] = useState<ShareKind | null>(null);
@@ -92,14 +95,18 @@ export function ShareBar({
     <Pressable
       key={kind}
       onPress={() => void run(kind)}
-      style={[styles.btn, busy !== null && busy !== kind && styles.dim]}
+      style={[
+        subtle ? styles.subtleBtn : styles.btn,
+        !subtle && dark && styles.btnDark,
+        busy !== null && busy !== kind && styles.dim,
+      ]}
       accessibilityRole="button"
       accessibilityLabel={a11y}
       accessibilityState={{ busy: busy === kind, disabled: busy !== null }}
       testID={`share-${kind}`}
       hitSlop={6}
     >
-      <KText style={[styles.text, dark && { color: PALETTE.night.textSub }]} maxFontSizeMultiplier={1.5}>
+      <KText style={[subtle ? styles.subtleText : styles.text, dark && { color: PALETTE.night.textSub }]} maxFontSizeMultiplier={1.5}>
         {busy === kind ? t('share.busy') : label}
       </KText>
     </Pressable>
@@ -120,10 +127,44 @@ export function ShareBar({
 }
 
 const styles = StyleSheet.create({
-  bar: { marginTop: 10, alignItems: 'center', gap: 6 },
-  row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
-  btn: { minHeight: 44, paddingHorizontal: 16, justifyContent: 'center', alignItems: 'center', borderRadius: 22, borderWidth: StyleSheet.hairlineWidth, borderColor: PALETTE.day.wash },
+  bar: { marginTop: 4, alignItems: 'center', gap: 4 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 14 },
+  btn: {
+    minHeight: 46,
+    paddingHorizontal: 16,
+    paddingVertical: 9,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderRadius: 15,
+    backgroundColor: '#FCF9F2',
+    borderWidth: 1,
+    borderColor: 'rgba(36, 31, 27, 0.16)',
+    shadowColor: '#2E2318',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
+  },
+  btnDark: {
+    backgroundColor: 'rgba(255, 255, 255, 0.08)',
+    borderColor: 'rgba(255, 255, 255, 0.14)',
+    shadowOpacity: 0,
+    elevation: 0,
+  },
   dim: { opacity: 0.45 },
-  text: { fontFamily: SANS, fontSize: 13, color: PALETTE.day.textSub },
+  subtleBtn: {
+    minHeight: 34,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  subtleText: {
+    fontFamily: SANS,
+    fontSize: 12,
+    fontWeight: '500',
+    color: '#6A6056',
+  },
+  text: { fontFamily: SANS, fontSize: 13, fontWeight: '700', color: '#241F1B' },
   note: { fontFamily: SANS, fontSize: 12, color: PALETTE.day.textSub, textAlign: 'center' },
 });

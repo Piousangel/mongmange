@@ -11,6 +11,27 @@ import { GameHome, type RevealStage } from '../screens/GameHome';
 import { IntroScreen, type IntroBeat } from '../screens/IntroScreen';
 import { MorningScreen } from '../screens/MorningScreen';
 import { NoteSheet } from '../screens/NoteSheet';
+import { SupporterSheet } from '../screens/SupporterSheet';
+import { BreatheCareSheet } from '../screens/day/BreatheCareSheet';
+import { MoodInkSheet } from '../screens/day/MoodInkSheet';
+import { WalkMungsilSheet } from '../screens/day/WalkMungsilSheet';
+import { evaluateDayStudioGuard } from '../dayStudio/dayStudioGuard';
+import {
+  isSupporterDismissedRecently,
+  markFirstMorningSeen,
+  recordCrisisOrMournAt,
+  recordPostcardShared,
+  recordSupporterDismissed,
+  selectDayMoodInk,
+  useDayStudio,
+} from '../dayStudio/dayStudioStore';
+import { MOOD_META, kstEpochDay, pickMoodBridgeById, resolveLocalTzOffsetMin } from '../content/daytimeContent';
+import {
+  evaluatePaywallGuard,
+  setSupporterStoreOverride,
+  useSupporterStoreEnabled,
+  type SupporterPromptSource,
+} from '../monetization';
 import { CloudSheetHost, cloudRowState } from '../screens/CloudSheet';
 import { MyDataSheet } from '../screens/MyDataSheet';
 import { useCloudDeps } from '../cloud';
@@ -36,7 +57,7 @@ import { DevPanel } from './DevPanel';
 import { INTERNAL_TEST, devMenuMode } from '../buildKind';
 import { cancelMealNudge, cancelMorning, openSettings, permission, requestPermission, scheduleMorning } from './notify';
 import { cancelMealNudgeOnOpen, syncMealNudgeOnBackground } from './mealNudgeFlow';
-import { boot, dispatch, getSnapshot, getV3, goBackground, goForeground, install, isV3Mode, now, onEffects, readBusyOpenNow, saveBusyOpenNow, setMeta, takeBootGreeting, tickNow, tzOffsetNow, useGame } from './store';
+import { boot, devSleepCycle, dispatch, getSnapshot, getV3, goBackground, goForeground, install, isV3Mode, now, onEffects, readBusyOpenNow, saveBusyOpenNow, setMeta, takeBootGreeting, tickNow, tzOffsetNow, useGame } from './store';
 import { InkstoneSheet, WordSheet, type WordPick } from '../screens/V3Sheets';
 import { CrisisContactsSheet, CrisisNote } from '../screens/CrisisSheet';
 import { CRISIS_SESSION_INITIAL, crisisOnWake, dismissCrisisNote, isCrisisDay, isCrisisRestrictedCard, onCrisisInterpretation, type CrisisSessionState } from './crisisFlow';
@@ -174,6 +195,17 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
   const [noteOpen, setNoteOpen] = useState(false);
   const [noteViewerOpen, setNoteViewerOpen] = useState(false);
   const [noteTagOpen, setNoteTagOpen] = useState(false);
+  const [careSheetOpen, setCareSheetOpen] = useState(false);
+  const [moodSheetOpen, setMoodSheetOpen] = useState(false);
+  const [walkSheetOpen, setWalkSheetOpen] = useState(false);
+  const supporterFlagOn = useSupporterStoreEnabled();
+  const [supporterSheet, setSupporterSheet] = useState<{ open: boolean; source: SupporterPromptSource }>({
+    open: false,
+    source: 'milestone',
+  });
+  const sessionStartRef = useRef(Date.now());
+  const dayStudio = useDayStudio();
+  const demoApplied = useRef(false);
   /** K3 위기 안전 바닥 · strong 쪽지(메모리 전용, 세이브·클라우드 흔적 0) */
   const [crisisSession, setCrisisSession] = useState<CrisisSessionState>(CRISIS_SESSION_INITIAL);
   const crisisSessionRef = useRef<CrisisSessionState>(CRISIS_SESSION_INITIAL);
@@ -1043,6 +1075,103 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
       }
     : null;
 
+  // 개발 웹 프리뷰(?demo=day|care|mood|walk|night|morning|supporter|settings): 캡처·육안 검수용 결정적 진입(운영 빌드에서는 0 동작)
+  useEffect(() => {
+    if (!__DEV__ || Platform.OS !== 'web' || typeof window === 'undefined' || demoApplied.current) return;
+    const demo = new URLSearchParams(window.location.search).get('demo');
+    if (!demo) return;
+    demoApplied.current = true;
+    if (!getSnapshot().state) {
+      install({ x: 0, y: 0 });
+    }
+    setMeta({ notifAsked: true });
+    if (demo === 'care') setCareSheetOpen(true);
+    else if (demo === 'mood') setMoodSheetOpen(true);
+    else if (demo === 'walk') setWalkSheetOpen(true);
+    else if (demo === 'settings') setNoteOpen(true);
+    else if (demo === 'supporter') {
+      sessionStartRef.current = now() - 120_000;
+      setSupporterStoreOverride(true);
+      setSupporterSheet({ open: true, source: 'user_settings' });
+    } else if (demo === 'night') {
+      selectDayMoodInk('calm', now());
+      dispatch({ type: 'putToSleep' });
+    } else if (demo === 'morning') {
+      selectDayMoodInk('warm', now());
+      devSleepCycle();
+      dispatch({ type: 'developCard' });
+    }
+    return undefined;
+  }, []);
+
+  const crisisNow = state ? isCrisisDay(crisisSession, state.dayIndex) : false;
+
+  // K3 위기·애도 관측 시각을 로컬 스토어(mong.dayStudio.v1)에 기록해 이후 72시간 fail-closed 가드를 유지한다
+  useEffect(() => {
+    if (crisisNow || mournNow) {
+      recordCrisisOrMournAt(nowT);
+    }
+    return undefined;
+  }, [crisisNow, mournNow, nowT]);
+
+  const dayStudioGuardDecision = useMemo(
+    () =>
+      evaluateDayStudioGuard({
+        nowMs: nowT,
+        phase: state?.phase === 'asleep' ? 'asleep' : 'awake',
+        isCrisis: crisisNow,
+        isMourn: mournNow,
+        lastCrisisOrMournAtMs: dayStudio.lastCrisisOrMournAtMs,
+        visitorsEnabled: dayStudio.visitors.enabled,
+        isOnboarding: kind === 'intro',
+        tzOffsetMin: resolveLocalTzOffsetMin(state?.clock.tzOffsetMin),
+      }),
+    [nowT, state, crisisNow, mournNow, dayStudio.lastCrisisOrMournAtMs, dayStudio.visitors.enabled, kind],
+  );
+
+  const activeMoodBridge = useMemo(() => {
+    if (!dayStudio.moodInk) return null;
+    const bridge = pickMoodBridgeById(dayStudio.moodInk.moodId, nowT, locale);
+    const metaMood = MOOD_META[dayStudio.moodInk.moodId];
+    return {
+      bridge,
+      moodLabel: t(metaMood.labelKey),
+    };
+  }, [dayStudio.moodInk, nowT, locale]);
+
+  const scroll28Done = Boolean(state && snap.v3 && v3.isComplete({ sim: state, v3: snap.v3 }));
+
+  const supporterGuardFor = useCallback(
+    (source: SupporterPromptSource) =>
+      evaluatePaywallGuard({
+        supporterStore: supporterFlagOn,
+        sessionAgeMs: Math.max(0, nowT - sessionStartRef.current),
+        screen: kind === 'intro' ? 'IntroScreen' : kind === 'morning' ? 'MorningScreen' : 'GameHome',
+        phase: state?.phase === 'asleep' ? 'sleeping' : 'day',
+        isCrisis: crisisNow,
+        isMourn: mournNow,
+        lastCrisisOrMournAtMs: dayStudio.lastCrisisOrMournAtMs,
+        nowMs: nowT,
+        tzOffsetMin: resolveLocalTzOffsetMin(state?.clock.tzOffsetMin),
+        dayIndex: state?.dayIndex ?? 0,
+        postcardsShared: dayStudio.postcardsSharedCount,
+        scroll28Completed: scroll28Done,
+        source,
+        dismissedRecently: isSupporterDismissedRecently(dayStudio, nowT),
+      }),
+    [supporterFlagOn, nowT, kind, state, crisisNow, mournNow, dayStudio, scroll28Done],
+  );
+
+  const openSupporterFrom = useCallback(
+    (source: SupporterPromptSource) => {
+      if (!supporterGuardFor(source).allowed) return;
+      setNoteOpen(false);
+      setWalkSheetOpen(false);
+      setSupporterSheet({ open: true, source });
+    },
+    [supporterGuardFor],
+  );
+
   let body: ReactNode;
   if (snap.futureSave) {
     // 옛 빌드로 내려감: 인트로(첫 탭 = 설치)로 가면 본 세이브를 덮어쓴다 → 안내만(리뷰 M-5)
@@ -1096,11 +1225,21 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
         volume={v3On}
         shareRestricted={isCrisisRestrictedCard(crisisSession, state.dayIndex, developed?.card)}
         nowMs={nowT}
+        moodBridge={activeMoodBridge ? { moodLabel: activeMoodBridge.moodLabel, scrollLine: activeMoodBridge.bridge.morningHanjiScroll } : null}
+        postcardsSharedCount={dayStudio.postcardsSharedCount}
+        onPostcardShared={() => recordPostcardShared()}
+        onOpenSupporterPostcard={
+          supporterGuardFor('postcard_share').allowed ? () => openSupporterFrom('postcard_share') : undefined
+        }
+        onOpenSupporterIre={
+          supporterGuardFor('milestone').allowed ? () => openSupporterFrom('milestone') : undefined
+        }
         look={look}
         strokeInks={strokeInks}
         title={full ? (v3.isComplete(full) ? t('v3.complete') : t('v3.morning', { n: Math.max(1, full.v3.life.slept) })) : undefined}
         onDevelop={() => dispatch({ type: 'developCard' })}
         onDone={() => {
+          if (state.cards.length === 1) markFirstMorningSeen();
           setDeveloped(null);
           setMode('home');
           // 이름 묻는 때: A 두 번째(첫 재우기에 건너뛴 다음 아침)·B(둘째 날 아침) — 규칙은 core namePromptDue
@@ -1178,6 +1317,14 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
         gentleNote={gentleNote}
         quietActive={quietActive}
         releasing={release !== null}
+        dayStudio={{
+          onOpenCare: () => setCareSheetOpen(true),
+          onOpenMood: () => setMoodSheetOpen(true),
+          onOpenWalk: () => setWalkSheetOpen(true),
+          showVisitors: dayStudioGuardDecision.showMungsilVisitors,
+          nightIsolated: dayStudioGuardDecision.nightIsolated,
+          moodHint: activeMoodBridge ? { moodLabel: activeMoodBridge.moodLabel, whisper: activeMoodBridge.bridge.nightWhisper } : null,
+        }}
         actions={{
           onBrush: () => {
             if (sleepRelease.current?.isActive()) return;
@@ -1283,7 +1430,13 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
             covered={wordSheet.cover}
             ink={v3.inkCells(full)}
             names={state?.name?.text ? [state.name.text] : []}
-            chips={wordChipsShown(state?.cards.length ?? 0) ? chipsThatFit(WORD_CHIP_KEYS.map((k) => t(k)), v3.inkCells(full)) : undefined}
+            chips={wordChipsShown(state?.cards.length ?? 0)
+              ? activeMoodBridge && dayStudio.moodInk?.dayKey === kstEpochDay(nowT)
+                ? chipsThatFit(activeMoodBridge.bridge.suggestedWordChips, v3.inkCells(full))
+                : chipsThatFit(WORD_CHIP_KEYS.map((k) => t(k)), v3.inkCells(full))
+              : activeMoodBridge
+                ? chipsThatFit(activeMoodBridge.bridge.suggestedWordChips, v3.inkCells(full))
+                : undefined}
             onClose={() => setWordSheet(wordSheetClose)}
             onPick={(p) => {
               // 12-02 결정 1: 긋기 단계 없음 — 시트를 닫고 바로 건넨다. 붓이 스스로 몽망이에게 닿는 연출은 wordAccepted의 대답 신호(붓 칸에서)
@@ -1388,6 +1541,9 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
             setNoteOpen(false);
             setCrisisSheetOpen(true);
           }}
+          onSupporter={
+            supporterGuardFor('user_settings').allowed ? () => openSupporterFrom('user_settings') : undefined
+          }
           shareRestricted={shareRestricted}
           isCardShareRestricted={(c) => isCrisisRestrictedCard(crisisSession, state.dayIndex, c)}
           state={state}
@@ -1475,6 +1631,40 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
         />
       )}
       <CrisisContactsSheet visible={crisisSheetOpen} onClose={() => setCrisisSheetOpen(false)} />
+      {kind === 'day' && state && (
+        <>
+          <BreatheCareSheet
+            visible={careSheetOpen}
+            nowMs={nowT}
+            mourn={mournNow || dayStudioGuardDecision.crisisOrMournQuiet}
+            onClose={() => setCareSheetOpen(false)}
+          />
+          <MoodInkSheet
+            visible={moodSheetOpen}
+            nowMs={nowT}
+            onClose={() => setMoodSheetOpen(false)}
+          />
+          <WalkMungsilSheet
+            visible={walkSheetOpen}
+            nowMs={nowT}
+            allowVisitors={dayStudioGuardDecision.showMungsilVisitors}
+            allowWalkLetters={dayStudioGuardDecision.showWalkLetters}
+            onOpenSupporter={
+              supporterGuardFor('milestone').allowed ? () => openSupporterFrom('milestone') : undefined
+            }
+            onClose={() => setWalkSheetOpen(false)}
+          />
+        </>
+      )}
+      {supporterFlagOn && (
+        <SupporterSheet
+          visible={supporterSheet.open}
+          source={supporterSheet.source}
+          guardDecision={supporterGuardFor(supporterSheet.source)}
+          onDismissFree={() => recordSupporterDismissed(nowT)}
+          onClose={() => setSupporterSheet((cur) => ({ ...cur, open: false }))}
+        />
+      )}
       {METRICS_SETTING_CONNECTED && <MetricsSheet visible={metricsOpen} onClose={() => setMetricsOpen(false)} kv={kv} now={now} tzOffsetMin={tzOffsetNow} />}
       {cloudFlag && cloudDeps && (
         <MyDataSheet

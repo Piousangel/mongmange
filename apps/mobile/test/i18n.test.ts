@@ -187,13 +187,13 @@ describe('날·시각 표기', () => {
     expect(wakeClock(at(11, 30), KST)).toBe('오전 11시 반쯤');
     expect(wakeClock(at(19, 50), KST)).toBe('저녁 8시쯤');
     setLanguagePref('en');
-    expect(wakeClock(at(6, 0), KST)).toBe('around 6 a.m.');
-    expect(wakeClock(at(11, 30), KST)).toBe('around 11:30 a.m.');
-    expect(wakeClock(at(19, 50), KST)).toBe('around 8 p.m.');
+    expect(wakeClock(at(6, 0), KST)).toBe('around 6\u00A0a.m.');
+    expect(wakeClock(at(11, 30), KST)).toBe('around 11:30\u00A0a.m.');
+    expect(wakeClock(at(19, 50), KST)).toBe('around 8\u00A0p.m.');
     expect(wakeClock(at(0, 10), KST)).toBe('around midnight');
     expect(wakeClock(at(23, 50), KST)).toBe('around midnight');
     expect(wakeClock(at(12, 0), KST)).toBe('around noon');
-    expect(wakeClock(at(12, 30), KST)).toBe('around 12:30 p.m.');
+    expect(wakeClock(at(12, 30), KST)).toBe('around 12:30\u00A0p.m.');
     setLanguagePref('ko');
     expect(wakeClock(at(0, 0), KST)).toBe('자정쯤');
     expect(wakeClock(at(11, 50), KST)).toBe('정오쯤');

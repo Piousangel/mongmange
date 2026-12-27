@@ -38,7 +38,7 @@ def _data_uri(img: Image.Image, fmt: str = "PNG") -> str:
 
 
 def load_mong_uri() -> str:
-    im = Image.open(ASSETS / "android-icon-foreground.png").convert("RGBA")
+    im = Image.open(ASSETS / "plush" / "poses" / "01-idle-welcome.png").convert("RGBA")
     bbox = im.split()[3].point(lambda v: 255 if v > 12 else 0).getbbox()
     cropped = im.crop(bbox) if bbox else im
     return _data_uri(cropped, "PNG")
@@ -55,12 +55,8 @@ def load_wash_uri() -> str:
 
 
 def load_card_uri(lang: str) -> str:
-    rel = (
-        "docs/app/build1/share-ire-card-9x16.ko.png"
-        if lang == "ko"
-        else "docs/app/build1/share-ire-card-9x16.en.png"
-    )
-    im = Image.open(ROOT / rel).convert("RGB").resize((240, 427), Image.LANCZOS)
+    rel = f"docs/app/v2-store-screens/{lang}/01-day-study-home.png"
+    im = Image.open(ROOT / rel).convert("RGB").resize((240, 519), Image.LANCZOS)
     return _data_uri(im, "JPEG")
 
 
@@ -204,6 +200,7 @@ def build_html(lang: str, mong_uri: str, wash_uri: str, card_uri: str) -> str:
       width: 100%;
       height: 100%;
       object-fit: cover;
+      object-position: center top;
       display: block;
     }}
     .mong-wrap {{
@@ -285,9 +282,45 @@ def save_baseline_jpeg(im: Image.Image, out_path: Path) -> int:
     raise RuntimeError(f"Could not compress {out_path.name} under {MAX_BYTES} bytes")
 
 
+def render_face_jpg() -> None:
+    """Render 780x520 RGB baseline JPEG hero fallback with 3D bouclé plush Mongmangi (zero flat blob / zero side sticks)."""
+    from PIL import ImageDraw, ImageFilter
+
+    w, h = 780, 520
+    bg = Image.new("RGB", (w, h), (244, 238, 226))
+    # Subtle warm hanji vignette
+    vignette = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    vd = ImageDraw.Draw(vignette)
+    vd.ellipse((-120, -140, w + 120, h - 60), fill=(255, 252, 246, 120))
+    vignette = vignette.filter(ImageFilter.GaussianBlur(radius=48))
+    canvas = Image.alpha_composite(bg.convert("RGBA"), vignette)
+
+    # Borderless soft radial AO contact shadow under plush
+    shadow = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+    sd = ImageDraw.Draw(shadow)
+    sd.ellipse((230, 388, 550, 456), fill=(62, 42, 24, 52))
+    sd.ellipse((278, 404, 502, 444), fill=(46, 30, 16, 72))
+    shadow = shadow.filter(ImageFilter.GaussianBlur(radius=16))
+    canvas = Image.alpha_composite(canvas, shadow)
+
+    plush = Image.open(ASSETS / "plush" / "poses" / "01-idle-welcome.png").convert("RGBA")
+    bbox = plush.split()[3].point(lambda v: 255 if v > 12 else 0).getbbox()
+    if bbox:
+        plush = plush.crop(bbox)
+    plush.thumbnail((390, 390), Image.LANCZOS)
+    px = (w - plush.width) // 2
+    py = (h - plush.height) // 2 + 10
+    canvas.alpha_composite(plush, (px, py))
+
+    out_path = OUT_DIR / "face.jpg"
+    nbytes = save_baseline_jpeg(canvas.convert("RGB"), out_path)
+    print(f"OK {out_path.relative_to(ROOT)} ({w}x{h} JPEG, {nbytes // 1024} KB)")
+
+
 def main() -> None:
     mong_uri = load_mong_uri()
     wash_uri = load_wash_uri()
+    render_face_jpg()
     tmp_dir = Path(tempfile.mkdtemp(prefix="mong-og-"))
     try:
         for lang in ("ko", "en"):

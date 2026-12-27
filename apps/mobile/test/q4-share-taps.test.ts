@@ -1,6 +1,6 @@
 // 출시 관문 Q4: 아침 카드 → OS 공유 시트까지 탭 2 이하. 화면 구조를 코드로 세어 고정한다(실기기 탭 수 확인은 사람 몫).
 // 세는 법: 카드가 인화된 아침 화면(끌어올리기는 탭이 아니라 드래그 — 카드가 나온 뒤부터 센다)에서
-//   ① ShareBar의 공유 버튼 1탭 → onPress → run → shareDreamCard → sharePng → ExpoSharing.shareAsync(OS 시트).
+//   ① 한지 엽서 나누기 버튼 1탭 → onPress → shareHanjiPostcard → OS 시트(L1: 아침 화면 공유는 이 단일 흐름). 공방 노트 카드의 ShareBar(card·story)도 각 1탭.
 // 사이에 확인 창(Alert·Modal)·접힌 메뉴·두 번째 누름이 없어야 한다. V15(공유물에 쓴 글자 0)는 m2-share·v3-share-no-mong·shareCard 시험이 이미 덮는다 — 여기서 다시 세지 않는다.
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -20,13 +20,24 @@ const morning = strip(src('screens/MorningScreen.tsx'));
 const bar = strip(src('screens/cardText.tsx'));
 
 describe('Q4 구조: 공유 버튼이 아침 화면 첫 층에 있다', () => {
-  it('MorningScreen이 카드가 나온 뒤 ShareBar를 바로 그린다(메뉴·접힘·모달 안이 아님)', () => {
-    expect(morning.match(/<ShareBar\b/g)).toHaveLength(1);
-    const i = morning.indexOf('<ShareBar');
-    // ShareBar가 속한 가장 가까운 열린 JSX 덩어리 = developed 카드 글 영역. 그 사이에 Modal·Alert·BottomSheet·접힘 조건이 없다
-    const before = morning.slice(morning.lastIndexOf('{developed && (', i), i);
+  it('MorningScreen 아침 공유는 한지 엽서 1탭 단일 흐름 — 중복 텍스트 링크(ShareBar subtle) 0(L1)', () => {
+    expect(morning.match(/<ShareBar\b/g)).toBeNull();
+    expect(morning.match(/<HanjiPostcardButton\b/g)).toHaveLength(1);
+    const i = morning.indexOf('<HanjiPostcardButton');
+    // 한지 엽서 버튼이 속한 developed 완료 영역. 그 사이에 Modal·Alert·BottomSheet·접힘 조건이 없다
+    const before = morning.slice(morning.lastIndexOf('{developed && morningDoneVisible(', i), i);
+    expect(before.length).toBeGreaterThan(0);
     expect(before).not.toMatch(/<Modal|<Sheet|BottomSheet|<Menu|Alert\./);
     expect(before).not.toMatch(/folded|menuOpen|expanded|showShare|setShare/);
+  });
+  it('한지 엽서 버튼 onPress는 곧바로 shareHanjiPostcard — 확인 창 없이 1탭(4:5 카드·세로 보내기는 공방 노트 ShareBar에 유지)', () => {
+    const btn = strip(src('screens/HanjiPostcardButton.tsx'));
+    expect(btn).toMatch(/onPress=\{\(\) => void onPress\(\)\}/);
+    const press = /const onPress = async[\s\S]*?\n {2}\};/.exec(btn)![0];
+    expect(press).not.toMatch(/Alert|confirm|prompt|Modal|ActionSheet/);
+    expect([...press.matchAll(/await (\w+)\(/g)].map((m) => m[1])).toEqual(['shareHanjiPostcard']);
+    const note = strip(src('screens/NoteSheet.tsx'));
+    expect(note.match(/<ShareBar\b/g)).toHaveLength(1);
   });
   it('ShareBar 렌더 조건은 기능 플래그·네이티브 모듈 유무뿐 — 사용자가 먼저 눌러 열어야 하는 상태 없음', () => {
     const guard = /if \((.*)\) return null;/.exec(bar)![1]!;

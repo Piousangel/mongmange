@@ -51,8 +51,9 @@ const COPY = {
     shareBtn: '엽서 공유하기',
     againBtn: '다른 밤 꿈 다시 열기',
     stage3H: '내일 아침에도 이런 한지 엽서를 받아 보려면',
-    stage3Lead: '밤에 키보드로 한 마디를 적으면, 아침에 몽망이가 한지 엽서로 답해요. 지금 Android 비공개 테스트와 iOS 출시 알림을 받고 있어요.',
-    ctaBtn: 'Android 테스터 · iOS 출시 알림 신청하기',
+    stage3Lead: '밤에 키보드로 한 마디를 적으면, 아침에 몽망이가 한지 엽서로 답해요.',
+    ctaBtn: 'Android 비공개 테스트 참여하기',
+    iosCta: 'iPhone이신가요? 출시 알림 신청 폼 바로 가기',
     ctaNote: '무료로 내려받아요 · 쿠키와 추적 없이 동작해요 · 하루를 걸러도 괜찮아요',
     homeLink: '몽망이 키우기 소개',
   },
@@ -84,75 +85,64 @@ const COPY = {
     shareBtn: 'Share postcard',
     againBtn: 'Open another night’s dream',
     stage3H: 'Wake up to a quiet hanji postcard',
-    stage3Lead: 'Type one word on the keyboard at night, and Mongmangi leaves a dream card by morning. Android closed testing and iOS launch alerts are open now.',
-    ctaBtn: 'Join Android Test · iOS Launch Alert',
+    stage3Lead: 'Type one word on the keyboard at night, and Mongmangi leaves a dream card by morning.',
+    ctaBtn: 'Join the Android closed test',
+    iosCta: 'On iPhone? Go straight to the launch alert form',
     ctaNote: 'Free to download · Zero cookies or tracking · Skip a night anytime',
     homeLink: 'About Mongmangi',
   },
 };
 
-export const TRY_CSS = `
-main:has(#try-app){padding-top:.875rem}
-.try-head{margin:0 0 .75rem}
-.try-head h1{font-size:clamp(1.5rem,4.2vw,2.25rem);margin:0 0 .25rem}
-.try-head p{margin:0;max-width:36rem;font-size:.9375rem;line-height:1.55}
-.try-card{background:#F7F3EC;border:1px solid rgba(207,198,180,.92);border-radius:1rem;padding:.875rem 1rem 1rem;box-shadow:0 12px 32px rgba(27,26,24,.045);margin-bottom:1.125rem}
-.try-card h2{margin:0 0 .5rem;font-size:clamp(1.0625rem,2.2vw,1.375rem)}
-.try-stage-wrap{position:relative;margin:0 auto .5rem;width:100%;max-width:24rem;aspect-ratio:2/1;border-radius:.75rem;overflow:hidden;border:1px solid rgba(207,198,180,.88);background:#F7F3EC;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
-.try-stage-wrap[data-dragging="1"]{cursor:grabbing}
-.try-stage-wrap:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
-.try-stage-canvas{display:block;width:100%;height:100%}
-.try-canvas-hint{position:absolute;left:.625rem;right:.625rem;bottom:.375rem;text-align:center;font-size:.75rem;color:#5E584F;pointer-events:none;opacity:.88}
-.try-stage-wrap[data-phase="night"] .try-canvas-hint,.try-stage-wrap[data-ground="1"] .try-canvas-hint{opacity:0}
-.try-night-veil{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;padding:.875rem;background:rgba(20,25,36,.72);color:#F7F3EC;font-size:.9375rem;text-align:center;opacity:0;pointer-events:none}
-.try-stage-wrap[data-phase="night"] .try-night-veil{opacity:1}
-.try-tone-row{display:flex;align-items:center;justify-content:center;gap:.5rem;margin:0 0 .625rem;font-size:.875rem;color:var(--soft)}
-.try-meter{position:relative;width:5.5rem;height:.4rem;border-radius:999px;background:rgba(207,198,180,.75);overflow:hidden;display:inline-block}
-.try-meter-fill{position:absolute;inset:0 auto 0 0;width:0%;background:var(--ink);border-radius:999px}
-.try-chips-label{display:block;font-size:.875rem;font-weight:700;color:var(--ink);margin:0 0 .375rem}
-.try-chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4375rem;margin:0 0 .625rem}
-.try-chip{appearance:none;font:inherit;font-size:.9375rem;display:inline-flex;align-items:center;justify-content:center;min-height:3rem;min-width:3rem;padding:.375rem .75rem;border-radius:3rem;border:1.5px solid var(--line);background:#FBF8F2;color:var(--ink);cursor:pointer;max-width:100%}
-.try-chip:hover{border-color:var(--ink)}
-.try-chip[aria-pressed="true"]{background:var(--ink);color:#F7F3EC;border-color:var(--ink)}
-.try-chip:focus-visible,.try-input:focus-visible,.try-btn:focus-visible,.try-btn-sub:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
-.try-field{margin:0 0 .625rem}
-.try-field label{display:block;font-size:.875rem;font-weight:700;color:var(--ink);margin:0 0 .25rem}
-.try-input{font:inherit;width:100%;min-height:3rem;padding:.5rem .875rem;border:1.5px solid #8A8172;border-radius:.625rem;background:#FFFDF9;color:var(--ink);font-size:1rem}
-.try-input::placeholder{color:#6E675C}
-.try-privacy{font-size:.8125rem;line-height:1.45;color:var(--soft);margin:.25rem 0 0}
-.try-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:.5rem;margin:.5rem 0 0}
-.try-btn,.try-btn-sub{appearance:none;font:inherit;font-size:.9375rem;display:inline-flex;align-items:center;justify-content:center;min-height:3.125rem;min-width:3rem;padding:.5rem 1rem;border-radius:3rem;font-weight:700;cursor:pointer;text-decoration:none;max-width:100%;text-align:center;overflow-wrap:anywhere}
-.try-btn{background:var(--ink);color:var(--paper);border:1.5px solid var(--ink)}
-.try-btn:hover{background:#302E2A}
-.try-btn-sub{background:#FBF8F2;color:var(--ink);border:1.5px solid var(--ink)}
-.try-btn-sub:hover{background:var(--paper)}
-.try-btn:disabled,.try-btn-sub:disabled{opacity:.55;cursor:default}
-.try-status{min-height:1.35rem;font-size:.875rem;color:var(--soft);margin:.375rem 0 .75rem}
-.try-postcard-frame{margin:0 auto .875rem;width:100%;max-width:21.5rem;border-radius:.625rem;overflow:hidden;box-shadow:0 18px 44px rgba(27,26,24,.12);border:1px solid rgba(207,198,180,.9);background:#EFE8DA}
-.try-postcard-canvas{display:block;width:100%;height:auto;aspect-ratio:9/16}
-.try-postcard-meta{text-align:center;font-size:.9375rem;color:var(--soft);margin:0 0 .875rem}
-.try-result-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:.625rem}
-.try-cta-card{background:var(--card);border:1px solid rgba(207,198,180,.92);border-radius:1rem;padding:1.375rem 1.125rem;box-shadow:0 12px 32px rgba(27,26,24,.045)}
-.try-cta-card h2{margin:0 0 .5rem;font-size:clamp(1.25rem,2.4vw,1.5rem)}
-.try-cta-card p{margin:0 0 .875rem}
-.try-cta-note{font-size:.875rem;margin:.625rem 0 0!important}
-.try-card[hidden],.try-btn-sub[hidden]{display:none}
-@media(min-width:44rem){
-main:has(#try-app){padding-top:1.75rem}
-.try-card{padding:1.5rem 1.875rem}
-.try-chips{display:flex;flex-wrap:wrap;gap:.5rem}
-.try-actions{display:flex;flex-wrap:wrap;gap:.625rem}
-.try-btn,.try-btn-sub{padding:.625rem 1.375rem}
-.try-cta-card{padding:1.875rem 2rem}
-}
-@media (prefers-reduced-motion: no-preference) {
-.try-night-veil,.try-canvas-hint{transition:opacity .55s ease}
-.try-meter-fill{transition:width .2s ease-out}
-.try-chip,.try-btn,.try-btn-sub{transition:background-color .16s ease,border-color .16s ease,color .16s ease}
-.try-card.try-bloom-enter{opacity:0;transform:translateY(12px) scale(.985)}
-.try-card.try-bloom-ready{opacity:1;transform:none;transition:opacity .7s ease-out,transform .7s ease-out}
-}
-`;
+export const TRY_CSS = [
+  'main:has(#try-app){padding-top:.45rem}',
+  '.try-head,.try-tone-row,.try-chips,.try-field{margin:0 0 .4rem}',
+  '.try-head h1{font-size:clamp(1.375rem,4.2vw,2.25rem);line-height:1.2;margin:0 0 .125rem}',
+  '.try-head p{margin:0;max-width:36rem;font-size:.875rem;line-height:1.4}',
+  '.try-card,.try-cta-card{border:1px solid rgba(207,198,180,.92);border-radius:1rem;box-shadow:0 12px 32px rgba(27,26,24,.045)}',
+  '.try-card{background:#F7F3EC;padding:.7rem .875rem .8rem;margin-bottom:1.125rem}',
+  '.try-card h2{margin:0 0 .35rem;font-size:clamp(1.05rem,2.2vw,1.375rem)}',
+  '.try-stage-wrap{position:relative;margin:0 auto .35rem;width:100%;max-width:19.5rem;aspect-ratio:11/5;border-radius:.75rem;overflow:hidden;border:1px solid rgba(207,198,180,.88);background:#F7F3EC;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}',
+  '.try-stage-wrap[data-dragging="1"]{cursor:grabbing}',
+  '.try-stage-wrap:focus-visible,.try-chip:focus-visible,.try-input:focus-visible,.try-btn:focus-visible,.try-btn-sub:focus-visible{outline:3px solid var(--focus);outline-offset:3px}',
+  '.try-stage-canvas{display:block;width:100%;height:100%}',
+  '.try-canvas-hint{position:absolute;left:.625rem;right:.625rem;bottom:.375rem;text-align:center;font-size:.75rem;color:#5E584F;pointer-events:none;opacity:.88}',
+  '.try-stage-wrap[data-phase="night"] .try-canvas-hint,.try-stage-wrap[data-ground="1"] .try-canvas-hint{opacity:0}',
+  '.try-night-veil{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;padding:.875rem;background:rgba(20,25,36,.72);color:#F7F3EC;font-size:.9375rem;text-align:center;opacity:0;pointer-events:none}',
+  '.try-stage-wrap[data-phase="night"] .try-night-veil{opacity:1}',
+  '.try-tone-row{display:flex;align-items:center;justify-content:center;gap:.5rem;font-size:.875rem;color:var(--soft)}',
+  '.try-meter{position:relative;width:5.5rem;height:.4rem;border-radius:999px;background:rgba(207,198,180,.75);overflow:hidden;display:inline-block}',
+  '.try-meter-fill{position:absolute;inset:0 auto 0 0;width:0%;background:var(--ink);border-radius:999px}',
+  '.try-chips-label,.try-field label{display:block;font-size:.8125rem;line-height:1.35;font-weight:700;color:var(--ink);margin:0 0 .2rem}',
+  '.try-chips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.375rem}',
+  '.try-chip,.try-btn,.try-btn-sub{appearance:none;font:inherit;font-size:.9375rem;display:inline-flex;align-items:center;justify-content:center;min-height:3rem;min-width:3rem;border-radius:3rem;cursor:pointer;max-width:100%}',
+  '.try-chip{padding:.375rem .75rem;border:1.5px solid var(--line);background:#FBF8F2;color:var(--ink)}',
+  '.try-chip:hover{border-color:var(--ink)}',
+  '.try-chip[aria-pressed="true"]{background:var(--ink);color:#F7F3EC;border-color:var(--ink)}',
+  '.try-input{font:inherit;width:100%;min-height:3rem;padding:.5rem .875rem;border:1.5px solid #8A8172;border-radius:.625rem;background:#FFFDF9;color:var(--ink);font-size:1rem}',
+  '.try-input::placeholder{color:#6E675C}',
+  '.try-privacy{font-size:.75rem;line-height:1.35;color:var(--soft);margin:.15rem 0 0}',
+  '.try-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:.5rem;margin:.35rem 0 0}',
+  '.try-btn,.try-btn-sub{padding:.5rem .875rem;font-weight:700;border:1.5px solid var(--ink);text-decoration:none;text-align:center;overflow-wrap:anywhere}',
+  '.try-btn{background:var(--ink);color:var(--paper)}',
+  '.try-btn:hover{background:#302E2A}',
+  '.try-btn-sub{background:#FBF8F2;color:var(--ink)}',
+  '.try-btn-sub:hover{background:var(--paper)}',
+  '.try-btn:disabled,.try-btn-sub:disabled{opacity:.55;cursor:default}',
+  '.try-status{min-height:1.35rem;font-size:.875rem;color:var(--soft);margin:.375rem 0 .75rem}',
+  '.try-postcard-frame{margin:0 auto .875rem;width:100%;max-width:21.5rem;border-radius:.625rem;overflow:hidden;box-shadow:0 18px 44px rgba(27,26,24,.12);border:1px solid rgba(207,198,180,.9);background:#EFE8DA}',
+  '.try-postcard-canvas{display:block;width:100%;height:auto;aspect-ratio:9/16}',
+  '.try-postcard-meta{text-align:center;font-size:.9375rem;color:var(--soft);margin:0 0 .875rem}',
+  '.try-result-actions{display:flex;flex-wrap:wrap;justify-content:center;gap:.625rem}',
+  '.try-cta-card{background:var(--card);padding:1.375rem 1.125rem}',
+  '.try-cta-card h2{margin:0 0 .5rem;font-size:clamp(1.25rem,2.4vw,1.5rem)}',
+  '.try-cta-card p{margin:0 0 .875rem}',
+  '.try-cta-card .ios-alt{margin:.25rem 0}',
+  '.try-cta-note{font-size:.875rem;margin:.625rem 0 0!important}',
+  '.try-card[hidden],.try-btn-sub[hidden]{display:none}',
+  '@media(max-width:43.99rem){body:has(#try-app) header{flex-wrap:nowrap;padding:.125rem min(1rem,3.5vw);gap:.375rem}body:has(#try-app) .home{flex:0 0 auto;white-space:nowrap;font-size:.9375rem}body:has(#try-app) nav{min-width:0;flex:1 1 auto;overflow-x:auto;scrollbar-width:none;mask-image:linear-gradient(90deg,#000 88%,transparent)}body:has(#try-app) nav::-webkit-scrollbar{display:none}body:has(#try-app) nav ul{flex-wrap:nowrap;gap:.125rem;font-size:.875rem;width:max-content;padding-right:.75rem}body:has(#try-app) nav a{white-space:nowrap;padding:.25rem .4375rem}}',
+  '@media(min-width:44rem){body:has(#try-app) header{max-width:58rem;flex-wrap:nowrap;padding-top:.5rem;padding-bottom:.5rem}body:has(#try-app) .home,body:has(#try-app) nav a{white-space:nowrap}body:has(#try-app) nav ul{flex-wrap:nowrap;gap:0 .5rem}main:has(#try-app){padding-top:1.75rem}.try-head{margin-bottom:.75rem}.try-head p{font-size:.9375rem;line-height:1.55}.try-card{padding:1.5rem 1.875rem}.try-stage-wrap{max-width:24rem;aspect-ratio:2/1;margin-bottom:.5rem}.try-chips{display:flex;flex-wrap:wrap;gap:.5rem}.try-actions{display:flex;flex-wrap:wrap;gap:.625rem}.try-btn,.try-btn-sub{padding:.625rem 1.375rem}.try-cta-card{padding:1.875rem 2rem}}',
+  '@media(prefers-reduced-motion:no-preference){.try-night-veil,.try-canvas-hint{transition:opacity .55s ease}.try-meter-fill{transition:width .2s ease-out}.try-chip,.try-btn,.try-btn-sub{transition:background-color .16s ease,border-color .16s ease,color .16s ease}.try-card.try-bloom-enter{opacity:0;transform:translateY(12px) scale(.985)}.try-card.try-bloom-ready{opacity:1;transform:none;transition:opacity .7s ease-out,transform .7s ease-out}}',
+].join('');
 
 export function renderTryBody({ lang, scope, ui, pathOf }) {
   const c = COPY[lang];
@@ -164,52 +154,26 @@ export function renderTryBody({ lang, scope, ui, pathOf }) {
     )
     .join('');
 
-  return `<section class="try-head" aria-labelledby="try-h1">
-<h1 id="try-h1">${esc(c.h1)}</h1>
-<p>${esc(c.lead)}</p>
-</section>
+  return `<section class="try-head" aria-labelledby="try-h1"><h1 id="try-h1">${esc(c.h1)}</h1><p>${esc(c.lead)}</p></section>
 <div id="try-app" data-lang="${lang}" data-recruit-base="${esc(recruitHref)}">
-<section id="try-stage" class="try-card" aria-labelledby="try-stage-h">
-<h2 id="try-stage-h">${esc(c.stage1H)}</h2>
-<div id="try-canvas-wrap" class="try-stage-wrap" role="button" tabindex="0" aria-label="${esc(c.canvasLabel)}" data-phase="idle" data-ground="0" data-dragging="0">
-  <canvas id="try-mong-canvas" class="try-stage-canvas" width="600" height="300" aria-hidden="true"></canvas>
-  <div class="try-canvas-hint" aria-hidden="true">${esc(c.canvasHint)}</div>
-  <div class="try-night-veil" aria-hidden="true">${esc(c.nightCaption)}</div>
-</div>
-<p class="try-tone-row">
-  <span>${esc(c.inkTonePrefix)}</span>
-  <span class="try-meter" aria-hidden="true"><span id="try-meter-fill" class="try-meter-fill"></span></span>
-  <strong id="try-tone-label">${esc(c.inkInitLabel)}</strong>
-</p>
+<section id="try-stage" class="try-card" aria-labelledby="try-stage-h"><h2 id="try-stage-h">${esc(c.stage1H)}</h2>
+<div id="try-canvas-wrap" class="try-stage-wrap" role="button" tabindex="0" aria-label="${esc(c.canvasLabel)}" data-phase="idle" data-ground="0" data-dragging="0"><canvas id="try-mong-canvas" class="try-stage-canvas" width="600" height="300" aria-hidden="true"></canvas><div class="try-canvas-hint" aria-hidden="true">${esc(c.canvasHint)}</div><div class="try-night-veil" aria-hidden="true">${esc(c.nightCaption)}</div></div>
+<p class="try-tone-row"><span>${esc(c.inkTonePrefix)}</span><span class="try-meter" aria-hidden="true"><span id="try-meter-fill" class="try-meter-fill"></span></span><strong id="try-tone-label">${esc(c.inkInitLabel)}</strong></p>
 <p class="try-chips-label" id="try-chips-legend">${esc(c.chipsLegend)}</p>
 <div class="try-chips" role="group" aria-labelledby="try-chips-legend">${chipsHtml}</div>
-<div class="try-field">
-  <label for="try-word">${esc(c.inputLabel)}</label>
-  <input id="try-word" class="try-input" type="text" maxlength="24" autocomplete="off" spellcheck="false" placeholder="${esc(c.inputPlaceholder)}">
-  <p class="try-privacy">${esc(c.privacyNote)}</p>
-</div>
-<div class="try-actions">
-  <button type="button" id="try-grind-btn" class="try-btn-sub">${esc(c.grindBtn)}</button>
-  <button type="button" id="try-offer-btn" class="try-btn">${esc(c.offerBtn)}</button>
-</div>
+<div class="try-field"><label for="try-word">${esc(c.inputLabel)}</label><input id="try-word" class="try-input" type="text" maxlength="24" autocomplete="off" spellcheck="false" placeholder="${esc(c.inputPlaceholder)}"><p class="try-privacy">${esc(c.privacyNote)}</p></div>
+<div class="try-actions"><button type="button" id="try-grind-btn" class="try-btn-sub">${esc(c.grindBtn)}</button><button type="button" id="try-offer-btn" class="try-btn">${esc(c.offerBtn)}</button></div>
 </section>
-<section id="try-result" class="try-card" aria-labelledby="try-result-h" hidden>
-<h2 id="try-result-h">${esc(c.stage2H)}</h2>
-<div class="try-postcard-frame">
-  <canvas id="try-postcard" class="try-postcard-canvas" width="1080" height="1920" role="img" aria-label="${esc(c.postcardLabel)}"></canvas>
-</div>
+<section id="try-result" class="try-card" aria-labelledby="try-result-h" hidden><h2 id="try-result-h">${esc(c.stage2H)}</h2>
+<div class="try-postcard-frame"><canvas id="try-postcard" class="try-postcard-canvas" width="1080" height="1920" role="img" aria-label="${esc(c.postcardLabel)}"></canvas></div>
 <p class="try-postcard-meta" id="try-postcard-caption">${esc(c.postcardNote)}</p>
-<div class="try-result-actions">
-  <button type="button" id="try-save-btn" class="try-btn">${esc(c.saveBtn)}</button>
-  <button type="button" id="try-share-btn" class="try-btn-sub" hidden>${esc(c.shareBtn)}</button>
-  <button type="button" id="try-again-btn" class="try-btn-sub">${esc(c.againBtn)}</button>
-</div>
+<div class="try-result-actions"><button type="button" id="try-save-btn" class="try-btn">${esc(c.saveBtn)}</button><button type="button" id="try-share-btn" class="try-btn-sub" hidden>${esc(c.shareBtn)}</button><button type="button" id="try-again-btn" class="try-btn-sub">${esc(c.againBtn)}</button></div>
 </section>
 <p id="try-status" class="try-status" role="status" aria-live="polite"></p>
-<section id="try-cta" class="try-cta-card" aria-labelledby="try-cta-h">
-<h2 id="try-cta-h">${esc(c.stage3H)}</h2>
+<section id="try-cta" class="try-cta-card" aria-labelledby="try-cta-h"><h2 id="try-cta-h">${esc(c.stage3H)}</h2>
 <p>${esc(c.stage3Lead)}</p>
 <p><a id="try-recruit-cta" class="btn" href="${esc(recruitHref)}">${esc(c.ctaBtn)}</a></p>
+<p class="ios-alt"><a id="try-ios-cta" href="${esc(recruitHref)}#apply">${esc(c.iosCta)}</a></p>
 <p class="try-cta-note">${esc(c.ctaNote)}</p>
 <ul class="links"><li><a href="${pathOf('/', lang, scope)}">${esc(c.homeLink)}</a></li><li><a href="${pathOf('/facts', lang, scope)}">${esc(ui.factsH)}</a></li><li><a href="${pathOf('/privacy', lang, scope)}">${esc(ui.nav[3][1])}</a></li></ul>
 </section>

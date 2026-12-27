@@ -121,7 +121,7 @@ describe('무쿠키 /js/recruit-utm.js 화이트리스트 · 인젝션 차단 ·
     const code = pages.read('js/recruit-utm.js');
     expect(code).not.toMatch(/document\.cookie|localStorage|sessionStorage|fetch\(|XMLHttpRequest|sendBeacon|innerHTML|\beval\(/);
 
-    for (const src of ['disquiet', 'naver_blog', 'naver_cafe', 'threads', 'instagram', 'youtube', 'tiktok', 'x', 'reddit', 'kakao', 'direct', 'recruit']) {
+    for (const src of ['disquiet', 'naver_blog', 'naver_cafe', 'threads', 'instagram', 'youtube', 'tiktok', 'x', 'reddit', 'kakao', 'direct', 'recruit', 'try_preview']) {
       const [formOut, groupOut] = runUtmScript(code, `?utm_source=${src}`, [RECRUIT_FORM_URL, RECRUIT_GROUP_URL]);
       expect(new URL(formOut).searchParams.get('entry.1933707440'), src).toBe(src);
       expect(groupOut, `${src}: non-form unchanged`).toBe(RECRUIT_GROUP_URL);
@@ -160,11 +160,61 @@ describe('무쿠키 /js/recruit-utm.js 화이트리스트 · 인젝션 차단 ·
     expect(outs).toEqual(nonFormUrls);
   });
 
-  it('/recruit(ko · en)에 defer /js/recruit-utm.js가 로드되고 CSP script-src self를 유지한다', () => {
-    for (const f of ['recruit/index.html', 'en/recruit/index.html']) {
+  it('/ · /en · /recruit · /en/recruit에 defer /js/recruit-utm.js가 로드되고 CSP script-src self를 유지한다', () => {
+    for (const f of ['index.html', 'en/index.html', 'recruit/index.html', 'en/recruit/index.html']) {
       const h = pages.read(f);
       expect(h, f).toContain('<script src="/js/recruit-utm.js" defer></script>');
       expect(h, f).toContain("script-src 'self'");
+    }
+  });
+
+  it('홈(/ · /en/) 풀퍼널 UTM 패스스루: 허용 채널만 /try/·/recruit/(해시 #steps 앞 쿼리 삽입)에 전달하고 비허용/XSS/외부/비퍼널 링크는 무시한다', () => {
+    const code = pages.read('js/recruit-utm.js');
+    const sampleLinks = [
+      '/try/',
+      '/en/try/',
+      '/recruit/',
+      '/en/recruit/',
+      '/recruit/#steps',
+      '/en/recruit/#steps',
+      '/try',
+      '/recruit#steps',
+      '/recruit/?from=home#steps',
+      '/',
+      '/facts/',
+      '/privacy/',
+      'https://evil.example/try/',
+      '//evil.example/recruit/',
+      'javascript:alert(1)',
+    ];
+
+    const out = runUtmScript(code, '?utm_source=Instagram', sampleLinks);
+    expect(out).toEqual([
+      '/try/?utm_source=instagram',
+      '/en/try/?utm_source=instagram',
+      '/recruit/?utm_source=instagram',
+      '/en/recruit/?utm_source=instagram',
+      '/recruit/?utm_source=instagram#steps',
+      '/en/recruit/?utm_source=instagram#steps',
+      '/try?utm_source=instagram',
+      '/recruit?utm_source=instagram#steps',
+      '/recruit/?from=home&utm_source=instagram#steps',
+      '/',
+      '/facts/',
+      '/privacy/',
+      'https://evil.example/try/',
+      '//evil.example/recruit/',
+      'javascript:alert(1)',
+    ]);
+
+    for (const badQs of [
+      '',
+      '?utm_source=unknown_evil',
+      '?utm_source=%3Cscript%3Ealert(1)%3C/script%3E',
+      '?utm_source=javascript:alert(1)',
+      '?utm_source=insta-gram',
+    ]) {
+      expect(runUtmScript(code, badQs, sampleLinks), badQs).toEqual(sampleLinks);
     }
   });
 

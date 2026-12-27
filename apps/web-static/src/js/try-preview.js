@@ -25,6 +25,7 @@
     kakao: 1,
     direct: 1,
     recruit: 1,
+    try_preview: 1,
     bluesky: 1,
     site: 1,
     press: 1,
@@ -33,6 +34,7 @@
     email: 1,
   };
   var VALID_UTM_RE = /^[a-z0-9_]{1,24}$/;
+  var RECRUIT_PATH_RE = /^\/(?:en\/)?recruit\/?$/;
 
   function pickUtmSource(search) {
     if (typeof search !== 'string' || !search) return null;
@@ -50,22 +52,46 @@
     }
   }
 
+  function appendUtmToInternalRecruit(el, src) {
+    if (!el || !src) return;
+    try {
+      var orig = el.getAttribute('href');
+      if (!orig || orig.indexOf('/') !== 0 || orig.indexOf('//') === 0) return;
+      var hashIdx = orig.indexOf('#');
+      var basePart = hashIdx >= 0 ? orig.slice(0, hashIdx) : orig;
+      var hashPart = hashIdx >= 0 ? orig.slice(hashIdx) : '';
+      var qIdx = basePart.indexOf('?');
+      var pathPart = qIdx >= 0 ? basePart.slice(0, qIdx) : basePart;
+      if (!RECRUIT_PATH_RE.test(pathPart)) return;
+      var params = new win.URLSearchParams(qIdx >= 0 ? basePart.slice(qIdx + 1) : '');
+      params.set('utm_source', src);
+      el.setAttribute('href', pathPart + '?' + params.toString() + hashPart);
+    } catch (_) {
+      /* ignore malformed URL or restricted URLSearchParams environment */
+    }
+  }
+
   function applyRecruitUtm() {
-    var cta = doc.getElementById('try-recruit-cta');
-    if (!cta) return;
-    var loc = win.location;
-    var src = pickUtmSource(loc ? loc.search : '');
-    if (!src) return;
-    var orig = cta.getAttribute('href');
-    if (!orig || orig.indexOf('/') !== 0 || orig.indexOf('//') === 0) return;
-    var hashIdx = orig.indexOf('#');
-    var basePart = hashIdx >= 0 ? orig.slice(0, hashIdx) : orig;
-    var hashPart = hashIdx >= 0 ? orig.slice(hashIdx) : '';
-    var qIdx = basePart.indexOf('?');
-    var pathPart = qIdx >= 0 ? basePart.slice(0, qIdx) : basePart;
-    var params = new win.URLSearchParams(qIdx >= 0 ? basePart.slice(qIdx + 1) : '');
-    params.set('utm_source', src);
-    cta.setAttribute('href', pathPart + '?' + params.toString() + hashPart);
+    try {
+      var loc = win.location;
+      var incoming = pickUtmSource(loc ? loc.search : '');
+      var ctaSrc = incoming || 'try_preview';
+      var cta = doc.getElementById('try-recruit-cta');
+      var iosCta = doc.getElementById('try-ios-cta');
+      appendUtmToInternalRecruit(cta, ctaSrc);
+      appendUtmToInternalRecruit(iosCta, ctaSrc);
+
+      if (incoming && doc.querySelectorAll) {
+        var links = doc.querySelectorAll('a[href]');
+        for (var i = 0; i < links.length; i++) {
+          var a = links[i];
+          if (a === cta || a === iosCta) continue;
+          appendUtmToInternalRecruit(a, incoming);
+        }
+      }
+    } catch (_) {
+      /* keep page interactive even in constrained browser environments */
+    }
   }
 
   applyRecruitUtm();
@@ -428,9 +454,13 @@
   var chips = doc.querySelectorAll('.try-chip');
 
   var reducedMotion = false;
-  if (typeof win.matchMedia === 'function') {
-    var mq = win.matchMedia('(prefers-reduced-motion: reduce)');
-    reducedMotion = Boolean(mq && mq.matches);
+  try {
+    if (typeof win.matchMedia === 'function') {
+      var mq = win.matchMedia('(prefers-reduced-motion: reduce)');
+      reducedMotion = Boolean(mq && mq.matches);
+    }
+  } catch (_) {
+    reducedMotion = false;
   }
 
   var state = {
@@ -529,36 +559,41 @@
 
   function renderStageFrame() {
     if (!mongCanvas) return;
-    var ctx = mongCanvas.getContext('2d');
-    if (!ctx) return;
-    var w = mongCanvas.width;
-    var h = mongCanvas.height;
+    try {
+      var ctx = mongCanvas.getContext('2d');
+      if (!ctx) return;
+      var w = mongCanvas.width;
+      var h = mongCanvas.height;
 
-    if (!stagePaperCache && typeof doc.createElement === 'function') {
-      var off = doc.createElement('canvas');
-      if (off && off.getContext) {
-        off.width = w;
-        off.height = h;
-        var octx = off.getContext('2d');
-        if (octx) {
-          var bg = octx.createRadialGradient(w * 0.5, h * 0.38, w * 0.08, w * 0.5, h * 0.5, w * 0.72);
-          bg.addColorStop(0, '#FAF7F1');
-          bg.addColorStop(0.68, '#F5EFE3');
-          bg.addColorStop(1, '#EBE2D2');
-          octx.fillStyle = bg;
-          octx.fillRect(0, 0, w, h);
-          drawHanjiFibers(octx, w, h, 4091, 85);
-          stagePaperCache = off;
+      if (!stagePaperCache && typeof doc.createElement === 'function') {
+        try {
+          var off = doc.createElement('canvas');
+          if (off && off.getContext) {
+            off.width = w;
+            off.height = h;
+            var octx = off.getContext('2d');
+            if (octx) {
+              var bg = octx.createRadialGradient(w * 0.5, h * 0.38, w * 0.08, w * 0.5, h * 0.5, w * 0.72);
+              bg.addColorStop(0, '#FAF7F1');
+              bg.addColorStop(0.68, '#F5EFE3');
+              bg.addColorStop(1, '#EBE2D2');
+              octx.fillStyle = bg;
+              octx.fillRect(0, 0, w, h);
+              drawHanjiFibers(octx, w, h, 4091, 85);
+              stagePaperCache = off;
+            }
+          }
+        } catch (_) {
+          stagePaperCache = null;
         }
       }
-    }
 
-    if (stagePaperCache && typeof ctx.drawImage === 'function') {
-      ctx.drawImage(stagePaperCache, 0, 0);
-    } else {
-      ctx.fillStyle = '#F7F3EC';
-      ctx.fillRect(0, 0, w, h);
-    }
+      if (stagePaperCache && typeof ctx.drawImage === 'function') {
+        ctx.drawImage(stagePaperCache, 0, 0);
+      } else {
+        ctx.fillStyle = '#F7F3EC';
+        ctx.fillRect(0, 0, w, h);
+      }
 
     var t = reducedMotion ? 0 : state.animSec;
     var inkFrac = clamp01(state.inkPercent / 100);
@@ -734,6 +769,9 @@
         ctx.stroke();
       }
       ctx.restore();
+    }
+    } catch (_) {
+      /* tolerate restricted 2D canvas environments without throwing pageerror */
     }
   }
 
@@ -944,88 +982,92 @@
   }
 
   function renderSuminagashiLayer(ctx, gx, gy, gw, gh, motifId, seed, inkPercent) {
-    var scene = buildSuminagashiScene(motifId, seed, inkPercent);
-    if (typeof doc.createElement !== 'function') return;
-    var off = doc.createElement('canvas');
-    if (!off || !off.getContext) return;
+    try {
+      var scene = buildSuminagashiScene(motifId, seed, inkPercent);
+      if (typeof doc.createElement !== 'function') return;
+      var off = doc.createElement('canvas');
+      if (!off || !off.getContext) return;
 
-    var bw = 360;
-    var bh = 468;
-    off.width = bw;
-    off.height = bh;
-    var octx = off.getContext('2d');
-    if (!octx || typeof octx.createImageData !== 'function' || typeof octx.putImageData !== 'function') return;
+      var bw = 360;
+      var bh = 468;
+      off.width = bw;
+      off.height = bh;
+      var octx = off.getContext('2d');
+      if (!octx || typeof octx.createImageData !== 'function' || typeof octx.putImageData !== 'function') return;
 
-    var img = octx.createImageData(bw, bh);
-    var data = img.data;
-    var unit = bw * 1.02;
-    var invUnit = 1 / unit;
-    var ox = bw * 0.5;
-    var oy = bh * 0.5;
-    var fc = scene.fadeCenter;
-    var subOx = [-0.25 * invUnit, 0.25 * invUnit, -0.25 * invUnit, 0.25 * invUnit];
-    var subOy = [-0.25 * invUnit, -0.25 * invUnit, 0.25 * invUnit, 0.25 * invUnit];
-    var res0 = { hit: 0, ink: 0, gold: 0, seat: 0, t2: 0, px: 0, py: 0 };
-    var sres = { hit: 0, ink: 0, gold: 0, seat: 0, t2: 0, px: 0, py: 0 };
-    var col = [0, 0, 0, 0];
-    var scol = [0, 0, 0, 0];
+      var img = octx.createImageData(bw, bh);
+      var data = img.data;
+      var unit = bw * 1.02;
+      var invUnit = 1 / unit;
+      var ox = bw * 0.5;
+      var oy = bh * 0.5;
+      var fc = scene.fadeCenter;
+      var subOx = [-0.25 * invUnit, 0.25 * invUnit, -0.25 * invUnit, 0.25 * invUnit];
+      var subOy = [-0.25 * invUnit, -0.25 * invUnit, 0.25 * invUnit, 0.25 * invUnit];
+      var res0 = { hit: 0, ink: 0, gold: 0, seat: 0, t2: 0, px: 0, py: 0 };
+      var sres = { hit: 0, ink: 0, gold: 0, seat: 0, t2: 0, px: 0, py: 0 };
+      var col = [0, 0, 0, 0];
+      var scol = [0, 0, 0, 0];
 
-    for (var iy = 0; iy < bh; iy++) {
-      var pyBase = (iy - oy) * invUnit;
-      for (var ix = 0; ix < bw; ix++) {
-        var pxBase = (ix - ox) * invUnit;
-        var fd = Math.hypot(pxBase - fc.x, (pyBase - fc.y) * 0.84);
-        var edgeN = (vnoise(ix * 0.025, iy * 0.025) - 0.5) * 0.07;
-        var mask = 1 - smoothstep(fc.r * 0.84, fc.r * 1.08, fd + edgeN);
-        if (mask <= 0.003) continue;
+      for (var iy = 0; iy < bh; iy++) {
+        var pyBase = (iy - oy) * invUnit;
+        for (var ix = 0; ix < bw; ix++) {
+          var pxBase = (ix - ox) * invUnit;
+          var fd = Math.hypot(pxBase - fc.x, (pyBase - fc.y) * 0.84);
+          var edgeN = (vnoise(ix * 0.025, iy * 0.025) - 0.5) * 0.07;
+          var mask = 1 - smoothstep(fc.r * 0.84, fc.r * 1.08, fd + edgeN);
+          if (mask <= 0.003) continue;
 
-        var jx = (vnoise(ix * 0.18, iy * 0.18) - 0.5) * 0.0022;
-        var jy = (vnoise(ix * 0.18 + 7.3, iy * 0.18 + 7.3) - 0.5) * 0.0022;
-        var sx0 = pxBase + jx;
-        var sy0 = pyBase + jy;
-        evalMarbleSample(sx0, sy0, scene, res0);
-        shadeMarbleSample(res0, scene, col);
+          var jx = (vnoise(ix * 0.18, iy * 0.18) - 0.5) * 0.0022;
+          var jy = (vnoise(ix * 0.18 + 7.3, iy * 0.18 + 7.3) - 0.5) * 0.0022;
+          var sx0 = pxBase + jx;
+          var sy0 = pyBase + jy;
+          evalMarbleSample(sx0, sy0, scene, res0);
+          shadeMarbleSample(res0, scene, col);
 
-        if (res0.gold || (res0.hit && (res0.t2 > 0.84 || res0.t2 < 0.08))) {
-          var ar = 0;
-          var ag = 0;
-          var ab = 0;
-          var aa = 0;
-          for (var s = 0; s < 4; s++) {
-            evalMarbleSample(sx0 + subOx[s], sy0 + subOy[s], scene, sres);
-            shadeMarbleSample(sres, scene, scol);
-            ar += scol[0] * scol[3];
-            ag += scol[1] * scol[3];
-            ab += scol[2] * scol[3];
-            aa += scol[3];
+          if (res0.gold || (res0.hit && (res0.t2 > 0.84 || res0.t2 < 0.08))) {
+            var ar = 0;
+            var ag = 0;
+            var ab = 0;
+            var aa = 0;
+            for (var s = 0; s < 4; s++) {
+              evalMarbleSample(sx0 + subOx[s], sy0 + subOy[s], scene, sres);
+              shadeMarbleSample(sres, scene, scol);
+              ar += scol[0] * scol[3];
+              ag += scol[1] * scol[3];
+              ab += scol[2] * scol[3];
+              aa += scol[3];
+            }
+            aa *= 0.25;
+            if (aa > 0.001) {
+              var invA = 1 / (aa * 4);
+              col[0] = ar * invA;
+              col[1] = ag * invA;
+              col[2] = ab * invA;
+              col[3] = aa;
+            } else {
+              col[3] = 0;
+            }
           }
-          aa *= 0.25;
-          if (aa > 0.001) {
-            var invA = 1 / (aa * 4);
-            col[0] = ar * invA;
-            col[1] = ag * invA;
-            col[2] = ab * invA;
-            col[3] = aa;
-          } else {
-            col[3] = 0;
-          }
+
+          var alpha = col[3] * mask;
+          if (alpha <= 0.003) continue;
+          var idx = (iy * bw + ix) * 4;
+          data[idx] = Math.round(col[0]);
+          data[idx + 1] = Math.round(col[1]);
+          data[idx + 2] = Math.round(col[2]);
+          data[idx + 3] = Math.round(alpha * 255);
         }
-
-        var alpha = col[3] * mask;
-        if (alpha <= 0.003) continue;
-        var idx = (iy * bw + ix) * 4;
-        data[idx] = Math.round(col[0]);
-        data[idx + 1] = Math.round(col[1]);
-        data[idx + 2] = Math.round(col[2]);
-        data[idx + 3] = Math.round(alpha * 255);
       }
-    }
 
-    octx.putImageData(img, 0, 0);
-    ctx.save();
-    ctx.imageSmoothingEnabled = true;
-    ctx.drawImage(off, gx, gy, gw, gh);
-    ctx.restore();
+      octx.putImageData(img, 0, 0);
+      ctx.save();
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(off, gx, gy, gw, gh);
+      ctx.restore();
+    } catch (_) {
+      /* safe fallback if offscreen marbling canvas throws */
+    }
   }
 
   /* Minimal refined point objects layered harmoniously over suminagashi */
@@ -1236,8 +1278,9 @@
 
   function renderPostcard(motif, seed, inkPercent) {
     if (!postcardCanvas) return;
-    var ctx = postcardCanvas.getContext('2d');
-    if (!ctx) return;
+    try {
+      var ctx = postcardCanvas.getContext('2d');
+      if (!ctx) return;
 
     var W = 1080;
     var H = 1920;
@@ -1316,7 +1359,10 @@
     renderSuminagashiLayer(ctx, gx, gy, gw, gh, motif.id, seed, inkPercent);
     drawMotifOverlay(ctx, gx, gy, gw, gh, motif.id, seed);
     /* Subtle hanji fibers over the ink print so the marbling feels absorbed into paper */
+    ctx.save();
+    ctx.translate(gx, gy);
     drawHanjiFibers(ctx, gw, gh, seed + 131, 70);
+    ctx.restore();
 
     ctx.restore();
 
@@ -1361,6 +1407,9 @@
     ctx.fillText('mongmang.ink', gx + 4, 1744);
 
     drawVermilionSeal(ctx, gx + gw - 82, 1702, 82, seed);
+    } catch (_) {
+      /* tolerate canvas render errors without pageerror */
+    }
   }
 
   /* =========================================================================
@@ -1515,7 +1564,17 @@
       shareBtn.hidden = !canShareFiles;
     }
 
-    if (saveBtn && typeof saveBtn.focus === 'function') saveBtn.focus();
+    if (saveBtn && typeof saveBtn.focus === 'function') {
+      try {
+        saveBtn.focus({ preventScroll: true });
+      } catch (_) {
+        try {
+          saveBtn.focus();
+        } catch (__) {
+          /* ignore restricted focus environment */
+        }
+      }
+    }
   }
 
   function offerInInk() {
@@ -1543,51 +1602,82 @@
 
   function downloadBlob(blob) {
     if (!blob || !win.URL || typeof win.URL.createObjectURL !== 'function') return;
-    var url = win.URL.createObjectURL(blob);
-    var a = doc.createElement('a');
-    a.setAttribute('href', url);
-    a.setAttribute('download', UI_TEXT.fileName);
-    doc.body.appendChild(a);
-    a.click();
-    doc.body.removeChild(a);
-    win.setTimeout(function () {
-      if (typeof win.URL.revokeObjectURL === 'function') win.URL.revokeObjectURL(url);
-    }, 4000);
-    announce(UI_TEXT.saved);
+    var url = null;
+    try {
+      url = win.URL.createObjectURL(blob);
+      var a = doc.createElement('a');
+      a.setAttribute('href', url);
+      a.setAttribute('download', UI_TEXT.fileName);
+      if (doc.body && typeof doc.body.appendChild === 'function') {
+        doc.body.appendChild(a);
+        try {
+          a.click();
+        } finally {
+          if (typeof doc.body.removeChild === 'function') doc.body.removeChild(a);
+        }
+      } else if (typeof a.click === 'function') {
+        a.click();
+      }
+      announce(UI_TEXT.saved);
+    } catch (_) {
+      /* ignore restricted download/WebView failures without throwing pageerror */
+    } finally {
+      if (url && typeof win.URL.revokeObjectURL === 'function') {
+        win.setTimeout(function () {
+          try {
+            win.URL.revokeObjectURL(url);
+          } catch (_) {
+            /* ignore */
+          }
+        }, 4000);
+      }
+    }
   }
 
   function savePostcardPng() {
     if (!postcardCanvas || typeof postcardCanvas.toBlob !== 'function') return;
-    postcardCanvas.toBlob(function (blob) {
-      if (blob) downloadBlob(blob);
-    }, 'image/png');
+    try {
+      postcardCanvas.toBlob(function (blob) {
+        try {
+          if (blob) downloadBlob(blob);
+        } catch (_) {
+          /* ignore */
+        }
+      }, 'image/png');
+    } catch (_) {
+      /* ignore tainted/restricted canvas toBlob errors */
+    }
   }
 
   function sharePostcardPng() {
     if (!postcardCanvas || typeof postcardCanvas.toBlob !== 'function') return;
-    postcardCanvas.toBlob(function (blob) {
-      if (!blob) return;
-      try {
-        if (win.navigator && typeof win.navigator.share === 'function' && typeof win.File === 'function') {
-          var file = new win.File([blob], UI_TEXT.fileName, { type: 'image/png' });
-          var p = win.navigator.share({ files: [file], title: UI_TEXT.shareTitle });
-          if (p && typeof p.then === 'function') {
-            p.then(function () {
-              announce(UI_TEXT.shared);
-            }).catch(function (err) {
-              /* Low-3 fix: user cancelling share sheet must NOT force-download PNG */
-              if (err && err.name === 'AbortError') return;
-              downloadBlob(blob);
-              announce(UI_TEXT.shareFail);
-            });
-            return;
+    try {
+      postcardCanvas.toBlob(function (blob) {
+        if (!blob) return;
+        try {
+          if (win.navigator && typeof win.navigator.share === 'function' && typeof win.File === 'function') {
+            var file = new win.File([blob], UI_TEXT.fileName, { type: 'image/png' });
+            var p = win.navigator.share({ files: [file], title: UI_TEXT.shareTitle });
+            if (p && typeof p.then === 'function') {
+              p.then(function () {
+                announce(UI_TEXT.shared);
+              }).catch(function (err) {
+                /* Low-3 fix: user cancelling share sheet must NOT force-download PNG */
+                if (err && err.name === 'AbortError') return;
+                downloadBlob(blob);
+                announce(UI_TEXT.shareFail);
+              });
+              return;
+            }
           }
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
         }
-      } catch (err) {
-        if (err && err.name === 'AbortError') return;
-      }
-      downloadBlob(blob);
-    }, 'image/png');
+        downloadBlob(blob);
+      }, 'image/png');
+    } catch (_) {
+      /* ignore canvas/share boundary errors */
+    }
   }
 
   function resetExperience() {
@@ -1607,7 +1697,13 @@
     renderStageFrame();
     startLoop();
     announce(UI_TEXT.reset);
-    if (offerBtn && typeof offerBtn.focus === 'function') offerBtn.focus();
+    if (offerBtn && typeof offerBtn.focus === 'function') {
+      try {
+        offerBtn.focus();
+      } catch (_) {
+        /* ignore */
+      }
+    }
   }
 
   for (var ci = 0; ci < chips.length; ci++) {
@@ -1627,12 +1723,16 @@
 
   function canvasNormPos(e) {
     if (!stageWrap || typeof stageWrap.getBoundingClientRect !== 'function') return { x: 0.54, y: 0.68 };
-    var rect = stageWrap.getBoundingClientRect();
-    if (!rect || !rect.width || !rect.height) return { x: 0.54, y: 0.68 };
-    return {
-      x: clamp01((e.clientX - rect.left) / rect.width),
-      y: clamp01((e.clientY - rect.top) / rect.height),
-    };
+    try {
+      var rect = stageWrap.getBoundingClientRect();
+      if (!rect || !rect.width || !rect.height) return { x: 0.54, y: 0.68 };
+      return {
+        x: clamp01((e.clientX - rect.left) / rect.width),
+        y: clamp01((e.clientY - rect.top) / rect.height),
+      };
+    } catch (_) {
+      return { x: 0.54, y: 0.68 };
+    }
   }
 
   if (stageWrap) {

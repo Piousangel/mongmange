@@ -1,4 +1,4 @@
-import { DREAM_TEMPERS, day7ClumsyRecords, day7Records, sim, type DreamAspect } from '@mong/core';
+import { CHAR2_BASE_LOOK, DREAM_TEMPERS, day7ClumsyRecords, day7Records, sim, type DreamAspect } from '@mong/core';
 import { useEffect, useMemo, useState } from 'react';
 import { Image, Platform, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { morningLine } from '../../game/text';
@@ -56,7 +56,7 @@ export function DreamCardPreview() {
       return () => clearTimeout(id);
     }
     let alive = true;
-    renderDreamCardImage({ card, strokes, labels }, { aspect, width: 1080, theme: nightTheme ? 'night' : 'day' })
+    renderDreamCardImage({ card, strokes, labels, look: CHAR2_BASE_LOOK }, { aspect, width: 1080, theme: nightTheme ? 'night' : 'day' })
       .then((r) => {
         if (!alive) return;
         (window as unknown as { __dreamPng?: string }).__dreamPng = r.base64;
@@ -78,7 +78,7 @@ export function DreamCardPreview() {
           <Text style={styles.msg}>{err ?? tr('card.rendering')}</Text>
         )
       ) : !fontsReady ? null : (
-        <DreamCard card={card} strokes={strokes} labels={labels} width={width} aspect={aspect} theme={nightTheme ? 'night' : 'day'} />
+        <DreamCard card={card} strokes={strokes} labels={labels} width={width} aspect={aspect} theme={nightTheme ? 'night' : 'day'} look={CHAR2_BASE_LOOK} />
       )}
     </View>
   );

@@ -8,6 +8,7 @@ import { blinkAt, breathAt } from '../render/idle';
 import { lockShape } from '../render/shapeLock';
 import { Mongmangi, REST_FRAME, type BodyFrame } from '../render/Mongmangi';
 import { KText, track, useFontScale } from '../ui/type';
+import { MONG_COLORS, TactileButton } from '../ui/v2';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { runOnJS, useAnimatedReaction, useAnimatedStyle, useDerivedValue, useSharedValue, withSpring, cancelAnimation } from 'react-native-reanimated';
 import { SHEET_RETURN, morningCardLayout, sheetDrag, sheetRelease } from './morningLift';
@@ -21,7 +22,7 @@ import { NightWater } from './HomeScreen';
 import { Paper, SANS, SERIF, layout, styles as ui } from './ui';
 import { DreamCard } from '../render/dreamCard/DreamCard';
 import { strokesForCard } from '../render/dreamCard/DreamCardThumb';
-import { cardLabels, cardA11y, ShareBar } from './cardText';
+import { cardLabels, cardA11y } from './cardText';
 import { HanjiPostcardButton } from './HanjiPostcardButton';
 import { IreMorning } from './IreMorning';
 import { morningNext, type MorningStage } from '../game/ireMorning';
@@ -53,11 +54,26 @@ export function MorningScreen({
   ire,
   shareRestricted = false,
   nowMs,
+  moodBridge = null,
+  onPostcardShared,
+  onOpenSupporterPostcard,
+  onOpenSupporterIre,
+  postcardsSharedCount = 0,
 }: {
+  /** 어제 낮 기분 먹물에서 이어진 아침 한지 두루마리 연결 문구(기둥 B) */
+  moodBridge?: { moodLabel: string; scrollLine: string } | null;
   /** 제한 세션 여부(중립 불리언: 한지 엽서 공유 버튼 노출 가드) */
   shareRestricted?: boolean;
   /** 계절·달 위상 변주 계산용 현재 시각(epoch ms) */
   nowMs?: number;
+  /** 한지 엽서 저장/공유 완료 시 호출 */
+  onPostcardShared?: () => void;
+  /** 엽서 3회+ 공유 후 서포터 가드 허용 시에만 전달 */
+  onOpenSupporterPostcard?: () => void;
+  /** 이레 완성 시 서포터 가드 허용 시에만 전달 */
+  onOpenSupporterIre?: () => void;
+  /** 누적 엽서 저장/공유 횟수 */
+  postcardsSharedCount?: number;
   /** A16: 7번째 아침이면 카드 뒤에 보일 이레 그림 한 장(GameApp이 core ireSketchLayout으로 만든다). 없으면 7번째여도 바로 낮 */
   ire?: { week: number; sketch: v3.IreSketch };
   /** v3 몸 양감 v4.1 + 확정 밤 몸(Mongmangi volume). 없으면 지금 몸 그대로 */
@@ -90,6 +106,7 @@ export function MorningScreen({
   const liftAt = useSharedValue(developed ? -1e9 : 1e12);
   const [lifted, setLifted] = useState(!!developed);
   const [stage, setStage] = useState<MorningStage>('card');
+  const [justSharedPostcard, setJustSharedPostcard] = useState(false);
   // 이레 그림이 덮인 동안 아래 카드 층(카드·공유 줄·접어 두기)은 읽지 않는다 — iOS는 IreMorning의 accessibilityViewIsModal, Android(TalkBack)는 이것(PM 리뷰)
   const underIre = stage === 'ire' ? ({ importantForAccessibility: 'no-hide-descendants', accessibilityElementsHidden: true } as const) : {};
   // 라이브 카드(마블링 셰이더 2~3개 + makeDreamArt)는 물 빠짐 연출이 끝난 뒤에 마운트한다 — 셰이더 컴파일이 물 빠짐 프레임을 잡지 않게(v1.2 리뷰 ①).
@@ -196,7 +213,7 @@ export function MorningScreen({
   const firstDream = developed && dreamOn ? firstDreamText(state.cards, developed.card) : null;
   const a11y = developed ? cardA11y(lightReturn ? { ...developed.card, nightsMerged: 1 } : developed.card, text, [caption, firstDream], cardMong) : '';
   const cardStrokes = useMemo(() => (developed ? strokesForCard(state.strokes, developed.card) : []), [developed, state.strokes]);
-  // M2: 앱 안 카드의 이름 줄은 이름(공개 설정과 무관), 낙관은 그 아이의 인장. 공유는 ShareBar(owner)가 공유 이름으로 다시 쓴다
+  // M2: 앱 안 카드의 이름 줄은 이름(공개 설정과 무관), 낙관은 그 아이의 인장. 공유는 한지 엽서(HanjiPostcardButton, owner)가 공유 이름으로 다시 쓴다
   const namingOn = useFeature('naming');
   const myName = displayName(state);
   const sealSeed = namingOn ? state.birth.sealSeed : undefined;
@@ -263,21 +280,44 @@ export function MorningScreen({
   });
 
   return (
-    <View style={[styles.root, { backgroundColor: PALETTE.day.bg }]} testID="morning">
-      <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
-        <Paper width={width} height={height} />
-      </Canvas>
+    <View style={[styles.root, { backgroundColor: MONG_COLORS.hanjiBase }]} testID="morning">
+      {!developed && (
+        <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
+          <Paper width={width} height={height} />
+        </Canvas>
+      )}
       <Animated.View style={[StyleSheet.absoluteFill, waterSt]} pointerEvents="none">
         <NightWater width={width} height={height} cx={width / 2} cy={mongY} />
       </Animated.View>
-      <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
-        <Mongmangi frame={frame} records={state.strokes} mode={PARAMS.body} grammar={grammar} look={look} strokeInks={strokeInks} volume={volume} mourn={cardMong?.grief === true} />
-      </Canvas>
+      {!developed && (
+        <Canvas style={StyleSheet.absoluteFill} pointerEvents="none">
+          <Mongmangi frame={frame} records={state.strokes} mode={PARAMS.body} grammar={grammar} look={look} strokeInks={strokeInks} volume={volume} mourn={cardMong?.grief === true} />
+        </Canvas>
+      )}
 
       {!developed && (
         <KText style={[ui.line, { top: insets.top + height * 0.07, color: PALETTE.night.text, fontSize: 17, letterSpacing: track.serif(17) }]} pointerEvents="none" accessibilityRole="header" serif="title">
           {title ?? t('morning.title', { day: dayName(state.dayIndex) })}
         </KText>
+      )}
+
+      {/* 우측 상단 조용한 '접어 두기' 텍스트 버튼 (밑줄 0% · 하단 6버튼 혼재 해소) */}
+      {developed && onFold && (
+        <Animated.View style={[styles.topFoldWrap, { top: insets.top + 8 }, textSt]} pointerEvents="box-none" {...underIre}>
+          <Pressable
+            style={styles.topFoldBtn}
+            onPress={() => onFold(!folded)}
+            accessibilityRole="button"
+            accessibilityLabel={folded ? t('morning.unfold.a11y') : t('morning.fold.a11y')}
+            accessibilityState={{ selected: folded }}
+            testID="card-fold"
+            hitSlop={8}
+          >
+            <KText style={styles.topFoldText} maxFontSizeMultiplier={1.4}>
+              {folded ? t('morning.unfold') : t('morning.fold')}
+            </KText>
+          </Pressable>
+        </Animated.View>
       )}
 
       <GestureDetector gesture={pan}>
@@ -307,13 +347,26 @@ export function MorningScreen({
       )}
 
       {developed && (
-        <Animated.View style={[styles.card, { top: cardTop, left: (width - cardW) / 2, width: cardW, height: cardH }, cardSt]} testID="dream-card" {...underIre}>
-          {cardLive && <DreamCard card={developed.card} strokes={cardStrokes} labels={labels} width={cardW} a11yLabel={a11y} look={look} sealSeed={sealSeed} mong={cardMong} />}
+        <Animated.View style={[styles.card, { top: Math.max(cardTop, insets.top + 46), left: (width - cardW) / 2, width: cardW, height: cardH }, cardSt]} testID="dream-card" {...underIre}>
+          {cardLive && (
+            <DreamCard
+              card={developed.card}
+              strokes={cardStrokes}
+              labels={labels}
+              width={cardW}
+              a11yLabel={a11y}
+              look={look}
+              sealSeed={sealSeed}
+              frameTone="hanji"
+              showDots={false}
+              mong={cardMong}
+            />
+          )}
         </Animated.View>
       )}
       {developed && (
         <Animated.View
-          style={[styles.cardText, { top: cardTextTop, maxHeight: maxTextH }, textSt]}
+          style={[styles.cardText, { top: Math.max(cardTextTop, insets.top + 46 + cardH + 12), maxHeight: maxTextH }, textSt]}
           pointerEvents="box-none" {...underIre}
         >
           <ScrollView
@@ -327,57 +380,91 @@ export function MorningScreen({
             }}
             testID="morning-card-scroll"
           >
-            {/* 카드 위 글은 인화(공유용)라 작다. 읽는 글은 여기 — 스크린리더는 카드 설명에서 같은 문장을 읽으므로 숨긴다 */}
-            {caption && (
-              <KText style={[styles.caption, { maxWidth: width - 32 }]} maxFontSizeMultiplier={1.5} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden testID="dream-caption">
+            {/* 깔끔한 에디토리얼 2줄 (중첩 배지·박스·중복 문구 0%) */}
+            {moodBridge ? (
+              <KText style={styles.editorialKicker} testID="morning-mood-bridge" maxFontSizeMultiplier={1.4}>
+                {t('dayStudio.morningMoodTag', { mood: moodBridge.moodLabel })}
+              </KText>
+            ) : state.cards.length === 1 && !shareRestricted ? (
+              <KText style={styles.editorialKicker} testID="morning-first-badge" maxFontSizeMultiplier={1.4}>
+                {t('dayStudio.firstMorning.badge')}
+              </KText>
+            ) : firstDream ? (
+              <KText style={styles.editorialKicker} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden testID="dream-first">
+                {firstDream}
+              </KText>
+            ) : null}
+
+            {/* 문구 중복 방지: caption이 text와 다른 결의 보조 시구일 때만 조용히 표시 */}
+            {caption && !moodBridge && caption.trim() !== text.trim() && !text.includes(cardWords(developed.card, cardMong).motif) && (
+              <KText style={[styles.caption, { maxWidth: width - 48 }]} maxFontSizeMultiplier={1.4} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden testID="dream-caption">
                 {caption}
               </KText>
             )}
-            {firstDream && (
-              <KText style={[styles.sub, { marginTop: 0, marginBottom: 8 }]} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden testID="dream-first">
-                {firstDream}
-              </KText>
-            )}
-            <KText style={[styles.lineText, { maxWidth: width - 32 }]} maxFontSizeMultiplier={1.5} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
-              {text}
+
+            <KText style={[styles.lineText, { maxWidth: width - 32 }]} serif="title" maxFontSizeMultiplier={1.45} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+              {moodBridge ? moodBridge.scrollLine : text}
             </KText>
+
             {!lightReturn && developed.card.nightsMerged > 1 && <KText style={styles.sub}>{t('morning.merged', { n: developed.card.nightsMerged })}</KText>}
-            {labels && <ShareBar input={{ card: developed.card, strokes: cardStrokes, labels, look, sealSeed }} owner={state} />}
-            {labels && (
-              <HanjiPostcardButton
-                input={{ card: developed.card, strokes: cardStrokes, labels, look, sealSeed }}
-                owner={state}
-                motifTitle={cardWords(developed.card, cardMong).motif}
-                poeticLine={text}
-                cardsCount={state.cards.length}
-                nowMs={nowMs ?? Date.now()}
-                tzOffsetMin={state.clock.tzOffsetMin}
-                restricted={shareRestricted}
-              />
-            )}
-            {onFold && (
-              <Pressable style={styles.foldLink} onPress={() => onFold(!folded)} accessibilityRole="button" accessibilityLabel={folded ? t('morning.unfold.a11y') : t('morning.fold.a11y')} accessibilityState={{ selected: folded }} testID="card-fold" hitSlop={8}>
-                <KText style={styles.linkText} maxFontSizeMultiplier={1.5}>{folded ? t('morning.unfold') : t('morning.fold')}</KText>
+
+            {justSharedPostcard && postcardsSharedCount >= 3 && onOpenSupporterPostcard && (
+              <Pressable
+                style={styles.supporterHintLink}
+                onPress={onOpenSupporterPostcard}
+                accessibilityRole="button"
+                accessibilityLabel={t('dayStudio.morning.supporterHint')}
+                testID="morning-supporter-hint"
+              >
+                <KText style={styles.supporterHintText} maxFontSizeMultiplier={1.4}>
+                  {t('dayStudio.morning.supporterHint')}
+                </KText>
               </Pressable>
             )}
           </ScrollView>
         </Animated.View>
       )}
       {developed && morningDoneVisible({ developed: true, cardLive, stage }) && (
-        <Animated.View style={[styles.doneWrap, { bottom: insets.bottom + 18 }, textSt]} pointerEvents="box-none" {...underIre}>
-          <Pressable
-            style={styles.doneLink}
+        <Animated.View style={[styles.doneWrap, { bottom: insets.bottom + 16 }, textSt]} pointerEvents="box-none" {...underIre}>
+          {/* 2버튼 단일 위계: [보조] 한지 엽서 나누기(아침 공유의 유일한 1탭 경로 — 중복 텍스트 링크 0) + [주] 낮으로. 4:5 카드·세로 보내기는 공방 노트 카드에 그대로 */}
+          {labels && (
+            <HanjiPostcardButton
+              input={{ card: developed.card, strokes: cardStrokes, labels, look, sealSeed }}
+              owner={state}
+              motifTitle={cardWords(developed.card, cardMong).motif}
+              poeticLine={text}
+              cardsCount={state.cards.length}
+              nowMs={nowMs ?? Date.now()}
+              tzOffsetMin={state.clock.tzOffsetMin}
+              restricted={shareRestricted}
+              fullWidth
+              onShared={() => {
+                setJustSharedPostcard(true);
+                onPostcardShared?.();
+              }}
+            />
+          )}
+          <TactileButton
+            label={t('morning.done')}
+            tone="seal"
             onPress={() => (morningNext(developed.line.kind, stage, !!ire) === 'ire' ? setStage('ire') : onDone())}
-            accessibilityRole="button"
             accessibilityLabel={t('morning.done.a11y')}
             testID="card-done"
-            hitSlop={8}
-          >
-            <KText style={styles.linkText}>{t('morning.done')}</KText>
-          </Pressable>
+            style={styles.doneBtn}
+          />
         </Animated.View>
       )}
-      {developed && ire && stage === 'ire' && <IreMorning state={state} week={ire.week} sketch={ire.sketch} look={look} omitNights={omitNights} onDone={onDone} />}
+      {developed && ire && stage === 'ire' && (
+        <IreMorning
+          state={state}
+          week={ire.week}
+          sketch={ire.sketch}
+          look={look}
+          omitNights={omitNights}
+          onOpenSupporter={onOpenSupporterIre}
+          onDone={onDone}
+        />
+      )}
     </View>
   );
 }
@@ -401,32 +488,41 @@ const styles = StyleSheet.create({
   root: { flex: 1 },
   sheet: { position: 'absolute', borderRadius: 3, overflow: 'hidden' },
   link: { position: 'absolute', alignSelf: 'center', minHeight: 44, minWidth: 88, paddingHorizontal: 12, justifyContent: 'center', alignItems: 'center' },
-  doneWrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
-  doneLink: { minHeight: 44, minWidth: 88, paddingHorizontal: 12, justifyContent: 'center', alignItems: 'center' },
-  foldLink: { minHeight: 44, minWidth: 88, paddingHorizontal: 12, justifyContent: 'center', alignItems: 'center', alignSelf: 'center' },
-  linkText: { fontFamily: SANS, fontSize: 14, color: PALETTE.day.textSub, textDecorationLine: 'underline' },
-  btn: {
-    position: 'absolute',
-    bottom: 56,
-    alignSelf: 'center',
-    minHeight: 48,
-    minWidth: 140,
-    paddingHorizontal: 20,
-    borderRadius: 24,
+  doneWrap: { position: 'absolute', left: 20, right: 20, alignItems: 'center', gap: 8 },
+  doneBtn: { width: '100%', maxWidth: 320 },
+  topFoldWrap: { position: 'absolute', right: 16, zIndex: 10 },
+  topFoldBtn: { minHeight: 40, paddingHorizontal: 10, justifyContent: 'center', alignItems: 'center' },
+  topFoldText: { fontFamily: SANS, fontSize: 12.5, fontWeight: '600', color: MONG_COLORS.inkSecondary },
+  editorialKicker: {
+    fontFamily: SANS,
+    fontSize: 12,
+    lineHeight: 17,
+    fontWeight: '600',
+    color: MONG_COLORS.sealRedDeep,
+    textAlign: 'center',
+    marginBottom: 6,
+  },
+  supporterHintLink: {
+    minHeight: 44,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: 'rgba(233,226,210,0.14)',
-    borderWidth: 1,
-    borderColor: 'rgba(233,226,210,0.5)',
   },
-  btnInline: { position: 'relative', bottom: 0, marginTop: 20, backgroundColor: 'rgba(43,42,40,0.06)', borderColor: 'rgba(43,42,40,0.25)' },
-  btnText: { fontFamily: SANS, fontSize: 15, color: PALETTE.day.textSub, letterSpacing: 1 },
-  card: { position: 'absolute', borderRadius: 3, overflow: 'hidden' },
+  supporterHintText: {
+    fontFamily: SANS,
+    fontSize: 12.5,
+    fontWeight: '600',
+    color: MONG_COLORS.inkSecondary,
+    textAlign: 'center',
+  },
+  linkText: { fontFamily: SANS, fontSize: 14, color: MONG_COLORS.inkSecondary },
+  card: { position: 'absolute', borderRadius: 4, overflow: 'hidden' },
   cardText: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   cardTextScroll: { width: '100%' },
-  cardTextContent: { alignItems: 'center', paddingHorizontal: 16 },
-  lineText: { marginTop: 0, textAlign: 'center', fontFamily: SERIF, fontSize: 16, lineHeight: 26, color: PALETTE.day.text, letterSpacing: track.serif(16) },
+  cardTextContent: { alignItems: 'center', paddingHorizontal: 20, gap: 2 },
+  lineText: { marginTop: 0, textAlign: 'center', fontFamily: SERIF, fontSize: 16.5, lineHeight: 26, color: MONG_COLORS.inkPrimary, letterSpacing: track.serif(16.5) },
   /** 꿈 캡션(dreams-30days 3-2: text-sub, 명조) — 아침 문장보다 한 단계 옅고 작게 */
-  caption: { marginBottom: 6, textAlign: 'center', fontFamily: SERIF, fontSize: 14, lineHeight: 22, color: PALETTE.day.textSub, letterSpacing: track.serif(14) },
-  sub: { marginTop: 8, fontFamily: SANS, fontSize: 12, color: PALETTE.day.textSub },
+  caption: { marginBottom: 4, textAlign: 'center', fontFamily: SERIF, fontSize: 13.5, lineHeight: 21, color: MONG_COLORS.inkSecondary, letterSpacing: track.serif(13.5) },
+  sub: { marginTop: 8, fontFamily: SANS, fontSize: 12, color: MONG_COLORS.inkSecondary },
 });

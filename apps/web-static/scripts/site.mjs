@@ -42,8 +42,10 @@ export const PAGES = [
   { path: '/en/recruit', file: 'en/recruit/index.html', lang: 'en', index: true, pair: '/recruit' },
   { path: '/try', file: 'try/index.html', lang: 'ko', index: true, pair: '/en/try' },
   { path: '/en/try', file: 'en/try/index.html', lang: 'en', index: true, pair: '/try' },
-  // 손으로 쓴 기존 페이지(B2) — 한·영 한 파일
-  { path: '/delete', file: 'delete/index.html', lang: 'ko', index: true, handwritten: true, appOnly: true },
+  // /delete · /en/delete: pages 모드에서는 site.mjs가 정적 삭제 안내(스크립트 0)를 생성하고,
+  // full 모드에서는 handwritten 폼(src/delete/index.html + en/delete/index.html, API_ORIGIN 연동)을 사용한다.
+  { path: '/delete', file: 'delete/index.html', lang: 'ko', index: true, pair: '/en/delete', deletePage: true },
+  { path: '/en/delete', file: 'en/delete/index.html', lang: 'en', index: true, pair: '/delete', deletePage: true },
   // 페이지만 모드 전용 404(Cloudflare Pages는 맨 위 404.html이 없으면 없는 주소에 첫 화면을 200으로 준다 — 12-13 총괄 curl).
   // 검색 제외. Firebase(전체 모드)는 기본 404가 있어 싣지 않는다
   { path: '/404', file: '404.html', lang: 'ko', index: false, pair: '/en', notFound: true },
@@ -56,8 +58,11 @@ export const PAGES = [
  */
 export const urlOf = (path, scope = 'full') => (scope === 'pages' && path !== '/' && path !== '/404' && !path.endsWith('/') ? `${path}/` : path);
 
-/** 범위에 실리는 페이지 — 페이지만 모드는 서버가 답하는 appOnly(/delete)를 뺀다(sitemap·llms.txt·링크·검사의 기준) */
-export const pagesOf = (scope = 'full') => PAGES.filter((pg) => (scope === 'pages' ? !pg.appOnly : !pg.notFound));
+/** 범위에 실리는 페이지 — deletePage는 full 모드에서 handwritten 폼, pages 모드에서 생성 안내 페이지로 동작한다 */
+export const pagesOf = (scope = 'full') =>
+  PAGES.filter((pg) => (scope === 'pages' ? !pg.appOnly : !pg.notFound)).map((pg) =>
+    pg.deletePage ? { ...pg, handwritten: scope === 'full' } : pg,
+  );
 
 /** 실제 렌더 캡처(D-04). 원본은 docs/app/ — 출처는 geo-v1.md 4절 */
 export const IMAGES = {
@@ -172,7 +177,7 @@ const UI = {
     real: '실제 앱 화면',
     winter: '아직 만들고 있어요', winterBody: '테스트를 마치면 스토어에서 만날 수 있어요.',
     testerH: '테스트에 함께해 주세요',
-    btn: 'Android 테스트에 함께하기', cond: 'Android 폰 · 무료로 내려받아요 · 14일 동안 앱을 지우지 않고 두면 돼요', iosAlt: 'iPhone이신가요? 출시 알림만 받아 두기', tryAlt: '15초 먼저 체험해 보기 · 한지 엽서 받아보기',
+    btn: 'Android 테스트에 함께하기', tryBtn: '15초 먼저 체험하기', cond: 'Android 폰 · 무료로 내려받아요 · 14일 동안 앱을 지우지 않고 두면 돼요', iosAlt: 'iPhone이신가요? 출시 알림만 받아 두기',
     steps: ['내가 하는 일', '기다림', '돌아오는 것'], faqMore: '질문 전체 보기',
     testerBtn: '버튼을 누르거나 아래 주소로 메일을 보내 주세요. 받은 주소는 테스터 등록과 연락에만 쓰고, 정식 출시 30일 뒤 지워요.',
     tester: ['Android 비공개 테스트에 함께할 분을 찾고 있어요. 14일 동안 앱을 지우지 않고 두면 돼요. 하루 한 번 열어 주면 더 좋아요.', '만 14세 이상이고, Android 폰과 Google Play에 로그인된 Gmail 주소가 있으면 돼요.'],
@@ -183,6 +188,8 @@ const UI = {
     toc: '목차',
     descHome: '한지 위의 먹 한 방울, 몽망이를 키우는 모바일 게임이에요. 날마다 한 마디를 적고 스물여덟 밤을 함께해요.',
     descFacts: '몽망이 키우기의 사실 모음이에요. 하루가 흐르는 방식, 기본 정보, 개인정보, 하지 않는 것, 자주 묻는 질문을 담았어요.',
+    descPrivacy: '몽망이 키우기가 모으지 않는 정보, 기기 안에만 남는 기록, 맡긴 기록을 지우는 방법을 차근차근 적은 테스트 빌드 개인정보처리방침이에요.',
+    descPrivacyLaunch: '몽망이 키우기가 모으지 않는 정보, 기기 안에만 남는 기록, 맡긴 기록을 지우는 방법을 차근차근 적은 개인정보처리방침이에요.',
     download: '원본 받기',
     footer: '몽망이 키우기',
   },
@@ -193,7 +200,7 @@ const UI = {
     real: 'Actual app screen',
     winter: 'Still in the making', winterBody: 'Once testing is done, it will be on the stores.',
     testerH: 'Help us test',
-    btn: 'Join the Android test', cond: 'Android phone · Free to download · Keep the app installed for 14 days', iosAlt: 'On iPhone? Join the launch alert list', tryAlt: 'Try a 15-second preview · Save a hanji postcard',
+    btn: 'Join the Android test', tryBtn: 'Try 15-second preview', cond: 'Android phone · Free to download · Keep the app installed for 14 days', iosAlt: 'On iPhone? Join the launch alert list',
     steps: ['What I do', 'Waiting', 'What comes back'], faqMore: 'See all questions',
     testerBtn: 'Press the button or email the address below. We use your address only to register you as a tester and to contact you, and delete it 30 days after the official launch.',
     tester: ['We are looking for people to join a closed test on Android. Keep the app installed for 14 days. Opening it once a day helps even more.', 'You need to be 14 or over, with an Android phone and a Gmail address signed in to Google Play.'],
@@ -204,6 +211,8 @@ const UI = {
     toc: 'Contents',
     descHome: 'A mobile game about raising Mongmangi, a drop of ink on paper. Type one word a day for twenty-eight nights.',
     descFacts: 'Facts about Mongmangi: how a day goes, the basics, privacy, what it will not do, and the FAQ.',
+    descPrivacy: 'What Mongmangi does not collect, what stays only on your device, and how to delete anything you stored with us. Test build privacy policy.',
+    descPrivacyLaunch: 'What Mongmangi does not collect, what stays only on your device, and how to delete anything you stored with us. Privacy policy.',
     download: 'Download original',
     footer: 'Mongmangi',
   },
@@ -211,119 +220,121 @@ const UI = {
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-const CSS = `
-:root{color-scheme:light;--paper:#EFE8DA;--paper-deep:#E5DCCB;--card:#F6F1E6;--ink:#1B1A18;--soft:#5E584F;--line:#CFC6B4;--seal:#B5432F;--focus:#73582B}
-*{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%}
-html,body{margin:0;background:var(--paper);color:var(--ink)}
-body{font:1.0625rem/1.75 "Nanum Myeongjo","Noto Serif KR","Noto Serif CJK KR","Source Han Serif K","AppleMyungjo","Batang","Iowan Old Style",Georgia,serif;background:radial-gradient(120% 70% at 50% 0%,#F5EFE3 0%,var(--paper) 62%,var(--paper-deep) 100%);overflow-wrap:break-word;word-break:keep-all}
-.skip{position:absolute;left:-9999px}
-.skip:focus{left:1rem;top:1rem;display:inline-flex;align-items:center;min-height:3rem;background:var(--ink);color:var(--paper);padding:.5rem 1rem;border-radius:.375rem;z-index:100;text-decoration:none}
-header,main,footer{max-width:42rem;margin:0 auto;padding:0 min(1.25rem,4vw)}
-body:has(.hero-stage) header,body:has(.hero-stage) main,body:has(.hero-stage) footer{max-width:58rem}
-header{padding-top:.5rem;padding-bottom:.5rem;display:flex;flex-wrap:wrap;gap:0 .75rem;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(207,198,180,.65)}
-header .home{font-weight:700;text-decoration:none;letter-spacing:-.01em;display:inline-flex;align-items:center;min-height:3rem;min-width:3rem}
-nav ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:0 .5rem;font-size:.9375rem}
-header nav a, footer ul a {display:inline-flex;align-items:center;justify-content:center;min-height:3rem;min-width:3rem;padding:.25rem .5rem}
-a{color:var(--ink);text-underline-offset:.22em}
-a:focus-visible,.skip:focus-visible,.table:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
-a[aria-current="page"]{text-decoration-thickness:2px}
-main{padding-top:1.5rem;padding-bottom:4rem}
-@media(min-width:40rem){header{padding-top:.75rem;padding-bottom:.75rem;gap:0 1.25rem}nav ul{gap:0 .875rem}main{padding-top:2.25rem}}
-h1{font-size:clamp(1.875rem,4.4vw,2.5rem);line-height:1.24;margin:0 0 .85rem;font-weight:700;letter-spacing:-.02em}
-h2{font-size:clamp(1.375rem,2.8vw,1.875rem);line-height:1.32;margin:2.75rem 0 1rem;font-weight:700;letter-spacing:-.015em}
-h3{font-size:1.0625rem;margin:1.75rem 0 .5rem}
-p,li,dd,td{color:var(--soft)}
-strong{color:var(--ink)}
-.tagline{font-size:clamp(1.25rem,2.2vw,1.5rem);line-height:1.48;color:var(--ink);margin:0 0 1rem;letter-spacing:-.01em}
-figure{margin:1.5rem 0}
-figure img{display:block;width:100%;height:auto;background:var(--card);border-radius:.375rem}
-figcaption{font-size:.875rem;margin-top:.625rem;color:var(--soft)}
-figcaption a{display:inline-flex;align-items:center;min-height:3rem;padding:.25rem}
-.mail{font-size:1.0625rem;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:.625rem;padding:.75rem 1.125rem;display:inline-block;user-select:all;-webkit-user-select:all;letter-spacing:.02em;max-width:100%;overflow-wrap:anywhere}
-.mailtext,dd,td,code{overflow-wrap:anywhere}
-.note{font-size:.9375rem}
-dl{display:grid;grid-template-columns:minmax(6rem,auto) minmax(0,1fr);gap:.5rem 1rem;margin:0}
-dt{color:var(--ink);font-weight:700}
-dd{margin:0}
-@media(max-width:26rem){dl{grid-template-columns:minmax(0,1fr);gap:0}dd{margin-bottom:.75rem}}
-.box{border:1px dashed var(--line);border-radius:.625rem;padding:1.125rem 1.25rem;background:var(--card)}
-.shots{display:grid;gap:1.5rem}
-.toc{list-style:none;padding:0;margin:0 0 1.5rem}
-.toc li{margin:0}
-.toc a{display:inline-flex;align-items:center;min-height:3rem;padding:.375rem 0;overflow-wrap:anywhere}
-.table{overflow-x:auto;margin:1rem 0;border-radius:.375rem}
-table{border-collapse:collapse;width:100%;font-size:.9375rem}
-th,td{border-top:1px solid var(--line);padding:.5rem .5rem .5rem 0;text-align:left;vertical-align:top}
-th{color:var(--ink)}
-article a{display:inline-flex;align-items:center;min-height:3rem;padding:.25rem 0;overflow-wrap:anywhere;word-break:break-word;max-width:100%}
-code{font-family:ui-monospace,Menlo,monospace;font-size:.875em}
-blockquote{margin:1rem 0;padding:0 0 0 1rem;border-left:3px solid var(--line)}
-.hero figure{margin:.5rem 0 1.25rem}
-.hero figure img{max-height:15rem;object-fit:contain}
-.recruit-hero figure{margin:0 0 .625rem}
-.recruit-hero figure img{max-height:7.5rem;width:auto;max-width:100%;margin:0 auto}
-.recruit-hero h1{font-size:clamp(1.5rem,4.2vw,2.25rem);margin:0 0 .375rem}
-.recruit-hero .tagline{margin:0 0 .375rem}
-.recruit-hero p{margin:0 0 .625rem}
-.ios-alt{font-size:.9375rem;margin:.25rem 0 0}
-.try-alt{font-size:.9375rem;margin:.125rem 0 0}
-.hero-home{display:grid;grid-template-columns:minmax(0,1fr);gap:1.75rem;align-items:center;padding:.75rem 0 3.25rem}
-.hero-stage{position:relative;margin:0 auto;width:100%;max-width:28rem;aspect-ratio:3/2;border-radius:1rem;overflow:hidden}
-.hero-stage[role="button"]{cursor:pointer}
-.hero-stage:focus-visible{outline:3px solid var(--focus);outline-offset:4px}
-.hero-stage img{display:block;width:100%;height:100%;max-height:none;object-fit:contain;background:transparent;border-radius:0}
-.hero-stage[data-ready="1"] img{opacity:0}
-.hero-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
-.hero-copy h1{font-size:clamp(2.25rem,5.4vw,3.375rem);line-height:1.14;margin:0 0 1rem;letter-spacing:-.028em}
-.hero-copy .tagline{font-size:clamp(1.25rem,2.3vw,1.5625rem);margin:0 0 .875rem}
-.hero-lead{margin:0 0 1.625rem;max-width:30rem}
-.btn{display:inline-flex;align-items:center;justify-content:center;min-height:3rem;padding:.625rem min(1.75rem,5vw);background:var(--ink);color:var(--paper);border-radius:3rem;font-weight:700;text-decoration:none;max-width:100%;text-align:center;overflow-wrap:anywhere}
-.btn:hover{background:#302E2A}
-.btn:focus-visible,.btn-sub:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
-.btn-sub{display:inline-flex;align-items:center;justify-content:center;min-height:3rem;padding:.625rem min(1.375rem,5vw);background:var(--card);color:var(--ink);border:1.5px solid var(--ink);border-radius:3rem;font-weight:700;text-decoration:none;max-width:100%;text-align:center;overflow-wrap:anywhere}
-.actions{display:flex;flex-wrap:wrap;gap:.75rem;margin:1rem 0 .75rem}
-.box ul{margin:0;padding-left:1.25rem}
-.box li{margin-bottom:.5rem}
-.box li:last-child{margin-bottom:0}
-.cond{font-size:.9375rem;margin:.625rem 0 0}
-.home-sec{padding:3.25rem 0;border-top:1px solid rgba(207,198,180,.75)}
-.home-sec h2{margin-top:0;margin-bottom:1.5rem}
-.steps{padding-left:1.25rem}
-.steps li{margin-bottom:.75rem}
-.steps-cards{list-style:none;padding:0;margin:0 0 2.5rem;counter-reset:daystep;display:grid;grid-template-columns:minmax(0,1fr);gap:1rem}
-.steps-cards li{counter-increment:daystep;background:var(--card);border:1px solid rgba(207,198,180,.85);border-radius:.875rem;padding:1.375rem;margin:0;box-shadow:0 8px 24px rgba(27,26,24,.035)}
-.steps-cards li::before{content:"0" counter(daystep);display:inline-block;font-size:.8125rem;font-weight:700;letter-spacing:.08em;color:var(--seal);margin-bottom:.5rem}
-.steps-cards li strong{display:block;font-size:1.125rem;margin-bottom:.5rem;color:var(--ink)}
-.ire-frame{background:var(--card);border:1px solid rgba(207,198,180,.85);border-radius:1rem;padding:1.5rem 1.25rem 1.25rem;box-shadow:0 12px 32px rgba(27,26,24,.045)}
-.ire-frame figure{margin:0;text-align:center}
-.ire-frame figure img{max-width:23rem;margin:0 auto;border-radius:.375rem}
-.trust-grid{list-style:none;padding:0;margin:0 0 1.25rem;display:grid;grid-template-columns:minmax(0,1fr);gap:.875rem}
-.trust-grid li{background:var(--card);border:1px solid rgba(207,198,180,.8);border-radius:.75rem;padding:1.125rem 1.25rem;color:var(--ink)}
-.not-grid{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:minmax(0,1fr);gap:.625rem 1.5rem}
-.not-grid li{padding:.625rem 0 .625rem 1.25rem;position:relative;border-bottom:1px solid rgba(207,198,180,.5);color:var(--ink)}
-.not-grid li::before{content:"";position:absolute;left:0;top:1.25rem;width:.55rem;height:1.5px;background:var(--seal)}
-.faq-list{border-top:1px solid rgba(207,198,180,.75);margin-bottom:1.25rem}
-.faq-item{padding:1.25rem 0;border-bottom:1px solid rgba(207,198,180,.75)}
-.faq-item h3{margin:0 0 .5rem;color:var(--ink)}
-.faq-item p{margin:0;max-width:44rem}
-.join-panel{background:var(--card);border:1px solid rgba(207,198,180,.9);border-radius:1.125rem;padding:2rem 1.375rem;margin-top:2rem;box-shadow:0 14px 36px rgba(27,26,24,.045)}
-.join-panel h2{margin-top:0}
-.join-lead{font-size:1.125rem;color:var(--ink);margin:0 0 1rem}
-.join-panel .mail{background:var(--paper)}
-section figure img{max-width:22rem;margin:0 auto}
-.links{list-style:none;padding:0;margin:1.5rem 0 0;display:flex;flex-wrap:wrap;gap:0 1.25rem}
-.links a{display:inline-flex;align-items:center;min-height:3rem;padding:.25rem 0}
-main section p a,main > p a{display:inline-flex;align-items:center;min-height:3rem;padding:.25rem 0;overflow-wrap:anywhere}
-@media(min-width:52rem){.hero-home{grid-template-columns:minmax(0,1.06fr) minmax(0,.94fr);gap:3.25rem;padding:3rem 0 4.75rem}.hero-stage{max-width:none}.home-sec{padding:4.5rem 0}.steps-cards,.trust-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:1.25rem}.not-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ire-frame{padding:2.25rem}.join-panel{padding:3rem 3rem 2.5rem;margin-top:2.5rem}}
-@media (prefers-reduced-motion: no-preference) {
-.btn{transition:background-color .18s ease,transform .18s ease}
-.btn:active{transform:translateY(1px)}
-}
-@media (prefers-reduced-motion: reduce) {*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
-footer{padding-bottom:3rem;border-top:1px solid rgba(207,198,180,.85);padding-top:1.5rem;font-size:.9375rem;color:var(--soft)}
-footer ul{list-style:none;padding:0;margin:.5rem 0 0;display:flex;flex-wrap:wrap;gap:0 .5rem}
-`;
+const CSS = [
+  ':root{color-scheme:light;--paper:#EFE8DA;--paper-deep:#E5DCCB;--card:#F6F1E6;--ink:#1B1A18;--soft:#5E584F;--line:#CFC6B4;--seal:#B5432F;--focus:#73582B}',
+  '*{box-sizing:border-box}',
+  'html{-webkit-text-size-adjust:100%}',
+  'html,body{margin:0;background:var(--paper);color:var(--ink)}',
+  'body{font:1.0625rem/1.75 "Nanum Myeongjo","Noto Serif KR","Noto Serif CJK KR","Source Han Serif K","AppleMyungjo","Batang","Iowan Old Style",Georgia,serif;background:radial-gradient(120% 70% at 50% 0%,#F5EFE3 0%,var(--paper) 62%,var(--paper-deep) 100%);overflow-wrap:break-word;word-break:keep-all}',
+  '.skip{position:absolute;left:-9999px}',
+  '.skip:focus{left:1rem;top:1rem;display:inline-flex;align-items:center;min-height:3rem;background:var(--ink);color:var(--paper);padding:.5rem 1rem;border-radius:.375rem;z-index:100;text-decoration:none}',
+  'header,main,footer{max-width:42rem;margin:0 auto;padding:0 min(1.25rem,4vw)}',
+  'header{padding-top:.5rem;padding-bottom:.5rem;display:flex;flex-wrap:wrap;gap:0 .75rem;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(207,198,180,.65)}',
+  'header .home{font-weight:700;text-decoration:none;letter-spacing:-.01em;display:inline-flex;align-items:center;min-height:3rem;min-width:3rem}',
+  'nav ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:0 .5rem;font-size:.9375rem}',
+  'header nav a, footer ul a {display:inline-flex;align-items:center;justify-content:center;min-height:3rem;min-width:3rem;padding:.25rem .5rem}',
+  'a{color:var(--ink);text-underline-offset:.22em}',
+  'a:focus-visible,.skip:focus-visible,.table:focus-visible{outline:3px solid var(--focus);outline-offset:2px}',
+  'a[aria-current="page"]{text-decoration-thickness:2px}',
+  'main{padding-top:1.5rem;padding-bottom:4rem}',
+  '@media(min-width:40rem){header{padding-top:.75rem;padding-bottom:.75rem;gap:0 1.25rem}nav ul{gap:0 .875rem}main{padding-top:2.25rem}}',
+  'h1{font-size:clamp(1.875rem,4.4vw,2.5rem);line-height:1.24;margin:0 0 .85rem;font-weight:700;letter-spacing:-.02em}',
+  'h2{font-size:clamp(1.375rem,2.8vw,1.875rem);line-height:1.32;margin:2.75rem 0 1rem;font-weight:700;letter-spacing:-.015em}',
+  'h3{font-size:1.0625rem;margin:1.75rem 0 .5rem}',
+  'p,li,dd,td{color:var(--soft)}',
+  'strong{color:var(--ink)}',
+  '.tagline{font-size:clamp(1.25rem,2.2vw,1.5rem);line-height:1.48;color:var(--ink);margin:0 0 1rem;letter-spacing:-.01em}',
+  'figure{margin:1.5rem 0}',
+  'figure img{display:block;width:100%;height:auto;background:var(--card);border-radius:.375rem}',
+  'figcaption{font-size:.875rem;margin-top:.625rem;color:var(--soft)}',
+  'figcaption a{display:inline-flex;align-items:center;min-height:3rem;padding:.25rem}',
+  '.mail{font-size:1.0625rem;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:.625rem;padding:.75rem 1.125rem;display:inline-block;user-select:all;-webkit-user-select:all;letter-spacing:.02em;max-width:100%;overflow-wrap:anywhere}',
+  '.mailtext,dd,td,code{overflow-wrap:anywhere}',
+  '.note{font-size:.9375rem}',
+  'dl{display:grid;grid-template-columns:minmax(6rem,auto) minmax(0,1fr);gap:.5rem 1rem;margin:0}',
+  'dt{color:var(--ink);font-weight:700}',
+  'dd{margin:0}',
+  '@media(max-width:26rem){dl{grid-template-columns:minmax(0,1fr);gap:0}dd{margin-bottom:.75rem}}',
+  '.box{border:1px dashed var(--line);border-radius:.625rem;padding:1.125rem 1.25rem;background:var(--card)}',
+  '.shots{display:grid;gap:1.5rem}',
+  '.toc{list-style:none;padding:0;margin:0 0 1.5rem}',
+  '.toc li{margin:0}',
+  '.toc a{display:inline-flex;align-items:center;min-height:3rem;padding:.375rem 0;overflow-wrap:anywhere}',
+  '.table{overflow-x:auto;margin:1rem 0;border-radius:.375rem}',
+  'table{border-collapse:collapse;width:100%;font-size:.9375rem}',
+  'th,td{border-top:1px solid var(--line);padding:.5rem .5rem .5rem 0;text-align:left;vertical-align:top}',
+  'th{color:var(--ink)}',
+  'article a{display:inline-flex;align-items:center;min-height:3rem;padding:.25rem 0;overflow-wrap:anywhere;word-break:break-word;max-width:100%}',
+  'code{font-family:ui-monospace,Menlo,monospace;font-size:.875em}',
+  'blockquote{margin:1rem 0;padding:0 0 0 1rem;border-left:3px solid var(--line)}',
+  '.hero figure{margin:.5rem 0 1.25rem}',
+  '.hero figure img{max-height:15rem;object-fit:contain}',
+  '.recruit-hero figure{margin:0 0 .625rem}',
+  '.recruit-hero figure img{max-height:7.5rem;width:auto;max-width:100%;margin:0 auto}',
+  '.recruit-hero h1{font-size:clamp(1.5rem,4.2vw,2.25rem);margin:0 0 .375rem}',
+  '.recruit-hero .tagline{margin:0 0 .375rem}',
+  '.recruit-hero p{margin:0 0 .625rem}',
+  '.ios-alt{font-size:.9375rem;margin:.25rem 0 0}',
+  '.btn{display:inline-flex;align-items:center;justify-content:center;min-height:3rem;padding:.625rem min(1.75rem,5vw);background:var(--ink);color:var(--paper);border-radius:3rem;font-weight:700;text-decoration:none;max-width:100%;text-align:center;overflow-wrap:anywhere}',
+  '.btn:hover{background:#302E2A}',
+  '.btn:focus-visible,.btn-sub:focus-visible{outline:3px solid var(--focus);outline-offset:3px}',
+  '.btn-sub{display:inline-flex;align-items:center;justify-content:center;min-height:3rem;padding:.625rem min(1.375rem,5vw);background:var(--card);color:var(--ink);border:1.5px solid var(--ink);border-radius:3rem;font-weight:700;text-decoration:none;max-width:100%;text-align:center;overflow-wrap:anywhere}',
+  '.btn-sub:hover{background:var(--paper-deep)}',
+  '.actions{display:flex;flex-wrap:wrap;gap:.75rem;margin:1rem 0 .75rem}',
+  '.box ul{margin:0;padding-left:1.25rem}',
+  '.box li{margin-bottom:.5rem}',
+  '.box li:last-child{margin-bottom:0}',
+  '.cond{font-size:.9375rem;margin:.625rem 0 0}',
+  '.steps{padding-left:1.25rem}',
+  '.steps li{margin-bottom:.75rem}',
+  'section figure img{max-width:22rem;margin:0 auto}',
+  '.links{list-style:none;padding:0;margin:1.5rem 0 0;display:flex;flex-wrap:wrap;gap:0 1.25rem}',
+  '.links a{display:inline-flex;align-items:center;min-height:3rem;padding:.25rem 0}',
+  'main section p a,main > p a{display:inline-flex;align-items:center;min-height:3rem;padding:.25rem 0;overflow-wrap:anywhere}',
+  '@media (prefers-reduced-motion: no-preference) {.btn,.btn-sub{transition:background-color .18s ease,transform .18s ease}.btn:active,.btn-sub:active{transform:translateY(1px)}}',
+  '@media (prefers-reduced-motion: reduce) {*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}',
+  'footer{padding-bottom:3rem;border-top:1px solid rgba(207,198,180,.85);padding-top:1.5rem;font-size:.9375rem;color:var(--soft)}',
+  'footer ul{list-style:none;padding:0;margin:.5rem 0 0;display:flex;flex-wrap:wrap;gap:0 .5rem}',
+].join('');
+
+const HOME_CSS = [
+  'body:has(.hero-stage) header,body:has(.hero-stage) main,body:has(.hero-stage) footer{max-width:58rem}',
+  '.hero-actions{display:flex;flex-wrap:wrap;gap:.625rem;margin:0 0 .25rem}',
+  '.hero-home{display:grid;grid-template-columns:minmax(0,1fr);gap:1.75rem;align-items:center;padding:.75rem 0 3.25rem}',
+  '.hero-stage{position:relative;margin:0 auto;width:100%;max-width:28rem;aspect-ratio:3/2;border-radius:1rem;overflow:hidden}',
+  '.hero-stage[role="button"]{cursor:pointer}',
+  '.hero-stage:focus-visible{outline:3px solid var(--focus);outline-offset:4px}',
+  '.hero-stage img{display:block;width:100%;height:100%;max-height:none;object-fit:contain;background:transparent;border-radius:0}',
+  '.hero-stage[data-ready="1"] img{opacity:0}',
+  '.hero-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}',
+  '.hero-copy h1{font-size:clamp(2.25rem,5.4vw,3.375rem);line-height:1.14;margin:0 0 1rem;letter-spacing:-.028em}',
+  '.hero-copy .tagline{font-size:clamp(1.25rem,2.3vw,1.5625rem);margin:0 0 .875rem}',
+  '.hero-lead{margin:0 0 1.625rem;max-width:30rem}',
+  '.home-sec{padding:3.25rem 0;border-top:1px solid rgba(207,198,180,.75)}',
+  '.home-sec h2{margin-top:0;margin-bottom:1.5rem}',
+  '.steps-cards{list-style:none;padding:0;margin:0 0 2.5rem;counter-reset:daystep;display:grid;grid-template-columns:minmax(0,1fr);gap:1rem}',
+  '.steps-cards li{counter-increment:daystep;background:var(--card);border:1px solid rgba(207,198,180,.85);border-radius:.875rem;padding:1.375rem;margin:0;box-shadow:0 8px 24px rgba(27,26,24,.035)}',
+  '.steps-cards li::before{content:"0" counter(daystep);display:inline-block;font-size:.8125rem;font-weight:700;letter-spacing:.08em;color:var(--seal);margin-bottom:.5rem}',
+  '.steps-cards li strong{display:block;font-size:1.125rem;margin-bottom:.5rem;color:var(--ink)}',
+  '.ire-frame{background:var(--card);border:1px solid rgba(207,198,180,.85);border-radius:1rem;padding:1.5rem 1.25rem 1.25rem;box-shadow:0 12px 32px rgba(27,26,24,.045)}',
+  '.ire-frame figure{margin:0;text-align:center}',
+  '.ire-frame figure img{max-width:23rem;margin:0 auto;border-radius:.375rem}',
+  '.trust-grid{list-style:none;padding:0;margin:0 0 1.25rem;display:grid;grid-template-columns:minmax(0,1fr);gap:.875rem}',
+  '.trust-grid li{background:var(--card);border:1px solid rgba(207,198,180,.8);border-radius:.75rem;padding:1.125rem 1.25rem;color:var(--ink)}',
+  '.not-grid{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:minmax(0,1fr);gap:.625rem 1.5rem}',
+  '.not-grid li{padding:.625rem 0 .625rem 1.25rem;position:relative;border-bottom:1px solid rgba(207,198,180,.5);color:var(--ink)}',
+  '.not-grid li::before{content:"";position:absolute;left:0;top:1.25rem;width:.55rem;height:1.5px;background:var(--seal)}',
+  '.faq-list{border-top:1px solid rgba(207,198,180,.75);margin-bottom:1.25rem}',
+  '.faq-item{padding:1.25rem 0;border-bottom:1px solid rgba(207,198,180,.75)}',
+  '.faq-item h3{margin:0 0 .5rem;color:var(--ink)}',
+  '.faq-item p{margin:0;max-width:44rem}',
+  '.join-panel{background:var(--card);border:1px solid rgba(207,198,180,.9);border-radius:1.125rem;padding:2rem 1.375rem;margin-top:2rem;box-shadow:0 14px 36px rgba(27,26,24,.045)}',
+  '.join-panel h2{margin-top:0}',
+  '.join-lead{font-size:1.125rem;color:var(--ink);margin:0 0 1rem}',
+  '.join-panel .mail{background:var(--paper)}',
+  '@media(max-width:39.99rem){header{flex-wrap:nowrap;gap:.5rem;padding-top:.25rem;padding-bottom:.25rem}header .home{flex:0 0 auto;min-height:3rem;min-width:3rem;white-space:nowrap}header nav{flex:1 1 auto;min-width:0;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}header nav::-webkit-scrollbar{display:none}header nav ul{flex-wrap:nowrap;gap:.25rem;font-size:.875rem}header nav a{min-height:3rem;min-width:3rem;padding:.25rem .45rem;white-space:nowrap}main{padding-top:.75rem}.hero-home{gap:1rem;padding:.25rem 0 2.25rem}.hero-stage{max-width:16.5rem;max-height:11rem}.hero-copy h1{margin:0 0 .45rem}.hero-copy .tagline{margin:0 0 .5rem}.hero-lead{margin:0 0 .75rem}.ios-alt,.try-alt{margin:.125rem 0 0}}',
+  '@media(min-width:52rem){.hero-home{grid-template-columns:minmax(0,1.06fr) minmax(0,.94fr);gap:3.25rem;padding:3rem 0 4.75rem}.hero-stage{max-width:none}.home-sec{padding:4.5rem 0}.steps-cards,.trust-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:1.25rem}.not-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ire-frame{padding:2.25rem}.join-panel{padding:3rem 3rem 2.5rem;margin-top:2.5rem}}',
+].join('');
 
 // 12-16 회의 D절: '스크립트 0' → '자체 스크립트만, 외부 자원 0, 추적 0'. 첫 화면(/·/en/)만 자체 k0-tail 캔버스 스크립트(defer)를 붙인다
 // (스크립트가 없어도 face.jpg·글이 다 보이고, 동작 줄이기를 따르며, 첫 화면 그림이 스크립트를 기다리지 않는다)
@@ -374,6 +385,10 @@ function layout({ page, title, description, body, ld, origin, scope = 'full', sc
   const en = page.lang === 'en' ? page : pair;
   const navHtml = u.nav.map(([href, label]) => `<li><a href="${urlOf(href, scope)}"${href === page.path ? ' aria-current="page"' : ''}>${esc(label)}</a></li>`).join('');
   const otherLang = page.lang === 'ko' ? 'en' : 'ko';
+  const scriptTags = (Array.isArray(scriptSrc) ? scriptSrc : scriptSrc ? [scriptSrc] : [])
+    .filter(Boolean)
+    .map((s) => `\n<script src="${esc(s)}" defer></script>`)
+    .join('');
   return `<!doctype html>
 <!-- 생성 파일(scripts/site.mjs). 직접 고치지 말 것. 자체 스크립트만, 외부 자원 0, 추적 0 -->
 <html lang="${page.lang}">
@@ -407,7 +422,7 @@ function layout({ page, title, description, body, ld, origin, scope = 'full', sc
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/icon.png" type="image/png" sizes="48x48">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-${ld ? `<script type="application/ld+json">${ld}</script>\n` : ''}<style>${CSS}${extraCss}</style>${scriptSrc ? `\n<script src="${esc(scriptSrc)}" defer></script>` : ''}
+${ld ? `<script type="application/ld+json">${ld}</script>\n` : ''}<style>${CSS}${extraCss}</style>${scriptTags}
 </head>
 <body>
 <!--email_off-->
@@ -421,7 +436,7 @@ ${body}
 </main>
 <footer>
   <p>${esc(u.footer)} · <span class="mailtext">${CONTACT}</span></p>
-  <ul>${u.nav.slice(1).map(([href, label]) => `<li><a href="${urlOf(href, scope)}">${esc(label)}</a></li>`).join('')}${scope === 'pages' ? '' : `<li><a href="/delete">${esc(u.delete)}</a></li>`}</ul>
+  <ul>${u.nav.slice(1).map(([href, label]) => `<li><a href="${urlOf(href, scope)}">${esc(label)}</a></li>`).join('')}<li><a href="${p('/delete', page.lang, scope)}">${esc(u.delete)}</a></li></ul>
 </footer>
 <!--/email_off-->
 </body>
@@ -436,18 +451,20 @@ const fig = (key, lang, { caption = true, eager = false, link = false } = {}) =>
 const factsDl = (lang) => `<dl>${FACTS[lang].rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v === CONTACT ? `<span class="mailtext">${v}</span>` : esc(v)}</dd>`).join('')}</dl>`;
 const p = (path, lang, scope = 'full') => urlOf(lang === 'ko' ? path : `/en${path === '/' ? '' : path}`, scope);
 
-/** 테스터 버튼: TESTER_JOIN_URL이 있으면 그 주소로, 없으면 자체 테스터 모집 페이지(/recruit/ · /en/recruit/)로 잇는다 */
-const joinBtn = (u, url, external = false) => `<p><a class="btn" href="${esc(url)}"${external ? ' rel="noopener"' : ''}>${esc(u.btn)}</a></p>`;
+/** 테스터 + 15초 체험 2-CTA 쌍: Primary(.btn) = TESTER_JOIN_URL 또는 /recruit/, Secondary(.btn-sub) = /try/ */
+const joinCtaPair = (u, ctaUrl, tryUrl, external = false, cls = 'actions') =>
+  `<div class="${cls}"><a class="btn" href="${esc(ctaUrl)}"${external ? ' rel="noopener"' : ''}>${esc(u.btn)}</a><a class="btn-sub" href="${esc(tryUrl)}">${esc(u.tryBtn)}</a></div>`;
 
 /**
- * 첫 화면(개편 3단계): 움직이는 k0-tail 무대(폴백 face.jpg 즉시 로드) · 제목 · 한 줄 · 부제 · CTA(/recruit/ 또는 TESTER_JOIN_URL) + 조건 한 줄
- * → 하루 3단계(+ 아침 꿈 카드) → 개인정보 3줄 → 하지 않는 것 → 짧은 FAQ → 끝(CTA 한 번 더, 메일, 지금 상태).
+ * 첫 화면(개편 3단계): 움직이는 k0-tail 무대(폴백 face.jpg 즉시 로드) · 제목 · 한 줄 · 부제 · 2-CTA(/recruit/ + /try/) + 조건 한 줄
+ * → 하루 3단계(+ 아침 꿈 카드) → 개인정보 3줄 → 하지 않는 것 → 짧은 FAQ → 끝(2-CTA 한 번 더, 메일, 지금 상태).
  * 모든 문장은 FACTS·UI에서 온다(새 사실 0). 개인정보 3줄은 privacyNow의 0·3·4번 — 손글씨(ML Kit) 문장은 1.0이 키보드라 홈에 올리지 않는다.
  */
 function home(lang, scope = 'full', testerJoinUrl = '') {
   const f = FACTS[lang];
   const u = UI[lang];
   const ctaUrl = testerJoinUrl || p('/recruit', lang, scope);
+  const tryUrl = p('/try', lang, scope);
   const ctaExternal = Boolean(testerJoinUrl);
   const sentences = f.day.map((d) => d.split(/(?<=[.])\s+/));
   // 내가 하는 일 → 기다림 → 돌아오는 것
@@ -465,10 +482,9 @@ function home(lang, scope = 'full', testerJoinUrl = '') {
 <h1 id="top-h">${esc(f.name)}</h1>
 <p class="tagline">${esc(f.tagline)}</p>
 <p class="hero-lead">${esc(f.lead)}</p>
-${joinBtn(u, ctaUrl, ctaExternal)}
+${joinCtaPair(u, ctaUrl, tryUrl, ctaExternal, 'hero-actions')}
 <p class="cond">${esc(u.cond)}</p>
 <p class="ios-alt"><a href="${p('/recruit', lang, scope)}#steps">${esc(u.iosAlt)}</a></p>
-<p class="try-alt"><a href="${p('/try', lang, scope)}">${esc(u.tryAlt)}</a></p>
 </div>
 </section>
 <section id="how" aria-labelledby="how-h" class="home-sec"><h2 id="how-h">${esc(u.how)}</h2>
@@ -487,11 +503,11 @@ ${joinBtn(u, ctaUrl, ctaExternal)}
 <p class="join-lead">${esc(u.winter)}. ${esc(u.winterBody)}</p>
 <p>${esc(u.tester[0])}</p>
 <p>${esc(u.tester[1])}</p>
-${joinBtn(u, ctaUrl, ctaExternal)}
+${joinCtaPair(u, ctaUrl, tryUrl, ctaExternal, 'actions')}
 <p>${esc(u.testerBtn)}</p>
 <p class="mail">${CONTACT}</p>
 <p class="note">${esc(u.iphone)}</p>
-<ul class="links"><li><a href="${p('/facts', lang, scope)}">${esc(u.factsH)}</a></li><li><a href="${p('/press', lang, scope)}">${esc(u.pressH)}</a></li><li><a href="${p('/privacy', lang, scope)}">${esc(u.nav[3][1])}</a></li>${scope === 'pages' ? '' : `<li><a href="/delete">${esc(u.delete)}</a></li>`}</ul></section>`;
+<ul class="links"><li><a href="${p('/facts', lang, scope)}">${esc(u.factsH)}</a></li><li><a href="${p('/press', lang, scope)}">${esc(u.pressH)}</a></li><li><a href="${p('/privacy', lang, scope)}">${esc(u.nav[3][1])}</a></li><li><a href="${p('/delete', lang, scope)}">${esc(u.delete)}</a></li></ul></section>`;
 }
 
 function facts(lang, mode, scope = 'full') {
@@ -525,6 +541,41 @@ function press(lang, scope = 'full') {
 <section aria-labelledby="video"><h2 id="video">${esc(u.videoH)}</h2><p class="box">${esc(u.videoBody)}</p></section>
 <section aria-labelledby="maker"><h2 id="maker">${esc(u.makerH)}</h2><p>${esc(u.makerBody)}</p></section>
 <section aria-labelledby="contact"><h2 id="contact">${esc(u.contactH)}</h2><p>${esc(u.contactBody)}</p><p class="mail">${CONTACT}</p></section>`;
+}
+
+/** 페이지만 모드(SITE_SCOPE=pages) 정적 데이터·계정 삭제 안내(스크립트 0 · 이메일 가림 해제 · KO/EN 대칭) */
+function deleteGuide(lang, scope = 'pages') {
+  const privacyHref = p('/privacy', lang, scope);
+  if (lang === 'en') {
+    return {
+      title: 'Delete your data and account',
+      description: 'How to delete on-device Mongmangi data and closed-test or launch-alert email addresses.',
+      body: `<h1>Delete your data and account</h1>
+<p><strong>Mongmangi</strong> does not require sign-in in the closed test build and keeps your progress quietly on your device.</p>
+<section aria-labelledby="del-device"><h2 id="del-device">Current closed test build</h2>
+<p>The closed test build does not create an account or send game data to a server. One quiet word typed each day is not stored, and all local data on your device (name, ink, strokes, daytime study records, and dream cards) is <strong>removed immediately when you uninstall the app</strong> or clear app storage in device settings.</p></section>
+<section aria-labelledby="del-email"><h2 id="del-email">Delete test sign-up or launch alert email</h2>
+<p>Email addresses submitted for closed testing or launch alerts are used only to register and contact testers, and are deleted automatically 30 days after the official launch. To delete yours earlier, send a request to the address below and we will remove it within 7 business days.</p>
+<p class="mail">${CONTACT}</p></section>
+<section aria-labelledby="del-cloud"><h2 id="del-cloud">After launch, if cloud backup is enabled</h2>
+<p>Once cloud backup or link sharing is available and turned on, you can delete server data right away inside the app (<strong>Studio Notebook → Delete what’s kept on the server</strong>) or from the web deletion form hosted at this URL without the app. Backup copies are cleared within 7 days.</p>
+<p><a href="${privacyHref}">Test Build Privacy Policy</a></p></section>`,
+    };
+  }
+  return {
+    title: '데이터 및 계정 삭제 안내',
+    description: '몽망이 키우기 앱의 기기 안 기록과 테스트 신청·출시 알림 이메일 삭제 방법을 안내해요.',
+    body: `<h1>데이터 및 계정 삭제 안내</h1>
+<p><strong>몽망이 키우기</strong> 테스트 빌드는 별도 가입이나 계정을 만들지 않고 기기 안에서 조용히 기록을 보관해요.</p>
+<section aria-labelledby="del-device"><h2 id="del-device">지금(비공개 테스트 빌드)</h2>
+<p>이 테스트 빌드는 계정을 만들지 않고 게임 기록을 서버로 보내지 않아요. 날마다 적는 한 마디 글자는 저장되지 않으며, 기기 안의 기록(몽망이 이름·먹·획·낮 서실 기록·꿈 카드)은 <strong>앱을 지우면 즉시 모두 삭제</strong>돼요.</p></section>
+<section aria-labelledby="del-email"><h2 id="del-email">테스트 신청 및 출시 알림 이메일 지우기</h2>
+<p>테스트 신청이나 출시 알림으로 남긴 이메일 주소는 테스터 등록과 연락에만 쓰고, 별도로 요청하지 않아도 정식 출시 30일 뒤 자동으로 파기돼요. 그 전에 먼저 지우고 싶으시면 아래 주소로 요청해 주세요. 확인 후 영업일 기준 7일 안에 지우고 안내해 드려요.</p>
+<p class="mail">${CONTACT}</p></section>
+<section aria-labelledby="del-cloud"><h2 id="del-cloud">정식 출시 후 클라우드 보관 기능을 켠 경우</h2>
+<p>정식 출시 이후 ‘맡겨 두기’나 ‘링크로 공유’를 켠 경우에는 앱 안 <strong>공방 노트 → 서버에 맡긴 것 지우기</strong>에서 즉시 삭제할 수 있고, 앱이 없을 때를 위한 웹 삭제 폼이 바로 이 주소에서 열려요. 서버 백업 사본은 최대 7일 안에 사라져요.</p>
+<p><a href="${privacyHref}">테스트 빌드 개인정보처리방침</a></p></section>`,
+  };
 }
 
 /** 출시 전 모드 /privacy 제목(llms.txt 링크 글) — 테스터판 H1과 같은 뜻 */
@@ -623,19 +674,27 @@ export function renderSite({ origin, privacyMd, mode = 'prelaunch', scope = 'ful
       ld = jsonLd('try', lang, origin, scope);
       scriptSrc = '/js/try-preview.js';
       extraCss = TRY_CSS;
+    } else if (page.deletePage) {
+      const d = deleteGuide(lang, scope);
+      title = `${d.title} · ${f.name}`;
+      description = d.description;
+      body = d.body;
+      ld = jsonLd('delete', lang, origin, scope);
     } else if (page.path.endsWith('/privacy')) {
       const md = mode === 'launch' ? privacyMd[lang] : privacyMd.tester?.[lang];
       if (typeof md !== 'string') throw new Error(`${mode === 'launch' ? '처리방침 정본' : '테스터판 방침'}(${lang})이 없다`);
       const r = privacy(lang, md);
       title = `${r.title} · ${f.name}`;
-      description = r.title;
+      // L3: 제목 복사본이 아니라 무엇을 담았는지 알려 주는 설명문(검색·공유 미리보기)
+      description = mode === 'launch' ? u.descPrivacyLaunch : u.descPrivacy;
       body = r.body;
     } else {
       title = `${f.name} · ${f.tagline}`;
       description = u.descHome;
       body = home(lang, scope, testerJoinUrl);
       ld = jsonLd('home', lang, origin, scope);
-      scriptSrc = heroScript;
+      scriptSrc = [heroScript, '/js/recruit-utm.js'].filter(Boolean);
+      extraCss = HOME_CSS;
     }
     out[page.file] = layout({ page, title, description, body, ld, origin, scope, scriptSrc, extraCss });
   }
@@ -696,8 +755,9 @@ ${list(ko.rows)}
 - [테스터 모집](${origin}${urlOf('/recruit', scope)}): Android 비공개 테스트 참여 안내, 신청 링크, 구글 그룹과 개인정보 안내
 - [15-second ink preview](${origin}${urlOf('/en/try', scope)}): interactive browser preview and 9:16 hanji dream postcard generator
 - [15초 한지 꿈 엽서 체험](${origin}${urlOf('/try', scope)}): 브라우저 안에서 즐기는 15초 체험과 9:16 한지 꿈 엽서 생성기
-${scope === 'pages' ? '' : `- [Delete your data](${origin}${urlOf('/delete', scope)}): how to delete what you stored on the server
-`}
+- [Delete your data](${origin}${urlOf('/en/delete', scope)}): how to delete on-device data, test emails, or server records
+- [데이터 삭제 안내](${origin}${urlOf('/delete', scope)}): 기기 안 기록·테스트 이메일·서버 보관 기록 삭제 안내
+
 ## Optional
 
 - [Home](${origin}${urlOf('/en', scope)}): pre-launch page and closed test information
