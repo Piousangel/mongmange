@@ -37,6 +37,7 @@ import {
   pickSnackOrPetReaction,
   pickTodayMungsilVisit,
   resolveTodayMungsilFriend,
+  resolveLocalTzOffsetMin,
   studyTimeSlotKst,
   type MongSnackOrPetAction,
 } from '../content/daytimeContent';
@@ -624,7 +625,9 @@ export function GameHome({
   const [heroSpeaker, setHeroSpeaker] = useState<'mong' | 'visitor'>('mong');
   const [nightSoundMode, setNightSoundMode] = useState<'rain' | 'wind' | 'off'>('rain');
   const dayKey = kstEpochDay(now);
-  const skySlot = asleep ? 'night' : studyTimeSlotKst(now);
+  // M3: 낮/밤은 KST 고정이 아니라 사용자 현지 시계(시뮬레이션 clock → 기기) 기준 · 비정상 오프셋은 fail-closed(밤)
+  const localTzMin = resolveLocalTzOffsetMin(state.clock.tzOffsetMin);
+  const skySlot = asleep ? 'night' : studyTimeSlotKst(now, localTzMin);
   const nightAwake = !asleep && skySlot === 'night';
   const allowVisitors = (dayStudio?.showVisitors ?? true) && !asleep && !nightAwake && !mournHome && !quietActive && studio.visitors.enabled;
 
@@ -635,12 +638,12 @@ export function GameHome({
   }, [allowVisitors, now]);
 
   const assignedFriendId = useMemo(
-    () => (allowVisitors ? resolveTodayMungsilFriend(now, studio.visitors) : null),
-    [allowVisitors, now, studio.visitors],
+    () => (allowVisitors ? resolveTodayMungsilFriend(now, studio.visitors, localTzMin) : null),
+    [allowVisitors, now, studio.visitors, localTzMin],
   );
   const todayVisit = useMemo(
-    () => (assignedFriendId ? pickTodayMungsilVisit(now, assignedFriendId, locale) : null),
-    [assignedFriendId, now, locale],
+    () => (assignedFriendId ? pickTodayMungsilVisit(now, assignedFriendId, locale, localTzMin) : null),
+    [assignedFriendId, now, locale, localTzMin],
   );
   const currentMoodId = studio.moodInk?.dayKey === dayKey ? studio.moodInk.moodId : null;
   const currentMoodLabel = currentMoodId ? t(MOOD_META[currentMoodId].labelKey) : null;
@@ -805,7 +808,7 @@ export function GameHome({
                 <KText style={styles.v2NightHeadline} serif="title" maxFontSizeMultiplier={1.4}>
                   {t('dayStudio.nightSleep.headline')}
                 </KText>
-                <KText style={styles.v2NightWhisperText} numberOfLines={2} maxFontSizeMultiplier={1.35} testID="night-sleep-subline">
+                <KText style={styles.v2NightWhisperText} numberOfLines={3} maxFontSizeMultiplier={1.35} testID="night-sleep-subline">
                   {nightWhisper}
                 </KText>
               </View>

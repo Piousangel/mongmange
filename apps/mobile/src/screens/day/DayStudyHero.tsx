@@ -23,6 +23,7 @@ import {
 } from '../../assets/plushRegistry';
 import type { MongSnackOrPetAction, StudyTimeSlot } from '../../content/daytimeContent';
 import { t } from '../../i18n';
+import { useLocale } from '../../i18n/react';
 import { MungsilFriendPlush, PlushMongmangi } from '../../render/PlushMongmangi';
 import { useReduceMotion } from '../../render/reduceMotion';
 import { KText, SANS, useFontScale } from '../../ui/type';
@@ -80,6 +81,26 @@ function BottomFeather({
   );
 }
 
+/**
+ * M1(3P): 말풍선 2줄(EN 3줄) 말줄임 잘림 방지 — 긴 대사는 문장 경계에서 자연 축약한다(낱말 중간 '…' 0).
+ * 첫 문장만으로도 넘치면 원문을 그대로 두고 KText 말줄임에 맡긴다. 전체 대사는 산책·친구 시트에 그대로 남는다.
+ */
+export function naturalBubbleText(text: string, maxChars: number): string {
+  const src = text.trim();
+  if (src.length <= maxChars) return src;
+  const sentences = src.match(/[^.!?。…]+[.!?。…]+["'”’)]*\s*/g);
+  if (!sentences || sentences.length < 2) return src;
+  let out = '';
+  for (const sentence of sentences) {
+    if ((out + sentence).trim().length > maxChars) break;
+    out += sentence;
+  }
+  return out.trim() || src;
+}
+
+/** 390dp 기준 말풍선 한 줄 글자 수(13px 세리프) × 허용 줄 수 */
+const BUBBLE_MAX_CHARS = { ko: 34, en: 96 } as const;
+
 export interface DayStudyHeroProps {
   timeSlot: StudyTimeSlot;
   pose: PlushPoseId;
@@ -126,10 +147,13 @@ export function DayStudyHero({
   // 756×1344(9:16) 디오라마 원화를 폭 100% 기준으로 정밀 축척해 웹·네이티브 모두 동일하게 창문·우측 선반·원목 마루를 온전히 노출
   const dioramaH = Math.round(width * (1344 / 756));
   const dioramaTop = -Math.round(Math.max(0, dioramaH - heroHeight) * 0.62);
-  // 좌·중앙 창호지 상단 영역에 1~2줄 절제 배치 (우측 x > 66% 선반·캐릭터 귀와 0px 겹침)
-  const bubbleMaxW = Math.min(220, Math.max(168, Math.round(width * 0.56)));
+  // 좌·중앙 창호지 상단 영역에 절제 배치 (우측 선반·캐릭터 귀와 0px 겹침 · 2줄 말줄임 잘림 방지 여유 폭)
+  const bubbleMaxW = Math.min(260, Math.round(width * 0.66));
+  const locale = useLocale();
   const bubbleTop = Math.max(topInset + 58, Math.round(heroHeight * 0.14));
   const mongSize = ultraNarrow ? 128 : 148;
+  // 말풍선 꼬리가 몽망이 머리 위를 가리키도록(390dp 기준 ~82dp): 몽망이 좌측 11% + 머리 중심(몸 폭 42%) - 말풍선 left(18) - 꼬리 반폭
+  const mongTailOffset = Math.round(width * (ultraNarrow ? 0.06 : 0.11) + mongSize * 0.42) - 23;
   const guestSize = ultraNarrow ? 92 : 106;
   const friendMeta = visitorFriendId ? MUNGSIL_FRIENDS[visitorFriendId] : null;
   const tint = TIME_TINT[timeSlot];
@@ -204,14 +228,15 @@ export function DayStudyHero({
 
       {/* 숨 쉬는 1~2줄 말풍선: 좌·중앙 창호지 영역 고정 (우측 선반·캐릭터 귀 0px 겹침) */}
       <WarmBubble
-        text={speechText}
+        text={naturalBubbleText(speechText, Math.round(BUBBLE_MAX_CHARS[locale === 'en' ? 'en' : 'ko'] * Math.min(1, bubbleMaxW / 257)))}
         night={isNight}
         tailAlign={bubbleOnRight ? 'right' : 'left'}
-        numberOfLines={2}
+        tailOffset={bubbleOnRight ? 14 : mongTailOffset}
+        numberOfLines={locale === 'en' ? 3 : 2}
         style={{
           ...styles.bubblePos,
           top: bubbleTop,
-          left: bubbleOnRight ? 34 : 18,
+          left: 18,
           maxWidth: bubbleMaxW,
         }}
         testID="day-study-bubble"

@@ -143,25 +143,64 @@ export const MOOD_META: Readonly<
   cloudy: { inkHex: '#6E655D', washHex: '#948B82', washEdgeRgba: 'rgba(110, 101, 93, 0.16)', lipHex: '#4E4741', tintHex: '#F2EEE8', haloHex: 'rgba(110, 101, 93, 0.18)', labelKey: 'dayStudio.mood.cloudy.label', descKey: 'dayStudio.mood.cloudy.desc' },
 };
 
-/** KST 로컬 시(0..23) 반환 */
-export function kstHourOf(nowMs: number): number {
-  const kst = new Date(nowMs + 9 * 3600 * 1000);
-  return kst.getUTCHours();
+/** 기본 시간대: KST(UTC+9) = 540분. 기기·시뮬레이션 시계 오프셋이 없을 때만 쓴다 */
+export const KST_TZ_OFFSET_MIN = 540;
+/** 실존 시간대 범위(UTC-14:00 ~ UTC+14:00). 범위 밖·NaN은 비정상 시계로 보고 fail-closed(밤) 처리한다 */
+const TZ_OFFSET_MIN_LIMIT = 14 * 60;
+
+/** 유효한 시간대 오프셋(분)이면 정수로, 아니면 null */
+export function normalizeTzOffsetMin(tzOffsetMin: unknown): number | null {
+  if (typeof tzOffsetMin !== 'number' || !Number.isFinite(tzOffsetMin)) return null;
+  if (Math.abs(tzOffsetMin) > TZ_OFFSET_MIN_LIMIT) return null;
+  return Math.round(tzOffsetMin);
 }
 
-/** 21:00~05:59 고요한 밤 수면 루프 여부 (true면 4친구 방문·낮 팝업 완전 비활성 · 비정상 시각은 fail-closed) */
-export function isQuietNightWindowKst(nowMs: number): boolean {
+/**
+ * 낮/밤 판정에 쓸 현지 시간대 오프셋(분).
+ * 우선순위: 시뮬레이션 시계(state.clock.tzOffsetMin) → 기기 시계(-Date#getTimezoneOffset) → KST 기본값.
+ * 시뮬레이션 시계 값이 있는데 비정상(NaN·범위 밖)이면 NaN을 돌려줘 호출부가 fail-closed(밤)로 떨어지게 한다.
+ */
+export function resolveLocalTzOffsetMin(clockTzOffsetMin?: number | null): number {
+  if (clockTzOffsetMin !== undefined && clockTzOffsetMin !== null) {
+    return normalizeTzOffsetMin(clockTzOffsetMin) ?? Number.NaN;
+  }
+  try {
+    const device = normalizeTzOffsetMin(-new Date().getTimezoneOffset());
+    if (device !== null) return device;
+  } catch {
+    /* 기기 시계 없음 */
+  }
+  return KST_TZ_OFFSET_MIN;
+}
+
+/** 현지 시(0..23) 반환 (tzOffsetMin 기본 KST 540분 · 비정상 시각/오프셋은 NaN) */
+export function localHourOf(nowMs: number, tzOffsetMin: number = KST_TZ_OFFSET_MIN): number {
+  const tz = normalizeTzOffsetMin(tzOffsetMin);
+  if (!Number.isFinite(nowMs) || tz === null) return Number.NaN;
+  return new Date(nowMs + tz * 60_000).getUTCHours();
+}
+
+/** KST 로컬 시(0..23) 반환 */
+export function kstHourOf(nowMs: number): number {
+  return localHourOf(nowMs, KST_TZ_OFFSET_MIN);
+}
+
+/**
+ * 21:00~05:59 고요한 밤 수면 루프 여부 (true면 4친구 방문·낮 팝업 완전 비활성 · 비정상 시각/오프셋은 fail-closed).
+ * tzOffsetMin을 넘기면 그 현지 시각 기준(해외 사용자 현지 낮/밤), 생략하면 KST 기준.
+ */
+export function isQuietNightWindowKst(nowMs: number, tzOffsetMin: number = KST_TZ_OFFSET_MIN): boolean {
   if (!Number.isFinite(nowMs)) return true;
-  const h = kstHourOf(nowMs);
+  const h = localHourOf(nowMs, tzOffsetMin);
   return !Number.isFinite(h) || h >= 21 || h < 6;
 }
 
 /** 시간대 창가 하늘 슬롯 */
 export type StudyTimeSlot = 'morning' | 'day' | 'sunset' | 'night';
 
-export function studyTimeSlotKst(nowMs: number): StudyTimeSlot {
+export function studyTimeSlotKst(nowMs: number, tzOffsetMin: number = KST_TZ_OFFSET_MIN): StudyTimeSlot {
   if (!Number.isFinite(nowMs)) return 'night';
-  const h = kstHourOf(nowMs);
+  const h = localHourOf(nowMs, tzOffsetMin);
   if (!Number.isFinite(h) || h >= 21 || h < 6) return 'night';
   if (h < 11) return 'morning';
   if (h < 17) return 'day';
@@ -183,8 +222,13 @@ export function localizeMungsilVisit(item: MungsilVisitItem, locale: Locale = 'k
 }
 
 /** 오늘의 낮 산책 편지 (20편 순환, 낮 시간대 전용) */
-export function pickTodayWalkLetter(nowMs: number, offset = 0, locale: Locale = 'ko'): WalkLetterItem | null {
-  if (isQuietNightWindowKst(nowMs)) return null;
+export function pickTodayWalkLetter(
+  nowMs: number,
+  offset = 0,
+  locale: Locale = 'ko',
+  tzOffsetMin: number = KST_TZ_OFFSET_MIN,
+): WalkLetterItem | null {
+  if (isQuietNightWindowKst(nowMs, tzOffsetMin)) return null;
   const idx = Math.abs(kstEpochDay(nowMs) + offset) % MONG_DAYTIME_PACK.walkLetters.length;
   const item = MONG_DAYTIME_PACK.walkLetters[idx] ?? null;
   return item ? localizeWalkLetter(item, locale) : null;
@@ -206,8 +250,9 @@ export function resolveTodayMungsilFriend(
     readonly assignedFriendId: MungsilFriendId | null;
     readonly collectedSeals: readonly MungsilFriendId[];
   } | null,
+  tzOffsetMin: number = KST_TZ_OFFSET_MIN,
 ): MungsilFriendId | null {
-  if (isQuietNightWindowKst(nowMs)) return null;
+  if (isQuietNightWindowKst(nowMs, tzOffsetMin)) return null;
   const day = Math.abs(kstEpochDay(nowMs));
   if (state) {
     if (state.assignedDayKey === day && state.assignedFriendId) {
@@ -224,8 +269,9 @@ export function pickTodayMungsilVisit(
   nowMs: number,
   friendOverride?: MungsilFriendId | null,
   locale: Locale = 'ko',
+  tzOffsetMin: number = KST_TZ_OFFSET_MIN,
 ): MungsilVisitItem | null {
-  if (isQuietNightWindowKst(nowMs)) return null;
+  if (isQuietNightWindowKst(nowMs, tzOffsetMin)) return null;
   const day = Math.abs(kstEpochDay(nowMs));
   const friendId = friendOverride ?? FRIEND_ROTATION[day % FRIEND_ROTATION.length]!;
   const pool = MONG_DAYTIME_PACK.mungsilVisits.filter((v) => v.friendId === friendId);

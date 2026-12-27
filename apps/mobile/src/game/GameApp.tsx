@@ -25,7 +25,7 @@ import {
   selectDayMoodInk,
   useDayStudio,
 } from '../dayStudio/dayStudioStore';
-import { MOOD_META, kstEpochDay, pickMoodBridgeById } from '../content/daytimeContent';
+import { MOOD_META, kstEpochDay, pickMoodBridgeById, resolveLocalTzOffsetMin } from '../content/daytimeContent';
 import {
   evaluatePaywallGuard,
   setSupporterStoreOverride,
@@ -1124,6 +1124,7 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
         lastCrisisOrMournAtMs: dayStudio.lastCrisisOrMournAtMs,
         visitorsEnabled: dayStudio.visitors.enabled,
         isOnboarding: kind === 'intro',
+        tzOffsetMin: resolveLocalTzOffsetMin(state?.clock.tzOffsetMin),
       }),
     [nowT, state, crisisNow, mournNow, dayStudio.lastCrisisOrMournAtMs, dayStudio.visitors.enabled, kind],
   );
@@ -1151,6 +1152,7 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
         isMourn: mournNow,
         lastCrisisOrMournAtMs: dayStudio.lastCrisisOrMournAtMs,
         nowMs: nowT,
+        tzOffsetMin: resolveLocalTzOffsetMin(state?.clock.tzOffsetMin),
         dayIndex: state?.dayIndex ?? 0,
         postcardsShared: dayStudio.postcardsSharedCount,
         scroll28Completed: scroll28Done,

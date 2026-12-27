@@ -221,13 +221,13 @@
       "friendNameKr": "폭솜",
       "timeWindow": "06:00-20:59",
       "nightQuietIsolated": true,
-      "arrivalScene": "왼쪽으로 폭신하게 접힌 귀를 팔랑이며 서실 문턱을 폴짝 넘어와 크림빛 솜꼬리를 흔든다.",
+      "arrivalScene": "왼쪽으로 폭신하게 접힌 귀를 팔랑이며 서실 문턱을 폴짝 넘어와 크림빛 솜꼬리를 흔들어요.",
       "friendDialogue": "몽망아! 내 접힌 왼쪽 귀 밑에 다락방 소식 잔뜩 담아 왔어! 여기가 바람도 안 들고 제일 포근하거든!",
       "giftItem": {
         "name": "분홍 마스킹테이프 리본",
         "note": "다이어리 평원에서 폭솜이 제일 아끼는 분홍색 종이 테이프 조각."
       },
-      "mongmangReaction": "몽망이가 흰 점 눈을 반짝이며 폭솜의 접힌 왼쪽 귀 옆에 이마를 슬쩍 기대어 반긴다.",
+      "mongmangReaction": "몽망이가 흰 점 눈을 반짝이며 폭솜의 접힌 왼쪽 귀 옆에 이마를 슬쩍 기대어 반겨요.",
       "userTapChoices": [
         {
           "choiceId": "MMV-01-A",
@@ -248,13 +248,13 @@
       "friendNameKr": "폭솜",
       "timeWindow": "06:00-20:59",
       "nightQuietIsolated": true,
-      "arrivalScene": "복숭아빛 볼을 발그레 물들인 채 짧은 앞발로 작은 스티커 조각을 꼭 끌어안고 서실 창틀에 올라선다.",
+      "arrivalScene": "복숭아빛 볼을 발그레 물들인 채 짧은 앞발로 작은 스티커 조각을 꼭 끌어안고 서실 창틀에 올라서요.",
       "friendDialogue": "어떡해 어떡해, 창가 햇살이 너무 예뻐서 솜이 부풀 것 같아! 오늘도 여기까지 폴짝 잘 왔네!",
       "giftItem": {
         "name": "별 모양 다꾸 스티커 조각",
         "note": "서랍 틈새 비밀 창고에서 폭솜이 반짝이는 것만 골라 챙긴 작은 조각."
       },
-      "mongmangReaction": "몽망이가 스티커 조각을 벼루 옆 한지 귀퉁이에 가지런히 밀어 두고 고개를 끄덕인다.",
+      "mongmangReaction": "몽망이가 스티커 조각을 벼루 옆 한지 귀퉁이에 가지런히 밀어 두고 고개를 끄덕여요.",
       "userTapChoices": [
         {
           "choiceId": "MMV-02-A",
@@ -275,13 +275,13 @@
       "friendNameKr": "폭솜",
       "timeWindow": "06:00-20:59",
       "nightQuietIsolated": true,
-      "arrivalScene": "겨울 정전기 때문에 크림 양털이 살짝 부푼 채로 둥근 앞발로 귀를 매만지며 서실에 들어선다.",
+      "arrivalScene": "겨울 정전기 때문에 크림 양털이 살짝 부푼 채로 둥근 앞발로 귀를 매만지며 서실에 들어서요.",
       "friendDialogue": "잠깐만! 방금 몽망이 눈이 1밀리 커졌어! 이거 내 털이 솜사탕 같아서 귀엽다는 뜻이지?!",
       "giftItem": {
         "name": "바닐라 코코아 향 머그 받침",
         "note": "머그컵 온기 전망대에서 달큰한 코코아 김을 흠뻑 머금은 작은 펠트 받침."
       },
-      "mongmangReaction": "몽망이가 조용히 고개를 끄덕이며 부풀어 오른 폭솜의 크림 털을 톡톡 두드려 가라앉혀 준다.",
+      "mongmangReaction": "몽망이가 조용히 고개를 끄덕이며 부풀어 오른 폭솜의 크림 털을 톡톡 두드려 가라앉혀 줘요.",
       "userTapChoices": [
         {
           "choiceId": "MMV-03-A",
@@ -302,13 +302,13 @@
       "friendNameKr": "폭솜",
       "timeWindow": "06:00-20:59",
       "nightQuietIsolated": true,
-      "arrivalScene": "서실 대청마루 문틈으로 쫑긋 선 오른쪽 귀가 먼저 빼꼼 보이더니 곧이어 왼쪽 접힌 귀까지 쏙 나타난다.",
+      "arrivalScene": "서실 대청마루 문틈으로 쫑긋 선 오른쪽 귀가 먼저 빼꼼 보이더니 곧이어 왼쪽 접힌 귀까지 쏙 나타나요.",
       "friendDialogue": "여기 한지 냄새가 다이어리 평원이랑 비슷해서 좋아! 잠깐 내 접힌 귀 밑에 기대서 숨 돌릴래?",
       "giftItem": {
         "name": "복숭아빛 털실 솜방울",
         "note": "털실 바구니 온천에서 폭솜이 둥글게 말아 온 복숭아색 작은 솜방울."
       },
-      "mongmangReaction": "몽망이가 복숭아빛 솜방울을 코끝으로 굴려 보더니 폭솜 앞에 작은 약과를 내어놓는다.",
+      "mongmangReaction": "몽망이가 복숭아빛 솜방울을 코끝으로 굴려 보더니 폭솜 앞에 작은 약과를 내어놓아요.",
       "userTapChoices": [
         {
           "choiceId": "MMV-04-A",
@@ -329,13 +329,13 @@
       "friendNameKr": "폭솜",
       "timeWindow": "06:00-20:59",
       "nightQuietIsolated": true,
-      "arrivalScene": "따뜻한 보리차 컵 뚜껑을 앞발에 살짝 끼고 종종걸음으로 서실 방석에 도착한다.",
+      "arrivalScene": "따뜻한 보리차 컵 뚜껑을 앞발에 살짝 끼고 종종걸음으로 서실 방석에 도착해요.",
       "friendDialogue": "졸구 깨우려고 보리차 향기 챙겨 나왔는데, 내가 먼저 서실 볕에 반해 버렸지 뭐야! 폴짝!",
       "giftItem": {
         "name": "크림 양털 보풀 방석 조각",
         "note": "폭솜이 다락방에서 볕이 제일 잘 드는 자리를 기억해 잘라 온 미니 패치."
       },
-      "mongmangReaction": "몽망이가 앞발로 크림 패치를 꾹꾹 눌러 보더니 만족스러운 듯 입꼬리를 살짝 올린다.",
+      "mongmangReaction": "몽망이가 앞발로 크림 패치를 꾹꾹 눌러 보더니 만족스러운 듯 입꼬리를 살짝 올려요.",
       "userTapChoices": [
         {
           "choiceId": "MMV-05-A",
@@ -356,13 +356,13 @@
       "friendNameKr": "졸구",
       "timeWindow": "06:00-20:59",
       "nightQuietIsolated": true,
-      "arrivalScene": "감긴 곡선 눈 그대로 카라멜빛 처진 귀를 바닥에 스치며 오트밀 반구 몸통이 데굴 서실 방석까지 굴러온다.",
+      "arrivalScene": "감긴 곡선 눈 그대로 카라멜빛 처진 귀를 바닥에 스치며 오트밀 반구 몸통이 데굴 서실 방석까지 굴러와요.",
       "friendDialogue": "서실 창가 햇살이… 딱 낮잠 온도야… 급할수록 담요부터 덮어야 해…",
       "giftItem": {
         "name": "크림 플리스 미니 방석",
         "note": "크림 담요 언덕의 가장 폭신한 모서리 감촉을 그대로 담은 작은 방석."
       },
-      "mongmangReaction": "몽망이가 말없이 졸구 옆에 나란히 식빵 자세로 엎드려 데시벨 0의 평화를 맞춘다.",
+      "mongmangReaction": "몽망이가 말없이 졸구 옆에 나란히 식빵 자세로 엎드려 데시벨 0의 평화를 맞춰요.",
       "userTapChoices": [
         {
           "choiceId": "MMV-06-A",
@@ -383,13 +383,13 @@
       "friendNameKr": "졸구",
       "timeWindow": "06:00-20:59",
       "nightQuietIsolated": true,
-      "arrivalScene": "서실 툇마루에서 올라오는 구운 약과 냄새에 카라멜 양쪽 귀 끝이 레이더처럼 1cm씩 움직이며 다가온다.",
+      "arrivalScene": "서실 툇마루에서 올라오는 구운 약과 냄새에 카라멜 양쪽 귀 끝이 레이더처럼 1cm씩 움직이며 다가와요.",
       "friendDialogue": "후아암… 눈은 감고 왔는데… 달큰한 냄새가 길을 알려 줬어…",
       "giftItem": {
         "name": "구운 보리차 향 찻잔 받침",
         "note": "졸구가 늘 턱을 괴고 쉬던 보리차 머그컵 옆자리의 구수한 온기가 배어 있다."
       },
-      "mongmangReaction": "몽망이가 감긴 눈의 졸구 코앞에 약과 한 조각을 살며시 밀어 주고 고개를 끄덕인다.",
+      "mongmangReaction": "몽망이가 감긴 눈의 졸구 코앞에 약과 한 조각을 살며시 밀어 주고 고개를 끄덕여요.",
       "userTapChoices": [
         {
           "choiceId": "MMV-07-A",
@@ -410,13 +410,13 @@
       "friendNameKr": "졸구",
       "timeWindow": "06:00-20:59",
       "nightQuietIsolated": true,
-      "arrivalScene": "오트밀빛 납작한 몸을 한지 바닥에 찰싹 붙인 채 바람이 드는 창틀 아래 자리를 잡는다.",
+      "arrivalScene": "오트밀빛 납작한 몸을 한지 바닥에 찰싹 붙인 채 바람이 드는 창틀 아래 자리를 잡아요.",
       "friendDialogue": "카라멜 귀 베고 누워 봐… 바쁜 생각도 금방 말랑해져… 쿨…",
       "giftItem": {
         "name": "오트밀 손목 쿠션 패드",
         "note": "방 주인의 피로를 받아 주던 시절의 포근한 탄력이 남아 있는 미니 쿠션."
       },
-      "mongmangReaction": "몽망이가 손목 쿠션 위에 턱을 살짝 올려 보고는 눈을 천천히 감았다 뜬다.",
+      "mongmangReaction": "몽망이가 손목 쿠션 위에 턱을 살짝 올려 보고는 눈을 천천히 감았다 떠요.",
       "userTapChoices": [
         {
           "choiceId": "MMV-08-A",
@@ -437,13 +437,13 @@
       "friendNameKr": "졸구",
       "timeWindow": "06:00-20:59",
       "nightQuietIsolated": true,
-      "arrivalScene": "비 온 뒤 서늘해진 대청마루 공기를 킁킁 맡더니 서실 문 안쪽 따뜻한 자리로 스르르 미끄러져 들어온다.",
+      "arrivalScene": "비 온 뒤 서늘해진 대청마루 공기를 킁킁 맡더니 서실 문 안쪽 따뜻한 자리로 스르르 미끄러져 들어와요.",
       "friendDialogue": "바깥이 축축할 땐… 아무 데도 안 가고 서실 바닥에 붙어 있는 게 상책이야…",
       "giftItem": {
         "name": "따뜻한 구운 식빵 향 파우치",
         "note": "졸구가 제일 좋아하는 구수한 빵 향과 보풀 온기를 담은 작은 주머니."
       },
-      "mongmangReaction": "몽망이가 파우치에 코를 대고 한 번 킁킁거리더니 졸구 쪽으로 몸을 1cm 붙여 준다.",
+      "mongmangReaction": "몽망이가 파우치에 코를 대고 한 번 킁킁거리더니 졸구 쪽으로 몸을 1cm 붙여 줘요.",
       "userTapChoices": [
         {
           "choiceId": "MMV-09-A",
@@ -464,13 +464,13 @@
       "friendNameKr": "졸구",
       "timeWindow": "06:00-20:59",
       "nightQuietIsolated": true,
-      "arrivalScene": "노을빛이 한지 창문에 번질 무렵, 발소리도 없이 조용히 방석에 앉아 창밖을 향해 귀를 기울인다.",
+      "arrivalScene": "노을빛이 한지 창문에 번질 무렵, 발소리도 없이 조용히 방석에 앉아 창밖을 향해 귀를 기울여요.",
       "friendDialogue": "해가 천천히 넘어가네… 우리도 그 속도에 맞추면 충분해… 쿨…",
       "giftItem": {
         "name": "카라멜빛 뜨개 코스터",
         "note": "졸구의 처진 귀와 똑같은 카라멜 색실로 짠 도톰한 원형 받침."
       },
-      "mongmangReaction": "몽망이가 카라멜 코스터를 서실 찻잔 아래에 깔고 졸구에게 고개를 꾸벅 숙여 고마움을 전한다.",
+      "mongmangReaction": "몽망이가 카라멜 코스터를 서실 찻잔 아래에 깔고 졸구에게 고개를 꾸벅 숙여 고마움을 전해요.",
       "userTapChoices": [
         {
           "choiceId": "MMV-10-A",
@@ -491,13 +491,13 @@
       "friendNameKr": "뽀귄",
       "timeWindow": "06:00-20:59",
       "nightQuietIsolated": true,
-      "arrivalScene": "말갛고 담백한 하트 얼굴에 진지한 표정을 얹고, 짧은 차콜 벨벳 날개를 파닥이며 서실 문턱에 착지한다.",
+      "arrivalScene": "말갛고 담백한 하트 얼굴에 진지한 표정을 얹고, 짧은 차콜 벨벳 날개를 파닥이며 서실 문턱에 착지해요.",
       "friendDialogue": "출석 체크! 서실 이상 무! 오늘의 겨울 귤 배급, 정확히 한 알 정시 배달 완료했습니다!",
       "giftItem": {
         "name": "올리브 잎 달린 미니 겨울 귤",
         "note": "등나무 귤 바구니 성채에서 뽀귄이 벨벳 날개로 반질반질 닦아 온 1호기 귤."
       },
-      "mongmangReaction": "몽망이가 미니 귤을 머리 위에 잠깐 얹어 균형을 잡더니 뽀귄 앞에 곶감을 건넨다.",
+      "mongmangReaction": "몽망이가 미니 귤을 머리 위에 잠깐 얹어 균형을 잡더니 뽀귄 앞에 곶감을 건네요.",
       "userTapChoices": [
         {
           "choiceId": "MMV-11-A",
@@ -518,13 +518,13 @@
       "friendNameKr": "뽀귄",
       "timeWindow": "06:00-20:59",
       "nightQuietIsolated": true,
-      "arrivalScene": "급하게 종종걸음으로 들어오다 매끈한 한지 바닥에서 슈웅 미끄러져 배로 착지한다.",
+      "arrivalScene": "급하게 종종걸음으로 들어오다 매끈한 한지 바닥에서 슈웅 미끄러져 배로 착지해요.",
       "friendDialogue": "헛! 미끄러진 게 아니라 차콜 벨벳 배 썰매 기술이야! 다 계획된 입장이거든!",
       "giftItem": {
         "name": "노란 포스트잇 작전 메모",
         "note": "뽀귄이 '오늘의 휴식 수칙: 물 마시기·창밖 보기'를 또박또박 적은 노란 쪽지."
       },
-      "mongmangReaction": "몽망이가 배 썰매로 미끄러져 온 뽀귄 옆에 굴러가 똑같이 배를 대고 앉아 민망함을 덜어 준다.",
+      "mongmangReaction": "몽망이가 배 썰매로 미끄러져 온 뽀귄 옆에 굴러가 똑같이 배를 대고 앉아 민망함을 덜어 줘요.",
       "userTapChoices": [
         {
           "choiceId": "MMV-12-A",
@@ -545,13 +545,13 @@
       "friendNameKr": "뽀귄",
       "timeWindow": "06:00-20:59",
       "nightQuietIsolated": true,
-      "arrivalScene": "건조한 날 보풀이 부푼 몽망이를 발견하자 차콜 벨벳 코끝을 톡 대어 정전기를 가라앉혀 준다.",
+      "arrivalScene": "건조한 날 보풀이 부푼 몽망이를 발견하자 차콜 벨벳 코끝을 톡 대어 정전기를 가라앉혀 줘요.",
       "friendDialogue": "서실 정전기 경보 해제! 단모 벨벳 접지 요원 뽀귄, 오늘도 완벽하게 임무 완수!",
       "giftItem": {
         "name": "상큼한 귤 껍질 향 주머니",
         "note": "코끝이 맑아지는 겨울 귤 껍질 에센스 향을 담은 차콜색 작은 펠트 주머니."
       },
-      "mongmangReaction": "정전기가 싹 가라앉은 몽망이가 보드라운 부클 털을 한 번 털고 뽀귄에게 고맙다는 듯 눈을 깜빡인다.",
+      "mongmangReaction": "정전기가 싹 가라앉은 몽망이가 보드라운 부클 털을 한 번 털고 뽀귄에게 고맙다는 듯 눈을 깜빡여요.",
       "userTapChoices": [
         {
           "choiceId": "MMV-13-A",
@@ -572,13 +572,13 @@
       "friendNameKr": "뽀귄",
       "timeWindow": "06:00-20:59",
       "nightQuietIsolated": true,
-      "arrivalScene": "노란 체크리스트를 날개 밑에 끼고 서실 창틀을 한 바퀴 순찰한 뒤 몽망이 앞에 선다.",
+      "arrivalScene": "노란 체크리스트를 날개 밑에 끼고 서실 창틀을 한 바퀴 순찰한 뒤 몽망이 앞에 서요.",
       "friendDialogue": "창문 채광 확인! 먹방울 재고 확인! 아참, 졸구 혹시 여기 숨어서 자고 있지 않지?!",
       "giftItem": {
         "name": "각설탕 모양 흰 지우개",
         "note": "뽀귄이 얼음 조각처럼 생겼다고 아끼는 작고 단단한 사각 지우개."
       },
-      "mongmangReaction": "몽망이가 방석 뒤를 슬쩍 살펴본 뒤 아무도 없다는 듯 고개를 저어 뽀귄을 안심시킨다.",
+      "mongmangReaction": "몽망이가 방석 뒤를 슬쩍 살펴본 뒤 아무도 없다는 듯 고개를 저어 뽀귄을 안심시켜요.",
       "userTapChoices": [
         {
           "choiceId": "MMV-14-A",
@@ -599,13 +599,13 @@
       "friendNameKr": "뽀귄",
       "timeWindow": "06:00-20:59",
       "nightQuietIsolated": true,
-      "arrivalScene": "하트 얼굴을 꼿꼿이 들고 짧은 날개로 머스터드빛 작은 리본을 서실 책상 위에 내려놓는다.",
+      "arrivalScene": "하트 얼굴을 꼿꼿이 들고 짧은 날개로 머스터드빛 작은 리본을 서실 책상 위에 내려놓아요.",
       "friendDialogue": "작전명: 오후 나른함 탈출! 오늘 하루 분 단위 계획은 없어도, 귤 한 알 먹을 여유는 꼭 챙겨!",
       "giftItem": {
         "name": "머스터드빛 펠트 책갈피",
         "note": "뽀귄의 부리와 똑같은 선명한 노란빛으로 재단한 미니 펠트 책갈피."
       },
-      "mongmangReaction": "몽망이가 책갈피를 한지 두루마리 옆에 나란히 두고 뽀귄과 마주 보며 고개를 끄덕인다.",
+      "mongmangReaction": "몽망이가 책갈피를 한지 두루마리 옆에 나란히 두고 뽀귄과 마주 보며 고개를 끄덕여요.",
       "userTapChoices": [
         {
           "choiceId": "MMV-15-A",
@@ -626,13 +626,13 @@
       "friendNameKr": "도톨령",
       "timeWindow": "06:00-20:59",
       "nightQuietIsolated": true,
-      "arrivalScene": "부드러운 크림색 물결 밑단을 퐁, 통통 흔들며 들어와 머리 위 밤색 뜨개 도토리 모자를 살짝 기울인다.",
+      "arrivalScene": "부드러운 크림색 물결 밑단을 퐁, 통통 흔들며 들어와 머리 위 밤색 뜨개 도토리 모자를 살짝 기울여요.",
       "friendDialogue": "모자 속에… 반짝이는 작은 보물 넣어 왔어요… (쏙)",
       "giftItem": {
         "name": "네잎클로버 초록 실밥 부적",
         "note": "도톨령이 밤색 도토리 모자 안쪽에 고이 숨겨 온 작은 행운의 초록 실밥."
       },
-      "mongmangReaction": "몽망이가 코끝으로 초록 실밥을 받아 한지 위에 올려두고, 도톨령의 보드라운 옆구리에 살포시 이마를 댄다.",
+      "mongmangReaction": "몽망이가 코끝으로 초록 실밥을 받아 한지 위에 올려두고, 도톨령의 보드라운 옆구리에 살포시 이마를 대요.",
       "userTapChoices": [
         {
           "choiceId": "MMV-16-A",
@@ -653,13 +653,13 @@
       "friendNameKr": "도톨령",
       "timeWindow": "06:00-20:59",
       "nightQuietIsolated": true,
-      "arrivalScene": "창틀 너머로 밤색 코바늘 도토리 모자 꼭지가 먼저 쏙 올라오더니, 크림색 물결 밑단이 통통 뛰어 서실 방석에 앉는다.",
+      "arrivalScene": "창틀 너머로 밤색 코바늘 도토리 모자 꼭지가 먼저 쏙 올라오더니, 크림색 물결 밑단이 통통 뛰어 서실 방석에 앉아요.",
       "friendDialogue": "서실 조명이 따뜻해서 좋아요… 무서운 유령 말고, 포근한 이웃으로 왔어요…",
       "giftItem": {
         "name": "밤색 코바늘 털실 뭉치",
         "note": "털실 바구니 온천에서 도톨령이 모자로 굴려 온 도톰한 밤색 뜨개실."
       },
-      "mongmangReaction": "몽망이가 작은 먹방울 편지를 벼루 옆에 밀어 주고 도톨령과 눈빛으로 조용히 대화를 나눈다.",
+      "mongmangReaction": "몽망이가 작은 먹방울 편지를 벼루 옆에 밀어 주고 도톨령과 눈빛으로 조용히 대화를 나눠요.",
       "userTapChoices": [
         {
           "choiceId": "MMV-17-A",
@@ -680,13 +680,13 @@
       "friendNameKr": "도톨령",
       "timeWindow": "06:00-20:59",
       "nightQuietIsolated": true,
-      "arrivalScene": "바깥에서 작은 바람 소리가 크게 나자 밤색 도토리 모자를 눈까지 푹 눌러쓴 채 서실 문 안으로 데굴 들어온다.",
+      "arrivalScene": "바깥에서 작은 바람 소리가 크게 나자 밤색 도토리 모자를 눈까지 푹 눌러쓴 채 서실 문 안으로 데굴 들어와요.",
       "friendDialogue": "바람 소리가 조금 컸어요… 모자 쓰고 도토리인 척하다가… 몽망이 보고 안심했어요…",
       "giftItem": {
         "name": "구운 밤 향 미니 주머니",
         "note": "가을바람 불던 날 도톨령이 모자 속에 챙겨 둔 고소한 구운 밤 향기."
       },
-      "mongmangReaction": "몽망이가 바람 안 드는 서실 안쪽으로 슬쩍 자리를 비켜 주며 도톨령 옆에 든든하게 앉는다.",
+      "mongmangReaction": "몽망이가 바람 안 드는 서실 안쪽으로 슬쩍 자리를 비켜 주며 도톨령 옆에 든든하게 앉아요.",
       "userTapChoices": [
         {
           "choiceId": "MMV-18-A",
@@ -707,13 +707,13 @@
       "friendNameKr": "도톨령",
       "timeWindow": "06:00-20:59",
       "nightQuietIsolated": true,
-      "arrivalScene": "서실 선반 아래에서 도토리 모자 꼭지가 푹신한 디딤돌이 되도록 몸을 낮추고 몽망이를 올려다본다.",
+      "arrivalScene": "서실 선반 아래에서 도토리 모자 꼭지가 푹신한 디딤돌이 되도록 몸을 낮추고 몽망이를 올려다봐요.",
       "friendDialogue": "높은 선반에 소품 올릴 때… 내 모자 밟고 올라가도 괜찮아요… 푹신하거든요…",
       "giftItem": {
         "name": "진주빛 작은 단추",
         "note": "서랍 틈새 비밀 창고에서 도톨령이 소중하게 보관해 온 은은한 빛의 단추."
       },
-      "mongmangReaction": "몽망이가 모자를 밟는 대신 코끝으로 단추를 톡 받아 선반 위에 올리고, 도톨령 옆에 나란히 기대어 온기를 전한다.",
+      "mongmangReaction": "몽망이가 모자를 밟는 대신 코끝으로 단추를 톡 받아 선반 위에 올리고, 도톨령 옆에 나란히 기대어 온기를 전해요.",
       "userTapChoices": [
         {
           "choiceId": "MMV-19-A",
@@ -734,13 +734,13 @@
       "friendNameKr": "도톨령",
       "timeWindow": "06:00-20:59",
       "nightQuietIsolated": true,
-      "arrivalScene": "해 질 녘 붉은빛이 창호지에 비칠 때, 밤색 모자를 살짝 흔들며 몽망이 옆구리에 보드라운 몸을 살포시 기대어 인사한다.",
+      "arrivalScene": "해 질 녘 붉은빛이 창호지에 비칠 때, 밤색 모자를 살짝 흔들며 몽망이 옆구리에 보드라운 몸을 살포시 기대어 인사해요.",
       "friendDialogue": "안아 줄 팔은 없어도… 이렇게 옆에 기대면 온기가 전해져요… 퐁…",
       "giftItem": {
         "name": "도토리 차 향 티코스터",
         "note": "구수하고 잔잔한 도토리 차 향이 스민 크림빛 펠트 받침."
       },
-      "mongmangReaction": "몽망이가 눈을 천천히 감았다 뜨며 도톨령의 온몸 포옹에 조용히 머리를 맞대어 답한다.",
+      "mongmangReaction": "몽망이가 눈을 천천히 감았다 뜨며 도톨령의 온몸 포옹에 조용히 머리를 맞대어 답해요.",
       "userTapChoices": [
         {
           "choiceId": "MMV-20-A",

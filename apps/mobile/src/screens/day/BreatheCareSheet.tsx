@@ -296,7 +296,7 @@ export function BreatheCareSheet({
                 <KText style={styles.routineTitle} numberOfLines={2} maxFontSizeMultiplier={1.5}>
                   {r.title}
                 </KText>
-                <KText style={styles.routinePrompt} numberOfLines={3} maxFontSizeMultiplier={1.45}>
+                <KText style={styles.routinePrompt} numberOfLines={5} maxFontSizeMultiplier={1.45}>
                   {r.prompt}
                 </KText>
                 <View style={[styles.routinePill, done && styles.routinePillDone]}>
@@ -426,13 +426,13 @@ const styles = StyleSheet.create({
   secTitle: { fontFamily: SERIF, fontSize: 15, color: MONG_COLORS.inkPrimary, flexShrink: 1 },
   secSub: { fontFamily: SANS, fontSize: 12, color: MONG_COLORS.inkSecondary },
   routineGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  // M4: HanjiCard 안쪽 타일은 테두리 0 — 부드러운 한지 틴트 면으로만 구분(중첩 테두리 box-in-box 0건)
   routineBtn: {
     width: '48%',
     minHeight: 116,
     borderRadius: 15,
-    backgroundColor: MONG_COLORS.hanjiBase,
-    borderWidth: 1,
-    borderColor: MONG_COLORS.hanjiHairline,
+    backgroundColor: '#F2ECE0',
+    borderWidth: 0,
     padding: 11,
     justifyContent: 'space-between',
     gap: 5,
@@ -442,7 +442,6 @@ const styles = StyleSheet.create({
   },
   routineBtnDone: {
     backgroundColor: MONG_COLORS.sealRedSoft,
-    borderColor: 'rgba(168, 62, 43, 0.30)',
   },
   routineTitle: { fontFamily: SANS, fontSize: 13, fontWeight: '700', color: MONG_COLORS.inkPrimary },
   routinePrompt: { fontFamily: SANS, fontSize: 11, lineHeight: 15, color: MONG_COLORS.inkSecondary },

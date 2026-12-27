@@ -22,7 +22,7 @@ import { NightWater } from './HomeScreen';
 import { Paper, SANS, SERIF, layout, styles as ui } from './ui';
 import { DreamCard } from '../render/dreamCard/DreamCard';
 import { strokesForCard } from '../render/dreamCard/DreamCardThumb';
-import { cardLabels, cardA11y, ShareBar } from './cardText';
+import { cardLabels, cardA11y } from './cardText';
 import { HanjiPostcardButton } from './HanjiPostcardButton';
 import { IreMorning } from './IreMorning';
 import { morningNext, type MorningStage } from '../game/ireMorning';
@@ -213,7 +213,7 @@ export function MorningScreen({
   const firstDream = developed && dreamOn ? firstDreamText(state.cards, developed.card) : null;
   const a11y = developed ? cardA11y(lightReturn ? { ...developed.card, nightsMerged: 1 } : developed.card, text, [caption, firstDream], cardMong) : '';
   const cardStrokes = useMemo(() => (developed ? strokesForCard(state.strokes, developed.card) : []), [developed, state.strokes]);
-  // M2: 앱 안 카드의 이름 줄은 이름(공개 설정과 무관), 낙관은 그 아이의 인장. 공유는 ShareBar(owner)가 공유 이름으로 다시 쓴다
+  // M2: 앱 안 카드의 이름 줄은 이름(공개 설정과 무관), 낙관은 그 아이의 인장. 공유는 한지 엽서(HanjiPostcardButton, owner)가 공유 이름으로 다시 쓴다
   const namingOn = useFeature('naming');
   const myName = displayName(state);
   const sealSeed = namingOn ? state.birth.sealSeed : undefined;
@@ -408,8 +408,6 @@ export function MorningScreen({
 
             {!lightReturn && developed.card.nightsMerged > 1 && <KText style={styles.sub}>{t('morning.merged', { n: developed.card.nightsMerged })}</KText>}
 
-            {labels && <ShareBar subtle input={{ card: developed.card, strokes: cardStrokes, labels, look, sealSeed }} owner={state} />}
-
             {justSharedPostcard && postcardsSharedCount >= 3 && onOpenSupporterPostcard && (
               <Pressable
                 style={styles.supporterHintLink}
@@ -428,7 +426,7 @@ export function MorningScreen({
       )}
       {developed && morningDoneVisible({ developed: true, cardLive, stage }) && (
         <Animated.View style={[styles.doneWrap, { bottom: insets.bottom + 16 }, textSt]} pointerEvents="box-none" {...underIre}>
-          {/* 2버튼 단일 위계: [보조] 한지 엽서 나누기 + [주] 낮으로 */}
+          {/* 2버튼 단일 위계: [보조] 한지 엽서 나누기(아침 공유의 유일한 1탭 경로 — 중복 텍스트 링크 0) + [주] 낮으로. 4:5 카드·세로 보내기는 공방 노트 카드에 그대로 */}
           {labels && (
             <HanjiPostcardButton
               input={{ card: developed.card, strokes: cardStrokes, labels, look, sealSeed }}

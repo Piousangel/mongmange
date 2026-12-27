@@ -10,6 +10,7 @@ export function WarmBubble({
   text,
   night = false,
   tailAlign = 'left',
+  tailOffset,
   numberOfLines = 2,
   testID,
   style,
@@ -17,6 +18,8 @@ export function WarmBubble({
   text: string;
   night?: boolean;
   tailAlign?: 'left' | 'center' | 'right';
+  /** 꼬리 위치 미세 정렬(dp): left 정렬은 말풍선 왼쪽에서, right 정렬은 오른쪽에서 잰 거리. 캐릭터 머리 위를 정확히 가리킨다 */
+  tailOffset?: number;
   numberOfLines?: number;
   testID?: string;
   style?: ViewStyle;
@@ -48,6 +51,11 @@ export function WarmBubble({
             : tailAlign === 'right'
               ? styles.tailRight
               : styles.tailLeft,
+          tailOffset !== undefined && Number.isFinite(tailOffset) && tailAlign !== 'center'
+            ? tailAlign === 'right'
+              ? { right: Math.max(12, tailOffset) }
+              : { left: Math.max(12, tailOffset) }
+            : null,
           night ? styles.tailNight : styles.tailDay,
         ]}
       />

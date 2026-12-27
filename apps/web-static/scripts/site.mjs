@@ -188,6 +188,8 @@ const UI = {
     toc: '목차',
     descHome: '한지 위의 먹 한 방울, 몽망이를 키우는 모바일 게임이에요. 날마다 한 마디를 적고 스물여덟 밤을 함께해요.',
     descFacts: '몽망이 키우기의 사실 모음이에요. 하루가 흐르는 방식, 기본 정보, 개인정보, 하지 않는 것, 자주 묻는 질문을 담았어요.',
+    descPrivacy: '몽망이 키우기가 모으지 않는 정보, 기기 안에만 남는 기록, 맡긴 기록을 지우는 방법을 차근차근 적은 테스트 빌드 개인정보처리방침이에요.',
+    descPrivacyLaunch: '몽망이 키우기가 모으지 않는 정보, 기기 안에만 남는 기록, 맡긴 기록을 지우는 방법을 차근차근 적은 개인정보처리방침이에요.',
     download: '원본 받기',
     footer: '몽망이 키우기',
   },
@@ -209,6 +211,8 @@ const UI = {
     toc: 'Contents',
     descHome: 'A mobile game about raising Mongmangi, a drop of ink on paper. Type one word a day for twenty-eight nights.',
     descFacts: 'Facts about Mongmangi: how a day goes, the basics, privacy, what it will not do, and the FAQ.',
+    descPrivacy: 'What Mongmangi does not collect, what stays only on your device, and how to delete anything you stored with us. Test build privacy policy.',
+    descPrivacyLaunch: 'What Mongmangi does not collect, what stays only on your device, and how to delete anything you stored with us. Privacy policy.',
     download: 'Download original',
     footer: 'Mongmangi',
   },
@@ -681,7 +685,8 @@ export function renderSite({ origin, privacyMd, mode = 'prelaunch', scope = 'ful
       if (typeof md !== 'string') throw new Error(`${mode === 'launch' ? '처리방침 정본' : '테스터판 방침'}(${lang})이 없다`);
       const r = privacy(lang, md);
       title = `${r.title} · ${f.name}`;
-      description = r.title;
+      // L3: 제목 복사본이 아니라 무엇을 담았는지 알려 주는 설명문(검색·공유 미리보기)
+      description = mode === 'launch' ? u.descPrivacyLaunch : u.descPrivacy;
       body = r.body;
     } else {
       title = `${f.name} · ${f.tagline}`;

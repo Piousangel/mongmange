@@ -4,6 +4,7 @@ import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { NIGHT_TITLE_K, nightTitleChange, v3HomeTitle } from '../src/game/v3Flow';
 import { messages } from '../src/i18n';
+import { PLURAL, format, parse } from '../src/i18n/icu';
 
 describe('v3 홈 제목', () => {
   const h = { night: 4, complete: false };
@@ -34,7 +35,13 @@ describe('v3 홈 제목', () => {
     expect(nightTitleChange(false, null, true)).toBe(false);
   });
   it('문구 v3.day(ko·en) — 달력처럼 읽히는 day.name을 쓰지 않는다', () => {
-    expect((messages('ko') as Record<string, string>)['v3.day']).toBe('{n}번째 날');
+    // L5(3P 교차심사): 첫날·첫 밤은 '1번째'가 아니라 자연스러운 '첫째 날'·'첫 밤'으로 읽힌다
+    expect((messages('ko') as Record<string, string>)['v3.day']).toBe('{n, plural, =1 {첫째 날} other {#번째 날}}');
+    expect(format(parse((messages('ko') as Record<string, string>)['v3.day']!), { n: 1 }, PLURAL.ko)).toBe('첫째 날');
+    expect(format(parse((messages('ko') as Record<string, string>)['v3.day']!), { n: 4 }, PLURAL.ko)).toBe('4번째 날');
+    expect(format(parse((messages('ko') as Record<string, string>)['v3.night']!), { n: 1 }, PLURAL.ko)).toBe('첫 밤');
+    expect(format(parse((messages('ko') as Record<string, string>)['v3.night']!), { n: 3 }, PLURAL.ko)).toBe('3번째 밤');
+    expect(format(parse((messages('ko') as Record<string, string>)['v3.morning']!), { n: 1 }, PLURAL.ko)).toBe('첫 밤 뒤 아침');
     expect((messages('en') as Record<string, string>)['v3.day']).toContain('{n}');
     const home = readFileSync(path.join(__dirname, '../src/screens/GameHome.tsx'), 'utf8');
     expect(home).not.toMatch(/t\('v3\.night', \{ n: v3\.night \}\)/);

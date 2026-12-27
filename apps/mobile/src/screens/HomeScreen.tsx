@@ -15,7 +15,7 @@ import { SEAL_GLYPH, dayName, nightName, t } from '../i18n';
 import { useLocale } from '../i18n/react';
 import { KText, localizeSerif } from '../ui/type';
 import { CraftDock, MONG_COLORS, SealChip } from '../ui/v2';
-import { pickSnackOrPetReaction, pickTodayMungsilVisit, studyTimeSlotKst, type MongSnackOrPetAction } from '../content/daytimeContent';
+import { pickSnackOrPetReaction, pickTodayMungsilVisit, resolveLocalTzOffsetMin, studyTimeSlotKst, type MongSnackOrPetAction } from '../content/daytimeContent';
 
 export function HomeScreen({ day, startNight }: { day: number; startNight: boolean }) {
   useSyncReduceMotion();
@@ -27,8 +27,10 @@ export function HomeScreen({ day, startNight }: { day: number; startNight: boole
   const [bubble, setBubble] = useState(() => pickSnackOrPetReaction('pet', 0, locale).dialogue);
   const nightAt = useSharedValue(startNight ? 0 : 1e12);
   const nowMs = Date.now();
-  const daySlot = studyTimeSlotKst(nowMs);
-  const visit = useMemo(() => pickTodayMungsilVisit(nowMs, null, locale), [nowMs, locale]);
+  // M3: 기기 현지 시계 기준 낮/밤(해외 EN 사용자) · 비정상 오프셋은 fail-closed(밤)
+  const localTzMin = resolveLocalTzOffsetMin();
+  const daySlot = studyTimeSlotKst(nowMs, localTzMin);
+  const visit = useMemo(() => pickTodayMungsilVisit(nowMs, null, locale, localTzMin), [nowMs, locale, localTzMin]);
   const records = useMemo(() => (day >= 7 ? (PARAMS.pose === 'clumsy' ? day7ClumsyRecords : day7Records)(PARAMS.attach) : []), [day]);
   const vis = selectVisual({ phase: 'awake', strokes: records });
   void vis;

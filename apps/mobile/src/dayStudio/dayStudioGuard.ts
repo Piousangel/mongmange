@@ -15,6 +15,8 @@ export interface DayStudioGuardInput {
   readonly visitorsEnabled: boolean;
   /** 첫 60초 온보딩 중 여부 */
   readonly isOnboarding?: boolean;
+  /** 사용자 현지 시간대 오프셋(분). 생략 시 KST(540) · 비정상 값은 fail-closed(밤) */
+  readonly tzOffsetMin?: number;
 }
 
 export interface DayStudioGuardDecision {
@@ -36,7 +38,7 @@ export interface DayStudioGuardDecision {
 
 export function evaluateDayStudioGuard(input: DayStudioGuardInput): DayStudioGuardDecision {
   const safeNow = Number.isFinite(input.nowMs) && input.nowMs >= 0;
-  const nightWindow = safeNow ? isQuietNightWindowKst(input.nowMs) : true;
+  const nightWindow = safeNow ? isQuietNightWindowKst(input.nowMs, input.tzOffsetMin) : true;
   const nightIsolated = input.phase === 'asleep' || nightWindow;
 
   const crisisOrMournQuiet = isWithinK3MournCooldown({

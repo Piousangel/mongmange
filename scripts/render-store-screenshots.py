@@ -90,23 +90,11 @@ SLIDE_COPY = {
     "05-quiet-widget.png": {
         "ko": {
             "h1": ["간식 한 조각과", "서른 초 숨고르기"],
-            "sub": "곶감·약과·유자차 건네고 서실 위젯으로 하루를 이어가요",
-            "weekday": "목요일",
-            "name": "몽망이",
-            "note_asleep": "밤물 위에서 쉬어요",
-            "note_morning": "아침 한지 결",
-            "note_evening": "저녁 먹빛이 스며요",
-            "caption": "곶감 · 약과 · 유자차 · 먹물 원 숨고르기 · 한지 위젯",
+            "sub": "곶감·약과·유자차를 건네고 먹물 원을 따라 숨을 골라요",
         },
         "en": {
             "h1": ["One Tap for Snacks", "and Gentle Care"],
-            "sub": "Share persimmon, yakgwa, yuja tea, or a quiet thirty-second pause",
-            "weekday": "Thursday",
-            "name": "Mongmangi",
-            "note_asleep": "Quiet ink at rest",
-            "note_morning": "Morning hanji",
-            "note_evening": "Evening ink settles",
-            "caption": "Snacks · Thirty-Second Ink Ring · Quiet Hanji Widget",
+            "sub": "Share persimmon, yakgwa, or yuja tea, then follow a soft ink ring",
         },
     },
     # === WIDGET_COPY_END ===
@@ -236,78 +224,6 @@ def load_wash_data_uri(cardbg_name: str, bg_rgb: tuple[int, int, int], strength:
     base = Image.new("RGB", resized.size, bg_rgb)
     out = ImageChops.multiply(base, softened)
     return _to_data_uri(out, "JPEG")
-
-
-def load_dark_mist_uri(cardbg_name: str) -> str:
-    """Create a deep indigo sumi-mist wallpaper from real shore.webp for the iOS Lock Screen."""
-    src = Image.open(ASSETS / "cardbg" / f"{cardbg_name}.webp").convert("L").resize((600, 420), Image.LANCZOS)
-    # Invert subtle mountain ink into misty moonlight streaks over deep indigo
-    px = src.load()
-    out = Image.new("RGB", src.size)
-    op = out.load()
-    for y in range(src.size[1]):
-        t = y / max(1, src.size[1] - 1)
-        for x in range(src.size[0]):
-            ink = (255 - px[x, y]) / 255.0
-            r = int(17 + t * 14 + ink * 28)
-            g = int(23 + t * 18 + ink * 36)
-            b = int(37 + t * 22 + ink * 52)
-            op[x, y] = (min(255, r), min(255, g), min(255, b))
-    return _to_data_uri(out, "JPEG")
-
-
-# ---------------------------------------------------------------------------
-# Exact MongSumiMotifView SVG (1:1 fidelity to MongWidget.swift)
-# ---------------------------------------------------------------------------
-def mong_widget_svg(state: str, dark: bool, accented: bool, size: int) -> str:
-    if accented:
-        body = "rgba(255,255,255,0.92)"
-        rim = "rgba(255,255,255,0.45)"
-        eye = "rgba(20,26,38,0.88)"
-        halo = "rgba(255,255,255,0.14)"
-    elif dark:
-        body = "#383530"
-        rim = "rgba(217,199,166,0.75)"
-        eye = "#ECE7D8"
-        halo = "rgba(115,125,161,0.28)"
-    else:
-        body = "#262524"
-        rim = "none"
-        eye = "#F0E8D9"
-        halo = "rgba(140,130,115,0.20)"
-
-    tail_rot = 34 if state == "asleep" else 22
-    if state == "asleep":
-        eyes = (
-            f'<rect x="33" y="53.5" width="12" height="2.6" rx="1.3" fill="{eye}"/>'
-            f'<rect x="55" y="53.5" width="12" height="2.6" rx="1.3" fill="{eye}"/>'
-        )
-    elif state == "sleepy":
-        eyes = (
-            f'<rect x="34" y="53" width="10.5" height="3.2" rx="1.6" fill="{eye}"/>'
-            f'<rect x="55.5" y="53" width="10.5" height="3.2" rx="1.6" fill="{eye}"/>'
-        )
-    else:
-        eyes = (
-            f'<circle cx="40" cy="54" r="4.6" fill="{eye}"/>'
-            f'<circle cx="60" cy="54" r="4.6" fill="{eye}"/>'
-        )
-
-    stroke_attr = f'stroke="{rim}" stroke-width="1.4"' if rim != "none" else ""
-    return f"""<svg width="{size}" height="{size}" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <ellipse cx="50" cy="83" rx="41" ry="9.5" fill="{halo}"/>
-      <g transform="rotate({tail_rot} 77 54)">
-        <rect x="70" y="34" width="14" height="38" rx="7" fill="{body}"/>
-      </g>
-      <g transform="rotate(-12 37 28)">
-        <rect x="31" y="15" width="13" height="25" rx="6.5" fill="{body}"/>
-      </g>
-      <g transform="rotate(12 63 28)">
-        <rect x="56" y="15" width="13" height="25" rx="6.5" fill="{body}"/>
-      </g>
-      <rect x="14" y="26" width="72" height="56" rx="28" fill="{body}" {stroke_attr}/>
-      {eyes}
-    </svg>"""
 
 
 # ---------------------------------------------------------------------------
@@ -737,136 +653,17 @@ def build_s4(lang: str) -> str:
 
 
 def build_s5(lang: str) -> str:
+    """H1(3P): 가짜 위젯 타일 합성 0 — App Store 2.3.3 정확성. v3 실구동 낮 돌봄 화면만 꽉 차게 제시한다."""
     copy = SLIDE_COPY["05-quiet-widget.png"][lang]
     wash = load_wash_data_uri("field", (247, 242, 232), 0.26)
     care_scr = load_real_screen(f"docs/app/v2-store-screens/{lang}/06-day-care-breath.png")
-    serif = "'AppleMyungjo', 'Nanum Myeongjo', serif" if lang == "ko" else "'Georgia', 'Baskerville', serif"
-    svg_small_day = mong_widget_svg("awake", dark=False, accented=False, size=70)
-    svg_small_night = mong_widget_svg("asleep", dark=True, accented=False, size=70)
-
-    extra_css = f"""
-    .hybrid-wrap {{
-      position: relative;
-      width: 560px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 18px;
-      margin-top: 10px;
-    }}
-    .care-frame {{
-      width: 424px;
-      height: 706px;
-      padding: 10px;
-      border-radius: 50px;
-      background: linear-gradient(145deg, #32302C 0%, #1C1B19 60%, #121110 100%);
-      box-shadow: 0 32px 68px rgba(34, 28, 18, 0.24), 0 12px 24px rgba(34, 28, 18, 0.14);
-    }}
-    .care-inner {{
-      position: relative;
-      width: 100%;
-      height: 100%;
-      border-radius: 40px;
-      overflow: hidden;
-      background: #F7F2E8;
-    }}
-    .care-inner img {{
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      object-position: center top;
-      display: block;
-    }}
-    .widget-duo {{
-      width: 548px;
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 18px;
-    }}
-    .w-card {{
-      position: relative;
-      height: 196px;
-      border-radius: 32px;
-      padding: 18px 16px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-      box-shadow: 0 20px 42px rgba(34, 28, 18, 0.16), 0 6px 14px rgba(34, 28, 18, 0.09);
-    }}
-    .w-card.hanji {{
-      background: #EFE8DA;
-      border: 1.5px solid rgba(196, 186, 168, 0.78);
-    }}
-    .w-card.night {{
-      background: #181C28;
-      border: 1.5px solid rgba(120, 134, 162, 0.32);
-    }}
-    .seal-dot {{
-      position: absolute;
-      top: 18px;
-      right: 18px;
-      width: 10px;
-      height: 10px;
-      border-radius: 3px;
-      background: #B83B22;
-    }}
-    .w-name {{
-      font-family: {serif};
-      font-size: 19px;
-      font-weight: 700;
-      color: #2B2A28;
-      margin-top: 6px;
-    }}
-    .w-card.night .w-name {{ color: #E9E2D2; }}
-    .w-note {{
-      font-family: {serif};
-      font-size: 13.5px;
-      color: #5F554C;
-      margin-top: 3px;
-    }}
-    .w-card.night .w-note {{ color: #BFB8A8; }}
-    .platform-caption {{
-      padding: 11px 22px;
-      border-radius: 999px;
-      background: rgba(252, 249, 243, 0.88);
-      border: 1px solid rgba(196, 186, 168, 0.76);
-      font-size: 14px;
-      font-weight: 500;
-      color: #4A433B;
-      letter-spacing: 0.01em;
-    }}
-    """
-
-    return f"""<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><style>{base_css(lang, False)}{extra_css}</style></head>
+    return f"""<!doctype html><html lang="{lang}"><head><meta charset="utf-8"><style>{base_css(lang, False)}</style></head>
     <body><div class="page">
       <div class="paper-grain"></div>
       <img class="wash" src="{wash}" alt=""/>
       {header_html(copy)}
-      <main class="stage" style="justify-content: flex-start; padding-top: 14px;">
-        <div class="hybrid-wrap">
-          <div class="care-frame">
-            <div class="care-inner">
-              <img src="{care_scr}" alt=""/>
-            </div>
-          </div>
-          <section class="widget-duo">
-            <div class="w-card hanji">
-              <span class="seal-dot"></span>
-              {svg_small_day}
-              <div class="w-name">{html.escape(copy["name"])}</div>
-              <div class="w-note">{html.escape(copy["note_morning"])}</div>
-            </div>
-            <div class="w-card night">
-              <span class="seal-dot"></span>
-              {svg_small_night}
-              <div class="w-name">{html.escape(copy["name"])}</div>
-              <div class="w-note">{html.escape(copy["note_asleep"])}</div>
-            </div>
-          </section>
-          <div class="platform-caption">{html.escape(copy["caption"])}</div>
-        </div>
+      <main class="stage" style="padding-top: 12px; padding-bottom: 34px;">
+        {phone_markup(care_scr, dark=False, safe_bg="#F7F2E8", capture_fit="cover")}
       </main>
     </div></body></html>"""
 

@@ -92,6 +92,8 @@ export interface PaywallGuardInput {
   readonly lastCrisisOrMournAtMs?: number | null;
   /** 현재 시각(epoch ms, 호출부 주입으로 결정성 유지) */
   readonly nowMs: number;
+  /** 사용자 현지 시간대 오프셋(분). 생략 시 KST(540) · 비정상 값은 fail-closed(밤 차단) */
+  readonly tzOffsetMin?: number;
   /** 누적 밤/일차(연속 스트릭 아님, 0 이상) */
   readonly dayIndex: number;
   /** 누적 한지 엽서 공유/저장 횟수(0 이상) */
@@ -210,8 +212,8 @@ export function evaluatePaywallGuard(input: PaywallGuardInput): PaywallGuardDeci
     return { allowed: false, reason: 'blocked_first_60s' };
   }
 
-  // 차단 3: 취침 직전·수면 중 및 밤 21:00~05:59 KST 고요 구간 보호
-  if (isSleepRitualPhase(input.phase) || !Number.isFinite(input.nowMs) || isQuietNightWindowKst(input.nowMs)) {
+  // 차단 3: 취침 직전·수면 중 및 밤 21:00~05:59(현지 시계, 기본 KST) 고요 구간 보호
+  if (isSleepRitualPhase(input.phase) || !Number.isFinite(input.nowMs) || isQuietNightWindowKst(input.nowMs, input.tzOffsetMin)) {
     return { allowed: false, reason: 'blocked_sleep_ritual' };
   }
 
