@@ -5,9 +5,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { build, BuildError, readInjected, ROOT, visibleText } from '../scripts/build.mjs';
-import { FACTS } from '../scripts/site.mjs';
+import { FACTS, MARPPLE_GOODS_URL } from '../scripts/site.mjs';
 
 const JOIN = 'https://groups.google.com/g/mong-tester-test';
+const GOODS_ESC = MARPPLE_GOODS_URL.replace(/&/g, '&amp;');
 const BASE = { SITE_SCOPE: 'pages', PRIVACY_OFFICER: '시험상호', POLICY_EFFECTIVE_DATE: '2026-12-14' };
 const dirs = [];
 const tmp = () => {
@@ -104,17 +105,32 @@ describe('테스터 버튼 규칙(TESTER_JOIN_URL)', () => {
       expect(section(html, 'top')).toContain('class="cond"');
       expect(section(html, 'join')).toContain('class="btn"');
       expect(html).not.toContain(JOIN);
-      expect([...html.matchAll(/=\s*"(https?:\/\/[^"]+)"/g)].map((m) => m[1]).filter((u) => !u.startsWith('https://mongmang.ink'))).toEqual([]);
+      const wantExt = lang === 'ko' ? [GOODS_ESC] : [];
+      expect([...html.matchAll(/=\s*"(https?:\/\/[^"]+)"/g)].map((m) => m[1]).filter((u) => !u.startsWith('https://mongmang.ink'))).toEqual(wantExt);
       expect(html).toContain('class="mail"');
       expect(html).not.toContain('mailto:');
     }
   });
 
-  it('값 있음에서도 버튼 밖 바깥 주소는 그 주소 하나뿐(허용 목록 밖은 빌드 실패)', () => {
-    for (const [, file] of LANGS) {
+  it('값 있음에서도 버튼 밖 바깥 주소는 허용된 굿즈 링크(KO 푸터)와 JOIN뿐(/privacy·/delete·/recruit·/en은 굿즈 링크 0)', () => {
+    for (const [lang, file] of LANGS) {
       const ext = [...withBtn.read(file).matchAll(/=\s*"(https?:\/\/[^"]+)"/g)].map((m) => m[1]).filter((u) => !u.startsWith('https://mongmang.ink'));
-      expect(ext.every((u) => u === JOIN)).toBe(true);
-      expect(ext).toHaveLength(2);
+      expect(ext).toEqual(lang === 'ko' ? [JOIN, JOIN, GOODS_ESC] : [JOIN, JOIN]);
+    }
+    for (const cleanFile of [
+      'privacy/index.html',
+      'en/privacy/index.html',
+      'delete/index.html',
+      'en/delete/index.html',
+      'recruit/index.html',
+      'en/recruit/index.html',
+      'en/index.html',
+      'en/try/index.html',
+      'en/facts/index.html',
+      'en/press/index.html',
+      '404.html',
+    ]) {
+      expect(noBtn.read(cleanFile), cleanFile).not.toContain('marpple.shop');
     }
   });
 
