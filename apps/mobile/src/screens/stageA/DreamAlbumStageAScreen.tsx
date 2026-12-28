@@ -38,6 +38,7 @@ export type AlbumSubTab = 'postcards' | 'journey' | 'scroll';
 export interface DreamAlbumStageAScreenProps {
   readonly nowMs: number;
   readonly activeMood: InkMoodId;
+  readonly nightCount?: number;
   readonly initialSubTab?: AlbumSubTab;
   readonly initialCardId?: PostcardId;
   readonly initialArtStyle?: ArtStyleId;
@@ -47,6 +48,7 @@ export interface DreamAlbumStageAScreenProps {
 export function DreamAlbumStageAScreen({
   nowMs,
   activeMood,
+  nightCount = 7,
   initialSubTab = 'postcards',
   initialCardId = 'card_09',
   initialArtStyle = 'gold_leaf',
@@ -55,6 +57,12 @@ export function DreamAlbumStageAScreen({
   const [subTab, setSubTab] = useState<AlbumSubTab>(initialSubTab);
   const [selectedCardId, setSelectedCardId] = useState<PostcardId>(initialCardId);
   const [artStyle, setArtStyle] = useState<ArtStyleId>(initialArtStyle);
+  const [letterTarget, setLetterTarget] = useState<'d07' | 'd14' | null>(initialLetterOpen);
+
+  const latestCardId: PostcardId = useMemo(() => {
+    const idx = Math.max(0, Math.min(POSTCARDS_14.length - 1, nightCount - 1));
+    return POSTCARDS_14[idx]?.cardId ?? 'card_07';
+  }, [nightCount]);
 
   const styleSpec = useMemo(() => getArtStyleSpec(artStyle), [artStyle]);
   const selectedCard = useMemo(
@@ -107,6 +115,25 @@ export function DreamAlbumStageAScreen({
       >
         {subTab === 'postcards' && (
           <View style={styles.sectionStack}>
+            {/* [M5] 화첩 상단 폭솜 비밀 편지 빠른 진입 배지 */}
+            <Pressable
+              onPress={() => {
+                triggerHaptic('meal');
+                setLetterTarget('d07');
+                setSubTab('scroll');
+              }}
+              style={styles.letterQuickBanner}
+              accessibilityRole="button"
+              accessibilityLabel={t('stageA.album.letterBannerTitle')}
+              testID="album-secret-letter-banner"
+            >
+              <View style={styles.letterQuickDot} />
+              <KText style={styles.letterQuickText} numberOfLines={1}>
+                {t('stageA.album.letterBannerTitle')}
+              </KText>
+              <KText style={styles.letterQuickAction}>{t('stageA.album.letterOpenBtn')}</KText>
+            </Pressable>
+
             {/* 선택 엽서 4대 화풍 장정 프레임 프리뷰 (CSS 색조 필터 0%) */}
             <View
               style={[
@@ -325,7 +352,8 @@ export function DreamAlbumStageAScreen({
             <HomeWidgetPreviewCard
               nowMs={nowMs}
               activeMood={activeMood}
-              initialLetterOpen={initialLetterOpen}
+              latestCardId={latestCardId}
+              initialLetterOpen={letterTarget}
             />
           </View>
         )}
@@ -381,7 +409,36 @@ const styles = StyleSheet.create({
     paddingBottom: 28,
   },
   sectionStack: {
-    gap: 14,
+    gap: 10,
+  },
+  letterQuickBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 12,
+    backgroundColor: '#FBF5EA',
+    borderWidth: 1,
+    borderColor: 'rgba(194, 73, 43, 0.24)',
+  },
+  letterQuickDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 4,
+    backgroundColor: BIBLE_PALETTE.seal,
+  },
+  letterQuickText: {
+    flex: 1,
+    fontFamily: SERIF,
+    fontSize: 12,
+    color: BIBLE_PALETTE.ink,
+  },
+  letterQuickAction: {
+    fontFamily: SANS,
+    fontSize: 11,
+    fontWeight: '700',
+    color: BIBLE_PALETTE.seal,
   },
   postcardMountOuter: {
     borderRadius: 16,
@@ -442,7 +499,7 @@ const styles = StyleSheet.create({
   },
   cardHeroImage: {
     width: '100%',
-    height: 212,
+    height: 178,
     borderRadius: 8,
   },
   cardPoemRow: {
@@ -531,7 +588,7 @@ const styles = StyleSheet.create({
   },
   gridImage: {
     width: '100%',
-    height: 82,
+    height: 76,
   },
   gridCaption: {
     paddingHorizontal: 6,

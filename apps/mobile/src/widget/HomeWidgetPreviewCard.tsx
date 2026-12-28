@@ -9,6 +9,7 @@ import {
   SECRET_LETTER_D14,
   getPostcardArtSource,
   type InkMoodId,
+  type PostcardId,
 } from '../data/worldBible';
 import { triggerHaptic } from '../feedback/haptics';
 import { t } from '../i18n';
@@ -19,12 +20,14 @@ import { buildStageAWidgetSnapshot } from './stageAWidget';
 export interface HomeWidgetPreviewCardProps {
   readonly nowMs: number;
   readonly activeMood: InkMoodId;
+  readonly latestCardId?: PostcardId;
   readonly initialLetterOpen?: 'd07' | 'd14' | null;
 }
 
 export function HomeWidgetPreviewCard({
   nowMs,
   activeMood,
+  latestCardId = 'card_07',
   initialLetterOpen = null,
 }: HomeWidgetPreviewCardProps) {
   const [nightPreview, setNightPreview] = useState(false);
@@ -138,7 +141,7 @@ export function HomeWidgetPreviewCard({
             )}
           </View>
           <Image
-            source={getPostcardArtSource('card_07')}
+            source={getPostcardArtSource(latestCardId)}
             style={styles.widget4x2Thumb}
             resizeMode="cover"
           />

@@ -65,6 +65,8 @@ export interface StudyStageAViewProps {
   readonly onChangeProp: (slot: PropSlot, propId: string) => void;
   readonly onOpenInkRitual: () => void;
   readonly onOpenNightAsmr: () => void;
+  readonly onOpenSecretLetter?: () => void;
+  readonly onBackToClassic?: () => void;
 }
 
 const WEATHER_KEY_MAP: Record<
@@ -147,17 +149,97 @@ function RadialAoShadow({ width, height }: { width: number; height: number }) {
   );
 }
 
-/** 창호지 너머 계절·날씨 미세 입자(눈/비/햇살 먼지) */
+/** [M2] 756×1344 원화의 resizeMode="cover" 변환 행렬 순수 계산 (기기 화면비 무관 3슬롯 정밀 고정) */
+export function computeCoverTransform(containerW: number, containerH: number, srcW = 756, srcH = 1344) {
+  const scale = Math.max(containerW / srcW, containerH / srcH);
+  const imgW = srcW * scale;
+  const imgH = srcH * scale;
+  const offsetX = (containerW - imgW) / 2;
+  const offsetY = (containerH - imgH) / 2;
+  return { imgW, imgH, offsetX, offsetY };
+}
+
+/** [L3] Reanimated 창호지 영역 내부 저부하 계절·날씨 입자 (Reduced Motion 시 정지) */
+function AnimatedParticleDot({
+  leftPct,
+  topPct,
+  size,
+  opacity,
+  weather,
+  durationMs,
+  delayMs,
+}: {
+  readonly leftPct: `${number}%`;
+  readonly topPct: `${number}%`;
+  readonly size: number;
+  readonly opacity: number;
+  readonly weather: WeatherCondition;
+  readonly durationMs: number;
+  readonly delayMs: number;
+}) {
+  const reducedMotion = useReduceMotion();
+  const progress = useSharedValue(0);
+
+  useEffect(() => {
+    if (reducedMotion) {
+      cancelAnimation(progress);
+      progress.value = 0;
+      return;
+    }
+    const timer = setTimeout(() => {
+      progress.value = withRepeat(
+        withTiming(1, { duration: durationMs, easing: Easing.linear }),
+        -1,
+        false,
+      );
+    }, delayMs);
+    return () => {
+      clearTimeout(timer);
+      cancelAnimation(progress);
+    };
+  }, [progress, reducedMotion, durationMs, delayMs]);
+
+  const animStyle = useAnimatedStyle(() => {
+    const travelY = weather === 'rain' ? 96 : weather === 'snow' ? 76 : 22;
+    const driftX = weather === 'snow' ? Math.sin(progress.value * Math.PI * 2) * 8 : weather === 'rain' ? -14 * progress.value : 0;
+    const alpha = Math.sin(progress.value * Math.PI) * opacity;
+    return {
+      opacity: reducedMotion ? opacity * 0.7 : alpha,
+      transform: [{ translateX: driftX }, { translateY: progress.value * travelY }],
+    };
+  });
+
+  return (
+    <Animated.View
+      style={[
+        weather === 'rain' ? styles.rainStreak : styles.snowFlake,
+        {
+          left: leftPct,
+          top: topPct,
+          width: weather === 'rain' ? 1.5 : size,
+          height: weather === 'rain' ? 14 : size,
+          backgroundColor:
+            weather === 'snow'
+              ? 'rgba(255, 252, 245, 0.90)'
+              : weather === 'rain'
+                ? 'rgba(218, 232, 242, 0.58)'
+                : 'rgba(248, 228, 186, 0.65)',
+        },
+        animStyle,
+      ]}
+    />
+  );
+}
+
 function AmbientWeatherParticles({ weather }: { weather: WeatherCondition }) {
   const seeds = useMemo(
     () => [
-      { left: '12%', top: '15%', size: 4, opacity: 0.7 },
-      { left: '24%', top: '23%', size: 3, opacity: 0.52 },
-      { left: '34%', top: '12%', size: 5, opacity: 0.64 },
-      { left: '46%', top: '28%', size: 3, opacity: 0.45 },
-      { left: '58%', top: '18%', size: 4, opacity: 0.58 },
-      { left: '72%', top: '24%', size: 3, opacity: 0.5 },
-      { left: '84%', top: '14%', size: 4, opacity: 0.62 },
+      { left: '14%' as const, top: '6%' as const, size: 4, opacity: 0.72, dur: 4600, delay: 0 },
+      { left: '26%' as const, top: '18%' as const, size: 3, opacity: 0.56, dur: 5200, delay: 600 },
+      { left: '37%' as const, top: '10%' as const, size: 4.5, opacity: 0.66, dur: 4900, delay: 1100 },
+      { left: '48%' as const, top: '24%' as const, size: 3, opacity: 0.48, dur: 5500, delay: 300 },
+      { left: '72%' as const, top: '12%' as const, size: 3.5, opacity: 0.58, dur: 4700, delay: 900 },
+      { left: '84%' as const, top: '20%' as const, size: 4, opacity: 0.64, dur: 5100, delay: 1400 },
     ],
     [],
   );
@@ -165,26 +247,17 @@ function AmbientWeatherParticles({ weather }: { weather: WeatherCondition }) {
   if (weather === 'cloudy') return null;
 
   return (
-    <View pointerEvents="none" style={styles.particleLayer}>
+    <View pointerEvents="none" style={styles.windowClipLayer}>
       {seeds.map((s, idx) => (
-        <View
+        <AnimatedParticleDot
           key={idx}
-          style={[
-            weather === 'rain' ? styles.rainStreak : styles.snowFlake,
-            {
-              left: s.left as `${number}%`,
-              top: s.top as `${number}%`,
-              width: weather === 'rain' ? 1.5 : s.size,
-              height: weather === 'rain' ? 14 : s.size,
-              opacity: s.opacity,
-              backgroundColor:
-                weather === 'snow'
-                  ? 'rgba(255, 252, 245, 0.88)'
-                  : weather === 'rain'
-                    ? 'rgba(218, 232, 242, 0.55)'
-                    : 'rgba(248, 228, 186, 0.62)',
-            },
-          ]}
+          leftPct={s.left}
+          topPct={s.top}
+          size={s.size}
+          opacity={s.opacity}
+          weather={weather}
+          durationMs={s.dur}
+          delayMs={s.delay}
         />
       ))}
     </View>
@@ -202,6 +275,8 @@ export function LivingStudyCanvas({
   onChangeProp,
   onOpenInkRitual,
   onOpenNightAsmr,
+  onOpenSecretLetter,
+  onBackToClassic,
 }: StudyStageAViewProps) {
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
@@ -239,6 +314,7 @@ export function LivingStudyCanvas({
   }, [timeSlot, city.defaultWeather]);
 
   const stageHeight = Math.max(430, Math.min(545, Math.round(height * 0.62)));
+  const cover = useMemo(() => computeCoverTransform(width, stageHeight, 756, 1344), [width, stageHeight]);
 
   const handlePetMong = () => {
     triggerHaptic('pet');
@@ -310,8 +386,21 @@ export function LivingStudyCanvas({
             </KText>
           </Pressable>
 
-          <View style={styles.nightsPill} testID="study-nights-badge">
-            <KText style={styles.nightsText}>{t('stageA.study.nightsBadge', { n: nightCount })}</KText>
+          <View style={styles.topRightRow}>
+            {onBackToClassic && (
+              <Pressable
+                onPress={onBackToClassic}
+                style={styles.classicBtn}
+                accessibilityRole="button"
+                accessibilityLabel={t('stageA.study.enterClassic')}
+                testID="study-back-classic-btn"
+              >
+                <KText style={styles.classicBtnText}>{t('stageA.study.enterClassic')}</KText>
+              </Pressable>
+            )}
+            <View style={styles.nightsPill} testID="study-nights-badge">
+              <KText style={styles.nightsText}>{t('stageA.study.nightsBadge', { n: nightCount })}</KText>
+            </View>
           </View>
         </View>
 
@@ -324,22 +413,17 @@ export function LivingStudyCanvas({
           </View>
         </View>
 
-        {/* 3슬롯 실소품 배치 (Slot A 좌측 선반 · Slot B 우측 선반 · Slot C 바닥 소반 윗면 정밀 착지) */}
+        {/* [M2] 3슬롯 실소품 배치 — STUDY_SLOT_COORDS 단일 소스 + 756×1344 cover 변환 행렬 정밀 고정 */}
         {slotsList.map((slot) => {
           const coord = STUDY_SLOT_COORDS[slot];
           const propId = placedProps[slot];
           const propSpec = STUDY_PROPS_18.find((p) => p.propId === propId) ?? STUDY_PROPS_18[0]!;
-          // 9:16 원화(study-base-3slot.jpg)가 stageHeight 창에 object-fit:cover로 배치될 때의 선반·소반 윗면 실제 픽셀 좌표
-          const surfaceAnchor: Record<PropSlot, { xRatio: number; yRatio: number; scale: number }> = {
-            slotA: { xRatio: 0.145, yRatio: 0.275, scale: 0.88 },
-            slotB: { xRatio: 0.855, yRatio: 0.275, scale: 0.88 },
-            slotC: { xRatio: 0.455, yRatio: 0.785, scale: 0.82 },
-          };
-          const sPos = surfaceAnchor[slot];
-          const boxW = Math.round(coord.widthPt * sPos.scale);
-          const boxH = Math.round(coord.heightPt * sPos.scale);
-          const leftPx = Math.round(width * sPos.xRatio - boxW / 2);
-          const topPx = Math.round(stageHeight * sPos.yRatio - boxH * coord.anchorY);
+          const boxW = coord.widthPt;
+          const boxH = coord.heightPt;
+          const anchorX = cover.offsetX + cover.imgW * coord.xRatio;
+          const anchorY = cover.offsetY + cover.imgH * coord.yRatio;
+          const leftPx = Math.round(anchorX - boxW / 2);
+          const topPx = Math.round(anchorY - boxH * coord.anchorY);
           return (
             <Pressable
               key={slot}
@@ -348,7 +432,7 @@ export function LivingStudyCanvas({
                 styles.propAnchor,
                 {
                   left: Math.max(8, Math.min(width - boxW - 8, leftPx)),
-                  top: Math.max(76, Math.min(stageHeight - boxH - 28, topPx)),
+                  top: Math.max(72, Math.min(stageHeight - boxH - 22, topPx)),
                   width: boxW,
                   height: boxH,
                 },
@@ -362,7 +446,7 @@ export function LivingStudyCanvas({
               </View>
               <Image
                 source={getStudyPropImage(propId)}
-                style={{ width: boxW * 0.78, height: boxH * 0.8 }}
+                style={{ width: boxW * 0.84, height: boxH * 0.86 }}
                 resizeMode="contain"
               />
               <View style={styles.propFireflyPos}>
@@ -412,7 +496,18 @@ export function LivingStudyCanvas({
         <View style={styles.memoryCard}>
           <View style={styles.memoryTopRow}>
             <View style={[styles.inkSwatchSmall, { backgroundColor: moodSpec.hex }]} />
-            <KText style={styles.memoryMoodTitle}>{`${moodSpec.name} · ${episode.title}`}</KText>
+            <KText style={styles.memoryMoodTitle} numberOfLines={1}>{moodSpec.name}</KText>
+            {onOpenSecretLetter && nightCount >= 7 && (
+              <Pressable
+                onPress={onOpenSecretLetter}
+                style={styles.letterEntryChip}
+                accessibilityRole="button"
+                accessibilityLabel={t('stageA.study.letterChip')}
+                testID="study-secret-letter-btn"
+              >
+                <KText style={styles.letterEntryChipText}>{t('stageA.study.letterChip')}</KText>
+              </Pressable>
+            )}
             <Pressable
               onPress={() => setPropDrawerSlot('slotA')}
               style={styles.propOpenChip}
@@ -615,12 +710,46 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
   },
-  particleLayer: {
+  windowClipLayer: {
     position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
+    top: '27%',
+    left: '6%',
+    right: '6%',
+    height: '38%',
+    overflow: 'hidden',
+  },
+  topRightRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  classicBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    minHeight: 36,
+    justifyContent: 'center',
+    borderRadius: 999,
+    backgroundColor: 'rgba(246, 241, 231, 0.88)',
+    borderWidth: 1,
+    borderColor: 'rgba(110, 75, 46, 0.20)',
+  },
+  classicBtnText: {
+    fontFamily: SANS,
+    fontSize: 11,
+    fontWeight: '600',
+    color: BIBLE_PALETTE.ink,
+  },
+  letterEntryChip: {
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: 999,
+    backgroundColor: 'rgba(194, 73, 43, 0.12)',
+  },
+  letterEntryChipText: {
+    fontFamily: SANS,
+    fontSize: 11,
+    fontWeight: '600',
+    color: BIBLE_PALETTE.seal,
   },
   snowFlake: {
     position: 'absolute',
@@ -683,15 +812,15 @@ const styles = StyleSheet.create({
     color: BIBLE_PALETTE.hanji,
   },
   speechArea: {
-    marginTop: 14,
+    marginTop: 4,
     paddingHorizontal: 22,
     alignItems: 'center',
     zIndex: 3,
   },
   speechBubble: {
-    maxWidth: 276,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    maxWidth: 224,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
     borderRadius: 16,
     backgroundColor: 'rgba(252, 249, 242, 0.92)',
     borderWidth: 1,
@@ -721,8 +850,8 @@ const styles = StyleSheet.create({
   },
   propFireflyPos: {
     position: 'absolute',
-    top: 6,
-    right: 8,
+    bottom: 6,
+    right: 6,
   },
   fireflyDot: {
     width: 5,

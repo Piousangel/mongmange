@@ -1,7 +1,7 @@
 // Stage A 모듈 ② 촉감 벼루 먹 갈기 캔버스 (InkRitualScreen).
-// - card_06.jpg(오래된 벼루의 결) 실물 한지·벼루 텍스처 위 터치 둥근 먹 갈기.
-// - 5대 광물 안료(호박 온기 · 청자 고요 · 주홍 설렘 · 먹남 사유 · 안개 쉼) 실시간 수채 번짐.
-// - 웹: 다층 multiply 유기적 수채 번짐 + 붓결 원형 궤적 / 네이티브: Skia BlurMask 방사 번짐.
+// - [H1] inkstone-ritual-center.jpg(중앙 부감 벼루·한지 정본) 실장 — 벼루 연지가 정중앙에 선명히 노출.
+// - 단순 빈 종이 블러 원 폐기 → 실제 벼루 연지 내부에 광물 안료 먹빛이 둥글게 번지고 파문/광택이 차오르는 다층 수묵 효과.
+// - [L2] onLayout 실측 폭으로 네이티브 Skia <Canvas> 및 터치 경계를 동적 바인딩.
 import { BlurMask, Canvas, Circle, Oval, RadialGradient, vec } from '@shopify/react-native-skia';
 import { useCallback, useRef, useState } from 'react';
 import {
@@ -12,13 +12,14 @@ import {
   ScrollView,
   StyleSheet,
   View,
+  type LayoutChangeEvent,
   type ViewStyle,
 } from 'react-native';
 import {
   BIBLE_PALETTE,
   INK_MOODS,
   getInkMoodSpec,
-  getPostcardArtSource,
+  getInkstoneCenterSource,
   type InkMoodId,
 } from '../../data/worldBible';
 import { triggerHaptic } from '../../feedback/haptics';
@@ -33,11 +34,13 @@ export interface InkRitualScreenProps {
 }
 
 interface GrindDrop {
-  readonly x: number;
-  readonly y: number;
+  readonly xRatio: number;
+  readonly yRatio: number;
   readonly radius: number;
   readonly opacity: number;
 }
+
+const CANVAS_HEIGHT = 274;
 
 export function InkRitualScreen({
   activeMood,
@@ -46,14 +49,24 @@ export function InkRitualScreen({
   onDevelopPostcard,
 }: InkRitualScreenProps) {
   const moodSpec = getInkMoodSpec(activeMood);
+  const [canvasWidth, setCanvasWidth] = useState(354);
+  const canvasWidthRef = useRef(354);
   const [progress, setProgress] = useState(initialGrindProgress);
   const [developed, setDeveloped] = useState(false);
   const [drops, setDrops] = useState<readonly GrindDrop[]>([
-    { x: 148, y: 122, radius: 52, opacity: 0.34 },
-    { x: 176, y: 138, radius: 38, opacity: 0.28 },
-    { x: 132, y: 142, radius: 34, opacity: 0.24 },
+    { xRatio: 0.49, yRatio: 0.45, radius: 22, opacity: 0.44 },
+    { xRatio: 0.52, yRatio: 0.51, radius: 18, opacity: 0.36 },
+    { xRatio: 0.47, yRatio: 0.52, radius: 16, opacity: 0.3 },
   ]);
   const lastHapticRef = useRef(0);
+
+  const handleLayout = useCallback((e: LayoutChangeEvent) => {
+    const w = Math.round(e.nativeEvent.layout.width);
+    if (w > 100) {
+      canvasWidthRef.current = w;
+      setCanvasWidth(w);
+    }
+  }, []);
 
   const addInkStroke = useCallback((x: number, y: number) => {
     const now = Date.now();
@@ -61,20 +74,21 @@ export function InkRitualScreen({
       lastHapticRef.current = now;
       triggerHaptic('pet');
     }
+    const w = Math.max(200, canvasWidthRef.current);
+    // 벼루 중앙 타원 연지 영역(가로 36~64%, 세로 28~68%) 안쪽으로 먹물 파문을 자연스럽게 수렴
+    const rx = Math.max(0.38, Math.min(0.62, x / w));
+    const ry = Math.max(0.3, Math.min(0.64, y / CANVAS_HEIGHT));
     setProgress((p) => Math.min(1, +(p + 0.035).toFixed(3)));
     setDeveloped(false);
-    setDrops((prev) => {
-      const next = [
-        ...prev.slice(-14),
-        {
-          x: Math.max(44, Math.min(276, x)),
-          y: Math.max(44, Math.min(206, y)),
-          radius: 26 + ((prev.length * 7) % 24),
-          opacity: 0.22 + ((prev.length % 3) * 0.06),
-        },
-      ];
-      return next;
-    });
+    setDrops((prev) => [
+      ...prev.slice(-10),
+      {
+        xRatio: rx,
+        yRatio: ry,
+        radius: 14 + ((prev.length * 5) % 14),
+        opacity: 0.28 + ((prev.length % 3) * 0.07),
+      },
+    ]);
   }, []);
 
   const panResponder = useRef(
@@ -92,6 +106,8 @@ export function InkRitualScreen({
 
   const densityPercent = Math.round(progress * 100);
   const canDevelop = progress >= 0.35;
+  const wellCenterX = canvasWidth * 0.5;
+  const wellCenterY = CANVAS_HEIGHT * 0.47;
 
   return (
     <ScrollView
@@ -105,89 +121,113 @@ export function InkRitualScreen({
         <KText style={styles.subtitle}>{t('stageA.ink.subtitle')}</KText>
       </View>
 
-      {/* 한지·벼루 촉감 터치 캔버스 (card_06.jpg 텍스처 + 유기적 다층 수채 번짐) */}
+      {/* 중앙 부감 흑석 벼루·한지 촉감 캔버스 (벼루 연지 내부 수묵 파문·안료 광택) */}
       <View
         style={styles.canvasFrame}
+        onLayout={handleLayout}
         {...panResponder.panHandlers}
         testID="ink-grinding-canvas"
       >
         <Image
-          source={getPostcardArtSource('card_06')}
+          source={getInkstoneCenterSource()}
           style={styles.canvasBgImg}
           resizeMode="cover"
         />
-        <View pointerEvents="none" style={styles.canvasPaperVeil} />
 
-        {/* 수묵·광물 안료 번짐 레이어 */}
+        {/* 벼루 타원 연지 내부 안료 수묵 파문 및 습윤 광택 레이어 */}
         <View pointerEvents="none" style={styles.washStage}>
           {Platform.OS === 'web' ? (
             <>
+              {/* 연지 내부 광물 안료 농묵 고임 */}
               <View
                 style={[
-                  styles.webBloomOuter,
+                  styles.wellPool,
                   {
-                    opacity: 0.45 + progress * 0.45,
-                    transform: [{ scale: 0.78 + progress * 0.28 }],
-                    backgroundImage: `radial-gradient(ellipse 64% 56% at 48% 50%, ${moodSpec.hex}7A 0%, ${moodSpec.washHex}44 48%, rgba(246,241,231,0) 86%)`,
-                    mixBlendMode: 'multiply',
-                    filter: 'blur(14px)',
+                    opacity: 0.52 + progress * 0.38,
+                    backgroundImage: `radial-gradient(ellipse 64% 72% at 50% 48%, ${moodSpec.hex}DD 0%, ${moodSpec.hex}88 46%, ${moodSpec.washHex}24 78%, rgba(0,0,0,0) 100%)`,
+                    mixBlendMode: 'screen',
                   } as ViewStyle,
+                ]}
+              />
+              {/* 둥근 먹 갈기 동심 파문 링 */}
+              <View
+                style={[
+                  styles.wellRippleOuter,
+                  {
+                    borderColor: `${moodSpec.washHex}88`,
+                    opacity: 0.35 + progress * 0.4,
+                    transform: [{ scale: 0.86 + progress * 0.16 }],
+                  },
                 ]}
               />
               <View
                 style={[
-                  styles.webBloomInner,
+                  styles.wellRippleInner,
                   {
-                    opacity: 0.4 + progress * 0.5,
-                    backgroundImage: `radial-gradient(circle at 52% 48%, ${moodSpec.hex}92 0%, ${moodSpec.washHex}36 56%, rgba(246,241,231,0) 84%)`,
-                    mixBlendMode: 'multiply',
-                    filter: 'blur(8px)',
-                  } as ViewStyle,
+                    borderColor: `${moodSpec.washHex}AA`,
+                    opacity: 0.45 + progress * 0.35,
+                  },
                 ]}
               />
+              {/* 손끝 궤적 안료 방울 */}
               {drops.map((d, idx) => (
                 <View
                   key={idx}
                   style={[
                     styles.webDrop,
                     {
-                      left: d.x - d.radius,
-                      top: d.y - d.radius,
+                      left: d.xRatio * canvasWidth - d.radius,
+                      top: d.yRatio * CANVAS_HEIGHT - d.radius,
                       width: d.radius * 2,
                       height: d.radius * 2,
                       borderRadius: d.radius,
                       opacity: d.opacity,
-                      backgroundImage: `radial-gradient(circle, ${moodSpec.hex}88 0%, ${moodSpec.washHex}24 58%, rgba(246,241,231,0) 88%)`,
-                      mixBlendMode: 'multiply',
-                      filter: 'blur(7px)',
+                      backgroundImage: `radial-gradient(circle, ${moodSpec.washHex}AA 0%, ${moodSpec.hex}36 62%, rgba(0,0,0,0) 92%)`,
+                      mixBlendMode: 'screen',
                     } as ViewStyle,
                   ]}
                 />
               ))}
             </>
           ) : (
-            <Canvas style={styles.skiaCanvas}>
-              <Oval x={36} y={32} width={248} height={184} opacity={0.45 + progress * 0.4}>
+            <Canvas style={{ width: canvasWidth, height: CANVAS_HEIGHT }}>
+              <Oval
+                x={wellCenterX - 34}
+                y={wellCenterY - 48}
+                width={68}
+                height={96}
+                opacity={0.48 + progress * 0.36}
+              >
                 <RadialGradient
-                  c={vec(160, 124)}
-                  r={124}
-                  colors={[moodSpec.hex, moodSpec.washHex, 'rgba(246,241,231,0)']}
+                  c={vec(wellCenterX, wellCenterY)}
+                  r={52}
+                  colors={[moodSpec.washHex, moodSpec.hex, 'rgba(0,0,0,0)']}
                 />
-                <BlurMask blur={16} style="normal" />
+                <BlurMask blur={8} style="normal" />
               </Oval>
               {drops.map((d, idx) => (
-                <Circle key={idx} cx={d.x} cy={d.y} r={d.radius} color={moodSpec.hex} opacity={d.opacity}>
-                  <BlurMask blur={10} style="normal" />
+                <Circle
+                  key={idx}
+                  cx={d.xRatio * canvasWidth}
+                  cy={d.yRatio * CANVAS_HEIGHT}
+                  r={d.radius}
+                  color={moodSpec.washHex}
+                  opacity={d.opacity}
+                >
+                  <BlurMask blur={6} style="normal" />
                 </Circle>
               ))}
             </Canvas>
           )}
         </View>
 
-        {/* 중앙 먹빛 안료 인장 정보 */}
+        {/* 하단 안료 한 줄 안내 */}
         <View pointerEvents="none" style={styles.canvasFooter}>
-          <KText style={styles.canvasMoodName}>{moodSpec.name}</KText>
-          <KText style={styles.canvasPrompt}>{t('stageA.ink.touchPrompt')}</KText>
+          <View style={[styles.footerMoodDot, { backgroundColor: moodSpec.hex }]} />
+          <View style={styles.footerTextCol}>
+            <KText style={styles.canvasMoodName}>{moodSpec.name}</KText>
+            <KText style={styles.canvasPrompt}>{t('stageA.ink.touchPrompt')}</KText>
+          </View>
         </View>
       </View>
 
@@ -211,7 +251,7 @@ export function InkRitualScreen({
         <KText style={styles.materialNote}>{moodSpec.materialNote}</KText>
       </View>
 
-      {/* 5대 광물 안료 먹빛 스와치 (단일 가로 1행 · 4px 검정 선택 링 0%) */}
+      {/* 5대 광물 안료 먹빛 스와치 */}
       <View style={styles.swatchRow} testID="ink-mood-swatches">
         {INK_MOODS.map((mood) => {
           const selected = mood.id === activeMood;
@@ -244,7 +284,7 @@ export function InkRitualScreen({
       <Pressable
         onPress={() => {
           if (!canDevelop) {
-            addInkStroke(160, 125);
+            addInkStroke(wellCenterX, wellCenterY);
             return;
           }
           triggerHaptic('postcardShare');
@@ -278,9 +318,9 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingHorizontal: 18,
-    paddingTop: 14,
-    paddingBottom: 28,
-    gap: 14,
+    paddingTop: 12,
+    paddingBottom: 24,
+    gap: 12,
   },
   headerBlock: {
     gap: 4,
@@ -298,31 +338,22 @@ const styles = StyleSheet.create({
     color: '#5E554B',
   },
   canvasFrame: {
-    height: 256,
+    height: CANVAS_HEIGHT,
     borderRadius: 18,
     overflow: 'hidden',
     position: 'relative',
-    backgroundColor: '#EFE8DA',
+    backgroundColor: '#EAE4D5',
     borderWidth: 1,
     borderColor: 'rgba(110, 75, 46, 0.22)',
   },
   canvasBgImg: {
     position: 'absolute',
-    top: 0,
+    top: -12,
     right: 0,
-    bottom: 0,
+    bottom: 24,
     left: 0,
     width: '100%',
-    height: '100%',
-    opacity: 0.72,
-  },
-  canvasPaperVeil: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    backgroundColor: 'rgba(246, 241, 231, 0.42)',
+    height: CANVAS_HEIGHT,
   },
   washStage: {
     position: 'absolute',
@@ -333,57 +364,75 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  skiaCanvas: {
-    width: 320,
-    height: 256,
-  },
-  webBloomOuter: {
+  wellPool: {
     position: 'absolute',
-    width: 240,
-    height: 190,
-    borderRadius: 120,
+    width: 68,
+    height: 92,
+    borderRadius: 46,
+    top: CANVAS_HEIGHT * 0.45 - 46,
   },
-  webBloomInner: {
+  wellRippleOuter: {
     position: 'absolute',
-    width: 152,
-    height: 152,
-    borderRadius: 76,
+    width: 62,
+    height: 84,
+    borderRadius: 42,
+    borderWidth: 1,
+    top: CANVAS_HEIGHT * 0.45 - 42,
+  },
+  wellRippleInner: {
+    position: 'absolute',
+    width: 38,
+    height: 52,
+    borderRadius: 26,
+    borderWidth: 1,
+    top: CANVAS_HEIGHT * 0.45 - 26,
   },
   webDrop: {
     position: 'absolute',
   },
   canvasFooter: {
     position: 'absolute',
-    left: 14,
-    right: 14,
-    bottom: 12,
-    backgroundColor: 'rgba(246, 241, 231, 0.88)',
+    left: 12,
+    right: 12,
+    bottom: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: 'rgba(246, 241, 231, 0.92)',
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderWidth: 1,
-    borderColor: 'rgba(110, 75, 46, 0.14)',
+    borderColor: 'rgba(110, 75, 46, 0.16)',
+  },
+  footerMoodDot: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+  },
+  footerTextCol: {
+    flex: 1,
   },
   canvasMoodName: {
     fontFamily: SERIF,
-    fontSize: 15,
+    fontSize: 14,
     color: BIBLE_PALETTE.ink,
-    letterSpacing: track.serif(15),
+    letterSpacing: track.serif(14),
   },
   canvasPrompt: {
     fontFamily: SANS,
-    fontSize: 12,
+    fontSize: 11,
     color: '#5E554B',
-    marginTop: 2,
+    marginTop: 1,
   },
   densityCard: {
     backgroundColor: '#FCF9F2',
     borderRadius: 14,
     paddingHorizontal: 14,
-    paddingVertical: 12,
+    paddingVertical: 11,
     borderWidth: 1,
     borderColor: 'rgba(110, 75, 46, 0.14)',
-    gap: 8,
+    gap: 7,
   },
   densityHeader: {
     flexDirection: 'row',
@@ -425,9 +474,9 @@ const styles = StyleSheet.create({
   },
   swatchItem: {
     flex: 1,
-    minHeight: 74,
+    minHeight: 72,
     borderRadius: 12,
-    paddingVertical: 10,
+    paddingVertical: 9,
     paddingHorizontal: 4,
     alignItems: 'center',
     justifyContent: 'center',

@@ -113,6 +113,7 @@ function StageARoute() {
       initialCardId={rawCard ?? 'card_09'}
       initialArtStyle={rawStyle ?? 'gold_leaf'}
       initialDrawerOpen={q.get('drawer') === '1'}
+      initialNowMs={Date.UTC(2026, 11, 29, 5, 30, 0)}
     />
   );
 }

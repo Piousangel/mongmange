@@ -21,6 +21,10 @@ private struct MongWidgetPayload: Decodable {
   let note: String?
   let quiet: Bool?
   let locale: String?
+  let solarTermName: String?
+  let solarTermLine: String?
+  let inkMoodHex: String?
+  let hasFreshMorningPostcard: Bool?
 }
 
 struct MongEntry: TimelineEntry {
@@ -34,6 +38,10 @@ struct MongEntry: TimelineEntry {
   let note: String
   let quiet: Bool
   let locale: String
+  let solarTermName: String
+  let solarTermLine: String
+  let inkMoodHex: String
+  let hasFreshMorningPostcard: Bool
 
   private static func defaultDisplayName(locale: String) -> String {
     locale == "en" ? "Mongmangi" : "몽망이"
@@ -62,7 +70,11 @@ struct MongEntry: TimelineEntry {
     inkHex: "#2B2A28",
     note: "",
     quiet: false,
-    locale: "ko"
+    locale: "ko",
+    solarTermName: "",
+    solarTermLine: "",
+    inkMoodHex: "#4E6E64",
+    hasFreshMorningPostcard: false
   )
 
   static func decode(raw: String?, date: Date = Date()) -> MongEntry {
@@ -77,7 +89,11 @@ struct MongEntry: TimelineEntry {
         inkHex: "#2B2A28",
         note: "",
         quiet: false,
-        locale: "ko"
+        locale: "ko",
+        solarTermName: "",
+        solarTermLine: "",
+        inkMoodHex: "#4E6E64",
+        hasFreshMorningPostcard: false
       )
     }
     // 1.0 평문 이름 하위 호환
@@ -92,7 +108,11 @@ struct MongEntry: TimelineEntry {
         inkHex: "#2B2A28",
         note: "",
         quiet: false,
-        locale: "ko"
+        locale: "ko",
+        solarTermName: "",
+        solarTermLine: "",
+        inkMoodHex: "#4E6E64",
+        hasFreshMorningPostcard: false
       )
     }
     guard let data = trimmed.data(using: .utf8),
@@ -107,7 +127,11 @@ struct MongEntry: TimelineEntry {
         inkHex: "#2B2A28",
         note: "",
         quiet: false,
-        locale: "ko"
+        locale: "ko",
+        solarTermName: "",
+        solarTermLine: "",
+        inkMoodHex: "#4E6E64",
+        hasFreshMorningPostcard: false
       )
     }
     let quiet = decoded.quiet ?? false
@@ -124,6 +148,10 @@ struct MongEntry: TimelineEntry {
     let fallbackInk = tone == "ink" ? "#E9E2D2" : "#2B2A28"
     let bgHex = quiet ? fallbackBg : sanitizedHex(decoded.bgHex, fallback: fallbackBg)
     let inkHex = quiet ? fallbackInk : sanitizedHex(decoded.inkHex, fallback: fallbackInk)
+    let solarTermName = quiet ? "" : String((decoded.solarTermName ?? "").trimmingCharacters(in: .whitespacesAndNewlines).prefix(12))
+    let solarTermLine = quiet ? "" : String((decoded.solarTermLine ?? "").trimmingCharacters(in: .whitespacesAndNewlines).prefix(24))
+    let inkMoodHex = quiet ? fallbackInk : sanitizedHex(decoded.inkMoodHex, fallback: "#4E6E64")
+    let hasFreshMorningPostcard = quiet ? false : (decoded.hasFreshMorningPostcard ?? false)
     return MongEntry(
       date: date,
       name: safeName,
@@ -134,7 +162,11 @@ struct MongEntry: TimelineEntry {
       inkHex: inkHex,
       note: safeNote,
       quiet: quiet,
-      locale: locale
+      locale: locale,
+      solarTermName: solarTermName,
+      solarTermLine: solarTermLine,
+      inkMoodHex: inkMoodHex,
+      hasFreshMorningPostcard: hasFreshMorningPostcard
     )
   }
 
@@ -394,19 +426,25 @@ struct MongWidgetView: View {
           .widgetAccentable()
         VStack(alignment: .leading, spacing: 5) {
           HStack(spacing: 6) {
-            Text(entry.displayName)
+            if !entry.quiet && !isAccented {
+              Circle()
+                .fill(Color(hexString: entry.inkMoodHex, fallback: Color(red: 0.31, green: 0.43, blue: 0.39)))
+                .frame(width: 7, height: 7)
+            }
+            Text(entry.solarTermName.isEmpty || entry.quiet ? entry.displayName : "\(entry.solarTermName) · \(entry.displayName)")
               .font(.system(.subheadline, design: .serif))
               .foregroundColor(primaryTextColor)
               .lineLimit(1)
               .minimumScaleFactor(0.75)
-            if showSealDot {
+            if showSealDot && (entry.hasFreshMorningPostcard || entry.tone != "ink") {
               RoundedRectangle(cornerRadius: 2, style: .continuous)
-                .fill(Color(red: 0.72, green: 0.25, blue: 0.20))
+                .fill(Color(red: 0.76, green: 0.29, blue: 0.17))
                 .frame(width: 7, height: 7)
             }
           }
-          if !entry.quiet && !entry.note.isEmpty {
-            Text(entry.note)
+          let displayLine = entry.solarTermLine.isEmpty ? entry.note : entry.solarTermLine
+          if !entry.quiet && !displayLine.isEmpty {
+            Text(displayLine)
               .font(.system(.caption, design: .serif))
               .foregroundColor(secondaryTextColor)
               .lineLimit(2)

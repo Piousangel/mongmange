@@ -63,8 +63,17 @@ export function WorryDissolveModal({
   const handleDissolve = () => {
     const volatileText = draft;
     if (!volatileText.trim()) return;
-    // K3 위기 표현을 메모리에서만 1회 평가 후 즉시 원문 파기
+    // [M3] K3 위기 표현을 메모리에서만 1회 평가 — 위기 시 1.26초 지연 없이 0ms 동기 fail-closed 즉시 노출
     const crisis = evaluateWorryCrisis(volatileText);
+    if (crisis.triggered) {
+      if (timerRef.current) clearTimeout(timerRef.current);
+      cancelAnimation(inkOpacity);
+      cancelAnimation(inkScale);
+      setDraft('');
+      setPhase('vanished');
+      setShowK3Card(true);
+      return;
+    }
     triggerHaptic('sleepSettle');
     setPhase('dissolving');
 
@@ -76,9 +85,6 @@ export function WorryDissolveModal({
     timerRef.current = setTimeout(() => {
       setDraft('');
       setPhase('vanished');
-      if (crisis.triggered) {
-        setShowK3Card(true);
-      }
     }, dur + 60);
   };
 
@@ -216,8 +222,7 @@ export function WorryDissolveModal({
         </View>
       )}
 
-      {/* 하단 미니 졸구 4-7-8 숨결 안내 카드 */}
-      <Breathe478Card compact activeMood={activeMood} />
+      {/* [M1] 4-7-8 숨결은 전용 서브탭으로 일원화 — K3 위기 화면 집중도 보존 및 하단 절단 0건 */}
     </ScrollView>
   );
 }

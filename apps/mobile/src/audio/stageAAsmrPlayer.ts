@@ -1,6 +1,7 @@
-// Stage A 6트랙 Foley ASMR 백그라운드 멀티트랙 플레이어(expo-audio + Web 폴백).
-// - expo-audio: shouldPlayInBackground: true, allowsRecording: false, volume + playbackRate(야간 감속 0.95~0.97).
-// - 취침 타이머 마지막 5분 동안 음량과 재생 속도를 완만히 침잠시킨다.
+// Stage A 6트랙 Foley ASMR 백그라운드 멀티트랙 플레이어(expo-audio 네이티브 + Web HTMLAudioElement 폴백).
+// - 네이티브 expo-audio: shouldPlayInBackground: true, allowsRecording: false, volume + playbackRate(야간 감속 0.95~0.97).
+// - 웹 HTML5 Audio: 실제 정적 번들 .m4a URL을 HTMLAudioElement(loop=true, volume, playbackRate)로 재생한다.
+// - 취침 타이머 마지막 5분(remainingSec <= 300) 동안 음량과 재생 속도를 서서히 가라앉힌다.
 import { ASMR_TRACKS_6, getAsmrTrackSource, type AsmrTrackId } from '../data/worldBible';
 
 type ExpoAudioMod = typeof import('expo-audio');
@@ -21,6 +22,16 @@ function loadExpoAudio(): ExpoAudioMod | null {
   } catch {
     return null;
   }
+}
+
+function resolveWebAssetUri(asset: unknown): string | null {
+  if (typeof asset === 'string' && asset.length > 0) return asset;
+  if (asset && typeof asset === 'object') {
+    const obj = asset as { uri?: unknown; default?: unknown };
+    if (typeof obj.uri === 'string' && obj.uri.length > 0) return obj.uri;
+    if (typeof obj.default === 'string' && obj.default.length > 0) return obj.default;
+  }
+  return null;
 }
 
 export interface AsmrPlaybackOptions {
@@ -47,6 +58,52 @@ export class StageAAsmrMixerEngine {
       .catch(() => {
         /* 백그라운드 세션 설정 실패 시 기본 재생 유지 */
       });
+  }
+
+  private createWebHandle(trackId: AsmrTrackId): TrackHandle | null {
+    if (!isWebRuntime() || typeof Audio === 'undefined') return null;
+    try {
+      const uri = resolveWebAssetUri(getAsmrTrackSource(trackId));
+      if (!uri) return null;
+      const el = new Audio(uri);
+      el.loop = true;
+      el.preload = 'auto';
+      el.volume = 0;
+      let closed = false;
+      const tryPlay = () => {
+        if (closed) return;
+        void Promise.resolve(el.play()).catch(() => {
+          // Ignore browser autoplay policy rejection until next user gesture.
+        });
+      };
+      tryPlay();
+      return {
+        setVolume: (v) => {
+          if (closed) return;
+          const clamped = Math.max(0, Math.min(1, v));
+          el.volume = clamped;
+          if (clamped > 0.005 && el.paused) tryPlay();
+        },
+        setRate: (r) => {
+          if (closed) return;
+          el.playbackRate = Math.max(0.8, Math.min(1.2, r));
+        },
+        stop: () => {
+          if (closed) return;
+          closed = true;
+          try {
+            el.volume = 0;
+            el.pause();
+            el.currentTime = 0;
+            el.src = '';
+          } catch {
+            /* 이미 해제 */
+          }
+        },
+      };
+    } catch {
+      return null;
+    }
   }
 
   private createNativeHandle(trackId: AsmrTrackId): TrackHandle | null {
@@ -86,6 +143,10 @@ export class StageAAsmrMixerEngine {
     }
   }
 
+  private createHandle(trackId: AsmrTrackId): TrackHandle | null {
+    return isWebRuntime() ? this.createWebHandle(trackId) : this.createNativeHandle(trackId);
+  }
+
   /** 현재 6트랙 믹스 볼륨과 야간 감속 옵션을 실시간 반영한다 */
   syncMix(volumes: Readonly<Record<AsmrTrackId, number>>, options: AsmrPlaybackOptions): void {
     const master = Math.max(0, Math.min(1, Number.isFinite(options.masterGain) ? options.masterGain : 1));
@@ -100,7 +161,7 @@ export class StageAAsmrMixerEngine {
         }
         continue;
       }
-      const handle = existing ?? this.createNativeHandle(spec.trackId);
+      const handle = existing ?? this.createHandle(spec.trackId);
       if (!handle) continue;
       if (!existing) this.handles.set(spec.trackId, handle);
       handle.setVolume(effVol);

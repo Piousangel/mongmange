@@ -162,12 +162,27 @@ export interface JourneyChapterSpec {
   readonly summary: string;
 }
 
+export type StageAPropAssetKey =
+  | StudyPropId
+  | 'prop-celadon-cup'
+  | 'prop-windchime'
+  | 'prop-hanji-scroll'
+  | 'prop-brazier'
+  | 'prop-plum-vase'
+  | 'prop-bamboo-tea-scoop'
+  | 'prop-gyeongju-paperweight'
+  | 'prop-jeju-camellia-dish'
+  | 'prop-incense-burner'
+  | 'prop-bukchon-snow-globe'
+  | 'prop-cloud-cushion'
+  | 'prop-seal-box';
+
 export interface StudyPropSpec {
   readonly propId: string;
   readonly name: string;
   readonly tier: AccessTier;
   readonly slot: PropSlot;
-  readonly assetKey: StudyPropId;
+  readonly assetKey: StageAPropAssetKey;
   readonly unlockRef: string;
   readonly touchFoley: string;
   readonly microReaction: string;
@@ -256,11 +271,11 @@ export const JOURNEY_CHAPTERS_STAGE_A = rawBible.journeyChapters as readonly Jou
 /** 18종 서실 소품 카탈로그 (무료 8 + 패스 10, Slot A/B/C 각 6종 균등) */
 export const STUDY_PROPS_18 = rawBible.studyProps as readonly StudyPropSpec[];
 
-/** 바이블 §5-2 확정 3슬롯 정규화 좌표 (Slot C 폭솜 좌측 회피 좌표 확정) */
+/** 바이블 §5-2 단일 정본 3슬롯 이미지 정규화 좌표 (756×1344 원화 선반·소반 윗면 기준) */
 export const STUDY_SLOT_COORDS: Readonly<Record<PropSlot, PropSlotCoordinate>> = {
-  slotA: { slot: 'slotA', xRatio: 0.145, yRatio: 0.242, widthPt: 86, heightPt: 72, anchorY: 0.88 },
-  slotB: { slot: 'slotB', xRatio: 0.855, yRatio: 0.248, widthPt: 82, heightPt: 68, anchorY: 0.88 },
-  slotC: { slot: 'slotC', xRatio: 0.56, yRatio: 0.662, widthPt: 96, heightPt: 74, anchorY: 0.9 },
+  slotA: { slot: 'slotA', xRatio: 0.145, yRatio: 0.324, widthPt: 76, heightPt: 64, anchorY: 0.89 },
+  slotB: { slot: 'slotB', xRatio: 0.855, yRatio: 0.328, widthPt: 76, heightPt: 64, anchorY: 0.89 },
+  slotC: { slot: 'slotC', xRatio: 0.456, yRatio: 0.742, widthPt: 78, heightPt: 62, anchorY: 0.89 },
 };
 
 /** 6트랙 Foley ASMR 카탈로그 (무료 3 + 패스 3) */
@@ -343,10 +358,43 @@ export function getAsmrTrackSource(trackId: AsmrTrackId): number {
   }
 }
 
-/** 소품 ID로 렌더 에셋 조회 */
+/** 중앙 부감 벼루·한지 정본 리추얼 캔버스 정적 require */
+export function getInkstoneCenterSource(): ImageSourcePropType {
+  return require('../../assets/stage-a/inkstone-ritual-center.jpg') as ImageSourcePropType;
+}
+
+/** 18/18 완전 고유 소품 ID로 투명 PNG 렌더 에셋 조회 (재탕 0건) */
 export function getStudyPropImage(propId: string): ImageSourcePropType {
   const found = STUDY_PROPS_18.find((p) => p.propId === propId);
-  return getStudyPropSource(found ? found.assetKey : 'tool-inkstone');
+  const key: StageAPropAssetKey = found ? found.assetKey : 'tool-inkstone';
+  switch (key) {
+    case 'prop-celadon-cup':
+      return require('../../assets/stage-a/props/prop-celadon-cup.png') as ImageSourcePropType;
+    case 'prop-windchime':
+      return require('../../assets/stage-a/props/prop-windchime.png') as ImageSourcePropType;
+    case 'prop-hanji-scroll':
+      return require('../../assets/stage-a/props/prop-hanji-scroll.png') as ImageSourcePropType;
+    case 'prop-brazier':
+      return require('../../assets/stage-a/props/prop-brazier.png') as ImageSourcePropType;
+    case 'prop-plum-vase':
+      return require('../../assets/stage-a/props/prop-plum-vase.png') as ImageSourcePropType;
+    case 'prop-bamboo-tea-scoop':
+      return require('../../assets/stage-a/props/prop-bamboo-tea-scoop.png') as ImageSourcePropType;
+    case 'prop-gyeongju-paperweight':
+      return require('../../assets/stage-a/props/prop-gyeongju-paperweight.png') as ImageSourcePropType;
+    case 'prop-jeju-camellia-dish':
+      return require('../../assets/stage-a/props/prop-jeju-camellia-dish.png') as ImageSourcePropType;
+    case 'prop-incense-burner':
+      return require('../../assets/stage-a/props/prop-incense-burner.png') as ImageSourcePropType;
+    case 'prop-bukchon-snow-globe':
+      return require('../../assets/stage-a/props/prop-bukchon-snow-globe.png') as ImageSourcePropType;
+    case 'prop-cloud-cushion':
+      return require('../../assets/stage-a/props/prop-cloud-cushion.png') as ImageSourcePropType;
+    case 'prop-seal-box':
+      return require('../../assets/stage-a/props/prop-seal-box.png') as ImageSourcePropType;
+    default:
+      return getStudyPropSource(key);
+  }
 }
 
 /** 현재 KST 월-일 기준 24절기 결정론적 조회 */

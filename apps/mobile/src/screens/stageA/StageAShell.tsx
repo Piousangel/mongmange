@@ -1,7 +1,8 @@
 // Stage A 통합 3탭 쉘 (서실 · 낮 치유 · 화첩 + 원탭 밤 소리 믹서).
-// - 불변 IA: 하단 3탭 고정 [ 서실 | 낮 치유 | 화첩 ], 낮 치유 3서브탭 [ 먹 갈기 | 걱정 흘려보내기 | 4-7-8 숨결 ],
-//   화첩 3서브탭 [ 아침 엽서 | 명소 여정 | 30일 장권 ].
-import { useState } from 'react';
+// - [H4] 실앱 GameApp 진입점과 정식 연동: 실시간 시계(Date.now()), 로컬 저장 상태(stageAStore),
+//   실제 네이티브 Android/iOS 홈 위젯 동기화(syncWidgetValue)까지 전 흐름 연결.
+// - 캡처/테스트용 initialNowMs가 주입되면 결정론적 시각으로 동작하고, 미주입 시 실시간 시계를 사용한다.
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -14,11 +15,13 @@ import {
 import { triggerHaptic } from '../../feedback/haptics';
 import { t } from '../../i18n';
 import { KText, SANS } from '../../ui/type';
+import { syncWidgetValue } from '../../widget/sync';
 import { DreamAlbumStageAScreen, type AlbumSubTab } from './DreamAlbumStageAScreen';
 import { InkRitualScreen } from './InkRitualScreen';
 import { NightAsmrMixerScreen } from './NightAsmrMixerScreen';
-import { LivingStudyCanvas, type PlacedPropsState } from './StudyStageAView';
+import { LivingStudyCanvas } from './StudyStageAView';
 import { Breathe478Card, WorryDissolveModal } from './WorryDissolveModal';
+import { setStageACity, setStageAMood, setStageAProp, useStageAState } from './stageAStore';
 
 export type StageATab = 'study' | 'heal' | 'album' | 'night';
 export type HealSubTab = 'ink' | 'worry' | 'breathe';
@@ -32,11 +35,15 @@ export interface StageAShellProps {
   readonly initialCardId?: PostcardId;
   readonly initialArtStyle?: ArtStyleId;
   readonly initialDrawerOpen?: boolean;
-  /** 결정론적 시각 주입(기본 2026-12-29 14:30 KST 겨울 낮) */
+  /** 결정론적 캡처/테스트용 시각 주입(미주입 시 실시간 시계 Date.now() 사용) */
   readonly initialNowMs?: number;
+  /** 실앱 GameApp에서 전달받는 누적 밤 수(미주입 시 기본 7밤) */
+  readonly initialNightCount?: number;
+  /** 실앱 GameApp에서 전달받는 몽망이 이름(위젯 동기화용) */
+  readonly mongName?: string;
+  /** 실앱 기본 서실로 돌아가는 콜백(GameApp 통합 시 제공) */
+  readonly onBackToClassic?: () => void;
 }
-
-const DEFAULT_DEMO_NOW_MS = Date.UTC(2026, 11, 29, 5, 30, 0); // 14:30 KST (겨울 동지 낮)
 
 export function StageAShell({
   initialTab = 'study',
@@ -47,23 +54,48 @@ export function StageAShell({
   initialCardId = 'card_09',
   initialArtStyle = 'gold_leaf',
   initialDrawerOpen = false,
-  initialNowMs = DEFAULT_DEMO_NOW_MS,
+  initialNowMs,
+  initialNightCount = 7,
+  mongName,
+  onBackToClassic,
 }: StageAShellProps) {
   const insets = useSafeAreaInsets();
+  const persisted = useStageAState();
   const [tab, setTab] = useState<StageATab>(initialTab);
   const [healSub, setHealSub] = useState<HealSubTab>(initialHealSub);
   const [albumSub, setAlbumSub] = useState<AlbumSubTab>(initialAlbumSub);
-  const [activeMood, setActiveMood] = useState<InkMoodId>('celadon');
-  const [selectedCityId, setSelectedCityId] = useState<string>('seoul');
-  const [nightCount, setNightCount] = useState<number>(7);
-  const [placedProps, setPlacedProps] = useState<PlacedPropsState>({
-    slotA: 'prop-celadon-cup',
-    slotB: 'prop-lantern',
-    slotC: 'prop-inkstone',
-  });
+  const [letterOpen, setLetterOpen] = useState<'d07' | 'd14' | null>(initialLetterOpen);
+  const [nightCount, setNightCount] = useState<number>(Math.max(1, initialNightCount));
+  const [liveNowMs, setLiveNowMs] = useState<number>(() => initialNowMs ?? Date.now());
+
+  // 실시간 시계(캡처/테스트 고정 시계가 없을 때만 1분마다 갱신)
+  useEffect(() => {
+    if (initialNowMs !== undefined) return;
+    const id = setInterval(() => setLiveNowMs(Date.now()), 60_000);
+    return () => clearInterval(id);
+  }, [initialNowMs]);
+
+  // 실제 네이티브 Android/iOS 홈 위젯으로 현재 먹빛·절기·06:30 엽서 상태 동기화
+  useEffect(() => {
+    syncWidgetValue(
+      mongName ? { name: { text: mongName, at: liveNowMs } } : null,
+      {
+        nowMs: liveNowMs,
+        inkMoodId: persisted.activeMood,
+      },
+    );
+  }, [liveNowMs, persisted.activeMood, mongName]);
+
+  const handleSelectMood = (mood: InkMoodId) => {
+    setStageAMood(mood);
+  };
+
+  const handleSelectCity = (cityId: string) => {
+    setStageACity(cityId);
+  };
 
   const handleChangeProp = (slot: PropSlot, propId: string) => {
-    setPlacedProps((prev) => ({ ...prev, [slot]: propId }));
+    setStageAProp(slot, propId);
   };
 
   if (tab === 'night') {
@@ -98,25 +130,30 @@ export function StageAShell({
       <View style={styles.body}>
         {tab === 'study' && (
           <LivingStudyCanvas
-            nowMs={initialNowMs}
+            nowMs={liveNowMs}
             nightCount={nightCount}
-            activeMood={activeMood}
-            selectedCityId={selectedCityId}
-            placedProps={placedProps}
+            activeMood={persisted.activeMood}
+            selectedCityId={persisted.selectedCityId}
+            placedProps={persisted.placedProps}
             initialDrawerOpen={initialDrawerOpen}
-            onSelectCity={setSelectedCityId}
+            onSelectCity={handleSelectCity}
             onChangeProp={handleChangeProp}
             onOpenInkRitual={() => {
               setHealSub('ink');
               setTab('heal');
             }}
             onOpenNightAsmr={() => setTab('night')}
+            onOpenSecretLetter={() => {
+              setLetterOpen('d07');
+              setAlbumSub('scroll');
+              setTab('album');
+            }}
+            onBackToClassic={onBackToClassic}
           />
         )}
 
         {tab === 'heal' && (
           <View style={[styles.healWrap, { paddingTop: Math.max(insets.top + 8, 14) }]}>
-            {/* 낮 치유 3서브탭 */}
             <View style={styles.healSubBar} testID="heal-subtab-bar">
               {healSubTabs.map((item) => {
                 const active = healSub === item.id;
@@ -144,10 +181,10 @@ export function StageAShell({
 
             {healSub === 'ink' && (
               <InkRitualScreen
-                activeMood={activeMood}
-                onSelectMood={setActiveMood}
+                activeMood={persisted.activeMood}
+                onSelectMood={handleSelectMood}
                 onDevelopPostcard={(mood) => {
-                  setActiveMood(mood);
+                  handleSelectMood(mood);
                   setNightCount((n) => Math.min(14, n + 1));
                   setAlbumSub('postcards');
                   setTab('album');
@@ -157,7 +194,7 @@ export function StageAShell({
 
             {healSub === 'worry' && (
               <WorryDissolveModal
-                activeMood={activeMood}
+                activeMood={persisted.activeMood}
                 initialShowK3={initialShowK3}
                 onReturnStudy={() => setTab('study')}
               />
@@ -169,7 +206,7 @@ export function StageAShell({
                 contentContainerStyle={styles.breatheScrollContent}
                 showsVerticalScrollIndicator={false}
               >
-                <Breathe478Card activeMood={activeMood} />
+                <Breathe478Card activeMood={persisted.activeMood} />
               </ScrollView>
             )}
           </View>
@@ -178,12 +215,13 @@ export function StageAShell({
         {tab === 'album' && (
           <View style={[styles.albumWrap, { paddingTop: Math.max(insets.top + 8, 14) }]}>
             <DreamAlbumStageAScreen
-              nowMs={initialNowMs}
-              activeMood={activeMood}
+              nowMs={liveNowMs}
+              activeMood={persisted.activeMood}
+              nightCount={nightCount}
               initialSubTab={albumSub}
               initialCardId={initialCardId}
               initialArtStyle={initialArtStyle}
-              initialLetterOpen={initialLetterOpen}
+              initialLetterOpen={letterOpen}
             />
           </View>
         )}
