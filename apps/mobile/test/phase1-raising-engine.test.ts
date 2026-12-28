@@ -6,9 +6,12 @@
 // 5. 뭉실단 4친구 방문 스케줄링 · 대사 <= 20자 · 엽서 줄 <= 22자 · 감탄부호/코칭/챗봇 상투어 0건
 // 6. 영속 저장·복원(동기 KeyValueStore + 비동기 AsyncKeyValueStore) · 위젯 스냅샷 어댑터 · R11 무추적
 import { readdirSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import React from 'react';
+import { describe, expect, it, vi } from 'vitest';
 import { isR11CleanRecord } from '../src/monetization/paywallGuard';
+import raisingContentJson from '../src/raising/raisingContent.data.json';
 import {
   ALL_OUTING_POSTCARDS,
   BOJAGI_PROP_LIST,
@@ -42,9 +45,14 @@ import {
   getFriendVisitContent,
   getOutingStatus,
   getResolvedGrowth,
+  isValidEpochMs,
   loadRaisingStateAsync,
   packBojagi,
+  recordFriendGreeting,
   reducePhase1Raising,
+  refreshTeaCupForDay,
+  resolveDefaultStorage,
+  resolveDominantTemperament,
   resolveRaisingVisitSlot,
   resolveSafeHorizontalScale,
   sanitizePhase1RaisingState,
@@ -58,9 +66,15 @@ import {
   type GrowthBranchId,
   type KeyValueStore,
   type MungsilVisitorId,
+  type Phase1RaisingAction,
   type Phase1RaisingState,
   type RefreshmentId,
+  type UsePhase1RaisingValue,
 } from '../src/raising';
+
+const { renderToStaticMarkup } = createRequire(import.meta.url)('react-dom/server') as {
+  renderToStaticMarkup: (element: React.ReactElement) => string;
+};
 
 const RAISING_DIR = path.resolve(__dirname, '../src/raising');
 const QA3_FORBIDDEN_RE = /full|hungr|starv|배불|그만|충분|다 먹|많이 먹|허기|배고|굶/i;
@@ -346,6 +360,8 @@ describe('4. 3시간 보자기 외출(경주/안동/제주) 전 생애주기 및
       expect(packed.destinationId).toBe(c.dest);
 
       const outing = departForOuting({ packed, departedAtMs: clock, outingSequence: i });
+      expect(outing).not.toBeNull();
+      if (!outing) throw new Error('expected valid outing');
       expect(outing.returnAtMs - outing.departedAtMs).toBe(OUTING_DURATION_MS);
       expect(OUTING_DESTINATIONS[c.dest].companionPool).toContain(outing.companionId);
 
@@ -411,6 +427,8 @@ describe('4. 3시간 보자기 외출(경주/안동/제주) 전 생애주기 및
       departedAtMs: clock,
       outingSequence: 3,
     });
+    expect(secondGyeongju).not.toBeNull();
+    if (!secondGyeongju) throw new Error('expected valid second gyeongju outing');
     const claim2 = claimOutingReturn({
       outing: secondGyeongju,
       archive,
@@ -536,6 +554,8 @@ describe('5. 뭉실단 4친구 낮 방문 스케줄링 · 문체(Anti-AI-Slop) �
       packed: packBojagi('gotgam', 'hanji_lantern'),
       departedAtMs: kstMs(2026, 12, 29, 9),
     });
+    expect(sampleOuting).not.toBeNull();
+    if (!sampleOuting) throw new Error('expected sample outing');
     shortLines.push({ label: 'outing.home', text: getOutingStatus(null, kstMs(2026, 12, 29, 9)).quietMessage });
     shortLines.push({
       label: 'outing.traveling',
@@ -563,6 +583,36 @@ describe('5. 뭉실단 4친구 낮 방문 스케줄링 · 문체(Anti-AI-Slop) �
       expect(item.text, `${item.label}: 코칭 어조 금지`).not.toMatch(COACHING_RE);
       expect(item.text, `${item.label}: 챗봇 상투어 금지`).not.toMatch(CHATBOT_CLICHE_RE);
     }
+
+    // [L-2] raisingContent.data.json 전체 리프 재귀 스캔(누락 필드 0건 보장)
+    const TECHNICAL_KEYS = new Set(['schemaVersion', 'id', 'kind']);
+    const visitedLeaves: string[] = [];
+    const walkJsonLeaves = (node: unknown, trail: string): void => {
+      if (typeof node === 'string') {
+        const lastKey = trail.split('.').pop() ?? '';
+        if (TECHNICAL_KEYS.has(lastKey)) return;
+        visitedLeaves.push(trail);
+        const isPostcardOrLore = /\.postcards\[\d+\]\.lines\[\d+\]$/.test(trail) || trail.endsWith('.souvenir.loreLine');
+        const maxLen = isPostcardOrLore ? 22 : 20;
+        expect(charLen(node), `JSON ${trail} (${charLen(node)}자): ${node}`).toBeLessThanOrEqual(maxLen);
+        expect(node, `JSON ${trail}: 감탄부호 금지`).not.toMatch(EXCLAMATION_RE);
+        expect(node, `JSON ${trail}: 코칭 어조 금지`).not.toMatch(COACHING_RE);
+        expect(node, `JSON ${trail}: 챗봇 상투어 금지`).not.toMatch(CHATBOT_CLICHE_RE);
+        expect(node, `JSON ${trail}: QA-3 금지어 금지`).not.toMatch(QA3_FORBIDDEN_RE);
+        return;
+      }
+      if (Array.isArray(node)) {
+        node.forEach((v, idx) => walkJsonLeaves(v, `${trail}[${idx}]`));
+        return;
+      }
+      if (node && typeof node === 'object') {
+        for (const [k, v] of Object.entries(node as Record<string, unknown>)) {
+          walkJsonLeaves(v, trail ? `${trail}.${k}` : k);
+        }
+      }
+    };
+    walkJsonLeaves(raisingContentJson, '');
+    expect(visitedLeaves.length).toBeGreaterThanOrEqual(110);
   });
 });
 
@@ -656,5 +706,383 @@ describe('6. 영속 저장·복원 · 손상 복구 · 위젯 스냅샷 어댑�
     expect(notifyHits).toBeGreaterThanOrEqual(1);
     expect(store.getState().friendVisits.intimacyByFriend.dotolryeong).toBe(1);
     expect(serializePhase1RaisingState(store.getState())).not.toMatch(/latitude|longitude|gps|coords/i);
+  });
+});
+
+describe('7. Red-Team Round 2 회귀 방어(4H / 3M / 2L 전수 검증)', () => {
+  it('[H-1] usePhase1Raising가 options.nowMs 생략 시 Date.now()를 사용해 3시간 뒤 ready_to_claim 전이 및 밤 23:00 방문객 0명을 보장한다', () => {
+    const startMs = kstMs(2026, 12, 29, 9);
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(startMs);
+      const kv = createMemoryKV();
+      const store = createPhase1RaisingStore({ storage: kv });
+
+      let captured: UsePhase1RaisingValue | null = null;
+      const Probe = (): React.ReactElement | null => {
+        captured = usePhase1Raising({ store });
+        return null;
+      };
+
+      // 09:00 KST 외출 출발(state.lastInteractionAtMs === 09:00 KST 설정됨)
+      store.dispatch({
+        type: 'departOuting',
+        snackId: 'gotgam',
+        propId: 'hanji_lantern',
+        nowMs: startMs,
+      });
+      renderToStaticMarkup(React.createElement(Probe));
+      expect(captured).not.toBeNull();
+      expect(captured!.outingStatus.phase).toBe('traveling');
+      expect(captured!.dayVisits.visitors.length).toBeGreaterThanOrEqual(1);
+
+      // 3시간 경과(12:00 KST): lastInteractionAtMs에 동결되지 않고 ready_to_claim으로 전이
+      vi.setSystemTime(startMs + OUTING_DURATION_MS);
+      renderToStaticMarkup(React.createElement(Probe));
+      expect(captured!.outingStatus.phase).toBe('ready_to_claim');
+      expect(captured!.outingStatus.remainingMs).toBe(0);
+      expect(captured!.getWidgetSnapshot('4x2').outingPhase).toBe('ready_to_claim');
+
+      // 밤 23:00 KST: 방문객 0명 불변식 유지
+      vi.setSystemTime(kstMs(2026, 12, 29, 23));
+      renderToStaticMarkup(React.createElement(Probe));
+      expect(captured!.dayVisits.slot).toBe('night');
+      expect(captured!.dayVisits.visitors).toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('[H-2] 비정상 nowMs(NaN/Infinity/-Infinity/0/음수) 입력 시 전 경로 fail-closed 차단(0ms 외출 완료·상태 오염 0건)', () => {
+    const validMs = kstMs(2026, 12, 29, 10);
+    const badTimestamps = [Number.NaN, Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY, 0, -1000];
+    const packed = packBojagi('gotgam', 'hanji_lantern');
+
+    for (const bad of badTimestamps) {
+      expect(isValidEpochMs(bad)).toBe(false);
+      // 단독 departForOuting 차단
+      expect(departForOuting({ packed, departedAtMs: bad })).toBeNull();
+    }
+
+    // 정상 상태로 1회 다과·인사 기록 후 비정상 nowMs 공격
+    let state = createInitialPhase1RaisingState();
+    state = reducePhase1Raising(state, { type: 'serveRefreshment', refreshmentId: 'yuja_tea', nowMs: validMs }).state;
+    state = reducePhase1Raising(state, { type: 'greetVisitor', friendId: 'poksom', nowMs: validMs }).state;
+
+    for (const bad of badTimestamps) {
+      const refreshed = refreshTeaCupForDay(state.care, bad);
+      expect(refreshed.freshMorningCup).toBe(false);
+      expect(refreshed.progress).toBe(state.care);
+
+      const applied = applyRaisingAction(state.care, 'yuja_tea', bad);
+      expect(applied.applied).toBe(false);
+      expect(applied.progress).toBe(state.care);
+
+      const greeted = recordFriendGreeting({ ledger: state.friendVisits, friendId: 'poksom', nowMs: bad });
+      expect(greeted.intimacyIncreased).toBe(false);
+      expect(greeted.ledger).toBe(state.friendVisits);
+
+      // reducePhase1Raising 전 시간 의존 액션 fail-closed 검증
+      const tSync = reducePhase1Raising(state, { type: 'syncClock', nowMs: bad });
+      expect(tSync.state).toBe(state);
+
+      const tServe = reducePhase1Raising(state, { type: 'serveRefreshment', refreshmentId: 'yuja_tea', nowMs: bad });
+      expect(tServe.state).toBe(state);
+      expect(tServe.effect).toEqual({ type: 'actionApplied', ok: false, result: null });
+
+      const tCare = reducePhase1Raising(state, { type: 'gentleCare', careId: 'pat_head', nowMs: bad });
+      expect(tCare.state).toBe(state);
+
+      const tDepart = reducePhase1Raising(state, {
+        type: 'departOuting',
+        snackId: 'gotgam',
+        propId: 'hanji_lantern',
+        nowMs: bad,
+      });
+      expect(tDepart.state).toBe(state);
+      expect(tDepart.effect).toEqual({ type: 'outingDeparted', ok: false, outing: null });
+
+      const tGreet = reducePhase1Raising(state, { type: 'greetVisitor', friendId: 'poksom', nowMs: bad });
+      expect(tGreet.state).toBe(state);
+
+      // 위젯 스냅샷도 비정상 시각에서는 quiet fail-closed
+      const snap = toRaisingWidgetSnapshot(state, { size: '2x2', nowMs: bad });
+      expect(snap.quiet).toBe(true);
+      expect(snap.activeVisitorIds).toEqual([]);
+      expect(snap.outingPhase).toBe('home');
+    }
+
+    // activeDayKeys · teaAroma · intimacy · lastInteractionAtMs 무오염 확인
+    expect(state.care.activeDayKeys).toHaveLength(1);
+    expect(state.care.teaAroma).toBe(1);
+    expect(state.friendVisits.intimacyByFriend.poksom).toBe(1);
+    expect(state.lastInteractionAtMs).toBe(validMs);
+  });
+
+  it('[H-3] 시계 역행(Clock Rollback) 시 remainingMs 3h 클램핑 · teaAroma 보존 · 친밀도 및 성장 일차 중복 파밍 차단', () => {
+    const baseMs = kstMs(2026, 12, 29, 10);
+    const packed = packBojagi('gotgam', 'hanji_lantern');
+    const outing = departForOuting({ packed, departedAtMs: baseMs })!;
+
+    // 5시간 과거 시계 역행: remainingMs는 3시간 상한 클램핑, 조기 수령은 계속 차단
+    const rollback5h = baseMs - 5 * HOUR_MS;
+    const statusRollback = getOutingStatus(outing, rollback5h);
+    expect(statusRollback.phase).toBe('traveling');
+    expect(statusRollback.remainingMs).toBe(OUTING_DURATION_MS);
+    expect(statusRollback.progressRatio).toBe(0);
+    expect(claimOutingReturn({ outing, archive: createInitialOutingArchive(), nowMs: rollback5h }).ok).toBe(false);
+
+    // 24시간 과거 시계 역행: teaAroma 보존 · activeDayKeys 가짜 일차 미추가 · 친밀도 중복 증가 차단
+    let state = createInitialPhase1RaisingState();
+    state = reducePhase1Raising(state, { type: 'serveRefreshment', refreshmentId: 'yuja_tea', nowMs: baseMs }).state;
+    state = reducePhase1Raising(state, { type: 'greetVisitor', friendId: 'poksom', nowMs: baseMs }).state;
+    const dayKeyBefore = state.care.teaAromaDayKey;
+
+    const rollback24h = baseMs - DAY_MS;
+    const syncedBack = reducePhase1Raising(state, { type: 'syncClock', nowMs: rollback24h });
+    expect(syncedBack.effect).toEqual({ type: 'clockSynced', freshMorningCup: false });
+    expect(syncedBack.state.care.teaAroma).toBe(1);
+    expect(syncedBack.state.care.teaAromaDayKey).toBe(dayKeyBefore);
+
+    const servedBack = reducePhase1Raising(state, {
+      type: 'serveRefreshment',
+      refreshmentId: 'gotgam',
+      nowMs: rollback24h,
+    });
+    expect(servedBack.state.care.activeDayKeys).toEqual(state.care.activeDayKeys);
+    expect(servedBack.state.care.teaAromaDayKey).toBe(dayKeyBefore);
+
+    const greetedBack = reducePhase1Raising(state, {
+      type: 'greetVisitor',
+      friendId: 'poksom',
+      nowMs: rollback24h,
+    });
+    expect(greetedBack.state.friendVisits.intimacyByFriend.poksom).toBe(1);
+    expect(greetedBack.effect).toMatchObject({ type: 'visitorGreeted', ok: false });
+  });
+
+  it('[H-4] sanitizePhase1RaisingState 외출 데드락 자동 치유 · 3시간 지속시간 및 companionPool 불변식 강제', () => {
+    const startMs = kstMs(2026, 12, 29, 9);
+    const validOuting = departForOuting({
+      packed: packBojagi('gotgam', 'hanji_lantern'),
+      departedAtMs: startMs,
+      outingSequence: 0,
+    })!;
+
+    // 1) 불일치 데이터(activeOuting.claimed: false + completedOutingIds에 동일 ID 존재) -> 자동 치유
+    const healed = sanitizePhase1RaisingState({
+      v: 1,
+      activeOuting: { ...validOuting, claimed: false },
+      outingArchive: { completedOutingIds: [validOuting.outingId] },
+    });
+    expect(healed.activeOuting?.claimed).toBe(true);
+    // 치유 후 새 외출 즉시 출발 가능(데드락 해소)
+    const nextDepart = reducePhase1Raising(healed, {
+      type: 'departOuting',
+      snackId: 'yakgwa',
+      propId: 'river_compass',
+      nowMs: startMs + OUTING_DURATION_MS + 1000,
+    });
+    expect(nextDepart.effect).toMatchObject({ type: 'outingDeparted', ok: true });
+
+    // 2) 방어 심층화: 인메모리 불일치 상태에 claimOuting 호출 시에도 claimed: true 보정
+    const brokenInMem: Phase1RaisingState = {
+      ...createInitialPhase1RaisingState(),
+      activeOuting: { ...validOuting, claimed: false },
+      outingArchive: { ...createInitialOutingArchive(), completedOutingIds: [validOuting.outingId] },
+    };
+    const claimHealed = reducePhase1Raising(brokenInMem, {
+      type: 'claimOuting',
+      nowMs: startMs + OUTING_DURATION_MS,
+    });
+    expect(claimHealed.state.activeOuting?.claimed).toBe(true);
+
+    // 3) 변조된 지속시간(0ms / 3,171년) · 음수 departedAtMs · 명소 외 동행 친구 -> 안전 폐기(activeOuting: null)
+    const tamperedCases = [
+      { ...validOuting, returnAtMs: validOuting.departedAtMs },
+      { ...validOuting, returnAtMs: validOuting.departedAtMs + 1e14 },
+      { ...validOuting, departedAtMs: -500, returnAtMs: -500 + OUTING_DURATION_MS },
+      { ...validOuting, destinationId: 'gyeongju', companionId: 'jolgu' }, // 경주 풀은 poksom/dotolryeong뿐
+    ];
+    for (const badOuting of tamperedCases) {
+      const sanitized = sanitizePhase1RaisingState({ v: 1, activeOuting: badOuting });
+      expect(sanitized.activeOuting).toBeNull();
+    }
+  });
+
+  it('[M-1] reducePhase1Raising 전 액션 런타임 비유효 페이로드 주입 시 크래시 없이 fail-closed no-op', () => {
+    const nowMs = kstMs(2026, 12, 29, 10);
+    // 3단계 도달 상태 구성
+    let stage3 = createInitialPhase1RaisingState();
+    for (let d = 0; d < 21; d++) {
+      stage3 = reducePhase1Raising(stage3, {
+        type: 'serveRefreshment',
+        refreshmentId: 'yuja_tea',
+        nowMs: nowMs + d * DAY_MS,
+      }).state;
+    }
+
+    const badActions: readonly Phase1RaisingAction[] = [
+      { type: 'switchSeasonalBranch', branchId: 'unknown_branch' as GrowthBranchId, nowMs: nowMs + 25 * DAY_MS },
+      { type: 'serveRefreshment', refreshmentId: 'bad_snack' as RefreshmentId, nowMs: nowMs + 25 * DAY_MS },
+      { type: 'gentleCare', careId: 'bad_care' as never, nowMs: nowMs + 25 * DAY_MS },
+      { type: 'departOuting', snackId: 'bad_snack' as RefreshmentId, propId: 'hanji_lantern', nowMs: nowMs + 25 * DAY_MS },
+      { type: 'departOuting', snackId: 'gotgam', propId: 'bad_prop' as never, nowMs: nowMs + 25 * DAY_MS },
+      {
+        type: 'departOuting',
+        snackId: 'gotgam',
+        propId: 'hanji_lantern',
+        destinationOverride: 'seoul' as never,
+        nowMs: nowMs + 25 * DAY_MS,
+      },
+      { type: 'greetVisitor', friendId: 'kongsut' as MungsilVisitorId, nowMs: nowMs + 25 * DAY_MS },
+    ];
+
+    for (const action of badActions) {
+      const tr = reducePhase1Raising(stage3, action);
+      expect(tr.state).toBe(stage3);
+      expect(() => getResolvedGrowth(tr.state)).not.toThrow();
+    }
+  });
+
+  it('[M-2] resolveDefaultStorage는 운영 빌드(!__DEV__)에서 storage 예외를 삼키지 않고 재전파한다', () => {
+    const g = globalThis as { __DEV__?: boolean };
+    const hadDev = '__DEV__' in g;
+    const prevDev = g.__DEV__;
+    try {
+      // 개발/Node 환경에서는 안전 폴백
+      delete g.__DEV__;
+      expect(typeof resolveDefaultStorage().getString).toBe('function');
+
+      // 운영 환경(__DEV__ === false)에서는 MMKV 누락 예외를 삼키지 않고 재전파
+      g.__DEV__ = false;
+      expect(() => resolveDefaultStorage()).toThrow();
+    } finally {
+      if (hadDev) g.__DEV__ = prevDev;
+      else delete g.__DEV__;
+    }
+  });
+
+  it('[M-3] saveRaisingStateAsync 키별 직렬화(완료 순서 역전 방지) 및 구독자 예외 격리', async () => {
+    const order: string[] = [];
+    const data = new Map<string, string>();
+    let releaseFirst!: () => void;
+    const firstGate = new Promise<void>((resolve) => {
+      releaseFirst = resolve;
+    });
+    let writeIdx = 0;
+
+    const racyAsyncKv: AsyncKeyValueStore = {
+      getItem: async (k) => data.get(k) ?? null,
+      setItem: async (k, v) => {
+        const myIdx = ++writeIdx;
+        order.push(`start:${myIdx}`);
+        if (myIdx === 1) {
+          await firstGate;
+        }
+        data.set(k, v);
+        order.push(`end:${myIdx}`);
+      },
+      removeItem: async (k) => {
+        data.delete(k);
+      },
+    };
+
+    const s1 = reducePhase1Raising(createInitialPhase1RaisingState(), {
+      type: 'serveRefreshment',
+      refreshmentId: 'yuja_tea',
+      nowMs: kstMs(2026, 12, 29, 9),
+    }).state;
+    const s2 = reducePhase1Raising(s1, {
+      type: 'serveRefreshment',
+      refreshmentId: 'yakgwa',
+      nowMs: kstMs(2026, 12, 29, 10),
+    }).state;
+
+    const p1 = saveRaisingStateAsync(racyAsyncKv, s1);
+    const p2 = saveRaisingStateAsync(racyAsyncKv, s2);
+    releaseFirst();
+    await Promise.all([p1, p2]);
+
+    expect(order).toEqual(['start:1', 'end:1', 'start:2', 'end:2']);
+    expect(await loadRaisingStateAsync(racyAsyncKv)).toEqual(s2);
+
+    // 구독자 #1 예외가 구독자 #2 통지를 중단하지 않는다(commit · reload 모두 격리)
+    const kv = createMemoryKV();
+    const store = createPhase1RaisingStore({ storage: kv });
+    let healthyHits = 0;
+    store.subscribe(() => {
+      throw new Error('broken subscriber');
+    });
+    store.subscribe(() => {
+      healthyHits += 1;
+    });
+
+    store.dispatch({ type: 'serveRefreshment', refreshmentId: 'yuja_tea', nowMs: kstMs(2026, 12, 29, 9) });
+    store.reload();
+    expect(healthyHits).toBe(2);
+  });
+
+  it('[L-1] resolveDominantTemperament 음수 방어 · 200건 절단 후 outingSequence 기반 엽서 순환 · reset() 단일 I/O', () => {
+    // 1) 음수 친화도 최댓값 선택
+    expect(resolveDominantTemperament({ amber: -5, celadon: -1, plum: -10, indigo: -3 })).toBe('celadon');
+
+    // 2) completedOutingIds 200건 절단 이후에도 outingSequence 기반 엽서 교대 순환 유지
+    const baseMs = kstMs(2026, 12, 29, 9);
+    const fullArchive = {
+      ...createInitialOutingArchive(),
+      postcardIds: ['gyeongju_pc_1', 'gyeongju_pc_2'] as const,
+      souvenirIds: ['souvenir_gyeongju_paperweight'] as const,
+      completedOutingIds: Array.from({ length: 200 }, (_, i) => `old_${i}`),
+    };
+    const out200 = departForOuting({
+      packed: packBojagi('gotgam', 'hanji_lantern'),
+      departedAtMs: baseMs,
+      outingSequence: 200,
+    })!;
+    const out201 = departForOuting({
+      packed: packBojagi('gotgam', 'hanji_lantern'),
+      departedAtMs: baseMs + 4 * HOUR_MS,
+      outingSequence: 201,
+    })!;
+    const c200 = claimOutingReturn({
+      outing: out200,
+      archive: fullArchive,
+      nowMs: baseMs + OUTING_DURATION_MS,
+      outingSequence: 200,
+    });
+    const c201 = claimOutingReturn({
+      outing: out201,
+      archive: fullArchive,
+      nowMs: baseMs + 4 * HOUR_MS + OUTING_DURATION_MS,
+      outingSequence: 201,
+    });
+    expect(c200.ok && c201.ok).toBe(true);
+    if (c200.ok && c201.ok) {
+      expect(c200.receipt.postcard.id).not.toBe(c201.receipt.postcard.id);
+    }
+
+    // 3) store.reset()은 storage.remove 1회만 호출하고 storage.set 중복 호출 0건
+    let setCalls = 0;
+    let removeCalls = 0;
+    const rawMap = new Map<string, string>();
+    const trackedKv: KeyValueStore = {
+      getString: (k) => rawMap.get(k),
+      set: (k, v) => {
+        setCalls += 1;
+        rawMap.set(k, v);
+      },
+      remove: (k) => {
+        removeCalls += 1;
+        rawMap.delete(k);
+      },
+    };
+    const store = createPhase1RaisingStore({ storage: trackedKv });
+    store.dispatch({ type: 'serveRefreshment', refreshmentId: 'yuja_tea', nowMs: baseMs });
+    setCalls = 0;
+    removeCalls = 0;
+    store.reset();
+    expect(removeCalls).toBe(1);
+    expect(setCalls).toBe(0);
   });
 });

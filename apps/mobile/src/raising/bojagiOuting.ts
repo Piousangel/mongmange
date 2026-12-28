@@ -3,6 +3,7 @@
 // - 재촉 알림 0건, 3시간(10_800_000 ms) 후 귀환 수령은 100% 멱등(중복 수령 차단).
 import rawContent from './raisingContent.data.json';
 import type { MungsilVisitorId, RefreshmentId } from './mungsilCast';
+import { isValidEpochMs } from './refreshments';
 
 export const OUTING_DURATION_MS = 3 * 60 * 60 * 1000; // 10_800_000 ms
 
@@ -195,8 +196,8 @@ export interface PackedBojagi {
 
 /** 간식 1 + 소품 1 조합으로 Phase 1 3대 한국 명소 친화도를 계산해 보자기를 꾸린다 */
 export function packBojagi(snackId: RefreshmentId, propId: BojagiPropId): PackedBojagi {
-  const snackAff = SNACK_DESTINATION_AFFINITY[snackId];
-  const propAff = BOJAGI_PROPS[propId].destinationAffinity;
+  const snackAff = SNACK_DESTINATION_AFFINITY[snackId] ?? {};
+  const propAff = BOJAGI_PROPS[propId]?.destinationAffinity ?? {};
   const scores: Record<OutingDestinationId, number> = {
     gyeongju: (snackAff.gyeongju ?? 0) + (propAff.gyeongju ?? 0),
     andong: (snackAff.andong ?? 0) + (propAff.andong ?? 0),
@@ -251,17 +252,29 @@ export function createInitialOutingArchive(): OutingArchive {
   };
 }
 
-/** 보자기 외출 시작(정확히 3시간 뒤 returnAtMs 설정, 동행 친구는 명소 정본 풀에서 결정론적 선정) */
+/**
+ * 보자기 외출 시작(정확히 3시간 뒤 returnAtMs 설정, 동행 친구는 명소 정본 풀에서 결정론적 선정).
+ * - 비정상 departedAtMs(NaN/Infinity/<=0) 또는 비유효 destinationOverride 시 에폭 0 폴백 없이 null(fail-closed)을 반환한다.
+ */
 export function departForOuting(input: {
   readonly packed: PackedBojagi;
   readonly departedAtMs: number;
   readonly outingSequence?: number;
   readonly destinationOverride?: OutingDestinationId;
-}): ActiveOuting {
-  const safeNow = Number.isFinite(input.departedAtMs) && input.departedAtMs >= 0 ? Math.floor(input.departedAtMs) : 0;
+}): ActiveOuting | null {
+  if (!isValidEpochMs(input.departedAtMs)) return null;
+  if (input.destinationOverride !== undefined && !isOutingDestinationId(input.destinationOverride)) {
+    return null;
+  }
   const destinationId = input.destinationOverride ?? input.packed.destinationId;
+  if (!isOutingDestinationId(destinationId)) return null;
+
+  const safeNow = Math.floor(input.departedAtMs);
   const spec = OUTING_DESTINATIONS[destinationId];
-  const seq = Number.isFinite(input.outingSequence) && (input.outingSequence ?? 0) >= 0 ? Math.floor(input.outingSequence ?? 0) : 0;
+  const seq =
+    typeof input.outingSequence === 'number' && Number.isFinite(input.outingSequence) && input.outingSequence >= 0
+      ? Math.floor(input.outingSequence)
+      : 0;
   const companionId = spec.companionPool[seq % spec.companionPool.length]!;
   return {
     outingId: `outing_${destinationId}_${safeNow}_${seq}`,
@@ -316,12 +329,28 @@ export function getOutingStatus(outing: ActiveOuting | null, nowMs: number): Out
     };
   }
 
-  const safeNow = Number.isFinite(nowMs) ? nowMs : outing.departedAtMs;
-  const remainingMs = Math.max(0, outing.returnAtMs - safeNow);
-  const elapsedMs = Math.max(0, safeNow - outing.departedAtMs);
-  const progressRatio = Math.max(0, Math.min(1, elapsedMs / OUTING_DURATION_MS));
+  const durationMs = Math.min(OUTING_DURATION_MS, Math.max(0, outing.returnAtMs - outing.departedAtMs));
 
-  if (remainingMs > 0) {
+  if (!isValidEpochMs(nowMs)) {
+    return {
+      phase: 'traveling',
+      destinationId: outing.destinationId,
+      destinationName: spec.name,
+      companionId: outing.companionId,
+      remainingMs: durationMs,
+      progressRatio: 0,
+      quietMessage: rawContent.outing.quietTraveling,
+      pushUrgencyAlert: false,
+    };
+  }
+
+  // 시계 역행 시에도 remainingMs를 [0, durationMs(<=3h)] 범위로 클램핑한다
+  const rawRemainingMs = Math.max(0, outing.returnAtMs - nowMs);
+  const remainingMs = Math.min(durationMs, rawRemainingMs);
+  const elapsedMs = Math.max(0, Math.min(durationMs, nowMs - outing.departedAtMs));
+  const progressRatio = durationMs > 0 ? Math.max(0, Math.min(1, elapsedMs / durationMs)) : 0;
+
+  if (rawRemainingMs > 0) {
     return {
       phase: 'traveling',
       destinationId: outing.destinationId,
@@ -371,11 +400,12 @@ export type ClaimOutingResult =
       readonly nextArchive: OutingArchive;
     };
 
-/** 3시간 경과 후 귀환 수령(중복 수령 100% 차단 · 9:16 엽서 + 기념품 + 동행 친구 도감 중복 없이 적재) */
+/** 3시간 경과 후 귀환 수령(중복 수령 100% 차단 · 비정상 시각 fail-closed · 9:16 엽서/기념품/동행 도감 중복 없이 적재) */
 export function claimOutingReturn(input: {
   readonly outing: ActiveOuting | null;
   readonly archive: OutingArchive;
   readonly nowMs: number;
+  readonly outingSequence?: number;
 }): ClaimOutingResult {
   const { outing, archive, nowMs } = input;
   if (!outing) {
@@ -384,14 +414,22 @@ export function claimOutingReturn(input: {
   if (outing.claimed || archive.completedOutingIds.includes(outing.outingId)) {
     return { ok: false, reason: 'already_claimed', nextOuting: outing, nextArchive: archive };
   }
-  if (!Number.isFinite(nowMs) || nowMs < outing.returnAtMs) {
+  if (
+    !isValidEpochMs(nowMs) ||
+    !isValidEpochMs(outing.departedAtMs) ||
+    outing.returnAtMs < outing.departedAtMs + OUTING_DURATION_MS ||
+    nowMs < outing.returnAtMs
+  ) {
     return { ok: false, reason: 'still_traveling', nextOuting: outing, nextArchive: archive };
   }
 
   const spec = OUTING_DESTINATIONS[outing.destinationId];
   const uncollectedPostcard = spec.postcards.find((pc) => !archive.postcardIds.includes(pc.id));
-  const postcard =
-    uncollectedPostcard ?? spec.postcards[archive.completedOutingIds.length % spec.postcards.length]!;
+  const cycleSeed =
+    typeof input.outingSequence === 'number' && Number.isFinite(input.outingSequence) && input.outingSequence >= 0
+      ? Math.floor(input.outingSequence)
+      : archive.completedOutingIds.length;
+  const postcard = uncollectedPostcard ?? spec.postcards[cycleSeed % spec.postcards.length]!;
 
   const isNewPostcard = !archive.postcardIds.includes(postcard.id);
   const isNewSouvenir = !archive.souvenirIds.includes(spec.souvenir.id);

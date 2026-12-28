@@ -138,9 +138,10 @@ export function resolveGrowthStage(cumulativeDays: number): GrowthStageId {
 
 export function resolveDominantTemperament(affinity: TemperamentAffinity): TemperamentId {
   let best: TemperamentId = TEMPERAMENT_IDS[0];
-  let bestScore = -1;
+  let bestScore = -Infinity;
   for (const id of TEMPERAMENT_IDS) {
-    const score = Number.isFinite(affinity[id]) ? affinity[id] : 0;
+    const raw = affinity[id];
+    const score = typeof raw === 'number' && Number.isFinite(raw) ? raw : -Infinity;
     if (score > bestScore) {
       best = id;
       bestScore = score;

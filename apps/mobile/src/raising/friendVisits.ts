@@ -5,12 +5,13 @@ import rawContent from './raisingContent.data.json';
 import {
   MUNGSIL_CAST,
   MUNGSIL_VISITOR_IDS,
+  isMungsilVisitorId,
   resolveSafeHorizontalScale,
   type MungsilVisitorId,
   type RaisingDaySlot,
   type RefreshmentId,
 } from './mungsilCast';
-import { localEpochDay } from './refreshments';
+import { isValidEpochMs, localEpochDay } from './refreshments';
 
 const DEFAULT_KST_OFFSET_MIN = 540;
 
@@ -37,8 +38,11 @@ export function getFriendVisitContent(friendId: MungsilVisitorId): FriendVisitCo
 export type RaisingVisitSlot = RaisingDaySlot | 'night';
 
 export function resolveRaisingVisitSlot(nowMs: number, tzOffsetMin = DEFAULT_KST_OFFSET_MIN): RaisingVisitSlot {
-  if (!Number.isFinite(nowMs)) return 'night';
-  const tz = Number.isFinite(tzOffsetMin) && Math.abs(tzOffsetMin) <= 14 * 60 ? Math.round(tzOffsetMin) : DEFAULT_KST_OFFSET_MIN;
+  if (!isValidEpochMs(nowMs)) return 'night';
+  const tz =
+    typeof tzOffsetMin === 'number' && Number.isFinite(tzOffsetMin) && Math.abs(tzOffsetMin) <= 14 * 60
+      ? Math.round(tzOffsetMin)
+      : DEFAULT_KST_OFFSET_MIN;
   const hour = new Date(nowMs + tz * 60_000).getUTCHours();
   if (hour >= 6 && hour < 11) return 'morning';
   if (hour >= 11 && hour < 17) return 'day';
@@ -99,10 +103,13 @@ export function scheduleDayFriendVisits(input: {
   readonly requestedScaleX?: number;
 }): DayVisitSchedule {
   const tz = input.tzOffsetMin ?? DEFAULT_KST_OFFSET_MIN;
+  if (input.quiet || !isValidEpochMs(input.nowMs)) {
+    return { slot: 'night', dayKey: 0, visitors: [] };
+  }
   const dayKey = localEpochDay(input.nowMs, tz);
   const slot = resolveRaisingVisitSlot(input.nowMs, tz);
 
-  if (input.quiet || slot === 'night') {
+  if (slot === 'night') {
     return { slot, dayKey, visitors: [] };
   }
 
@@ -150,24 +157,38 @@ export function scheduleDayFriendVisits(input: {
 export interface FriendGreetResult {
   readonly ledger: FriendVisitLedger;
   readonly friendId: MungsilVisitorId;
-  readonly gift: FriendVisitGift;
+  readonly gift: FriendVisitGift | null;
   readonly giftAdded: boolean;
   readonly intimacyIncreased: boolean;
 }
 
-/** 방문 친구와 인사·선물 주고받기(친밀도 누적 100% 비감소 · 당일 중복 교감 멱등) */
+/**
+ * 방문 친구와 인사·선물 주고받기(친밀도 누적 100% 비감소 · 당일 및 시계 역행 중복 교감 차단).
+ * - 비정상 nowMs(NaN/Infinity/<=0) 또는 비유효 friendId 시 fail-closed 무변경으로 반환한다.
+ */
 export function recordFriendGreeting(input: {
   readonly ledger: FriendVisitLedger;
   readonly friendId: MungsilVisitorId;
   readonly nowMs: number;
   readonly tzOffsetMin?: number;
 }): FriendGreetResult {
+  if (!isValidEpochMs(input.nowMs) || !isMungsilVisitorId(input.friendId)) {
+    return {
+      ledger: input.ledger,
+      friendId: input.friendId,
+      gift: null,
+      giftAdded: false,
+      intimacyIncreased: false,
+    };
+  }
+
   const dayKey = localEpochDay(input.nowMs, input.tzOffsetMin ?? DEFAULT_KST_OFFSET_MIN);
   const content = VISIT_CONTENT[input.friendId];
   const gift = content.gifts[Math.abs(dayKey) % content.gifts.length]!;
-  const alreadyToday = input.ledger.lastGreetedDayByFriend[input.friendId] === dayKey;
+  const lastGreeted = input.ledger.lastGreetedDayByFriend[input.friendId];
 
-  if (alreadyToday) {
+  // 같은 날 중복 및 시계 역행(dayKey <= lastGreeted) 친밀도 중복 증가 차단
+  if (lastGreeted !== undefined && dayKey <= lastGreeted) {
     return {
       ledger: input.ledger,
       friendId: input.friendId,

@@ -127,9 +127,16 @@ export function isGentleCareId(id: string): id is GentleCareId {
   return (GENTLE_CARE_IDS as readonly string[]).includes(id);
 }
 
+export function isValidEpochMs(ms: unknown): ms is number {
+  return typeof ms === 'number' && Number.isFinite(ms) && ms > 0;
+}
+
 export function localEpochDay(nowMs: number, tzOffsetMin = DEFAULT_KST_OFFSET_MIN): number {
-  if (!Number.isFinite(nowMs)) return 0;
-  const tz = Number.isFinite(tzOffsetMin) && Math.abs(tzOffsetMin) <= 14 * 60 ? Math.round(tzOffsetMin) : DEFAULT_KST_OFFSET_MIN;
+  if (!isValidEpochMs(nowMs)) return Number.NaN;
+  const tz =
+    typeof tzOffsetMin === 'number' && Number.isFinite(tzOffsetMin) && Math.abs(tzOffsetMin) <= 14 * 60
+      ? Math.round(tzOffsetMin)
+      : DEFAULT_KST_OFFSET_MIN;
   return Math.floor((nowMs + tz * 60_000) / 86_400_000);
 }
 
@@ -174,15 +181,25 @@ export interface TeaCupRefreshResult {
 
 /**
  * 새 날이 밝았을 때 오늘의 찻잔(teaAroma)만 새 잔(0)으로 차분히 준비한다.
- * heartWarmth · totalTeaAroma · totalHeartWarmth · affinity · activeDayKeys는 방치 시간이 아무리 길어도 절대 감소하지 않는다.
+ * - 비정상 nowMs(NaN/Infinity/<=0)는 fail-closed 무변경으로 차단한다.
+ * - 시계 역행(dayKey <= teaAromaDayKey) 시 현재 teaAroma와 일차를 보존한다(단조 전진 전용).
+ * - heartWarmth · totalTeaAroma · totalHeartWarmth · affinity · activeDayKeys는 방치 시간이 아무리 길어도 절대 감소하지 않는다.
  */
 export function refreshTeaCupForDay(
   progress: CareProgressState,
   nowMs: number,
   tzOffsetMin = DEFAULT_KST_OFFSET_MIN,
 ): TeaCupRefreshResult {
+  if (!isValidEpochMs(nowMs)) {
+    return {
+      progress,
+      freshMorningCup: false,
+      hasNeglectPenalty: false,
+      neglectWarning: null,
+    };
+  }
   const dayKey = localEpochDay(nowMs, tzOffsetMin);
-  if (progress.teaAromaDayKey !== null && progress.teaAromaDayKey !== dayKey) {
+  if (progress.teaAromaDayKey !== null && dayKey > progress.teaAromaDayKey) {
     return {
       progress: {
         ...progress,
@@ -203,21 +220,34 @@ export function refreshTeaCupForDay(
 }
 
 export interface RaisingActionResult {
+  readonly applied: boolean;
   readonly progress: CareProgressState;
-  readonly spec: RaisingActionSpec;
+  readonly spec: RaisingActionSpec | null;
   readonly reactionLine: string;
   readonly freshMorningCup: boolean;
   readonly teaAromaChanged: boolean;
   readonly heartWarmthChanged: boolean;
 }
 
-/** 다과 나누기 또는 돌보기 1회를 순수 적용한다(차감·거절·죄책감 문구 0%) */
+/** 다과 나누기 또는 돌보기 1회를 순수 적용한다(비정상 시각·비유효 액션 fail-closed 무변경 · 차감/죄책감 0%) */
 export function applyRaisingAction(
   progress: CareProgressState,
   actionId: RaisingActionId,
   nowMs: number,
   tzOffsetMin = DEFAULT_KST_OFFSET_MIN,
 ): RaisingActionResult {
+  if (!isValidEpochMs(nowMs) || (!isRefreshmentId(actionId) && !isGentleCareId(actionId))) {
+    return {
+      applied: false,
+      progress,
+      spec: null,
+      reactionLine: '',
+      freshMorningCup: false,
+      teaAromaChanged: false,
+      heartWarmthChanged: false,
+    };
+  }
+
   const dayKey = localEpochDay(nowMs, tzOffsetMin);
   const refreshed = refreshTeaCupForDay(progress, nowMs, tzOffsetMin);
   const base = refreshed.progress;
@@ -233,23 +263,36 @@ export function applyRaisingAction(
     indigo: base.affinity.indigo + (spec.affinityDeltas.indigo ?? 0),
   };
 
-  const nextActiveDayKeys = base.activeDayKeys.includes(dayKey)
-    ? base.activeDayKeys
-    : [...base.activeDayKeys, dayKey].sort((a, b) => a - b);
+  // 시계 역행으로 과거 가짜 일차가 추가되지 않도록 최댓값 일차 기준 단조 누적
+  const maxRecordedDay =
+    base.activeDayKeys.length > 0 ? base.activeDayKeys[base.activeDayKeys.length - 1]! : undefined;
+  const nextActiveDayKeys =
+    maxRecordedDay === undefined || dayKey > maxRecordedDay
+      ? [...base.activeDayKeys, dayKey]
+      : base.activeDayKeys;
+
+  const monotonicTeaDayKey =
+    base.teaAromaDayKey !== null ? Math.max(base.teaAromaDayKey, dayKey) : dayKey;
 
   const nextProgress: CareProgressState = {
     teaAroma: nextTeaAroma,
-    teaAromaDayKey: dayKey,
+    teaAromaDayKey: monotonicTeaDayKey,
     totalTeaAroma: base.totalTeaAroma + spec.teaAromaDelta,
     heartWarmth: nextHeartWarmth,
     totalHeartWarmth: base.totalHeartWarmth + spec.heartWarmthDelta,
     affinity: nextAffinity,
     recentRefreshmentId: spec.kind === 'refreshment' ? (spec.id as RefreshmentId) : base.recentRefreshmentId,
-    recentRefreshmentDayKey: spec.kind === 'refreshment' ? dayKey : base.recentRefreshmentDayKey,
+    recentRefreshmentDayKey:
+      spec.kind === 'refreshment'
+        ? base.recentRefreshmentDayKey !== null
+          ? Math.max(base.recentRefreshmentDayKey, dayKey)
+          : dayKey
+        : base.recentRefreshmentDayKey,
     activeDayKeys: nextActiveDayKeys,
   };
 
   return {
+    applied: true,
     progress: nextProgress,
     spec,
     reactionLine: spec.mongmangLine,

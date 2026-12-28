@@ -5,8 +5,9 @@
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { buildStageAWidgetSnapshot, type StageAWidgetSnapshot } from '../widget/stageAWidget';
 import {
-  BOJAGI_PROP_IDS,
+  OUTING_DESTINATIONS,
   OUTING_DESTINATION_IDS,
+  OUTING_DURATION_MS,
   claimOutingReturn,
   createInitialOutingArchive,
   departForOuting,
@@ -52,7 +53,9 @@ import {
   TEA_AROMA_MAX,
   applyRaisingAction,
   createInitialCareProgress,
+  isGentleCareId,
   isRefreshmentId,
+  isValidEpochMs,
   localEpochDay,
   refreshTeaCupForDay,
   type CareProgressState,
@@ -183,42 +186,6 @@ export function sanitizePhase1RaisingState(raw: unknown): Phase1RaisingState {
       ? obj.seasonalBranchOverride
       : null;
 
-  let activeOuting: ActiveOuting | null = null;
-  if (obj.activeOuting && typeof obj.activeOuting === 'object' && !Array.isArray(obj.activeOuting)) {
-    const o = obj.activeOuting as Record<string, unknown>;
-    const pRaw =
-      o.packed && typeof o.packed === 'object' && !Array.isArray(o.packed) ? (o.packed as Record<string, unknown>) : null;
-    if (
-      typeof o.outingId === 'string' &&
-      o.outingId.length > 0 &&
-      o.outingId.length <= 120 &&
-      typeof o.destinationId === 'string' &&
-      isOutingDestinationId(o.destinationId) &&
-      typeof o.companionId === 'string' &&
-      isMungsilVisitorId(o.companionId) &&
-      typeof o.departedAtMs === 'number' &&
-      Number.isFinite(o.departedAtMs) &&
-      typeof o.returnAtMs === 'number' &&
-      Number.isFinite(o.returnAtMs) &&
-      o.returnAtMs >= o.departedAtMs &&
-      pRaw &&
-      typeof pRaw.snackId === 'string' &&
-      isRefreshmentId(pRaw.snackId) &&
-      typeof pRaw.propId === 'string' &&
-      isBojagiPropId(pRaw.propId)
-    ) {
-      activeOuting = {
-        outingId: o.outingId,
-        destinationId: o.destinationId,
-        packed: packBojagi(pRaw.snackId, pRaw.propId),
-        companionId: o.companionId,
-        departedAtMs: Math.floor(o.departedAtMs),
-        returnAtMs: Math.floor(o.returnAtMs),
-        claimed: o.claimed === true,
-      };
-    }
-  }
-
   const archRaw =
     obj.outingArchive && typeof obj.outingArchive === 'object' && !Array.isArray(obj.outingArchive)
       ? (obj.outingArchive as Record<string, unknown>)
@@ -271,6 +238,42 @@ export function sanitizePhase1RaisingState(raw: unknown): Phase1RaisingState {
         )
       : [],
   };
+
+  let activeOuting: ActiveOuting | null = null;
+  if (obj.activeOuting && typeof obj.activeOuting === 'object' && !Array.isArray(obj.activeOuting)) {
+    const o = obj.activeOuting as Record<string, unknown>;
+    const pRaw =
+      o.packed && typeof o.packed === 'object' && !Array.isArray(o.packed) ? (o.packed as Record<string, unknown>) : null;
+    if (
+      typeof o.outingId === 'string' &&
+      o.outingId.length > 0 &&
+      o.outingId.length <= 120 &&
+      typeof o.destinationId === 'string' &&
+      isOutingDestinationId(o.destinationId) &&
+      typeof o.companionId === 'string' &&
+      isMungsilVisitorId(o.companionId) &&
+      OUTING_DESTINATIONS[o.destinationId].companionPool.includes(o.companionId) &&
+      isValidEpochMs(o.departedAtMs) &&
+      isValidEpochMs(o.returnAtMs) &&
+      Math.floor(o.returnAtMs) === Math.floor(o.departedAtMs) + OUTING_DURATION_MS &&
+      pRaw &&
+      typeof pRaw.snackId === 'string' &&
+      isRefreshmentId(pRaw.snackId) &&
+      typeof pRaw.propId === 'string' &&
+      isBojagiPropId(pRaw.propId)
+    ) {
+      const healedClaimed = o.claimed === true || outingArchive.completedOutingIds.includes(o.outingId);
+      activeOuting = {
+        outingId: o.outingId,
+        destinationId: o.destinationId,
+        packed: packBojagi(pRaw.snackId, pRaw.propId),
+        companionId: o.companionId,
+        departedAtMs: Math.floor(o.departedAtMs),
+        returnAtMs: Math.floor(o.returnAtMs),
+        claimed: healedClaimed,
+      };
+    }
+  }
 
   const fvRaw =
     obj.friendVisits && typeof obj.friendVisits === 'object' && !Array.isArray(obj.friendVisits)
@@ -332,10 +335,7 @@ export function sanitizePhase1RaisingState(raw: unknown): Phase1RaisingState {
     outingSequence: safeNonNegInt(obj.outingSequence, 0),
     friendVisits,
     lastActiveDayKey: safeNullableInt(obj.lastActiveDayKey),
-    lastInteractionAtMs:
-      typeof obj.lastInteractionAtMs === 'number' && Number.isFinite(obj.lastInteractionAtMs) && obj.lastInteractionAtMs >= 0
-        ? Math.floor(obj.lastInteractionAtMs)
-        : null,
+    lastInteractionAtMs: isValidEpochMs(obj.lastInteractionAtMs) ? Math.floor(obj.lastInteractionAtMs) : null,
   };
 }
 
@@ -364,12 +364,31 @@ export async function loadRaisingStateAsync(
   }
 }
 
-export async function saveRaisingStateAsync(
+const asyncSaveQueues = new WeakMap<AsyncKeyValueStore, Map<string, Promise<void>>>();
+
+/** 키별 직렬화 큐를 통해 동시 비동기 저장 시 완료 순서 역전(out-of-order overwrite)을 방지한다 */
+export function saveRaisingStateAsync(
   storage: AsyncKeyValueStore,
   state: Phase1RaisingState,
   key = PHASE1_RAISING_STORAGE_KEY,
 ): Promise<void> {
-  await storage.setItem(key, serializePhase1RaisingState(state));
+  let byKey = asyncSaveQueues.get(storage);
+  if (!byKey) {
+    byKey = new Map<string, Promise<void>>();
+    asyncSaveQueues.set(storage, byKey);
+  }
+  const payload = serializePhase1RaisingState(state);
+  const prev = byKey.get(key) ?? Promise.resolve();
+  const next = prev
+    .catch(() => undefined)
+    .then(() => storage.setItem(key, payload));
+  const settled = next.finally(() => {
+    if (byKey?.get(key) === settled) {
+      byKey.delete(key);
+    }
+  });
+  byKey.set(key, settled);
+  return next;
 }
 
 export type Phase1RaisingAction =
@@ -389,11 +408,11 @@ export type Phase1RaisingAction =
   | { readonly type: 'reset' };
 
 export type Phase1RaisingEffect =
-  | { readonly type: 'actionApplied'; readonly result: RaisingActionResult }
+  | { readonly type: 'actionApplied'; readonly ok: boolean; readonly result: RaisingActionResult | null }
   | { readonly type: 'branchSwitched'; readonly ok: boolean; readonly branchId: GrowthBranchId }
   | { readonly type: 'outingDeparted'; readonly ok: boolean; readonly outing: ActiveOuting | null }
   | { readonly type: 'outingClaimed'; readonly result: ClaimOutingResult }
-  | { readonly type: 'visitorGreeted'; readonly result: FriendGreetResult }
+  | { readonly type: 'visitorGreeted'; readonly ok: boolean; readonly result: FriendGreetResult | null }
   | { readonly type: 'clockSynced'; readonly freshMorningCup: boolean }
   | { readonly type: 'reset' };
 
@@ -412,7 +431,13 @@ export function getResolvedGrowth(state: Phase1RaisingState): ResolvedGrowthStat
   });
 }
 
-/** 100% 결정적 순수 상태 리듀서(시간은 모든 액션에서 명시적 nowMs로 주입) */
+function nextMonotonicInteractionMs(prev: number | null, nowMs: number): number | null {
+  if (!isValidEpochMs(nowMs)) return prev;
+  const floored = Math.floor(nowMs);
+  return prev !== null ? Math.max(prev, floored) : floored;
+}
+
+/** 100% 결정적 순수 상태 리듀서(모든 시간·페이로드 입력에 fail-closed 검증 적용) */
 export function reducePhase1Raising(
   state: Phase1RaisingState,
   action: Phase1RaisingAction,
@@ -422,6 +447,9 @@ export function reducePhase1Raising(
       return { state: createInitialPhase1RaisingState(), effect: { type: 'reset' } };
 
     case 'syncClock': {
+      if (!isValidEpochMs(action.nowMs)) {
+        return { state, effect: { type: 'clockSynced', freshMorningCup: false } };
+      }
       const refreshed = refreshTeaCupForDay(state.care, action.nowMs, action.tzOffsetMin);
       const nextState: Phase1RaisingState = refreshed.freshMorningCup
         ? { ...state, care: refreshed.progress }
@@ -431,8 +459,18 @@ export function reducePhase1Raising(
 
     case 'serveRefreshment':
     case 'gentleCare': {
+      const validPayload =
+        action.type === 'serveRefreshment'
+          ? isRefreshmentId(action.refreshmentId)
+          : isGentleCareId(action.careId);
+      if (!isValidEpochMs(action.nowMs) || !validPayload) {
+        return { state, effect: { type: 'actionApplied', ok: false, result: null } };
+      }
       const actionId = action.type === 'serveRefreshment' ? action.refreshmentId : action.careId;
       const result = applyRaisingAction(state.care, actionId, action.nowMs, action.tzOffsetMin);
+      if (!result.applied) {
+        return { state, effect: { type: 'actionApplied', ok: false, result } };
+      }
       const growth = evaluateGrowthState({
         cumulativeDays: result.progress.activeDayKeys.length,
         affinity: result.progress.affinity,
@@ -446,42 +484,50 @@ export function reducePhase1Raising(
         care: result.progress,
         growthStage: growth.stage,
         lockedBranch: growth.stage === 'stage_1_dew' ? null : (state.lockedBranch ?? growth.branch),
-        lastActiveDayKey: dayKey,
-        lastInteractionAtMs: Math.floor(action.nowMs),
+        lastActiveDayKey: state.lastActiveDayKey !== null ? Math.max(state.lastActiveDayKey, dayKey) : dayKey,
+        lastInteractionAtMs: nextMonotonicInteractionMs(state.lastInteractionAtMs, action.nowMs),
       };
-      return { state: nextState, effect: { type: 'actionApplied', result } };
+      return { state: nextState, effect: { type: 'actionApplied', ok: true, result } };
     }
 
     case 'switchSeasonalBranch': {
       const growth = getResolvedGrowth(state);
-      if (!canSwitchSeasonalBranch(growth.stage)) {
+      if (!isValidEpochMs(action.nowMs) || !isGrowthBranchId(action.branchId) || !canSwitchSeasonalBranch(growth.stage)) {
         return { state, effect: { type: 'branchSwitched', ok: false, branchId: action.branchId } };
       }
       const nextState: Phase1RaisingState = {
         ...state,
         seasonalBranchOverride: action.branchId,
-        lastInteractionAtMs: Math.floor(action.nowMs),
+        lastInteractionAtMs: nextMonotonicInteractionMs(state.lastInteractionAtMs, action.nowMs),
       };
       return { state: nextState, effect: { type: 'branchSwitched', ok: true, branchId: action.branchId } };
     }
 
     case 'departOuting': {
-      if (state.activeOuting && !state.activeOuting.claimed) {
+      if (
+        !isValidEpochMs(action.nowMs) ||
+        !isRefreshmentId(action.snackId) ||
+        !isBojagiPropId(action.propId) ||
+        (action.destinationOverride !== undefined && !isOutingDestinationId(action.destinationOverride)) ||
+        (state.activeOuting && !state.activeOuting.claimed)
+      ) {
         return { state, effect: { type: 'outingDeparted', ok: false, outing: state.activeOuting } };
       }
-      const safePropId: BojagiPropId = isBojagiPropId(action.propId) ? action.propId : BOJAGI_PROP_IDS[0];
-      const packed = packBojagi(action.snackId, safePropId);
+      const packed = packBojagi(action.snackId, action.propId);
       const outing = departForOuting({
         packed,
         departedAtMs: action.nowMs,
         outingSequence: state.outingSequence,
         destinationOverride: action.destinationOverride,
       });
+      if (!outing) {
+        return { state, effect: { type: 'outingDeparted', ok: false, outing: state.activeOuting } };
+      }
       const nextState: Phase1RaisingState = {
         ...state,
         activeOuting: outing,
         outingSequence: state.outingSequence + 1,
-        lastInteractionAtMs: Math.floor(action.nowMs),
+        lastInteractionAtMs: nextMonotonicInteractionMs(state.lastInteractionAtMs, action.nowMs),
       };
       return { state: nextState, effect: { type: 'outingDeparted', ok: true, outing } };
     }
@@ -491,20 +537,35 @@ export function reducePhase1Raising(
         outing: state.activeOuting,
         archive: state.outingArchive,
         nowMs: action.nowMs,
+        outingSequence: state.outingSequence,
       });
       if (!result.ok) {
+        // 불일치(completedOutingIds에는 존재하나 activeOuting.claimed === false) 자동 치유
+        if (result.reason === 'already_claimed' && state.activeOuting && !state.activeOuting.claimed) {
+          const healedOuting: ActiveOuting = { ...state.activeOuting, claimed: true };
+          return {
+            state: { ...state, activeOuting: healedOuting },
+            effect: {
+              type: 'outingClaimed',
+              result: { ...result, nextOuting: healedOuting },
+            },
+          };
+        }
         return { state, effect: { type: 'outingClaimed', result } };
       }
       const nextState: Phase1RaisingState = {
         ...state,
         activeOuting: result.nextOuting,
         outingArchive: result.nextArchive,
-        lastInteractionAtMs: Math.floor(action.nowMs),
+        lastInteractionAtMs: nextMonotonicInteractionMs(state.lastInteractionAtMs, action.nowMs),
       };
       return { state: nextState, effect: { type: 'outingClaimed', result } };
     }
 
     case 'greetVisitor': {
+      if (!isValidEpochMs(action.nowMs) || !isMungsilVisitorId(action.friendId)) {
+        return { state, effect: { type: 'visitorGreeted', ok: false, result: null } };
+      }
       const result = recordFriendGreeting({
         ledger: state.friendVisits,
         friendId: action.friendId,
@@ -515,10 +576,10 @@ export function reducePhase1Raising(
       const nextState: Phase1RaisingState = {
         ...state,
         friendVisits: result.ledger,
-        lastActiveDayKey: dayKey,
-        lastInteractionAtMs: Math.floor(action.nowMs),
+        lastActiveDayKey: state.lastActiveDayKey !== null ? Math.max(state.lastActiveDayKey, dayKey) : dayKey,
+        lastInteractionAtMs: nextMonotonicInteractionMs(state.lastInteractionAtMs, action.nowMs),
       };
-      return { state: nextState, effect: { type: 'visitorGreeted', result } };
+      return { state: nextState, effect: { type: 'visitorGreeted', ok: result.intimacyIncreased, result } };
     }
   }
 }
@@ -546,7 +607,9 @@ export function toRaisingWidgetSnapshot(
     readonly quiet?: boolean;
   },
 ): RaisingWidgetSnapshot {
-  const quiet = Boolean(input.quiet);
+  const validNow = isValidEpochMs(input.nowMs);
+  const quiet = Boolean(input.quiet) || !validNow;
+  const safeNowMs = validNow ? input.nowMs : Date.UTC(2026, 0, 1, 0, 0, 0);
   const growth = getResolvedGrowth(state);
   const refreshed = refreshTeaCupForDay(state.care, input.nowMs, input.tzOffsetMin);
   const outingStatus = getOutingStatus(state.activeOuting, input.nowMs);
@@ -561,7 +624,7 @@ export function toRaisingWidgetSnapshot(
 
   const stageA = buildStageAWidgetSnapshot({
     size: input.size,
-    nowMs: input.nowMs,
+    nowMs: safeNowMs,
     tzOffsetMin: input.tzOffsetMin,
     inkMoodId: growth.activeTemperament,
     forcePostcardReady: quiet ? false : outingStatus.phase === 'ready_to_claim' ? true : undefined,
@@ -607,12 +670,26 @@ function createFallbackMemoryKV(): KeyValueStore {
   };
 }
 
-function resolveDefaultStorage(): KeyValueStore {
+function isProductionRuntime(): boolean {
+  return typeof __DEV__ !== 'undefined' && !__DEV__;
+}
+
+/**
+ * 기본 저장소 해석:
+ * - 운영 빌드(`typeof __DEV__ !== 'undefined' && !__DEV__`)에서는 `../game/storage` MMKV 예외를 삼키지 않고 재전파한다.
+ * - 개발 빌드(`__DEV__`) 및 Node/Vitest 환경에서만 인메모리 저장소로 안전 폴백한다.
+ */
+export function resolveDefaultStorage(): KeyValueStore {
   try {
     const mod = require('../game/storage') as { kv?: KeyValueStore };
     if (mod.kv) return mod.kv;
-  } catch {
-    /* Node/테스트 환경에서는 인메모리 저장소로 안전 폴백 */
+    if (isProductionRuntime()) {
+      throw new Error('Default storage module missing kv export in production runtime');
+    }
+  } catch (err) {
+    if (isProductionRuntime()) {
+      throw err;
+    }
   }
   return createFallbackMemoryKV();
 }
@@ -631,6 +708,16 @@ export function createPhase1RaisingStore(options?: {
   let current: Phase1RaisingState | null = null;
   const listeners = new Set<() => void>();
 
+  function notifyListeners(): void {
+    for (const fn of [...listeners]) {
+      try {
+        fn();
+      } catch {
+        /* 개별 구독자 예외가 나머지 구독자 통지를 중단하지 않도록 격리 */
+      }
+    }
+  }
+
   function loadOnce(): Phase1RaisingState {
     if (current) return current;
     try {
@@ -648,7 +735,7 @@ export function createPhase1RaisingStore(options?: {
     } catch {
       /* 저장 실패 시에도 메모리 상태 보존 */
     }
-    listeners.forEach((fn) => fn());
+    notifyListeners();
     return next;
   }
 
@@ -671,16 +758,19 @@ export function createPhase1RaisingStore(options?: {
     reload(): Phase1RaisingState {
       current = null;
       const loaded = loadOnce();
-      listeners.forEach((fn) => fn());
+      notifyListeners();
       return loaded;
     },
     reset(): Phase1RaisingState {
+      const initial = createInitialPhase1RaisingState();
+      current = initial;
       try {
         storage.remove(storageKey);
       } catch {
         /* 무시 */
       }
-      return commit(createInitialPhase1RaisingState());
+      notifyListeners();
+      return initial;
     },
     getGrowth(): ResolvedGrowthState {
       return getResolvedGrowth(loadOnce());
@@ -749,7 +839,8 @@ export function usePhase1Raising(options?: {
   const store = options?.store ?? getDefaultPhase1RaisingStore();
   const tzOffsetMin = options?.tzOffsetMin ?? 540;
   const state = useSyncExternalStore(store.subscribe, store.getState, store.getState);
-  const effectiveNow = options?.nowMs ?? state.lastInteractionAtMs ?? Date.now();
+  const effectiveNow =
+    options?.nowMs !== undefined && isValidEpochMs(options.nowMs) ? options.nowMs : Date.now();
 
   const growth = useMemo(() => getResolvedGrowth(state), [state]);
   const outingStatus = useMemo(() => getOutingStatus(state.activeOuting, effectiveNow), [state.activeOuting, effectiveNow]);
