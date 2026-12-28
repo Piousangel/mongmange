@@ -93,3 +93,8 @@ export function crisisChannelButtonLabel(ch: v3.CrisisChannel, lang: Locale): st
   if (ch.type === 'call') return tIn(lang, 'crisis.btn.call', { value: ch.value });
   return tIn(lang, 'crisis.btn.chat', { value: ch.value });
 }
+
+/** 휘발성 텍스트가 @mong/core K3 strong 위기 규칙에 해당하는지 메모리에서만 판정한다 */
+export function isCoreStrongCrisisText(raw: string): boolean {
+  return v3.crisisMatch(raw).level === 'strong';
+}

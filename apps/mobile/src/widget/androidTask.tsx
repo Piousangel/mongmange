@@ -24,7 +24,11 @@ function sumiSvg(payload: WidgetPayload): string {
     isInk && !payload.quiet
       ? `<circle cx="64" cy="14" r="4.5" fill="#E6D3AE" fill-opacity="0.72"/>${payload.lunar === 'full' ? '' : `<circle cx="66" cy="13" r="4" fill="${payload.bgHex}"/>`}`
       : '';
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 64">${lunar}<ellipse cx="40" cy="53" rx="23" ry="5.5" fill="${halo}" fill-opacity="0.22"/><path d="M55 43 Q65 37 64 25 Q63 21 60 24 Q58 32 53 38 Z" fill="${body}"/><ellipse cx="32" cy="19" rx="3.8" ry="6.2" transform="rotate(-12 32 19)" fill="${body}"/><ellipse cx="48" cy="19" rx="3.8" ry="6.2" transform="rotate(12 48 19)" fill="${body}"/><path d="M21 43 C21 26 28 19 40 19 C52 19 59 26 59 43 C59 49 52 52 40 52 C28 52 21 49 21 43 Z" fill="${body}" stroke="${rim}" stroke-opacity="${rimOp}" stroke-width="1.2"/>${eyes}</svg>`;
+  const morningSeal =
+    !isInk && !payload.quiet && payload.timeOfDay === 'morning'
+      ? '<circle cx="66" cy="12" r="3.6" fill="#C2492B" fill-opacity="0.88"/>'
+      : '';
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 64">${lunar}${morningSeal}<ellipse cx="40" cy="53" rx="23" ry="5.5" fill="${halo}" fill-opacity="0.22"/><path d="M55 43 Q65 37 64 25 Q63 21 60 24 Q58 32 53 38 Z" fill="${body}"/><ellipse cx="32" cy="19" rx="3.8" ry="6.2" transform="rotate(-12 32 19)" fill="${body}"/><ellipse cx="48" cy="19" rx="3.8" ry="6.2" transform="rotate(12 48 19)" fill="${body}"/><path d="M21 43 C21 26 28 19 40 19 C52 19 59 26 59 43 C59 49 52 52 40 52 C28 52 21 49 21 43 Z" fill="${body}" stroke="${rim}" stroke-opacity="${rimOp}" stroke-width="1.2"/>${eyes}</svg>`;
 }
 
 export function renderMongWidget(value: string | undefined) {

@@ -16,6 +16,9 @@ import { M1Board } from './src/screens/M1Board';
 import { IreFramesBoard } from './src/screens/IreFramesBoard';
 import { SheetBoard } from './src/screens/SheetBoard';
 import { SupporterSheet } from './src/screens/SupporterSheet';
+import { StageAShell, type HealSubTab, type StageATab } from './src/screens/stageA/StageAShell';
+import type { AlbumSubTab } from './src/screens/stageA/DreamAlbumStageAScreen';
+import type { ArtStyleId, PostcardId } from './src/data/worldBible';
 import { NetBridge } from './src/net/NetBridge';
 import { LinkReceiver } from './src/net/LinkReceiver';
 import { registerIreEncoder } from './src/share/ireVideo';
@@ -66,6 +69,7 @@ function Root() {
       {screen === 'm1' && <M1Board />}
       {screen === 'ire' && <IreFramesBoard />}
       {screen === 'sheet' && <SheetBoard />}
+      {screen === 'stageA' && <StageARoute />}
       {screen === 'supporter' && __DEV__ && <SupporterSheet visible onClose={() => undefined} source="user_settings" />}
       {screen === 'cloud' && __DEV__ && <DevCloudBoard />}
       {screen === 'net' && __DEV__ && <DevNetBoard />}
@@ -86,3 +90,29 @@ const styles = StyleSheet.create({
   back: { position: 'absolute', left: 8, bottom: 8, minHeight: 36, paddingHorizontal: 10, justifyContent: 'center', borderRadius: 8, backgroundColor: 'rgba(0,0,0,0.5)' },
   backText: { color: '#fff', fontSize: 12 },
 });
+
+function StageARoute() {
+  const q = new URLSearchParams(Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.search : '');
+  const rawTab = q.get('tab');
+  const initialTab: StageATab =
+    rawTab === 'heal' || rawTab === 'album' || rawTab === 'night' || rawTab === 'study' ? rawTab : 'study';
+  const rawSub = q.get('sub');
+  const initialHealSub: HealSubTab = rawSub === 'worry' || rawSub === 'breathe' ? rawSub : 'ink';
+  const initialAlbumSub: AlbumSubTab = rawSub === 'journey' || rawSub === 'scroll' ? rawSub : 'postcards';
+  const rawLetter = q.get('letter');
+  const initialLetterOpen = rawLetter === 'd07' || rawLetter === 'd14' ? rawLetter : null;
+  const rawCard = q.get('card') as PostcardId | null;
+  const rawStyle = q.get('style') as ArtStyleId | null;
+  return (
+    <StageAShell
+      initialTab={initialTab}
+      initialHealSub={initialHealSub}
+      initialAlbumSub={initialAlbumSub}
+      initialShowK3={q.get('k3') === '1'}
+      initialLetterOpen={initialLetterOpen}
+      initialCardId={rawCard ?? 'card_09'}
+      initialArtStyle={rawStyle ?? 'gold_leaf'}
+      initialDrawerOpen={q.get('drawer') === '1'}
+    />
+  );
+}
