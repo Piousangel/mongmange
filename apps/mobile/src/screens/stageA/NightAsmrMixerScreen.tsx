@@ -343,8 +343,8 @@ const styles = StyleSheet.create({
   },
   content: {
     paddingHorizontal: 16,
-    paddingBottom: 28,
-    gap: 14,
+    paddingBottom: 22,
+    gap: 10,
   },
   topRow: {
     flexDirection: 'row',
@@ -384,7 +384,7 @@ const styles = StyleSheet.create({
     color: BIBLE_PALETTE.hanji,
   },
   nightHero: {
-    height: 132,
+    height: 108,
     borderRadius: 16,
     overflow: 'hidden',
     position: 'relative',
@@ -472,13 +472,13 @@ const styles = StyleSheet.create({
     backgroundColor: '#192234',
     borderRadius: 16,
     paddingHorizontal: 14,
-    paddingVertical: 10,
+    paddingVertical: 8,
     borderWidth: 1,
     borderColor: 'rgba(255, 255, 255, 0.10)',
-    gap: 6,
+    gap: 2,
   },
   trackRow: {
-    paddingVertical: 4,
+    paddingVertical: 1,
   },
   trackHeader: {
     flexDirection: 'row',

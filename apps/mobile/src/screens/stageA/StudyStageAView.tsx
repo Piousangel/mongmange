@@ -324,13 +324,22 @@ export function LivingStudyCanvas({
           </View>
         </View>
 
-        {/* 3슬롯 실소품 배치 (Slot A · Slot B · Slot C 폭솜 좌측 회피 확정 좌표) */}
+        {/* 3슬롯 실소품 배치 (Slot A 좌측 선반 · Slot B 우측 선반 · Slot C 바닥 소반 윗면 정밀 착지) */}
         {slotsList.map((slot) => {
           const coord = STUDY_SLOT_COORDS[slot];
           const propId = placedProps[slot];
           const propSpec = STUDY_PROPS_18.find((p) => p.propId === propId) ?? STUDY_PROPS_18[0]!;
-          const leftPx = Math.round(width * coord.xRatio - coord.widthPt / 2);
-          const topPx = Math.round(stageHeight * coord.yRatio - coord.heightPt * coord.anchorY);
+          // 9:16 원화(study-base-3slot.jpg)가 stageHeight 창에 object-fit:cover로 배치될 때의 선반·소반 윗면 실제 픽셀 좌표
+          const surfaceAnchor: Record<PropSlot, { xRatio: number; yRatio: number; scale: number }> = {
+            slotA: { xRatio: 0.145, yRatio: 0.275, scale: 0.88 },
+            slotB: { xRatio: 0.855, yRatio: 0.275, scale: 0.88 },
+            slotC: { xRatio: 0.455, yRatio: 0.785, scale: 0.82 },
+          };
+          const sPos = surfaceAnchor[slot];
+          const boxW = Math.round(coord.widthPt * sPos.scale);
+          const boxH = Math.round(coord.heightPt * sPos.scale);
+          const leftPx = Math.round(width * sPos.xRatio - boxW / 2);
+          const topPx = Math.round(stageHeight * sPos.yRatio - boxH * coord.anchorY);
           return (
             <Pressable
               key={slot}
@@ -338,10 +347,10 @@ export function LivingStudyCanvas({
               style={[
                 styles.propAnchor,
                 {
-                  left: Math.max(8, Math.min(width - coord.widthPt - 8, leftPx)),
-                  top: Math.max(76, Math.min(stageHeight - coord.heightPt - 28, topPx)),
-                  width: coord.widthPt,
-                  height: coord.heightPt,
+                  left: Math.max(8, Math.min(width - boxW - 8, leftPx)),
+                  top: Math.max(76, Math.min(stageHeight - boxH - 28, topPx)),
+                  width: boxW,
+                  height: boxH,
                 },
               ]}
               accessibilityRole="button"
@@ -349,11 +358,11 @@ export function LivingStudyCanvas({
               testID={`study-prop-${slot}`}
             >
               <View style={styles.propShadowWrap}>
-                <RadialAoShadow width={Math.round(coord.widthPt * 0.68)} height={12} />
+                <RadialAoShadow width={Math.round(boxW * 0.68)} height={11} />
               </View>
               <Image
                 source={getStudyPropImage(propId)}
-                style={{ width: coord.widthPt * 0.74, height: coord.heightPt * 0.78 }}
+                style={{ width: boxW * 0.78, height: boxH * 0.8 }}
                 resizeMode="contain"
               />
               <View style={styles.propFireflyPos}>
