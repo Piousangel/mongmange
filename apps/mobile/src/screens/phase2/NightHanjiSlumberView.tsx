@@ -63,12 +63,17 @@ export function NightHanjiSlumberView({
   const topOffset = Math.max(insets.top + 10, 58);
   const bottomOffset = Math.max(insets.bottom + 14, 38);
 
+  // [M-1] 상태 동기화 effect와 언마운트 정리 effect를 분리해 밤 소리 토글 시 이중 생성·즉시 종료 스래싱을 차단
   useEffect(() => {
     nightSoundscape.setAmbient(entry.ambientId, { quiet });
-    return () => {
-      nightSoundscape.stop();
-    };
   }, [entry.ambientId, quiet]);
+
+  useEffect(
+    () => () => {
+      nightSoundscape.stop();
+    },
+    [],
+  );
 
   const stoneSpec = INK_STONE_CATALOG[entry.stoneId];
   const daySummary = quiet

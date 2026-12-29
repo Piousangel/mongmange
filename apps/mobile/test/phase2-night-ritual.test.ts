@@ -162,6 +162,7 @@ import {
   InkstoneWatercolorBloomLayer,
   MARU_STEAM_ART_POINTS,
   MARU_SUNLIGHT_MOTE_ART_POINTS,
+  MAX_ACTIVE_ONESHOTS,
   MaruAmbientCraftLayer,
   NIGHT_LANTERN_ART_POINTS,
   NightHanjiSlumberView,
@@ -173,6 +174,11 @@ import {
   VermilionSealButton,
   createNightSoundscapeController,
   createPhase2SensoryController,
+  createWebHtmlAmbientHandle,
+  createWebSynthAmbientHandle,
+  type ExpoAudioPlaybackStatus,
+  type ExpoAudioPlayerLike,
+  type WebAudioContextLike,
 } from '../src/screens/phase2';
 import {
   NIGHT_INKWELL_ART_RECT,
@@ -957,5 +963,311 @@ describe('4. Phase 2 딥 크래프트 회귀 검증 (M-1 · M-2 · AmbientCraftL
     expect(scape.setAmbient('eaves_rain', { quiet: true })).toBe('quiet');
     expect(stoppedIds).toContain('bamboo_wind');
     expect(scape.getActiveAmbient()).toBe('quiet');
+  });
+
+  it('[H-1] 네이티브 expo-audio 원샷 플레이어는 didJustFinish · 안전 타임아웃 · 동시 상한 초과 시 player.remove()를 정확히 1회 보장한다', async () => {
+    vi.useFakeTimers();
+    try {
+      interface MockNativePlayer {
+        readonly player: ExpoAudioPlayerLike;
+        readonly removeSpy: ReturnType<typeof vi.fn>;
+        readonly pauseSpy: ReturnType<typeof vi.fn>;
+        readonly subRemoveSpy: ReturnType<typeof vi.fn>;
+        emitStatus: (status: ExpoAudioPlaybackStatus) => void;
+      }
+
+      const created: MockNativePlayer[] = [];
+      const createMockPlayer = (): MockNativePlayer => {
+        let listener: ((status: ExpoAudioPlaybackStatus) => void) | null = null;
+        const removeSpy = vi.fn();
+        const pauseSpy = vi.fn();
+        const subRemoveSpy = vi.fn();
+        const player: ExpoAudioPlayerLike = {
+          loop: true,
+          volume: 1,
+          play: vi.fn(),
+          pause: pauseSpy,
+          remove: removeSpy,
+          addListener: (_event, cb) => {
+            listener = cb;
+            return { remove: subRemoveSpy };
+          },
+        };
+        const record: MockNativePlayer = {
+          player,
+          removeSpy,
+          pauseSpy,
+          subRemoveSpy,
+          emitStatus: (st) => listener?.(st),
+        };
+        created.push(record);
+        return record;
+      };
+
+      const sensory = createPhase2SensoryController({
+        platform: () => 'ios',
+        isReduceMotion: () => false,
+        now: () => 10_000,
+        loadExpoHaptics: () => null,
+        loadExpoAudio: () => ({
+          createAudioPlayer: () => createMockPlayer().player,
+        }),
+        loadToneSource: (cue) => ({ mockAsset: cue }),
+        oneshotTimeoutMs: 1200,
+      });
+
+      // 1) seal_stamp: didJustFinish 경로에서 정확히 1회 remove (중복 이벤트·타임아웃에도 1회 유지)
+      expect(sensory.triggerSensory('seal_stamp')).toEqual({ hapticFired: false, soundFired: true });
+      expect(created).toHaveLength(1);
+      created[0]!.emitStatus({ didJustFinish: true });
+      created[0]!.emitStatus({ didJustFinish: true });
+      vi.advanceTimersByTime(2000);
+      expect(created[0]!.subRemoveSpy).toHaveBeenCalledTimes(1);
+      expect(created[0]!.pauseSpy).toHaveBeenCalledTimes(1);
+      expect(created[0]!.removeSpy).toHaveBeenCalledTimes(1);
+
+      // 2) stone_select: 리스너 미발화 시 안전 타임아웃(1200ms) 폴백으로 정확히 1회 remove
+      expect(sensory.triggerSensory('stone_select')).toEqual({ hapticFired: false, soundFired: true });
+      expect(created).toHaveLength(2);
+      expect(created[1]!.removeSpy).toHaveBeenCalledTimes(0);
+      vi.advanceTimersByTime(1250);
+      expect(created[1]!.subRemoveSpy).toHaveBeenCalledTimes(1);
+      expect(created[1]!.pauseSpy).toHaveBeenCalledTimes(1);
+      expect(created[1]!.removeSpy).toHaveBeenCalledTimes(1);
+
+      // 3) MAX_ACTIVE_ONESHOTS(4) 초과 연타 시 가장 오래된 핸들부터 즉시 해제(네이티브 슬롯 누수 0건)
+      for (let i = 0; i < MAX_ACTIVE_ONESHOTS + 2; i++) {
+        expect(sensory.triggerSensory('ink_grind_light').soundFired).toBe(true);
+      }
+      expect(created).toHaveLength(2 + MAX_ACTIVE_ONESHOTS + 2);
+      // 연타 첫 2개(index 2, 3)는 상한 초과로 즉시 remove됨
+      expect(created[2]!.removeSpy).toHaveBeenCalledTimes(1);
+      expect(created[3]!.removeSpy).toHaveBeenCalledTimes(1);
+      // 나머지 4개는 아직 활성 상태였다가 disposeAllOneshots()로 모두 1회 해제
+      for (let i = 4; i < created.length; i++) {
+        expect(created[i]!.removeSpy).toHaveBeenCalledTimes(0);
+      }
+      sensory.disposeAllOneshots();
+      for (let i = 4; i < created.length; i++) {
+        expect(created[i]!.removeSpy).toHaveBeenCalledTimes(1);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('[M-1] NightHanjiSlumberView는 언마운트 정리와 상태 동기화 effect를 분리해 eaves_rain -> bamboo_wind 전환 시 이중 생성/즉시 종료 없이 멱등 전환된다', () => {
+    const slumberSrc = readFileSync(path.join(PHASE2_UI_DIR, 'NightHanjiSlumberView.tsx'), 'utf8');
+    // 언마운트 전용 effect([])와 상태 동기화 effect([entry.ambientId, quiet])가 분리되어 있어야 함
+    expect(slumberSrc).toMatch(/useEffect\(\s*\(\)\s*=>\s*\{\s*nightSoundscape\.setAmbient\(entry\.ambientId,\s*\{\s*quiet\s*\}\);\s*\},\s*\[entry\.ambientId,\s*quiet\]\s*\)/);
+    expect(slumberSrc).toMatch(/useEffect\(\s*\(\)\s*=>\s*\(\)\s*=>\s*\{\s*nightSoundscape\.stop\(\);\s*\},\s*\[\]\s*,?\s*\)/);
+
+    const createdIds: string[] = [];
+    const immediateStopped: string[] = [];
+    const fadedOut: string[] = [];
+    const scape = createNightSoundscapeController({
+      platform: () => 'web',
+      createHandle: (id) => {
+        createdIds.push(id);
+        return {
+          fadeTo: (vol, _ms, onDone) => {
+            if (vol === 0) {
+              fadedOut.push(id);
+              onDone?.();
+            }
+          },
+          stopImmediate: () => {
+            immediateStopped.push(id);
+          },
+        };
+      },
+    });
+
+    // 1) 초기 마운트: eaves_rain 시작
+    scape.setAmbient('eaves_rain', { quiet: false });
+    expect(createdIds).toEqual(['eaves_rain']);
+
+    // 2) 사용자 탭(onPress) -> bamboo_wind 전환 후 React state sync effect가 동일 ID로 재호출(stop 스래싱 없음)
+    scape.setAmbient('bamboo_wind', { quiet: false });
+    scape.setAmbient('bamboo_wind', { quiet: false });
+    expect(createdIds).toEqual(['eaves_rain', 'bamboo_wind']);
+    expect(fadedOut).toEqual(['eaves_rain']);
+    expect(immediateStopped).toEqual(['eaves_rain']); // bamboo_wind는 절대 강제 종료되지 않음
+    expect(scape.getActiveAmbient()).toBe('bamboo_wind');
+
+    // 3) 언마운트 시에만 stop() 호출
+    scape.stop();
+    expect(immediateStopped).toEqual(['eaves_rain', 'bamboo_wind']);
+  });
+
+  it('[M-2] 웹 HTML5 Audio play() 거부 시 synthFallback으로 볼륨 램프를 인계하고, Web Audio 신스 stopImmediate()는 모든 노드를 disconnect한다', async () => {
+    // 1) el.play() 비동기 거부 시 synthFallback에 fadeTo(0.24, 620)가 정상 인계됨
+    let rejectPlay: ((err: Error) => void) | null = null;
+    const synthFadeSpy = vi.fn();
+    const synthStopSpy = vi.fn();
+    const handle = createWebHtmlAmbientHandle('eaves_rain', {
+      resolveUri: () => 'mock://asmr_eaves_rain.m4a',
+      createHtmlAudio: () => ({
+        loop: false,
+        preload: '',
+        volume: 0,
+        currentTime: 0,
+        src: '',
+        play: () =>
+          new Promise<void>((_res, rej) => {
+            rejectPlay = rej;
+          }),
+        pause: vi.fn(),
+      }),
+      createSynthFallback: () => ({
+        fadeTo: synthFadeSpy,
+        stopImmediate: synthStopSpy,
+      }),
+    });
+    expect(handle).not.toBeNull();
+    handle!.fadeTo(0.24, 620);
+    expect(synthFadeSpy).not.toHaveBeenCalled();
+
+    rejectPlay!(new Error('NotAllowedError'));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(synthFadeSpy).toHaveBeenCalledTimes(1);
+    expect(synthFadeSpy).toHaveBeenCalledWith(0.24, 620, undefined);
+
+    handle!.stopImmediate();
+    expect(synthStopSpy).toHaveBeenCalledTimes(1);
+
+    // 2) stopImmediate()가 reject 이전에 이미 호출된 경우에는 synthFallback을 생성하지 않음
+    let rejectLate: ((err: Error) => void) | null = null;
+    const lateSynthFactory = vi.fn();
+    const earlyStopped = createWebHtmlAmbientHandle('bamboo_wind', {
+      resolveUri: () => 'mock://asmr_bamboo_wind.m4a',
+      createHtmlAudio: () => ({
+        loop: false,
+        preload: '',
+        volume: 0,
+        currentTime: 0,
+        src: '',
+        play: () =>
+          new Promise<void>((_res, rej) => {
+            rejectLate = rej;
+          }),
+        pause: vi.fn(),
+      }),
+      createSynthFallback: lateSynthFactory,
+    });
+    earlyStopped!.fadeTo(0.24, 620);
+    earlyStopped!.stopImmediate();
+    rejectLate!(new Error('NotAllowedError'));
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(lateSynthFactory).not.toHaveBeenCalled();
+
+    // 3) createWebSynthAmbientHandle.stopImmediate()는 src/filter/gain 모두 disconnect() 호출
+    const srcStop = vi.fn();
+    const srcDisconnect = vi.fn();
+    const filterDisconnect = vi.fn();
+    const gainDisconnect = vi.fn();
+    const linearRamp = vi.fn();
+    const mockCtx: WebAudioContextLike = {
+      currentTime: 1.0,
+      sampleRate: 1000,
+      destination: {},
+      createOscillator: () => ({
+        type: 'sine',
+        frequency: { setValueAtTime: vi.fn(), exponentialRampToValueAtTime: vi.fn() },
+        connect: vi.fn(),
+        disconnect: vi.fn(),
+        start: vi.fn(),
+        stop: vi.fn(),
+      }),
+      createGain: () => ({
+        gain: {
+          value: 0.0001,
+          setValueAtTime: vi.fn(),
+          linearRampToValueAtTime: linearRamp,
+          exponentialRampToValueAtTime: vi.fn(),
+        },
+        connect: vi.fn(),
+        disconnect: gainDisconnect,
+      }),
+      createBiquadFilter: () => ({
+        type: 'lowpass',
+        frequency: { setValueAtTime: vi.fn() },
+        Q: { setValueAtTime: vi.fn() },
+        connect: vi.fn(),
+        disconnect: filterDisconnect,
+      }),
+      createBuffer: (_ch, len) => ({
+        getChannelData: () => new Float32Array(len),
+      }),
+      createBufferSource: () => ({
+        buffer: null,
+        loop: false,
+        connect: vi.fn(),
+        disconnect: srcDisconnect,
+        start: vi.fn(),
+        stop: srcStop,
+      }),
+    };
+
+    const synth = createWebSynthAmbientHandle('eaves_rain', mockCtx);
+    expect(synth).not.toBeNull();
+    synth!.fadeTo(0.24, 620);
+    expect(linearRamp).toHaveBeenCalledTimes(1);
+    synth!.stopImmediate();
+    expect(srcStop).toHaveBeenCalledTimes(1);
+    expect(srcDisconnect).toHaveBeenCalledTimes(1);
+    expect(filterDisconnect).toHaveBeenCalledTimes(1);
+    expect(gainDisconnect).toHaveBeenCalledTimes(1);
+  });
+
+  it('[L-1] Android에서는 performAndroidHapticsAsync를 우선 사용하고 미지원 시 selectionAsync/impactAsync로 안전 폴백한다', () => {
+    const performAndroid = vi.fn().mockResolvedValue(undefined);
+    const selectionAsync = vi.fn().mockResolvedValue(undefined);
+    const impactAsync = vi.fn().mockResolvedValue(undefined);
+    let clock = 5_000;
+
+    const androidPrimary = createPhase2SensoryController({
+      platform: () => 'android',
+      isReduceMotion: () => false,
+      now: () => clock,
+      loadExpoHaptics: () => ({
+        performAndroidHapticsAsync: performAndroid,
+        selectionAsync,
+        impactAsync,
+      }),
+      loadExpoAudio: () => null,
+    });
+
+    expect(androidPrimary.triggerHapticCue('stone_select')).toBe(true);
+    expect(performAndroid).toHaveBeenLastCalledWith('segment-frequent-tick');
+    clock += 200;
+    expect(androidPrimary.triggerHapticCue('ink_grind_light')).toBe(true);
+    expect(performAndroid).toHaveBeenLastCalledWith('context-click');
+    clock += 200;
+    expect(androidPrimary.triggerHapticCue('seal_stamp')).toBe(true);
+    expect(performAndroid).toHaveBeenLastCalledWith('virtual-key');
+    expect(selectionAsync).not.toHaveBeenCalled();
+    expect(impactAsync).not.toHaveBeenCalled();
+
+    // performAndroidHapticsAsync 미제공 환경에서는 기존 selectionAsync/impactAsync로 안전 폴백
+    const androidFallback = createPhase2SensoryController({
+      platform: () => 'android',
+      isReduceMotion: () => false,
+      now: () => clock,
+      loadExpoHaptics: () => ({
+        ImpactFeedbackStyle: { Light: 'light', Medium: 'medium' },
+        selectionAsync,
+        impactAsync,
+      }),
+      loadExpoAudio: () => null,
+    });
+
+    expect(androidFallback.triggerHapticCue('stone_select')).toBe(true);
+    expect(selectionAsync).toHaveBeenCalledTimes(1);
+    clock += 200;
+    expect(androidFallback.triggerHapticCue('seal_stamp')).toBe(true);
+    expect(impactAsync).toHaveBeenLastCalledWith('medium');
   });
 });

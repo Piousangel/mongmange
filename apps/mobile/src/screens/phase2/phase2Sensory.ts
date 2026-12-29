@@ -1,7 +1,9 @@
 // Phase 2 딥 크래프트 감각 엔진(유기적 마이크로 햅틱 & 부드러운 밤 사운드스케이프 리듬).
 // - package.json 무변경: 이미 설치된 expo-haptics · expo-audio 및 번들 Foley(.m4a/.wav)를 지연·안전 래퍼로 사용한다.
 // - quiet === true(K3 위기/애도 모드)에서는 모든 햅틱과 효과음·환경음을 즉시 음소거해 과자극을 차단한다.
-// - 웹 환경에서는 번들 HTML5 Audio + 부드러운 Web Audio 저주파 필터 신스 폴백을 제공하며, 무음/권한 오류 시 0-crash fail-safe.
+// - [H-1] 네이티브 expo-audio 원샷 플레이어는 playbackStatusUpdate(didJustFinish) + 안전 타임아웃(1500ms) + 동시 상한(4)으로 1회 멱등 dispose(remove)를 보장한다.
+// - [M-2] 웹 HTML5 Audio 거부 시 synthFallback으로 마지막 fadeTo 램프를 인계하고, 종료 시 모든 Web Audio 노드를 disconnect한다.
+// - [L-1] Android에서는 performAndroidHapticsAsync를 우선 사용하고 미지원 시 selectionAsync/impactAsync로 폴백한다.
 import { Platform } from 'react-native';
 import type { NightAmbientId } from '../../raising';
 import { isReduceMotion } from '../../render/reduceMotion';
@@ -30,17 +32,26 @@ export interface ExpoHapticsModuleLike {
   };
   selectionAsync?: () => Promise<void>;
   impactAsync?: (style?: string) => Promise<void>;
+  performAndroidHapticsAsync?: (type: string) => Promise<void>;
 }
 
-interface ExpoAudioPlayerLike {
+export interface ExpoAudioPlaybackStatus {
+  readonly didJustFinish?: boolean;
+}
+
+export interface ExpoAudioPlayerLike {
   loop: boolean;
   volume: number;
   play: () => void;
-  pause: () => void;
+  pause?: () => void;
   remove?: () => void;
+  addListener?: (
+    event: 'playbackStatusUpdate',
+    cb: (status: ExpoAudioPlaybackStatus) => void,
+  ) => { remove?: () => void } | void;
 }
 
-interface ExpoAudioModuleLike {
+export interface ExpoAudioModuleLike {
   createAudioPlayer?: (source: unknown) => ExpoAudioPlayerLike;
   setAudioModeAsync?: (mode: Record<string, unknown>) => Promise<void>;
 }
@@ -51,10 +62,23 @@ export interface Phase2SensoryDeps {
   readonly now: () => number;
   readonly loadExpoHaptics: () => ExpoHapticsModuleLike | null;
   readonly loadExpoAudio: () => ExpoAudioModuleLike | null;
+  readonly loadToneSource?: (cue: Phase2HapticCue) => unknown;
+  readonly oneshotTimeoutMs?: number;
   readonly playToneFeedback?: (cue: Phase2HapticCue) => boolean;
 }
 
 const MIN_HAPTIC_GAP_MS = 65;
+export const MAX_ACTIVE_ONESHOTS = 4;
+export const ONESHOT_CLEANUP_TIMEOUT_MS = 1500;
+
+/** Android 시스템 터치 피드백 설정을 따르는 performAndroidHapticsAsync 매핑 */
+const ANDROID_HAPTIC_BY_CUE: Readonly<Record<Phase2HapticCue, string>> = {
+  stone_select: 'segment-frequent-tick',
+  ink_grind_light: 'context-click',
+  ink_grind_medium: 'virtual-key',
+  gentle_touch: 'context-click',
+  seal_stamp: 'virtual-key',
+};
 
 function swallowAsync(maybePromise: unknown): void {
   if (maybePromise && typeof (maybePromise as PromiseLike<unknown>).then === 'function') {
@@ -131,7 +155,7 @@ function loadGestureToneSource(cue: Phase2HapticCue): unknown {
   }
 }
 
-interface WebAudioContextLike {
+export interface WebAudioContextLike {
   readonly state?: string;
   readonly currentTime: number;
   readonly sampleRate: number;
@@ -141,8 +165,10 @@ interface WebAudioContextLike {
     type: string;
     frequency: { setValueAtTime: (v: number, t: number) => void; exponentialRampToValueAtTime: (v: number, t: number) => void };
     connect: (dest: unknown) => void;
+    disconnect?: () => void;
     start: (t?: number) => void;
     stop: (t?: number) => void;
+    onended?: (() => void) | null;
   };
   createGain: () => {
     gain: {
@@ -152,12 +178,14 @@ interface WebAudioContextLike {
       exponentialRampToValueAtTime: (v: number, t: number) => void;
     };
     connect: (dest: unknown) => void;
+    disconnect?: () => void;
   };
   createBiquadFilter: () => {
     type: string;
     frequency: { setValueAtTime: (v: number, t: number) => void };
     Q: { setValueAtTime: (v: number, t: number) => void };
     connect: (dest: unknown) => void;
+    disconnect?: () => void;
   };
   createBuffer: (channels: number, length: number, sampleRate: number) => {
     getChannelData: (ch: number) => Float32Array;
@@ -166,6 +194,7 @@ interface WebAudioContextLike {
     buffer: unknown;
     loop: boolean;
     connect: (dest: unknown) => void;
+    disconnect?: () => void;
     start: (t?: number) => void;
     stop: (t?: number) => void;
   };
@@ -193,7 +222,7 @@ function getWebAudioContext(): WebAudioContextLike | null {
   }
 }
 
-/** 웹 사용자 제스처 시 아주 여린 먹물·목탁 톤 피드백(무음/헤드리스 0-crash) */
+/** 웹 사용자 제스처 시 아주 여린 먹물·목탁 톤 피드백(무음/헤드리스 0-crash + 종료 후 노드 disconnect) */
 function playWebGestureTone(cue: Phase2HapticCue): boolean {
   const ctx = getWebAudioContext();
   if (!ctx) return false;
@@ -244,6 +273,15 @@ function playWebGestureTone(cue: Phase2HapticCue): boolean {
       return false;
     }
 
+    osc.onended = () => {
+      try {
+        osc.disconnect?.();
+        filter.disconnect?.();
+        gain.disconnect?.();
+      } catch {
+        // 이미 해제됨
+      }
+    };
     osc.connect(filter);
     filter.connect(gain);
     gain.connect(ctx.destination);
@@ -258,21 +296,40 @@ function playWebGestureTone(cue: Phase2HapticCue): boolean {
 export interface Phase2SensoryController {
   triggerHapticCue: (cue: Phase2HapticCue, options?: Phase2SensoryOptions) => boolean;
   triggerSensory: (cue: Phase2HapticCue, options?: Phase2SensoryOptions) => Phase2SensoryResult;
+  disposeAllOneshots: () => void;
 }
 
 export function createPhase2SensoryController(deps: Phase2SensoryDeps): Phase2SensoryController {
   let lastHapticAt = -Infinity;
+  const activeOneshots: Array<() => void> = [];
+  const timeoutMs = deps.oneshotTimeoutMs ?? ONESHOT_CLEANUP_TIMEOUT_MS;
+  const resolveToneSource = deps.loadToneSource ?? loadGestureToneSource;
+
+  const disposeAllOneshots = () => {
+    while (activeOneshots.length > 0) {
+      const dispose = activeOneshots.shift();
+      dispose?.();
+    }
+  };
 
   const triggerHapticCue = (cue: Phase2HapticCue, options?: Phase2SensoryOptions): boolean => {
     try {
       if (options?.quiet) return false;
       if (deps.isReduceMotion()) return false;
-      if (deps.platform() === 'web') return false;
+      const os = deps.platform();
+      if (os === 'web') return false;
       const nowMs = deps.now();
       if (nowMs - lastHapticAt < MIN_HAPTIC_GAP_MS) return false;
 
       const mod = deps.loadExpoHaptics();
       if (!mod) return false;
+
+      // [L-1] Android: performAndroidHapticsAsync 우선 사용(시스템 터치 피드백 존중), 미지원 시 기존 분기 폴백
+      if (os === 'android' && typeof mod.performAndroidHapticsAsync === 'function') {
+        swallowAsync(mod.performAndroidHapticsAsync(ANDROID_HAPTIC_BY_CUE[cue]));
+        lastHapticAt = nowMs;
+        return true;
+      }
 
       if (cue === 'stone_select' && typeof mod.selectionAsync === 'function') {
         swallowAsync(mod.selectionAsync());
@@ -311,13 +368,62 @@ export function createPhase2SensoryController(deps: Phase2SensoryDeps): Phase2Se
         return playWebGestureTone(cue);
       }
       const audioMod = deps.loadExpoAudio();
-      const source = loadGestureToneSource(cue);
+      const source = resolveToneSource(cue);
       if (!audioMod?.createAudioPlayer || !source) return false;
+
+      // [H-1] 동시 활성 원샷 플레이어 상한 초과 시 가장 오래된 핸들부터 즉시 해제
+      while (activeOneshots.length >= MAX_ACTIVE_ONESHOTS) {
+        const oldest = activeOneshots.shift();
+        oldest?.();
+      }
+
       const player = audioMod.createAudioPlayer(source);
-      player.loop = false;
-      player.volume = cue === 'seal_stamp' ? 0.24 : 0.18;
-      player.play();
-      return true;
+      let disposed = false;
+      let sub: { remove?: () => void } | void;
+      let fallbackTimer: ReturnType<typeof setTimeout> | null = null;
+
+      const dispose = () => {
+        if (disposed) return;
+        disposed = true;
+        if (fallbackTimer !== null) {
+          clearTimeout(fallbackTimer);
+          fallbackTimer = null;
+        }
+        const idx = activeOneshots.indexOf(dispose);
+        if (idx >= 0) activeOneshots.splice(idx, 1);
+        try {
+          sub?.remove?.();
+        } catch {
+          // 리스너 해제 오류 무시
+        }
+        try {
+          player.pause?.();
+        } catch {
+          // 일시정지 오류 무시
+        }
+        try {
+          player.remove?.();
+        } catch {
+          // 네이티브 핸들 해제 오류 무시
+        }
+      };
+
+      activeOneshots.push(dispose);
+      try {
+        sub = player.addListener?.('playbackStatusUpdate', (status) => {
+          if (status?.didJustFinish) {
+            dispose();
+          }
+        });
+        fallbackTimer = setTimeout(dispose, Math.max(20, timeoutMs));
+        player.loop = false;
+        player.volume = cue === 'seal_stamp' ? 0.24 : 0.18;
+        player.play();
+        return true;
+      } catch {
+        dispose();
+        return false;
+      }
     } catch {
       return false;
     }
@@ -333,6 +439,7 @@ export function createPhase2SensoryController(deps: Phase2SensoryDeps): Phase2Se
       const soundFired = triggerSoundCue(cue, options);
       return { hapticFired, soundFired };
     },
+    disposeAllOneshots,
   };
 }
 
@@ -344,9 +451,25 @@ export const phase2Sensory: Phase2SensoryController = createPhase2SensoryControl
   loadExpoAudio: loadDefaultExpoAudio,
 });
 
-interface AmbientStreamHandle {
+export interface AmbientStreamHandle {
   fadeTo: (targetVolume: number, durationMs: number, onDone?: () => void) => void;
   stopImmediate: () => void;
+}
+
+export interface HtmlAudioElementLike {
+  loop: boolean;
+  preload: string;
+  volume: number;
+  currentTime: number;
+  src: string;
+  play: () => Promise<void> | void;
+  pause: () => void;
+}
+
+export interface WebHtmlAmbientDeps {
+  readonly createHtmlAudio?: (uri: string) => HtmlAudioElementLike;
+  readonly resolveUri?: (ambientId: Exclude<NightAmbientId, 'quiet'>) => string | null;
+  readonly createSynthFallback?: (ambientId: Exclude<NightAmbientId, 'quiet'>) => AmbientStreamHandle | null;
 }
 
 export interface NightSoundscapeDeps {
@@ -360,8 +483,11 @@ export interface NightSoundscapeController {
   getActiveAmbient: () => NightAmbientId;
 }
 
-function createWebSynthAmbientHandle(ambientId: Exclude<NightAmbientId, 'quiet'>): AmbientStreamHandle | null {
-  const ctx = getWebAudioContext();
+export function createWebSynthAmbientHandle(
+  ambientId: Exclude<NightAmbientId, 'quiet'>,
+  ctxOverride?: WebAudioContextLike | null,
+): AmbientStreamHandle | null {
+  const ctx = ctxOverride !== undefined ? ctxOverride : getWebAudioContext();
   if (!ctx) return null;
   try {
     const sampleRate = ctx.sampleRate || 44100;
@@ -430,6 +556,22 @@ function createWebSynthAmbientHandle(ambientId: Exclude<NightAmbientId, 'quiet'>
         } catch {
           // 이미 중지됨
         }
+        // [M-2] Web Audio 그래프 누수 방지를 위해 모든 노드를 안전하게 disconnect
+        try {
+          src.disconnect?.();
+        } catch {
+          // 연결 해제 오류 무시
+        }
+        try {
+          filter.disconnect?.();
+        } catch {
+          // 연결 해제 오류 무시
+        }
+        try {
+          gain.disconnect?.();
+        } catch {
+          // 연결 해제 오류 무시
+        }
       },
     };
   } catch {
@@ -437,19 +579,33 @@ function createWebSynthAmbientHandle(ambientId: Exclude<NightAmbientId, 'quiet'>
   }
 }
 
-function createWebHtmlAmbientHandle(ambientId: Exclude<NightAmbientId, 'quiet'>): AmbientStreamHandle | null {
-  if (!isWebBrowser()) return null;
-  if (typeof Audio !== 'undefined') {
-    const uri = resolveWebAssetUri(loadAmbientFoleySource(ambientId));
+export function createWebHtmlAmbientHandle(
+  ambientId: Exclude<NightAmbientId, 'quiet'>,
+  deps?: WebHtmlAmbientDeps,
+): AmbientStreamHandle | null {
+  const createSynth = deps?.createSynthFallback ?? ((id) => createWebSynthAmbientHandle(id));
+  const hasCustomAudio = Boolean(deps?.createHtmlAudio);
+  if (!hasCustomAudio && !isWebBrowser()) return null;
+
+  if (hasCustomAudio || typeof Audio !== 'undefined') {
+    const uri = deps?.resolveUri
+      ? deps.resolveUri(ambientId)
+      : resolveWebAssetUri(loadAmbientFoleySource(ambientId));
     if (uri) {
       try {
-        const el = new Audio(uri);
+        const el: HtmlAudioElementLike = deps?.createHtmlAudio
+          ? deps.createHtmlAudio(uri)
+          : new Audio(uri);
         el.loop = true;
         el.preload = 'auto';
         el.volume = 0;
-        let closed = false;
+        let stopped = false;
         let rampTimer: ReturnType<typeof setInterval> | null = null;
         let synthFallback: AmbientStreamHandle | null = null;
+        let hasPendingFade = false;
+        let lastTargetVol = 0;
+        let lastDurationMs = 0;
+        let lastOnDone: (() => void) | undefined;
 
         const clearRamp = () => {
           if (rampTimer !== null) {
@@ -458,15 +614,24 @@ function createWebHtmlAmbientHandle(ambientId: Exclude<NightAmbientId, 'quiet'>)
           }
         };
 
+        // [M-2] el.play() 거부 시 진행 중 rampTimer 정리 후 synthFallback으로 마지막 볼륨 램프 인계
         void Promise.resolve(el.play()).catch(() => {
-          if (!closed && !synthFallback) {
-            synthFallback = createWebSynthAmbientHandle(ambientId);
+          clearRamp();
+          if (stopped || synthFallback) return;
+          synthFallback = createSynth(ambientId);
+          if (synthFallback && hasPendingFade) {
+            synthFallback.fadeTo(lastTargetVol, lastDurationMs, lastOnDone);
           }
         });
 
         return {
           fadeTo: (targetVolume, durationMs, onDone) => {
-            if (closed) return;
+            if (stopped) return;
+            hasPendingFade = true;
+            lastTargetVol = targetVolume;
+            lastDurationMs = durationMs;
+            lastOnDone = onDone;
+
             if (synthFallback) {
               synthFallback.fadeTo(targetVolume, durationMs, onDone);
               return;
@@ -477,7 +642,7 @@ function createWebHtmlAmbientHandle(ambientId: Exclude<NightAmbientId, 'quiet'>)
             const steps = Math.max(1, Math.round(durationMs / 40));
             let step = 0;
             rampTimer = setInterval(() => {
-              if (closed) {
+              if (stopped) {
                 clearRamp();
                 return;
               }
@@ -495,8 +660,10 @@ function createWebHtmlAmbientHandle(ambientId: Exclude<NightAmbientId, 'quiet'>)
             }, 40);
           },
           stopImmediate: () => {
-            if (closed) return;
-            closed = true;
+            if (stopped) return;
+            stopped = true;
+            hasPendingFade = false;
+            lastOnDone = undefined;
             clearRamp();
             synthFallback?.stopImmediate();
             synthFallback = null;
@@ -515,7 +682,7 @@ function createWebHtmlAmbientHandle(ambientId: Exclude<NightAmbientId, 'quiet'>)
       }
     }
   }
-  return createWebSynthAmbientHandle(ambientId);
+  return createSynth(ambientId);
 }
 
 function createNativeAmbientHandle(ambientId: Exclude<NightAmbientId, 'quiet'>): AmbientStreamHandle | null {
@@ -579,7 +746,7 @@ function createNativeAmbientHandle(ambientId: Exclude<NightAmbientId, 'quiet'>):
         clearRamp();
         try {
           player.volume = 0;
-          player.pause();
+          player.pause?.();
           player.remove?.();
         } catch {
           // 이미 해제됨
