@@ -63,7 +63,7 @@ import { cancelMealNudgeOnOpen, syncMealNudgeOnBackground } from './mealNudgeFlo
 import { boot, devSleepCycle, dispatch, getSnapshot, getV3, goBackground, goForeground, install, isV3Mode, now, onEffects, readBusyOpenNow, saveBusyOpenNow, setMeta, takeBootGreeting, tickNow, tzOffsetNow, useGame } from './store';
 import { InkstoneSheet, WordSheet, type WordPick } from '../screens/V3Sheets';
 import { CrisisContactsSheet, CrisisNote } from '../screens/CrisisSheet';
-import { CRISIS_SESSION_INITIAL, crisisOnWake, dismissCrisisNote, isCrisisDay, isCrisisRestrictedCard, onCrisisInterpretation, type CrisisSessionState } from './crisisFlow';
+import { CRISIS_SESSION_INITIAL, crisisOnWake, dismissCrisisNote, isCrisisDay, isCrisisRestrictedCard, markCrisisDay, onCrisisInterpretation, type CrisisSessionState } from './crisisFlow';
 import { CUE, DRINK_MS, ECHO_MS, cueLength } from '../render/answer';
 import type { V3Home } from '../screens/GameHome';
 import {
@@ -1760,12 +1760,19 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
             mongName={state.name?.text ?? undefined}
             tzOffsetMin={tzOffsetNow()}
             locale={locale}
+            onCrisisTriggered={() => {
+              const nextCrisis = markCrisisDay(crisisSessionRef.current, state.dayIndex);
+              if (nextCrisis !== crisisSessionRef.current) {
+                crisisSessionRef.current = nextCrisis;
+                setCrisisSession(nextCrisis);
+              }
+            }}
             onBackToClassic={() => {
               setPhase1Open(false);
               syncWidgetValue(state, {
                 nowMs: nowT,
                 mourn: mournNow,
-                crisis: isCrisisDay(crisisSession, state.dayIndex),
+                crisis: isCrisisDay(crisisSessionRef.current, state.dayIndex),
                 locale,
                 inkMoodId: getStageAState().activeMood,
               });

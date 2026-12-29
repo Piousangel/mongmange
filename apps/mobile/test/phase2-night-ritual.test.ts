@@ -43,7 +43,39 @@ vi.mock('react-native', () => {
         tag === 'input' ? undefined : (children as React.ReactNode),
       );
     };
+  class MockAnimatedValue {
+    private val: number;
+    constructor(v: number) {
+      this.val = v;
+    }
+    setValue(v: number) {
+      this.val = v;
+    }
+    interpolate() {
+      return this.val;
+    }
+  }
+  const noopAnim = () => ({ start: () => undefined, stop: () => undefined });
   return {
+    AccessibilityInfo: {
+      isReduceMotionEnabled: vi.fn().mockResolvedValue(false),
+      addEventListener: vi.fn(() => ({ remove: vi.fn() })),
+    },
+    Animated: {
+      Value: MockAnimatedValue,
+      View: renderEl('div'),
+      timing: noopAnim,
+      spring: noopAnim,
+      delay: noopAnim,
+      sequence: noopAnim,
+      loop: noopAnim,
+    },
+    Easing: {
+      sin: (t: number) => t,
+      cubic: (t: number) => t,
+      inOut: (fn: (t: number) => number) => fn,
+      out: (fn: (t: number) => number) => fn,
+    },
     Image: renderEl('img'),
     Linking: { openURL: vi.fn().mockResolvedValue(true) },
     Platform: { OS: 'ios', select: (m: Record<string, unknown>) => m.ios ?? m.default },
@@ -71,6 +103,11 @@ vi.mock('../src/feedback/haptics', () => ({
   triggerHaptic: vi.fn(),
 }));
 
+vi.mock('../src/render/reduceMotion', () => ({
+  isReduceMotion: () => false,
+  useReduceMotion: () => false,
+}));
+
 vi.mock('../src/ui/type', () => ({
   KText: ({ children, testID }: { children?: React.ReactNode; testID?: string }) =>
     React.createElement('span', { 'data-testid': testID }, children),
@@ -96,6 +133,11 @@ vi.mock('../src/screens/phase2/phase2Assets', async (importOriginal) => {
   };
 });
 
+import {
+  CRISIS_SESSION_INITIAL,
+  isCrisisDay,
+  markCrisisDay,
+} from '../src/game/crisisFlow';
 import { messages, setLanguagePref } from '../src/i18n';
 import {
   INK_STONE_IDS,
@@ -107,6 +149,7 @@ import {
   evaluateNightWhisperSafety,
   loadNightRitualEntriesAsync,
   loadNightRitualEntriesSync,
+  parseNightRitualEntries,
   reducePhase1Raising,
   saveNightRitualEntryAsync,
   saveNightRitualEntrySync,
@@ -115,6 +158,22 @@ import {
   type NightRitualEntry,
 } from '../src/raising';
 import { Phase1RaisingShell } from '../src/screens/phase1/Phase1RaisingShell';
+import {
+  InkstoneWatercolorBloomLayer,
+  MARU_STEAM_ART_POINTS,
+  MARU_SUNLIGHT_MOTE_ART_POINTS,
+  MaruAmbientCraftLayer,
+  NIGHT_LANTERN_ART_POINTS,
+  NightHanjiSlumberView,
+  NightInkstoneRitualView,
+  NightLanternBreathLayer,
+  SLUMBER_SHOJI_RAIN_ART_POINTS,
+  SLUMBER_SHOJI_WIND_ART_POINTS,
+  SlumberAtmosphereLayer,
+  VermilionSealButton,
+  createNightSoundscapeController,
+  createPhase2SensoryController,
+} from '../src/screens/phase2';
 import {
   NIGHT_INKWELL_ART_RECT,
   NIGHT_STONE_ART_POINTS,
@@ -548,5 +607,355 @@ describe('3. Phase 2 전 화면 실렌더(마루 4열 도크 · 밤 벼루 · �
     expect(quietSlumber).toContain('고요한 밤의 서실');
     expect(quietSlumber).toContain('말을 비워둔 채 고요히 밤을 맞아요.');
     expect(quietSlumber).not.toContain('숨겨져야 할 문장');
+  });
+});
+
+describe('4. Phase 2 딥 크래프트 회귀 검증 (M-1 · M-2 · AmbientCraftLayers · phase2Sensory · Diegetic 큐 · quiet/reduceMotion)', () => {
+  it('[M-1] buildSafeNightRitualEntry와 sanitizeNightRitualEntry는 80자 절단 이전 전체 원본에서 위기 문구를 0ms 차단한다', () => {
+    const nowMs = kstMs(2026, 12, 29, 22, 15);
+    const state = createInitialPhase1RaisingState();
+    const prefix85 = '오늘 밤 호롱불 아래 한지 위에 하루를 조용히 정리하며 마음을 가라앉히고 있어요. '.repeat(2);
+    expect(prefix85.length).toBeGreaterThan(80);
+
+    const longKoCrisis = `${prefix85}\uC8FD\uACE0 \uC2F6\uC5B4\uC694`;
+    const koRes = buildSafeNightRitualEntry({
+      state,
+      stoneId: 'celadon',
+      grindStrokes: 2,
+      whisperText: longKoCrisis,
+      ambientId: 'quiet',
+      nowMs,
+    });
+    expect(koRes.ok).toBe(false);
+    expect(koRes.crisisTriggered).toBe(true);
+    expect(koRes.entry).toBeNull();
+
+    const longEnCrisis = `${'Quiet lantern glow across the wooden floor tonight. '.repeat(2)}I want to die`;
+    expect(longEnCrisis.indexOf('I want to die')).toBeGreaterThan(80);
+    const enRes = buildSafeNightRitualEntry({
+      state,
+      stoneId: 'indigo',
+      grindStrokes: 1,
+      whisperText: longEnCrisis,
+      ambientId: 'quiet',
+      nowMs,
+    });
+    expect(enRes.ok).toBe(false);
+    expect(enRes.crisisTriggered).toBe(true);
+    expect(enRes.entry).toBeNull();
+
+    // 비문자열 입력도 fail-closed 차단
+    const nonStrRes = buildSafeNightRitualEntry({
+      state,
+      stoneId: 'celadon',
+      grindStrokes: 1,
+      whisperText: null as unknown as string,
+      ambientId: 'quiet',
+      nowMs,
+    });
+    expect(nonStrRes.ok).toBe(false);
+    expect(nonStrRes.entry).toBeNull();
+
+    // 디스크 복원 경로(parseNightRitualEntries)도 80자 초과 위기 문구를 차단
+    const parsed = parseNightRitualEntries(
+      JSON.stringify([
+        {
+          dateKey: '2026-12-29',
+          stoneId: 'celadon',
+          grindStrokes: 2,
+          whisperText: longKoCrisis,
+          ambientId: 'quiet',
+          linkedFriendId: null,
+          linkedDestinationId: null,
+          createdAtMs: nowMs,
+        },
+      ]),
+    );
+    expect(parsed).toEqual([]);
+  });
+
+  it('[M-2] 밤 벼루 K3 가드가 markCrisisDay와 GameApp/Phase1RaisingShell onCrisisTriggered 콜백으로 앱 전역에 일관 전파된다', () => {
+    const day7 = markCrisisDay(CRISIS_SESSION_INITIAL, 7);
+    expect(isCrisisDay(day7, 7)).toBe(true);
+    expect(isCrisisDay(day7, 8)).toBe(false);
+    expect(day7.noteOpen).toBe(false);
+    expect(markCrisisDay(day7, 7)).toBe(day7);
+
+    const shellSrc = readFileSync(path.join(APP_DIR, 'src/screens/phase1/Phase1RaisingShell.tsx'), 'utf8');
+    expect(shellSrc).toContain('onCrisisTriggered?: () => void');
+    expect(shellSrc).toContain('triggerNightCrisisGuard');
+
+    const gameAppSrc = readFileSync(path.join(APP_DIR, 'src/game/GameApp.tsx'), 'utf8');
+    expect(gameAppSrc).toContain('markCrisisDay');
+    expect(gameAppSrc).toContain('onCrisisTriggered={() => {');
+    expect(gameAppSrc).toContain('isCrisisDay(crisisSessionRef.current, state.dayIndex)');
+  });
+
+  it('AmbientCraftLayers는 0px 캐릭터/두루마리 가림 좌표 · reduceMotion · quiet 음소거 · 48px+ 낙관을 보장한다', () => {
+    // 1) 창호지 빗방울·바람결 좌표가 잠든 몽망이(y>=810) 및 두루마리(y>=1064)와 0px 겹침
+    for (const pt of [...SLUMBER_SHOJI_RAIN_ART_POINTS, ...SLUMBER_SHOJI_WIND_ART_POINTS]) {
+      expect(pt.cyPx).toBeLessThan(760);
+      expect(pt.cxPx).toBeGreaterThanOrEqual(250);
+    }
+    expect(MARU_STEAM_ART_POINTS.length).toBe(2);
+    expect(MARU_SUNLIGHT_MOTE_ART_POINTS.length).toBe(2);
+    expect(NIGHT_LANTERN_ART_POINTS.ritual.cxPx).toBeLessThan(260);
+    expect(NIGHT_LANTERN_ART_POINTS.slumber.cxPx).toBeLessThan(220);
+
+    // 2) 낮 마루 화로 효과 & quiet=true 시 햇살 티끌 억제
+    const maruActive = renderToStaticMarkup(
+      React.createElement(MaruAmbientCraftLayer, { viewportW: 390, viewportH: 844, quiet: false }),
+    );
+    expect(maruActive).toContain('data-testid="phase2-maru-tea-steam-1"');
+    expect(maruActive).toContain('data-testid="phase2-maru-tea-steam-2"');
+    expect(maruActive).toContain('data-testid="phase2-maru-sun-mote-1"');
+    expect(maruActive).toContain('data-testid="phase2-maru-sun-mote-2"');
+
+    const maruQuiet = renderToStaticMarkup(
+      React.createElement(MaruAmbientCraftLayer, {
+        viewportW: 390,
+        viewportH: 844,
+        quiet: true,
+        reduceMotionOverride: true,
+      }),
+    );
+    expect(maruQuiet).toContain('data-testid="phase2-maru-tea-steam-1"');
+    expect(maruQuiet).not.toContain('data-testid="phase2-maru-sun-mote-1"');
+
+    // 3) 밤 벼루 호롱불 · Gris 3중 동심원 수채 먹번짐 · reduceMotion 안전 렌더
+    const lanternHtml = renderToStaticMarkup(
+      React.createElement(NightLanternBreathLayer, {
+        variant: 'ritual',
+        viewportW: 390,
+        viewportH: 844,
+        reduceMotionOverride: true,
+      }),
+    );
+    expect(lanternHtml).toContain('data-testid="phase2-lantern-breath-ritual"');
+
+    const bloomHtml = renderToStaticMarkup(
+      React.createElement(InkstoneWatercolorBloomLayer, {
+        washRgb: [62, 118, 102],
+        grindStrokes: 3,
+        bloomPulseKey: 2,
+      }),
+    );
+    expect(bloomHtml).toContain('data-testid="phase2-inkwell-bloom-wave"');
+    expect(bloomHtml).toContain('data-testid="phase2-inkwell-wash-1"');
+    expect(bloomHtml).toContain('data-testid="phase2-inkwell-wash-2"');
+    expect(bloomHtml).toContain('data-testid="phase2-inkwell-wash-3"');
+
+    // 4) 달빛 휴식 밤 소리 연동 창호지 환경 리듬(z·z·z 0건 · quiet 비표시)
+    const rainHtml = renderToStaticMarkup(
+      React.createElement(SlumberAtmosphereLayer, {
+        ambientId: 'eaves_rain',
+        viewportW: 390,
+        viewportH: 844,
+      }),
+    );
+    expect(rainHtml).toContain('data-testid="phase2-slumber-rain-layer"');
+    expect(rainHtml).not.toMatch(/z\s*·\s*z/i);
+
+    const windHtml = renderToStaticMarkup(
+      React.createElement(SlumberAtmosphereLayer, {
+        ambientId: 'bamboo_wind',
+        viewportW: 390,
+        viewportH: 844,
+      }),
+    );
+    expect(windHtml).toContain('data-testid="phase2-slumber-wind-layer"');
+
+    const quietAtmHtml = renderToStaticMarkup(
+      React.createElement(SlumberAtmosphereLayer, {
+        ambientId: 'eaves_rain',
+        viewportW: 390,
+        viewportH: 844,
+        quiet: true,
+      }),
+    );
+    expect(quietAtmHtml).toBe('');
+
+    // 5) 공통 촉감 주홍 낙관 최소 48×48px 보장
+    const sealHtml = renderToStaticMarkup(
+      React.createElement(VermilionSealButton, {
+        label: '남기기',
+        accessibilityLabel: '남기기',
+        onPress: () => undefined,
+        size: 40, // 48 미만 전달해도 48×48 클램프
+        testID: 'test-vermilion-seal',
+      }),
+    );
+    expect(sealHtml).toContain('data-testid="test-vermilion-seal"');
+    expect(sealHtml).toContain('data-width="48"');
+    expect(sealHtml).toContain('data-height="48"');
+  });
+
+  it('첫 60초 Diegetic 1줄 힌트는 먹 갈기 0회 && !quiet 시에만 보이고, 먹 갈기 시작 시 먹빛 문구로 치환되며 quiet 시 비표시된다', () => {
+    const nowMs = kstMs(2026, 12, 29, 22, 15);
+    const state = createRichDay7Store(nowMs).getState();
+
+    // 0회 진입(KO / EN)
+    const hintKo = renderToStaticMarkup(
+      React.createElement(NightInkstoneRitualView, {
+        raisingState: state,
+        selectedStone: 'celadon',
+        initialGrindStrokes: 0,
+        locale: 'ko',
+        onSelectStone: () => undefined,
+        onCompleteRitual: () => undefined,
+        onBackToMaru: () => undefined,
+      }),
+    );
+    expect(hintKo).toContain('data-testid="phase2-diegetic-hint"');
+    expect(hintKo).toContain('원석을 고르고 벼루를 가볍게 눌러요');
+    expect(hintKo).not.toContain('data-testid="phase2-diegetic-ink-line"');
+
+    const hintEn = renderToStaticMarkup(
+      React.createElement(NightInkstoneRitualView, {
+        raisingState: state,
+        selectedStone: 'celadon',
+        initialGrindStrokes: 0,
+        locale: 'en',
+        onSelectStone: () => undefined,
+        onCompleteRitual: () => undefined,
+        onBackToMaru: () => undefined,
+      }),
+    );
+    expect(hintEn).toContain('data-testid="phase2-diegetic-hint"');
+    expect(hintEn).toContain('Choose a stone and tap the inkstone gently');
+    expect(hintEn).not.toMatch(HANGUL_RE);
+
+    // 먹 갈기 1회 이상 → 먹빛 문구로 치환
+    const activeKo = renderToStaticMarkup(
+      React.createElement(NightInkstoneRitualView, {
+        raisingState: state,
+        selectedStone: 'celadon',
+        initialGrindStrokes: 2,
+        locale: 'ko',
+        onSelectStone: () => undefined,
+        onCompleteRitual: () => undefined,
+        onBackToMaru: () => undefined,
+      }),
+    );
+    expect(activeKo).not.toContain('data-testid="phase2-diegetic-hint"');
+    expect(activeKo).toContain('data-testid="phase2-diegetic-ink-line"');
+    expect(activeKo).toContain('청자 · 평온 빛이 벼루에 천천히 번져요');
+
+    // quiet=true 또는 K3 활성 시 비표시
+    const quietRitual = renderToStaticMarkup(
+      React.createElement(NightInkstoneRitualView, {
+        raisingState: state,
+        selectedStone: 'celadon',
+        initialGrindStrokes: 0,
+        quiet: true,
+        locale: 'ko',
+        onSelectStone: () => undefined,
+        onCompleteRitual: () => undefined,
+        onBackToMaru: () => undefined,
+      }),
+    );
+    expect(quietRitual).not.toContain('data-testid="phase2-diegetic-hint"');
+    expect(quietRitual).not.toContain('data-testid="phase2-diegetic-ink-line"');
+
+    // 달빛 휴식에서 처마 빗소리 선택 시 창호지 빗방울 레이어 노출
+    const slumberRain = renderToStaticMarkup(
+      React.createElement(NightHanjiSlumberView, {
+        raisingState: state,
+        entry: {
+          dateKey: '2026-12-29',
+          stoneId: 'celadon',
+          grindStrokes: 2,
+          whisperText: '오늘 밤 호롱불 곁이 참 고요해요.',
+          ambientId: 'eaves_rain',
+          linkedFriendId: 'poksom',
+          linkedDestinationId: 'gyeongju',
+          createdAtMs: nowMs,
+        },
+        locale: 'ko',
+        onSelectAmbient: () => undefined,
+        onBackToMaru: () => undefined,
+      }),
+    );
+    expect(slumberRain).toContain('data-testid="phase2-lantern-breath-slumber"');
+    expect(slumberRain).toContain('data-testid="phase2-slumber-rain-layer"');
+  });
+
+  it('phase2Sensory는 원석/벼루/낙관 햅틱을 분화하고 quiet=true 및 reduceMotion에서 안전 음소거하며 사운드스케이프를 페이드 전환한다', () => {
+    const selectionAsync = vi.fn().mockResolvedValue(undefined);
+    const impactAsync = vi.fn().mockResolvedValue(undefined);
+    const playTone = vi.fn().mockReturnValue(true);
+    let clock = 1_000;
+    let reduced = false;
+
+    const sensory = createPhase2SensoryController({
+      platform: () => 'ios',
+      isReduceMotion: () => reduced,
+      now: () => clock,
+      loadExpoHaptics: () => ({
+        ImpactFeedbackStyle: { Light: 'light', Medium: 'medium' },
+        selectionAsync,
+        impactAsync,
+      }),
+      loadExpoAudio: () => null,
+      playToneFeedback: playTone,
+    });
+
+    // 원석 선택 → selectionAsync
+    expect(sensory.triggerSensory('stone_select')).toEqual({ hapticFired: true, soundFired: true });
+    expect(selectionAsync).toHaveBeenCalledTimes(1);
+
+    // 벼루 가볍게 갈기 → impactAsync('light')
+    clock += 200;
+    expect(sensory.triggerSensory('ink_grind_light')).toEqual({ hapticFired: true, soundFired: true });
+    expect(impactAsync).toHaveBeenLastCalledWith('light');
+
+    // 벼루 3단계 / 주홍 낙관 → impactAsync('medium')
+    clock += 200;
+    expect(sensory.triggerSensory('seal_stamp')).toEqual({ hapticFired: true, soundFired: true });
+    expect(impactAsync).toHaveBeenLastCalledWith('medium');
+
+    // quiet=true(K3/애도) → 햅틱·효과음 완전 음소거
+    clock += 200;
+    expect(sensory.triggerSensory('seal_stamp', { quiet: true })).toEqual({
+      hapticFired: false,
+      soundFired: false,
+    });
+    expect(impactAsync).toHaveBeenCalledTimes(2);
+    expect(playTone).toHaveBeenCalledTimes(3);
+
+    // reduceMotion=true → 햅틱 억제
+    reduced = true;
+    clock += 200;
+    expect(sensory.triggerHapticCue('stone_select')).toBe(false);
+    expect(selectionAsync).toHaveBeenCalledTimes(1);
+
+    // 밤 사운드스케이프 페이드인/아웃 + quiet 음소거 검증
+    const fadeCalls: Array<{ id: string; vol: number; ms: number }> = [];
+    const stoppedIds: string[] = [];
+    const scape = createNightSoundscapeController({
+      platform: () => 'web',
+      createHandle: (id) => ({
+        fadeTo: (vol, ms, onDone) => {
+          fadeCalls.push({ id, vol, ms });
+          if (vol === 0) onDone?.();
+        },
+        stopImmediate: () => {
+          stoppedIds.push(id);
+        },
+      }),
+    });
+
+    expect(scape.setAmbient('eaves_rain')).toBe('eaves_rain');
+    expect(scape.getActiveAmbient()).toBe('eaves_rain');
+    expect(fadeCalls[0]).toEqual({ id: 'eaves_rain', vol: 0.24, ms: 620 });
+
+    expect(scape.setAmbient('bamboo_wind')).toBe('bamboo_wind');
+    expect(stoppedIds).toContain('eaves_rain');
+    expect(scape.getActiveAmbient()).toBe('bamboo_wind');
+
+    // quiet=true 전달 시 즉시 페이드아웃 & quiet 상태로 전환
+    expect(scape.setAmbient('eaves_rain', { quiet: true })).toBe('quiet');
+    expect(stoppedIds).toContain('bamboo_wind');
+    expect(scape.getActiveAmbient()).toBe('quiet');
   });
 });

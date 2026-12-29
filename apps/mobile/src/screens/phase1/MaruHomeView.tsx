@@ -1,9 +1,8 @@
 // Phase 1 낮 한옥 마루 · 뭉실단 친구 방문 메인 화면 (0-누끼 · 0-폼 한지 UI).
 // - maru-friends-visit.jpg(19.5:9) 무크롭 풀블리드 배경 위에 상단 한지 리본(top >= 58) + 하단 대사 띠/주홍 낙관/1열 도크(bottom >= 38).
 // - 찻향(찻잔 3칸) · 마음 온기(매화 3칸)는 선형 진척 바 없이 전통 기호로만 표기한다.
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { triggerHaptic } from '../../feedback/haptics';
 import { getLocale, t, type Locale } from '../../i18n';
 import {
   HEART_WARMTH_MAX,
@@ -14,6 +13,12 @@ import {
   type ResolvedGrowthState,
 } from '../../raising';
 import { KText, SANS, SERIF, track } from '../../ui/type';
+import {
+  HANJI_DEPTH_STYLES,
+  MaruAmbientCraftLayer,
+  VermilionSealButton,
+} from '../phase2/AmbientCraftLayers';
+import { phase2Sensory } from '../phase2/phase2Sensory';
 import { PHASE1_PALETTE, getPhase1SceneSource } from './phase1Assets';
 import { localizeCastName, localizeGrowthTitle, localizeVisitorGreeting } from './phase1LocaleText';
 
@@ -64,6 +69,9 @@ export function MaruHomeView({
   onBackToClassic,
 }: MaruHomeViewProps) {
   const insets = useSafeAreaInsets();
+  const dims = useWindowDimensions();
+  const viewportW = dims.width > 0 ? dims.width : 390;
+  const viewportH = dims.height > 0 ? dims.height : 844;
   const activeLocale = locale ?? getLocale();
   const topOffset = Math.max(insets.top + 10, 58);
   const bottomOffset = Math.max(insets.bottom + 14, 38);
@@ -97,15 +105,18 @@ export function MaruHomeView({
         accessibilityIgnoresInvertColors
       />
 
+      {/* 낮 마루 화로 효과: 소반 찻잔 찻김 2가닥(4.4s) + 창호지 마당 햇살 꽃잎 티끌 2개(0px 가림) */}
+      <MaruAmbientCraftLayer viewportW={viewportW} viewportH={viewportH} quiet={quiet} />
+
       {/* 상단 비-폼 한지 리본 (top >= 58px) */}
       <View style={[styles.topRibbonWrap, { top: topOffset }]} testID="phase1-top-hud">
-        <View style={styles.topRibbonOuter}>
-          <View style={styles.topRibbonInner}>
+        <View style={[styles.topRibbonOuter, HANJI_DEPTH_STYLES.ribbonOuter]}>
+          <View style={[styles.topRibbonInner, HANJI_DEPTH_STYLES.innerHighlight]}>
             <View style={styles.topLeft}>
               {onBackToClassic && (
                 <Pressable
                   onPress={() => {
-                    triggerHaptic('pet');
+                    phase2Sensory.triggerSensory('gentle_touch', { quiet });
                     onBackToClassic();
                   }}
                   style={styles.backStudyBtn}
@@ -178,18 +189,18 @@ export function MaruHomeView({
         </View>
       </View>
 
-      {/* 하단 대사 띠 + 우측 44x44 주홍 낙관 + 1열 이중 먹선 한지 도크 (bottom >= 38px) */}
+      {/* 하단 대사 띠 + 우측 48x48 주홍 낙관 + 1열 이중 먹선 한지 도크 (bottom >= 38px) */}
       {!overlayOpen && (
         <View style={[styles.bottomBand, { bottom: bottomOffset }]} testID="phase1-maru-bottom">
           <View style={styles.dialogueRow}>
             <Pressable
               onPress={() => {
                 if (primaryVisitor) {
-                  triggerHaptic('pet');
+                  phase2Sensory.triggerSensory('gentle_touch', { quiet });
                   onGreetVisitor(primaryVisitor.friendId);
                 }
               }}
-              style={styles.speechRibbon}
+              style={[styles.speechRibbon, HANJI_DEPTH_STYLES.speechElevation]}
               accessibilityRole="button"
               accessibilityLabel={t('phase1.a11y.speech', { speaker: speakerTag, line: dialogueLine })}
               testID="phase1-maru-speech-ribbon"
@@ -205,29 +216,22 @@ export function MaruHomeView({
               </View>
             </Pressable>
 
-            <Pressable
-              onPress={() => {
-                triggerHaptic('meal');
-                onOpenGrowth();
-              }}
-              style={styles.sealBtn}
-              accessibilityRole="button"
+            <VermilionSealButton
+              label={t('phase1.common.sealMong')}
               accessibilityLabel={t('phase1.maru.sealGrowthA11y')}
+              onPress={onOpenGrowth}
+              size={48}
+              fontSize={13}
+              quiet={quiet}
               testID="phase1-growth-seal"
-            >
-              <View style={styles.sealInnerBorder}>
-                <KText style={styles.sealText} serif="title">
-                  {t('phase1.common.sealMong')}
-                </KText>
-              </View>
-            </Pressable>
+            />
           </View>
 
-          <View style={styles.dockOuter} testID="phase1-maru-dock">
-            <View style={styles.dockInner}>
+          <View style={[styles.dockOuter, HANJI_DEPTH_STYLES.dockOuter]} testID="phase1-maru-dock">
+            <View style={[styles.dockInner, HANJI_DEPTH_STYLES.innerHighlight]}>
               <Pressable
                 onPress={() => {
-                  triggerHaptic('pet');
+                  phase2Sensory.triggerSensory('gentle_touch', { quiet });
                   onOpenRefreshment();
                 }}
                 style={styles.dockItem}
@@ -244,7 +248,7 @@ export function MaruHomeView({
 
               <Pressable
                 onPress={() => {
-                  triggerHaptic('pet');
+                  phase2Sensory.triggerSensory('gentle_touch', { quiet });
                   onOpenOuting();
                 }}
                 style={styles.dockItem}
@@ -264,7 +268,7 @@ export function MaruHomeView({
 
               <Pressable
                 onPress={() => {
-                  triggerHaptic('pet');
+                  phase2Sensory.triggerSensory('gentle_touch', { quiet });
                   onOpenCare();
                 }}
                 style={styles.dockItem}
@@ -283,7 +287,7 @@ export function MaruHomeView({
 
                   <Pressable
                     onPress={() => {
-                      triggerHaptic('pet');
+                      phase2Sensory.triggerSensory('gentle_touch', { quiet });
                       onOpenNightRitual();
                     }}
                     style={styles.dockItem}
@@ -484,31 +488,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: PHASE1_PALETTE.ink,
     letterSpacing: track.serif(14),
-  },
-  sealBtn: {
-    width: 48,
-    height: 48,
-    backgroundColor: PHASE1_PALETTE.seal,
-    borderRadius: 4,
-    padding: 3,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  sealInnerBorder: {
-    width: '100%',
-    height: '100%',
-    borderRadius: 2,
-    borderWidth: 1,
-    borderColor: PHASE1_PALETTE.sealBorder,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  sealText: {
-    fontFamily: SERIF,
-    fontSize: 13,
-    fontWeight: '700',
-    color: PHASE1_PALETTE.sealText,
-    letterSpacing: track.serif(13),
   },
   dockOuter: {
     backgroundColor: PHASE1_PALETTE.hanjiSolid,

@@ -298,9 +298,10 @@ export function sanitizeNightRitualEntry(raw: unknown): NightRitualEntry | null 
   if (!isInkStoneId(o.stoneId)) return null;
   if (!isNightAmbientId(o.ambientId)) return null;
   if (!isValidEpochMs(o.createdAtMs)) return null;
-  const whisperText = typeof o.whisperText === 'string' ? o.whisperText.trim().slice(0, NIGHT_WHISPER_MAX_CHARS) : '';
-  // 디스크에서 복원 시에도 위기 문구가 섞이지 않도록 fail-closed 방어
-  if (whisperText.length > 0 && evaluateWorryCrisis(whisperText).triggered) return null;
+  const rawWhisper = typeof o.whisperText === 'string' ? o.whisperText : '';
+  // 디스크에서 복원 시에도 80자 절단 이전 전체 원본으로 위기 문구를 fail-closed 방어
+  if (rawWhisper.length > 0 && evaluateWorryCrisis(rawWhisper).triggered) return null;
+  const whisperText = rawWhisper.trim().slice(0, NIGHT_WHISPER_MAX_CHARS);
 
   const grindStrokes =
     typeof o.grindStrokes === 'number' && Number.isFinite(o.grindStrokes)
@@ -349,6 +350,7 @@ export function mergeNightRitualEntry(
 
 /**
  * 0ms 동기 K3 위기 가드 + NightRitualEntry 검증 생성.
+ * - [M-1] 80자 절단(slice) 이전의 전체 원본 입력(rawWhisper)에 대해 먼저 evaluateWorryCrisis를 실행한다(비문자열 포함 fail-closed).
  * - 위기 문구 감지 시 ok=false, crisisTriggered=true, entry=null 반환(저장 절대 금지).
  */
 export function buildSafeNightRitualEntry(input: {
@@ -361,8 +363,16 @@ export function buildSafeNightRitualEntry(input: {
   readonly tzOffsetMin?: number;
   readonly quiet?: boolean;
 }): NightRitualCommitResult {
-  const trimmed = typeof input.whisperText === 'string' ? input.whisperText.trim().slice(0, NIGHT_WHISPER_MAX_CHARS) : '';
-  const crisis = evaluateWorryCrisis(trimmed);
+  if (typeof input.whisperText !== 'string') {
+    return {
+      ok: false,
+      crisisTriggered: false,
+      crisis: evaluateWorryCrisis(''),
+      entry: null,
+    };
+  }
+  const rawWhisper = input.whisperText;
+  const crisis = evaluateWorryCrisis(rawWhisper);
   if (crisis.triggered) {
     return {
       ok: false,
@@ -371,6 +381,7 @@ export function buildSafeNightRitualEntry(input: {
       entry: null,
     };
   }
+  const trimmed = rawWhisper.trim().slice(0, NIGHT_WHISPER_MAX_CHARS);
 
   const safeNowMs = isValidEpochMs(input.nowMs) ? Math.floor(input.nowMs) : Date.UTC(2026, 11, 29, 13, 0, 0);
   const links = extractPhase1EveningLinks(input.state, Boolean(input.quiet));

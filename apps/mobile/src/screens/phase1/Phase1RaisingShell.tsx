@@ -29,7 +29,11 @@ import {
   type RefreshmentId,
 } from '../../raising';
 import { syncWidgetValue } from '../../widget/sync';
-import { NightHanjiSlumberView, NightInkstoneRitualView } from '../phase2';
+import {
+  HanjiCrossfadeStage,
+  NightHanjiSlumberView,
+  NightInkstoneRitualView,
+} from '../phase2';
 import { BojagiOutingView, OutingReturnPostcardView } from './BojagiOutingView';
 import { GrowthBranchesView } from './GrowthBranchesView';
 import { MaruHomeView } from './MaruHomeView';
@@ -86,6 +90,7 @@ export interface Phase1RaisingShellProps {
   readonly mongName?: string;
   readonly tzOffsetMin?: number;
   readonly locale?: Locale;
+  readonly onCrisisTriggered?: () => void;
   readonly onBackToClassic?: () => void;
 }
 
@@ -102,6 +107,7 @@ export function Phase1RaisingShell({
   mongName,
   tzOffsetMin,
   locale,
+  onCrisisTriggered,
   onBackToClassic,
 }: Phase1RaisingShellProps) {
   const [view, setView] = useState<Phase1ViewMode>(initialView);
@@ -252,6 +258,20 @@ export function Phase1RaisingShell({
     raising.switchSeasonalBranch(branchId, actionNow());
   };
 
+  const triggerNightCrisisGuard = () => {
+    setNightQuietGuard(true);
+    onCrisisTriggered?.();
+  };
+
+  const handleBackToClassic = onBackToClassic
+    ? () => {
+        if (nightQuietGuard) {
+          onCrisisTriggered?.();
+        }
+        onBackToClassic();
+      }
+    : undefined;
+
   const handleCompleteNightRitual = (payload: {
     readonly stoneId: InkStoneId;
     readonly grindStrokes: number;
@@ -270,14 +290,14 @@ export function Phase1RaisingShell({
     });
     if (!built.ok || !built.entry) {
       if (built.crisisTriggered) {
-        setNightQuietGuard(true);
+        triggerNightCrisisGuard();
       }
       return;
     }
     const persisted = saveNightRitualEntrySync(resolvedNightStorage, built.entry);
     if (!persisted.saved) {
       if (persisted.crisisTriggered) {
-        setNightQuietGuard(true);
+        triggerNightCrisisGuard();
       }
       return;
     }
@@ -294,117 +314,122 @@ export function Phase1RaisingShell({
     setNightEntry(updated);
   };
 
+  const stageKey = view === 'sheet' ? 'maru' : view;
+
   return (
     <View style={styles.root} testID="phase1-raising-shell">
-      {(view === 'maru' || view === 'sheet') && (
-        <View style={styles.fill}>
-          <MaruHomeView
-            growth={raising.growth}
-            teaAroma={raising.state.care.teaAroma}
-            heartWarmth={raising.state.care.heartWarmth}
-            dayVisits={raising.dayVisits}
-            outingStatus={raising.outingStatus}
-            activeReactionLine={reactionLine}
-            quiet={effectiveQuiet}
-            overlayOpen={view === 'sheet'}
-            locale={activeLocale}
-            onOpenRefreshment={() => setView('sheet')}
-            onOpenCare={() => setView('sheet')}
-            onOpenOuting={() => setView('outing')}
-            onOpenGrowth={() => setView('growth')}
-            onOpenNightRitual={() => setView('night_ritual')}
-            onGreetVisitor={handleGreetVisitor}
-            onBackToClassic={onBackToClassic}
-          />
-          {view === 'sheet' && (
-            <RefreshmentCareSheet
+      <HanjiCrossfadeStage stageKey={stageKey}>
+        {(view === 'maru' || view === 'sheet') && (
+          <View style={styles.fill}>
+            <MaruHomeView
+              growth={raising.growth}
               teaAroma={raising.state.care.teaAroma}
               heartWarmth={raising.state.care.heartWarmth}
-              recentRefreshmentId={raising.state.care.recentRefreshmentId}
               dayVisits={raising.dayVisits}
-              reactionLine={reactionLine}
+              outingStatus={raising.outingStatus}
+              activeReactionLine={reactionLine}
               quiet={effectiveQuiet}
+              overlayOpen={view === 'sheet'}
               locale={activeLocale}
-              onServeRefreshment={handleServeRefreshment}
-              onGentleCare={handleGentleCare}
-              onClose={() => setView('maru')}
+              onOpenRefreshment={() => setView('sheet')}
+              onOpenCare={() => setView('sheet')}
+              onOpenOuting={() => setView('outing')}
+              onOpenGrowth={() => setView('growth')}
+              onOpenNightRitual={() => setView('night_ritual')}
+              onGreetVisitor={handleGreetVisitor}
+              onBackToClassic={handleBackToClassic}
             />
-          )}
-        </View>
-      )}
+            {view === 'sheet' && (
+              <RefreshmentCareSheet
+                teaAroma={raising.state.care.teaAroma}
+                heartWarmth={raising.state.care.heartWarmth}
+                recentRefreshmentId={raising.state.care.recentRefreshmentId}
+                dayVisits={raising.dayVisits}
+                reactionLine={reactionLine}
+                quiet={effectiveQuiet}
+                locale={activeLocale}
+                onServeRefreshment={handleServeRefreshment}
+                onGentleCare={handleGentleCare}
+                onClose={() => setView('maru')}
+              />
+            )}
+          </View>
+        )}
 
-      {view === 'outing' && (
-        <BojagiOutingView
-          outingStatus={raising.outingStatus}
-          outingArchive={raising.state.outingArchive}
-          initialDestination={postcardDest}
-          quiet={effectiveQuiet}
-          locale={activeLocale}
-          onDepartOuting={handleDepartOuting}
-          onClaimOuting={handleClaimOuting}
-          onOpenPostcard={handleOpenPostcard}
-          onBackToMaru={() => setView('maru')}
-        />
-      )}
+        {view === 'outing' && (
+          <BojagiOutingView
+            outingStatus={raising.outingStatus}
+            outingArchive={raising.state.outingArchive}
+            initialDestination={postcardDest}
+            quiet={effectiveQuiet}
+            locale={activeLocale}
+            onDepartOuting={handleDepartOuting}
+            onClaimOuting={handleClaimOuting}
+            onOpenPostcard={handleOpenPostcard}
+            onBackToMaru={() => setView('maru')}
+          />
+        )}
 
-      {view === 'postcard' && (
-        <OutingReturnPostcardView
-          receipt={lastReceipt}
-          fallbackDestinationId={postcardDest}
-          locale={activeLocale}
-          onKeepPostcard={handleKeepPostcard}
-        />
-      )}
+        {view === 'postcard' && (
+          <OutingReturnPostcardView
+            receipt={lastReceipt}
+            fallbackDestinationId={postcardDest}
+            quiet={effectiveQuiet}
+            locale={activeLocale}
+            onKeepPostcard={handleKeepPostcard}
+          />
+        )}
 
-      {view === 'growth' && (
-        <GrowthBranchesView
-          growth={raising.growth}
-          friendVisits={raising.state.friendVisits}
-          outingArchive={raising.state.outingArchive}
-          quiet={effectiveQuiet}
-          locale={activeLocale}
-          onSwitchSeasonalBranch={handleSwitchBranch}
-          onGreetVisitor={handleGreetVisitor}
-          onBackToMaru={() => setView('maru')}
-        />
-      )}
+        {view === 'growth' && (
+          <GrowthBranchesView
+            growth={raising.growth}
+            friendVisits={raising.state.friendVisits}
+            outingArchive={raising.state.outingArchive}
+            quiet={effectiveQuiet}
+            locale={activeLocale}
+            onSwitchSeasonalBranch={handleSwitchBranch}
+            onGreetVisitor={handleGreetVisitor}
+            onBackToMaru={() => setView('maru')}
+          />
+        )}
 
-      {view === 'night_ritual' && (
-        <NightInkstoneRitualView
-          raisingState={raising.state}
-          selectedStone={selectedStone}
-          initialWhisperText={initialNightWhisper}
-          initialShowK3={initialShowK3}
-          quiet={effectiveQuiet}
-          locale={activeLocale}
-          onSelectStone={setSelectedStone}
-          onCompleteRitual={handleCompleteNightRitual}
-          onCrisisTriggered={() => setNightQuietGuard(true)}
-          onBackToMaru={() => setView('maru')}
-        />
-      )}
+        {view === 'night_ritual' && (
+          <NightInkstoneRitualView
+            raisingState={raising.state}
+            selectedStone={selectedStone}
+            initialWhisperText={initialNightWhisper}
+            initialShowK3={initialShowK3}
+            quiet={effectiveQuiet}
+            locale={activeLocale}
+            onSelectStone={setSelectedStone}
+            onCompleteRitual={handleCompleteNightRitual}
+            onCrisisTriggered={triggerNightCrisisGuard}
+            onBackToMaru={() => setView('maru')}
+          />
+        )}
 
-      {view === 'night_slumber' && (
-        <NightHanjiSlumberView
-          raisingState={raising.state}
-          entry={
-            nightEntry ?? {
-              dateKey: toLocalDateKey(liveNowMs, resolvedTzOffsetMin),
-              stoneId: selectedStone,
-              grindStrokes: 1,
-              whisperText: '',
-              ambientId: 'quiet',
-              linkedFriendId: null,
-              linkedDestinationId: null,
-              createdAtMs: liveNowMs,
+        {view === 'night_slumber' && (
+          <NightHanjiSlumberView
+            raisingState={raising.state}
+            entry={
+              nightEntry ?? {
+                dateKey: toLocalDateKey(liveNowMs, resolvedTzOffsetMin),
+                stoneId: selectedStone,
+                grindStrokes: 1,
+                whisperText: '',
+                ambientId: 'quiet',
+                linkedFriendId: null,
+                linkedDestinationId: null,
+                createdAtMs: liveNowMs,
+              }
             }
-          }
-          quiet={effectiveQuiet}
-          locale={activeLocale}
-          onSelectAmbient={handleSelectNightAmbient}
-          onBackToMaru={() => setView('maru')}
-        />
-      )}
+            quiet={effectiveQuiet}
+            locale={activeLocale}
+            onSelectAmbient={handleSelectNightAmbient}
+            onBackToMaru={() => setView('maru')}
+          />
+        )}
+      </HanjiCrossfadeStage>
     </View>
   );
 }

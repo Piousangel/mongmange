@@ -39,7 +39,39 @@ vi.mock('react-native', () => {
         children as React.ReactNode,
       );
     };
+  class MockAnimatedValue {
+    private val: number;
+    constructor(v: number) {
+      this.val = v;
+    }
+    setValue(v: number) {
+      this.val = v;
+    }
+    interpolate() {
+      return this.val;
+    }
+  }
+  const noopAnim = () => ({ start: () => undefined, stop: () => undefined });
   return {
+    AccessibilityInfo: {
+      isReduceMotionEnabled: vi.fn().mockResolvedValue(false),
+      addEventListener: vi.fn(() => ({ remove: vi.fn() })),
+    },
+    Animated: {
+      Value: MockAnimatedValue,
+      View: renderEl('div'),
+      timing: noopAnim,
+      spring: noopAnim,
+      delay: noopAnim,
+      sequence: noopAnim,
+      loop: noopAnim,
+    },
+    Easing: {
+      sin: (t: number) => t,
+      cubic: (t: number) => t,
+      inOut: (fn: (t: number) => number) => fn,
+      out: (fn: (t: number) => number) => fn,
+    },
     Image: renderEl('img'),
     Platform: { OS: 'ios', select: (m: Record<string, unknown>) => m.ios ?? m.default },
     Pressable: renderEl('button'),
@@ -48,9 +80,12 @@ vi.mock('react-native', () => {
       create: <T,>(s: T) => s,
       flatten,
       hairlineWidth: 1,
+      absoluteFill: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
+      absoluteFillObject: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
     },
     Text: renderEl('span'),
     View: renderEl('div'),
+    useWindowDimensions: () => ({ width: 390, height: 844, scale: 2, fontScale: 1 }),
   };
 });
 
@@ -60,6 +95,11 @@ vi.mock('react-native-safe-area-context', () => ({
 
 vi.mock('../src/feedback/haptics', () => ({
   triggerHaptic: vi.fn(),
+}));
+
+vi.mock('../src/render/reduceMotion', () => ({
+  isReduceMotion: () => false,
+  useReduceMotion: () => false,
 }));
 
 vi.mock('../src/ui/type', () => ({

@@ -3,7 +3,6 @@
 // - 비-폼 한지 장부 형식: 네모 카드 스택 0건, 선형 진척 바 0건, 검은 풀폭 CTA 0건.
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { triggerHaptic } from '../../feedback/haptics';
 import { getLocale, t, type Locale } from '../../i18n';
 import {
   GROWTH_BRANCH_LIST,
@@ -15,6 +14,8 @@ import {
   type ResolvedGrowthState,
 } from '../../raising';
 import { KText, SANS, SERIF, track } from '../../ui/type';
+import { HANJI_DEPTH_STYLES } from '../phase2/AmbientCraftLayers';
+import { phase2Sensory } from '../phase2/phase2Sensory';
 import { PHASE1_BRANCH_COLORS, PHASE1_PALETTE, getPhase1SceneSource } from './phase1Assets';
 import {
   localizeBranchDecorations,
@@ -81,11 +82,11 @@ export function GrowthBranchesView({
     <View style={styles.root} testID="phase1-growth-view">
       {/* 상단 고정 비-폼 한지 머리글 (top >= 58px) */}
       <View style={[styles.topHeaderWrap, { paddingTop: topOffset }]} testID="phase1-growth-top-hud">
-        <View style={styles.headerOuter}>
-          <View style={styles.headerInner}>
+        <View style={[styles.headerOuter, HANJI_DEPTH_STYLES.ribbonOuter]}>
+          <View style={[styles.headerInner, HANJI_DEPTH_STYLES.innerHighlight]}>
             <Pressable
               onPress={() => {
-                triggerHaptic('pet');
+                phase2Sensory.triggerSensory('gentle_touch', { quiet });
                 onBackToMaru();
               }}
               style={styles.backBtn}
@@ -171,7 +172,7 @@ export function GrowthBranchesView({
                 ) : growth.allowPenaltyFreeSeasonSwitch && !quiet ? (
                   <Pressable
                     onPress={() => {
-                      triggerHaptic('meal');
+                      phase2Sensory.triggerSensory('seal_stamp', { quiet });
                       onSwitchSeasonalBranch(branch.id);
                     }}
                     style={styles.switchBtn}
@@ -247,7 +248,7 @@ export function GrowthBranchesView({
                 {!quiet && (
                   <Pressable
                     onPress={() => {
-                      triggerHaptic('pet');
+                      phase2Sensory.triggerSensory('gentle_touch', { quiet });
                       onGreetVisitor(vid);
                     }}
                     style={styles.greetBtn}

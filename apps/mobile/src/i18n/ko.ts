@@ -1169,6 +1169,8 @@ export const ko = {
   'phase2.stoneMood.silver': '은빛 · 담담',
   'phase2.ritual.inkwellA11y': '벼루 먹 갈기 {count}단계',
   'phase2.ritual.stoneA11y': '{stone} 원석 고르기',
+  'phase2.ritual.firstTouchHint': '원석을 고르고 벼루를 가볍게 눌러요',
+  'phase2.ritual.inkBloomLine': '{mood} 빛이 벼루에 천천히 번져요',
   'phase2.ritual.whisperPlaceholder': '오늘 밤 한 줄을 고요히 남겨요',
   'phase2.ritual.whisperA11y': '오늘 밤 한 줄 입력',
   'phase2.ritual.sealSubmit': '남기기',

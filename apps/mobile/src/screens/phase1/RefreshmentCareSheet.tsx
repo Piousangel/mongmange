@@ -3,7 +3,6 @@
 // - 네모 카드 스택 · 선형 진척 바 · 검은 풀폭 CTA 0건, 모든 버튼 >= 44px 터치 타깃.
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { triggerHaptic } from '../../feedback/haptics';
 import { getLocale, t, type Locale } from '../../i18n';
 import {
   GENTLE_CARE_LIST,
@@ -13,6 +12,8 @@ import {
   type RefreshmentId,
 } from '../../raising';
 import { KText, SANS, SERIF, track } from '../../ui/type';
+import { HANJI_DEPTH_STYLES } from '../phase2/AmbientCraftLayers';
+import { phase2Sensory } from '../phase2/phase2Sensory';
 import { PHASE1_PALETTE } from './phase1Assets';
 import {
   localizeCareDesc,
@@ -66,8 +67,8 @@ export function RefreshmentCareSheet({
 
   return (
     <View style={[styles.sheetAnchor, { bottom: bottomOffset }]} testID="phase1-refreshment-care-sheet">
-      <View style={styles.sheetOuter}>
-        <View style={styles.sheetInner}>
+      <View style={[styles.sheetOuter, HANJI_DEPTH_STYLES.dockOuter]}>
+        <View style={[styles.sheetInner, HANJI_DEPTH_STYLES.innerHighlight]}>
           {/* 상단 제목 + 실시간 반응 한 줄 + 닫기 (44x44) */}
           <View style={styles.headerRow}>
             <View style={styles.headerTextCol}>
@@ -80,7 +81,7 @@ export function RefreshmentCareSheet({
             </View>
             <Pressable
               onPress={() => {
-                triggerHaptic('pet');
+                phase2Sensory.triggerSensory('gentle_touch', { quiet });
                 onClose();
               }}
               style={styles.closeBtn}
@@ -104,7 +105,7 @@ export function RefreshmentCareSheet({
                     {idx > 0 && <View style={styles.vertRule} />}
                     <Pressable
                       onPress={() => {
-                        triggerHaptic('meal');
+                        phase2Sensory.triggerSensory('gentle_touch', { quiet });
                         onServeRefreshment(item.id as RefreshmentId);
                       }}
                       style={styles.refreshmentCell}
@@ -141,7 +142,7 @@ export function RefreshmentCareSheet({
                     {idx > 0 && <View style={styles.vertRule} />}
                     <Pressable
                       onPress={() => {
-                        triggerHaptic('pet');
+                        phase2Sensory.triggerSensory('gentle_touch', { quiet });
                         onGentleCare(careId);
                       }}
                       style={styles.careCell}

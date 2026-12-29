@@ -1169,6 +1169,8 @@ export const en: Messages = {
   'phase2.stoneMood.silver': 'Silver · Clear',
   'phase2.ritual.inkwellA11y': 'Grind inkstone step {count}',
   'phase2.ritual.stoneA11y': 'Choose {stone} pigment stone',
+  'phase2.ritual.firstTouchHint': 'Choose a stone and tap the inkstone gently',
+  'phase2.ritual.inkBloomLine': '{mood} ink softens across the stone',
   'phase2.ritual.whisperPlaceholder': 'Leave one quiet line for tonight',
   'phase2.ritual.whisperA11y': 'Tonight quiet line input',
   'phase2.ritual.sealSubmit': 'Keep',

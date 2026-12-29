@@ -1,10 +1,10 @@
 // Phase 2 달빛 한옥 휴식 · 한지 기록 화면(NightHanjiSlumberView).
 // - 풀블리드 night-hanji-slumber.jpg(19.5:9) 위에 상단 한지 리본(top >= 58px) + 하단 반투명 한지 두루마리 패널(bottom >= 38px).
 // - 3종 밤 소리 0-폼 텍스트 토글(고요 · 처마 빗소리 · 대숲 바람, 각 >= 44px, 결제 배너 0건) + 우측 주홍 낙관 '마루'.
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { useEffect } from 'react';
+import { Image, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { triggerHaptic } from '../../feedback/haptics';
-import { getLocale, t, type Locale } from '../../i18n';
+import { getLocale, tIn, type Locale } from '../../i18n';
 import {
   INK_STONE_CATALOG,
   NIGHT_AMBIENT_IDS,
@@ -15,7 +15,14 @@ import {
   type Phase1RaisingState,
 } from '../../raising';
 import { KText, SANS, SERIF, track } from '../../ui/type';
+import {
+  HANJI_DEPTH_STYLES,
+  NightLanternBreathLayer,
+  SlumberAtmosphereLayer,
+  VermilionSealButton,
+} from './AmbientCraftLayers';
 import { PHASE2_PALETTE, getPhase2SceneSource } from './phase2Assets';
+import { nightSoundscape, phase2Sensory } from './phase2Sensory';
 
 export interface NightHanjiSlumberViewProps {
   readonly raisingState: Phase1RaisingState;
@@ -49,20 +56,30 @@ export function NightHanjiSlumberView({
   onBackToMaru,
 }: NightHanjiSlumberViewProps) {
   const insets = useSafeAreaInsets();
+  const dims = useWindowDimensions();
+  const viewportW = dims.width > 0 ? dims.width : 390;
+  const viewportH = dims.height > 0 ? dims.height : 844;
   const activeLocale: Locale = locale ?? getLocale();
   const topOffset = Math.max(insets.top + 10, 58);
   const bottomOffset = Math.max(insets.bottom + 14, 38);
 
+  useEffect(() => {
+    nightSoundscape.setAmbient(entry.ambientId, { quiet });
+    return () => {
+      nightSoundscape.stop();
+    };
+  }, [entry.ambientId, quiet]);
+
   const stoneSpec = INK_STONE_CATALOG[entry.stoneId];
   const daySummary = quiet
-    ? t('phase2.slumber.quietSummary')
-    : t('phase2.slumber.dayPrefix', {
+    ? tIn(activeLocale, 'phase2.slumber.quietSummary')
+    : tIn(activeLocale, 'phase2.slumber.dayPrefix', {
         summary: buildEveningShortSummaryFromPhase1(raisingState, activeLocale, false),
       });
 
   const displayWhisper =
     quiet || !entry.whisperText.trim()
-      ? t('phase2.slumber.emptyWhisper')
+      ? tIn(activeLocale, 'phase2.slumber.emptyWhisper')
       : entry.whisperText.trim();
 
   return (
@@ -74,21 +91,35 @@ export function NightHanjiSlumberView({
         accessibilityIgnoresInvertColors
       />
 
+      {/* 좌측 호롱불 촛불 숨결 + 밤 소리 토글 연동 창호지 환경 리듬(z·z·z 0건 · 캐릭터/두루마리 0px 가림) */}
+      <NightLanternBreathLayer
+        variant="slumber"
+        viewportW={viewportW}
+        viewportH={viewportH}
+        quiet={quiet}
+      />
+      <SlumberAtmosphereLayer
+        ambientId={entry.ambientId}
+        viewportW={viewportW}
+        viewportH={viewportH}
+        quiet={quiet}
+      />
+
       {/* 상단 한지 리본 (top >= 58px) */}
       <View style={[styles.topRibbonWrap, { top: topOffset }]} testID="phase2-slumber-top-hud">
-        <View style={styles.topRibbonOuter}>
-          <View style={styles.topRibbonInner}>
+        <View style={[styles.topRibbonOuter, HANJI_DEPTH_STYLES.ribbonOuter]}>
+          <View style={[styles.topRibbonInner, HANJI_DEPTH_STYLES.innerHighlight]}>
             <Pressable
               onPress={() => {
-                triggerHaptic('pet');
+                phase2Sensory.triggerSensory('gentle_touch', { quiet });
                 onBackToMaru();
               }}
               style={styles.backBtn}
               accessibilityRole="button"
-              accessibilityLabel={t('phase1.common.backMaru')}
+              accessibilityLabel={tIn(activeLocale, 'phase1.common.backMaru')}
               testID="phase2-slumber-back-maru"
             >
-              <KText style={styles.backBtnText}>{t('phase1.common.backMaru')}</KText>
+              <KText style={styles.backBtnText}>{tIn(activeLocale, 'phase1.common.backMaru')}</KText>
             </Pressable>
 
             <View style={styles.topCenterCol}>
@@ -102,7 +133,7 @@ export function NightHanjiSlumberView({
               testID="phase2-slumber-stone-stamp"
             >
               <KText style={[styles.stoneStampText, { color: stoneSpec.inkHex }]} numberOfLines={1}>
-                {t(STONE_MOOD_KEY[entry.stoneId])}
+                {tIn(activeLocale, STONE_MOOD_KEY[entry.stoneId])}
               </KText>
             </View>
           </View>
@@ -111,8 +142,8 @@ export function NightHanjiSlumberView({
 
       {/* 하단 반투명 한지 두루마리 패널 (bottom >= 38px) */}
       <View style={[styles.bottomWrap, { bottom: bottomOffset }]} testID="phase2-slumber-bottom">
-        <View style={styles.scrollOuter}>
-          <View style={styles.scrollInner}>
+        <View style={[styles.scrollOuter, HANJI_DEPTH_STYLES.dockOuter]}>
+          <View style={[styles.scrollInner, HANJI_DEPTH_STYLES.innerHighlight]}>
             <View style={styles.whisperRow}>
               <View style={[styles.whisperAccent, { backgroundColor: stoneSpec.inkHex }]} />
               <KText
@@ -124,22 +155,15 @@ export function NightHanjiSlumberView({
                 {displayWhisper}
               </KText>
 
-              <Pressable
-                onPress={() => {
-                  triggerHaptic('meal');
-                  onBackToMaru();
-                }}
-                style={styles.sealMaruBtn}
-                accessibilityRole="button"
-                accessibilityLabel={t('phase2.slumber.sealMaruA11y')}
+              <VermilionSealButton
+                label={tIn(activeLocale, 'phase1.common.backMaru')}
+                accessibilityLabel={tIn(activeLocale, 'phase2.slumber.sealMaruA11y')}
+                onPress={onBackToMaru}
+                size={48}
+                fontSize={13}
+                quiet={quiet}
                 testID="phase2-slumber-seal-maru"
-              >
-                <View style={styles.sealInnerBorder}>
-                  <KText style={styles.sealText} serif="title">
-                    {t('phase1.common.backMaru')}
-                  </KText>
-                </View>
-              </Pressable>
+              />
             </View>
 
             {/* 3종 밤 소리 0-폼 텍스트 토글 (각 >= 44px, 결제 배너 0건) */}
@@ -151,17 +175,18 @@ export function NightHanjiSlumberView({
                     {idx > 0 && <View style={styles.ambientDivider} />}
                     <Pressable
                       onPress={() => {
-                        triggerHaptic('pet');
+                        phase2Sensory.triggerSensory('stone_select', { quiet });
+                        nightSoundscape.setAmbient(ambientId, { quiet });
                         onSelectAmbient(ambientId);
                       }}
                       style={styles.ambientBtn}
                       accessibilityRole="button"
                       accessibilityState={{ selected }}
-                      accessibilityLabel={t(AMBIENT_KEY[ambientId])}
+                      accessibilityLabel={tIn(activeLocale, AMBIENT_KEY[ambientId])}
                       testID={`phase2-ambient-${ambientId}`}
                     >
                       <KText style={[styles.ambientText, selected && styles.ambientTextActive]} numberOfLines={1}>
-                        {t(AMBIENT_KEY[ambientId])}
+                        {tIn(activeLocale, AMBIENT_KEY[ambientId])}
                       </KText>
                       {selected && <View style={styles.ambientUnderline} />}
                     </Pressable>
@@ -291,32 +316,6 @@ const styles = StyleSheet.create({
     lineHeight: 22,
     color: PHASE2_PALETTE.ink,
     letterSpacing: track.serif(15),
-  },
-  sealMaruBtn: {
-    width: 48,
-    height: 48,
-    backgroundColor: PHASE2_PALETTE.seal,
-    borderRadius: 4,
-    padding: 3,
-    justifyContent: 'center',
-    alignItems: 'center',
-    flexShrink: 0,
-  },
-  sealInnerBorder: {
-    width: '100%',
-    height: '100%',
-    borderRadius: 2,
-    borderWidth: 1,
-    borderColor: PHASE2_PALETTE.sealBorder,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  sealText: {
-    fontFamily: SERIF,
-    fontSize: 13,
-    fontWeight: '700',
-    color: PHASE2_PALETTE.sealText,
-    letterSpacing: track.serif(13),
   },
   ambientRow: {
     flexDirection: 'row',
