@@ -61,6 +61,12 @@ export function isCrisisDay(cur: CrisisSessionState, dayIndex: number): boolean 
   return cur.crisisDay === dayIndex;
 }
 
+/** [M-2] 하위 쉘(Phase 2 밤 벼루 등)에서 K3 109 가드가 발동했을 때 앱 전역 메모리 위기 날 상태를 즉시 동기화한다(저장 0바이트) */
+export function markCrisisDay(cur: CrisisSessionState, dayIndex: number): CrisisSessionState {
+  if (cur.crisisDay === dayIndex) return cur;
+  return { ...cur, crisisDay: dayIndex };
+}
+
 /**
  * 엽서 공유 제한 판정(메모리 전용, 세이브 무접촉).
  * 현재 날이 위기 날(`cur.crisisDay === dayIndex`)이거나 대상 카드의 밤 구간

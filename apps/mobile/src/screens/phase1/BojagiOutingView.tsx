@@ -5,7 +5,6 @@
 import { useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { triggerHaptic } from '../../feedback/haptics';
 import { getLocale, t, type Locale } from '../../i18n';
 import {
   BOJAGI_PROP_IDS,
@@ -23,6 +22,8 @@ import {
   type RefreshmentId,
 } from '../../raising';
 import { KText, SANS, SERIF, track } from '../../ui/type';
+import { HANJI_DEPTH_STYLES, VermilionSealButton } from '../phase2/AmbientCraftLayers';
+import { phase2Sensory } from '../phase2/phase2Sensory';
 import { PHASE1_PALETTE, getOutingPostcardImage, getPhase1SceneSource } from './phase1Assets';
 import {
   localizeCastName,
@@ -120,20 +121,20 @@ export function BojagiOutingView({
   const [propId, setPropId] = useState<BojagiPropId>(DEFAULT_PAIR_BY_DEST[selectedDest].prop);
 
   const handleSelectDest = (dest: OutingDestinationId) => {
-    triggerHaptic('pet');
+    phase2Sensory.triggerSensory('stone_select', { quiet });
     setSelectedDest(dest);
     setSnackId(DEFAULT_PAIR_BY_DEST[dest].snack);
     setPropId(DEFAULT_PAIR_BY_DEST[dest].prop);
   };
 
   const handleCycleSnack = () => {
-    triggerHaptic('pet');
+    phase2Sensory.triggerSensory('gentle_touch', { quiet });
     const idx = REFRESHMENT_IDS.indexOf(snackId);
     setSnackId(REFRESHMENT_IDS[(idx + 1) % REFRESHMENT_IDS.length]!);
   };
 
   const handleCycleProp = () => {
-    triggerHaptic('pet');
+    phase2Sensory.triggerSensory('gentle_touch', { quiet });
     const idx = BOJAGI_PROP_IDS.indexOf(propId);
     setPropId(BOJAGI_PROP_IDS[(idx + 1) % BOJAGI_PROP_IDS.length]!);
   };
@@ -172,7 +173,6 @@ export function BojagiOutingView({
         : t('phase1.outing.sealDepart');
 
   const handlePressSeal = () => {
-    triggerHaptic('meal');
     if (sealAction === 'claim') {
       onClaimOuting();
       return;
@@ -209,11 +209,11 @@ export function BojagiOutingView({
 
       {/* 상단 비-폼 한지 리본 (top >= 58px) */}
       <View style={[styles.topRibbonWrap, { top: topOffset }]} testID="phase1-outing-top-hud">
-        <View style={styles.ribbonOuter}>
-          <View style={styles.topRibbonInner}>
+        <View style={[styles.ribbonOuter, HANJI_DEPTH_STYLES.ribbonOuter]}>
+          <View style={[styles.topRibbonInner, HANJI_DEPTH_STYLES.innerHighlight]}>
             <Pressable
               onPress={() => {
-                triggerHaptic('pet');
+                phase2Sensory.triggerSensory('gentle_touch', { quiet });
                 onBackToMaru();
               }}
               style={styles.backBtn}
@@ -239,8 +239,8 @@ export function BojagiOutingView({
       {/* 하단 비-폼 행선지 선택 띠 + 보자기 꾸림 요약 + 대사 띠 + 주홍 출발 낙관 (bottom >= 38px) */}
       <View style={[styles.bottomArea, { bottom: bottomOffset }]} testID="phase1-outing-bottom">
         {/* 행선지 선택 띠 (단색 원 라디오 0건 · 주홍 점 표식) */}
-        <View style={styles.ribbonOuter}>
-          <View style={styles.destRow} testID="phase1-outing-dest-strip">
+        <View style={[styles.ribbonOuter, HANJI_DEPTH_STYLES.dockOuter]}>
+          <View style={[styles.destRow, HANJI_DEPTH_STYLES.innerHighlight]} testID="phase1-outing-dest-strip">
             {OUTING_DESTINATION_IDS.map((destId, idx) => {
               const active = selectedDest === destId;
               return (
@@ -305,7 +305,7 @@ export function BojagiOutingView({
 
         {/* 대사 띠 + 우측 48x48 주홍 출발/수령 낙관 */}
         <View style={styles.actionRow}>
-          <View style={styles.dialogueBox}>
+          <View style={[styles.dialogueBox, HANJI_DEPTH_STYLES.speechElevation]}>
             <View style={styles.dialogueAccent} />
             <View style={styles.dialogueCol}>
               <KText style={styles.dialogueText} numberOfLines={1} testID="phase1-outing-dialogue">
@@ -314,7 +314,7 @@ export function BojagiOutingView({
               {showPostcardLink && (
                 <Pressable
                   onPress={() => {
-                    triggerHaptic('pet');
+                    phase2Sensory.triggerSensory('gentle_touch', { quiet });
                     if (isReady) onClaimOuting();
                     else onOpenPostcard(selectedDest);
                   }}
@@ -329,19 +329,15 @@ export function BojagiOutingView({
             </View>
           </View>
 
-          <Pressable
-            onPress={handlePressSeal}
-            style={styles.sealBtn}
-            accessibilityRole="button"
+          <VermilionSealButton
+            label={sealLabel}
             accessibilityLabel={sealLabel}
+            onPress={handlePressSeal}
+            size={48}
+            fontSize={13}
+            quiet={quiet}
             testID="phase1-outing-depart-seal"
-          >
-            <View style={styles.sealInner}>
-              <KText style={styles.sealText} serif="title">
-                {sealLabel}
-              </KText>
-            </View>
-          </Pressable>
+          />
         </View>
       </View>
     </View>
@@ -351,6 +347,7 @@ export function BojagiOutingView({
 export interface OutingReturnPostcardViewProps {
   readonly receipt: OutingReturnReceipt | null;
   readonly fallbackDestinationId?: OutingDestinationId;
+  readonly quiet?: boolean;
   readonly locale?: Locale;
   readonly onKeepPostcard: () => void;
 }
@@ -359,6 +356,7 @@ export interface OutingReturnPostcardViewProps {
 export function OutingReturnPostcardView({
   receipt,
   fallbackDestinationId = 'gyeongju',
+  quiet = false,
   locale,
   onKeepPostcard,
 }: OutingReturnPostcardViewProps) {
@@ -388,8 +386,8 @@ export function OutingReturnPostcardView({
 
       {/* 상단 엽서 한지 리본 (top >= 58px) */}
       <View style={[styles.topRibbonWrap, { top: topOffset }]} testID="phase1-postcard-top-hud">
-        <View style={styles.ribbonOuter}>
-          <View style={styles.postcardTopInner}>
+        <View style={[styles.ribbonOuter, HANJI_DEPTH_STYLES.ribbonOuter]}>
+          <View style={[styles.postcardTopInner, HANJI_DEPTH_STYLES.innerHighlight]}>
             <KText style={styles.postcardRegionText} numberOfLines={1}>
               {`${destMeta.region} · ${destMeta.name}`}
             </KText>
@@ -405,8 +403,8 @@ export function OutingReturnPostcardView({
 
       {/* 하단 2줄 시구 + 기념품 + 주홍 간직 낙관 (bottom >= 38px) */}
       <View style={[styles.bottomArea, { bottom: bottomOffset }]} testID="phase1-postcard-bottom">
-        <View style={styles.ribbonOuter}>
-          <View style={styles.postcardPanelInner}>
+        <View style={[styles.ribbonOuter, HANJI_DEPTH_STYLES.dockOuter]}>
+          <View style={[styles.postcardPanelInner, HANJI_DEPTH_STYLES.innerHighlight]}>
             <KText style={styles.postcardTitle} serif="title" numberOfLines={1} testID="phase1-postcard-title">
               {postcard.title}
             </KText>
@@ -428,22 +426,15 @@ export function OutingReturnPostcardView({
                 </KText>
               </View>
 
-              <Pressable
-                onPress={() => {
-                  triggerHaptic('meal');
-                  onKeepPostcard();
-                }}
-                style={styles.sealBtn}
-                accessibilityRole="button"
+              <VermilionSealButton
+                label={t('phase1.postcard.sealKeep')}
                 accessibilityLabel={t('phase1.postcard.keepA11y')}
+                onPress={onKeepPostcard}
+                size={48}
+                fontSize={13}
+                quiet={quiet}
                 testID="phase1-postcard-keep-seal"
-              >
-                <View style={styles.sealInner}>
-                  <KText style={styles.sealText} serif="title">
-                    {t('phase1.postcard.sealKeep')}
-                  </KText>
-                </View>
-              </Pressable>
+              />
             </View>
           </View>
         </View>
@@ -663,31 +654,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: PHASE1_PALETTE.seal,
-  },
-  sealBtn: {
-    width: 48,
-    height: 48,
-    backgroundColor: PHASE1_PALETTE.seal,
-    borderRadius: 4,
-    padding: 3,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  sealInner: {
-    width: '100%',
-    height: '100%',
-    borderRadius: 2,
-    borderWidth: 1,
-    borderColor: PHASE1_PALETTE.sealBorder,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  sealText: {
-    fontFamily: SERIF,
-    fontSize: 13,
-    fontWeight: '700',
-    color: PHASE1_PALETTE.sealText,
-    letterSpacing: track.serif(13),
   },
   postcardTopInner: {
     borderTopWidth: StyleSheet.hairlineWidth,

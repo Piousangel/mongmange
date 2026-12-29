@@ -5,3 +5,4 @@ export * from './growthBranching';
 export * from './bojagiOuting';
 export * from './friendVisits';
 export * from './raisingStore';
+export * from './nightRitualBridge';
