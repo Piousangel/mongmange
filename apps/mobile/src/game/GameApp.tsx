@@ -16,6 +16,7 @@ import { BreatheCareSheet } from '../screens/day/BreatheCareSheet';
 import { MoodInkSheet } from '../screens/day/MoodInkSheet';
 import { WalkMungsilSheet } from '../screens/day/WalkMungsilSheet';
 import { StageAShell } from '../screens/stageA/StageAShell';
+import { Phase1RaisingShell } from '../screens/phase1/Phase1RaisingShell';
 import { getStageAState } from '../screens/stageA/stageAStore';
 import { evaluateDayStudioGuard } from '../dayStudio/dayStudioGuard';
 import {
@@ -201,6 +202,7 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
   const [moodSheetOpen, setMoodSheetOpen] = useState(false);
   const [walkSheetOpen, setWalkSheetOpen] = useState(false);
   const [stageAOpen, setStageAOpen] = useState(false);
+  const [phase1Open, setPhase1Open] = useState(false);
   const supporterFlagOn = useSupporterStoreEnabled();
   const [supporterSheet, setSupporterSheet] = useState<{ open: boolean; source: SupporterPromptSource }>({
     open: false,
@@ -1694,6 +1696,7 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
       {(kind === 'day' || kind === 'night') &&
         state &&
         !stageAOpen &&
+        !phase1Open &&
         !noteOpen &&
         !wordSheet.open &&
         !inkSheetOpen &&
@@ -1701,22 +1704,52 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
         !careSheetOpen &&
         !moodSheetOpen &&
         !walkSheetOpen && (
-          <Pressable
-            onPress={() => setStageAOpen(true)}
-            style={[
-              styles.stageAEntryBtn,
-              { top: Math.max(insets.top + 10, 14) },
-              kind === 'night' && styles.stageAEntryBtnNight,
-            ]}
-            accessibilityRole="button"
-            accessibilityLabel={t('stageA.study.enterStageA')}
-            testID="open-stage-a-btn"
-          >
-            <KText style={[styles.stageAEntryText, kind === 'night' && styles.stageAEntryTextNight]}>
-              {t('stageA.study.enterStageA')}
-            </KText>
-          </Pressable>
+          <View style={[styles.entryBtnGroup, { top: Math.max(insets.top + 10, 14) }]}>
+            <Pressable
+              onPress={() => setStageAOpen(true)}
+              style={[
+                styles.stageAEntryBtn,
+                kind === 'night' && styles.stageAEntryBtnNight,
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel={t('stageA.study.enterStageA')}
+              testID="open-stage-a-btn"
+            >
+              <KText style={[styles.stageAEntryText, kind === 'night' && styles.stageAEntryTextNight]}>
+                {t('stageA.study.enterStageA')}
+              </KText>
+            </Pressable>
+            {kind === 'day' && (
+              <Pressable
+                onPress={() => setPhase1Open(true)}
+                style={styles.stageAEntryBtn}
+                accessibilityRole="button"
+                accessibilityLabel={t('phase1.entry.openMaru')}
+                testID="open-phase1-maru-btn"
+              >
+                <KText style={styles.stageAEntryText}>{t('phase1.entry.openMaru')}</KText>
+              </Pressable>
+            )}
+          </View>
         )}
+      {phase1Open && state && (
+        <View style={styles.stageAHost} testID="gameapp-phase1-host">
+          <Phase1RaisingShell
+            quiet={mournNow || isCrisisDay(crisisSession, state.dayIndex)}
+            mongName={state.name?.text ?? undefined}
+            onBackToClassic={() => {
+              setPhase1Open(false);
+              syncWidgetValue(state, {
+                nowMs: nowT,
+                mourn: mournNow,
+                crisis: isCrisisDay(crisisSession, state.dayIndex),
+                locale,
+                inkMoodId: getStageAState().activeMood,
+              });
+            }}
+          />
+        </View>
+      )}
       {stageAOpen && state && (
         <View style={styles.stageAHost} testID="gameapp-stage-a-host">
           <StageAShell
@@ -1786,10 +1819,15 @@ const styles = StyleSheet.create({
   promptRow: { marginTop: 12, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 24, rowGap: 6 },
   promptBtn: { minHeight: 44, minWidth: 88, paddingHorizontal: 10, paddingVertical: 8, justifyContent: 'center', alignItems: 'center' },
   promptBtnText: { fontFamily: SANS, fontSize: 15, color: PALETTE.night.textSub, textAlign: 'center' },
-  stageAEntryBtn: {
+  entryBtnGroup: {
     position: 'absolute',
     left: 16,
     zIndex: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  stageAEntryBtn: {
     minHeight: 36,
     paddingHorizontal: 12,
     borderRadius: 999,

@@ -128,7 +128,7 @@ export function isGentleCareId(id: string): id is GentleCareId {
 }
 
 export function isValidEpochMs(ms: unknown): ms is number {
-  return typeof ms === 'number' && Number.isFinite(ms) && ms > 0;
+  return typeof ms === 'number' && Number.isFinite(ms) && ms >= 1;
 }
 
 export function localEpochDay(nowMs: number, tzOffsetMin = DEFAULT_KST_OFFSET_MIN): number {

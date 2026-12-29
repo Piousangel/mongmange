@@ -382,11 +382,13 @@ export function saveRaisingStateAsync(
   const next = prev
     .catch(() => undefined)
     .then(() => storage.setItem(key, payload));
-  const settled = next.finally(() => {
-    if (byKey?.get(key) === settled) {
-      byKey.delete(key);
-    }
-  });
+  const settled = next
+    .catch(() => undefined)
+    .finally(() => {
+      if (byKey?.get(key) === settled) {
+        byKey.delete(key);
+      }
+    });
   byKey.set(key, settled);
   return next;
 }

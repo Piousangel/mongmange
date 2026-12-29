@@ -56,6 +56,7 @@ export interface WidgetSyncContext {
   crisis?: boolean;
   locale?: Locale;
   inkMoodId?: InkMoodId;
+  forcePostcardReady?: boolean;
 }
 
 const VALID_STATES = new Set<WidgetMoodState>(['awake', 'sleepy', 'asleep']);
@@ -168,7 +169,9 @@ export function buildWidgetState(
   const note = quiet ? '' : sanitizeWidgetNote(tIn(locale, noteKeyFor(mood, timeOfDay)), false);
   const solarTerm = resolveSolarTerm(ctx.nowMs, tzOffsetMin || 540);
   const moodSpec = getInkMoodSpec(ctx.inkMoodId ?? 'celadon');
-  const hasFreshMorningPostcard = quiet ? false : isMorningPostcardWindowKst(ctx.nowMs, tzOffsetMin || 540);
+  const hasFreshMorningPostcard = quiet
+    ? false
+    : (ctx.forcePostcardReady ?? isMorningPostcardWindowKst(ctx.nowMs, tzOffsetMin || 540));
 
   return {
     v: 2,
