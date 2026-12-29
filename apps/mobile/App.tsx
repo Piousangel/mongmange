@@ -160,6 +160,7 @@ function Phase1Route() {
       initialView={initialView}
       initialDestination={initialDestination}
       initialNowMs={fixedNowMs}
+      tzOffsetMin={540}
       quiet={q.get('quiet') === '1'}
     />
   );

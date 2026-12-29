@@ -1737,6 +1737,8 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
           <Phase1RaisingShell
             quiet={mournNow || isCrisisDay(crisisSession, state.dayIndex)}
             mongName={state.name?.text ?? undefined}
+            tzOffsetMin={tzOffsetNow()}
+            locale={locale}
             onBackToClassic={() => {
               setPhase1Open(false);
               syncWidgetValue(state, {
@@ -1828,8 +1830,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   stageAEntryBtn: {
-    minHeight: 36,
-    paddingHorizontal: 12,
+    minHeight: 44,
+    paddingHorizontal: 14,
     borderRadius: 999,
     justifyContent: 'center',
     backgroundColor: 'rgba(246, 241, 231, 0.90)',

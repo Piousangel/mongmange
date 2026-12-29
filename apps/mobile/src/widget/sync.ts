@@ -9,7 +9,14 @@ import { writeWidgetValue } from './value';
 
 export type { WidgetSyncContext } from './state';
 
-type SyncableState = (Pick<sim.State, 'name'> & Partial<Pick<sim.State, 'phase' | 'clock' | 'cards' | 'dayIndex'>> & { mourning?: boolean }) | null | undefined;
+type SyncableState =
+  | (Pick<sim.State, 'name'> &
+      Partial<Pick<sim.State, 'phase' | 'cards' | 'dayIndex'>> & {
+        clock?: Pick<sim.ClockState, 'tzOffsetMin'>;
+        mourning?: boolean;
+      })
+  | null
+  | undefined;
 
 /** 위젯에 보일 이름 한 줄(1.0 계약). 이름이 없으면 기본 이름 */
 export function widgetValueOf(state: Pick<sim.State, 'name'> | null | undefined): string {

@@ -150,7 +150,14 @@ function paletteFor(mood: WidgetMoodState, timeOfDay: WidgetTimeBucket, quiet: b
 
 /** 앱 상태 + 시간대·계절 변주 → 안전한 위젯 페이로드(숫자 시각·수면 길이·스트릭·PII 0) */
 export function buildWidgetState(
-  state: (Pick<sim.State, 'name'> & Partial<Pick<sim.State, 'phase' | 'clock' | 'cards' | 'dayIndex'>> & { mourning?: boolean }) | null | undefined,
+  state:
+    | (Pick<sim.State, 'name'> &
+        Partial<Pick<sim.State, 'phase' | 'cards' | 'dayIndex'>> & {
+          clock?: Pick<sim.ClockState, 'tzOffsetMin'>;
+          mourning?: boolean;
+        })
+    | null
+    | undefined,
   ctx: WidgetSyncContext,
 ): WidgetPayload {
   const locale = ctx.locale ?? getLocale();

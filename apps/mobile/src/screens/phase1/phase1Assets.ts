@@ -1,11 +1,11 @@
 // Phase 1 뭉실단 5인 통일 수채·과슈 원화 에셋 & 한지 팔레트 정본.
 // - Node/Vitest 환경에서도 안전하게 임포트되도록 require()는 지연 함수 내부에만 둔다.
 // - 모든 텍스트 조합은 WCAG AA 4.5:1 이상(기본 먹색 15.4:1 · 보조 먹색 8.8:1 · 주홍 낙관 6.0:1).
+// - 외출 귀환 엽서 3종은 Gate 0 통일 수채·과슈 19.5:9 정본(postcard-gyeongju/andong/jeju.jpg)만 직접 참조한다.
 import type { ImageSourcePropType } from 'react-native';
-import { getPostcardArtSource } from '../../data/worldBible';
 import type { GrowthBranchId, OutingDestinationId } from '../../raising';
 
-export type Phase1SceneAssetId = 'maru_friends' | 'maru_bojagi' | 'mungsil_master';
+export type Phase1SceneAssetId = 'maru_friends' | 'maru_bojagi' | 'mungsil_frieze';
 
 export const PHASE1_PALETTE = {
   hanji: '#F6F1E7',
@@ -39,19 +39,19 @@ export function getPhase1SceneSource(id: Phase1SceneAssetId): ImageSourcePropTyp
       return require('../../../assets/phase1/maru-friends-visit.jpg') as ImageSourcePropType;
     case 'maru_bojagi':
       return require('../../../assets/phase1/maru-bojagi-outing.jpg') as ImageSourcePropType;
-    case 'mungsil_master':
-      return require('../../../assets/phase1/mungsil-5char-master.jpg') as ImageSourcePropType;
+    case 'mungsil_frieze':
+      return require('../../../assets/phase1/mungsil-5char-frieze.jpg') as ImageSourcePropType;
   }
 }
 
-/** 보자기 3시간 한국 명소 귀환 9:16 수채 엽서 정본(경주 첨성대 · 안동 하회 · 제주 동백) */
+/** 보자기 3시간 한국 명소 귀환 19.5:9 통일 수채·과슈 엽서 정본(경주 · 안동 · 제주) */
 export function getOutingPostcardImage(destinationId: OutingDestinationId): ImageSourcePropType {
   switch (destinationId) {
     case 'gyeongju':
-      return getPostcardArtSource('card_09');
+      return require('../../../assets/phase1/postcard-gyeongju.jpg') as ImageSourcePropType;
     case 'andong':
-      return getPostcardArtSource('card_08');
+      return require('../../../assets/phase1/postcard-andong.jpg') as ImageSourcePropType;
     case 'jeju':
-      return getPostcardArtSource('card_11');
+      return require('../../../assets/phase1/postcard-jeju.jpg') as ImageSourcePropType;
   }
 }

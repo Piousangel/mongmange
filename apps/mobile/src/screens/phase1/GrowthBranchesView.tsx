@@ -4,7 +4,7 @@
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { triggerHaptic } from '../../feedback/haptics';
-import { t } from '../../i18n';
+import { getLocale, t, type Locale } from '../../i18n';
 import {
   GROWTH_BRANCH_LIST,
   MUNGSIL_VISITORS,
@@ -16,11 +16,20 @@ import {
 } from '../../raising';
 import { KText, SANS, SERIF, track } from '../../ui/type';
 import { PHASE1_BRANCH_COLORS, PHASE1_PALETTE, getPhase1SceneSource } from './phase1Assets';
+import {
+  localizeBranchDecorations,
+  localizeBranchKnot,
+  localizeCastName,
+  localizeGrowthTitle,
+  localizeVisitorRole,
+} from './phase1LocaleText';
 
 export interface GrowthBranchesViewProps {
   readonly growth: ResolvedGrowthState;
   readonly friendVisits: FriendVisitLedger;
   readonly outingArchive: OutingArchive;
+  readonly quiet?: boolean;
+  readonly locale?: Locale;
   readonly onSwitchSeasonalBranch: (branchId: GrowthBranchId) => void;
   readonly onGreetVisitor: (friendId: MungsilVisitorId) => void;
   readonly onBackToMaru: () => void;
@@ -53,16 +62,20 @@ export function GrowthBranchesView({
   growth,
   friendVisits,
   outingArchive,
+  quiet = false,
+  locale,
   onSwitchSeasonalBranch,
   onGreetVisitor,
   onBackToMaru,
 }: GrowthBranchesViewProps) {
   const insets = useSafeAreaInsets();
+  const activeLocale = locale ?? getLocale();
   const topOffset = Math.max(insets.top + 10, 58);
   const bottomOffset = Math.max(insets.bottom + 14, 38);
 
   const stageLabel = t(STAGE_KEY[growth.stage]);
   const displayDays = Math.max(1, growth.cumulativeDays);
+  const roleTitle = localizeGrowthTitle(growth, activeLocale);
 
   return (
     <View style={styles.root} testID="phase1-growth-view">
@@ -88,7 +101,7 @@ export function GrowthBranchesView({
                 {t('phase1.growth.title')}
               </KText>
               <KText style={styles.headerSub} numberOfLines={1}>
-                {`${t('phase1.maru.dayMeta', { stage: stageLabel, days: displayDays })} · ${growth.roleTitle}`}
+                {`${t('phase1.maru.dayMeta', { stage: stageLabel, days: displayDays })} · ${roleTitle}`}
               </KText>
             </View>
           </View>
@@ -100,16 +113,16 @@ export function GrowthBranchesView({
         contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomOffset }]}
         showsVerticalScrollIndicator={false}
       >
-        {/* 뭉실단 5인 통일 수채·과슈 상단 띠 (무크롭) */}
+        {/* 뭉실단 5인 통일 수채·과슈 무경계 한지 프리즈 (팔레트 스와치 원 0건 · 0-박스) */}
         <View style={styles.friezeFrame} testID="phase1-growth-master-frieze">
           <Image
-            source={getPhase1SceneSource('mungsil_master')}
+            source={getPhase1SceneSource('mungsil_frieze')}
             style={styles.friezeImg}
             resizeMode="contain"
             accessibilityIgnoresInvertColors
           />
           <KText style={styles.invariantLine} numberOfLines={1} testID="phase1-body-invariant-note">
-            {t('phase1.growth.bodyInvariant')}
+            {quiet ? t('phase1.maru.quietLine') : t('phase1.growth.bodyInvariant')}
           </KText>
         </View>
 
@@ -127,8 +140,8 @@ export function GrowthBranchesView({
           {GROWTH_BRANCH_LIST.map((branch, idx) => {
             const isActive = growth.branch === branch.id;
             const pigmentHex = PHASE1_BRANCH_COLORS[branch.id];
-            const decos =
-              growth.stage === 'stage_3_master' ? branch.stage3Decorations : branch.stage2Decorations;
+            const knotLabel = localizeBranchKnot(branch.id, activeLocale);
+            const decos = localizeBranchDecorations(branch.id, growth.stage, activeLocale);
 
             return (
               <View
@@ -143,7 +156,7 @@ export function GrowthBranchesView({
                       {t(BRANCH_SHORT_KEY[branch.id])}
                     </KText>
                     <KText style={styles.branchKnot} numberOfLines={1}>
-                      {t('phase1.growth.knotPrefix', { knot: branch.bojagiKnotLabel })}
+                      {t('phase1.growth.knotPrefix', { knot: knotLabel })}
                     </KText>
                   </View>
                   <KText style={styles.branchDecos} numberOfLines={1}>
@@ -155,7 +168,7 @@ export function GrowthBranchesView({
                   <View style={styles.currentSealTag} testID={`phase1-branch-active-${branch.id}`}>
                     <KText style={styles.currentSealText}>{t('phase1.growth.currentTag')}</KText>
                   </View>
-                ) : growth.allowPenaltyFreeSeasonSwitch ? (
+                ) : growth.allowPenaltyFreeSeasonSwitch && !quiet ? (
                   <Pressable
                     onPress={() => {
                       triggerHaptic('meal');
@@ -177,15 +190,18 @@ export function GrowthBranchesView({
           })}
         </View>
 
-        {/* 뭉실단 4친구 친밀도 한지 띠 (선형 진척 바 0건) */}
+        {/* 뭉실단 4친구 친밀도 한지 띠 (선형 진척 바 0건 · quiet 시 인사 버튼 비노출) */}
         <View style={styles.sectionBlock} testID="phase1-friends-affinity-list">
           <KText style={styles.sectionHeading} serif="title">
             {t('phase1.growth.friendsHeading')}
           </KText>
 
           {MUNGSIL_VISITORS.map((friend, idx) => {
-            const intimacy = friendVisits.intimacyByFriend[friend.id as MungsilVisitorId] ?? 0;
-            const meetCount = outingArchive.companionMeetCounts[friend.id as MungsilVisitorId] ?? 0;
+            const vid = friend.id as MungsilVisitorId;
+            const friendName = localizeCastName(vid, activeLocale);
+            const friendRole = localizeVisitorRole(vid, activeLocale);
+            const intimacy = friendVisits.intimacyByFriend[vid] ?? 0;
+            const meetCount = outingArchive.companionMeetCounts[vid] ?? 0;
             return (
               <View
                 key={friend.id}
@@ -195,10 +211,10 @@ export function GrowthBranchesView({
                 <View style={styles.friendTextCol}>
                   <View style={styles.friendTopLine}>
                     <KText style={styles.friendName} serif="title">
-                      {friend.name}
+                      {friendName}
                     </KText>
                     <KText style={styles.friendRole} numberOfLines={1}>
-                      {friend.role}
+                      {friendRole}
                     </KText>
                   </View>
                   <View style={styles.friendMetaRow}>
@@ -206,7 +222,7 @@ export function GrowthBranchesView({
                       style={styles.intimacyDotRow}
                       accessible
                       accessibilityLabel={t('phase1.growth.intimacyA11y', {
-                        name: friend.name,
+                        name: friendName,
                         count: intimacy,
                       })}
                     >
@@ -228,21 +244,23 @@ export function GrowthBranchesView({
                   </View>
                 </View>
 
-                <Pressable
-                  onPress={() => {
-                    triggerHaptic('pet');
-                    onGreetVisitor(friend.id as MungsilVisitorId);
-                  }}
-                  style={styles.greetBtn}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('phase1.a11y.sayHello', {
-                    name: friend.name,
-                    action: t('phase1.growth.helloBtn'),
-                  })}
-                  testID={`phase1-friend-greet-${friend.id}`}
-                >
-                  <KText style={styles.greetBtnText}>{t('phase1.growth.helloBtn')}</KText>
-                </Pressable>
+                {!quiet && (
+                  <Pressable
+                    onPress={() => {
+                      triggerHaptic('pet');
+                      onGreetVisitor(vid);
+                    }}
+                    style={styles.greetBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('phase1.a11y.sayHello', {
+                      name: friendName,
+                      action: t('phase1.growth.helloBtn'),
+                    })}
+                    testID={`phase1-friend-greet-${friend.id}`}
+                  >
+                    <KText style={styles.greetBtnText}>{t('phase1.growth.helloBtn')}</KText>
+                  </Pressable>
+                )}
               </View>
             );
           })}
@@ -319,18 +337,18 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   friezeFrame: {
-    backgroundColor: '#FAF7F1',
+    backgroundColor: PHASE1_PALETTE.hanji,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderBottomWidth: 1,
     borderColor: PHASE1_PALETTE.inkRule,
-    paddingTop: 3,
-    paddingBottom: 5,
+    paddingTop: 4,
+    paddingBottom: 6,
     alignItems: 'center',
-    gap: 2,
+    gap: 4,
   },
   friezeImg: {
     width: '100%',
-    height: 112,
+    height: 104,
   },
   invariantLine: {
     fontFamily: SANS,

@@ -1,12 +1,13 @@
 // Phase 1 뭉실단 통일 수채·과슈 낮 키우기 통합 쉘(Phase1RaisingShell).
 // - usePhase1Raising 실제 상태·액션·위젯 스냅샷(toRaisingWidgetSnapshot)에 100% 직결.
-// - K3/애도 quiet 가드 및 R11 무추적 홈 위젯 동기화(syncWidgetValue) 100% 보존.
+// - [M-1] tzOffsetMin · locale을 syncWidgetValue에 전달하고 useEffect 의존성을 안정화한다.
+// - [H-2] onOpenPostcard / onKeepPostcard 시 lastReceipt를 명시적으로 초기화해 스테일 영수증을 차단한다.
+// - [M-3] quiet(K3 위기/애도 가드)를 전 하위 뷰(Maru · Sheet · Outing · Growth)에 일관 전파한다.
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { t } from '../../i18n';
+import { getLocale, t, type Locale } from '../../i18n';
 import {
-  MUNGSIL_CAST,
-  getFriendVisitContent,
+  toRaisingWidgetSnapshot,
   usePhase1Raising,
   type BojagiPropId,
   type GentleCareId,
@@ -23,8 +24,36 @@ import { GrowthBranchesView } from './GrowthBranchesView';
 import { MaruHomeView } from './MaruHomeView';
 import { RefreshmentCareSheet } from './RefreshmentCareSheet';
 import { PHASE1_PALETTE } from './phase1Assets';
+import {
+  localizeActionReaction,
+  localizeCastName,
+  localizeVisitorReaction,
+} from './phase1LocaleText';
 
 export type Phase1ViewMode = 'maru' | 'sheet' | 'outing' | 'postcard' | 'growth';
+
+export interface Phase1PostcardNavState {
+  readonly view: Phase1ViewMode;
+  readonly postcardDest: OutingDestinationId;
+  readonly lastReceipt: OutingReturnReceipt | null;
+}
+
+/** [H-2] 아카이브 엽서 열기 및 간직 시 스테일 lastReceipt를 반드시 초기화하는 순수 전이 함수 */
+export function openArchivePostcardTransition(destId: OutingDestinationId): Phase1PostcardNavState {
+  return {
+    view: 'postcard',
+    postcardDest: destId,
+    lastReceipt: null,
+  };
+}
+
+export function keepPostcardTransition(currentDest: OutingDestinationId): Phase1PostcardNavState {
+  return {
+    view: 'maru',
+    postcardDest: currentDest,
+    lastReceipt: null,
+  };
+}
 
 export interface Phase1RaisingShellProps {
   readonly store?: Phase1RaisingStore;
@@ -33,6 +62,8 @@ export interface Phase1RaisingShellProps {
   readonly initialNowMs?: number;
   readonly quiet?: boolean;
   readonly mongName?: string;
+  readonly tzOffsetMin?: number;
+  readonly locale?: Locale;
   readonly onBackToClassic?: () => void;
 }
 
@@ -43,6 +74,8 @@ export function Phase1RaisingShell({
   initialNowMs,
   quiet = false,
   mongName,
+  tzOffsetMin,
+  locale,
   onBackToClassic,
 }: Phase1RaisingShellProps) {
   const [view, setView] = useState<Phase1ViewMode>(initialView);
@@ -50,6 +83,12 @@ export function Phase1RaisingShell({
   const [reactionLine, setReactionLine] = useState<string | null>(null);
   const [lastReceipt, setLastReceipt] = useState<OutingReturnReceipt | null>(null);
   const [postcardDest, setPostcardDest] = useState<OutingDestinationId>(initialDestination);
+
+  const activeLocale: Locale = locale ?? getLocale();
+  const resolvedTzOffsetMin =
+    tzOffsetMin !== undefined && Number.isFinite(tzOffsetMin)
+      ? Math.round(tzOffsetMin)
+      : -(new Date(liveNowMs).getTimezoneOffset());
 
   useEffect(() => {
     if (initialNowMs !== undefined) return;
@@ -61,21 +100,31 @@ export function Phase1RaisingShell({
     store,
     nowMs: liveNowMs,
     quiet,
+    tzOffsetMin: resolvedTzOffsetMin,
   });
 
-  // toRaisingWidgetSnapshot -> stageAWidget.ts -> syncWidgetValue 실제 위젯 동기화(R11 · K3 quiet 준수)
+  // [M-1] toRaisingWidgetSnapshot -> syncWidgetValue 실제 위젯 동기화(clock.tzOffsetMin · locale · 안정 의존성)
   useEffect(() => {
-    const snap = raising.getWidgetSnapshot('4x2', quiet, liveNowMs);
+    const snap = toRaisingWidgetSnapshot(raising.state, {
+      size: '4x2',
+      nowMs: liveNowMs,
+      tzOffsetMin: resolvedTzOffsetMin,
+      quiet,
+    });
     syncWidgetValue(
-      mongName ? { name: { text: mongName, at: liveNowMs } } : null,
+      {
+        name: mongName ? { text: mongName, at: liveNowMs } : null,
+        clock: { tzOffsetMin: resolvedTzOffsetMin },
+      },
       {
         nowMs: liveNowMs,
         mourn: snap.quiet,
+        locale: activeLocale,
         inkMoodId: snap.stageA.inkMoodId,
         forcePostcardReady: snap.stageA.morningPostcardReady,
       },
     );
-  }, [raising, quiet, liveNowMs, mongName]);
+  }, [raising.state, quiet, liveNowMs, mongName, resolvedTzOffsetMin, activeLocale]);
 
   const actionNow = (): number => initialNowMs ?? Date.now();
 
@@ -84,15 +133,14 @@ export function Phase1RaisingShell({
     if (tr.effect.type === 'actionApplied' && tr.effect.ok && tr.effect.result) {
       const visitor = quiet ? null : (raising.dayVisits.visitors[0] ?? null);
       if (visitor) {
-        const friendReaction = getFriendVisitContent(visitor.friendId).refreshmentReactions[id];
         setReactionLine(
           t('phase1.sheet.friendEcho', {
-            name: visitor.name,
-            line: friendReaction,
+            name: localizeCastName(visitor.friendId, activeLocale),
+            line: localizeVisitorReaction(visitor.friendId, id, activeLocale),
           }),
         );
       } else {
-        setReactionLine(tr.effect.result.reactionLine);
+        setReactionLine(localizeActionReaction(id, activeLocale));
       }
     }
   };
@@ -100,13 +148,14 @@ export function Phase1RaisingShell({
   const handleGentleCare = (id: GentleCareId) => {
     const tr = raising.gentleCare(id, actionNow());
     if (tr.effect.type === 'actionApplied' && tr.effect.ok && tr.effect.result) {
-      setReactionLine(tr.effect.result.reactionLine);
+      setReactionLine(localizeActionReaction(id, activeLocale));
     }
   };
 
   const handleGreetVisitor = (friendId: MungsilVisitorId) => {
+    if (quiet) return;
     const tr = raising.greetVisitor(friendId, actionNow());
-    const friendName = MUNGSIL_CAST[friendId].name;
+    const friendName = localizeCastName(friendId, activeLocale);
     if (tr.effect.type === 'visitorGreeted' && tr.effect.result) {
       setReactionLine(t('phase1.maru.helloDone', { name: friendName }));
     }
@@ -132,7 +181,21 @@ export function Phase1RaisingShell({
     }
   };
 
+  const handleOpenPostcard = (destId: OutingDestinationId) => {
+    const next = openArchivePostcardTransition(destId);
+    setLastReceipt(next.lastReceipt);
+    setPostcardDest(next.postcardDest);
+    setView(next.view);
+  };
+
+  const handleKeepPostcard = () => {
+    const next = keepPostcardTransition(postcardDest);
+    setLastReceipt(next.lastReceipt);
+    setView(next.view);
+  };
+
   const handleSwitchBranch = (branchId: GrowthBranchId) => {
+    if (quiet) return;
     raising.switchSeasonalBranch(branchId, actionNow());
   };
 
@@ -149,6 +212,7 @@ export function Phase1RaisingShell({
             activeReactionLine={reactionLine}
             quiet={quiet}
             overlayOpen={view === 'sheet'}
+            locale={activeLocale}
             onOpenRefreshment={() => setView('sheet')}
             onOpenCare={() => setView('sheet')}
             onOpenOuting={() => setView('outing')}
@@ -164,6 +228,7 @@ export function Phase1RaisingShell({
               dayVisits={raising.dayVisits}
               reactionLine={reactionLine}
               quiet={quiet}
+              locale={activeLocale}
               onServeRefreshment={handleServeRefreshment}
               onGentleCare={handleGentleCare}
               onClose={() => setView('maru')}
@@ -177,12 +242,11 @@ export function Phase1RaisingShell({
           outingStatus={raising.outingStatus}
           outingArchive={raising.state.outingArchive}
           initialDestination={postcardDest}
+          quiet={quiet}
+          locale={activeLocale}
           onDepartOuting={handleDepartOuting}
           onClaimOuting={handleClaimOuting}
-          onOpenPostcard={(destId) => {
-            setPostcardDest(destId);
-            setView('postcard');
-          }}
+          onOpenPostcard={handleOpenPostcard}
           onBackToMaru={() => setView('maru')}
         />
       )}
@@ -191,7 +255,8 @@ export function Phase1RaisingShell({
         <OutingReturnPostcardView
           receipt={lastReceipt}
           fallbackDestinationId={postcardDest}
-          onKeepPostcard={() => setView('maru')}
+          locale={activeLocale}
+          onKeepPostcard={handleKeepPostcard}
         />
       )}
 
@@ -200,6 +265,8 @@ export function Phase1RaisingShell({
           growth={raising.growth}
           friendVisits={raising.state.friendVisits}
           outingArchive={raising.state.outingArchive}
+          quiet={quiet}
+          locale={activeLocale}
           onSwitchSeasonalBranch={handleSwitchBranch}
           onGreetVisitor={handleGreetVisitor}
           onBackToMaru={() => setView('maru')}

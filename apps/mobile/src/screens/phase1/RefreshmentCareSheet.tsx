@@ -4,7 +4,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { triggerHaptic } from '../../feedback/haptics';
-import { t } from '../../i18n';
+import { getLocale, t, type Locale } from '../../i18n';
 import {
   GENTLE_CARE_LIST,
   REFRESHMENT_LIST,
@@ -14,6 +14,14 @@ import {
 } from '../../raising';
 import { KText, SANS, SERIF, track } from '../../ui/type';
 import { PHASE1_PALETTE } from './phase1Assets';
+import {
+  localizeCareDesc,
+  localizeCareName,
+  localizeCastName,
+  localizeRefreshmentName,
+  localizeVisitorGreeting,
+  localizeVisitorReaction,
+} from './phase1LocaleText';
 
 export interface RefreshmentCareSheetProps {
   readonly teaAroma: number;
@@ -22,6 +30,7 @@ export interface RefreshmentCareSheetProps {
   readonly dayVisits: DayVisitSchedule;
   readonly reactionLine: string | null;
   readonly quiet?: boolean;
+  readonly locale?: Locale;
   readonly onServeRefreshment: (id: RefreshmentId) => void;
   readonly onGentleCare: (id: GentleCareId) => void;
   readonly onClose: () => void;
@@ -32,24 +41,26 @@ export function RefreshmentCareSheet({
   dayVisits,
   reactionLine,
   quiet = false,
+  locale,
   onServeRefreshment,
   onGentleCare,
   onClose,
 }: RefreshmentCareSheetProps) {
   const insets = useSafeAreaInsets();
+  const activeLocale = locale ?? getLocale();
   const bottomOffset = Math.max(insets.bottom + 14, 38);
 
   const primaryVisitor = quiet ? null : (dayVisits.visitors[0] ?? null);
   const friendEchoLine =
     primaryVisitor && recentRefreshmentId
       ? t('phase1.sheet.friendEcho', {
-          name: primaryVisitor.name,
-          line: primaryVisitor.refreshmentReactionLine,
+          name: localizeCastName(primaryVisitor.friendId, activeLocale),
+          line: localizeVisitorReaction(primaryVisitor.friendId, recentRefreshmentId, activeLocale),
         })
       : primaryVisitor
         ? t('phase1.sheet.friendEcho', {
-            name: primaryVisitor.name,
-            line: primaryVisitor.greetingLine,
+            name: localizeCastName(primaryVisitor.friendId, activeLocale),
+            line: localizeVisitorGreeting(primaryVisitor.friendId, primaryVisitor.greetingLine, activeLocale),
           })
         : t('phase1.maru.quietLine');
 
@@ -87,6 +98,7 @@ export function RefreshmentCareSheet({
             <View style={styles.latticeRow}>
               {REFRESHMENT_LIST.map((item, idx) => {
                 const isRecent = recentRefreshmentId === item.id;
+                const label = localizeRefreshmentName(item.id as RefreshmentId, activeLocale);
                 return (
                   <View key={item.id} style={styles.cellWrap}>
                     {idx > 0 && <View style={styles.vertRule} />}
@@ -97,13 +109,13 @@ export function RefreshmentCareSheet({
                       }}
                       style={styles.refreshmentCell}
                       accessibilityRole="button"
-                      accessibilityLabel={item.name}
+                      accessibilityLabel={label}
                       testID={`phase1-refreshment-${item.id}`}
                     >
                       <View style={styles.cellNameRow}>
                         {isRecent && <View style={styles.activeDot} />}
                         <KText style={[styles.cellName, isRecent && styles.cellNameActive]} numberOfLines={1}>
-                          {item.name}
+                          {label}
                         </KText>
                       </View>
                       <View style={[styles.recentRule, isRecent && styles.recentRuleOn]} />
@@ -120,28 +132,33 @@ export function RefreshmentCareSheet({
           <View style={styles.sectionBlock}>
             <KText style={styles.sectionLabel}>{t('phase1.sheet.careHeading')}</KText>
             <View style={styles.latticeRow}>
-              {GENTLE_CARE_LIST.map((item, idx) => (
-                <View key={item.id} style={styles.cellWrap}>
-                  {idx > 0 && <View style={styles.vertRule} />}
-                  <Pressable
-                    onPress={() => {
-                      triggerHaptic('pet');
-                      onGentleCare(item.id as GentleCareId);
-                    }}
-                    style={styles.careCell}
-                    accessibilityRole="button"
-                    accessibilityLabel={item.name}
-                    testID={`phase1-care-${item.id}`}
-                  >
-                    <KText style={styles.cellName} numberOfLines={1}>
-                      {item.name}
-                    </KText>
-                    <KText style={styles.cellSub} numberOfLines={1}>
-                      {item.description}
-                    </KText>
-                  </Pressable>
-                </View>
-              ))}
+              {GENTLE_CARE_LIST.map((item, idx) => {
+                const careId = item.id as GentleCareId;
+                const careLabel = localizeCareName(careId, activeLocale);
+                const careDesc = localizeCareDesc(careId, activeLocale);
+                return (
+                  <View key={item.id} style={styles.cellWrap}>
+                    {idx > 0 && <View style={styles.vertRule} />}
+                    <Pressable
+                      onPress={() => {
+                        triggerHaptic('pet');
+                        onGentleCare(careId);
+                      }}
+                      style={styles.careCell}
+                      accessibilityRole="button"
+                      accessibilityLabel={careLabel}
+                      testID={`phase1-care-${item.id}`}
+                    >
+                      <KText style={styles.cellName} numberOfLines={1}>
+                        {careLabel}
+                      </KText>
+                      <KText style={styles.cellSub} numberOfLines={1}>
+                        {careDesc}
+                      </KText>
+                    </Pressable>
+                  </View>
+                );
+              })}
             </View>
           </View>
         </View>

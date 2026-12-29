@@ -1,18 +1,16 @@
-// Phase 1 보자기 3시간 한국 명소 외출 준비 · 외출 중 · 9:16 엽서 귀환 뷰.
+// Phase 1 보자기 3시간 한국 명소 외출 준비 · 외출 중 · 19.5:9 통일 수채 엽서 귀환 뷰.
 // - 외출 준비: maru-bojagi-outing.jpg(19.5:9) 무볼터치 뽀귄 + 홍매화, 비-폼 행선지 띠(주홍 점 표식) + 주홍 출발 낙관.
-// - 귀환 엽서(OutingReturnPostcardView): 검증된 9:16 수묵 엽서(card_09/card_08/card_11) + 동행 친구 + 기념품 + 2줄 시구 + 주홍 간직 낙관.
+// - [H-2] 외출 중(traveling) 조기 엽서 스포일러 차단 + 현재 선택 명소의 실제 방문 여부(visitedDestinations)만 판정.
+// - 귀환 엽서(OutingReturnPostcardView): Gate 0 통일 수채 엽서 3종 + 동행 친구 + 기념품 + 2줄 시구 + 주홍 간직 낙관.
 import { useState } from 'react';
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { triggerHaptic } from '../../feedback/haptics';
-import { t } from '../../i18n';
+import { getLocale, t, type Locale } from '../../i18n';
 import {
-  BOJAGI_PROPS,
   BOJAGI_PROP_IDS,
-  MUNGSIL_CAST,
   OUTING_DESTINATIONS,
   OUTING_DESTINATION_IDS,
-  REFRESHMENT_CATALOG,
   REFRESHMENT_IDS,
   type BojagiPropId,
   type MungsilVisitorId,
@@ -26,6 +24,39 @@ import {
 } from '../../raising';
 import { KText, SANS, SERIF, track } from '../../ui/type';
 import { PHASE1_PALETTE, getOutingPostcardImage, getPhase1SceneSource } from './phase1Assets';
+import {
+  localizeCastName,
+  localizeDestinationMeta,
+  localizeOutingQuietMessage,
+  localizePostcard,
+  localizePropName,
+  localizeRefreshmentName,
+  localizeSouvenir,
+} from './phase1LocaleText';
+
+/** [H-2] 외출 상태별 우측 주홍 낙관 동작 순수 판정(traveling 중 엽서 스포일러 0% 차단) */
+export function resolveOutingSealAction(input: {
+  readonly isReady: boolean;
+  readonly isTraveling: boolean;
+}): 'claim' | 'back_maru' | 'depart' {
+  if (input.isReady) return 'claim';
+  if (input.isTraveling) return 'back_maru';
+  return 'depart';
+}
+
+/** [H-2] 선택한 명소의 귀환 엽서 보기 버튼 노출 여부(미방문 명소·외출 중·고요 모드 스포일러 차단) */
+export function canViewSelectedDestinationPostcard(input: {
+  readonly outingArchive: OutingArchive;
+  readonly selectedDest: OutingDestinationId;
+  readonly isReady: boolean;
+  readonly isTraveling: boolean;
+  readonly quiet?: boolean;
+}): boolean {
+  if (input.quiet) return false;
+  if (input.isReady) return true;
+  if (input.isTraveling) return false;
+  return input.outingArchive.visitedDestinations.includes(input.selectedDest);
+}
 
 const DEST_LABEL_KEYS: Readonly<
   Record<
@@ -50,6 +81,8 @@ export interface BojagiOutingViewProps {
   readonly outingStatus: OutingStatusView;
   readonly outingArchive: OutingArchive;
   readonly initialDestination?: OutingDestinationId;
+  readonly quiet?: boolean;
+  readonly locale?: Locale;
   readonly onDepartOuting: (
     snackId: RefreshmentId,
     propId: BojagiPropId,
@@ -64,17 +97,24 @@ export function BojagiOutingView({
   outingStatus,
   outingArchive,
   initialDestination = 'gyeongju',
+  quiet = false,
+  locale,
   onDepartOuting,
   onClaimOuting,
   onOpenPostcard,
   onBackToMaru,
 }: BojagiOutingViewProps) {
   const insets = useSafeAreaInsets();
+  const activeLocale = locale ?? getLocale();
   const topOffset = Math.max(insets.top + 10, 58);
   const bottomOffset = Math.max(insets.bottom + 14, 38);
 
+  const activeTripDest =
+    outingStatus.phase === 'traveling' || outingStatus.phase === 'ready_to_claim'
+      ? outingStatus.destinationId
+      : null;
   const [selectedDest, setSelectedDest] = useState<OutingDestinationId>(
-    outingStatus.destinationId ?? initialDestination,
+    activeTripDest ?? initialDestination,
   );
   const [snackId, setSnackId] = useState<RefreshmentId>(DEFAULT_PAIR_BY_DEST[selectedDest].snack);
   const [propId, setPropId] = useState<BojagiPropId>(DEFAULT_PAIR_BY_DEST[selectedDest].prop);
@@ -100,42 +140,63 @@ export function BojagiOutingView({
 
   const isTraveling = outingStatus.phase === 'traveling';
   const isReady = outingStatus.phase === 'ready_to_claim';
-  const hasCollectedPostcard = outingArchive.postcardIds.length > 0;
+  const showPostcardLink = canViewSelectedDestinationPostcard({
+    outingArchive,
+    selectedDest,
+    isReady,
+    isTraveling,
+    quiet,
+  });
 
   const remHours = Math.floor(outingStatus.remainingMs / 3_600_000);
   const remMins = Math.max(0, Math.floor((outingStatus.remainingMs % 3_600_000) / 60_000));
 
-  const headerTitle = isReady
-    ? t('phase1.outing.headerReady')
-    : isTraveling && outingStatus.destinationId
-      ? t('phase1.outing.headerTravel', { dest: t(DEST_LABEL_KEYS[outingStatus.destinationId]) })
-      : t('phase1.outing.headerTitle');
+  const headerTitle = quiet
+    ? t('phase1.outing.headerQuiet')
+    : isReady
+      ? t('phase1.outing.headerReady')
+      : isTraveling && outingStatus.destinationId
+        ? t('phase1.outing.headerTravel', { dest: t(DEST_LABEL_KEYS[outingStatus.destinationId]) })
+        : t('phase1.outing.headerTitle');
 
   const headerRight = isTraveling
     ? t('phase1.outing.remaining', { hours: remHours, mins: remMins })
     : t('phase1.outing.durationLabel');
 
-  const sealLabel = isReady
-    ? t('phase1.outing.sealClaim')
-    : isTraveling
-      ? t('phase1.outing.sealPostcard')
-      : t('phase1.outing.sealDepart');
+  const sealAction = resolveOutingSealAction({ isReady, isTraveling });
+  const sealLabel =
+    sealAction === 'claim'
+      ? t('phase1.outing.sealClaim')
+      : sealAction === 'back_maru'
+        ? t('phase1.common.backMaru')
+        : t('phase1.outing.sealDepart');
 
   const handlePressSeal = () => {
     triggerHaptic('meal');
-    if (isReady) {
+    if (sealAction === 'claim') {
       onClaimOuting();
       return;
     }
-    if (isTraveling) {
-      onOpenPostcard(outingStatus.destinationId ?? selectedDest);
+    if (sealAction === 'back_maru') {
+      onBackToMaru();
       return;
     }
     onDepartOuting(snackId, propId, selectedDest);
   };
 
-  const dialogueText =
-    isTraveling || isReady ? outingStatus.quietMessage : t('phase1.outing.ppogwinGuide');
+  const localizedQuietMsg = localizeOutingQuietMessage(
+    outingStatus.phase,
+    outingStatus.quietMessage,
+    activeLocale,
+  );
+  const dialogueText = quiet
+    ? t('phase1.maru.quietLine')
+    : isTraveling || isReady
+      ? localizedQuietMsg
+      : t('phase1.outing.ppogwinGuide');
+
+  const snackName = localizeRefreshmentName(snackId, activeLocale);
+  const propName = localizePropName(propId, activeLocale);
 
   return (
     <View style={styles.root} testID="phase1-bojagi-outing-view">
@@ -215,13 +276,13 @@ export function BojagiOutingView({
             accessibilityRole="button"
             accessibilityLabel={t('phase1.a11y.packItem', {
               label: t('phase1.outing.snackLabel'),
-              name: REFRESHMENT_CATALOG[snackId].name,
+              name: snackName,
             })}
             testID="phase1-pack-snack-btn"
           >
             <KText style={styles.packKey}>{t('phase1.outing.snackLabel')}</KText>
             <KText style={styles.packVal} numberOfLines={1}>
-              {REFRESHMENT_CATALOG[snackId].name}
+              {snackName}
             </KText>
           </Pressable>
           <View style={styles.packDivider} />
@@ -231,13 +292,13 @@ export function BojagiOutingView({
             accessibilityRole="button"
             accessibilityLabel={t('phase1.a11y.packItem', {
               label: t('phase1.outing.propLabel'),
-              name: BOJAGI_PROPS[propId].name,
+              name: propName,
             })}
             testID="phase1-pack-prop-btn"
           >
             <KText style={styles.packKey}>{t('phase1.outing.propLabel')}</KText>
             <KText style={styles.packVal} numberOfLines={1}>
-              {BOJAGI_PROPS[propId].name}
+              {propName}
             </KText>
           </Pressable>
         </View>
@@ -250,7 +311,7 @@ export function BojagiOutingView({
               <KText style={styles.dialogueText} numberOfLines={1} testID="phase1-outing-dialogue">
                 {dialogueText}
               </KText>
-              {(isReady || hasCollectedPostcard) && (
+              {showPostcardLink && (
                 <Pressable
                   onPress={() => {
                     triggerHaptic('pet');
@@ -290,25 +351,31 @@ export function BojagiOutingView({
 export interface OutingReturnPostcardViewProps {
   readonly receipt: OutingReturnReceipt | null;
   readonly fallbackDestinationId?: OutingDestinationId;
+  readonly locale?: Locale;
   readonly onKeepPostcard: () => void;
 }
 
-/** 9:16 수채 엽서 귀환 뷰 (경주/안동/제주 + 동행 친구 + 기념품 + 2줄 시구 + 주홍 간직 낙관) */
+/** 19.5:9 수채 엽서 귀환 뷰 (경주/안동/제주 + 동행 친구 + 기념품 + 2줄 시구 + 주홍 간직 낙관) */
 export function OutingReturnPostcardView({
   receipt,
   fallbackDestinationId = 'gyeongju',
+  locale,
   onKeepPostcard,
 }: OutingReturnPostcardViewProps) {
   const insets = useSafeAreaInsets();
+  const activeLocale = locale ?? getLocale();
   const topOffset = Math.max(insets.top + 10, 58);
   const bottomOffset = Math.max(insets.bottom + 14, 38);
 
   const destId: OutingDestinationId = receipt?.destinationId ?? fallbackDestinationId;
   const destSpec = OUTING_DESTINATIONS[destId];
+  const destMeta = localizeDestinationMeta(destId, activeLocale);
   const companionId: MungsilVisitorId = receipt?.companionId ?? destSpec.companionPool[0];
-  const companionName = MUNGSIL_CAST[companionId].name;
-  const postcard: OutingPostcardSpec = receipt?.postcard ?? destSpec.postcards[0];
-  const souvenir: OutingSouvenirSpec = receipt?.souvenir ?? destSpec.souvenir;
+  const companionName = localizeCastName(companionId, activeLocale);
+  const postcardSpec: OutingPostcardSpec = receipt?.postcard ?? destSpec.postcards[0];
+  const souvenirSpec: OutingSouvenirSpec = receipt?.souvenir ?? destSpec.souvenir;
+  const postcard = localizePostcard(postcardSpec, activeLocale);
+  const souvenir = localizeSouvenir(souvenirSpec, activeLocale);
 
   return (
     <View style={styles.root} testID="phase1-outing-postcard-view">
@@ -319,12 +386,12 @@ export function OutingReturnPostcardView({
         accessibilityIgnoresInvertColors
       />
 
-      {/* 상단 9:16 엽서 한지 리본 (top >= 58px) */}
+      {/* 상단 엽서 한지 리본 (top >= 58px) */}
       <View style={[styles.topRibbonWrap, { top: topOffset }]} testID="phase1-postcard-top-hud">
         <View style={styles.ribbonOuter}>
           <View style={styles.postcardTopInner}>
             <KText style={styles.postcardRegionText} numberOfLines={1}>
-              {`${destSpec.region} · ${destSpec.name}`}
+              {`${destMeta.region} · ${destMeta.name}`}
             </KText>
             <KText style={styles.postcardCompanionText} serif="title" numberOfLines={1} testID="phase1-postcard-companion">
               {t('phase1.postcard.companionLine', {

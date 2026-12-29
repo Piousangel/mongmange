@@ -4,7 +4,7 @@
 import { Image, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { triggerHaptic } from '../../feedback/haptics';
-import { t } from '../../i18n';
+import { getLocale, t, type Locale } from '../../i18n';
 import {
   HEART_WARMTH_MAX,
   TEA_AROMA_MAX,
@@ -15,6 +15,7 @@ import {
 } from '../../raising';
 import { KText, SANS, SERIF, track } from '../../ui/type';
 import { PHASE1_PALETTE, getPhase1SceneSource } from './phase1Assets';
+import { localizeCastName, localizeGrowthTitle, localizeVisitorGreeting } from './phase1LocaleText';
 
 export interface MaruHomeViewProps {
   readonly growth: ResolvedGrowthState;
@@ -25,6 +26,7 @@ export interface MaruHomeViewProps {
   readonly activeReactionLine: string | null;
   readonly quiet?: boolean;
   readonly overlayOpen?: boolean;
+  readonly locale?: Locale;
   readonly onOpenRefreshment: () => void;
   readonly onOpenCare: () => void;
   readonly onOpenOuting: () => void;
@@ -51,6 +53,7 @@ export function MaruHomeView({
   activeReactionLine,
   quiet = false,
   overlayOpen = false,
+  locale,
   onOpenRefreshment,
   onOpenCare,
   onOpenOuting,
@@ -59,23 +62,27 @@ export function MaruHomeView({
   onBackToClassic,
 }: MaruHomeViewProps) {
   const insets = useSafeAreaInsets();
+  const activeLocale = locale ?? getLocale();
   const topOffset = Math.max(insets.top + 10, 58);
   const bottomOffset = Math.max(insets.bottom + 14, 38);
 
   const primaryVisitor = quiet ? null : (dayVisits.visitors[0] ?? null);
   const displayDays = Math.max(1, growth.cumulativeDays);
   const stageLabel = t(STAGE_KEY[growth.stage]);
+  const roleTitle = localizeGrowthTitle(growth, activeLocale);
 
   const speakerTag = quiet
     ? t('phase1.maru.quietTag')
     : primaryVisitor
-      ? t('phase1.maru.visitorTag', { name: primaryVisitor.name })
+      ? t('phase1.maru.visitorTag', { name: localizeCastName(primaryVisitor.friendId, activeLocale) })
       : t('phase1.maru.quietTag');
 
   const dialogueLine = quiet
     ? t('phase1.maru.quietLine')
     : activeReactionLine ??
-      (primaryVisitor ? primaryVisitor.greetingLine : t('phase1.maru.quietLine'));
+      (primaryVisitor
+        ? localizeVisitorGreeting(primaryVisitor.friendId, primaryVisitor.greetingLine, activeLocale)
+        : t('phase1.maru.quietLine'));
 
   const hasReadyOuting = !quiet && outingStatus.phase === 'ready_to_claim';
 
@@ -112,7 +119,7 @@ export function MaruHomeView({
                   {t('phase1.maru.dayMeta', { stage: stageLabel, days: displayDays })}
                 </KText>
                 <KText style={styles.roleTitleText} serif="title" numberOfLines={1} testID="phase1-role-title">
-                  {growth.roleTitle}
+                  {roleTitle}
                 </KText>
               </View>
             </View>
