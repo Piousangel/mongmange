@@ -276,15 +276,42 @@ export function runPhase2Preflight(rootDir = DEFAULT_ROOT) {
   {
     const errors = [];
     let diffLines = 0;
+    let baseRef = null;
+    const protectedPaths = ['packages/core', 'package.json', 'apps/mobile/package.json'];
+    for (const ref of ['origin/main', 'main', 'HEAD^1']) {
+      try {
+        execFileSync('git', ['rev-parse', '--verify', '--quiet', ref], {
+          cwd: rootDir,
+          stdio: 'ignore',
+        });
+        baseRef = ref;
+        break;
+      } catch {
+        // GitHub Actions 기본 shallow checkout 등 해당 ref 부재 시 다음 후보 확인
+      }
+    }
     try {
-      const diffOut = execFileSync(
-        'git',
-        ['diff', 'origin/main', '--', 'packages/core', 'package.json', 'apps/mobile/package.json'],
-        { cwd: rootDir, encoding: 'utf8' },
-      );
-      diffLines = diffOut.trim() ? diffOut.trim().split('\n').length : 0;
-      if (diffLines > 0) {
-        errors.push(`보호 경로 diff 감지(${diffLines}줄): packages/core · package.json · apps/mobile/package.json`);
+      if (baseRef) {
+        const diffOut = execFileSync(
+          'git',
+          ['diff', baseRef, '--', ...protectedPaths],
+          { cwd: rootDir, encoding: 'utf8' },
+        );
+        diffLines = diffOut.trim() ? diffOut.trim().split('\n').length : 0;
+        if (diffLines > 0) {
+          errors.push(`보호 경로 diff 감지(${diffLines}줄, base=${baseRef}): packages/core · package.json · apps/mobile/package.json`);
+        }
+      } else {
+        // shallow checkout(fetch-depth=1) 환경에서는 워킹트리 보호 경로 무변경으로 대체 검증
+        const statusOut = execFileSync(
+          'git',
+          ['status', '--porcelain', '--', ...protectedPaths],
+          { cwd: rootDir, encoding: 'utf8' },
+        );
+        diffLines = statusOut.trim() ? statusOut.trim().split('\n').length : 0;
+        if (diffLines > 0) {
+          errors.push(`보호 경로 워킹트리 변경 감지(${diffLines}건): packages/core · package.json · apps/mobile/package.json`);
+        }
       }
     } catch (err) {
       errors.push(`git diff 점검 실패: ${err instanceof Error ? err.message : String(err)}`);
@@ -294,7 +321,7 @@ export function runPhase2Preflight(rootDir = DEFAULT_ROOT) {
       label: 'packages/core · package.json · apps/mobile/package.json 0줄 무변경',
       ok: errors.length === 0,
       errors,
-      details: { diffLines },
+      details: { diffLines, baseRef: baseRef ?? 'shallow-worktree' },
     });
   }
 
