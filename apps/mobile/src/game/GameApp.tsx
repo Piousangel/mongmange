@@ -16,7 +16,7 @@ import { BreatheCareSheet } from '../screens/day/BreatheCareSheet';
 import { MoodInkSheet } from '../screens/day/MoodInkSheet';
 import { WalkMungsilSheet } from '../screens/day/WalkMungsilSheet';
 import { StageAShell } from '../screens/stageA/StageAShell';
-import { Phase1RaisingShell } from '../screens/phase1/Phase1RaisingShell';
+import { Phase1RaisingShell, type Phase1ViewMode } from '../screens/phase1/Phase1RaisingShell';
 import { getStageAState } from '../screens/stageA/stageAStore';
 import { evaluateDayStudioGuard } from '../dayStudio/dayStudioGuard';
 import {
@@ -203,6 +203,7 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
   const [walkSheetOpen, setWalkSheetOpen] = useState(false);
   const [stageAOpen, setStageAOpen] = useState(false);
   const [phase1Open, setPhase1Open] = useState(false);
+  const [phase1InitialView, setPhase1InitialView] = useState<Phase1ViewMode>('maru');
   const supporterFlagOn = useSupporterStoreEnabled();
   const [supporterSheet, setSupporterSheet] = useState<{ open: boolean; source: SupporterPromptSource }>({
     open: false,
@@ -1721,7 +1722,10 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
             </Pressable>
             {kind === 'day' && (
               <Pressable
-                onPress={() => setPhase1Open(true)}
+                onPress={() => {
+                  setPhase1InitialView('maru');
+                  setPhase1Open(true);
+                }}
                 style={styles.stageAEntryBtn}
                 accessibilityRole="button"
                 accessibilityLabel={t('phase1.entry.openMaru')}
@@ -1730,11 +1734,28 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
                 <KText style={styles.stageAEntryText}>{t('phase1.entry.openMaru')}</KText>
               </Pressable>
             )}
+            {kind === 'night' && (
+              <Pressable
+                onPress={() => {
+                  setPhase1InitialView('night_ritual');
+                  setPhase1Open(true);
+                }}
+                style={[styles.stageAEntryBtn, styles.stageAEntryBtnNight]}
+                accessibilityRole="button"
+                accessibilityLabel={t('phase2.entry.openNight')}
+                testID="open-phase2-night-btn"
+              >
+                <KText style={[styles.stageAEntryText, styles.stageAEntryTextNight]}>
+                  {t('phase2.entry.openNight')}
+                </KText>
+              </Pressable>
+            )}
           </View>
         )}
       {phase1Open && state && (
         <View style={styles.stageAHost} testID="gameapp-phase1-host">
           <Phase1RaisingShell
+            initialView={phase1InitialView}
             quiet={mournNow || isCrisisDay(crisisSession, state.dayIndex)}
             mongName={state.name?.text ?? undefined}
             tzOffsetMin={tzOffsetNow()}

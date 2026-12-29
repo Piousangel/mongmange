@@ -21,6 +21,8 @@ import { Phase1RaisingShell, type Phase1ViewMode } from './src/screens/phase1/Ph
 import {
   OUTING_DURATION_MS,
   createPhase1RaisingStore,
+  isInkStoneId,
+  type InkStoneId,
   type KeyValueStore,
   type OutingDestinationId,
 } from './src/raising';
@@ -78,6 +80,7 @@ function Root() {
       {screen === 'sheet' && <SheetBoard />}
       {screen === 'stageA' && <StageARoute />}
       {screen === 'phase1' && <Phase1Route />}
+      {screen === 'phase2' && <Phase2Route />}
       {screen === 'supporter' && __DEV__ && <SupporterSheet visible onClose={() => undefined} source="user_settings" />}
       {screen === 'cloud' && __DEV__ && <DevCloudBoard />}
       {screen === 'net' && __DEV__ && <DevNetBoard />}
@@ -159,6 +162,71 @@ function Phase1Route() {
       store={seededStore}
       initialView={initialView}
       initialDestination={initialDestination}
+      initialNowMs={fixedNowMs}
+      tzOffsetMin={540}
+      quiet={q.get('quiet') === '1'}
+    />
+  );
+}
+
+function Phase2Route() {
+  const q = new URLSearchParams(Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.search : '');
+  const rawView = q.get('view');
+  const initialView: Phase1ViewMode = rawView === 'slumber' ? 'night_slumber' : 'night_ritual';
+  const initialShowK3 = rawView === 'k3' || q.get('k3') === '1';
+  const rawStone = q.get('stone');
+  const initialNightStone: InkStoneId = isInkStoneId(rawStone) ? rawStone : 'celadon';
+  const fixedNowMs = Date.UTC(2026, 11, 29, 13, 15, 0); // 2026-12-29 22:15 KST
+
+  const [{ seededStore, nightKv }] = useState(() => {
+    const mem = new Map<string, string>();
+    const kv: KeyValueStore = {
+      getString: (k) => mem.get(k),
+      set: (k, v) => {
+        mem.set(k, v);
+      },
+      remove: (k) => {
+        mem.delete(k);
+      },
+    };
+    const nightMem = new Map<string, string>();
+    const nightStorage: KeyValueStore = {
+      getString: (k) => nightMem.get(k),
+      set: (k, v) => {
+        nightMem.set(k, v);
+      },
+      remove: (k) => {
+        nightMem.delete(k);
+      },
+    };
+    const store = createPhase1RaisingStore({ storage: kv, now: () => fixedNowMs });
+    const dayMs = 86_400_000;
+    const originMs = fixedNowMs - 6 * dayMs;
+    for (let d = 0; d < 7; d++) {
+      const ts = originMs + d * dayMs;
+      store.dispatch({ type: 'serveRefreshment', refreshmentId: 'yuja_tea', nowMs: ts });
+      store.dispatch({ type: 'gentleCare', careId: 'brush_fur', nowMs: ts + 60_000 });
+    }
+    store.dispatch({ type: 'greetVisitor', friendId: 'poksom', nowMs: fixedNowMs - 3_600_000 });
+    const outingStart = fixedNowMs - OUTING_DURATION_MS - 3_600_000;
+    store.dispatch({
+      type: 'departOuting',
+      snackId: 'gotgam',
+      propId: 'hanji_lantern',
+      destinationOverride: 'gyeongju',
+      nowMs: outingStart,
+    });
+    store.dispatch({ type: 'claimOuting', nowMs: outingStart + OUTING_DURATION_MS });
+    return { seededStore: store, nightKv: nightStorage };
+  });
+
+  return (
+    <Phase1RaisingShell
+      store={seededStore}
+      nightStorage={nightKv}
+      initialView={initialView}
+      initialNightStone={initialNightStone}
+      initialShowK3={initialShowK3}
       initialNowMs={fixedNowMs}
       tzOffsetMin={540}
       quiet={q.get('quiet') === '1'}

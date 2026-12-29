@@ -31,6 +31,7 @@ export interface MaruHomeViewProps {
   readonly onOpenCare: () => void;
   readonly onOpenOuting: () => void;
   readonly onOpenGrowth: () => void;
+  readonly onOpenNightRitual?: () => void;
   readonly onGreetVisitor: (friendId: MungsilVisitorId) => void;
   readonly onBackToClassic?: () => void;
 }
@@ -58,6 +59,7 @@ export function MaruHomeView({
   onOpenCare,
   onOpenOuting,
   onOpenGrowth,
+  onOpenNightRitual,
   onGreetVisitor,
   onBackToClassic,
 }: MaruHomeViewProps) {
@@ -233,7 +235,9 @@ export function MaruHomeView({
                 accessibilityLabel={t('phase1.maru.dock.refreshment')}
                 testID="phase1-dock-refreshment"
               >
-                <KText style={styles.dockItemText}>{t('phase1.maru.dock.refreshment')}</KText>
+                <KText style={styles.dockItemText} numberOfLines={1}>
+                  {t('phase1.maru.dock.refreshment')}
+                </KText>
               </Pressable>
 
               <View style={styles.dockDivider} />
@@ -249,7 +253,9 @@ export function MaruHomeView({
                 testID="phase1-dock-bojagi"
               >
                 <View style={styles.dockLabelWrap}>
-                  <KText style={styles.dockItemText}>{t('phase1.maru.dock.bojagi')}</KText>
+                  <KText style={styles.dockItemText} numberOfLines={1}>
+                    {t('phase1.maru.dock.bojagi')}
+                  </KText>
                   {hasReadyOuting && <View style={styles.readySealDot} />}
                 </View>
               </Pressable>
@@ -266,8 +272,31 @@ export function MaruHomeView({
                 accessibilityLabel={t('phase1.maru.dock.care')}
                 testID="phase1-dock-care"
               >
-                <KText style={styles.dockItemText}>{t('phase1.maru.dock.care')}</KText>
+                <KText style={styles.dockItemText} numberOfLines={1}>
+                  {t('phase1.maru.dock.care')}
+                </KText>
               </Pressable>
+
+              {onOpenNightRitual && (
+                <>
+                  <View style={styles.dockDivider} />
+
+                  <Pressable
+                    onPress={() => {
+                      triggerHaptic('pet');
+                      onOpenNightRitual();
+                    }}
+                    style={styles.dockItem}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('phase1.maru.dock.nightRitual')}
+                    testID="phase1-dock-night-ritual"
+                  >
+                    <KText style={[styles.dockItemText, styles.dockNightText]} numberOfLines={1}>
+                      {t('phase1.maru.dock.nightRitual')}
+                    </KText>
+                  </Pressable>
+                </>
+              )}
             </View>
           </View>
         </View>
@@ -500,18 +529,21 @@ const styles = StyleSheet.create({
     minHeight: 46,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 6,
+    paddingHorizontal: 4,
   },
   dockLabelWrap: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 4,
   },
   dockItemText: {
     fontFamily: SANS,
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: '700',
     color: PHASE1_PALETTE.ink,
+  },
+  dockNightText: {
+    color: PHASE1_PALETTE.indigo,
   },
   dockDivider: {
     width: 1,

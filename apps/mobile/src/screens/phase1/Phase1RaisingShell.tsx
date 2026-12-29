@@ -7,18 +7,29 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { getLocale, t, type Locale } from '../../i18n';
 import {
+  INK_STONE_CATALOG,
+  buildSafeNightRitualEntry,
+  loadNightRitualEntriesSync,
+  resolveDefaultStorage,
+  saveNightRitualEntrySync,
+  toLocalDateKey,
   toRaisingWidgetSnapshot,
   usePhase1Raising,
   type BojagiPropId,
   type GentleCareId,
   type GrowthBranchId,
+  type InkStoneId,
+  type KeyValueStore,
   type MungsilVisitorId,
+  type NightAmbientId,
+  type NightRitualEntry,
   type OutingDestinationId,
   type OutingReturnReceipt,
   type Phase1RaisingStore,
   type RefreshmentId,
 } from '../../raising';
 import { syncWidgetValue } from '../../widget/sync';
+import { NightHanjiSlumberView, NightInkstoneRitualView } from '../phase2';
 import { BojagiOutingView, OutingReturnPostcardView } from './BojagiOutingView';
 import { GrowthBranchesView } from './GrowthBranchesView';
 import { MaruHomeView } from './MaruHomeView';
@@ -30,7 +41,14 @@ import {
   localizeVisitorReaction,
 } from './phase1LocaleText';
 
-export type Phase1ViewMode = 'maru' | 'sheet' | 'outing' | 'postcard' | 'growth';
+export type Phase1ViewMode =
+  | 'maru'
+  | 'sheet'
+  | 'outing'
+  | 'postcard'
+  | 'growth'
+  | 'night_ritual'
+  | 'night_slumber';
 
 export interface Phase1PostcardNavState {
   readonly view: Phase1ViewMode;
@@ -57,8 +75,12 @@ export function keepPostcardTransition(currentDest: OutingDestinationId): Phase1
 
 export interface Phase1RaisingShellProps {
   readonly store?: Phase1RaisingStore;
+  readonly nightStorage?: KeyValueStore;
   readonly initialView?: Phase1ViewMode;
   readonly initialDestination?: OutingDestinationId;
+  readonly initialNightStone?: InkStoneId;
+  readonly initialNightWhisper?: string;
+  readonly initialShowK3?: boolean;
   readonly initialNowMs?: number;
   readonly quiet?: boolean;
   readonly mongName?: string;
@@ -69,8 +91,12 @@ export interface Phase1RaisingShellProps {
 
 export function Phase1RaisingShell({
   store,
+  nightStorage,
   initialView = 'maru',
   initialDestination = 'gyeongju',
+  initialNightStone = 'celadon',
+  initialNightWhisper = '',
+  initialShowK3 = false,
   initialNowMs,
   quiet = false,
   mongName,
@@ -83,12 +109,35 @@ export function Phase1RaisingShell({
   const [reactionLine, setReactionLine] = useState<string | null>(null);
   const [lastReceipt, setLastReceipt] = useState<OutingReturnReceipt | null>(null);
   const [postcardDest, setPostcardDest] = useState<OutingDestinationId>(initialDestination);
+  const [selectedStone, setSelectedStone] = useState<InkStoneId>(initialNightStone);
+  const [nightQuietGuard, setNightQuietGuard] = useState<boolean>(initialShowK3);
 
   const activeLocale: Locale = locale ?? getLocale();
   const resolvedTzOffsetMin =
     tzOffsetMin !== undefined && Number.isFinite(tzOffsetMin)
       ? Math.round(tzOffsetMin)
       : -(new Date(liveNowMs).getTimezoneOffset());
+  const effectiveQuiet = quiet || nightQuietGuard;
+  const resolvedNightStorage = nightStorage ?? resolveDefaultStorage();
+
+  const [nightEntry, setNightEntry] = useState<NightRitualEntry | null>(() => {
+    const existing = loadNightRitualEntriesSync(resolvedNightStorage);
+    const latest = existing[existing.length - 1] ?? null;
+    if (latest) return latest;
+    if (initialView === 'night_slumber') {
+      return {
+        dateKey: toLocalDateKey(initialNowMs ?? Date.now(), resolvedTzOffsetMin),
+        stoneId: initialNightStone,
+        grindStrokes: 2,
+        whisperText: initialNightWhisper,
+        ambientId: 'quiet',
+        linkedFriendId: null,
+        linkedDestinationId: null,
+        createdAtMs: initialNowMs ?? Date.now(),
+      };
+    }
+    return null;
+  });
 
   useEffect(() => {
     if (initialNowMs !== undefined) return;
@@ -99,18 +148,22 @@ export function Phase1RaisingShell({
   const raising = usePhase1Raising({
     store,
     nowMs: liveNowMs,
-    quiet,
+    quiet: effectiveQuiet,
     tzOffsetMin: resolvedTzOffsetMin,
   });
 
-  // [M-1] toRaisingWidgetSnapshot -> syncWidgetValue 실제 위젯 동기화(clock.tzOffsetMin · locale · 안정 의존성)
+  // [M-1] toRaisingWidgetSnapshot -> syncWidgetValue 실제 위젯 동기화(clock.tzOffsetMin · locale · quiet · 밤 먹빛 유지)
   useEffect(() => {
     const snap = toRaisingWidgetSnapshot(raising.state, {
       size: '4x2',
       nowMs: liveNowMs,
       tzOffsetMin: resolvedTzOffsetMin,
-      quiet,
+      quiet: effectiveQuiet,
     });
+    const inkMoodId =
+      nightEntry && !effectiveQuiet
+        ? INK_STONE_CATALOG[nightEntry.stoneId].widgetMoodId
+        : snap.stageA.inkMoodId;
     syncWidgetValue(
       {
         name: mongName ? { text: mongName, at: liveNowMs } : null,
@@ -120,18 +173,18 @@ export function Phase1RaisingShell({
         nowMs: liveNowMs,
         mourn: snap.quiet,
         locale: activeLocale,
-        inkMoodId: snap.stageA.inkMoodId,
+        inkMoodId,
         forcePostcardReady: snap.stageA.morningPostcardReady,
       },
     );
-  }, [raising.state, quiet, liveNowMs, mongName, resolvedTzOffsetMin, activeLocale]);
+  }, [raising.state, effectiveQuiet, liveNowMs, mongName, resolvedTzOffsetMin, activeLocale, nightEntry]);
 
   const actionNow = (): number => initialNowMs ?? Date.now();
 
   const handleServeRefreshment = (id: RefreshmentId) => {
     const tr = raising.serveRefreshment(id, actionNow());
     if (tr.effect.type === 'actionApplied' && tr.effect.ok && tr.effect.result) {
-      const visitor = quiet ? null : (raising.dayVisits.visitors[0] ?? null);
+      const visitor = effectiveQuiet ? null : (raising.dayVisits.visitors[0] ?? null);
       if (visitor) {
         setReactionLine(
           t('phase1.sheet.friendEcho', {
@@ -153,7 +206,7 @@ export function Phase1RaisingShell({
   };
 
   const handleGreetVisitor = (friendId: MungsilVisitorId) => {
-    if (quiet) return;
+    if (effectiveQuiet) return;
     const tr = raising.greetVisitor(friendId, actionNow());
     const friendName = localizeCastName(friendId, activeLocale);
     if (tr.effect.type === 'visitorGreeted' && tr.effect.result) {
@@ -195,8 +248,50 @@ export function Phase1RaisingShell({
   };
 
   const handleSwitchBranch = (branchId: GrowthBranchId) => {
-    if (quiet) return;
+    if (effectiveQuiet) return;
     raising.switchSeasonalBranch(branchId, actionNow());
+  };
+
+  const handleCompleteNightRitual = (payload: {
+    readonly stoneId: InkStoneId;
+    readonly grindStrokes: number;
+    readonly whisperText: string;
+  }) => {
+    const nowTs = actionNow();
+    const built = buildSafeNightRitualEntry({
+      state: raising.state,
+      stoneId: payload.stoneId,
+      grindStrokes: payload.grindStrokes,
+      whisperText: payload.whisperText,
+      ambientId: nightEntry?.ambientId ?? 'quiet',
+      nowMs: nowTs,
+      tzOffsetMin: resolvedTzOffsetMin,
+      quiet: effectiveQuiet,
+    });
+    if (!built.ok || !built.entry) {
+      if (built.crisisTriggered) {
+        setNightQuietGuard(true);
+      }
+      return;
+    }
+    const persisted = saveNightRitualEntrySync(resolvedNightStorage, built.entry);
+    if (!persisted.saved) {
+      if (persisted.crisisTriggered) {
+        setNightQuietGuard(true);
+      }
+      return;
+    }
+    setSelectedStone(built.entry.stoneId);
+    setNightEntry(built.entry);
+    raising.recordNightWarmth(nowTs);
+    setView('night_slumber');
+  };
+
+  const handleSelectNightAmbient = (ambientId: NightAmbientId) => {
+    if (!nightEntry) return;
+    const updated: NightRitualEntry = { ...nightEntry, ambientId };
+    saveNightRitualEntrySync(resolvedNightStorage, updated);
+    setNightEntry(updated);
   };
 
   return (
@@ -210,13 +305,14 @@ export function Phase1RaisingShell({
             dayVisits={raising.dayVisits}
             outingStatus={raising.outingStatus}
             activeReactionLine={reactionLine}
-            quiet={quiet}
+            quiet={effectiveQuiet}
             overlayOpen={view === 'sheet'}
             locale={activeLocale}
             onOpenRefreshment={() => setView('sheet')}
             onOpenCare={() => setView('sheet')}
             onOpenOuting={() => setView('outing')}
             onOpenGrowth={() => setView('growth')}
+            onOpenNightRitual={() => setView('night_ritual')}
             onGreetVisitor={handleGreetVisitor}
             onBackToClassic={onBackToClassic}
           />
@@ -227,7 +323,7 @@ export function Phase1RaisingShell({
               recentRefreshmentId={raising.state.care.recentRefreshmentId}
               dayVisits={raising.dayVisits}
               reactionLine={reactionLine}
-              quiet={quiet}
+              quiet={effectiveQuiet}
               locale={activeLocale}
               onServeRefreshment={handleServeRefreshment}
               onGentleCare={handleGentleCare}
@@ -242,7 +338,7 @@ export function Phase1RaisingShell({
           outingStatus={raising.outingStatus}
           outingArchive={raising.state.outingArchive}
           initialDestination={postcardDest}
-          quiet={quiet}
+          quiet={effectiveQuiet}
           locale={activeLocale}
           onDepartOuting={handleDepartOuting}
           onClaimOuting={handleClaimOuting}
@@ -265,10 +361,47 @@ export function Phase1RaisingShell({
           growth={raising.growth}
           friendVisits={raising.state.friendVisits}
           outingArchive={raising.state.outingArchive}
-          quiet={quiet}
+          quiet={effectiveQuiet}
           locale={activeLocale}
           onSwitchSeasonalBranch={handleSwitchBranch}
           onGreetVisitor={handleGreetVisitor}
+          onBackToMaru={() => setView('maru')}
+        />
+      )}
+
+      {view === 'night_ritual' && (
+        <NightInkstoneRitualView
+          raisingState={raising.state}
+          selectedStone={selectedStone}
+          initialWhisperText={initialNightWhisper}
+          initialShowK3={initialShowK3}
+          quiet={effectiveQuiet}
+          locale={activeLocale}
+          onSelectStone={setSelectedStone}
+          onCompleteRitual={handleCompleteNightRitual}
+          onCrisisTriggered={() => setNightQuietGuard(true)}
+          onBackToMaru={() => setView('maru')}
+        />
+      )}
+
+      {view === 'night_slumber' && (
+        <NightHanjiSlumberView
+          raisingState={raising.state}
+          entry={
+            nightEntry ?? {
+              dateKey: toLocalDateKey(liveNowMs, resolvedTzOffsetMin),
+              stoneId: selectedStone,
+              grindStrokes: 1,
+              whisperText: '',
+              ambientId: 'quiet',
+              linkedFriendId: null,
+              linkedDestinationId: null,
+              createdAtMs: liveNowMs,
+            }
+          }
+          quiet={effectiveQuiet}
+          locale={activeLocale}
+          onSelectAmbient={handleSelectNightAmbient}
           onBackToMaru={() => setView('maru')}
         />
       )}

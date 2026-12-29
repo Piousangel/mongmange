@@ -407,6 +407,7 @@ export type Phase1RaisingAction =
     }
   | { readonly type: 'claimOuting'; readonly nowMs: number }
   | { readonly type: 'greetVisitor'; readonly friendId: MungsilVisitorId; readonly nowMs: number; readonly tzOffsetMin?: number }
+  | { readonly type: 'recordNightWarmth'; readonly nowMs: number; readonly tzOffsetMin?: number }
   | { readonly type: 'reset' };
 
 export type Phase1RaisingEffect =
@@ -415,6 +416,7 @@ export type Phase1RaisingEffect =
   | { readonly type: 'outingDeparted'; readonly ok: boolean; readonly outing: ActiveOuting | null }
   | { readonly type: 'outingClaimed'; readonly result: ClaimOutingResult }
   | { readonly type: 'visitorGreeted'; readonly ok: boolean; readonly result: FriendGreetResult | null }
+  | { readonly type: 'nightWarmthRecorded'; readonly ok: boolean; readonly heartWarmth: number }
   | { readonly type: 'clockSynced'; readonly freshMorningCup: boolean }
   | { readonly type: 'reset' };
 
@@ -582,6 +584,39 @@ export function reducePhase1Raising(
         lastInteractionAtMs: nextMonotonicInteractionMs(state.lastInteractionAtMs, action.nowMs),
       };
       return { state: nextState, effect: { type: 'visitorGreeted', ok: result.intimacyIncreased, result } };
+    }
+
+    case 'recordNightWarmth': {
+      if (!isValidEpochMs(action.nowMs)) {
+        return { state, effect: { type: 'nightWarmthRecorded', ok: false, heartWarmth: state.care.heartWarmth } };
+      }
+      const dayKey = localEpochDay(action.nowMs, action.tzOffsetMin);
+      const nextHeartWarmth = Math.min(HEART_WARMTH_MAX, Math.max(state.care.heartWarmth, state.care.heartWarmth + 1));
+      const nextActiveDayKeys = state.care.activeDayKeys.includes(dayKey)
+        ? state.care.activeDayKeys
+        : [...state.care.activeDayKeys, dayKey].sort((a, b) => a - b);
+      const nextCare: CareProgressState = {
+        ...state.care,
+        heartWarmth: nextHeartWarmth,
+        totalHeartWarmth: state.care.totalHeartWarmth + 1,
+        activeDayKeys: nextActiveDayKeys,
+      };
+      const growth = evaluateGrowthState({
+        cumulativeDays: nextCare.activeDayKeys.length,
+        affinity: nextCare.affinity,
+        previousStage: state.growthStage,
+        lockedBranch: state.lockedBranch,
+        seasonalBranchOverride: state.seasonalBranchOverride,
+      });
+      const nextState: Phase1RaisingState = {
+        ...state,
+        care: nextCare,
+        growthStage: growth.stage,
+        lockedBranch: growth.stage === 'stage_1_dew' ? null : (state.lockedBranch ?? growth.branch),
+        lastActiveDayKey: state.lastActiveDayKey !== null ? Math.max(state.lastActiveDayKey, dayKey) : dayKey,
+        lastInteractionAtMs: nextMonotonicInteractionMs(state.lastInteractionAtMs, action.nowMs),
+      };
+      return { state: nextState, effect: { type: 'nightWarmthRecorded', ok: true, heartWarmth: nextHeartWarmth } };
     }
   }
 }
@@ -827,6 +862,7 @@ export interface UsePhase1RaisingValue {
   ) => Phase1RaisingTransition;
   readonly claimOuting: (nowMs?: number) => Phase1RaisingTransition;
   readonly greetVisitor: (friendId: MungsilVisitorId, nowMs?: number) => Phase1RaisingTransition;
+  readonly recordNightWarmth: (nowMs?: number) => Phase1RaisingTransition;
   readonly syncClock: (nowMs?: number) => Phase1RaisingTransition;
   readonly getWidgetSnapshot: (size: '2x2' | '4x2', quiet?: boolean, nowMs?: number) => RaisingWidgetSnapshot;
 }
@@ -900,6 +936,11 @@ export function usePhase1Raising(options?: {
     [store, tzOffsetMin],
   );
 
+  const recordNightWarmth = useCallback(
+    (nowMs?: number) => store.dispatch({ type: 'recordNightWarmth', nowMs: nowMs ?? Date.now(), tzOffsetMin }),
+    [store, tzOffsetMin],
+  );
+
   const syncClock = useCallback(
     (nowMs?: number) => store.dispatch({ type: 'syncClock', nowMs: nowMs ?? Date.now(), tzOffsetMin }),
     [store, tzOffsetMin],
@@ -927,6 +968,7 @@ export function usePhase1Raising(options?: {
     departOuting,
     claimOuting,
     greetVisitor,
+    recordNightWarmth,
     syncClock,
     getWidgetSnapshot,
   };
