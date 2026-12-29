@@ -15,6 +15,9 @@ import { SupporterSheet } from '../screens/SupporterSheet';
 import { BreatheCareSheet } from '../screens/day/BreatheCareSheet';
 import { MoodInkSheet } from '../screens/day/MoodInkSheet';
 import { WalkMungsilSheet } from '../screens/day/WalkMungsilSheet';
+import { StageAShell } from '../screens/stageA/StageAShell';
+import { Phase1RaisingShell } from '../screens/phase1/Phase1RaisingShell';
+import { getStageAState } from '../screens/stageA/stageAStore';
 import { evaluateDayStudioGuard } from '../dayStudio/dayStudioGuard';
 import {
   isSupporterDismissedRecently,
@@ -198,6 +201,8 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
   const [careSheetOpen, setCareSheetOpen] = useState(false);
   const [moodSheetOpen, setMoodSheetOpen] = useState(false);
   const [walkSheetOpen, setWalkSheetOpen] = useState(false);
+  const [stageAOpen, setStageAOpen] = useState(false);
+  const [phase1Open, setPhase1Open] = useState(false);
   const supporterFlagOn = useSupporterStoreEnabled();
   const [supporterSheet, setSupporterSheet] = useState<{ open: boolean; source: SupporterPromptSource }>({
     open: false,
@@ -1688,6 +1693,84 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
           onClose={closeName}
         />
       )}
+      {(kind === 'day' || kind === 'night') &&
+        state &&
+        !stageAOpen &&
+        !phase1Open &&
+        !noteOpen &&
+        !wordSheet.open &&
+        !inkSheetOpen &&
+        !crisisSheetOpen &&
+        !careSheetOpen &&
+        !moodSheetOpen &&
+        !walkSheetOpen && (
+          <View style={[styles.entryBtnGroup, { top: Math.max(insets.top + 10, 14) }]}>
+            <Pressable
+              onPress={() => setStageAOpen(true)}
+              style={[
+                styles.stageAEntryBtn,
+                kind === 'night' && styles.stageAEntryBtnNight,
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel={t('stageA.study.enterStageA')}
+              testID="open-stage-a-btn"
+            >
+              <KText style={[styles.stageAEntryText, kind === 'night' && styles.stageAEntryTextNight]}>
+                {t('stageA.study.enterStageA')}
+              </KText>
+            </Pressable>
+            {kind === 'day' && (
+              <Pressable
+                onPress={() => setPhase1Open(true)}
+                style={styles.stageAEntryBtn}
+                accessibilityRole="button"
+                accessibilityLabel={t('phase1.entry.openMaru')}
+                testID="open-phase1-maru-btn"
+              >
+                <KText style={styles.stageAEntryText}>{t('phase1.entry.openMaru')}</KText>
+              </Pressable>
+            )}
+          </View>
+        )}
+      {phase1Open && state && (
+        <View style={styles.stageAHost} testID="gameapp-phase1-host">
+          <Phase1RaisingShell
+            quiet={mournNow || isCrisisDay(crisisSession, state.dayIndex)}
+            mongName={state.name?.text ?? undefined}
+            tzOffsetMin={tzOffsetNow()}
+            locale={locale}
+            onBackToClassic={() => {
+              setPhase1Open(false);
+              syncWidgetValue(state, {
+                nowMs: nowT,
+                mourn: mournNow,
+                crisis: isCrisisDay(crisisSession, state.dayIndex),
+                locale,
+                inkMoodId: getStageAState().activeMood,
+              });
+            }}
+          />
+        </View>
+      )}
+      {stageAOpen && state && (
+        <View style={styles.stageAHost} testID="gameapp-stage-a-host">
+          <StageAShell
+            initialTab={kind === 'night' ? 'night' : 'study'}
+            initialNightCount={Math.max(1, state.dayIndex + 1)}
+            mongName={state.name?.text ?? undefined}
+            onBackToClassic={() => {
+              setStageAOpen(false);
+              syncWidgetValue(state, {
+                nowMs: nowT,
+                mourn: mournNow,
+                crisis: isCrisisDay(crisisSession, state.dayIndex),
+                locale,
+                inkMoodId: getStageAState().activeMood,
+              });
+            }}
+          />
+        </View>
+      )}
       {DEV_MENU && (
         <DevPanel
           v3Only={DEV_MENU === 'v3'}
@@ -1738,4 +1821,42 @@ const styles = StyleSheet.create({
   promptRow: { marginTop: 12, flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: 24, rowGap: 6 },
   promptBtn: { minHeight: 44, minWidth: 88, paddingHorizontal: 10, paddingVertical: 8, justifyContent: 'center', alignItems: 'center' },
   promptBtnText: { fontFamily: SANS, fontSize: 15, color: PALETTE.night.textSub, textAlign: 'center' },
+  entryBtnGroup: {
+    position: 'absolute',
+    left: 16,
+    zIndex: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  stageAEntryBtn: {
+    minHeight: 44,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+    justifyContent: 'center',
+    backgroundColor: 'rgba(246, 241, 231, 0.90)',
+    borderWidth: 1,
+    borderColor: 'rgba(110, 75, 46, 0.22)',
+  },
+  stageAEntryBtnNight: {
+    backgroundColor: 'rgba(25, 34, 52, 0.86)',
+    borderColor: 'rgba(201, 164, 107, 0.34)',
+  },
+  stageAEntryText: {
+    fontFamily: SANS,
+    fontSize: 12,
+    fontWeight: '600',
+    color: PALETTE.day.text,
+  },
+  stageAEntryTextNight: {
+    color: PALETTE.night.text,
+  },
+  stageAHost: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    zIndex: 60,
+  },
 });

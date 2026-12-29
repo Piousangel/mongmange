@@ -1,0 +1,528 @@
+// Phase 1 낮 한옥 마루 · 뭉실단 친구 방문 메인 화면 (0-누끼 · 0-폼 한지 UI).
+// - maru-friends-visit.jpg(19.5:9) 무크롭 풀블리드 배경 위에 상단 한지 리본(top >= 58) + 하단 대사 띠/주홍 낙관/1열 도크(bottom >= 38).
+// - 찻향(찻잔 3칸) · 마음 온기(매화 3칸)는 선형 진척 바 없이 전통 기호로만 표기한다.
+import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { triggerHaptic } from '../../feedback/haptics';
+import { getLocale, t, type Locale } from '../../i18n';
+import {
+  HEART_WARMTH_MAX,
+  TEA_AROMA_MAX,
+  type DayVisitSchedule,
+  type MungsilVisitorId,
+  type OutingStatusView,
+  type ResolvedGrowthState,
+} from '../../raising';
+import { KText, SANS, SERIF, track } from '../../ui/type';
+import { PHASE1_PALETTE, getPhase1SceneSource } from './phase1Assets';
+import { localizeCastName, localizeGrowthTitle, localizeVisitorGreeting } from './phase1LocaleText';
+
+export interface MaruHomeViewProps {
+  readonly growth: ResolvedGrowthState;
+  readonly teaAroma: number;
+  readonly heartWarmth: number;
+  readonly dayVisits: DayVisitSchedule;
+  readonly outingStatus: OutingStatusView;
+  readonly activeReactionLine: string | null;
+  readonly quiet?: boolean;
+  readonly overlayOpen?: boolean;
+  readonly locale?: Locale;
+  readonly onOpenRefreshment: () => void;
+  readonly onOpenCare: () => void;
+  readonly onOpenOuting: () => void;
+  readonly onOpenGrowth: () => void;
+  readonly onGreetVisitor: (friendId: MungsilVisitorId) => void;
+  readonly onBackToClassic?: () => void;
+}
+
+const STAGE_KEY = {
+  stage_1_dew: 'phase1.maru.stage1',
+  stage_2_branch: 'phase1.maru.stage2',
+  stage_3_master: 'phase1.maru.stage3',
+} as const;
+
+const TEA_SLOTS = Array.from({ length: TEA_AROMA_MAX }, (_, idx) => idx);
+const WARMTH_SLOTS = Array.from({ length: HEART_WARMTH_MAX }, (_, idx) => idx);
+
+export function MaruHomeView({
+  growth,
+  teaAroma,
+  heartWarmth,
+  dayVisits,
+  outingStatus,
+  activeReactionLine,
+  quiet = false,
+  overlayOpen = false,
+  locale,
+  onOpenRefreshment,
+  onOpenCare,
+  onOpenOuting,
+  onOpenGrowth,
+  onGreetVisitor,
+  onBackToClassic,
+}: MaruHomeViewProps) {
+  const insets = useSafeAreaInsets();
+  const activeLocale = locale ?? getLocale();
+  const topOffset = Math.max(insets.top + 10, 58);
+  const bottomOffset = Math.max(insets.bottom + 14, 38);
+
+  const primaryVisitor = quiet ? null : (dayVisits.visitors[0] ?? null);
+  const displayDays = Math.max(1, growth.cumulativeDays);
+  const stageLabel = t(STAGE_KEY[growth.stage]);
+  const roleTitle = localizeGrowthTitle(growth, activeLocale);
+
+  const speakerTag = quiet
+    ? t('phase1.maru.quietTag')
+    : primaryVisitor
+      ? t('phase1.maru.visitorTag', { name: localizeCastName(primaryVisitor.friendId, activeLocale) })
+      : t('phase1.maru.quietTag');
+
+  const dialogueLine = quiet
+    ? t('phase1.maru.quietLine')
+    : activeReactionLine ??
+      (primaryVisitor
+        ? localizeVisitorGreeting(primaryVisitor.friendId, primaryVisitor.greetingLine, activeLocale)
+        : t('phase1.maru.quietLine'));
+
+  const hasReadyOuting = !quiet && outingStatus.phase === 'ready_to_claim';
+
+  return (
+    <View style={styles.root} testID="phase1-maru-home">
+      <Image
+        source={getPhase1SceneSource('maru_friends')}
+        style={styles.sceneBg}
+        resizeMode="cover"
+        accessibilityIgnoresInvertColors
+      />
+
+      {/* 상단 비-폼 한지 리본 (top >= 58px) */}
+      <View style={[styles.topRibbonWrap, { top: topOffset }]} testID="phase1-top-hud">
+        <View style={styles.topRibbonOuter}>
+          <View style={styles.topRibbonInner}>
+            <View style={styles.topLeft}>
+              {onBackToClassic && (
+                <Pressable
+                  onPress={() => {
+                    triggerHaptic('pet');
+                    onBackToClassic();
+                  }}
+                  style={styles.backStudyBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('phase1.common.backStudy')}
+                  testID="phase1-back-classic-btn"
+                >
+                  <KText style={styles.backStudyText}>{t('phase1.common.backStudy')}</KText>
+                </Pressable>
+              )}
+              <View style={styles.roleBlock}>
+                <KText style={styles.dayMetaText} numberOfLines={1}>
+                  {t('phase1.maru.dayMeta', { stage: stageLabel, days: displayDays })}
+                </KText>
+                <KText style={styles.roleTitleText} serif="title" numberOfLines={1} testID="phase1-role-title">
+                  {roleTitle}
+                </KText>
+              </View>
+            </View>
+
+            {/* 우측 찻향(찻잔 3칸) · 마음 온기(매화 3칸) 비-폼 기호 */}
+            <View style={styles.meterCol}>
+              <View
+                style={styles.meterRow}
+                accessible
+                accessibilityLabel={t('phase1.maru.meterA11y', {
+                  label: t('phase1.maru.teaAroma'),
+                  count: teaAroma,
+                })}
+                testID="phase1-tea-aroma-meter"
+              >
+                <KText style={styles.meterLabel}>{t('phase1.maru.teaAroma')}</KText>
+                <View style={styles.glyphGroup}>
+                  {TEA_SLOTS.map((slot) => {
+                    const filled = slot < teaAroma;
+                    return (
+                      <View
+                        key={slot}
+                        style={[styles.teaCupGlyph, filled ? styles.teaCupFilled : styles.teaCupEmpty]}
+                      />
+                    );
+                  })}
+                </View>
+              </View>
+
+              <View
+                style={styles.meterRow}
+                accessible
+                accessibilityLabel={t('phase1.maru.meterA11y', {
+                  label: t('phase1.maru.heartWarmth'),
+                  count: heartWarmth,
+                })}
+                testID="phase1-heart-warmth-meter"
+              >
+                <KText style={styles.meterLabel}>{t('phase1.maru.heartWarmth')}</KText>
+                <View style={styles.glyphGroup}>
+                  {WARMTH_SLOTS.map((slot) => {
+                    const filled = slot < heartWarmth;
+                    return (
+                      <View
+                        key={slot}
+                        style={[styles.plumGlyph, filled ? styles.plumFilled : styles.plumEmpty]}
+                      />
+                    );
+                  })}
+                </View>
+              </View>
+            </View>
+          </View>
+        </View>
+      </View>
+
+      {/* 하단 대사 띠 + 우측 44x44 주홍 낙관 + 1열 이중 먹선 한지 도크 (bottom >= 38px) */}
+      {!overlayOpen && (
+        <View style={[styles.bottomBand, { bottom: bottomOffset }]} testID="phase1-maru-bottom">
+          <View style={styles.dialogueRow}>
+            <Pressable
+              onPress={() => {
+                if (primaryVisitor) {
+                  triggerHaptic('pet');
+                  onGreetVisitor(primaryVisitor.friendId);
+                }
+              }}
+              style={styles.speechRibbon}
+              accessibilityRole="button"
+              accessibilityLabel={t('phase1.a11y.speech', { speaker: speakerTag, line: dialogueLine })}
+              testID="phase1-maru-speech-ribbon"
+            >
+              <View style={styles.speechAccentBar} />
+              <View style={styles.speechTextCol}>
+                <KText style={styles.speakerLabel} numberOfLines={1}>
+                  {speakerTag}
+                </KText>
+                <KText style={styles.speechLine} numberOfLines={1} testID="phase1-maru-dialogue">
+                  {dialogueLine}
+                </KText>
+              </View>
+            </Pressable>
+
+            <Pressable
+              onPress={() => {
+                triggerHaptic('meal');
+                onOpenGrowth();
+              }}
+              style={styles.sealBtn}
+              accessibilityRole="button"
+              accessibilityLabel={t('phase1.maru.sealGrowthA11y')}
+              testID="phase1-growth-seal"
+            >
+              <View style={styles.sealInnerBorder}>
+                <KText style={styles.sealText} serif="title">
+                  {t('phase1.common.sealMong')}
+                </KText>
+              </View>
+            </Pressable>
+          </View>
+
+          <View style={styles.dockOuter} testID="phase1-maru-dock">
+            <View style={styles.dockInner}>
+              <Pressable
+                onPress={() => {
+                  triggerHaptic('pet');
+                  onOpenRefreshment();
+                }}
+                style={styles.dockItem}
+                accessibilityRole="button"
+                accessibilityLabel={t('phase1.maru.dock.refreshment')}
+                testID="phase1-dock-refreshment"
+              >
+                <KText style={styles.dockItemText}>{t('phase1.maru.dock.refreshment')}</KText>
+              </Pressable>
+
+              <View style={styles.dockDivider} />
+
+              <Pressable
+                onPress={() => {
+                  triggerHaptic('pet');
+                  onOpenOuting();
+                }}
+                style={styles.dockItem}
+                accessibilityRole="button"
+                accessibilityLabel={t('phase1.maru.dock.bojagi')}
+                testID="phase1-dock-bojagi"
+              >
+                <View style={styles.dockLabelWrap}>
+                  <KText style={styles.dockItemText}>{t('phase1.maru.dock.bojagi')}</KText>
+                  {hasReadyOuting && <View style={styles.readySealDot} />}
+                </View>
+              </Pressable>
+
+              <View style={styles.dockDivider} />
+
+              <Pressable
+                onPress={() => {
+                  triggerHaptic('pet');
+                  onOpenCare();
+                }}
+                style={styles.dockItem}
+                accessibilityRole="button"
+                accessibilityLabel={t('phase1.maru.dock.care')}
+                testID="phase1-dock-care"
+              >
+                <KText style={styles.dockItemText}>{t('phase1.maru.dock.care')}</KText>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: PHASE1_PALETTE.hanji,
+    position: 'relative',
+    overflow: 'hidden',
+  },
+  sceneBg: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    width: '100%',
+    height: '100%',
+  },
+  topRibbonWrap: {
+    position: 'absolute',
+    left: 14,
+    right: 14,
+    zIndex: 4,
+  },
+  topRibbonOuter: {
+    backgroundColor: PHASE1_PALETTE.hanjiRibbon,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: PHASE1_PALETTE.inkRule,
+    paddingVertical: 3,
+  },
+  topRibbonInner: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: PHASE1_PALETTE.inkRuleSoft,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  topLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    minWidth: 0,
+  },
+  backStudyBtn: {
+    minWidth: 44,
+    minHeight: 44,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 6,
+    borderRightWidth: StyleSheet.hairlineWidth,
+    borderRightColor: PHASE1_PALETTE.inkRule,
+  },
+  backStudyText: {
+    fontFamily: SANS,
+    fontSize: 12,
+    fontWeight: '600',
+    color: PHASE1_PALETTE.inkSub,
+  },
+  roleBlock: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  dayMetaText: {
+    fontFamily: SANS,
+    fontSize: 11,
+    fontWeight: '600',
+    color: PHASE1_PALETTE.inkSub,
+  },
+  roleTitleText: {
+    fontFamily: SERIF,
+    fontSize: 15,
+    color: PHASE1_PALETTE.ink,
+    letterSpacing: track.serif(15),
+  },
+  meterCol: {
+    alignItems: 'flex-end',
+    gap: 5,
+    flexShrink: 0,
+  },
+  meterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  meterLabel: {
+    fontFamily: SANS,
+    fontSize: 11,
+    fontWeight: '600',
+    color: PHASE1_PALETTE.inkSub,
+  },
+  glyphGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  teaCupGlyph: {
+    width: 10,
+    height: 8,
+    borderTopLeftRadius: 1,
+    borderTopRightRadius: 1,
+    borderBottomLeftRadius: 5,
+    borderBottomRightRadius: 5,
+    borderWidth: 1.2,
+  },
+  teaCupFilled: {
+    backgroundColor: PHASE1_PALETTE.celadon,
+    borderColor: PHASE1_PALETTE.celadon,
+  },
+  teaCupEmpty: {
+    backgroundColor: 'transparent',
+    borderColor: PHASE1_PALETTE.inkRule,
+  },
+  plumGlyph: {
+    width: 8,
+    height: 8,
+    borderRadius: 2,
+    borderWidth: 1.2,
+    transform: [{ rotate: '45deg' }],
+  },
+  plumFilled: {
+    backgroundColor: PHASE1_PALETTE.seal,
+    borderColor: PHASE1_PALETTE.seal,
+  },
+  plumEmpty: {
+    backgroundColor: 'transparent',
+    borderColor: PHASE1_PALETTE.inkRule,
+  },
+  bottomBand: {
+    position: 'absolute',
+    left: 14,
+    right: 14,
+    zIndex: 5,
+    gap: 8,
+  },
+  dialogueRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  speechRibbon: {
+    flex: 1,
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: PHASE1_PALETTE.hanjiSolid,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: PHASE1_PALETTE.inkRule,
+    paddingVertical: 7,
+    paddingRight: 12,
+    paddingLeft: 0,
+    gap: 10,
+  },
+  speechAccentBar: {
+    width: 3,
+    alignSelf: 'stretch',
+    backgroundColor: PHASE1_PALETTE.celadon,
+  },
+  speechTextCol: {
+    flex: 1,
+    minWidth: 0,
+    gap: 2,
+  },
+  speakerLabel: {
+    fontFamily: SANS,
+    fontSize: 11,
+    fontWeight: '700',
+    color: PHASE1_PALETTE.celadon,
+  },
+  speechLine: {
+    fontFamily: SERIF,
+    fontSize: 14,
+    color: PHASE1_PALETTE.ink,
+    letterSpacing: track.serif(14),
+  },
+  sealBtn: {
+    width: 48,
+    height: 48,
+    backgroundColor: PHASE1_PALETTE.seal,
+    borderRadius: 4,
+    padding: 3,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  sealInnerBorder: {
+    width: '100%',
+    height: '100%',
+    borderRadius: 2,
+    borderWidth: 1,
+    borderColor: PHASE1_PALETTE.sealBorder,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  sealText: {
+    fontFamily: SERIF,
+    fontSize: 13,
+    fontWeight: '700',
+    color: PHASE1_PALETTE.sealText,
+    letterSpacing: track.serif(13),
+  },
+  dockOuter: {
+    backgroundColor: PHASE1_PALETTE.hanjiSolid,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: PHASE1_PALETTE.inkRule,
+    paddingVertical: 2,
+  },
+  dockInner: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: PHASE1_PALETTE.inkRuleSoft,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  dockItem: {
+    flex: 1,
+    minHeight: 46,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 6,
+  },
+  dockLabelWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  dockItemText: {
+    fontFamily: SANS,
+    fontSize: 13,
+    fontWeight: '700',
+    color: PHASE1_PALETTE.ink,
+  },
+  dockDivider: {
+    width: 1,
+    height: 20,
+    backgroundColor: PHASE1_PALETTE.inkRule,
+  },
+  readySealDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 1,
+    backgroundColor: PHASE1_PALETTE.seal,
+    transform: [{ rotate: '45deg' }],
+  },
+});

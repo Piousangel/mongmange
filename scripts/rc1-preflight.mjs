@@ -323,10 +323,10 @@ export function checkStoreConfig({ appJson, easJson, widgetTargetSrc, widgetPriv
     }
   }
 
-  // 권한 최소화: 마이크 0, ML Kit 0
+  // 권한 최소화: 마이크 0, 녹음 0, ML Kit 0 (Stage A 밤 ASMR 백그라운드 재생은 boolean 허용)
   const audio = findPluginEntry(plugins, 'expo-audio');
-  if (!audio || audio[1].microphonePermission !== false || audio[1].recordAudioAndroid !== false || audio[1].enableBackgroundPlayback !== false) {
-    errors.push('expo-audio 플러그인은 microphonePermission/recordAudioAndroid/enableBackgroundPlayback 모두 false여야 함');
+  if (!audio || audio[1].microphonePermission !== false || audio[1].recordAudioAndroid !== false || typeof audio[1].enableBackgroundPlayback !== 'boolean') {
+    errors.push('expo-audio 플러그인은 microphonePermission/recordAudioAndroid 모두 false이고 enableBackgroundPlayback은 boolean이어야 함');
   }
   const inkRec = findPluginEntry(plugins, './plugins/withInkRecognizer');
   if (!inkRec || inkRec[1].enabled !== false) {

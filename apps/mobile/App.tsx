@@ -16,6 +16,16 @@ import { M1Board } from './src/screens/M1Board';
 import { IreFramesBoard } from './src/screens/IreFramesBoard';
 import { SheetBoard } from './src/screens/SheetBoard';
 import { SupporterSheet } from './src/screens/SupporterSheet';
+import { StageAShell, type HealSubTab, type StageATab } from './src/screens/stageA/StageAShell';
+import { Phase1RaisingShell, type Phase1ViewMode } from './src/screens/phase1/Phase1RaisingShell';
+import {
+  OUTING_DURATION_MS,
+  createPhase1RaisingStore,
+  type KeyValueStore,
+  type OutingDestinationId,
+} from './src/raising';
+import type { AlbumSubTab } from './src/screens/stageA/DreamAlbumStageAScreen';
+import type { ArtStyleId, PostcardId } from './src/data/worldBible';
 import { NetBridge } from './src/net/NetBridge';
 import { LinkReceiver } from './src/net/LinkReceiver';
 import { registerIreEncoder } from './src/share/ireVideo';
@@ -66,6 +76,8 @@ function Root() {
       {screen === 'm1' && <M1Board />}
       {screen === 'ire' && <IreFramesBoard />}
       {screen === 'sheet' && <SheetBoard />}
+      {screen === 'stageA' && <StageARoute />}
+      {screen === 'phase1' && <Phase1Route />}
       {screen === 'supporter' && __DEV__ && <SupporterSheet visible onClose={() => undefined} source="user_settings" />}
       {screen === 'cloud' && __DEV__ && <DevCloudBoard />}
       {screen === 'net' && __DEV__ && <DevNetBoard />}
@@ -86,3 +98,97 @@ const styles = StyleSheet.create({
   back: { position: 'absolute', left: 8, bottom: 8, minHeight: 36, paddingHorizontal: 10, justifyContent: 'center', borderRadius: 8, backgroundColor: 'rgba(0,0,0,0.5)' },
   backText: { color: '#fff', fontSize: 12 },
 });
+
+function Phase1Route() {
+  const q = new URLSearchParams(Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.search : '');
+  const rawView = q.get('view');
+  const initialView: Phase1ViewMode =
+    rawView === 'sheet' || rawView === 'outing' || rawView === 'postcard' || rawView === 'growth'
+      ? rawView
+      : 'maru';
+  const rawDest = q.get('dest');
+  const initialDestination: OutingDestinationId =
+    rawDest === 'andong' || rawDest === 'jeju' ? rawDest : 'gyeongju';
+  const stageSeed = q.get('stage');
+  const fixedNowMs = Date.UTC(2026, 11, 29, 5, 30, 0); // 2026-12-29 14:30 KST
+
+  const [seededStore] = useState(() => {
+    if (stageSeed !== 'd7' && stageSeed !== 'd21') return undefined;
+    const mem = new Map<string, string>();
+    const kv: KeyValueStore = {
+      getString: (k) => mem.get(k),
+      set: (k, v) => {
+        mem.set(k, v);
+      },
+      remove: (k) => {
+        mem.delete(k);
+      },
+    };
+    const store = createPhase1RaisingStore({ storage: kv, now: () => fixedNowMs });
+    const dayMs = 86_400_000;
+    const totalDays = stageSeed === 'd21' ? 21 : 7;
+    const originMs = fixedNowMs - (totalDays - 1) * dayMs;
+    for (let d = 0; d < totalDays; d++) {
+      const ts = originMs + d * dayMs;
+      store.dispatch({ type: 'serveRefreshment', refreshmentId: 'gotgam', nowMs: ts });
+      store.dispatch({ type: 'gentleCare', careId: 'brush_fur', nowMs: ts + 60_000 });
+    }
+    store.dispatch({ type: 'greetVisitor', friendId: 'poksom', nowMs: originMs });
+    store.dispatch({ type: 'greetVisitor', friendId: 'poksom', nowMs: originMs + dayMs });
+    store.dispatch({ type: 'greetVisitor', friendId: 'poksom', nowMs: originMs + 2 * dayMs });
+    store.dispatch({ type: 'greetVisitor', friendId: 'jolgu', nowMs: originMs });
+    store.dispatch({ type: 'greetVisitor', friendId: 'jolgu', nowMs: originMs + dayMs });
+    store.dispatch({ type: 'greetVisitor', friendId: 'ppogwin', nowMs: originMs });
+    store.dispatch({ type: 'greetVisitor', friendId: 'dotolryeong', nowMs: originMs });
+    if (initialView === 'postcard' || initialView === 'growth') {
+      const outingStart = fixedNowMs - OUTING_DURATION_MS - 600_000;
+      store.dispatch({
+        type: 'departOuting',
+        snackId: 'gotgam',
+        propId: 'hanji_lantern',
+        destinationOverride: initialDestination,
+        nowMs: outingStart,
+      });
+      store.dispatch({ type: 'claimOuting', nowMs: outingStart + OUTING_DURATION_MS });
+    }
+    return store;
+  });
+
+  return (
+    <Phase1RaisingShell
+      store={seededStore}
+      initialView={initialView}
+      initialDestination={initialDestination}
+      initialNowMs={fixedNowMs}
+      tzOffsetMin={540}
+      quiet={q.get('quiet') === '1'}
+    />
+  );
+}
+
+function StageARoute() {
+  const q = new URLSearchParams(Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.search : '');
+  const rawTab = q.get('tab');
+  const initialTab: StageATab =
+    rawTab === 'heal' || rawTab === 'album' || rawTab === 'night' || rawTab === 'study' ? rawTab : 'study';
+  const rawSub = q.get('sub');
+  const initialHealSub: HealSubTab = rawSub === 'worry' || rawSub === 'breathe' ? rawSub : 'ink';
+  const initialAlbumSub: AlbumSubTab = rawSub === 'journey' || rawSub === 'scroll' ? rawSub : 'postcards';
+  const rawLetter = q.get('letter');
+  const initialLetterOpen = rawLetter === 'd07' || rawLetter === 'd14' ? rawLetter : null;
+  const rawCard = q.get('card') as PostcardId | null;
+  const rawStyle = q.get('style') as ArtStyleId | null;
+  return (
+    <StageAShell
+      initialTab={initialTab}
+      initialHealSub={initialHealSub}
+      initialAlbumSub={initialAlbumSub}
+      initialShowK3={q.get('k3') === '1'}
+      initialLetterOpen={initialLetterOpen}
+      initialCardId={rawCard ?? 'card_09'}
+      initialArtStyle={rawStyle ?? 'gold_leaf'}
+      initialDrawerOpen={q.get('drawer') === '1'}
+      initialNowMs={Date.UTC(2026, 11, 29, 5, 30, 0)}
+    />
+  );
+}

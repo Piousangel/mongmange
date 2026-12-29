@@ -94,7 +94,7 @@
         {
           "microphonePermission": false,
           "recordAudioAndroid": false,
-          "enableBackgroundPlayback": false
+          "enableBackgroundPlayback": true
         }
       ],
       "expo-font",
@@ -134,7 +134,7 @@
               "minHeight": "110dp",
               "targetCellWidth": 2,
               "targetCellHeight": 2,
-              "resizeMode": "none",
+              "resizeMode": "horizontal",
               "updatePeriodMillis": 0
             }
           ]

@@ -24,16 +24,64 @@ function sumiSvg(payload: WidgetPayload): string {
     isInk && !payload.quiet
       ? `<circle cx="64" cy="14" r="4.5" fill="#E6D3AE" fill-opacity="0.72"/>${payload.lunar === 'full' ? '' : `<circle cx="66" cy="13" r="4" fill="${payload.bgHex}"/>`}`
       : '';
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 64">${lunar}<ellipse cx="40" cy="53" rx="23" ry="5.5" fill="${halo}" fill-opacity="0.22"/><path d="M55 43 Q65 37 64 25 Q63 21 60 24 Q58 32 53 38 Z" fill="${body}"/><ellipse cx="32" cy="19" rx="3.8" ry="6.2" transform="rotate(-12 32 19)" fill="${body}"/><ellipse cx="48" cy="19" rx="3.8" ry="6.2" transform="rotate(12 48 19)" fill="${body}"/><path d="M21 43 C21 26 28 19 40 19 C52 19 59 26 59 43 C59 49 52 52 40 52 C28 52 21 49 21 43 Z" fill="${body}" stroke="${rim}" stroke-opacity="${rimOp}" stroke-width="1.2"/>${eyes}</svg>`;
+  const morningSeal =
+    !isInk && !payload.quiet && (payload.hasFreshMorningPostcard || payload.timeOfDay === 'morning')
+      ? '<circle cx="66" cy="12" r="3.6" fill="#C2492B" fill-opacity="0.90"/>'
+      : '';
+  const moodDot =
+    !payload.quiet && payload.inkMoodHex
+      ? `<circle cx="14" cy="12" r="3.4" fill="${payload.inkMoodHex}"/>`
+      : '';
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 64">${lunar}${morningSeal}${moodDot}<ellipse cx="40" cy="53" rx="23" ry="5.5" fill="${halo}" fill-opacity="0.22"/><path d="M55 43 Q65 37 64 25 Q63 21 60 24 Q58 32 53 38 Z" fill="${body}"/><ellipse cx="32" cy="19" rx="3.8" ry="6.2" transform="rotate(-12 32 19)" fill="${body}"/><ellipse cx="48" cy="19" rx="3.8" ry="6.2" transform="rotate(12 48 19)" fill="${body}"/><path d="M21 43 C21 26 28 19 40 19 C52 19 59 26 59 43 C59 49 52 52 40 52 C28 52 21 49 21 43 Z" fill="${body}" stroke="${rim}" stroke-opacity="${rimOp}" stroke-width="1.2"/>${eyes}</svg>`;
 }
 
-export function renderMongWidget(value: string | undefined) {
+export function renderMongWidget(value: string | undefined, wide = false) {
   const payload = decodeWidgetPayload(value);
   const bg = payload.bgHex as Hex;
   const fg = payload.inkHex as Hex;
   const sub = (payload.tone === 'ink' ? '#B9B3A5' : '#6A655D') as Hex;
   const a11y = widgetA11yLabel(payload);
   const L = ANDROID_WIDGET_LAYOUT;
+  const displaySubline = !payload.quiet ? (payload.solarTermLine || payload.note) : '';
+  const headerLabel = !payload.quiet && payload.solarTermName ? `${payload.solarTermName} · ${payload.name}` : payload.name;
+
+  if (wide) {
+    return (
+      <FlexWidget
+        accessibilityLabel={a11y}
+        clickAction="OPEN_APP"
+        style={{
+          height: 'match_parent',
+          width: 'match_parent',
+          backgroundColor: bg,
+          borderRadius: 16,
+          padding: 12,
+          flexDirection: 'row',
+          justifyContent: 'flex-start',
+          alignItems: 'center',
+        }}
+      >
+        <SvgWidget svg={sumiSvg(payload)} style={{ width: 64, height: 52 }} />
+        <FlexWidget style={{ flexDirection: 'column', marginLeft: 10, flex: 1 }}>
+          <TextWidget
+            text={headerLabel}
+            maxLines={1}
+            truncate="END"
+            style={{ fontSize: 13, color: fg }}
+          />
+          {displaySubline.length > 0 && (
+            <TextWidget
+              text={displaySubline}
+              maxLines={2}
+              truncate="END"
+              style={{ fontSize: 11, color: sub, marginTop: 3 }}
+            />
+          )}
+        </FlexWidget>
+      </FlexWidget>
+    );
+  }
+
   return (
     <FlexWidget
       accessibilityLabel={a11y}
@@ -62,9 +110,9 @@ export function renderMongWidget(value: string | undefined) {
           adjustsFontSizeToFit: true,
         }}
       />
-      {!payload.quiet && payload.note.length > 0 && (
+      {displaySubline.length > 0 && (
         <TextWidget
-          text={payload.note}
+          text={displaySubline}
           maxLines={1}
           truncate="END"
           style={{
@@ -80,9 +128,10 @@ export function renderMongWidget(value: string | undefined) {
   );
 }
 
-export async function mongWidgetTaskHandler({ widgetAction, renderWidget }: WidgetTaskHandlerProps): Promise<void> {
+export async function mongWidgetTaskHandler({ widgetAction, widgetInfo, renderWidget }: WidgetTaskHandlerProps): Promise<void> {
   if (widgetAction === 'WIDGET_DELETED') return;
-  renderWidget(renderMongWidget(readAndroidWidgetValue()));
+  const wide = (widgetInfo?.width ?? 0) >= 220;
+  renderWidget(renderMongWidget(readAndroidWidgetValue(), wide));
 }
 
 export function registerMongWidget(): void {

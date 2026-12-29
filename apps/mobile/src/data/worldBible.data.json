@@ -1,0 +1,684 @@
+{
+  "schemaVersion": "mong.world-bible.stage-a.v1",
+  "palette": {
+    "hanji": "#F6F1E7",
+    "ink": "#1A2332",
+    "walnut": "#6E4B2E",
+    "seal": "#C2492B",
+    "nightBase": "#111827"
+  },
+  "inkMoods": [
+    {
+      "id": "amber",
+      "name": "호박 온기",
+      "hex": "#B7834A",
+      "washHex": "#D7B284",
+      "materialNote": "볕에 마른 송진과 화로 잔불에서 배어 나오는 묵직한 황갈빛",
+      "temperamentTitle": "처마 호박 온기형",
+      "temperamentNote": "작은 찻잔 하나로 하루를 데우는 사람"
+    },
+    {
+      "id": "celadon",
+      "name": "청자 고요",
+      "hex": "#4E6E64",
+      "washHex": "#87A39A",
+      "materialNote": "이른 새벽 대숲 이슬과 청자 찻잔에 고인 맑은 비색 먹빛",
+      "temperamentTitle": "겨울 청자 고요형",
+      "temperamentNote": "새벽 등불을 조용히 지키는 사람"
+    },
+    {
+      "id": "plum",
+      "name": "주홍 설렘",
+      "hex": "#BC5C43",
+      "washHex": "#D98E7A",
+      "materialNote": "눈 속 처마 끝에 처음 맺힌 홍매 꽃봉오리와 인주의 붉은빛",
+      "temperamentTitle": "매화 주홍 설렘형",
+      "temperamentNote": "계절의 첫 바람을 가장 먼저 알아채는 사람"
+    },
+    {
+      "id": "indigo",
+      "name": "먹남 사유",
+      "hex": "#3E4F69",
+      "washHex": "#6F809B",
+      "materialNote": "깊은 밤 벼루 연지에 고인 농묵과 북쪽 밤하늘이 겹친 남빛",
+      "temperamentTitle": "깊은 밤 먹남 사유형",
+      "temperamentNote": "말보다 여백에서 답을 길어 올리는 사람"
+    },
+    {
+      "id": "mist",
+      "name": "안개 쉼",
+      "hex": "#847D72",
+      "washHex": "#AEA89D",
+      "materialNote": "비 갠 뒤 산자락과 한지 여백에 옅게 번져 남은 담묵 잿빛",
+      "temperamentTitle": "새벽 안개 쉼표형",
+      "temperamentNote": "서두르지 않고 구름의 속도로 걷는 사람"
+    }
+  ],
+  "solarTerms": [
+    { "id": "ipchun", "name": "입춘", "season": "spring", "solarDate": "02-04", "scenery": "처마 끝 고드름이 얇아짐", "line": "찬바람 속에 봄 냄새가 섞여요.", "speaker": "dotolryeong" },
+    { "id": "usu", "name": "우수", "season": "spring", "solarDate": "02-19", "scenery": "기와 눈이 녹아 처마 낙수", "line": "얼음이 풀려 처마가 울어요.", "speaker": "ppogwin" },
+    { "id": "gyeongchip", "name": "경칩", "season": "spring", "solarDate": "03-05", "scenery": "젖은 흙길에 푸른 싹 기운", "line": "땅 밑에서 작은 숨이 깨어나요.", "speaker": "dotolryeong" },
+    { "id": "chunbun", "name": "춘분", "season": "spring", "solarDate": "03-20", "scenery": "낮과 밤의 길이가 같아짐", "line": "낮과 밤이 나란히 서는 날이에요.", "speaker": "mongmang" },
+    { "id": "cheongmyeong", "name": "청명", "season": "spring", "solarDate": "04-04", "scenery": "맑은 하늘과 연한 매화 꽃잎", "line": "하늘빛이 벼루 물처럼 맑아요.", "speaker": "poksom" },
+    { "id": "gogu", "name": "곡우", "season": "spring", "solarDate": "04-20", "scenery": "보드라운 봄비가 마당을 적심", "line": "가느다란 비가 흙을 달래요.", "speaker": "mongmang" },
+    { "id": "ipha", "name": "입하", "season": "summer", "solarDate": "05-05", "scenery": "대나무 잎이 짙은 초록으로 변함", "line": "댓잎 빛깔이 하루 다르게 짙어요.", "speaker": "dotolryeong" },
+    { "id": "soman", "name": "소만", "season": "summer", "solarDate": "05-21", "scenery": "창호지 위로 볕이 한 뼘 더 올라옴", "line": "마당 가득 볕이 차올라요.", "speaker": "jolgu" },
+    { "id": "mangjong", "name": "망종", "season": "summer", "solarDate": "06-05", "scenery": "바람에 흔들리는 들풀 소리", "line": "바람이 풀잎을 눕혔다 세워요.", "speaker": "ppogwin" },
+    { "id": "haji", "name": "하지", "season": "summer", "solarDate": "06-21", "scenery": "가장 긴 낮과 깊은 처마 그늘", "line": "해가 머무는 시간이 가장 길어요.", "speaker": "dotolryeong" },
+    { "id": "soseo", "name": "소서", "season": "summer", "solarDate": "07-07", "scenery": "장마 구름과 청동 풍경 울림", "line": "습한 바람 끝에 빗소리가 와요.", "speaker": "mongmang" },
+    { "id": "daeseo", "name": "대서", "season": "summer", "solarDate": "07-22", "scenery": "한낮 댓잎 그늘과 시원한 대자리", "line": "그늘에 누워 부채질만 해요.", "speaker": "jolgu" },
+    { "id": "ipchu", "name": "입추", "season": "autumn", "solarDate": "08-07", "scenery": "저녁 창틈으로 들어오는 서늘한 바람", "line": "저녁 바람 끝이 살짝 달라졌어요.", "speaker": "poksom" },
+    { "id": "cheoseo", "name": "처서", "season": "autumn", "solarDate": "08-23", "scenery": "마당 돌확에 맑은 하늘이 비침", "line": "더위가 물러가고 물이 맑아져요.", "speaker": "ppogwin" },
+    { "id": "baengno", "name": "백로", "season": "autumn", "solarDate": "09-07", "scenery": "이른 새벽 풀잎 위 흰 이슬", "line": "풀잎마다 하얀 이슬이 맺혀요.", "speaker": "dotolryeong" },
+    { "id": "chubun", "name": "추분", "season": "autumn", "solarDate": "09-22", "scenery": "긴 저녁놀과 붉어진 감나무", "line": "노을이 마루 끝까지 길게 누워요.", "speaker": "mongmang" },
+    { "id": "hallo", "name": "한로", "season": "autumn", "solarDate": "10-08", "scenery": "차가워진 밤이슬과 화로 준비", "line": "이슬이 차가우니 화로를 닦아요.", "speaker": "kongsut" },
+    { "id": "sanggang", "name": "상강", "season": "autumn", "solarDate": "10-23", "scenery": "기와 위에 얇게 내려앉은 첫 서리", "line": "기와 끝에 하얀 서리가 앉아요.", "speaker": "kongsut" },
+    { "id": "ipdong", "name": "입동", "season": "winter", "solarDate": "11-07", "scenery": "마른 잎이 지고 창호지 문풍지 점검", "line": "문풍지 틈을 조용히 살펴요.", "speaker": "poksom" },
+    { "id": "soseol", "name": "소설", "season": "winter", "solarDate": "11-22", "scenery": "마당에 스치듯 흩날리는 첫눈", "line": "첫눈이 마당에 얇게 내려앉아요.", "speaker": "ppogwin" },
+    { "id": "daeseol", "name": "대설", "season": "winter", "solarDate": "12-07", "scenery": "소나무 가지와 기와를 덮은 함박눈", "line": "세상이 하얀 한지처럼 고요해요.", "speaker": "mongmang" },
+    { "id": "dongji", "name": "동지", "season": "winter", "solarDate": "12-21", "scenery": "가장 긴 밤과 붉은 팥죽과 화로 온기", "line": "밤이 깊어도 불씨는 꺼지지 않아요.", "speaker": "kongsut" },
+    { "id": "sohan", "name": "소한", "season": "winter", "solarDate": "01-05", "scenery": "맑고 시린 겨울 하늘과 찻물 김", "line": "밖이 시릴수록 찻잔이 따뜻해요.", "speaker": "poksom" },
+    { "id": "daehan", "name": "대한", "season": "winter", "solarDate": "01-20", "scenery": "처마 고드름과 봄을 기다리는 매화", "line": "긴 겨울 끝에서 꽃망울이 숨 쉬어요.", "speaker": "dotolryeong" }
+  ],
+  "atmosphereMatrix": [
+    { "season": "spring", "timeSlot": "dawn", "kelvin": 5100, "tintHex": "#E8EFEA", "shadowAngleDeg": 18, "aoAlpha": 0.16, "particleKind": "mist", "asmrMix": { "asmr_eaves_rain": 0.45, "asmr_kettle_tea": 0.35 }, "line": "안개 너머 새벽이 열려요." },
+    { "season": "spring", "timeSlot": "morning", "kelvin": 4800, "tintHex": "#F6EFE2", "shadowAngleDeg": 26, "aoAlpha": 0.22, "particleKind": "petal", "asmrMix": { "asmr_eaves_chime": 0.4, "asmr_bamboo_wind": 0.3 }, "line": "창호지에 꽃그림자가 져요." },
+    { "season": "spring", "timeSlot": "day", "kelvin": 5200, "tintHex": "#F8F2E6", "shadowAngleDeg": 36, "aoAlpha": 0.26, "particleKind": "petal", "asmrMix": { "asmr_bamboo_wind": 0.5, "asmr_eaves_chime": 0.3 }, "line": "바람 끝에 꽃잎이 묻어요." },
+    { "season": "spring", "timeSlot": "dusk", "kelvin": 3600, "tintHex": "#ECC9A3", "shadowAngleDeg": 20, "aoAlpha": 0.28, "particleKind": "dust", "asmrMix": { "asmr_ink_grind": 0.45, "asmr_kettle_tea": 0.4 }, "line": "분홍빛 노을이 기와에 앉아요." },
+    { "season": "spring", "timeSlot": "night", "kelvin": 2900, "tintHex": "#1F2937", "shadowAngleDeg": -24, "aoAlpha": 0.34, "particleKind": "petal", "asmrMix": { "asmr_eaves_rain": 0.55, "asmr_bamboo_wind": 0.35 }, "line": "봄비가 처마 끝을 적셔요." },
+    { "season": "summer", "timeSlot": "dawn", "kelvin": 5600, "tintHex": "#E3EFEA", "shadowAngleDeg": 22, "aoAlpha": 0.18, "particleKind": "mist", "asmrMix": { "asmr_bamboo_wind": 0.5, "asmr_eaves_chime": 0.35 }, "line": "대숲 바람이 창을 깨워요." },
+    { "season": "summer", "timeSlot": "morning", "kelvin": 5800, "tintHex": "#F5F4EC", "shadowAngleDeg": 34, "aoAlpha": 0.26, "particleKind": "dust", "asmrMix": { "asmr_eaves_chime": 0.5, "asmr_bamboo_wind": 0.4 }, "line": "마루 바닥이 아직 서늘해요." },
+    { "season": "summer", "timeSlot": "day", "kelvin": 6100, "tintHex": "#F7F5EE", "shadowAngleDeg": 46, "aoAlpha": 0.32, "particleKind": "rain", "asmrMix": { "asmr_eaves_rain": 0.6, "asmr_bamboo_wind": 0.35 }, "line": "댓잎 그늘 아래 잠깐 쉬어요." },
+    { "season": "summer", "timeSlot": "dusk", "kelvin": 3800, "tintHex": "#EAB88C", "shadowAngleDeg": 24, "aoAlpha": 0.3, "particleKind": "firefly", "asmrMix": { "asmr_eaves_chime": 0.45, "asmr_ink_grind": 0.35 }, "line": "해 질 녘 바람이 한결 맑아요." },
+    { "season": "summer", "timeSlot": "night", "kelvin": 3100, "tintHex": "#16202C", "shadowAngleDeg": -22, "aoAlpha": 0.34, "particleKind": "firefly", "asmrMix": { "asmr_bamboo_wind": 0.55, "asmr_eaves_rain": 0.45 }, "line": "반딧불 하나가 처마를 스쳐요." },
+    { "season": "autumn", "timeSlot": "dawn", "kelvin": 4700, "tintHex": "#EAE8E1", "shadowAngleDeg": 16, "aoAlpha": 0.18, "particleKind": "mist", "asmrMix": { "asmr_kettle_tea": 0.45, "asmr_eaves_chime": 0.3 }, "line": "새벽 공기에 가을이 묻어요." },
+    { "season": "autumn", "timeSlot": "morning", "kelvin": 4500, "tintHex": "#F4EBDD", "shadowAngleDeg": 28, "aoAlpha": 0.24, "particleKind": "dust", "asmrMix": { "asmr_ink_grind": 0.4, "asmr_bamboo_wind": 0.35 }, "line": "볕이 어제보다 깊어졌어요." },
+    { "season": "autumn", "timeSlot": "day", "kelvin": 4400, "tintHex": "#F3E7D4", "shadowAngleDeg": 34, "aoAlpha": 0.28, "particleKind": "leaf", "asmrMix": { "asmr_bamboo_wind": 0.45, "asmr_eaves_chime": 0.4 }, "line": "마당에 마른 잎이 굴러가요." },
+    { "season": "autumn", "timeSlot": "dusk", "kelvin": 3200, "tintHex": "#DFAD7A", "shadowAngleDeg": 18, "aoAlpha": 0.32, "particleKind": "dust", "asmrMix": { "asmr_hearth_fire": 0.45, "asmr_kettle_tea": 0.45 }, "line": "긴 그림자가 마루를 건너요." },
+    { "season": "autumn", "timeSlot": "night", "kelvin": 2700, "tintHex": "#171F2C", "shadowAngleDeg": -26, "aoAlpha": 0.36, "particleKind": "leaf", "asmrMix": { "asmr_hearth_fire": 0.5, "asmr_ink_grind": 0.35 }, "line": "서늘한 밤엔 차를 데워요." },
+    { "season": "winter", "timeSlot": "dawn", "kelvin": 4200, "tintHex": "#E7E9EE", "shadowAngleDeg": 14, "aoAlpha": 0.2, "particleKind": "snow", "asmrMix": { "asmr_kettle_tea": 0.5, "asmr_hearth_fire": 0.4 }, "line": "창호지 너머 흰 새벽이에요." },
+    { "season": "winter", "timeSlot": "morning", "kelvin": 4200, "tintHex": "#F6F1E7", "shadowAngleDeg": 24, "aoAlpha": 0.26, "particleKind": "dust", "asmrMix": { "asmr_kettle_tea": 0.45, "asmr_ink_grind": 0.35 }, "line": "겨울 볕이 찻잔에 앉아요." },
+    { "season": "winter", "timeSlot": "day", "kelvin": 4100, "tintHex": "#F5EFE4", "shadowAngleDeg": 32, "aoAlpha": 0.28, "particleKind": "snow", "asmrMix": { "asmr_hearth_fire": 0.55, "asmr_eaves_chime": 0.25 }, "line": "눈 내리는 낮엔 마루가 포근해요." },
+    { "season": "winter", "timeSlot": "dusk", "kelvin": 2900, "tintHex": "#D9A773", "shadowAngleDeg": 16, "aoAlpha": 0.34, "particleKind": "snow", "asmrMix": { "asmr_hearth_fire": 0.6, "asmr_kettle_tea": 0.45 }, "line": "해가 짧아 등불을 일찍 켜요." },
+    { "season": "winter", "timeSlot": "night", "kelvin": 2500, "tintHex": "#111827", "shadowAngleDeg": -28, "aoAlpha": 0.38, "particleKind": "snow", "asmrMix": { "asmr_hearth_fire": 0.6, "asmr_eaves_rain": 0.25 }, "line": "눈 쌓이는 소리에 잠들어요." }
+  ],
+  "koreaCities": [
+    { "id": "seoul", "name": "서울", "region": "수도권", "defaultWeather": "snow" },
+    { "id": "busan", "name": "부산", "region": "영남", "defaultWeather": "clear" },
+    { "id": "daegu", "name": "대구", "region": "영남", "defaultWeather": "clear" },
+    { "id": "incheon", "name": "인천", "region": "수도권", "defaultWeather": "cloudy" },
+    { "id": "gwangju", "name": "광주", "region": "호남", "defaultWeather": "cloudy" },
+    { "id": "daejeon", "name": "대전", "region": "충청", "defaultWeather": "clear" },
+    { "id": "ulsan", "name": "울산", "region": "영남", "defaultWeather": "clear" },
+    { "id": "sejong", "name": "세종", "region": "충청", "defaultWeather": "clear" },
+    { "id": "gyeonggi", "name": "경기", "region": "수도권", "defaultWeather": "snow" },
+    { "id": "gangwon", "name": "강원", "region": "강원", "defaultWeather": "snow" },
+    { "id": "chungbuk", "name": "충북", "region": "충청", "defaultWeather": "cloudy" },
+    { "id": "chungnam", "name": "충남", "region": "충청", "defaultWeather": "cloudy" },
+    { "id": "jeonbuk", "name": "전북", "region": "호남", "defaultWeather": "rain" },
+    { "id": "jeonnam", "name": "전남", "region": "호남", "defaultWeather": "rain" },
+    { "id": "gyeongbuk", "name": "경북", "region": "영남", "defaultWeather": "clear" },
+    { "id": "gyeongnam", "name": "경남", "region": "영남", "defaultWeather": "clear" },
+    { "id": "jeju", "name": "제주", "region": "제주", "defaultWeather": "rain" }
+  ],
+  "characters": [
+    {
+      "id": "mongmang",
+      "name": "몽망이",
+      "role": "먹빛 서실지기",
+      "catchphrase": "여기 두고 가도 돼요",
+      "artLock": {
+        "allowHorizontalFlip": true,
+        "noPersimmon": true,
+        "noSideStick": true,
+        "roundEars": true,
+        "brushTail": true
+      }
+    },
+    {
+      "id": "poksom",
+      "name": "폭솜",
+      "role": "유자차와 비밀 편지 이웃",
+      "catchphrase": "천천히 식혀 마셔요",
+      "artLock": {
+        "allowHorizontalFlip": false,
+        "leftEarFolded": true,
+        "rightEarUpright": true
+      }
+    },
+    {
+      "id": "kongsut",
+      "name": "콩숯",
+      "role": "화로 불씨 지기",
+      "catchphrase": "아직 온기가 남았어요",
+      "artLock": {
+        "allowHorizontalFlip": true
+      }
+    },
+    {
+      "id": "jolgu",
+      "name": "졸구",
+      "role": "오후 세 시 숨결 안내",
+      "catchphrase": "잠깐 누워도 괜찮아요",
+      "artLock": {
+        "allowHorizontalFlip": true
+      }
+    },
+    {
+      "id": "ppogwin",
+      "name": "뽀귄",
+      "role": "한국 명소 우체부",
+      "catchphrase": "찬 바람 타고 왔어요",
+      "artLock": {
+        "allowHorizontalFlip": true,
+        "noBlush": true
+      }
+    },
+    {
+      "id": "dotolryeong",
+      "name": "도톨령",
+      "role": "절기와 소품 지혜지기",
+      "catchphrase": "오래 둔 것일수록 맑아요",
+      "artLock": {
+        "allowHorizontalFlip": true,
+        "noArms": true,
+        "noBlush": true,
+        "noSprout": true
+      }
+    }
+  ],
+  "characterInkReactions": {
+    "mongmang": {
+      "amber": "마루에 햇볕이 고였어요.",
+      "celadon": "바람이 문틈에 앉았어요.",
+      "plum": "처마 끝에 꽃내음이 와요.",
+      "indigo": "벼루에 별빛이 잠겼어요.",
+      "mist": "아무 말 없이 앉아 있어요.",
+      "returnAfterRest": "문 열어 두었어요, 쉬어요."
+    },
+    "poksom": {
+      "amber": "유자청을 넉넉히 탔어요.",
+      "celadon": "천천히 식혀 마셔요.",
+      "plum": "보자기 안에 봄을 쌌어요.",
+      "indigo": "밤 공기가 차니 덮어요.",
+      "mist": "찻잔만 두고 조용히 갈게요.",
+      "returnAfterRest": "주전자 물이 막 끓었어요."
+    },
+    "kongsut": {
+      "amber": "화로 불씨가 참 고와요.",
+      "celadon": "재 밑에 작은 불이 숨어요.",
+      "plum": "군고구마 껍질이 터졌어요.",
+      "indigo": "아직 온기가 남았어요.",
+      "mist": "불 옆에 발만 녹여요.",
+      "returnAfterRest": "식기 전에 불을 살렸어요."
+    },
+    "jolgu": {
+      "amber": "햇살 방석이 뜨끈해요.",
+      "celadon": "구름이 천천히 건너가요.",
+      "plum": "꽃그늘 아래 잠깐 누워요.",
+      "indigo": "눈 감으면 숨이 길어져요.",
+      "mist": "잠깐 누워도 괜찮아요.",
+      "returnAfterRest": "마루 자리는 그대로예요."
+    },
+    "ppogwin": {
+      "amber": "햇볕 묻은 편지를 전해요.",
+      "celadon": "강물 소리를 봉투에 담아요.",
+      "plum": "처마 끝 매화를 꺾어 왔어요.",
+      "indigo": "찬 바람 타고 왔어요.",
+      "mist": "문지방에 편지만 놓고 가요.",
+      "returnAfterRest": "먼 길 소식을 모아 뒀어요."
+    },
+    "dotolryeong": {
+      "amber": "솔방울이 볕에 벌어졌어요.",
+      "celadon": "오래 둔 것일수록 맑아요.",
+      "plum": "나무 끝에 새 물이 올라요.",
+      "indigo": "밤새 적은 시 한 줄이에요.",
+      "mist": "잎 지는 소리만 들어요.",
+      "returnAfterRest": "세월은 기다림을 알아요."
+    }
+  },
+  "episodes": [
+    {
+      "id": "ep01",
+      "nightNumber": 1,
+      "title": "종이배 수묵",
+      "visitor": "mongmang",
+      "inkAffinity": "celadon",
+      "dayLine": "젖은 먹이 종이에 스며요.",
+      "nightWhisper": "무거운 하루는 배에 실어요.",
+      "postcardLines": ["한지 위에 띄운 작은 종이배 하나,", "밤사이 고인 물결을 조용히 건넜어요."],
+      "cardId": "card_01",
+      "unlockPropId": "prop-inkstone"
+    },
+    {
+      "id": "ep02",
+      "nightNumber": 2,
+      "title": "눈길 산막의 작은 화로",
+      "visitor": "kongsut",
+      "inkAffinity": "amber",
+      "dayLine": "눈 덮인 산막에 불이 깃들어요.",
+      "nightWhisper": "발끝이 식지 않게 덮어요.",
+      "postcardLines": ["눈 쌓인 소나무 정자 안 작은 화로,", "붉은 불씨 곁에서 밤을 천천히 녹여요."],
+      "cardId": "card_02",
+      "unlockPropId": "prop-lantern",
+      "passLinkedPropId": "prop-brazier"
+    },
+    {
+      "id": "ep03",
+      "nightNumber": 3,
+      "title": "매화 달밤",
+      "visitor": "ppogwin",
+      "inkAffinity": "plum",
+      "dayLine": "찬 가지 끝에 붉은 점이 돋아요.",
+      "nightWhisper": "달빛 기와 아래 숨을 고르세요.",
+      "postcardLines": ["달빛 기와 끝에 마음을 잠시 내려두니,", "매화 향기 따라 고요한 아침이 열려요."],
+      "cardId": "card_03",
+      "unlockPropId": "prop-brush",
+      "passLinkedPropId": "prop-plum-vase"
+    },
+    {
+      "id": "ep04",
+      "nightNumber": 4,
+      "title": "전주 새벽 찻잔 마루",
+      "visitor": "jolgu",
+      "inkAffinity": "mist",
+      "dayLine": "새벽 마루 위로 꽃잎이 내려요.",
+      "nightWhisper": "숨을 길게 내쉬면 가벼워져요.",
+      "postcardLines": ["꽃잎 흩날리는 한옥 마루 청자 찻잔,", "모락이는 김 사이로 어깨가 풀렸어요."],
+      "cardId": "card_04",
+      "unlockPropId": "prop-celadon-cup",
+      "passLinkedPropId": "prop-cloud-cushion"
+    },
+    {
+      "id": "ep05",
+      "nightNumber": 5,
+      "title": "대숲 빗소리",
+      "visitor": "mongmang",
+      "inkAffinity": "celadon",
+      "dayLine": "댓잎마다 빗방울이 매달려요.",
+      "nightWhisper": "처마 낙수 소리에 눈을 감아요.",
+      "postcardLines": ["대숲을 두드리던 밤비가 잦아든 자리,", "푸른 풀 내음이 창호지 너머 번져요."],
+      "cardId": "card_05",
+      "unlockPropId": "prop-celadon-cup",
+      "passLinkedPropId": "prop-bamboo-tea-scoop"
+    },
+    {
+      "id": "ep06",
+      "nightNumber": 6,
+      "title": "오래된 벼루의 결",
+      "visitor": "dotolryeong",
+      "inkAffinity": "indigo",
+      "dayLine": "돌결이 고울수록 먹이 맑아요.",
+      "nightWhisper": "남은 생각은 벼루에 재워요.",
+      "postcardLines": ["서두르지 않고 둥글게 갈아 낸 먹물,", "깊은 밤의 사유가 단정한 선이 되었어요."],
+      "cardId": "card_06",
+      "unlockPropId": "prop-inkstone"
+    },
+    {
+      "id": "ep07",
+      "nightNumber": 7,
+      "title": "폭솜이의 유자차 봉투",
+      "visitor": "poksom",
+      "inkAffinity": "celadon",
+      "dayLine": "유자 향이 봉투에서 배어 나와요.",
+      "nightWhisper": "일곱 밤의 온기를 차에 띄워요.",
+      "postcardLines": ["주홍 밀랍을 떼어 내자 퍼지는 유자 향,", "일곱 밤이 모여 고운 무늬가 되었어요."],
+      "cardId": "card_07",
+      "unlockPropId": "prop-yuja-tea",
+      "secretLetterId": "letter_d07_poksom"
+    },
+    {
+      "id": "ep08",
+      "nightNumber": 8,
+      "title": "하회 강물 위의 등불",
+      "visitor": "ppogwin",
+      "inkAffinity": "celadon",
+      "dayLine": "새벽 강물 위로 물안개가 피어요.",
+      "nightWhisper": "먼 길 소식이 강을 건너와요.",
+      "postcardLines": ["안개 낀 하회 강물에 띄운 작은 등불,", "고요한 물결 따라 안부가 흘러와요."],
+      "cardId": "card_08",
+      "unlockPropId": "prop-windchime"
+    },
+    {
+      "id": "ep09",
+      "nightNumber": 9,
+      "title": "경주 첨성대 별빛",
+      "visitor": "poksom",
+      "inkAffinity": "indigo",
+      "dayLine": "천 년 돌탑 위로 별이 고여요.",
+      "nightWhisper": "오래된 밤하늘이 곁을 지켜요.",
+      "postcardLines": ["신라의 돌담 너머 은하수가 내려앉고,", "두 작은 그림자가 별빛 아래 나란해요."],
+      "cardId": "card_09",
+      "unlockPropId": "prop-windchime",
+      "passLinkedPropId": "prop-gyeongju-paperweight"
+    },
+    {
+      "id": "ep10",
+      "nightNumber": 10,
+      "title": "설악산 단풍 등불",
+      "visitor": "jolgu",
+      "inkAffinity": "amber",
+      "dayLine": "단풍 진 계곡에 등불이 켜져요.",
+      "nightWhisper": "붉은 잎 냄새가 잠을 데워요.",
+      "postcardLines": ["가을빛 내려앉은 설악 계곡의 등불,", "기다린 계절 끝에 조용한 위안이 남아요."],
+      "cardId": "card_10",
+      "unlockPropId": "prop-gotgam"
+    },
+    {
+      "id": "ep11",
+      "nightNumber": 11,
+      "title": "제주 동백 돌담",
+      "visitor": "ppogwin",
+      "inkAffinity": "plum",
+      "dayLine": "검은 돌담에 붉은 꽃이 떨어져요.",
+      "nightWhisper": "바다 바람이 꽃잎을 덮어 줘요.",
+      "postcardLines": ["검은 돌담 너머 붉게 핀 동백 한 송이,", "찬 바닷바람 속에서도 온기를 지켜요."],
+      "cardId": "card_11",
+      "unlockPropId": "prop-gotgam",
+      "passLinkedPropId": "prop-jeju-camellia-dish"
+    },
+    {
+      "id": "ep12",
+      "nightNumber": 12,
+      "title": "궁남지 연못 반딧불",
+      "visitor": "dotolryeong",
+      "inkAffinity": "indigo",
+      "dayLine": "황혼 연못 위로 반딧불이 떠요.",
+      "nightWhisper": "어둠이 깊을수록 물빛이 맑아요.",
+      "postcardLines": ["연꽃 핀 궁남지 위로 번지는 작은 불빛,", "저녁 물결 따라 하루의 숨이 가라앉아요."],
+      "cardId": "card_12",
+      "unlockPropId": "prop-lantern",
+      "passLinkedPropId": "prop-incense-burner"
+    },
+    {
+      "id": "ep13",
+      "nightNumber": 13,
+      "title": "북촌 눈길",
+      "visitor": "kongsut",
+      "inkAffinity": "mist",
+      "dayLine": "골목 기와마다 흰 눈이 쌓여요.",
+      "nightWhisper": "발자국 소리도 눈에 묻혀요.",
+      "postcardLines": ["고요한 북촌 골목에 내린 첫 함박눈,", "세상의 소란이 하얀 여백으로 잠들어요."],
+      "cardId": "card_13",
+      "unlockPropId": "prop-yuja-tea",
+      "passLinkedPropId": "prop-bukchon-snow-globe"
+    },
+    {
+      "id": "ep14",
+      "nightNumber": 14,
+      "title": "보름달 기와 서실",
+      "visitor": "mongmang",
+      "inkAffinity": "celadon",
+      "dayLine": "창호지 너머 둥근 달이 차올라요.",
+      "nightWhisper": "열네 밤의 달빛을 두루마리에 말아요.",
+      "postcardLines": ["열네 밤을 건너 처마에 걸린 보름달,", "비워 둔 여백마다 다정한 밤이 채워져요."],
+      "cardId": "card_14",
+      "unlockPropId": "prop-hanji-scroll",
+      "secretLetterId": "letter_d14_moon"
+    }
+  ],
+  "secretLetters": {
+    "d07": {
+      "id": "letter_d07_poksom",
+      "envelopeTitle": "일곱 번째 밤을 건넌 이에게 · 폭솜",
+      "opening": "서실 문지방에 볕이 고인 오후에 이 편지를 접어요. 처음 처마 밑에 앉던 날에는 벼루 물도 아직 낯설어 보였는데, 어느새 일곱 번의 밤이 한지 위에 차분히 내려앉았네요.",
+      "moodBranches": {
+        "amber": "유난히 따뜻한 호박빛이 많던 일주일이었어요. 당신 곁에 머문 작은 온기가 오래 식지 않기를 바라며 유자청을 조금 더 얹었어요.",
+        "celadon": "맑은 청자빛이 자주 번지던 일주일이었어요. 소리 없는 새벽을 견뎌 낸 손끝에 조용한 온기가 닿도록 뜨거운 찻물을 부어 두었어요.",
+        "plum": "처마 끝 매화처럼 붉은빛이 자주 맺힌 일주일이었어요. 마음이 흔들리던 순간마저 고운 무늬로 남았으니 천천히 바라보아도 좋아요.",
+        "indigo": "깊은 먹남빛이 오래 고여 있던 일주일이었어요. 말로 다 적지 못한 생각들은 벼루에 맡겨 두고, 오늘은 찻잔만 가만히 감싸 쥐어요.",
+        "mist": "담묵 안개빛이 여백처럼 놓인 일주일이었어요. 아무것도 채우지 않고 비워 둔 날들이 있어 그림이 더 숨을 쉬어요."
+      },
+      "closing": "주전자 물이 식기 전에 한 모금만 천천히 식혀 마셔요. 몽망이도 툇마루 끝에서 조용히 기다리고 있어요.\n— 왼쪽 귀를 살짝 접은 이웃, 폭솜 올림"
+    },
+    "d14": {
+      "id": "letter_d14_moon",
+      "envelopeTitle": "열네 밤의 달빛을 지나온 이에게 · 도톨령 · 몽망",
+      "body": "열네 밤 동안 벼루 위를 돌았던 손끝이 이제 종이의 결을 알아요. 경주의 별빛과 제주의 동백, 북촌의 눈길이 모두 이 작은 처마 밑으로 모여들었네요.\n\n오래 둔 먹일수록 향이 맑아지듯, 서두르지 않고 건너온 밤들이 당신의 화첩을 단단하게 만들었어요. 오늘 밤 창호지 너머에 뜬 보름달을 두루마리에 말아 두었어요. 다음 열여섯 밤이 채워지면 서른 밤의 빛깔을 한 폭의 장권으로 이어 드릴게요.\n— 툇마루 끝 도톨령과, 붓 꼬리를 말아 둔 몽망이"
+    }
+  },
+  "postcards": [
+    { "cardId": "card_01", "episodeId": "ep01", "title": "종이배 수묵", "location": "먹빛 서실", "recommendedStyle": "sumie", "paletteHex": ["#F6F1E7", "#1A2332", "#4E6E64"] },
+    { "cardId": "card_02", "episodeId": "ep02", "title": "눈길 산막의 작은 화로", "location": "눈길 소나무 산막", "recommendedStyle": "sumie", "paletteHex": ["#F6F1E7", "#B7834A", "#6E4B2E"] },
+    { "cardId": "card_03", "episodeId": "ep03", "title": "매화 달밤", "location": "기와 처마 밑", "recommendedStyle": "gold_leaf", "paletteHex": ["#F5EFE4", "#1A2332", "#BC5C43"] },
+    { "cardId": "card_04", "episodeId": "ep04", "title": "전주 새벽 찻잔 마루", "location": "전주 한옥 마루", "recommendedStyle": "sumie", "paletteHex": ["#F6F1E7", "#847D72", "#B7834A"] },
+    { "cardId": "card_05", "episodeId": "ep05", "title": "대숲 빗소리", "location": "담양 대숲", "recommendedStyle": "blue_porcelain", "paletteHex": ["#F3F1EA", "#4E6E64", "#1A2332"] },
+    { "cardId": "card_06", "episodeId": "ep06", "title": "오래된 벼루의 결", "location": "호두나무 서안", "recommendedStyle": "blue_porcelain", "paletteHex": ["#F4EFE6", "#3E4F69", "#1A2332"] },
+    { "cardId": "card_07", "episodeId": "ep07", "title": "폭솜이의 유자차 봉투", "location": "먹빛 서실 소반", "recommendedStyle": "gold_leaf", "paletteHex": ["#F6F1E7", "#B7834A", "#C2492B"] },
+    { "cardId": "card_08", "episodeId": "ep08", "title": "하회 강물 위의 등불", "location": "안동 하회 강물", "recommendedStyle": "blue_porcelain", "paletteHex": ["#F3F2EE", "#4A6984", "#847D72"] },
+    { "cardId": "card_09", "episodeId": "ep09", "title": "경주 첨성대 별빛", "location": "경주 첨성대", "recommendedStyle": "mother_of_pearl", "paletteHex": ["#161E2B", "#3E4F69", "#C6A259"] },
+    { "cardId": "card_10", "episodeId": "ep10", "title": "설악산 단풍 등불", "location": "설악산 가을 계곡", "recommendedStyle": "gold_leaf", "paletteHex": ["#F6F1E7", "#BC5C43", "#B7834A"] },
+    { "cardId": "card_11", "episodeId": "ep11", "title": "제주 동백 돌담", "location": "제주 동백숲", "recommendedStyle": "sumie", "paletteHex": ["#F5EFE4", "#BC5C43", "#1A2332"] },
+    { "cardId": "card_12", "episodeId": "ep12", "title": "궁남지 연못 반딧불", "location": "부여 궁남지 황혼", "recommendedStyle": "mother_of_pearl", "paletteHex": ["#1A2332", "#C6A259", "#4E6E64"] },
+    { "cardId": "card_13", "episodeId": "ep13", "title": "북촌 눈길", "location": "북촌 한옥 골목", "recommendedStyle": "blue_porcelain", "paletteHex": ["#F3F2EE", "#3E4F69", "#B7834A"] },
+    { "cardId": "card_14", "episodeId": "ep14", "title": "보름달 기와 서실", "location": "먹빛 서실 처마", "recommendedStyle": "gold_leaf", "paletteHex": ["#161E2B", "#F6F1E7", "#C6A259"] }
+  ],
+  "journeyChapters": [
+    {
+      "id": "gyeongju",
+      "region": "경주",
+      "title": "천 년 별빛 여정",
+      "daysTotal": 5,
+      "currentDay": 3,
+      "cardId": "card_09",
+      "keepsakePropId": "prop-gyeongju-paperweight",
+      "summary": "황리단길 찻집을 지나 첨성대 별빛 아래 폭솜이와 나란히 앉았어요."
+    },
+    {
+      "id": "jeju",
+      "region": "제주",
+      "title": "동백 돌담 여정",
+      "daysTotal": 6,
+      "currentDay": 2,
+      "cardId": "card_11",
+      "keepsakePropId": "prop-jeju-camellia-dish",
+      "summary": "검은 현무암 돌담 너머 붉은 동백 꽃잎을 따라 걸어요."
+    },
+    {
+      "id": "bukchon",
+      "region": "북촌",
+      "title": "기와 설경 여정",
+      "daysTotal": 5,
+      "currentDay": 1,
+      "cardId": "card_13",
+      "keepsakePropId": "prop-bukchon-snow-globe",
+      "summary": "함박눈이 내려앉은 골목 기와 밑으로 따뜻한 창호지 불이 켜져요."
+    },
+    {
+      "id": "gangneung",
+      "region": "강릉",
+      "title": "새벽 바다 여정",
+      "daysTotal": 6,
+      "currentDay": 0,
+      "cardId": "card_14",
+      "keepsakePropId": "prop-hanji-scroll",
+      "summary": "소나무 숲 너머 동해의 첫 물빛을 벼루에 담아 와요."
+    }
+  ],
+  "studyProps": [
+    { "propId": "prop-celadon-cup", "name": "청자 찻잔", "tier": "free", "slot": "slotA", "assetKey": "prop-celadon-cup", "unlockRef": "D0", "touchFoley": "맑은 도자기 틱 단음", "microReaction": "찻물 김 1.4초 상승", "loreLine": "고려 비색이 새벽빛을 닮았어요." },
+    { "propId": "prop-inkstone", "name": "먹벼루와 먹", "tier": "free", "slot": "slotC", "assetKey": "tool-inkstone", "unlockRef": "ep01", "touchFoley": "짧은 돌결 사각임", "microReaction": "연지 먹물 미세 파문", "loreLine": "오래 갈수록 벼루 결이 부드러워요." },
+    { "propId": "prop-brush", "name": "붓걸이와 붓", "tier": "free", "slot": "slotA", "assetKey": "tool-brush", "unlockRef": "ep03", "touchFoley": "대나무 살 가벼운 흔들림", "microReaction": "붓끝 좌우 진자 흔들림", "loreLine": "한 획의 여백을 품는 붓이에요." },
+    { "propId": "prop-lantern", "name": "한지 등불", "tier": "free", "slot": "slotB", "assetKey": "prop-moon-lantern", "unlockRef": "ep02", "touchFoley": "부드러운 심지 켜짐", "microReaction": "등불 조도 전환", "loreLine": "한지를 거친 불빛은 눈이 편해요." },
+    { "propId": "prop-yuja-tea", "name": "유자차 주전자 세트", "tier": "free", "slot": "slotC", "assetKey": "snack-yuja-tea", "unlockRef": "ep07", "touchFoley": "찻물 따르는 잔잔한 소리", "microReaction": "따뜻한 김 상승", "loreLine": "겨울 유자 향이 밤기운을 달래요." },
+    { "propId": "prop-gotgam", "name": "말린 곶감 접시", "tier": "free", "slot": "slotC", "assetKey": "snack-gotgam", "unlockRef": "ep10", "touchFoley": "목기 접시 둔탁한 톡", "microReaction": "졸구 고개 끄덕임", "loreLine": "찬바람을 견뎌 단맛이 찼어요." },
+    { "propId": "prop-windchime", "name": "청동 처마 풍경", "tier": "free", "slot": "slotB", "assetKey": "prop-windchime", "unlockRef": "ep08", "touchFoley": "맑은 청동 풍경 잔향", "microReaction": "물고기 추 흔들림", "loreLine": "바람의 모양을 소리로 들려줘요." },
+    { "propId": "prop-hanji-scroll", "name": "한지 서실 두루마리", "tier": "free", "slot": "slotB", "assetKey": "prop-hanji-scroll", "unlockRef": "ep14", "touchFoley": "한지 바스락 말림 소리", "microReaction": "끝단 미세 풀림", "loreLine": "지나온 밤을 차곡히 말아 두었어요." },
+    { "propId": "prop-yakgwa", "name": "개성 약과 소반", "tier": "pass", "slot": "slotC", "assetKey": "snack-yakgwa", "unlockRef": "ep04", "touchFoley": "도자기 소반 가벼운 울림", "microReaction": "꿀 윤기 하이라이트", "loreLine": "겹겹이 빚은 정성이 달큰해요." },
+    { "propId": "prop-plum-vase", "name": "백자 매화 화병", "tier": "pass", "slot": "slotA", "assetKey": "prop-plum-vase", "unlockRef": "ep03", "touchFoley": "맑은 백자 공명 단음", "microReaction": "매화 꽃잎 낙하", "loreLine": "눈 속에서도 가장 먼저 피어나요." },
+    { "propId": "prop-brazier", "name": "미니 무쇠 화로", "tier": "pass", "slot": "slotC", "assetKey": "prop-brazier", "unlockRef": "ep02", "touchFoley": "장작 타닥 짧은 음", "microReaction": "붉은 숯불 숨결 맥동", "loreLine": "식지 않는 불씨가 밤을 지켜요." },
+    { "propId": "prop-bamboo-tea-scoop", "name": "대나무 차시와 다관", "tier": "pass", "slot": "slotA", "assetKey": "prop-bamboo-tea-scoop", "unlockRef": "ep05", "touchFoley": "마른 대나무 똑딱", "microReaction": "찻잎 향기 상승", "loreLine": "비 온 뒤 대숲의 결을 깎았어요." },
+    { "propId": "prop-gyeongju-paperweight", "name": "경주 별빛 먹벼루 문진", "tier": "pass", "slot": "slotA", "assetKey": "prop-gyeongju-paperweight", "unlockRef": "ep09", "touchFoley": "묵직한 돌 내려놓음", "microReaction": "별빛 금분 반짝임", "loreLine": "첨성대의 밤별을 돌에 새겼어요." },
+    { "propId": "prop-jeju-camellia-dish", "name": "제주 동백 현무암 받침", "tier": "pass", "slot": "slotB", "assetKey": "prop-jeju-camellia-dish", "unlockRef": "ep11", "touchFoley": "현무암 돌결 스침", "microReaction": "동백 꽃잎 흔들림", "loreLine": "검은 돌 틈에 붉은 온기가 남아요." },
+    { "propId": "prop-incense-burner", "name": "청자 소형 향로", "tier": "pass", "slot": "slotB", "assetKey": "prop-incense-burner", "unlockRef": "ep12", "touchFoley": "뚜껑 여닫는 작은 금속음", "microReaction": "한 줄기 연기 피어오름", "loreLine": "연기가 사라지며 마음도 가벼워요." },
+    { "propId": "prop-bukchon-snow-globe", "name": "북촌 기와 설경 문진", "tier": "pass", "slot": "slotA", "assetKey": "prop-bukchon-snow-globe", "unlockRef": "ep13", "touchFoley": "유리 속 잔잔한 사각임", "microReaction": "내부 눈송이 흩날림", "loreLine": "눈 내린 골목의 정적을 담았어요." },
+    { "propId": "prop-cloud-cushion", "name": "목화솜 낮잠 방석", "tier": "pass", "slot": "slotC", "assetKey": "prop-cloud-cushion", "unlockRef": "ep04", "touchFoley": "포근한 천 눌림 소리", "microReaction": "방석 폭신 눌림", "loreLine": "햇볕에 말린 목화솜처럼 가벼워요." },
+    { "propId": "prop-seal-box", "name": "주홍 인주함", "tier": "pass", "slot": "slotB", "assetKey": "prop-seal-box", "unlockRef": "D30", "touchFoley": "도자기 뚜껑 묵직한 닫힘", "microReaction": "인주 붉은 광택", "loreLine": "당신만의 계절을 찍는 붉은 빛이에요." }
+  ],
+  "asmrTracks": [
+    {
+      "trackId": "asmr_eaves_rain",
+      "title": "처마 빗소리",
+      "subtitle": "기와 끝 낙수와 돌확 물결",
+      "tier": "free",
+      "freqBand": "180Hz ~ 4.2kHz",
+      "loopSeconds": 60,
+      "crossfadeSeconds": 3.5,
+      "targetLufs": -18,
+      "nightPlaybackRate": 0.96,
+      "defaultVolume": 0.3
+    },
+    {
+      "trackId": "asmr_ink_grind",
+      "title": "벼루 먹 갈기",
+      "subtitle": "돌 벼루 위 송연묵의 사각임",
+      "tier": "free",
+      "freqBand": "320Hz ~ 3.4kHz",
+      "loopSeconds": 60,
+      "crossfadeSeconds": 4.0,
+      "targetLufs": -18,
+      "nightPlaybackRate": 0.95,
+      "defaultVolume": 0.2
+    },
+    {
+      "trackId": "asmr_hearth_fire",
+      "title": "화로 장작",
+      "subtitle": "참숯과 잔가지의 낮은 온기",
+      "tier": "free",
+      "freqBand": "110Hz ~ 2.8kHz",
+      "loopSeconds": 60,
+      "crossfadeSeconds": 3.5,
+      "targetLufs": -18,
+      "nightPlaybackRate": 0.97,
+      "defaultVolume": 0.65
+    },
+    {
+      "trackId": "asmr_bamboo_wind",
+      "title": "대숲 바람",
+      "subtitle": "댓잎 사이로 지나는 긴 산바람",
+      "tier": "pass",
+      "freqBand": "240Hz ~ 3.8kHz",
+      "loopSeconds": 60,
+      "crossfadeSeconds": 4.5,
+      "targetLufs": -18,
+      "nightPlaybackRate": 0.95,
+      "defaultVolume": 0,
+      "previewSeconds": 10
+    },
+    {
+      "trackId": "asmr_eaves_chime",
+      "title": "처마 풍경",
+      "subtitle": "드물게 울리는 청동 풍경 잔향",
+      "tier": "pass",
+      "freqBand": "650Hz ~ 3.2kHz",
+      "loopSeconds": 60,
+      "crossfadeSeconds": 4.0,
+      "targetLufs": -18,
+      "nightPlaybackRate": 0.96,
+      "defaultVolume": 0
+    },
+    {
+      "trackId": "asmr_kettle_tea",
+      "title": "주전자 찻물",
+      "subtitle": "무쇠 주전자 속 보글거리는 김",
+      "tier": "pass",
+      "freqBand": "150Hz ~ 3.0kHz",
+      "loopSeconds": 60,
+      "crossfadeSeconds": 3.5,
+      "targetLufs": -18,
+      "nightPlaybackRate": 0.96,
+      "defaultVolume": 0
+    }
+  ],
+  "asmrPresets": [
+    {
+      "id": "winter_eaves",
+      "title": "겨울 처마의 온기",
+      "tier": "free",
+      "mix": {
+        "asmr_eaves_rain": 0.3,
+        "asmr_ink_grind": 0.2,
+        "asmr_hearth_fire": 0.65,
+        "asmr_bamboo_wind": 0,
+        "asmr_eaves_chime": 0,
+        "asmr_kettle_tea": 0
+      }
+    },
+    {
+      "id": "dawn_ink_tea",
+      "title": "새벽 벼루와 찻물",
+      "tier": "pass",
+      "mix": {
+        "asmr_eaves_rain": 0,
+        "asmr_ink_grind": 0.4,
+        "asmr_hearth_fire": 0,
+        "asmr_bamboo_wind": 0,
+        "asmr_eaves_chime": 0.25,
+        "asmr_kettle_tea": 0.55
+      }
+    },
+    {
+      "id": "bamboo_after_rain",
+      "title": "비 갠 대숲의 밤",
+      "tier": "pass",
+      "mix": {
+        "asmr_eaves_rain": 0.45,
+        "asmr_ink_grind": 0,
+        "asmr_hearth_fire": 0,
+        "asmr_bamboo_wind": 0.6,
+        "asmr_eaves_chime": 0.2,
+        "asmr_kettle_tea": 0
+      }
+    }
+  ],
+  "artStyles": [
+    {
+      "id": "sumie",
+      "name": "수묵",
+      "tier": "free",
+      "paperBgHex": "#F6F1E7",
+      "outerBorderHex": "rgba(110,75,46,0.22)",
+      "innerBorderHex": "rgba(110,75,46,0.10)",
+      "textHex": "#1A2332",
+      "subTextHex": "#5E554B",
+      "sealHex": "#C2492B",
+      "textureNote": "닥나무 한지 단선 여백"
+    },
+    {
+      "id": "gold_leaf",
+      "name": "금박 한지",
+      "tier": "pass",
+      "paperBgHex": "#F5EDE0",
+      "outerBorderHex": "#C6A259",
+      "innerBorderHex": "rgba(198,162,89,0.45)",
+      "textHex": "#1A2332",
+      "subTextHex": "#665239",
+      "sealHex": "#B33D22",
+      "textureNote": "숙성 황한지와 수제 금박 박편"
+    },
+    {
+      "id": "blue_porcelain",
+      "name": "청화백자",
+      "tier": "pass",
+      "paperBgHex": "#F3F2EE",
+      "outerBorderHex": "#4A6984",
+      "innerBorderHex": "rgba(74,105,132,0.52)",
+      "textHex": "#1A2332",
+      "subTextHex": "#455B70",
+      "sealHex": "#B8452A",
+      "textureNote": "담백한 백자 유약과 청화 이중선"
+    },
+    {
+      "id": "mother_of_pearl",
+      "name": "자개",
+      "tier": "pass",
+      "paperBgHex": "#161E2B",
+      "outerBorderHex": "rgba(200,181,137,0.48)",
+      "innerBorderHex": "rgba(143,168,160,0.32)",
+      "textHex": "#F6F1E7",
+      "subTextHex": "#C7C0B3",
+      "sealHex": "#C95234",
+      "textureNote": "깊은 옻칠 먹남과 저채도 나전 광택"
+    }
+  ]
+}

@@ -3,9 +3,11 @@
 // - 개인 수면 시각·수면 길이·연속 기록(스트릭) 숫자·건강 지표·사용자 입력 원문·PII는 절대 싣지 않는다.
 // - K3 위기 날(crisis) 또는 애도 날(mourn)에는 과장된 인사 없이 중립 한지/밤먹 상태만 조용히 노출한다.
 import { PALETTE, type sim } from '@mong/core';
+import { getInkMoodSpec, resolveSolarTerm, type InkMoodId } from '../data/worldBible';
 import { gentleVariationOf, type LunarPhaseId, type SeasonId } from '../game/gentleVariation';
 import { getLocale, tIn, type Locale } from '../i18n';
 import { hasForbiddenTrace } from '../share/hanjiPostcard';
+import { isMorningPostcardWindowKst } from './stageAWidget';
 
 export type WidgetMoodState = 'awake' | 'sleepy' | 'asleep';
 export type WidgetTimeBucket = 'morning' | 'day' | 'evening' | 'night';
@@ -35,6 +37,16 @@ export interface WidgetPayload {
   quiet: boolean;
   /** 표시 언어 */
   locale: Locale;
+  /** Stage A: 24절기명(고요 모드 비노출) */
+  solarTermName?: string;
+  /** Stage A: 24절기 서실 한 줄(<=20자, 고요 모드 비노출) */
+  solarTermLine?: string;
+  /** Stage A: 오늘의 먹빛 ID */
+  inkMoodId?: InkMoodId;
+  /** Stage A: 오늘의 먹빛 광물 안료 Hex */
+  inkMoodHex?: string;
+  /** Stage A: 아침 06:30 새 수묵 엽서 도착 표식 */
+  hasFreshMorningPostcard?: boolean;
 }
 
 export interface WidgetSyncContext {
@@ -43,6 +55,8 @@ export interface WidgetSyncContext {
   mourn?: boolean;
   crisis?: boolean;
   locale?: Locale;
+  inkMoodId?: InkMoodId;
+  forcePostcardReady?: boolean;
 }
 
 const VALID_STATES = new Set<WidgetMoodState>(['awake', 'sleepy', 'asleep']);
@@ -136,7 +150,14 @@ function paletteFor(mood: WidgetMoodState, timeOfDay: WidgetTimeBucket, quiet: b
 
 /** 앱 상태 + 시간대·계절 변주 → 안전한 위젯 페이로드(숫자 시각·수면 길이·스트릭·PII 0) */
 export function buildWidgetState(
-  state: (Pick<sim.State, 'name'> & Partial<Pick<sim.State, 'phase' | 'clock' | 'cards' | 'dayIndex'>> & { mourning?: boolean }) | null | undefined,
+  state:
+    | (Pick<sim.State, 'name'> &
+        Partial<Pick<sim.State, 'phase' | 'cards' | 'dayIndex'>> & {
+          clock?: Pick<sim.ClockState, 'tzOffsetMin'>;
+          mourning?: boolean;
+        })
+    | null
+    | undefined,
   ctx: WidgetSyncContext,
 ): WidgetPayload {
   const locale = ctx.locale ?? getLocale();
@@ -153,6 +174,11 @@ export function buildWidgetState(
   const { tone, bgHex, inkHex } = paletteFor(mood, timeOfDay, quiet, variation.paperTint, variation.inkAccent);
   const name = sanitizeWidgetName(state?.name?.text, locale);
   const note = quiet ? '' : sanitizeWidgetNote(tIn(locale, noteKeyFor(mood, timeOfDay)), false);
+  const solarTerm = resolveSolarTerm(ctx.nowMs, tzOffsetMin || 540);
+  const moodSpec = getInkMoodSpec(ctx.inkMoodId ?? 'celadon');
+  const hasFreshMorningPostcard = quiet
+    ? false
+    : (ctx.forcePostcardReady ?? isMorningPostcardWindowKst(ctx.nowMs, tzOffsetMin || 540));
 
   return {
     v: 2,
@@ -167,6 +193,15 @@ export function buildWidgetState(
     note,
     quiet,
     locale,
+    ...(quiet
+      ? {}
+      : {
+          solarTermName: solarTerm.name,
+          solarTermLine: sanitizeWidgetNote(solarTerm.line, false),
+          inkMoodId: moodSpec.id,
+          inkMoodHex: moodSpec.hex,
+          hasFreshMorningPostcard,
+        }),
   };
 }
 
@@ -200,6 +235,11 @@ export function encodeWidgetPayload(payload: WidgetPayload): string {
   const tone: WidgetTone = quiet ? (mood === 'asleep' ? 'ink' : 'hanji') : rawTone;
   const defaultBg = tone === 'ink' ? PALETTE.night.bg : tone === 'dusk' ? DUSK_BG : PALETTE.day.bg;
   const defaultInk = tone === 'ink' ? PALETTE.night.text : PALETTE.day.text;
+  const validMoods = new Set<InkMoodId>(['amber', 'celadon', 'plum', 'indigo', 'mist']);
+  const safeMoodId = payload.inkMoodId && validMoods.has(payload.inkMoodId) ? payload.inkMoodId : undefined;
+  const safeTermName = quiet ? undefined : sanitizeWidgetNote(payload.solarTermName, false) || undefined;
+  const safeTermLine = quiet ? undefined : sanitizeWidgetNote(payload.solarTermLine, false) || undefined;
+  const safeMoodHex = quiet ? undefined : sanitizeHex(payload.inkMoodHex, '');
   const safe: WidgetPayload = {
     v: 2,
     name: sanitizeWidgetName(payload.name, locale),
@@ -213,6 +253,11 @@ export function encodeWidgetPayload(payload: WidgetPayload): string {
     note: sanitizeWidgetNote(payload.note, quiet),
     quiet,
     locale,
+    ...(safeTermName ? { solarTermName: safeTermName } : {}),
+    ...(safeTermLine ? { solarTermLine: safeTermLine } : {}),
+    ...(safeMoodId && !quiet ? { inkMoodId: safeMoodId } : {}),
+    ...(safeMoodHex && !quiet ? { inkMoodHex: safeMoodHex } : {}),
+    ...(!quiet && payload.hasFreshMorningPostcard ? { hasFreshMorningPostcard: true } : {}),
   };
   return JSON.stringify(safe);
 }
@@ -252,6 +297,13 @@ export function decodeWidgetPayload(raw: string | null | undefined, fallbackLoca
     const defaultBg = tone === 'ink' ? PALETTE.night.bg : tone === 'dusk' ? DUSK_BG : PALETTE.day.bg;
     const defaultInk = tone === 'ink' ? PALETTE.night.text : PALETTE.day.text;
 
+    const validMoods = new Set<InkMoodId>(['amber', 'celadon', 'plum', 'indigo', 'mist']);
+    const rawMoodId = typeof o.inkMoodId === 'string' && validMoods.has(o.inkMoodId as InkMoodId) ? (o.inkMoodId as InkMoodId) : undefined;
+    const rawTermName = !quiet && typeof o.solarTermName === 'string' ? sanitizeWidgetNote(o.solarTermName, false) || undefined : undefined;
+    const rawTermLine = !quiet && typeof o.solarTermLine === 'string' ? sanitizeWidgetNote(o.solarTermLine, false) || undefined : undefined;
+    const rawMoodHex = !quiet && typeof o.inkMoodHex === 'string' && HEX_COLOR_RE.test(o.inkMoodHex) ? o.inkMoodHex.toUpperCase() : undefined;
+    const rawFresh = !quiet && o.hasFreshMorningPostcard === true;
+
     return {
       v: 2,
       name: sanitizeWidgetName(typeof o.name === 'string' ? o.name : '', locale),
@@ -265,6 +317,11 @@ export function decodeWidgetPayload(raw: string | null | undefined, fallbackLoca
       note: sanitizeWidgetNote(typeof o.note === 'string' ? o.note : '', quiet),
       quiet,
       locale,
+      ...(rawTermName ? { solarTermName: rawTermName } : {}),
+      ...(rawTermLine ? { solarTermLine: rawTermLine } : {}),
+      ...(rawMoodId && !quiet ? { inkMoodId: rawMoodId } : {}),
+      ...(rawMoodHex ? { inkMoodHex: rawMoodHex } : {}),
+      ...(rawFresh ? { hasFreshMorningPostcard: true } : {}),
     };
   } catch {
     return defaultWidgetPayload(fallbackLocale, false);

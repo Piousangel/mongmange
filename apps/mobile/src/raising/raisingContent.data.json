@@ -1,0 +1,337 @@
+{
+  "schemaVersion": "mong.phase1.raising.v1",
+  "cast": {
+    "mongmang": {
+      "name": "몽망이",
+      "species": "만두형 검은 고양이",
+      "role": "한옥 마루 먹빛지기",
+      "personality": "차분히 곁을 지키는 묵향 고양이",
+      "signatureLines": [
+        "마루 볕이 참 포근해요.",
+        "여기 앉아 쉬어도 돼요.",
+        "찻물이 천천히 끓어요."
+      ]
+    },
+    "poksom": {
+      "name": "폭솜",
+      "species": "왼쪽 귀 접힌 흰 토끼",
+      "role": "유자차와 보자기 이웃",
+      "personality": "다정하게 찻잔을 먼저 내미는 토끼",
+      "signatureLines": [
+        "유자차 한 잔 들고 왔어요.",
+        "보자기 매듭을 새로 묶었어요.",
+        "마루 끝 볕이 곱게 남았어요."
+      ]
+    },
+    "jolgu": {
+      "name": "졸구",
+      "species": "눈 감은 오트밀 강아지",
+      "role": "낮잠 마루 동무",
+      "personality": "느긋하게 햇살 방석을 나누는 강아지",
+      "signatureLines": [
+        "햇살 방석이 아주 따뜻해요.",
+        "잠시 눈 감고 쉬어 가요.",
+        "바람 소리가 잔잔히 흘러요."
+      ]
+    },
+    "ppogwin": {
+      "name": "뽀귄",
+      "species": "차콜 아기 펭귄",
+      "role": "명소 엽서 우체부",
+      "personality": "맑은 바람 소식을 전하는 아기 펭귄",
+      "signatureLines": [
+        "먼 강물 소식을 담아 왔어요.",
+        "찬 바람 끝이 유난히 맑아요.",
+        "오늘도 마루에 들렀어요."
+      ]
+    },
+    "dotolryeong": {
+      "name": "도톨령",
+      "species": "도토리 모자 유령",
+      "role": "절기와 차향 지혜지기",
+      "personality": "오래된 숲의 고요를 품은 작은 유령",
+      "signatureLines": [
+        "도토리 모자에 이슬이 맺혔어요.",
+        "오래 우린 차가 더 맑아요.",
+        "처마 그림자가 조용히 길어요."
+      ]
+    }
+  },
+  "refreshments": {
+    "yuja_tea": {
+      "name": "유자차",
+      "description": "맑은 유자청을 띄운 따뜻한 찻잔",
+      "mongmangLine": "유자 향이 마루에 번져요."
+    },
+    "yakgwa": {
+      "name": "개성 약과",
+      "description": "꿀빛 결이 고운 작은 전통 약과",
+      "mongmangLine": "달큰한 꿀 향이 은은해요."
+    },
+    "gotgam": {
+      "name": "말린 곶감",
+      "description": "바람에 말린 붉은빛 곶감 한 조각",
+      "mongmangLine": "가을 볕 맛이 천천히 남아요."
+    },
+    "warm_rice_cake": {
+      "name": "꿀 시루떡",
+      "description": "김이 살짝 오르는 고소한 시루떡",
+      "mongmangLine": "따끈한 떡 김이 코끝에 닿아요."
+    }
+  },
+  "careActions": {
+    "brush_fur": {
+      "name": "빗질하기",
+      "description": "털결을 천천히 쓸어 정돈하기",
+      "mongmangLine": "붓 꼬리 털이 보드라워졌어요."
+    },
+    "pat_head": {
+      "name": "쓰다듬기",
+      "description": "둥근 귀 사이를 가만히 쓰다듬기",
+      "mongmangLine": "손끝 온기가 조용히 전해져요."
+    }
+  },
+  "growth": {
+    "stage1": {
+      "title": "새벽 먹방울 몽망",
+      "description": "첫 찻향과 온기가 스미는 시기",
+      "bojagiKnotLabel": "소박한 외매듭 보자기",
+      "decorations": ["작은 한지 찻받침", "먹방울 리본"]
+    },
+    "branches": {
+      "amber_teahouse": {
+        "stage2Title": "호박 찻집지기 몽망",
+        "stage3Title": "사계 찻집마루 몽망",
+        "stage2Description": "리넨 앞치마에 유자 향이 깃들어요.",
+        "stage3Description": "계절마다 찻상을 새로 여는 마루지기",
+        "bojagiKnotLabel": "호박빛 매화 매듭",
+        "stage2Decorations": ["리넨 앞치마", "유자 주전자"],
+        "stage3Decorations": ["리넨 앞치마", "유자 주전자", "황동 찻잔 받침"]
+      },
+      "celadon_wanderer": {
+        "stage2Title": "청자 나그네 몽망",
+        "stage3Title": "팔도 보자기나그네 몽망",
+        "stage2Description": "청자 매듭에 먼 길 바람이 머물러요.",
+        "stage3Description": "산천의 고요를 보자기에 담는 나그네",
+        "bojagiKnotLabel": "청자빛 나비 매듭",
+        "stage2Decorations": ["청자 보자기 매듭", "여행 붓"],
+        "stage3Decorations": ["청자 보자기 매듭", "여행 붓", "대숲 방울 장식"]
+      },
+      "plum_poet": {
+        "stage2Title": "주홍 매화시인 몽망",
+        "stage3Title": "한지 매화시인 몽망",
+        "stage2Description": "매화 가지 끝에 고운 시가 맺혀요.",
+        "stage3Description": "계절 문장을 한지에 옮기는 시인",
+        "bojagiKnotLabel": "주홍빛 꽃 매듭",
+        "stage2Decorations": ["매화 가지", "한지 두루마리"],
+        "stage3Decorations": ["매화 가지", "한지 두루마리", "주홍 인장 꾸러미"]
+      },
+      "indigo_stargazer": {
+        "stage2Title": "먹남 별지기 몽망",
+        "stage3Title": "달빛 별자리서실 몽망",
+        "stage2Description": "한지 등불 아래 별빛을 헤아려요.",
+        "stage3Description": "깊은 하늘 지도를 지키는 서실 별지기",
+        "bojagiKnotLabel": "먹남빛 달 매듭",
+        "stage2Decorations": ["한지 등불", "별자리 문진"],
+        "stage3Decorations": ["한지 등불", "별자리 문진", "은빛 별 지도함"]
+      }
+    }
+  },
+  "bojagiProps": {
+    "hanji_lantern": {
+      "name": "한지 손등불",
+      "note": "별빛 길을 은은히 비추는 등불"
+    },
+    "bamboo_brush": {
+      "name": "대나무 여행붓",
+      "note": "강가 풍경을 얇게 옮기는 붓"
+    },
+    "camellia_ribbon": {
+      "name": "동백빛 매듭끈",
+      "note": "돌담 바람에 날리는 붉은 끈"
+    },
+    "river_compass": {
+      "name": "황동 나침반",
+      "note": "물길 방향을 가만히 짚는 소품"
+    }
+  },
+  "outing": {
+    "quietHome": "보자기 매듭이 마루에 놓여 있어요.",
+    "quietTraveling": "천천히 길을 걸으며 풍경을 담아요.",
+    "quietReady": "보자기 하나 안고 마루에 돌아왔어요.",
+    "quietClaimed": "가져온 엽서를 한지함에 정리했어요.",
+    "destinations": {
+      "gyeongju": {
+        "name": "경주 첨성대 별빛길",
+        "region": "경북 경주",
+        "souvenir": {
+          "id": "souvenir_gyeongju_paperweight",
+          "name": "경주 별빛 먹벼루 문진",
+          "loreLine": "별빛이 스민 작은 먹돌 문진이에요."
+        },
+        "postcards": [
+          {
+            "id": "gyeongju_pc_1",
+            "title": "첨성대 들녘의 첫 별",
+            "lines": [
+              "돌담 너머 첨성대 위로 별이 내려앉고,",
+              "보자기 매듭에 고운 밤이슬이 스몄어요."
+            ]
+          },
+          {
+            "id": "gyeongju_pc_2",
+            "title": "반월성 솔숲의 묵향",
+            "lines": [
+              "오래된 소나무 그림자가 길게 누운 날,",
+              "발끝마다 고요한 경주 바람이 감겼어요."
+            ]
+          }
+        ]
+      },
+      "andong": {
+        "name": "안동 하회 강물길",
+        "region": "경북 안동",
+        "souvenir": {
+          "id": "souvenir_andong_lantern",
+          "name": "하회 강물 등불 장식",
+          "loreLine": "강바람에 잔잔히 흔들리는 등불이에요."
+        },
+        "postcards": [
+          {
+            "id": "andong_pc_1",
+            "title": "낙동강 물안개 나루",
+            "lines": [
+              "하회 모래밭 너머로 물안개가 피어나고,",
+              "한지 끝자락에 강물 소리가 스몄어요."
+            ]
+          },
+          {
+            "id": "andong_pc_2",
+            "title": "부용대 처마 아래 쉼",
+            "lines": [
+              "굽이치는 강줄기를 조용히 내려다보며,",
+              "솔바람 한 줌을 보자기에 접어 넣었어요."
+            ]
+          }
+        ]
+      },
+      "jeju": {
+        "name": "제주 동백 돌담길",
+        "region": "제주 서귀포",
+        "souvenir": {
+          "id": "souvenir_jeju_coaster",
+          "name": "제주 동백 현무암 받침",
+          "loreLine": "동백잎 하나 올려둔 찻잔 받침이에요."
+        },
+        "postcards": [
+          {
+            "id": "jeju_pc_1",
+            "title": "돌담 너머 붉은 동백",
+            "lines": [
+              "현무암 돌담 아래 동백이 고개를 숙여,",
+              "바닷바람 끝에 붉은 빛이 남았어요."
+            ]
+          },
+          {
+            "id": "jeju_pc_2",
+            "title": "오름 자락 귤빛 오후",
+            "lines": [
+              "낮은 돌담길을 따라 걸음을 옮기다 보니,",
+              "주머니 속에 제주 햇볕 냄새가 배었어요."
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "friendVisits": {
+    "poksom": {
+      "refreshmentReactions": {
+        "yuja_tea": "유자 향이 오늘따라 맑아요.",
+        "yakgwa": "약과 한 점에 볕이 묻어요.",
+        "gotgam": "곶감 빛이 노을처럼 고와요.",
+        "warm_rice_cake": "시루떡 온기가 손에 전해져요."
+      },
+      "gifts": [
+        {
+          "id": "gift_poksom_tea_leaf",
+          "kind": "tea_leaf",
+          "name": "유자 꽃잎 찻잎",
+          "note": "찻물에 띄우면 은은해요."
+        },
+        {
+          "id": "gift_poksom_letter",
+          "kind": "secret_letter_piece",
+          "name": "밀랍 편지 조각",
+          "note": "보자기 매듭 이야기가 적혔어요."
+        }
+      ]
+    },
+    "jolgu": {
+      "refreshmentReactions": {
+        "yuja_tea": "따뜻한 김에 눈이 감겨요.",
+        "yakgwa": "달콤한 약과 향이 포근해요.",
+        "gotgam": "곶감 씹는 소리가 잔잔해요.",
+        "warm_rice_cake": "따끈한 떡 옆에 누워 있어요."
+      },
+      "gifts": [
+        {
+          "id": "gift_jolgu_prop",
+          "kind": "keepsake_prop",
+          "name": "오트밀 방석 술",
+          "note": "마루 구석에 두면 포근해요."
+        },
+        {
+          "id": "gift_jolgu_tea_leaf",
+          "kind": "tea_leaf",
+          "name": "보리 볶은 찻잎",
+          "note": "오후 마루에 잘 어울려요."
+        }
+      ]
+    },
+    "ppogwin": {
+      "refreshmentReactions": {
+        "yuja_tea": "찬바람 끝에 유자차가 좋아요.",
+        "yakgwa": "먼 길 끝에 약과가 달아요.",
+        "gotgam": "곶감 향이 산길 같아요.",
+        "warm_rice_cake": "시루떡 김이 구름 같아요."
+      },
+      "gifts": [
+        {
+          "id": "gift_ppogwin_letter",
+          "kind": "secret_letter_piece",
+          "name": "명소 소인 편지 조각",
+          "note": "바닷바람 우표가 찍혀 있어요."
+        },
+        {
+          "id": "gift_ppogwin_prop",
+          "kind": "keepsake_prop",
+          "name": "작은 조약돌 문진",
+          "note": "강가에서 주워 닦아 왔어요."
+        }
+      ]
+    },
+    "dotolryeong": {
+      "refreshmentReactions": {
+        "yuja_tea": "유자 빛이 찻잔에 고여요.",
+        "yakgwa": "고운 무늬가 꽃잎 같아요.",
+        "gotgam": "바람이 말린 빛깔이에요.",
+        "warm_rice_cake": "하얀 김이 안개처럼 떠요."
+      },
+      "gifts": [
+        {
+          "id": "gift_dotol_tea_leaf",
+          "kind": "tea_leaf",
+          "name": "솔잎 이슬 찻잎",
+          "note": "숲속 새벽 향을 말렸어요."
+        },
+        {
+          "id": "gift_dotol_letter",
+          "kind": "secret_letter_piece",
+          "name": "절기 한지 쪽지",
+          "note": "계절 바뀔 때 꺼내 읽어요."
+        }
+      ]
+    }
+  }
+}
