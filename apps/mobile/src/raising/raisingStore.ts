@@ -82,6 +82,23 @@ import {
   type ManualWeatherMood,
   type SeasonalMicroMoment,
 } from './seasonalMoments';
+import {
+  INK_SEALS_CATALOG,
+  clearPostcardStamp,
+  createInitialInkSealState,
+  evaluateInkSealUnlocks,
+  getUnlockedInkSealList,
+  isSafeSealEpochMs,
+  sanitizeInkSealState,
+  stampPostcardCorner,
+  type InkSealId,
+  type InkSealSpec,
+  type InkSealState,
+  type InkSealUnlockSignals,
+  type PostcardCornerStamp,
+  type SealCornerPosition,
+  type StampPostcardFailureReason,
+} from './inkSeals';
 
 export const PHASE1_RAISING_STORAGE_KEY = 'mongmang.phase1.raising.v1';
 
@@ -107,6 +124,7 @@ export interface Phase1RaisingState {
   readonly outingArchive: OutingArchive;
   readonly outingSequence: number;
   readonly friendVisits: FriendVisitLedger;
+  readonly inkSeals: InkSealState;
   readonly lastActiveDayKey: number | null;
   readonly lastInteractionAtMs: number | null;
 }
@@ -122,6 +140,7 @@ export function createInitialPhase1RaisingState(): Phase1RaisingState {
     outingArchive: createInitialOutingArchive(),
     outingSequence: 0,
     friendVisits: createInitialFriendVisitLedger(),
+    inkSeals: createInitialInkSealState(),
     lastActiveDayKey: null,
     lastInteractionAtMs: null,
   };
@@ -344,6 +363,8 @@ export function sanitizePhase1RaisingState(raw: unknown): Phase1RaisingState {
     seasonalBranchOverride,
   });
 
+  const inkSeals = sanitizeInkSealState(obj.inkSeals);
+
   return {
     v: 1,
     care,
@@ -354,6 +375,7 @@ export function sanitizePhase1RaisingState(raw: unknown): Phase1RaisingState {
     outingArchive,
     outingSequence: safeNonNegInt(obj.outingSequence, 0),
     friendVisits,
+    inkSeals,
     lastActiveDayKey: safeNullableInt(obj.lastActiveDayKey),
     lastInteractionAtMs: isValidEpochMs(obj.lastInteractionAtMs) ? Math.floor(obj.lastInteractionAtMs) : null,
   };
@@ -423,11 +445,24 @@ export type Phase1RaisingAction =
       readonly snackId: RefreshmentId;
       readonly propId: BojagiPropId;
       readonly nowMs: number;
+      readonly tzOffsetMin?: number;
       readonly destinationOverride?: OutingDestinationId;
     }
-  | { readonly type: 'claimOuting'; readonly nowMs: number }
+  | { readonly type: 'claimOuting'; readonly nowMs: number; readonly tzOffsetMin?: number }
   | { readonly type: 'greetVisitor'; readonly friendId: MungsilVisitorId; readonly nowMs: number; readonly tzOffsetMin?: number }
   | { readonly type: 'recordNightWarmth'; readonly nowMs: number; readonly tzOffsetMin?: number }
+  | { readonly type: 'enterMaru'; readonly nowMs: number; readonly tzOffsetMin?: number; readonly weather?: ManualWeatherMood }
+  | { readonly type: 'recordWeatherMood'; readonly mood: ManualWeatherMood; readonly nowMs: number; readonly tzOffsetMin?: number }
+  | { readonly type: 'recordNightSlumber'; readonly nowMs: number; readonly tzOffsetMin?: number }
+  | {
+      readonly type: 'stampPostcard';
+      readonly postcardId: OutingPostcardId;
+      readonly sealId: InkSealId;
+      readonly corner?: SealCornerPosition;
+      readonly nowMs: number;
+    }
+  | { readonly type: 'clearPostcardStamp'; readonly postcardId: OutingPostcardId }
+  | { readonly type: 'dismissSealNotice' }
   | { readonly type: 'reset' };
 
 export type Phase1RaisingEffect =
@@ -437,6 +472,15 @@ export type Phase1RaisingEffect =
   | { readonly type: 'outingClaimed'; readonly result: ClaimOutingResult }
   | { readonly type: 'visitorGreeted'; readonly ok: boolean; readonly result: FriendGreetResult | null }
   | { readonly type: 'nightWarmthRecorded'; readonly ok: boolean; readonly heartWarmth: number }
+  | { readonly type: 'inkSealsEvaluated'; readonly newlyUnlockedIds: readonly InkSealId[] }
+  | {
+      readonly type: 'postcardStamped';
+      readonly ok: boolean;
+      readonly reason?: StampPostcardFailureReason;
+      readonly stamp?: PostcardCornerStamp;
+    }
+  | { readonly type: 'postcardStampCleared'; readonly postcardId: OutingPostcardId }
+  | { readonly type: 'sealNoticeDismissed' }
   | { readonly type: 'clockSynced'; readonly freshMorningCup: boolean }
   | { readonly type: 'reset' };
 
@@ -459,6 +503,62 @@ function nextMonotonicInteractionMs(prev: number | null, nowMs: number): number 
   if (!isValidEpochMs(nowMs)) return prev;
   const floored = Math.floor(nowMs);
   return prev !== null ? Math.max(prev, floored) : floored;
+}
+
+function nextMonotonicDayKey(
+  prev: number | null,
+  nowMs: number,
+  tzOffsetMin?: number,
+): number | null {
+  const dayKey = localEpochDay(nowMs, tzOffsetMin);
+  if (!Number.isFinite(dayKey)) return prev;
+  return prev !== null ? Math.max(prev, dayKey) : dayKey;
+}
+
+function computeAbsenceDays(
+  lastActiveDayKey: number | null,
+  nowMs: number,
+  tzOffsetMin?: number,
+): number {
+  const dayKey = localEpochDay(nowMs, tzOffsetMin);
+  if (lastActiveDayKey === null || !Number.isFinite(dayKey)) return 0;
+  return Math.max(0, dayKey - lastActiveDayKey);
+}
+
+function countMetMungsilFriends(state: Phase1RaisingState): number {
+  let count = 0;
+  for (const fid of MUNGSIL_VISITOR_IDS) {
+    const met =
+      (state.friendVisits.intimacyByFriend[fid] ?? 0) > 0 ||
+      (state.outingArchive.companionMeetCounts[fid] ?? 0) > 0 ||
+      state.friendVisits.lastGreetedDayByFriend[fid] !== undefined;
+    if (met) count += 1;
+  }
+  return count;
+}
+
+function syncInkSealsWithState(
+  state: Phase1RaisingState,
+  nowMs: number,
+  extra?: Partial<InkSealUnlockSignals>,
+): { readonly state: Phase1RaisingState; readonly newlyUnlockedIds: readonly InkSealId[] } {
+  const evalRes = evaluateInkSealUnlocks(
+    state.inkSeals,
+    {
+      totalRefreshments: state.care.totalTeaAroma,
+      metMungsilFriendCount: countMetMungsilFriends(state),
+      unlockedPostcardIds: state.outingArchive.postcardIds,
+      ...extra,
+    },
+    nowMs,
+  );
+  if (evalRes.nextState === state.inkSeals) {
+    return { state, newlyUnlockedIds: [] };
+  }
+  return {
+    state: { ...state, inkSeals: evalRes.nextState },
+    newlyUnlockedIds: evalRes.newlyUnlockedIds,
+  };
 }
 
 /** 100% 결정적 순수 상태 리듀서(모든 시간·페이로드 입력에 fail-closed 검증 적용) */
@@ -503,7 +603,11 @@ export function reducePhase1Raising(
         seasonalBranchOverride: state.seasonalBranchOverride,
       });
       const dayKey = localEpochDay(action.nowMs, action.tzOffsetMin);
-      const nextState: Phase1RaisingState = {
+      const absenceDays =
+        state.lastActiveDayKey !== null && Number.isFinite(dayKey)
+          ? Math.max(0, dayKey - state.lastActiveDayKey)
+          : 0;
+      const baseNextState: Phase1RaisingState = {
         ...state,
         care: result.progress,
         growthStage: growth.stage,
@@ -511,7 +615,8 @@ export function reducePhase1Raising(
         lastActiveDayKey: state.lastActiveDayKey !== null ? Math.max(state.lastActiveDayKey, dayKey) : dayKey,
         lastInteractionAtMs: nextMonotonicInteractionMs(state.lastInteractionAtMs, action.nowMs),
       };
-      return { state: nextState, effect: { type: 'actionApplied', ok: true, result } };
+      const synced = syncInkSealsWithState(baseNextState, action.nowMs, { absenceDays });
+      return { state: synced.state, effect: { type: 'actionApplied', ok: true, result } };
     }
 
     case 'switchSeasonalBranch': {
@@ -547,13 +652,16 @@ export function reducePhase1Raising(
       if (!outing) {
         return { state, effect: { type: 'outingDeparted', ok: false, outing: state.activeOuting } };
       }
-      const nextState: Phase1RaisingState = {
+      const absenceDays = computeAbsenceDays(state.lastActiveDayKey, action.nowMs, action.tzOffsetMin);
+      const baseNextState: Phase1RaisingState = {
         ...state,
         activeOuting: outing,
         outingSequence: state.outingSequence + 1,
+        lastActiveDayKey: nextMonotonicDayKey(state.lastActiveDayKey, action.nowMs, action.tzOffsetMin),
         lastInteractionAtMs: nextMonotonicInteractionMs(state.lastInteractionAtMs, action.nowMs),
       };
-      return { state: nextState, effect: { type: 'outingDeparted', ok: true, outing } };
+      const synced = syncInkSealsWithState(baseNextState, action.nowMs, { absenceDays });
+      return { state: synced.state, effect: { type: 'outingDeparted', ok: true, outing } };
     }
 
     case 'claimOuting': {
@@ -577,13 +685,16 @@ export function reducePhase1Raising(
         }
         return { state, effect: { type: 'outingClaimed', result } };
       }
-      const nextState: Phase1RaisingState = {
+      const absenceDays = computeAbsenceDays(state.lastActiveDayKey, action.nowMs, action.tzOffsetMin);
+      const baseNextState: Phase1RaisingState = {
         ...state,
         activeOuting: result.nextOuting,
         outingArchive: result.nextArchive,
+        lastActiveDayKey: nextMonotonicDayKey(state.lastActiveDayKey, action.nowMs, action.tzOffsetMin),
         lastInteractionAtMs: nextMonotonicInteractionMs(state.lastInteractionAtMs, action.nowMs),
       };
-      return { state: nextState, effect: { type: 'outingClaimed', result } };
+      const synced = syncInkSealsWithState(baseNextState, action.nowMs, { absenceDays });
+      return { state: synced.state, effect: { type: 'outingClaimed', result } };
     }
 
     case 'greetVisitor': {
@@ -597,13 +708,18 @@ export function reducePhase1Raising(
         tzOffsetMin: action.tzOffsetMin,
       });
       const dayKey = localEpochDay(action.nowMs, action.tzOffsetMin);
-      const nextState: Phase1RaisingState = {
+      const absenceDays =
+        state.lastActiveDayKey !== null && Number.isFinite(dayKey)
+          ? Math.max(0, dayKey - state.lastActiveDayKey)
+          : 0;
+      const baseNextState: Phase1RaisingState = {
         ...state,
         friendVisits: result.ledger,
         lastActiveDayKey: state.lastActiveDayKey !== null ? Math.max(state.lastActiveDayKey, dayKey) : dayKey,
         lastInteractionAtMs: nextMonotonicInteractionMs(state.lastInteractionAtMs, action.nowMs),
       };
-      return { state: nextState, effect: { type: 'visitorGreeted', ok: result.intimacyIncreased, result } };
+      const synced = syncInkSealsWithState(baseNextState, action.nowMs, { absenceDays });
+      return { state: synced.state, effect: { type: 'visitorGreeted', ok: result.intimacyIncreased, result } };
     }
 
     case 'recordNightWarmth': {
@@ -628,7 +744,7 @@ export function reducePhase1Raising(
         lockedBranch: state.lockedBranch,
         seasonalBranchOverride: state.seasonalBranchOverride,
       });
-      const nextState: Phase1RaisingState = {
+      const baseNextState: Phase1RaisingState = {
         ...state,
         care: nextCare,
         growthStage: growth.stage,
@@ -636,7 +752,114 @@ export function reducePhase1Raising(
         lastActiveDayKey: state.lastActiveDayKey !== null ? Math.max(state.lastActiveDayKey, dayKey) : dayKey,
         lastInteractionAtMs: nextMonotonicInteractionMs(state.lastInteractionAtMs, action.nowMs),
       };
-      return { state: nextState, effect: { type: 'nightWarmthRecorded', ok: true, heartWarmth: nextHeartWarmth } };
+      const synced = syncInkSealsWithState(baseNextState, action.nowMs, {
+        nightInkCount: state.inkSeals.nightInkCount + 1,
+      });
+      return { state: synced.state, effect: { type: 'nightWarmthRecorded', ok: true, heartWarmth: nextHeartWarmth } };
+    }
+
+    case 'enterMaru': {
+      if (!isSafeSealEpochMs(action.nowMs)) {
+        return { state, effect: { type: 'inkSealsEvaluated', newlyUnlockedIds: [] } };
+      }
+      const absenceDays = computeAbsenceDays(state.lastActiveDayKey, action.nowMs, action.tzOffsetMin);
+      const weathers = action.weather ? [action.weather] : ['clear' as const];
+      const synced = syncInkSealsWithState(state, action.nowMs, {
+        maruVisited: true,
+        experiencedWeathers: weathers,
+        absenceDays,
+      });
+      return {
+        state: synced.state,
+        effect: { type: 'inkSealsEvaluated', newlyUnlockedIds: synced.newlyUnlockedIds },
+      };
+    }
+
+    case 'recordWeatherMood': {
+      if (!isSafeSealEpochMs(action.nowMs)) {
+        return { state, effect: { type: 'inkSealsEvaluated', newlyUnlockedIds: [] } };
+      }
+      const absenceDays = computeAbsenceDays(state.lastActiveDayKey, action.nowMs, action.tzOffsetMin);
+      const nextDayKey = nextMonotonicDayKey(state.lastActiveDayKey, action.nowMs, action.tzOffsetMin);
+      const baseNextState: Phase1RaisingState =
+        nextDayKey !== state.lastActiveDayKey ? { ...state, lastActiveDayKey: nextDayKey } : state;
+      const synced = syncInkSealsWithState(baseNextState, action.nowMs, {
+        experiencedWeathers: [action.mood],
+        absenceDays,
+      });
+      return {
+        state: synced.state,
+        effect: { type: 'inkSealsEvaluated', newlyUnlockedIds: synced.newlyUnlockedIds },
+      };
+    }
+
+    case 'recordNightSlumber': {
+      if (!isSafeSealEpochMs(action.nowMs)) {
+        return { state, effect: { type: 'inkSealsEvaluated', newlyUnlockedIds: [] } };
+      }
+      const absenceDays = computeAbsenceDays(state.lastActiveDayKey, action.nowMs, action.tzOffsetMin);
+      const nextDayKey = nextMonotonicDayKey(state.lastActiveDayKey, action.nowMs, action.tzOffsetMin);
+      const baseNextState: Phase1RaisingState =
+        nextDayKey !== state.lastActiveDayKey ? { ...state, lastActiveDayKey: nextDayKey } : state;
+      const synced = syncInkSealsWithState(baseNextState, action.nowMs, {
+        nightSlumberCount: state.inkSeals.nightSlumberCount + 1,
+        absenceDays,
+      });
+      return {
+        state: synced.state,
+        effect: { type: 'inkSealsEvaluated', newlyUnlockedIds: synced.newlyUnlockedIds },
+      };
+    }
+
+    case 'stampPostcard': {
+      const res = stampPostcardCorner({
+        sealState: state.inkSeals,
+        archive: state.outingArchive,
+        activeOuting: state.activeOuting,
+        postcardId: action.postcardId,
+        sealId: action.sealId,
+        corner: action.corner,
+        nowMs: action.nowMs,
+      });
+      if (!res.ok) {
+        return {
+          state,
+          effect: { type: 'postcardStamped', ok: false, reason: res.reason },
+        };
+      }
+      return {
+        state: { ...state, inkSeals: res.nextState },
+        effect: { type: 'postcardStamped', ok: true, stamp: res.stamp },
+      };
+    }
+
+    case 'clearPostcardStamp': {
+      const nextSeals = clearPostcardStamp(state.inkSeals, action.postcardId);
+      if (nextSeals === state.inkSeals) {
+        return { state, effect: { type: 'postcardStampCleared', postcardId: action.postcardId } };
+      }
+      return {
+        state: { ...state, inkSeals: nextSeals },
+        effect: { type: 'postcardStampCleared', postcardId: action.postcardId },
+      };
+    }
+
+    case 'dismissSealNotice': {
+      if (state.inkSeals.lastUnlockedSealId === null && state.inkSeals.pendingNoticeSealIds.length === 0) {
+        return { state, effect: { type: 'sealNoticeDismissed' } };
+      }
+      const remaining = state.inkSeals.pendingNoticeSealIds.slice(1);
+      return {
+        state: {
+          ...state,
+          inkSeals: {
+            ...state.inkSeals,
+            pendingNoticeSealIds: remaining,
+            lastUnlockedSealId: remaining[0] ?? null,
+          },
+        },
+        effect: { type: 'sealNoticeDismissed' },
+      };
     }
   }
 }
@@ -874,6 +1097,11 @@ export interface UsePhase1RaisingValue {
   readonly seasonalMoment: SeasonalMicroMoment;
   readonly featuredDialogue: SelectedMungsilDialogue;
   readonly returnWelcome: ReturnWelcomeMessage | null;
+  readonly inkSeals: InkSealState;
+  readonly unlockedSeals: readonly InkSealSpec[];
+  readonly unlockedSealCount: number;
+  readonly totalSealCount: 12;
+  readonly latestUnlockedSeal: InkSealSpec | null;
   readonly serveRefreshment: (refreshmentId: RefreshmentId, nowMs?: number) => Phase1RaisingTransition;
   readonly gentleCare: (careId: GentleCareId, nowMs?: number) => Phase1RaisingTransition;
   readonly switchSeasonalBranch: (branchId: GrowthBranchId, nowMs?: number) => Phase1RaisingTransition;
@@ -886,6 +1114,17 @@ export interface UsePhase1RaisingValue {
   readonly claimOuting: (nowMs?: number) => Phase1RaisingTransition;
   readonly greetVisitor: (friendId: MungsilVisitorId, nowMs?: number) => Phase1RaisingTransition;
   readonly recordNightWarmth: (nowMs?: number) => Phase1RaisingTransition;
+  readonly enterMaru: (nowMs?: number, weather?: ManualWeatherMood) => Phase1RaisingTransition;
+  readonly recordWeatherMood: (mood: ManualWeatherMood, nowMs?: number) => Phase1RaisingTransition;
+  readonly recordNightSlumber: (nowMs?: number) => Phase1RaisingTransition;
+  readonly stampPostcard: (
+    postcardId: OutingPostcardId,
+    sealId: InkSealId,
+    corner?: SealCornerPosition,
+    nowMs?: number,
+  ) => Phase1RaisingTransition;
+  readonly clearPostcardStamp: (postcardId: OutingPostcardId) => Phase1RaisingTransition;
+  readonly dismissSealNotice: () => Phase1RaisingTransition;
   readonly syncClock: (nowMs?: number) => Phase1RaisingTransition;
   readonly getWidgetSnapshot: (size: '2x2' | '4x2', quiet?: boolean, nowMs?: number) => RaisingWidgetSnapshot;
   readonly buildPostcardShare: (input: {
@@ -1025,14 +1264,15 @@ export function usePhase1Raising(options?: {
         snackId,
         propId,
         nowMs: nowMs ?? Date.now(),
+        tzOffsetMin,
         destinationOverride,
       }),
-    [store],
+    [store, tzOffsetMin],
   );
 
   const claimOuting = useCallback(
-    (nowMs?: number) => store.dispatch({ type: 'claimOuting', nowMs: nowMs ?? Date.now() }),
-    [store],
+    (nowMs?: number) => store.dispatch({ type: 'claimOuting', nowMs: nowMs ?? Date.now(), tzOffsetMin }),
+    [store, tzOffsetMin],
   );
 
   const greetVisitor = useCallback(
@@ -1046,9 +1286,55 @@ export function usePhase1Raising(options?: {
     [store, tzOffsetMin],
   );
 
+  const enterMaru = useCallback(
+    (nowMs?: number, weather?: ManualWeatherMood) =>
+      store.dispatch({ type: 'enterMaru', nowMs: nowMs ?? Date.now(), tzOffsetMin, weather }),
+    [store, tzOffsetMin],
+  );
+
+  const recordWeatherMood = useCallback(
+    (mood: ManualWeatherMood, nowMs?: number) =>
+      store.dispatch({ type: 'recordWeatherMood', mood, nowMs: nowMs ?? Date.now(), tzOffsetMin }),
+    [store, tzOffsetMin],
+  );
+
+  const recordNightSlumber = useCallback(
+    (nowMs?: number) => store.dispatch({ type: 'recordNightSlumber', nowMs: nowMs ?? Date.now(), tzOffsetMin }),
+    [store, tzOffsetMin],
+  );
+
+  const stampPostcard = useCallback(
+    (postcardId: OutingPostcardId, sealId: InkSealId, corner?: SealCornerPosition, nowMs?: number) =>
+      store.dispatch({
+        type: 'stampPostcard',
+        postcardId,
+        sealId,
+        corner,
+        nowMs: nowMs ?? Date.now(),
+      }),
+    [store],
+  );
+
+  const clearPostcardStampAction = useCallback(
+    (postcardId: OutingPostcardId) => store.dispatch({ type: 'clearPostcardStamp', postcardId }),
+    [store],
+  );
+
+  const dismissSealNotice = useCallback(
+    () => store.dispatch({ type: 'dismissSealNotice' }),
+    [store],
+  );
+
   const syncClock = useCallback(
     (nowMs?: number) => store.dispatch({ type: 'syncClock', nowMs: nowMs ?? Date.now(), tzOffsetMin }),
     [store, tzOffsetMin],
+  );
+
+  const unlockedSeals = useMemo(() => getUnlockedInkSealList(state.inkSeals), [state.inkSeals]);
+  const latestUnlockedSeal = useMemo(
+    () =>
+      state.inkSeals.lastUnlockedSealId ? INK_SEALS_CATALOG[state.inkSeals.lastUnlockedSealId] : null,
+    [state.inkSeals.lastUnlockedSealId],
   );
 
   const getWidgetSnapshot = useCallback(
@@ -1077,13 +1363,14 @@ export function usePhase1Raising(options?: {
         aspect: input.aspect ?? '9:16',
         archive: state.outingArchive,
         activeOuting: state.activeOuting,
+        inkSeals: state.inkSeals,
         nowMs: input.nowMs ?? effectiveNow,
         locale: activeLocale,
         userNote: input.userNote,
         quietMode: options?.quiet,
         companionId: input.companionId,
       }),
-    [state.outingArchive, state.activeOuting, effectiveNow, activeLocale, options?.quiet],
+    [state.outingArchive, state.activeOuting, state.inkSeals, effectiveNow, activeLocale, options?.quiet],
   );
 
   return {
@@ -1094,6 +1381,11 @@ export function usePhase1Raising(options?: {
     seasonalMoment,
     featuredDialogue,
     returnWelcome,
+    inkSeals: state.inkSeals,
+    unlockedSeals,
+    unlockedSealCount: unlockedSeals.length,
+    totalSealCount: 12,
+    latestUnlockedSeal,
     serveRefreshment,
     gentleCare,
     switchSeasonalBranch,
@@ -1101,6 +1393,12 @@ export function usePhase1Raising(options?: {
     claimOuting,
     greetVisitor,
     recordNightWarmth,
+    enterMaru,
+    recordWeatherMood,
+    recordNightSlumber,
+    stampPostcard,
+    clearPostcardStamp: clearPostcardStampAction,
+    dismissSealNotice,
     syncClock,
     getWidgetSnapshot,
     buildPostcardShare,

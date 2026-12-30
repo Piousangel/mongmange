@@ -17,7 +17,12 @@ import { MoodInkSheet } from '../screens/day/MoodInkSheet';
 import { WalkMungsilSheet } from '../screens/day/WalkMungsilSheet';
 import { StageAShell } from '../screens/stageA/StageAShell';
 import { Phase1RaisingShell, type Phase1ViewMode } from '../screens/phase1/Phase1RaisingShell';
-import type { ManualWeatherMood, PostcardShareExportResult } from '../raising';
+import type {
+  InkSealId,
+  ManualWeatherMood,
+  PostcardCornerStamp,
+  PostcardShareExportResult,
+} from '../raising';
 import { getStageAState } from '../screens/stageA/stageAStore';
 import { evaluateDayStudioGuard } from '../dayStudio/dayStudioGuard';
 import {
@@ -158,6 +163,16 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
         message: result.card.shareSheet.message,
       }).catch(() => undefined);
     }
+  }, []);
+  const lastStampedPostcardRef = useRef<PostcardCornerStamp | null>(null);
+  const handlePhase4SealUnlocked = useCallback((sealIds: readonly InkSealId[]) => {
+    if (sealIds.length === 0) return;
+    triggerHaptic('pet');
+  }, []);
+  // [L-2] 낙관 찍기 촉각 피드백은 BojagiOutingView의 phase2Sensory('seal_stamp') 1회로 단일화한다
+  const handlePhase4StampPostcard = useCallback((stamp: PostcardCornerStamp) => {
+    if (!stamp.sealId) return;
+    lastStampedPostcardRef.current = stamp;
   }, []);
   const locale = useLocale();
   const localeRef = useRef(locale);
@@ -1777,6 +1792,8 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
             onSelectWeatherMood={setPhase3WeatherMood}
             reduceMotion={reduceMotionEnabled}
             onSharePostcard={handlePhase3SharePostcard}
+            onInkSealUnlocked={handlePhase4SealUnlocked}
+            onStampPostcard={handlePhase4StampPostcard}
             onCrisisTriggered={() => {
               const nextCrisis = markCrisisDay(crisisSessionRef.current, state.dayIndex);
               if (nextCrisis !== crisisSessionRef.current) {

@@ -5,4 +5,5 @@ export * from './MaruHomeView';
 export * from './RefreshmentCareSheet';
 export * from './BojagiOutingView';
 export * from './GrowthBranchesView';
+export * from './InkSealAlbumSheet';
 export * from './Phase1RaisingShell';

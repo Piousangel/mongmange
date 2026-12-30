@@ -3,16 +3,19 @@
 // - [M-1] tzOffsetMin · locale을 syncWidgetValue에 전달하고 useEffect 의존성을 안정화한다.
 // - [H-2] onOpenPostcard / onKeepPostcard 시 lastReceipt를 명시적으로 초기화해 스테일 영수증을 차단한다.
 // - [M-3] quiet(K3 위기/애도 가드)를 전 하위 뷰(Maru · Sheet · Outing · Growth)에 일관 전파한다.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { getLocale, t, type Locale } from '../../i18n';
 import {
   INK_STONE_CATALOG,
+  OUTING_DESTINATIONS,
   buildSafeNightRitualEntry,
   getOnboardingPresentation,
   loadNightRitualEntriesSync,
   loadOnboardingStateSync,
+  localEpochDay,
   reduceOnboardingState,
+  resolveAppliedPostcardSeal,
   resolveDefaultStorage,
   saveNightRitualEntrySync,
   saveOnboardingStateSync,
@@ -23,6 +26,8 @@ import {
   type GentleCareId,
   type GrowthBranchId,
   type GuiltFreeOnboardingState,
+  type InkSealId,
+  type InkSealState,
   type InkStoneId,
   type KeyValueStore,
   type ManualWeatherMood,
@@ -30,10 +35,13 @@ import {
   type NightAmbientId,
   type NightRitualEntry,
   type OutingDestinationId,
+  type OutingPostcardId,
   type OutingReturnReceipt,
   type Phase1RaisingStore,
+  type PostcardCornerStamp,
   type PostcardShareExportResult,
   type RefreshmentId,
+  type SealCornerPosition,
 } from '../../raising';
 import { KText, SANS, SERIF, track } from '../../ui/type';
 import { syncWidgetValue } from '../../widget/sync';
@@ -44,6 +52,7 @@ import {
 } from '../phase2';
 import { BojagiOutingView, OutingReturnPostcardView } from './BojagiOutingView';
 import { GrowthBranchesView } from './GrowthBranchesView';
+import { InkSealAlbumSheet } from './InkSealAlbumSheet';
 import { MaruHomeView, getReturnWelcomeKey } from './MaruHomeView';
 import { RefreshmentCareSheet } from './RefreshmentCareSheet';
 import { PHASE1_PALETTE } from './phase1Assets';
@@ -59,6 +68,7 @@ export type Phase1ViewMode =
   | 'outing'
   | 'postcard'
   | 'growth'
+  | 'seals'
   | 'night_ritual'
   | 'night_slumber';
 
@@ -119,6 +129,27 @@ export function reduceMaruSpeechTap(
   };
 }
 
+/** [M-2] 야간 직행(view !== 'maru') 및 같은 날·같은 날씨 60초 반복 enterMaru 오발동 차단 순수 판정 */
+export function shouldDispatchMaruEntry(input: {
+  readonly view: Phase1ViewMode;
+  readonly dayKey: number;
+  readonly weather: ManualWeatherMood;
+  readonly lastEvaluatedKey: string | null;
+}): string | null {
+  if (input.view !== 'maru' || !Number.isFinite(input.dayKey)) return null;
+  const key = `${Math.floor(input.dayKey)}:${input.weather}`;
+  if (input.lastEvaluatedKey === key) return null;
+  return key;
+}
+
+/** [M-2] night_slumber 진입당 1회만 recordNightSlumber를 기록하도록 제어하는 순수 판정 */
+export function shouldDispatchNightSlumber(input: {
+  readonly view: Phase1ViewMode;
+  readonly recordedForCurrentEntry: boolean;
+}): boolean {
+  return input.view === 'night_slumber' && !input.recordedForCurrentEntry;
+}
+
 export interface Phase1RaisingShellProps {
   readonly store?: Phase1RaisingStore;
   readonly nightStorage?: KeyValueStore;
@@ -138,6 +169,8 @@ export interface Phase1RaisingShellProps {
   readonly onSelectWeatherMood?: (mood: ManualWeatherMood) => void;
   readonly reduceMotion?: boolean;
   readonly onSharePostcard?: (result: PostcardShareExportResult) => void;
+  readonly onInkSealUnlocked?: (sealIds: readonly InkSealId[]) => void;
+  readonly onStampPostcard?: (stamp: PostcardCornerStamp) => void;
   readonly onCrisisTriggered?: () => void;
   readonly onBackToClassic?: () => void;
 }
@@ -161,6 +194,8 @@ export function Phase1RaisingShell({
   onSelectWeatherMood,
   reduceMotion = false,
   onSharePostcard,
+  onInkSealUnlocked,
+  onStampPostcard,
   onCrisisTriggered,
   onBackToClassic,
 }: Phase1RaisingShellProps) {
@@ -227,9 +262,79 @@ export function Phase1RaisingShell({
     dialogueSeed,
   });
 
+  const onInkSealUnlockedRef = useRef(onInkSealUnlocked);
+  onInkSealUnlockedRef.current = onInkSealUnlocked;
+
+  const notifyNewlyUnlocked = (prev: InkSealState, next: InkSealState) => {
+    if (effectiveQuiet || !onInkSealUnlockedRef.current || prev.unlockedAtById === next.unlockedAtById) {
+      return;
+    }
+    const newlyUnlocked = (Object.keys(next.unlockedAtById) as InkSealId[]).filter(
+      (id) => prev.unlockedAtById[id] === undefined,
+    );
+    if (newlyUnlocked.length > 0) {
+      onInkSealUnlockedRef.current(newlyUnlocked);
+    }
+  };
+
+  const { enterMaru, recordNightSlumber } = raising;
+  const liveNowMsRef = useRef(liveNowMs);
+  liveNowMsRef.current = liveNowMs;
+  const lastMaruEvalKeyRef = useRef<string | null>(null);
+  const slumberRecordedRef = useRef<boolean>(false);
+  const maruDayKey = localEpochDay(liveNowMs, resolvedTzOffsetMin);
+
+  // [M-2] view === 'maru'일 때만 일자·날씨 조합당 1회 한지 낙관 자동 해금 평가(야간 직행 오해금·60초 폭주 0건)
+  useEffect(() => {
+    const evalKey = shouldDispatchMaruEntry({
+      view,
+      dayKey: maruDayKey,
+      weather: activeWeather,
+      lastEvaluatedKey: lastMaruEvalKeyRef.current,
+    });
+    if (!evalKey) return;
+    lastMaruEvalKeyRef.current = evalKey;
+    const tr = enterMaru(liveNowMsRef.current, activeWeather);
+    if (
+      !effectiveQuiet &&
+      tr.effect.type === 'inkSealsEvaluated' &&
+      tr.effect.newlyUnlockedIds.length > 0
+    ) {
+      onInkSealUnlockedRef.current?.(tr.effect.newlyUnlockedIds);
+    }
+  }, [view, maruDayKey, activeWeather, enterMaru, effectiveQuiet]);
+
+  // [M-2] night_slumber 진입당 1회만 달빛 휴식 낙관 해금 평가(liveNowMs 60초 타이머 의존 제거 -> 폭주 쓰기 0건)
+  useEffect(() => {
+    if (view !== 'night_slumber') {
+      slumberRecordedRef.current = false;
+      return;
+    }
+    if (!shouldDispatchNightSlumber({ view, recordedForCurrentEntry: slumberRecordedRef.current })) {
+      return;
+    }
+    slumberRecordedRef.current = true;
+    const tr = recordNightSlumber(liveNowMsRef.current);
+    if (
+      !effectiveQuiet &&
+      tr.effect.type === 'inkSealsEvaluated' &&
+      tr.effect.newlyUnlockedIds.length > 0
+    ) {
+      onInkSealUnlockedRef.current?.(tr.effect.newlyUnlockedIds);
+    }
+  }, [view, recordNightSlumber, effectiveQuiet]);
+
   const handleSelectWeatherMood = (mood: ManualWeatherMood) => {
     setLocalWeather(mood);
     onSelectWeatherMood?.(mood);
+    const tr = raising.recordWeatherMood(mood, actionNow());
+    if (
+      !effectiveQuiet &&
+      tr.effect.type === 'inkSealsEvaluated' &&
+      tr.effect.newlyUnlockedIds.length > 0
+    ) {
+      onInkSealUnlockedRef.current?.(tr.effect.newlyUnlockedIds);
+    }
   };
 
   const currentWelcomeKey = getReturnWelcomeKey(raising.returnWelcome);
@@ -321,7 +426,9 @@ export function Phase1RaisingShell({
   const actionNow = (): number => initialNowMs ?? Date.now();
 
   const handleServeRefreshment = (id: RefreshmentId) => {
+    const prevSeals = raising.inkSeals;
     const tr = raising.serveRefreshment(id, actionNow());
+    notifyNewlyUnlocked(prevSeals, tr.state.inkSeals);
     if (tr.effect.type === 'actionApplied' && tr.effect.ok && tr.effect.result) {
       const visitor = effectiveQuiet ? null : (raising.dayVisits.visitors[0] ?? null);
       if (visitor) {
@@ -338,7 +445,9 @@ export function Phase1RaisingShell({
   };
 
   const handleGentleCare = (id: GentleCareId) => {
+    const prevSeals = raising.inkSeals;
     const tr = raising.gentleCare(id, actionNow());
+    notifyNewlyUnlocked(prevSeals, tr.state.inkSeals);
     if (tr.effect.type === 'actionApplied' && tr.effect.ok && tr.effect.result) {
       setReactionLine(localizeActionReaction(id, activeLocale));
     }
@@ -346,7 +455,9 @@ export function Phase1RaisingShell({
 
   const handleGreetVisitor = (friendId: MungsilVisitorId) => {
     if (effectiveQuiet) return;
+    const prevSeals = raising.inkSeals;
     const tr = raising.greetVisitor(friendId, actionNow());
+    notifyNewlyUnlocked(prevSeals, tr.state.inkSeals);
     const friendName = localizeCastName(friendId, activeLocale);
     if (tr.effect.type === 'visitorGreeted' && tr.effect.result) {
       setReactionLine(t('phase1.maru.helloDone', { name: friendName }));
@@ -365,7 +476,9 @@ export function Phase1RaisingShell({
   };
 
   const handleClaimOuting = () => {
+    const prevSeals = raising.inkSeals;
     const tr = raising.claimOuting(actionNow());
+    notifyNewlyUnlocked(prevSeals, tr.state.inkSeals);
     if (tr.effect.type === 'outingClaimed' && tr.effect.result.ok) {
       setLastReceipt(tr.effect.result.receipt);
       setPostcardDest(tr.effect.result.receipt.destinationId);
@@ -386,11 +499,35 @@ export function Phase1RaisingShell({
     setView(next.view);
   };
 
+  const currentPostcardDest = lastReceipt?.destinationId ?? postcardDest;
+  const currentPostcardId: OutingPostcardId =
+    lastReceipt?.postcard.id ??
+    OUTING_DESTINATIONS[currentPostcardDest].postcards.find((pc) =>
+      raising.state.outingArchive.postcardIds.includes(pc.id),
+    )?.id ??
+    OUTING_DESTINATIONS[currentPostcardDest].postcards[0].id;
+
+  const currentAppliedSeal =
+    resolveAppliedPostcardSeal(raising.inkSeals, currentPostcardId, activeLocale)?.appliedSeal ?? null;
+
+  const handleStampCurrentPostcard = (sealId: InkSealId, corner: SealCornerPosition) => {
+    if (effectiveQuiet) return;
+    const tr = raising.stampPostcard(currentPostcardId, sealId, corner, actionNow());
+    if (tr.effect.type === 'postcardStamped' && tr.effect.ok && tr.effect.stamp) {
+      onStampPostcard?.(tr.effect.stamp);
+    }
+  };
+
+  const handleClearCurrentPostcardStamp = () => {
+    if (effectiveQuiet) return;
+    raising.clearPostcardStamp(currentPostcardId);
+  };
+
   const handleShareCurrentPostcard = onSharePostcard
     ? () => {
         const res = raising.buildPostcardShare({
-          destinationId: lastReceipt?.destinationId ?? postcardDest,
-          postcardId: lastReceipt?.postcard.id,
+          destinationId: currentPostcardDest,
+          postcardId: currentPostcardId,
           aspect: '9:16',
           companionId: lastReceipt?.companionId ?? null,
           nowMs: actionNow(),
@@ -452,7 +589,9 @@ export function Phase1RaisingShell({
     }
     setSelectedStone(built.entry.stoneId);
     setNightEntry(built.entry);
-    raising.recordNightWarmth(nowTs);
+    const prevSeals = raising.inkSeals;
+    const nightTr = raising.recordNightWarmth(nowTs);
+    notifyNewlyUnlocked(prevSeals, nightTr.state.inkSeals);
     setView('night_slumber');
   };
 
@@ -490,6 +629,13 @@ export function Phase1RaisingShell({
               onOpenOuting={() => setView('outing')}
               onOpenGrowth={() => setView('growth')}
               onOpenNightRitual={() => setView('night_ritual')}
+              unlockedSealCount={raising.unlockedSealCount}
+              totalSealCount={raising.totalSealCount}
+              latestUnlockedSeal={raising.latestUnlockedSeal}
+              onOpenSeals={() => setView('seals')}
+              onDismissSealNotice={() => {
+                raising.dismissSealNotice();
+              }}
               onGreetVisitor={handleGreetVisitor}
               onCycleDialogue={handleCycleDialogue}
               onDismissReturnWelcome={handleDismissReturnWelcome}
@@ -569,8 +715,22 @@ export function Phase1RaisingShell({
             fallbackDestinationId={postcardDest}
             quiet={effectiveQuiet}
             locale={activeLocale}
+            appliedSeal={currentAppliedSeal}
+            unlockedSeals={raising.unlockedSeals}
+            onStampPostcard={handleStampCurrentPostcard}
+            onClearPostcardStamp={handleClearCurrentPostcardStamp}
             onSharePostcard={handleShareCurrentPostcard}
             onKeepPostcard={handleKeepPostcard}
+          />
+        )}
+
+        {view === 'seals' && (
+          <InkSealAlbumSheet
+            inkSeals={raising.inkSeals}
+            locale={activeLocale}
+            reduceMotion={reduceMotion}
+            quiet={effectiveQuiet}
+            onBackToMaru={() => setView('maru')}
           />
         )}
 
