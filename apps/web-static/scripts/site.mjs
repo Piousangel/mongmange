@@ -249,7 +249,7 @@ const CSS = [
   '.skip{position:absolute;left:-9999px}',
   '.skip:focus{left:1rem;top:1rem;display:inline-flex;align-items:center;min-height:3rem;background:var(--ink);color:var(--paper);padding:.5rem 1rem;border-radius:.375rem;z-index:100;text-decoration:none}',
   'header,main,footer{max-width:42rem;margin:0 auto;padding:0 min(1.25rem,4vw)}',
-  'header{padding-top:.5rem;padding-bottom:.5rem;display:flex;flex-wrap:wrap;gap:0 .75rem;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(207,198,180,.65)}',
+  'header{padding-top:.5rem;padding-bottom:.5rem;display:flex;flex-wrap:wrap;gap:0 .75rem;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line)}',
   'header .home{font-weight:700;text-decoration:none;letter-spacing:-.01em;display:inline-flex;align-items:center;min-height:3rem;min-width:3rem}',
   'nav ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:0 .5rem;font-size:.9375rem}',
   'header nav a, footer ul a {display:inline-flex;align-items:center;justify-content:center;min-height:3rem;min-width:3rem;padding:.25rem .5rem}',
@@ -308,13 +308,13 @@ const CSS = [
   '.steps{padding-left:1.25rem}',
   '.steps li{margin-bottom:.75rem}',
   'section figure img{max-width:22rem;margin:0 auto}',
-  '.links{list-style:none;padding:0;margin:1.5rem 0 0;display:flex;flex-wrap:wrap;gap:0 1.25rem}',
+  '.links{list-style:none;padding:0;margin:1.5rem 0 0;display:flex;flex-wrap:wrap;gap:.5rem 1.25rem}',
   '.links a{display:inline-flex;align-items:center;min-height:3rem;padding:.25rem 0}',
   'main section p a,main > p a{display:inline-flex;align-items:center;min-height:3rem;padding:.25rem 0;overflow-wrap:anywhere}',
   '@media (prefers-reduced-motion: no-preference) {.btn,.btn-sub{transition:background-color .18s ease,transform .18s ease}.btn:active,.btn-sub:active{transform:translateY(1px)}}',
   '@media (prefers-reduced-motion: reduce) {*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}',
-  'footer{padding-bottom:3rem;border-top:1px solid rgba(207,198,180,.85);padding-top:1.5rem;font-size:.9375rem;color:var(--soft)}',
-  'footer ul{list-style:none;padding:0;margin:.5rem 0 0;display:flex;flex-wrap:wrap;gap:0 .5rem}',
+  'footer{padding-bottom:3rem;border-top:1px solid var(--line);padding-top:1.5rem;font-size:.9375rem;color:var(--soft)}',
+  'footer ul{list-style:none;padding:0;margin:.5rem 0 0;display:flex;flex-wrap:wrap;gap:.25rem .75rem}',
 ].join('');
 
 const HOME_CSS = [
@@ -330,7 +330,7 @@ const HOME_CSS = [
   '.hero-copy h1{font-size:clamp(2.25rem,5.4vw,3.375rem);line-height:1.14;margin:0 0 1rem;letter-spacing:-.028em}',
   '.hero-copy .tagline{font-size:clamp(1.25rem,2.3vw,1.5625rem);margin:0 0 .875rem}',
   '.hero-lead{margin:0 0 1.625rem;max-width:30rem}',
-  '.home-sec{padding:3.25rem 0;border-top:1px solid rgba(207,198,180,.75)}',
+  '.home-sec{padding:3.25rem 0;border-top:1px solid var(--line)}',
   '.home-sec h2{margin-top:0;margin-bottom:1.5rem}',
   '.steps-cards{list-style:none;padding:0;margin:0 0 2.5rem;counter-reset:daystep;display:grid;grid-template-columns:minmax(0,1fr);gap:1rem}',
   '.steps-cards li{counter-increment:daystep;background:var(--card);border:0;border-radius:1rem;padding:1.5rem;margin:0;box-shadow:0 1px 0 rgba(27,26,24,.04),0 10px 28px rgba(27,26,24,.035)}',
@@ -342,10 +342,10 @@ const HOME_CSS = [
   '.trust-grid{list-style:none;padding:0;margin:0 0 1.25rem;display:grid;grid-template-columns:minmax(0,1fr);gap:.875rem}',
   '.trust-grid li{background:var(--card);border:0;border-radius:.875rem;padding:1.25rem;color:var(--ink);box-shadow:0 1px 0 rgba(27,26,24,.04),0 8px 22px rgba(27,26,24,.035)}',
   '.not-grid{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:minmax(0,1fr);gap:.625rem 1.5rem}',
-  '.not-grid li{padding:.625rem 0 .625rem 1.25rem;position:relative;border-bottom:1px solid rgba(207,198,180,.5);color:var(--ink)}',
+  '.not-grid li{padding:.625rem 0 .625rem 1.25rem;position:relative;border-bottom:1px solid var(--line);color:var(--ink)}',
   '.not-grid li::before{content:"";position:absolute;left:0;top:1.25rem;width:.55rem;height:1.5px;background:var(--seal)}',
-  '.faq-list{border-top:1px solid rgba(207,198,180,.75);margin-bottom:1.25rem}',
-  '.faq-item{padding:1.25rem 0;border-bottom:1px solid rgba(207,198,180,.75)}',
+  '.faq-list{border-top:1px solid var(--line);margin-bottom:1.25rem}',
+  '.faq-item{padding:1.25rem 0;border-bottom:1px solid var(--line)}',
   '.faq-item h3{margin:0 0 .5rem;color:var(--ink)}',
   '.faq-item p{margin:0;max-width:44rem}',
   '.mungsil-world .sec-kicker{font-size:.8125rem;font-weight:700;letter-spacing:.08em;color:var(--seal);margin:0 0 .5rem}',
@@ -361,17 +361,18 @@ const HOME_CSS = [
   '.world-cards h3{margin:0 0 .5rem;font-size:1.125rem;color:var(--ink)}',
   '.world-cards p{margin:0;font-size:.9375rem;line-height:1.65;color:var(--soft)}',
   '.world-cards .card-link{display:inline-flex;align-items:center;justify-content:center;min-height:3rem;min-width:3rem;padding:.5rem 1.25rem;border:1.5px solid var(--ink);border-radius:3rem;color:var(--ink);background:var(--paper);font-weight:700;font-size:.9375rem;text-decoration:none;align-self:flex-start;text-align:center}',
+  '.world-cards .card-link:hover{background:var(--ink);color:var(--paper)}',
   '.world-cards .card-link:focus-visible{outline:3px solid var(--focus);outline-offset:3px}',
   '.world-note{margin:1.25rem 0 0;font-size:.9375rem;color:var(--soft)}',
   '.join-panel{background:var(--card);border:0;border-radius:1.125rem;padding:2rem 1.375rem;margin-top:2rem;box-shadow:0 1px 0 rgba(27,26,24,.04),0 14px 36px rgba(27,26,24,.045)}',
   '.join-panel h2{margin-top:0}',
   '.join-lead{font-size:1.125rem;color:var(--ink);margin:0 0 1rem}',
   '.join-panel .mail{background:var(--paper)}',
-  '@media(max-width:39.99rem){header{flex-wrap:nowrap;gap:.5rem;padding-top:.25rem;padding-bottom:.25rem}header .home{flex:0 0 auto;min-height:3rem;min-width:3rem;white-space:nowrap}header nav{flex:1 1 auto;min-width:0;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;mask-image:linear-gradient(90deg,#000 88%,transparent)}header nav::-webkit-scrollbar{display:none}header nav ul{flex-wrap:nowrap;gap:.25rem;font-size:.875rem;width:max-content;padding-right:.75rem}header nav a{min-height:3rem;min-width:3rem;padding:.25rem .45rem;white-space:nowrap}main{padding-top:.75rem}.hero-home{gap:1rem;padding:.25rem 0 2.25rem}.hero-stage{max-width:16.5rem;max-height:11rem}.hero-copy h1{margin:0 0 .45rem}.hero-copy .tagline{margin:0 0 .5rem}.hero-lead{margin:0 0 .75rem}.ios-alt,.try-alt{margin:.125rem 0 0}}',
+  '@media(max-width:39.99rem){header{flex-wrap:nowrap;gap:.75rem;padding-top:.25rem;padding-bottom:.25rem}header .home{flex:0 0 auto;min-height:3rem;min-width:3rem;white-space:nowrap}header nav{flex:1 1 auto;min-width:0;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent);padding-block:.25rem}header nav::-webkit-scrollbar{display:none}header nav ul{flex-wrap:nowrap;gap:.75rem;font-size:.875rem;width:max-content;padding-right:2rem}header nav a{min-height:3rem;min-width:3rem;padding:.25rem .45rem;white-space:nowrap}main{padding-top:.75rem}.hero-home{gap:1rem;padding:.25rem 0 2.25rem}.hero-stage{max-width:16.5rem;max-height:11rem}.hero-copy h1{margin:0 0 .45rem}.hero-copy .tagline{margin:0 0 .5rem}.hero-lead{margin:0 0 .75rem}.ios-alt,.try-alt{margin:.125rem 0 0}}',
   '@media(max-width:30rem){.hero-actions .btn,.hero-actions .btn-sub,.actions .btn,.actions .btn-sub,.world-cards .card-link{width:100%}}',
   '@media(min-width:52rem){.hero-home{grid-template-columns:minmax(0,1.06fr) minmax(0,.94fr);gap:3.25rem;padding:3rem 0 4.75rem}.hero-stage{max-width:none}.home-sec{padding:4.5rem 0}.steps-cards,.trust-grid,.world-cards{grid-template-columns:repeat(3,minmax(0,1fr));gap:1.25rem}.not-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ire-frame{padding:2.25rem}.join-panel{padding:3rem 3rem 2.5rem;margin-top:2.5rem}}',
-  '@media (prefers-color-scheme: dark){:root{color-scheme:dark;--paper:#161513;--paper-deep:#100F0D;--card:#201E1B;--ink:#F3EDE2;--soft:#CFC6B8;--line:#3E3932;--seal:#F09483;--focus:#E2C285}body{background:radial-gradient(120% 70% at 50% 0%,#1E1C19 0%,var(--paper) 62%,var(--paper-deep) 100%)}.btn:hover{background:#DED6C8}.btn-sub:hover{background:#2A2723}}',
-  '@media (prefers-reduced-motion: no-preference) {.world-cards .card-link{transition:background-color .18s ease,color .18s ease}.world-cards .card-link:hover{background:var(--ink);color:var(--paper)}}',
+  '@media (prefers-color-scheme: dark){:root{color-scheme:dark;--paper:#161513;--paper-deep:#100F0D;--card:#201E1B;--ink:#F3EDE2;--soft:#CFC6B8;--line:#3E3932;--seal:#F09483;--focus:#E2C285}body{background:radial-gradient(120% 70% at 50% 0%,#1E1C19 0%,var(--paper) 62%,var(--paper-deep) 100%)}.hero-stage{background:#EFE8DA;box-shadow:0 12px 36px rgba(0,0,0,.38)}.btn:hover{background:#DED6C8}.btn-sub:hover{background:#2A2723}}',
+  '@media (prefers-reduced-motion: no-preference) {.world-cards .card-link{transition:background-color .18s ease,color .18s ease}}',
   '@media (prefers-reduced-motion: reduce) {.world-cards .card-link{transition:none}}',
 ].join('');
 
@@ -417,7 +418,7 @@ export function jsonLd(kind, lang, origin, scope = 'full') {
 
 // 본문 전체를 <!--email_off-->로 감싼다: Cloudflare 이메일 가림(Scrape Shield 기본 켜짐)이 메일 주소를 '[email protected]' +
 // 외부 decode 스크립트로 바꾸는데, 우리 CSP(default-src 'none')가 그 스크립트를 막아 처리방침 문의 메일이 안 보였다(12-13 실서버). Firebase에는 영향 없음
-function layout({ page, title, description, body, ld, origin, scope = 'full', scriptSrc = '', extraCss = '' }) {
+function layout({ page, title, description, body, ld, origin, scope = 'full', scriptSrc = '', extraCss = '', darkTheme = false }) {
   const u = UI[page.lang];
   const pair = PAGES.find((p) => p.path === page.pair);
   const ko = page.lang === 'ko' ? page : pair;
@@ -461,7 +462,7 @@ function layout({ page, title, description, body, ld, origin, scope = 'full', sc
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="${origin}${imgSrc('og', page.lang)}">
 <meta name="twitter:image:alt" content="${esc(IMAGES.og[page.lang])}">
-<meta name="theme-color" content="#EFE8DA">
+<meta name="theme-color" content="#EFE8DA">${darkTheme ? '\n<meta name="theme-color" content="#161513" media="(prefers-color-scheme: dark)">' : ''}
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/icon.png" type="image/png" sizes="48x48">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -732,6 +733,7 @@ export function renderSite({ origin, privacyMd, mode = 'prelaunch', scope = 'ful
     let ld = null;
     let scriptSrc = '';
     let extraCss = '';
+    let darkTheme = false;
     if (page.notFound) {
       title = `페이지를 찾을 수 없어요 · ${f.name}`;
       description = '페이지를 찾을 수 없어요';
@@ -755,6 +757,7 @@ export function renderSite({ origin, privacyMd, mode = 'prelaunch', scope = 'ful
       ld = jsonLd('recruit', lang, origin, scope);
       scriptSrc = ['/js/recruit-utm.js', '/js/recruit-inapp.js'];
       extraCss = RECRUIT_CSS;
+      darkTheme = true;
     } else if (page.path.endsWith('/try')) {
       title = `${TRY_META[lang].title} · ${f.name}`;
       description = TRY_META[lang].description;
@@ -783,8 +786,9 @@ export function renderSite({ origin, privacyMd, mode = 'prelaunch', scope = 'ful
       ld = jsonLd('home', lang, origin, scope);
       scriptSrc = [heroScript, '/js/recruit-utm.js'].filter(Boolean);
       extraCss = HOME_CSS;
+      darkTheme = true;
     }
-    out[page.file] = layout({ page, title, description, body, ld, origin, scope, scriptSrc, extraCss });
+    out[page.file] = layout({ page, title, description, body, ld, origin, scope, scriptSrc, extraCss, darkTheme });
   }
   out['sitemap.xml'] = sitemap(origin, scope);
   out['llms.txt'] = llms(origin, mode, scope);

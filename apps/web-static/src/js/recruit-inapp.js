@@ -1,6 +1,7 @@
 /* Cookie-less Android in-app browser Chrome Intent escape helper for /recruit/ & /en/recruit/.
  * CSP script-src 'self', defer, zero cookies, zero storage, zero network requests.
- * Strict host whitelist prevents Open Redirect, javascript:, protocol-relative, and Intent injection. */
+ * Strict host/path/port/length/delimiter whitelist prevents Open Redirect, javascript:,
+ * protocol-relative, backslash, semicolon, double-hash, and Intent injection. */
 (function () {
   var nav = globalThis.navigator;
   var loc = globalThis.location;
@@ -14,6 +15,8 @@
   var btn = doc.getElementById('recruit-open-chrome');
   if (!box || !btn) return;
 
+  var MAX_URL_LEN = 2048;
+  var SELF_PATH_RE = /^\/(?:en\/)?recruit\/?$/;
   var ALLOWED_LINK_HOSTS = {
     'groups.google.com': 1,
     'play.google.com': 1,
@@ -29,21 +32,25 @@
   }
 
   function toChromeIntent(rawUrl, allowSelfHost) {
-    if (typeof rawUrl !== 'string' || !rawUrl) return null;
-    if (hasControlOrSpace(rawUrl) || rawUrl.indexOf('#Intent') !== -1) return null;
+    if (typeof rawUrl !== 'string' || !rawUrl || rawUrl.length > MAX_URL_LEN) return null;
+    if (hasControlOrSpace(rawUrl) || /#intent/i.test(rawUrl) || rawUrl.indexOf('\\') !== -1) return null;
     if (rawUrl.indexOf('//') === 0 || rawUrl.indexOf('https://') !== 0) return null;
     try {
       var u = new URL(rawUrl);
-      if (u.protocol !== 'https:' || u.username || u.password) return null;
+      if (u.protocol !== 'https:' || u.username || u.password || u.port) return null;
       var host = u.hostname.toLowerCase();
       if (allowSelfHost) {
-        if (host !== 'mongmang.ink') return null;
+        if (host !== 'mongmang.ink' || !SELF_PATH_RE.test(u.pathname)) return null;
+        if (u.hash && (u.hash.indexOf(';') !== -1 || /intent/i.test(u.hash))) return null;
+        u.hash = '';
+        if (u.href.indexOf(';') !== -1) return null;
       } else {
         if (!Object.prototype.hasOwnProperty.call(ALLOWED_LINK_HOSTS, host)) return null;
         if (host === 'docs.google.com' && u.pathname.indexOf('/forms/') !== 0) return null;
+        if (u.hash || u.href.indexOf(';') !== -1) return null;
       }
       var clean = u.href;
-      if (clean.indexOf('#Intent') !== -1) return null;
+      if (clean.length > MAX_URL_LEN || /#intent/i.test(clean) || clean.indexOf('\\') !== -1) return null;
       return (
         'intent://' +
         clean.slice('https://'.length) +

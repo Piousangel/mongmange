@@ -50,7 +50,7 @@
     try {
       var params = new win.URLSearchParams(search);
       var raw = params.get('utm_source');
-      if (!raw) return null;
+      if (!raw || raw.length > 64) return null;
       var norm = String(raw).trim().toLowerCase();
       if (!VALID_UTM_RE.test(norm) || !Object.prototype.hasOwnProperty.call(ALLOWED_UTM, norm)) {
         return null;

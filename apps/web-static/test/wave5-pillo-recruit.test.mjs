@@ -351,13 +351,17 @@ describe('P0-3: #mungsil-world KO/EN 대칭 세계관 크로스 링크(/ · /en/
   it('신규 #mungsil-world · #recruit-inapp · .recruit-timeline 문구가 rc1-preflight 9대 금지 규칙·날짜/계절 하드코딩을 0건 위반한다', () => {
     for (const file of ['index.html', 'en/index.html', 'recruit/index.html', 'en/recruit/index.html']) {
       const html = pages.read(file);
-      const blocks = [
-        sectionOf(html, 'mungsil-world'),
-        /<div id="recruit-inapp"[\s\S]*?<\/div>/.exec(html)?.[0] ?? '',
-        /<ol class="recruit-timeline"[\s\S]*?<\/ol>/.exec(html)?.[0] ?? '',
-      ];
+      const worldSec = sectionOf(html, 'mungsil-world');
+      expect(worldSec, `${file}: #mungsil-world non-empty`).not.toBe('');
+      const blocks = [worldSec];
+      if (file.includes('recruit/')) {
+        const inappBlock = /<div id="recruit-inapp"[\s\S]*?<\/div>/.exec(html)?.[0] ?? '';
+        const timelineBlock = /<ol class="recruit-timeline"[\s\S]*?<\/ol>/.exec(html)?.[0] ?? '';
+        expect(inappBlock, `${file}: #recruit-inapp non-empty`).not.toBe('');
+        expect(timelineBlock, `${file}: .recruit-timeline non-empty`).not.toBe('');
+        blocks.push(inappBlock, timelineBlock);
+      }
       for (const b of blocks) {
-        if (!b) continue;
         const vis = visibleText(b).replace(/\s+/g, ' ');
         for (const rule of RC1_BANNED_RULES) {
           expect(vis, `${file}: ${rule.label}`).not.toMatch(rule.re);
@@ -408,5 +412,122 @@ describe('pillo.day급 에디토리얼 폴리시: WCAG 2.1 AAA (>=7.0:1) 라이�
       // 외부 폰트/CDN/Cloudflare 비콘 0건
       expect(html, file).not.toMatch(/fonts\.(?:googleapis|gstatic)|cloudflareinsights|beacon\.min\.js|googletagmanager/i);
     }
+  });
+});
+
+describe('Wave 5A Round 2 QA 회귀 검증 (H-1 · M-1 · M-2 · M-3 · L-1 · L-2 · L-3 · L-4)', () => {
+  it('[H-1] 다크 모드 히어로 캔버스 무대(.hero-stage)에 한지 배경(#EFE8DA)을 적용해 몽망이 먹 몸체(#1B1A18) 대비 >= 14:1을 보장한다', () => {
+    for (const file of ['index.html', 'en/index.html']) {
+      const css = styleOf(pages.read(file));
+      const darkIdx = css.indexOf('@media (prefers-color-scheme: dark)');
+      expect(darkIdx, file).toBeGreaterThan(-1);
+      const darkCss = css.slice(darkIdx);
+      expect(darkCss, file).toContain('.hero-stage{background:#EFE8DA;box-shadow:0 12px 36px rgba(0,0,0,.38)}');
+      expect(contrast('#1B1A18', '#EFE8DA')).toBeGreaterThanOrEqual(14.0);
+    }
+  });
+
+  it('[M-1 · M-2] recruit-inapp.js 적대적 18종(5,000자·소문자 #intent·세미콜론·비표준 포트·역슬래시·이중 # 파손) 전수 차단 및 /recruit/#steps 단일 #Intent 안전화', () => {
+    const js = pages.read('js/recruit-inapp.js');
+    const kakaoAndroid = 'Mozilla/5.0 (Linux; Android 14; SM-S918N) KAKAOTALK 11.0.0';
+
+    const redTeamLinks = [
+      'https://groups.google.com/g/' + 'a'.repeat(5000),
+      'https://groups.google.com/g/' + 'a'.repeat(2025),
+      'https://groups.google.com/g/x#intent;package=evil;end',
+      'https://groups.google.com/g/x#InTeNt;package=evil;end',
+      'https://groups.google.com/g/x#foo;package=evil;end',
+      'https://groups.google.com/g/x#section',
+      'https://groups.google.com/g/x;package=com.evil;end',
+      'https://groups.google.com:8443/g/mongmangi-testers',
+      'https://play.google.com:8443/store/apps/details?id=com.piousangel.mongmange',
+      'https://docs.google.com/forms/d/e/1/viewform?a=1;package=evil',
+      'https://groups.google.com/g/x\\evil',
+    ];
+    const linkRes = runInappScript(js, {
+      userAgent: kakaoAndroid,
+      locationHref: 'https://mongmang.ink/recruit/',
+      initialHrefs: redTeamLinks,
+    });
+    expect(linkRes.bannerHidden).toBe(false);
+    expect(linkRes.hrefs).toEqual(redTeamLinks);
+
+    // 적대적 location.href (5,000자 · 비표준 포트 · 비-recruit 경로 · 악성 해시/세미콜론 · #intent · 역슬래시) -> Fail-Closed
+    for (const badLoc of [
+      'https://mongmang.ink/recruit/?q=' + 'a'.repeat(5000),
+      'https://mongmang.ink:8443/recruit/',
+      'https://mongmang.ink/privacy/',
+      'https://mongmang.ink/recruit/#steps;package=evil',
+      'https://mongmang.ink/recruit/#intent;package=evil',
+      'https://mongmang.ink/recruit/?a=1;package=evil',
+      'https://mongmang.ink/recruit/\\evil',
+    ]) {
+      const r = runInappScript(js, {
+        userAgent: kakaoAndroid,
+        locationHref: badLoc,
+        initialHrefs: [RECRUIT_GROUP_URL],
+      });
+      expect(r.bannerHidden, badLoc).toBe(true);
+      expect(r.openChromeHref, badLoc).toBe('#');
+      expect(r.hrefs, badLoc).toEqual([RECRUIT_GROUP_URL]);
+    }
+
+    // 실전 앵커 유입(/recruit/#steps · /recruit/#apply · /en/recruit/#steps) -> 해시 안전 정규화로 단일 #Intent 생성
+    for (const [locHref, wantBase] of [
+      ['https://mongmang.ink/recruit/#steps', 'https://mongmang.ink/recruit/'],
+      ['https://mongmang.ink/recruit/?utm_source=mungsildan_exp01#apply', 'https://mongmang.ink/recruit/?utm_source=mungsildan_exp01'],
+      ['https://mongmang.ink/en/recruit/#steps', 'https://mongmang.ink/en/recruit/'],
+    ]) {
+      const r = runInappScript(js, {
+        userAgent: kakaoAndroid,
+        locationHref: locHref,
+        initialHrefs: [RECRUIT_GROUP_URL],
+      });
+      expect(r.bannerHidden, locHref).toBe(false);
+      expect(r.openChromeHref.split('#').length - 1, `${locHref}: single # only`).toBe(1);
+      expect(r.openChromeHref, locHref).toBe(
+        `intent://${wantBase.slice('https://'.length)}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(wantBase)};end`,
+      );
+    }
+  });
+
+  it('[M-3] 390px 모바일 헤더 내비 인접 간격 >= 12px(.75rem) · -webkit-mask-image 병기 · 끝 링크 padding-right:2rem · 포커스 클리핑 방지 padding-block:.25rem · 푸터 간격 >= 12px', () => {
+    for (const file of ['index.html', 'en/index.html', 'recruit/index.html', 'en/recruit/index.html']) {
+      const css = styleOf(pages.read(file));
+      const mq390 = /@media\(max-width:39\.99rem\)\{([\s\S]*?)\}\s*@media/.exec(css)?.[1] ?? '';
+      expect(mq390, file).toMatch(/header\{[^}]*gap:\.75rem/);
+      expect(mq390, file).toContain('-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent)');
+      expect(mq390, file).toContain('mask-image:linear-gradient(90deg,#000 88%,transparent)');
+      expect(mq390, file).toContain('padding-block:.25rem');
+      expect(mq390, file).toMatch(/header nav ul\{[^}]*gap:\.75rem[^}]*padding-right:2rem/);
+      expect(css, file).toMatch(/footer ul\{[^}]*gap:\.25rem \.75rem/);
+    }
+  });
+
+  it('[L-1 · L-2] reduced-motion 호버 피드백 보존 · 다크 모드 var(--line) 구분선 · 다크 theme-color 메타 완비', () => {
+    for (const file of ['index.html', 'en/index.html']) {
+      const html = pages.read(file);
+      const css = styleOf(html);
+      const outsideMotion = css
+        .replace(/@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*?\}\s*\}/g, '')
+        .replace(/@media \(prefers-reduced-motion: no-preference\)\s*\{[\s\S]*?\}\s*\}/g, '');
+      expect(outsideMotion, file).toContain('.world-cards .card-link:hover{background:var(--ink);color:var(--paper)}');
+      expect(html, file).toContain('<meta name="theme-color" content="#161513" media="(prefers-color-scheme: dark)">');
+      expect(css, file).not.toContain('rgba(207,198,180');
+    }
+    for (const file of ['recruit/index.html', 'en/recruit/index.html']) {
+      const html = pages.read(file);
+      const css = styleOf(html);
+      expect(html, file).toContain('<meta name="theme-color" content="#161513" media="(prefers-color-scheme: dark)">');
+      expect(css, file).not.toContain('rgba(207,198,180');
+    }
+  });
+
+  it('[L-3] try-preview.js pickUtmSource가 64자 초과 공백 패딩 utm_source를 recruit-utm.js와 동일하게 거부한다', () => {
+    const tryJs = pages.read('js/try-preview.js');
+    expect(tryJs).toContain('if (!raw || raw.length > 64) return null;');
+    const utmJs = pages.read('js/recruit-utm.js');
+    const padded = '?utm_source=' + '%20'.repeat(50) + 'mungsildan' + '%20'.repeat(50);
+    expect(runUtmScript(utmJs, padded, [RECRUIT_FORM_URL])).toEqual([RECRUIT_FORM_URL]);
   });
 });
