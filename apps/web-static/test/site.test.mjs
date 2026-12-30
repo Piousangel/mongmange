@@ -165,6 +165,7 @@ describe('출시 전 판 페이지', () => {
       const heroCount = scripts.filter(([, a, body]) => /^\/js\/hero\.[0-9a-f]{10}\.js$/.test(/\ssrc="([^"]+)"/.exec(a)?.[1] ?? '') && /\bdefer\b/.test(a) && !body.trim()).length;
       const utmCount = scripts.filter(([, a, body]) => /\ssrc="\/js\/recruit-utm\.js"/.test(a) && /\bdefer\b/.test(a) && !body.trim()).length;
       const inappCount = scripts.filter(([, a, body]) => /\ssrc="\/js\/recruit-inapp\.js"/.test(a) && /\bdefer\b/.test(a) && !body.trim()).length;
+      const stagingCount = scripts.filter(([, a, body]) => /\ssrc="\/js\/hero-staging\.js"/.test(a) && /\bdefer\b/.test(a) && !body.trim()).length;
       const tryCount = scripts.filter(([, a, body]) => /\ssrc="\/js\/try-preview\.js"/.test(a) && /\bdefer\b/.test(a) && !body.trim()).length;
       const isRecruitFile = pg.file === 'recruit/index.html' || pg.file === 'en/recruit/index.html';
       const isHomeOrRecruit =
@@ -174,8 +175,9 @@ describe('출시 전 판 페이지', () => {
       expect(heroCount, pg.file).toBe(pg.file === 'index.html' || pg.file === 'en/index.html' ? 1 : 0);
       expect(utmCount, pg.file).toBe(isHomeOrRecruit ? 1 : 0);
       expect(inappCount, pg.file).toBe(isRecruitFile ? 1 : 0);
+      expect(stagingCount, pg.file).toBe(isHomeOrRecruit ? 1 : 0);
       expect(tryCount, pg.file).toBe(pg.file === 'try/index.html' || pg.file === 'en/try/index.html' ? 1 : 0);
-      expect(scripts.length, pg.file).toBe(ldCount + heroCount + utmCount + inappCount + tryCount);
+      expect(scripts.length, pg.file).toBe(ldCount + heroCount + utmCount + inappCount + stagingCount + tryCount);
       expect(h).toContain("default-src 'none'");
       expect(h).toContain('<meta name="referrer" content="no-referrer">');
       expect(text(h), pg.file).not.toMatch(/[!！]|\p{Extended_Pictographic}|\[[^\]]+\]/u);

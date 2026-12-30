@@ -12,9 +12,9 @@ import { IMAGES } from '../scripts/site.mjs';
 const FP = Array.from({ length: 32 }, (_, i) => (i * 7 + 16).toString(16).toUpperCase().padStart(2, '0')).join(':');
 const ENV = { APPLE_TEAM_ID: 'A1B2C3D4E5', ANDROID_CERT_SHA256: FP, APP_STORE_ID: '6739012345', API_ORIGIN: 'https://mong-api-abc123-du.a.run.app', PRIVACY_OFFICER: '시험상호', POLICY_EFFECTIVE_DATE: '2026-12-14' };
 const PAGES = ['index.html', 'en/index.html', 'facts/index.html', 'en/facts/index.html', 'press/index.html', 'en/press/index.html', 'privacy/index.html', 'en/privacy/index.html', 'recruit/index.html', 'en/recruit/index.html', 'try/index.html', 'en/try/index.html'];
-/** 첫 HTML 바이트 상한(대리 지표). Wave 5 #mungsil-world + 다크/라이트 AAA 에디토리얼 CSS 포함 홈 28KB, 기타 24KB, 처리방침 30KB */
-const CAP = { home: 28 * 1024, other: 24 * 1024, privacy: 30 * 1024 };
-const capOf = (f) => (/privacy/.test(f) ? CAP.privacy : /^(en\/)?index\.html$/.test(f) ? CAP.home : CAP.other);
+/** 첫 HTML 바이트 상한(대리 지표). Wave 9 인터랙티브 연출(히어로 스쿼시/파동·리빌·복사 체크마크/토스트) 포함 홈 30KB, 모집 28KB, 기타 24KB, 처리방침 30KB */
+const CAP = { home: 30 * 1024, recruit: 28 * 1024, other: 24 * 1024, privacy: 30 * 1024 };
+const capOf = (f) => (/privacy/.test(f) ? CAP.privacy : /^(en\/)?index\.html$/.test(f) ? CAP.home : /^(en\/)?recruit\/index\.html$/.test(f) ? CAP.recruit : CAP.other);
 
 let dir;
 let out;
@@ -88,12 +88,12 @@ describe('Q10 첫 페인트 예산 대리 지표(실측 아님)', () => {
       for (const [, attrs, body] of h.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)) {
         if (/type="application\/ld\+json"/.test(attrs)) continue;
         if (/^(en\/)?recruit\/index\.html$/.test(f)) {
-          expect(attrs, f).toMatch(/\ssrc="(?:\/js\/recruit-utm\.js|\/js\/recruit-inapp\.js)"/);
+          expect(attrs, f).toMatch(/\ssrc="(?:\/js\/recruit-utm\.js|\/js\/recruit-inapp\.js|\/js\/hero-staging\.js)"/);
         } else if (/^(en\/)?try\/index\.html$/.test(f)) {
           expect(attrs, f).toMatch(/\ssrc="\/js\/try-preview\.js"/);
         } else {
           expect(f).toMatch(/^(en\/)?index\.html$/);
-          expect(attrs, f).toMatch(/\ssrc="(?:\/js\/hero\.[0-9a-f]{10}\.js|\/js\/recruit-utm\.js)"/);
+          expect(attrs, f).toMatch(/\ssrc="(?:\/js\/hero\.[0-9a-f]{10}\.js|\/js\/recruit-utm\.js|\/js\/hero-staging\.js)"/);
         }
         expect(attrs, f).toMatch(/\bdefer\b/);
         expect(body.trim(), f).toBe('');

@@ -52,13 +52,26 @@ export const RECRUIT_CSS = [
   '.world-links{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:.75rem}',
   '.world-links a{display:inline-flex;align-items:center;justify-content:center;min-height:3rem;min-width:3rem;padding:.5rem 1.25rem;border:1.5px solid var(--ink);border-radius:3rem;background:var(--card);color:var(--ink);font-weight:700;font-size:.9375rem;text-decoration:none;text-align:center}',
   '.world-links a:hover{background:var(--paper-deep)}',
-  '.world-links a:focus-visible{outline:3px solid var(--focus);outline-offset:3px}',
+  '.world-links a:focus-visible,.recruit-copy-btn:focus-visible{outline:3px solid var(--focus);outline-offset:3px}',
+  '.recruit-share-bar{margin:.875rem 0 0;display:flex;flex-direction:column;align-items:flex-start;gap:.5rem}',
+  '.recruit-copy-btn{appearance:none;font:inherit;display:inline-flex;align-items:center;justify-content:center;gap:.5rem;min-height:3rem;min-width:3rem;padding:.5rem 1.25rem;border:1.5px solid var(--ui-border);border-radius:3rem;background:var(--card);color:var(--ink);font-weight:700;font-size:.9375rem;cursor:pointer;max-width:100%}',
+  '.recruit-copy-btn:hover{border-color:var(--ink);background:var(--paper-deep)}',
+  '.recruit-copy-btn[data-copied="1"]{border-color:var(--seal)}',
+  '.copy-icon{flex:0 0 auto;display:block}',
+  '.copy-check-path{stroke:var(--seal);stroke-dasharray:24;stroke-dashoffset:24;opacity:0}',
+  '.recruit-copy-btn[data-copied="1"] .copy-icon-doc,.recruit-copy-btn[data-copied="1"] .copy-icon-back{opacity:0}',
+  '.recruit-copy-btn[data-copied="1"] .copy-check-path{stroke-dashoffset:0;opacity:1}',
+  '.recruit-toast{display:inline-flex;align-items:center;min-height:2.25rem;padding:.375rem .875rem;border-radius:.75rem;background:var(--ink);color:var(--paper);font-size:.875rem;line-height:1.45;opacity:0;transform:translateY(8px) scale(.96);pointer-events:none}',
+  '.recruit-toast[data-state="visible"],.recruit-toast[data-state="manual"]{opacity:1;transform:none}',
+  '.recruit-copy-manual{margin:.25rem 0 0;padding:.625rem .875rem;background:var(--card);border:1.5px solid var(--ui-border);border-radius:.625rem;max-width:100%}',
+  '.recruit-copy-manual[hidden]{display:none}',
+  '.recruit-copy-manual code{display:block;color:var(--ink);user-select:all;-webkit-user-select:all;overflow-wrap:anywhere}',
   '@media(max-width:39.99rem){header{flex-wrap:nowrap;gap:.75rem;padding-top:.25rem;padding-bottom:.25rem}header .home{flex:0 0 auto;min-height:3rem;min-width:3rem;white-space:nowrap}header nav{flex:1 1 auto;min-width:0;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent);padding-block:.25rem}header nav::-webkit-scrollbar{display:none}header nav ul{flex-wrap:nowrap;gap:.75rem;font-size:.875rem;width:max-content;padding-right:2rem}header nav a{min-height:3rem;min-width:3rem;padding:.25rem .45rem;white-space:nowrap}main{padding-top:.75rem}}',
-  '@media(max-width:30rem){.actions .btn,.actions .btn-sub,.recruit-inapp .btn,.world-links a{width:100%}}',
+  '@media(max-width:30rem){.actions .btn,.actions .btn-sub,.recruit-inapp .btn,.world-links a,.recruit-copy-btn{width:100%}}',
   '@media(min-width:44rem){.recruit-timeline{grid-template-columns:repeat(3,minmax(0,1fr));gap:.875rem}}',
-  '@media (prefers-color-scheme: dark){:root{color-scheme:dark;--paper:#161513;--paper-deep:#100F0D;--card:#201E1B;--ink:#F3EDE2;--soft:#CFC6B8;--line:#3E3932;--seal:#F09483;--focus:#E2C285}body{background:radial-gradient(120% 70% at 50% 0%,#1E1C19 0%,var(--paper) 62%,var(--paper-deep) 100%)}.btn:hover{background:#DED6C8}.btn-sub:hover,.world-links a:hover{background:#2A2723}}',
-  '@media (prefers-reduced-motion: no-preference) {.world-links a{transition:background-color .18s ease,color .18s ease}}',
-  '@media (prefers-reduced-motion: reduce) {.world-links a{transition:none}}',
+  '@media (prefers-color-scheme: dark){:root{color-scheme:dark;--paper:#161513;--paper-deep:#100F0D;--card:#201E1B;--ink:#F3EDE2;--soft:#CFC6B8;--line:#3E3932;--ui-border:#968D7E;--seal:#F09483;--focus:#E2C285}body{background:radial-gradient(120% 70% at 50% 0%,#1E1C19 0%,var(--paper) 62%,var(--paper-deep) 100%)}.btn:hover{background:#DED6C8}.btn-sub:hover,.world-links a:hover,.recruit-copy-btn:hover{background:#2A2723}}',
+  '@media (prefers-reduced-motion: no-preference) {.world-links a,.recruit-copy-btn{transition:background-color .18s ease,color .18s ease,border-color .18s ease}.copy-icon-doc,.copy-icon-back{transition:opacity .16s ease}.copy-check-path{transition:stroke-dashoffset .34s cubic-bezier(.22,1,.36,1),opacity .14s ease}.recruit-toast{transition:opacity .28s ease,transform .36s cubic-bezier(.22,1.25,.36,1)}html.js-reveal-ready [data-reveal="pending"]{opacity:0;transform:translateY(14px)}html.js-reveal-ready [data-reveal="visible"]{opacity:1;transform:none;transition:opacity .52s cubic-bezier(.22,1,.36,1),transform .52s cubic-bezier(.22,1,.36,1)}}',
+  '@media (prefers-reduced-motion: reduce) {.world-links a,.recruit-copy-btn,.copy-icon-doc,.copy-icon-back,.copy-check-path,.recruit-toast,html.js-reveal-ready [data-reveal]{transition:none;animation:none;transform:none}.recruit-copy-btn[data-copied="1"] .copy-check-path{stroke-dashoffset:0;opacity:1}.recruit-toast[data-state="visible"],.recruit-toast[data-state="manual"]{opacity:1;transform:none}html.js-reveal-ready [data-reveal="pending"]{opacity:1;transform:none}}',
 ].join('');
 
 const COPY = {
@@ -72,6 +85,7 @@ const COPY = {
     timeline: ['신청 폼 확인 (30초)', '구글 그룹 가입 (1클릭)', 'Play 설치 뒤 14일 유지'],
     formBtn: '1단계: 신청 폼 작성 (30초)',
     groupBtn: '2단계: 구글 그룹 가입 (필수)',
+    copyBtn: '초대 링크 복사하기',
     cond: 'Android 폰 · 만 14세 이상 · 무료로 내려받아요 · 14일 동안 앱을 지우지 않고 두면 돼요',
     stepsH: '참여 방법',
     stepsIntro: '비공개 테스트가 열리기 전에 먼저 참여자를 모으고 있어요. 아래 순서대로 미리 가입해 두시면 테스트가 열리는 날 안내 메일을 보내 드려요.',
@@ -134,6 +148,7 @@ const COPY = {
     timeline: ['Review the form (30s)', 'Join the Google Group', 'Keep installed for 14 days'],
     formBtn: 'Step 1: Fill out the form (30s)',
     groupBtn: 'Step 2: Join the Google Group (required)',
+    copyBtn: 'Copy invite link',
     cond: 'Android phone · Ages 14 and over · Free to download · Keep the app installed for 14 days',
     stepsH: 'How to join',
     stepsIntro: 'We are gathering testers before the closed test track opens. Sign up in advance using the steps below, and we will email you when the test opens.',
@@ -194,8 +209,9 @@ export function renderRecruitBody({ lang, scope, facts, ui, contact, fig, pathOf
   const topActions = `<div id="apply" class="actions">${actionsHtml}</div>`;
   const contactActions = `<div class="actions">${actionsHtml}</div>`;
   const inappHtml = `<div id="recruit-inapp" class="recruit-inapp" role="status" hidden><strong>${esc(c.inappTitle)}</strong><p>${esc(c.inappBody)}</p><a id="recruit-open-chrome" class="btn" href="#">${esc(c.inappBtn)}</a></div>`;
-  const timelineHtml = `<ol class="recruit-timeline" aria-label="${esc(c.timelineLabel)}">${c.timeline.map((step, i) => `<li><span class="step-num">0${i + 1}</span>${esc(step)}</li>`).join('')}</ol>`;
-  const worldHtml = `<section id="mungsil-world" aria-labelledby="mungsil-world-h" class="recruit-world"><p class="sec-kicker">${esc(c.worldKicker)}</p><h2 id="mungsil-world-h">${esc(c.worldH)}</h2><p class="sec-lead">${esc(c.worldLead)}</p><ul class="cast-strip" aria-label="${esc(c.worldCastLabel)}">${c.worldCast.map(([name, desc]) => `<li><strong>${esc(name)}</strong><span>${esc(desc)}</span></li>`).join('')}</ul><ul class="world-links"><li><a href="${pathOf('/', lang, scope)}#mungsil-world">${esc(c.worldHubBtn)}</a></li><li><a href="${pathOf('/try', lang, scope)}">${esc(c.worldTryBtn)}</a></li></ul></section>`;
+  const timelineHtml = `<ol class="recruit-timeline" aria-label="${esc(c.timelineLabel)}">${c.timeline.map((step, i) => `<li data-reveal><span class="step-num">0${i + 1}</span>${esc(step)}</li>`).join('')}</ol>`;
+  const copyHtml = `<div class="recruit-share-bar"><button type="button" id="recruit-copy-btn" class="recruit-copy-btn" data-copy-invite data-copied="0" aria-describedby="recruit-copy-toast"><svg class="copy-icon" viewBox="0 0 20 20" width="18" height="18" fill="none" aria-hidden="true"><rect class="copy-icon-doc" x="7" y="3" width="10" height="12" rx="2" stroke="currentColor" stroke-width="1.8"/><path class="copy-icon-back" d="M5 7H4a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path class="copy-check-path" d="M4.5 10.5L8.2 14.2L15.8 6.4" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="copy-btn-label">${esc(c.copyBtn)}</span></button><span id="recruit-copy-toast" class="recruit-toast" role="status" aria-live="polite" data-state="idle"></span><div id="recruit-copy-manual" class="recruit-copy-manual" hidden><code id="recruit-copy-url"></code></div></div>`;
+  const worldHtml = `<section id="mungsil-world" aria-labelledby="mungsil-world-h" class="recruit-world"><p class="sec-kicker">${esc(c.worldKicker)}</p><h2 id="mungsil-world-h">${esc(c.worldH)}</h2><p class="sec-lead">${esc(c.worldLead)}</p><ul class="cast-strip" aria-label="${esc(c.worldCastLabel)}">${c.worldCast.map(([name, desc]) => `<li data-reveal><strong>${esc(name)}</strong><span>${esc(desc)}</span></li>`).join('')}</ul><ul class="world-links"><li><a href="${pathOf('/', lang, scope)}#mungsil-world">${esc(c.worldHubBtn)}</a></li><li><a href="${pathOf('/try', lang, scope)}">${esc(c.worldTryBtn)}</a></li></ul></section>`;
   return `<section id="top" aria-labelledby="top-h" class="hero recruit-hero">
 ${fig('face', lang, { eager: true, caption: false })}
 <h1 id="top-h">${esc(c.h1)}</h1>
@@ -205,25 +221,26 @@ ${inappHtml}
 ${timelineHtml}
 ${topActions}
 <p class="cond">${esc(c.cond)}</p>
+${copyHtml}
 </section>
-<section id="steps" aria-labelledby="steps-h"><h2 id="steps-h">${esc(c.stepsH)}</h2>
+<section id="steps" aria-labelledby="steps-h" data-reveal><h2 id="steps-h">${esc(c.stepsH)}</h2>
 <p>${esc(c.stepsIntro)}</p>
 <ol class="steps">${c.steps.map(([head, body]) => `<li><strong>${esc(head)}</strong> ${esc(body)}</li>`).join('')}</ol>
 ${fig('ire', lang)}
 </section>
 <section id="guide" aria-labelledby="guide-h"><h2 id="guide-h">${esc(c.guideH)}</h2>
-<div class="box"><ul>${c.guideItems.map(([head, body]) => `<li><strong>${esc(head)}</strong> ${esc(body)}</li>`).join('')}</ul></div>
+<div class="box" data-reveal><ul>${c.guideItems.map(([head, body]) => `<li><strong>${esc(head)}</strong> ${esc(body)}</li>`).join('')}</ul></div>
 <p class="note">${esc(c.noReward)}</p>
 </section>
-<section id="eligibility" aria-labelledby="eligibility-h"><h2 id="eligibility-h">${esc(c.eligH)}</h2>
+<section id="eligibility" aria-labelledby="eligibility-h" data-reveal><h2 id="eligibility-h">${esc(c.eligH)}</h2>
 <dl>${c.eligRows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>
 </section>
-<section id="privacy" aria-labelledby="privacy-h"><h2 id="privacy-h">${esc(c.privacyH)}</h2>
+<section id="privacy" aria-labelledby="privacy-h" data-reveal><h2 id="privacy-h">${esc(c.privacyH)}</h2>
 <ul>${c.privacyItems.map((line) => `<li>${esc(line)}</li>`).join('')}</ul>
 <p><a href="${pathOf('/privacy', lang, scope)}">${esc(c.privacyLink)}</a></p>
 </section>
 ${worldHtml}
-<section id="contact" aria-labelledby="contact-h"><h2 id="contact-h">${esc(c.contactH)}</h2>
+<section id="contact" aria-labelledby="contact-h" data-reveal><h2 id="contact-h">${esc(c.contactH)}</h2>
 ${contactActions}
 <p>${esc(c.contactBody)}</p>
 <p class="mail">${contact}</p>

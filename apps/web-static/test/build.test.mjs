@@ -110,6 +110,7 @@ describe('정상 빌드', () => {
       'img/og-home.en.jpg',
       'img/og-home.ko.jpg',
       'index.html',
+      'js/hero-staging.js',
       'js/recruit-inapp.js',
       'js/recruit-utm.js',
       'js/try-preview.js',

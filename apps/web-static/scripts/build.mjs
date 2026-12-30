@@ -165,6 +165,7 @@ export function cloudflareHeaders(firebase) {
   const htmlCache = of('/').find((h) => h.key === 'Cache-Control')?.value ?? 'public, max-age=300';
   const recruitUtm = of('/js/recruit-utm.js');
   const recruitInapp = of('/js/recruit-inapp.js');
+  const heroStaging = of('/js/hero-staging.js');
   const tryPreview = of('/js/try-preview.js');
   const blocks = [
     `/*\n${lines(all)}\n  Cache-Control: ${htmlCache}`,
@@ -172,6 +173,7 @@ export function cloudflareHeaders(firebase) {
     `/js/*\n  ! Cache-Control\n${lines(of('/js/hero.*.js'))}`,
     ...(recruitUtm.length ? [`/js/recruit-utm.js\n  ! Cache-Control\n${lines(recruitUtm)}`] : []),
     ...(recruitInapp.length ? [`/js/recruit-inapp.js\n  ! Cache-Control\n${lines(recruitInapp)}`] : []),
+    ...(heroStaging.length ? [`/js/hero-staging.js\n  ! Cache-Control\n${lines(heroStaging)}`] : []),
     ...(tryPreview.length ? [`/js/try-preview.js\n  ! Cache-Control\n${lines(tryPreview)}`] : []),
     `/llms.txt\n${lines(of('/llms.txt'))}`,
   ];
@@ -279,7 +281,7 @@ o.textContent=r.status===404?t.nf:r.status===400?t.bad:r.status===429?t.rl:t.err
 .catch(function(){o.textContent=t.err;}).then(function(){b.disabled=false;});});})();`;
 }
 /** 페이지만 모드가 src/에서 가져오는 파일(출시 전 페이지가 쓰는 정적 파일) */
-const PAGES_ONLY_SRC = /^(?:robots\.txt|favicon\.ico|icon\.png|apple-touch-icon\.png|img\/.+|js\/(?:recruit-utm|recruit-inapp|try-preview)\.js)$/;
+const PAGES_ONLY_SRC = /^(?:robots\.txt|favicon\.ico|icon\.png|apple-touch-icon\.png|img\/.+|js\/(?:recruit-utm|recruit-inapp|hero-staging|try-preview)\.js)$/;
 const TEXT = /\.(html|json|txt|xml)$|apple-app-site-association$/;
 
 /** 공개키 자리(B4): 앱 번들의 원격 문서 공개키 목록과 같은 값을 둔다(C11). 비어 있으면 '아직 키 없음' */
@@ -614,8 +616,9 @@ export function check(out, v) {
       const okHero = isHome && /^\/js\/hero\.[0-9a-f]{10}\.js$/.test(src);
       const okRecruitUtm = (isHome || isRecruit) && src === '/js/recruit-utm.js';
       const okRecruitInapp = isRecruit && src === '/js/recruit-inapp.js';
+      const okHeroStaging = (isHome || isRecruit) && src === '/js/hero-staging.js';
       const okTryPreview = isTry && src === '/js/try-preview.js';
-      if (!okHero && !okRecruitUtm && !okRecruitInapp && !okTryPreview) problems.push(`${rel}: 외부 스크립트`);
+      if (!okHero && !okRecruitUtm && !okRecruitInapp && !okHeroStaging && !okTryPreview) problems.push(`${rel}: 외부 스크립트`);
     }
     // 통신·분석 흔적은 '코드'에서만 찾는다(태그·주석·스크립트 본문). 처리방침 본문의 낱말(예: 'usage analytics')은 코드가 아니다
     const code = codeOf(html);
@@ -780,6 +783,18 @@ export function check(out, v) {
     const iJs = iBuf.toString('utf8');
     if (/innerHTML|document\.write|sendBeacon|XMLHttpRequest|fetch\(|localStorage|sessionStorage|document\.cookie|\beval\(|new Function/.test(iJs)) {
       problems.push('js/recruit-inapp.js: 금지 API(쿠키·스토리지·통신·innerHTML·eval)가 들어 있다');
+    }
+  }
+  // ⑥f 인터랙티브 웹 연출 스크립트(/js/hero-staging.js): 존재·경량(<=12KB)·금지 API·외부 URL 0
+  const stagingPath = join(jsDir, 'hero-staging.js');
+  if (!existsSync(stagingPath)) {
+    problems.push('js/hero-staging.js: 인터랙티브 웹 연출 스크립트가 없다');
+  } else {
+    const sBuf = readFileSync(stagingPath);
+    if (sBuf.length > 12 * 1024) problems.push(`js/hero-staging.js: 크기 ${sBuf.length}B가 상한 12288B를 넘는다`);
+    const sJs = sBuf.toString('utf8');
+    if (/innerHTML|document\.write|sendBeacon|XMLHttpRequest|fetch\(|localStorage|sessionStorage|document\.cookie|\beval\(|new Function|https?:\/\//.test(sJs)) {
+      problems.push('js/hero-staging.js: 금지 API 또는 외부 주소가 들어 있다');
     }
   }
   checkPages(out, v, problems);
@@ -976,8 +991,9 @@ function checkPages(out, v, problems) {
         const okHero = isHomePage && /^\/js\/hero\.[0-9a-f]{10}\.js$/.test(src);
         const okRecruitUtm = (isHomePage || isRecruitPage) && src === '/js/recruit-utm.js';
         const okRecruitInapp = isRecruitPage && src === '/js/recruit-inapp.js';
+        const okHeroStaging = (isHomePage || isRecruitPage) && src === '/js/hero-staging.js';
         const okTryPreview = isTryPage && src === '/js/try-preview.js';
-        if ((okHero || okRecruitUtm || okRecruitInapp || okTryPreview) && /\bdefer\b/.test(attrs) && !body.trim()) {
+        if ((okHero || okRecruitUtm || okRecruitInapp || okHeroStaging || okTryPreview) && /\bdefer\b/.test(attrs) && !body.trim()) {
           continue;
         }
         problems.push(`${rel}: 실행되는 스크립트가 있다(허용된 자체 defer 스크립트 외 금지)`);
