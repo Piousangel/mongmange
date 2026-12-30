@@ -44,7 +44,7 @@ import {
 } from '../phase2';
 import { BojagiOutingView, OutingReturnPostcardView } from './BojagiOutingView';
 import { GrowthBranchesView } from './GrowthBranchesView';
-import { MaruHomeView } from './MaruHomeView';
+import { MaruHomeView, getReturnWelcomeKey } from './MaruHomeView';
 import { RefreshmentCareSheet } from './RefreshmentCareSheet';
 import { PHASE1_PALETTE } from './phase1Assets';
 import {
@@ -82,6 +82,40 @@ export function keepPostcardTransition(currentDest: OutingDestinationId): Phase1
     view: 'maru',
     postcardDest: currentDest,
     lastReceipt: null,
+  };
+}
+
+export interface Phase1DialogueTapState {
+  readonly dismissedWelcomeKey: string | null;
+  readonly recentDialogueIds: readonly string[];
+  readonly dialogueSeed: number;
+  readonly reactionLine: string | null;
+}
+
+/** [L-2] 방문객 유무(primaryVisitor == null 포함)와 무관하게 returnWelcome 대사 띠 탭 시 닫고 다음 대사로 전환하는 순수 전이 함수 */
+export function reduceMaruSpeechTap(
+  state: Phase1DialogueTapState,
+  input: {
+    readonly returnWelcomeKey: string | null;
+    readonly currentDialogueId: string;
+  },
+): Phase1DialogueTapState {
+  if (input.returnWelcomeKey && state.dismissedWelcomeKey !== input.returnWelcomeKey) {
+    return {
+      ...state,
+      dismissedWelcomeKey: input.returnWelcomeKey,
+      reactionLine: null,
+    };
+  }
+  const nextRecent =
+    state.recentDialogueIds[state.recentDialogueIds.length - 1] === input.currentDialogueId
+      ? state.recentDialogueIds
+      : [...state.recentDialogueIds, input.currentDialogueId];
+  return {
+    ...state,
+    recentDialogueIds: nextRecent.slice(-12),
+    dialogueSeed: state.dialogueSeed + 1,
+    reactionLine: null,
   };
 }
 
@@ -140,6 +174,7 @@ export function Phase1RaisingShell({
   const [localWeather, setLocalWeather] = useState<ManualWeatherMood>(weatherMood ?? 'clear');
   const [recentDialogueIds, setRecentDialogueIds] = useState<readonly string[]>([]);
   const [dialogueSeed, setDialogueSeed] = useState<number>(0);
+  const [dismissedWelcomeKey, setDismissedWelcomeKey] = useState<string | null>(null);
 
   const activeLocale: Locale = locale ?? getLocale();
   const activeWeather: ManualWeatherMood = onSelectWeatherMood ? (weatherMood ?? localWeather) : localWeather;
@@ -197,14 +232,34 @@ export function Phase1RaisingShell({
     onSelectWeatherMood?.(mood);
   };
 
-  const handleCycleDialogue = () => {
-    const currentId = raising.featuredDialogue.id;
-    setRecentDialogueIds((prev) => {
-      const next = prev[prev.length - 1] === currentId ? prev : [...prev, currentId];
-      return next.slice(-12);
-    });
-    setDialogueSeed((prev) => prev + 1);
+  const currentWelcomeKey = getReturnWelcomeKey(raising.returnWelcome);
+  const effectiveReturnWelcome =
+    raising.returnWelcome && dismissedWelcomeKey !== currentWelcomeKey ? raising.returnWelcome : null;
+
+  const handleDismissReturnWelcome = () => {
+    if (currentWelcomeKey) {
+      setDismissedWelcomeKey(currentWelcomeKey);
+    }
     setReactionLine(null);
+  };
+
+  const handleCycleDialogue = () => {
+    const next = reduceMaruSpeechTap(
+      {
+        dismissedWelcomeKey,
+        recentDialogueIds,
+        dialogueSeed,
+        reactionLine,
+      },
+      {
+        returnWelcomeKey: currentWelcomeKey,
+        currentDialogueId: raising.featuredDialogue.id,
+      },
+    );
+    setDismissedWelcomeKey(next.dismissedWelcomeKey);
+    setRecentDialogueIds(next.recentDialogueIds);
+    setDialogueSeed(next.dialogueSeed);
+    setReactionLine(next.reactionLine);
   };
 
   const handleOnboardingNext = () => {
@@ -424,7 +479,7 @@ export function Phase1RaisingShell({
               activeReactionLine={reactionLine}
               seasonalMoment={raising.seasonalMoment}
               featuredDialogue={raising.featuredDialogue}
-              returnWelcome={raising.returnWelcome}
+              returnWelcome={effectiveReturnWelcome}
               weatherMood={activeWeather}
               reduceMotion={reduceMotion}
               quiet={effectiveQuiet}
@@ -437,6 +492,7 @@ export function Phase1RaisingShell({
               onOpenNightRitual={() => setView('night_ritual')}
               onGreetVisitor={handleGreetVisitor}
               onCycleDialogue={handleCycleDialogue}
+              onDismissReturnWelcome={handleDismissReturnWelcome}
               onSelectWeatherMood={handleSelectWeatherMood}
               onBackToClassic={handleBackToClassic}
             />

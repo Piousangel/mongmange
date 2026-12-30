@@ -1,6 +1,7 @@
 // Phase 1 낮 한옥 마루 · 뭉실단 친구 방문 메인 화면 (0-누끼 · 0-폼 한지 UI).
 // - maru-friends-visit.jpg(19.5:9) 무크롭 풀블리드 배경 위에 상단 한지 리본(top >= 58) + 하단 대사 띠/주홍 낙관/1열 도크(bottom >= 38).
 // - 찻향(찻잔 3칸) · 마음 온기(매화 3칸)는 선형 진척 바 없이 전통 기호로만 표기한다.
+import { useState } from 'react';
 import { Image, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getLocale, t, type Locale } from '../../i18n';
@@ -49,6 +50,7 @@ export interface MaruHomeViewProps {
   readonly onOpenNightRitual?: () => void;
   readonly onGreetVisitor: (friendId: MungsilVisitorId) => void;
   readonly onCycleDialogue?: () => void;
+  readonly onDismissReturnWelcome?: () => void;
   readonly onSelectWeatherMood?: (mood: ManualWeatherMood) => void;
   readonly onBackToClassic?: () => void;
 }
@@ -79,6 +81,12 @@ const STAGE_KEY = {
 const TEA_SLOTS = Array.from({ length: TEA_AROMA_MAX }, (_, idx) => idx);
 const WARMTH_SLOTS = Array.from({ length: HEART_WARMTH_MAX }, (_, idx) => idx);
 
+/** returnWelcome 식별 키(방문객 유무와 무관하게 탭 닫기 상태 동기화용) */
+export function getReturnWelcomeKey(welcome: ReturnWelcomeMessage | null | undefined): string | null {
+  if (!welcome) return null;
+  return `${welcome.absenceDays}:${welcome.speaker}:${welcome.message}`;
+}
+
 export function MaruHomeView({
   growth,
   teaAroma,
@@ -101,9 +109,11 @@ export function MaruHomeView({
   onOpenNightRitual,
   onGreetVisitor,
   onCycleDialogue,
+  onDismissReturnWelcome,
   onSelectWeatherMood,
   onBackToClassic,
 }: MaruHomeViewProps) {
+  const [dismissedWelcomeKey, setDismissedWelcomeKey] = useState<string | null>(null);
   const insets = useSafeAreaInsets();
   const dims = useWindowDimensions();
   const viewportW = dims.width > 0 ? dims.width : 390;
@@ -117,22 +127,29 @@ export function MaruHomeView({
   const stageLabel = t(STAGE_KEY[growth.stage]);
   const roleTitle = localizeGrowthTitle(growth, activeLocale);
 
-  // M-1: returnWelcome 표시 시 speakerTag를 returnWelcome.speaker와 100% 일치시킨다
-  const showingReturnWelcome = !quiet && !activeReactionLine && returnWelcome !== null;
+  // M-1 & L-2: returnWelcome 표시 시 speakerTag를 returnWelcome.speaker와 100% 일치시키고,
+  // 방문객이 없는 상태에서도 탭으로 즉시 닫고 다음 대사로 자연스럽게 전환한다.
+  const welcomeKey = getReturnWelcomeKey(returnWelcome);
+  const activeReturnWelcome = returnWelcome && dismissedWelcomeKey !== welcomeKey ? returnWelcome : null;
+  const showingReturnWelcome = !quiet && !activeReactionLine && activeReturnWelcome !== null;
   const speakerTag = quiet
     ? t('phase1.maru.quietTag')
     : showingReturnWelcome
-      ? returnWelcome.speaker === 'mongmang'
+      ? activeReturnWelcome.speaker === 'mongmang'
         ? localizeCastName('mongmang', activeLocale)
-        : t('phase1.maru.visitorTag', { name: localizeCastName(returnWelcome.speaker, activeLocale) })
+        : t('phase1.maru.visitorTag', { name: localizeCastName(activeReturnWelcome.speaker, activeLocale) })
       : primaryVisitor
         ? t('phase1.maru.visitorTag', { name: localizeCastName(primaryVisitor.friendId, activeLocale) })
-        : t('phase1.maru.quietTag');
+        : featuredDialogue
+          ? featuredDialogue.characterId === 'mongmang'
+            ? localizeCastName('mongmang', activeLocale)
+            : t('phase1.maru.visitorTag', { name: localizeCastName(featuredDialogue.characterId, activeLocale) })
+          : t('phase1.maru.quietTag');
 
   const dialogueLine = quiet
     ? t('phase1.maru.quietLine')
     : activeReactionLine ??
-      returnWelcome?.message ??
+      activeReturnWelcome?.message ??
       featuredDialogue?.text ??
       (primaryVisitor
         ? localizeVisitorGreeting(primaryVisitor.friendId, primaryVisitor.greetingLine, activeLocale)
@@ -285,6 +302,14 @@ export function MaruHomeView({
             <Pressable
               onPress={() => {
                 phase2Sensory.triggerSensory('gentle_touch', { quiet });
+                if (showingReturnWelcome && welcomeKey) {
+                  setDismissedWelcomeKey(welcomeKey);
+                  onDismissReturnWelcome?.();
+                  if (!onDismissReturnWelcome) {
+                    onCycleDialogue?.();
+                  }
+                  return;
+                }
                 if (primaryVisitor) {
                   onGreetVisitor(primaryVisitor.friendId);
                 }
@@ -432,12 +457,13 @@ const styles = StyleSheet.create({
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderColor: PHASE1_PALETTE.inkRuleSoft,
     paddingHorizontal: 6,
-    paddingVertical: 3,
+    paddingVertical: 0,
     gap: 4,
   },
   weatherChip: {
     flex: 1,
-    minHeight: 30,
+    minWidth: 44,
+    minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 4,

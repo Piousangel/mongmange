@@ -14,6 +14,8 @@ const { renderToStaticMarkup } = createRequire(import.meta.url)('react-dom/serve
   renderToStaticMarkup: (element: React.ReactElement) => string;
 };
 
+const capturedPressHandlers = new Map<string, () => void>();
+
 vi.mock('react-native', () => {
   const flatten = (style: unknown): Record<string, unknown> => {
     if (!style) return {};
@@ -22,15 +24,20 @@ vi.mock('react-native', () => {
   };
   const renderEl =
     (tag: string) =>
-    ({ children, testID, style, ...rest }: Record<string, unknown>) => {
+    ({ children, testID, style, onPress, ...rest }: Record<string, unknown>) => {
       const resolvedStyle = typeof style === 'function' ? style({ pressed: false }) : style;
       const flat = flatten(resolvedStyle);
+      if (typeof testID === 'string' && typeof onPress === 'function') {
+        capturedPressHandlers.set(testID, onPress as () => void);
+      }
       return React.createElement(
         tag,
         {
           'data-testid': testID as string | undefined,
           'data-top': flat.top !== undefined ? String(flat.top) : undefined,
           'data-bottom': flat.bottom !== undefined ? String(flat.bottom) : undefined,
+          'data-min-height': flat.minHeight !== undefined ? String(flat.minHeight) : undefined,
+          'data-min-width': flat.minWidth !== undefined ? String(flat.minWidth) : undefined,
           'aria-label': rest.accessibilityLabel as string | undefined,
           role: rest.accessibilityRole as string | undefined,
         },
@@ -153,7 +160,8 @@ import {
   type OutingDestinationId,
   type UsePhase1RaisingValue,
 } from '../src/raising';
-import { Phase1RaisingShell } from '../src/screens/phase1/Phase1RaisingShell';
+import { MaruHomeView, getReturnWelcomeKey } from '../src/screens/phase1/MaruHomeView';
+import { Phase1RaisingShell, reduceMaruSpeechTap } from '../src/screens/phase1/Phase1RaisingShell';
 
 const RAISING_DIR = path.resolve(__dirname, '../src/raising');
 
@@ -188,6 +196,7 @@ function createMemKV(): KeyValueStore & { readonly map: Map<string, string> } {
 }
 
 afterEach(() => {
+  capturedPressHandlers.clear();
   setLanguagePref('system');
 });
 
@@ -778,6 +787,160 @@ describe('5. 앱 연동(usePhase1Raising · Phase1RaisingShell) 및 Phase 3 전�
     // 위젯/R11 무추적 확인: seasonalMoments.ts에 fetch/geolocation/navigator 호출 0건
     const seasonalSrc = readFileSync(path.join(RAISING_DIR, 'seasonalMoments.ts'), 'utf8');
     expect(seasonalSrc).not.toMatch(/\bfetch\s*\(|geolocation|XMLHttpRequest|WebSocket/i);
+  });
+});
+
+describe('6. Wave 4A-1 Low 2건 보강 (L-1 날씨 칩 44×44pt · L-2 무방문객 returnWelcome 탭 닫기/전환)', () => {
+  it('L-1: MaruHomeView 수동 날씨 칩 5종이 Apple/WCAG 44×44pt 터치 영역(minHeight>=44, minWidth>=44)을 100% 충족한다', () => {
+    setLanguagePref('ko');
+    const nowMs = kstMs(2026, 12, 30, 14);
+    const store = createPhase1RaisingStore({ storage: createMemKV(), now: () => nowMs });
+    const html = renderToStaticMarkup(
+      React.createElement(MaruHomeView, {
+        growth: store.getGrowth(),
+        teaAroma: 1,
+        heartWarmth: 1,
+        dayVisits: store.getDayVisits(nowMs, false),
+        outingStatus: store.getOutingStatus(nowMs),
+        activeReactionLine: null,
+        weatherMood: 'clear',
+        locale: 'ko',
+        onOpenRefreshment: () => undefined,
+        onOpenCare: () => undefined,
+        onOpenOuting: () => undefined,
+        onOpenGrowth: () => undefined,
+        onGreetVisitor: () => undefined,
+        onSelectWeatherMood: () => undefined,
+      }),
+    );
+
+    for (const mood of MANUAL_WEATHER_MOODS) {
+      const btnMatch = html.match(new RegExp(`<button[^>]*data-testid="phase3-weather-${mood}"[^>]*>`));
+      expect(btnMatch, `missing weather chip button for ${mood}`).not.toBeNull();
+      const tag = btnMatch![0];
+      const minHMatch = tag.match(/data-min-height="(\d+(?:\.\d+)?)"/);
+      const minWMatch = tag.match(/data-min-width="(\d+(?:\.\d+)?)"/);
+      expect(minHMatch, `missing minHeight on phase3-weather-${mood}`).not.toBeNull();
+      expect(minWMatch, `missing minWidth on phase3-weather-${mood}`).not.toBeNull();
+      expect(Number(minHMatch![1]), `minHeight >= 44 on phase3-weather-${mood}`).toBeGreaterThanOrEqual(44);
+      expect(Number(minWMatch![1]), `minWidth >= 44 on phase3-weather-${mood}`).toBeGreaterThanOrEqual(44);
+    }
+  });
+
+  it('L-2: 방문객이 없는 상태(primaryVisitor == null)에서도 returnWelcome 대사 띠를 탭하면 닫히고 다음 대사로 자연스럽게 전환된다', () => {
+    setLanguagePref('ko');
+    // 22:30 KST 밤 시간대 -> dayVisits.visitors === [] (primaryVisitor == null)
+    const nowMs = kstMs(2026, 12, 30, 22, 30);
+    const kv = createMemKV();
+    const store = createPhase1RaisingStore({ storage: kv, now: () => nowMs });
+    store.dispatch({ type: 'serveRefreshment', refreshmentId: 'yuja_tea', nowMs: nowMs - 7 * DAY_MS });
+
+    const emptyVisits = store.getDayVisits(nowMs, false);
+    expect(emptyVisits.visitors).toHaveLength(0);
+
+    const rw = selectReturnWelcome({ absenceDays: 7, locale: 'ko', seed: 0 });
+    const nextDialogue = selectMungsilDialogue({
+      characterId: 'mongmang',
+      season: 'winter',
+      timeSlot: 'night',
+      weather: 'clear',
+      seed: 1,
+      locale: 'ko',
+    });
+
+    const onGreetVisitor = vi.fn();
+    const onCycleDialogue = vi.fn();
+    const onDismissReturnWelcome = vi.fn();
+
+    capturedPressHandlers.clear();
+    const initialHtml = renderToStaticMarkup(
+      React.createElement(MaruHomeView, {
+        growth: store.getGrowth(),
+        teaAroma: 1,
+        heartWarmth: 1,
+        dayVisits: emptyVisits,
+        outingStatus: store.getOutingStatus(nowMs),
+        activeReactionLine: null,
+        featuredDialogue: nextDialogue,
+        returnWelcome: rw,
+        locale: 'ko',
+        onOpenRefreshment: () => undefined,
+        onOpenCare: () => undefined,
+        onOpenOuting: () => undefined,
+        onOpenGrowth: () => undefined,
+        onGreetVisitor,
+        onCycleDialogue,
+        onDismissReturnWelcome,
+      }),
+    );
+    expect(initialHtml).toContain(rw.message);
+
+    // 대사 띠 탭: primaryVisitor == null 이어도 onDismissReturnWelcome가 호출되어 returnWelcome을 닫는다
+    const pressSpeech = capturedPressHandlers.get('phase1-maru-speech-ribbon');
+    expect(pressSpeech).toBeTypeOf('function');
+    pressSpeech!();
+
+    expect(onGreetVisitor).not.toHaveBeenCalled();
+    expect(onDismissReturnWelcome).toHaveBeenCalledTimes(1);
+
+    // 순수 전이 함수 reduceMaruSpeechTap 검증: 1차 탭은 returnWelcome 닫기, 2차 탭은 다음 대사 순환
+    const rwKey = getReturnWelcomeKey(rw);
+    expect(rwKey).not.toBeNull();
+    const tap1 = reduceMaruSpeechTap(
+      { dismissedWelcomeKey: null, recentDialogueIds: [], dialogueSeed: 0, reactionLine: null },
+      { returnWelcomeKey: rwKey, currentDialogueId: nextDialogue.id },
+    );
+    expect(tap1.dismissedWelcomeKey).toBe(rwKey);
+    expect(tap1.dialogueSeed).toBe(0);
+
+    const tap2 = reduceMaruSpeechTap(tap1, { returnWelcomeKey: rwKey, currentDialogueId: nextDialogue.id });
+    expect(tap2.dismissedWelcomeKey).toBe(rwKey);
+    expect(tap2.recentDialogueIds).toContain(nextDialogue.id);
+    expect(tap2.dialogueSeed).toBe(1);
+
+    // Phase1RaisingShell 역시 returnWelcome 닫기 상태(dismissedWelcomeKey)와 순수 전이 함수를 배선한다
+    const shellSrc = readFileSync(
+      path.resolve(__dirname, '../src/screens/phase1/Phase1RaisingShell.tsx'),
+      'utf8',
+    );
+    expect(shellSrc).toContain('onDismissReturnWelcome');
+    expect(shellSrc).toContain('dismissedWelcomeKey');
+
+    // Phase1RaisingShell 초기 렌더(밤 무방문객 + 7일 귀환) -> returnWelcome 표시, 탭 후 해제 시 featuredDialogue로 자연 전환
+    const shellHtml = renderToStaticMarkup(
+      React.createElement(Phase1RaisingShell, {
+        store,
+        onboardingStorage: createMemKV(),
+        initialView: 'maru',
+        initialNowMs: nowMs,
+        tzOffsetMin: 540,
+        locale: 'ko',
+      }),
+    );
+    expect(shellHtml).toContain('data-testid="phase1-maru-speech-ribbon"');
+
+    // returnWelcome 닫힌 이후 MaruHomeView는 nextDialogue(featuredDialogue)를 자연스럽게 표시한다
+    const afterDismissHtml = renderToStaticMarkup(
+      React.createElement(MaruHomeView, {
+        growth: store.getGrowth(),
+        teaAroma: 1,
+        heartWarmth: 1,
+        dayVisits: emptyVisits,
+        outingStatus: store.getOutingStatus(nowMs),
+        activeReactionLine: null,
+        featuredDialogue: nextDialogue,
+        returnWelcome: null,
+        locale: 'ko',
+        onOpenRefreshment: () => undefined,
+        onOpenCare: () => undefined,
+        onOpenOuting: () => undefined,
+        onOpenGrowth: () => undefined,
+        onGreetVisitor,
+        onCycleDialogue,
+      }),
+    );
+    expect(afterDismissHtml).not.toContain(rw.message);
+    expect(afterDismissHtml).toContain(nextDialogue.text);
   });
 });
 
