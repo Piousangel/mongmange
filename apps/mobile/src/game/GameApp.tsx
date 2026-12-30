@@ -1829,6 +1829,7 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
         <View style={styles.stageAHost} testID="gameapp-phase1-host">
           <Phase1RaisingShell
             initialView={phase1InitialView}
+            enableOnboarding
             quiet={mournNow || crisisNow}
             mongName={state.name?.text ?? undefined}
             tzOffsetMin={tzOffsetNow()}
