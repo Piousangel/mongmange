@@ -1,7 +1,7 @@
 // Phase 1 낮 한옥 마루 · 뭉실단 친구 방문 메인 화면 (0-누끼 · 0-폼 한지 UI).
 // - maru-friends-visit.jpg(19.5:9) 무크롭 풀블리드 배경 위에 상단 한지 리본(top >= 58) + 하단 대사 띠/주홍 낙관/1열 도크(bottom >= 38).
 // - 찻향(찻잔 3칸) · 마음 온기(매화 3칸)는 선형 진척 바 없이 전통 기호로만 표기한다.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getLocale, t, type Locale } from '../../i18n';
@@ -11,6 +11,7 @@ import {
   STAMP_VERMILION_HEX,
   TEA_AROMA_MAX,
   getInkSealTitle,
+  ritualChoreographer,
   type DayVisitSchedule,
   type InkSealSpec,
   type ManualWeatherMood,
@@ -22,6 +23,8 @@ import {
   type SeasonalMicroMoment,
   type SelectedMungsilDialogue,
 } from '../../raising';
+import { MaruPetLivingOverlay } from '../../raising/LivingStagingOverlay';
+import { useLivingMotion } from '../../raising/useLivingMotion';
 import { KText, SANS, SERIF, track } from '../../ui/type';
 import {
   HANJI_DEPTH_STYLES,
@@ -48,6 +51,8 @@ export interface MaruHomeViewProps {
   readonly audioEnabled?: boolean;
   readonly hapticsEnabled?: boolean;
   readonly choreographer?: RitualChoreographer;
+  readonly refreshmentPulseKey?: number;
+  readonly carePulseKey?: number;
   readonly overlayOpen?: boolean;
   readonly locale?: Locale;
   readonly onOpenRefreshment: () => void;
@@ -116,7 +121,9 @@ export function MaruHomeView({
   quiet = false,
   audioEnabled = true,
   hapticsEnabled = true,
-  choreographer: _choreographer,
+  choreographer,
+  refreshmentPulseKey = 0,
+  carePulseKey = 0,
   overlayOpen = false,
   locale,
   onOpenRefreshment,
@@ -145,6 +152,39 @@ export function MaruHomeView({
   const activeLocale = locale ?? getLocale();
   const topOffset = Math.max(insets.top + 10, 58);
   const bottomOffset = Math.max(insets.bottom + 14, 38);
+
+  const activeChoreographer = choreographer ?? ritualChoreographer;
+  const livingMotion = useLivingMotion({
+    reduceMotion,
+    quiet,
+    audioEnabled,
+    hapticsEnabled,
+    choreographer: activeChoreographer,
+  });
+  const petZoneBounds = {
+    x: Math.round(viewportW * 0.16),
+    y: Math.round(viewportH * 0.34),
+    width: Math.max(180, Math.round(viewportW * 0.68)),
+    height: Math.max(180, Math.round(viewportH * 0.28)),
+  };
+  const petAnchorX = Math.round(petZoneBounds.x + petZoneBounds.width * 0.5);
+  const petAnchorY = Math.round(petZoneBounds.y + petZoneBounds.height * 0.52);
+
+  // Sync visual-only squash/warmth ripple when care is performed from RefreshmentCareSheet (no double brush_pet haptic)
+  const [careSyncBox] = useState<{ prev: number; trigger: () => void }>(() => ({
+    prev: carePulseKey,
+    trigger: () => undefined,
+  }));
+  careSyncBox.trigger = () => {
+    livingMotion.triggerPet(petAnchorX, petAnchorY, petZoneBounds, false);
+  };
+  useEffect(() => {
+    if (carePulseKey > 0 && carePulseKey !== careSyncBox.prev) {
+      careSyncBox.prev = carePulseKey;
+      careSyncBox.trigger();
+    }
+    return () => undefined;
+  }, [carePulseKey, careSyncBox]);
 
   const primaryVisitor = quiet ? null : (dayVisits.visitors[0] ?? null);
   const displayDays = Math.max(1, growth.cumulativeDays);
@@ -215,6 +255,51 @@ export function MaruHomeView({
         viewportH={viewportH}
         quiet={quiet || reduceMotion}
         reduceMotionOverride={reduceMotion}
+      />
+
+      {/* Phase 7 마루 몽망이 직접 쓰다듬기 터치/스트로크 영역 (HUD 아래 zIndex: 2, brush_pet 단일 동기) */}
+      {!overlayOpen && (
+        <View
+          onMoveShouldSetResponder={() => !overlayOpen && !quiet}
+          onResponderMove={(evt) => {
+            const lx = evt?.nativeEvent?.locationX ?? petZoneBounds.width * 0.5;
+            const ly = evt?.nativeEvent?.locationY ?? petZoneBounds.height * 0.5;
+            livingMotion.triggerPet(petZoneBounds.x + lx, petZoneBounds.y + ly, petZoneBounds, true);
+          }}
+          style={[
+            styles.maruPetZone,
+            {
+              left: petZoneBounds.x,
+              top: petZoneBounds.y,
+              width: petZoneBounds.width,
+              height: petZoneBounds.height,
+            },
+          ]}
+          testID="phase7-maru-pet-zone"
+        >
+          <Pressable
+            onPress={(evt) => {
+              const lx = evt?.nativeEvent?.locationX ?? petZoneBounds.width * 0.5;
+              const ly = evt?.nativeEvent?.locationY ?? petZoneBounds.height * 0.5;
+              livingMotion.triggerPet(petZoneBounds.x + lx, petZoneBounds.y + ly, petZoneBounds, true);
+            }}
+            style={styles.maruPetTouchFill}
+            accessibilityRole="button"
+            accessibilityLabel={t('home.mong.pet')}
+            testID="phase7-maru-pet-pressable"
+          />
+        </View>
+      )}
+
+      {/* Phase 7 살아 숨쉬는 몽망이 시선·스쿼시&스트레치·귀/붓꼬리 반동·한지 온기 파티클 오버레이 */}
+      <MaruPetLivingOverlay
+        response={livingMotion.petResponse}
+        pulseKey={livingMotion.petPulseKey}
+        anchorX={petAnchorX}
+        anchorY={petAnchorY}
+        quiet={quiet}
+        reduceMotion={reduceMotion}
+        refreshmentPulseKey={refreshmentPulseKey}
       />
 
       {/* 상단 비-폼 한지 리본 (top >= 58px) */}
@@ -886,5 +971,12 @@ const styles = StyleSheet.create({
     borderRadius: 1,
     backgroundColor: PHASE1_PALETTE.seal,
     transform: [{ rotate: '45deg' }],
+  },
+  maruPetZone: {
+    position: 'absolute',
+    zIndex: 2,
+  },
+  maruPetTouchFill: {
+    flex: 1,
   },
 });

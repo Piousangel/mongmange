@@ -18,6 +18,7 @@ import { WalkMungsilSheet } from '../screens/day/WalkMungsilSheet';
 import { StageAShell } from '../screens/stageA/StageAShell';
 import { Phase1RaisingShell, type Phase1ViewMode } from '../screens/phase1/Phase1RaisingShell';
 import {
+  computeDiurnalLightAtmosphere,
   ritualChoreographer,
   type ExportHanjiBackupResult,
   type InkSealId,
@@ -955,13 +956,26 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
   }, [kind]);
 
   // 실제 기기 상태바 밝기 동기화(밤 수면·물 위 아침·어두운 카드 크게 보기 = 'light', 한지 화면·덮개 = 'dark')
-  const statusBarStyle = statusBarStyleOf({
+  const baseStatusBarStyle = statusBarStyleOf({
     futureSave: snap.futureSave,
     kind,
     morningDeveloped: developed !== null,
     lightFullCover: nameSheet !== null || wordSheet.cover || (noteOpen && noteTagOpen),
     darkFullCover: noteOpen && noteViewerOpen,
   });
+  const phase1DiurnalAtm = phase1Open
+    ? computeDiurnalLightAtmosphere(
+        phase1InitialView === 'night_ritual' || phase1InitialView === 'night_slumber'
+          ? 'night'
+          : new Date(nowT + tzOffsetNow() * 60_000).getUTCHours(),
+        reduceMotionEnabled,
+      )
+    : null;
+  const statusBarStyle = phase1DiurnalAtm
+    ? phase1DiurnalAtm.phase === 'night'
+      ? 'light'
+      : 'dark'
+    : baseStatusBarStyle;
   useEffect(() => {
     onStatusBarStyle?.(statusBarStyle);
   }, [statusBarStyle, onStatusBarStyle]);

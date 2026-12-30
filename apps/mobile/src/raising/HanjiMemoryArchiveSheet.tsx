@@ -28,6 +28,7 @@ import {
   type HanjiArchiveCategory,
 } from './hanjiMemoryArchive';
 import { STAMP_VERMILION_HEX } from './inkSeals';
+import { HanjiPageUnfoldStage } from './LivingStagingOverlay';
 import type { NightRitualEntry } from './nightRitualBridge';
 import type { Phase1RaisingState } from './raisingStore';
 
@@ -297,12 +298,17 @@ export function HanjiMemoryArchiveSheet({
         </ScrollView>
       </View>
 
-      {/* Retrospective timeline + 100% offline backup/restore section */}
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomOffset }]}
-        showsVerticalScrollIndicator={false}
+      {/* Retrospective timeline + 100% offline backup/restore section (Phase 7 Hanji page unfold) */}
+      <HanjiPageUnfoldStage
+        unfoldKey={`archive-${category}`}
+        reduceMotion={reduceMotion}
+        quiet={quiet}
       >
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomOffset }]}
+          showsVerticalScrollIndicator={false}
+        >
         {archive.items.length === 0 ? (
           <View style={styles.emptyShelf} testID="phase6-archive-empty">
             <KText style={styles.emptyTitle} serif="title">
@@ -569,6 +575,7 @@ export function HanjiMemoryArchiveSheet({
           </View>
         </View>
       </ScrollView>
+      </HanjiPageUnfoldStage>
     </View>
   );
 }

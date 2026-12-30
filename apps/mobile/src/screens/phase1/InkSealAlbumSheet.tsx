@@ -18,6 +18,10 @@ import {
   type InkSealId,
   type InkSealState,
 } from '../../raising';
+import {
+  HanjiPageUnfoldStage,
+  SealStampLivingOverlay,
+} from '../../raising/LivingStagingOverlay';
 import { KText, SANS, SERIF, track } from '../../ui/type';
 import { HANJI_DEPTH_STYLES } from '../phase2/AmbientCraftLayers';
 import { phase2Sensory } from '../phase2/phase2Sensory';
@@ -54,6 +58,7 @@ export function InkSealAlbumSheet({
   const initialSelected: InkSealId =
     inkSeals.lastUnlockedSealId ?? unlockedList[0]?.id ?? INK_SEALS_LIST[0]!.id;
   const [selectedId, setSelectedId] = useState<InkSealId>(initialSelected);
+  const [stampPulseKey, setStampPulseKey] = useState<number>(1);
 
   const selectedSpec = INK_SEALS_CATALOG[selectedId];
   const selectedUnlocked = inkSeals.unlockedAtById[selectedId] !== undefined;
@@ -99,12 +104,13 @@ export function InkSealAlbumSheet({
         </View>
       </View>
 
-      {/* 4범주 x 3종 한지 격자 (1px 폼박스 적층 0건) */}
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
-      >
+      {/* 4범주 x 3종 한지 격자 (1px 폼박스 적층 0건 · Phase 7 한지 페이지 전개 + 인주 번짐 연출) */}
+      <HanjiPageUnfoldStage unfoldKey="seals-album-grid" reduceMotion={reduceMotion} quiet={quiet}>
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.scrollContent}
+          showsVerticalScrollIndicator={false}
+        >
         {INK_SEAL_CATEGORIES.map((category) => {
           const categorySeals = INK_SEALS_LIST.filter((s) => s.category === category);
           return (
@@ -137,6 +143,9 @@ export function InkSealAlbumSheet({
                             hapticsEnabled,
                           });
                           setSelectedId(spec.id);
+                          if (unlocked) {
+                            setStampPulseKey((k) => k + 1);
+                          }
                         }}
                         style={[styles.sealCell, active && styles.sealCellSelected]}
                         accessibilityRole="button"
@@ -148,16 +157,36 @@ export function InkSealAlbumSheet({
                         testID={`phase4-seal-cell-${spec.id}`}
                       >
                         {unlocked ? (
-                          <View
-                            style={[styles.sealStamp, { backgroundColor: spec.inkHex }]}
-                            testID={`phase4-seal-emblem-unlocked-${spec.id}`}
-                          >
-                            <View style={styles.sealStampInner}>
-                              <KText style={styles.sealGlyph} serif="title">
-                                {spec.glyph}
-                              </KText>
+                          active ? (
+                            <SealStampLivingOverlay
+                              sealId={spec.id}
+                              pulseKey={stampPulseKey}
+                              quiet={quiet}
+                              reduceMotion={reduceMotion}
+                            >
+                              <View
+                                style={[styles.sealStamp, { backgroundColor: spec.inkHex }]}
+                                testID={`phase4-seal-emblem-unlocked-${spec.id}`}
+                              >
+                                <View style={styles.sealStampInner}>
+                                  <KText style={styles.sealGlyph} serif="title">
+                                    {spec.glyph}
+                                  </KText>
+                                </View>
+                              </View>
+                            </SealStampLivingOverlay>
+                          ) : (
+                            <View
+                              style={[styles.sealStamp, { backgroundColor: spec.inkHex }]}
+                              testID={`phase4-seal-emblem-unlocked-${spec.id}`}
+                            >
+                              <View style={styles.sealStampInner}>
+                                <KText style={styles.sealGlyph} serif="title">
+                                  {spec.glyph}
+                                </KText>
+                              </View>
                             </View>
-                          </View>
+                          )
                         ) : (
                           <View
                             style={styles.sealEmpty}
@@ -183,6 +212,7 @@ export function InkSealAlbumSheet({
           );
         })}
       </ScrollView>
+      </HanjiPageUnfoldStage>
 
       {/* 하단 선택 낙관 여운/힌트 읽기 리본 (bottom >= 38px) */}
       <View

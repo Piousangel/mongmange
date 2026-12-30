@@ -234,6 +234,8 @@ export function Phase1RaisingShell({
   const [recentDialogueIds, setRecentDialogueIds] = useState<readonly string[]>([]);
   const [dialogueSeed, setDialogueSeed] = useState<number>(0);
   const [dismissedWelcomeKey, setDismissedWelcomeKey] = useState<string | null>(null);
+  const [refreshmentPulseKey, setRefreshmentPulseKey] = useState<number>(0);
+  const [carePulseKey, setCarePulseKey] = useState<number>(0);
 
   const reduceMotionRef = useRef(reduceMotion);
   reduceMotionRef.current = reduceMotion;
@@ -491,6 +493,7 @@ export function Phase1RaisingShell({
       audioEnabled,
       hapticsEnabled,
     });
+    setRefreshmentPulseKey((k) => k + 1);
     const prevSeals = raising.inkSeals;
     const tr = raising.serveRefreshment(id, actionNow());
     notifyNewlyUnlocked(prevSeals, tr.state.inkSeals);
@@ -516,6 +519,7 @@ export function Phase1RaisingShell({
       audioEnabled,
       hapticsEnabled,
     });
+    setCarePulseKey((k) => k + 1);
     const prevSeals = raising.inkSeals;
     const tr = raising.gentleCare(id, actionNow());
     notifyNewlyUnlocked(prevSeals, tr.state.inkSeals);
@@ -732,10 +736,21 @@ export function Phase1RaisingShell({
   };
 
   const stageKey = view === 'sheet' ? 'maru' : view;
+  const localHour = useMemo(() => {
+    const shifted = new Date(liveNowMs + resolvedTzOffsetMin * 60_000);
+    return shifted.getUTCHours() + shifted.getUTCMinutes() / 60;
+  }, [liveNowMs, resolvedTzOffsetMin]);
+  const diurnalHourOrPhase: number | string =
+    view === 'night_ritual' || view === 'night_slumber' ? 'night' : localHour;
 
   return (
     <View style={styles.root} testID="phase1-raising-shell">
-      <HanjiCrossfadeStage stageKey={stageKey} reduceMotionOverride={reduceMotion}>
+      <HanjiCrossfadeStage
+        stageKey={stageKey}
+        diurnalHourOrPhase={diurnalHourOrPhase}
+        quiet={effectiveQuiet}
+        reduceMotionOverride={reduceMotion}
+      >
         {(view === 'maru' || view === 'sheet') && (
           <View style={styles.fill}>
             <MaruHomeView
@@ -754,6 +769,8 @@ export function Phase1RaisingShell({
               audioEnabled={audioEnabled}
               hapticsEnabled={hapticsEnabled}
               choreographer={activeChoreographer}
+              refreshmentPulseKey={refreshmentPulseKey}
+              carePulseKey={carePulseKey}
               overlayOpen={view === 'sheet' || showOnboardingOverlay}
               locale={activeLocale}
               onOpenRefreshment={() => setView('sheet')}
@@ -820,6 +837,7 @@ export function Phase1RaisingShell({
                 dayVisits={raising.dayVisits}
                 reactionLine={reactionLine}
                 quiet={effectiveQuiet}
+                reduceMotion={reduceMotion}
                 audioEnabled={audioEnabled}
                 hapticsEnabled={hapticsEnabled}
                 locale={activeLocale}

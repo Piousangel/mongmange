@@ -14,6 +14,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import type { NightAmbientId } from '../../raising';
+import { DiurnalAtmosphereBreathLayer } from '../../raising/LivingStagingOverlay';
 import { useReduceMotion } from '../../render/reduceMotion';
 import { KText, SERIF, track } from '../../ui/type';
 import { PHASE2_PALETTE, mapArtPointToCoverViewport, type ArtPointPx } from './phase2Assets';
@@ -645,16 +646,20 @@ export function SlumberAtmosphereLayer({
   );
 }
 
-/** 5) Phase1RaisingShell 자연스러운 220ms 한지 화면 크로스페이드(reduceMotion 시 즉시 전환) */
+/** 5) Phase1RaisingShell 자연스러운 220ms 한지 화면 크로스페이드 + 낮->황혼->밤 유기적 빛 전환(reduceMotion 시 즉시 전환) */
 export interface HanjiCrossfadeStageProps {
   readonly stageKey: string;
   readonly children: ReactNode;
+  readonly diurnalHourOrPhase?: number | string;
+  readonly quiet?: boolean;
   readonly reduceMotionOverride?: boolean;
 }
 
 export function HanjiCrossfadeStage({
   stageKey,
   children,
+  diurnalHourOrPhase,
+  quiet = false,
   reduceMotionOverride,
 }: HanjiCrossfadeStageProps) {
   const reduced = useCraftReduceMotion(reduceMotionOverride);
@@ -675,7 +680,7 @@ export function HanjiCrossfadeStage({
     const easeOut = Easing?.out ? Easing.out(Easing.cubic) : undefined;
     const anim = Animated.timing(val, {
       toValue: 1,
-      duration: 220,
+      duration: 240,
       easing: easeOut,
       useNativeDriver: true,
     });
@@ -693,9 +698,18 @@ export function HanjiCrossfadeStage({
       testID="phase2-hanji-crossfade-stage"
     >
       {children}
+      {diurnalHourOrPhase !== undefined && (
+        <DiurnalAtmosphereBreathLayer
+          hourOrPhase={diurnalHourOrPhase}
+          quiet={quiet}
+          reduceMotion={reduced}
+        />
+      )}
     </AnimView>
   );
 }
+
+export { DiurnalAtmosphereBreathLayer };
 
 /** 6) 공통 촉감 주홍 낙관 프레스 버튼(scale 1.0 -> 0.94 -> 1.0 · >= 48×48px 보장 · quiet 시 음소거) */
 export interface VermilionSealButtonProps {
