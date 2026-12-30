@@ -157,6 +157,28 @@ export function shouldDispatchNightSlumber(input: {
   return input.view === 'night_slumber' && !input.recordedForCurrentEntry;
 }
 
+/** [Phase 8 M-1] quiet 해제 후 동적 세션 래치를 유지하여 Step 2 쓰다듬기 직후 0ms 조기 언마운트를 차단하는 순수 판정 */
+export function resolveFirstMeetingSessionState(input: {
+  readonly enableOnboarding: boolean;
+  readonly effectiveQuiet: boolean;
+  readonly view: Phase1ViewMode;
+  readonly onboardingSessionOpen: boolean;
+  readonly latched: boolean;
+  readonly isFreshUser: boolean;
+}): { readonly showOverlay: boolean; readonly nextLatched: boolean } {
+  if (!input.enableOnboarding || !input.onboardingSessionOpen) {
+    return { showOverlay: false, nextLatched: false };
+  }
+  if (input.effectiveQuiet) {
+    return { showOverlay: false, nextLatched: input.latched };
+  }
+  const canOpenNow = input.view === 'maru' && (input.latched || input.isFreshUser);
+  return {
+    showOverlay: canOpenNow,
+    nextLatched: input.latched || canOpenNow,
+  };
+}
+
 export interface Phase1RaisingShellProps {
   readonly store?: Phase1RaisingStore;
   readonly nightStorage?: KeyValueStore;
@@ -431,26 +453,45 @@ export function Phase1RaisingShell({
     setReactionLine(next.reactionLine);
   };
 
-  // Keep first-meeting overlay mounted during smooth exit fade (zero 0ms cut jump),
-  // while immediately hiding in 0ms if effectiveQuiet (K3 109 / mourn) activates or user already has history.
-  const [onboardingEligibleLatched] = useState<boolean>(
+  const mountedWallMsRef = useRef<number>(Date.now());
+  const isFreshUser =
+    raising.state.lastInteractionAtMs === null && raising.state.care.activeDayKeys.length === 0;
+  const [onboardingSessionLatched, setOnboardingSessionLatched] = useState<boolean>(
     () =>
-      enableOnboarding &&
-      !effectiveQuiet &&
-      onboardingSessionOpen &&
-      raising.state.lastInteractionAtMs === null &&
-      raising.state.care.activeDayKeys.length === 0,
+      resolveFirstMeetingSessionState({
+        enableOnboarding,
+        effectiveQuiet,
+        view,
+        onboardingSessionOpen,
+        latched: false,
+        isFreshUser,
+      }).nextLatched,
   );
 
-  const showOnboardingOverlay =
-    enableOnboarding &&
-    !effectiveQuiet &&
-    view === 'maru' &&
-    onboardingSessionOpen &&
-    (onboardingEligibleLatched ||
-      (raising.state.lastInteractionAtMs === null && raising.state.care.activeDayKeys.length === 0));
+  const onboardingDecision = resolveFirstMeetingSessionState({
+    enableOnboarding,
+    effectiveQuiet,
+    view,
+    onboardingSessionOpen,
+    latched: onboardingSessionLatched,
+    isFreshUser,
+  });
+
+  useEffect(() => {
+    if (onboardingDecision.nextLatched && !onboardingSessionLatched) {
+      setOnboardingSessionLatched(true);
+    }
+  }, [onboardingDecision.nextLatched, onboardingSessionLatched]);
+
+  const showOnboardingOverlay = onboardingDecision.showOverlay;
+
+  const firstMeetingClockNow = (): number =>
+    initialNowMs !== undefined
+      ? initialNowMs + Math.max(0, Date.now() - mountedWallMsRef.current)
+      : Date.now();
 
   const handleFirstMeetingPet = (nowTs: number) => {
+    setOnboardingSessionLatched(true);
     setCarePulseKey((k) => k + 1);
     const prevSeals = raising.inkSeals;
     const tr = raising.gentleCare('pat_head', nowTs);
@@ -461,6 +502,7 @@ export function Phase1RaisingShell({
   };
 
   const handleFirstMeetingTea = (id: RefreshmentId, nowTs: number) => {
+    setOnboardingSessionLatched(true);
     setRefreshmentPulseKey((k) => k + 1);
     const prevSeals = raising.inkSeals;
     const tr = raising.serveRefreshment(id, nowTs);
@@ -809,10 +851,13 @@ export function Phase1RaisingShell({
                 quiet={effectiveQuiet}
                 audioEnabled={audioEnabled}
                 hapticsEnabled={hapticsEnabled}
-                now={actionNow}
+                now={firstMeetingClockNow}
                 onApplyFirstPet={handleFirstMeetingPet}
                 onApplyFirstTea={handleFirstMeetingTea}
-                onComplete={() => setOnboardingSessionOpen(false)}
+                onComplete={() => {
+                  setOnboardingSessionOpen(false);
+                  setOnboardingSessionLatched(false);
+                }}
               />
             )}
             {view === 'sheet' && (

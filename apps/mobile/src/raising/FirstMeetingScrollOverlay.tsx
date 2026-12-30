@@ -5,9 +5,9 @@
 // - 100% useNativeDriver: true, >= 48dp touch targets, AAA WCAG contrast, reduceMotion & quietMode
 //   compliant, 0ms K3 109 crisis halt, and complete Animated/timer cleanup on unmount.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
-import { getLocale, t, type Locale } from '../i18n';
-import { PHASE1_PALETTE } from '../screens/phase1/phase1Assets';
+import { Animated, Easing, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { getLocale, tIn, type Locale } from '../i18n';
 import { KText, SANS, SERIF, track } from '../ui/type';
 import {
   FIRST_MEETING_STEP_IDS,
@@ -29,10 +29,12 @@ export const FIRST_MEETING_PALETTE = {
   scrim: 'rgba(24, 20, 16, 0.46)',
   hanjiPaper: '#F7F2E8',
   hanjiStage: '#F2E9D9',
+  stageBorder: '#73604D',
   rollerWood: '#6B4A2E',
   rollerCap: '#9E7340',
   ink: '#1F1B18',
   inkSub: '#4A4036',
+  inkDotInactive: '#736659',
   inkRule: 'rgba(43, 36, 30, 0.22)',
   sealCta: '#8E2A1C',
   teaCta: '#2E5248',
@@ -40,7 +42,7 @@ export const FIRST_MEETING_PALETTE = {
   mongBody: '#2D2723',
   mongBelly: '#F4EDE0',
   mongCheek: '#C96D57',
-  inkRipple: '#7B5434',
+  inkRipple: '#422A17',
   teaGlow: '#D69A4A',
 } as const;
 
@@ -90,6 +92,9 @@ export function FirstMeetingScrollOverlay({
   onApplyFirstTea,
   onComplete,
 }: FirstMeetingScrollOverlayProps) {
+  const insets = useSafeAreaInsets();
+  const safeTop = Math.max(insets.top + 12, 16);
+  const safeBottom = Math.max(insets.bottom + 12, 16);
   const activeLocale: Locale = locale ?? getLocale();
   const callbacksRef = useRef({
     onApplyFirstPet,
@@ -124,8 +129,13 @@ export function FirstMeetingScrollOverlay({
     return { controller };
   });
 
-  ctrlBox.controller.setChoreographer(choreographer);
   const currentState = state ?? ctrlBox.controller.getState();
+  const wasActiveSessionRef = useRef<boolean>(!quiet && !currentState.completed);
+
+  // Sync choreographer outside render body (React 19 StrictMode safe)
+  useEffect(() => {
+    ctrlBox.controller.setChoreographer(choreographer);
+  }, [ctrlBox, choreographer]);
 
   // Animated values (100% useNativeDriver: true)
   const overlayOpacity = useRef<Animated.Value | null>(makeAnimVal(1));
@@ -139,18 +149,27 @@ export function FirstMeetingScrollOverlay({
     Array.from({ length: MAX_PET_PARTICLES }, () => makeAnimVal(0)),
   );
 
-  // Complete lifecycle cleanup on unmount
+  // StrictMode-safe mount reactivation & complete lifecycle cleanup on unmount
   useEffect(() => {
     const ctrl = ctrlBox.controller;
+    ctrl.reactivate();
     return () => {
       ctrl.dispose();
     };
   }, [ctrlBox]);
 
-  // 0ms immediate halt when quiet (K3 109 crisis guard / mourn) activates
+  // 0ms immediate halt when quiet (K3 109 crisis guard / mourn) interrupts an active session
   useEffect(() => {
-    if (!quiet) return () => undefined;
-    ctrlBox.controller.haltForCrisis();
+    if (!quiet) {
+      if (!ctrlBox.controller.getState().completed) {
+        wasActiveSessionRef.current = true;
+      }
+      return () => undefined;
+    }
+    if (wasActiveSessionRef.current && !ctrlBox.controller.getState().completed) {
+      wasActiveSessionRef.current = false;
+      ctrlBox.controller.haltForCrisis();
+    }
     overlayOpacity.current?.setValue(0);
     return () => undefined;
   }, [ctrlBox, quiet]);
@@ -160,7 +179,14 @@ export function FirstMeetingScrollOverlay({
     const unfoldVal = scrollUnfold.current;
     const stretchVal = stretchProg.current;
     const earVal = earPerkProg.current;
-    if (quiet || !unfoldVal || !stretchVal || !earVal || typeof Animated?.sequence !== 'function') {
+    if (
+      quiet ||
+      currentState.stepId !== 'stretch_greet' ||
+      !unfoldVal ||
+      !stretchVal ||
+      !earVal ||
+      typeof Animated?.sequence !== 'function'
+    ) {
       return () => undefined;
     }
 
@@ -237,7 +263,7 @@ export function FirstMeetingScrollOverlay({
       unregister();
       anim.stop();
     };
-  }, [ctrlBox, quiet, reduceMotion]);
+  }, [ctrlBox, currentState.stepId, quiet, reduceMotion]);
 
   // Step 2: First pet squash-stretch + ink warmth ripple + <= 6 staggered warm particles
   useEffect(() => {
@@ -550,7 +576,7 @@ export function FirstMeetingScrollOverlay({
     ? {
         opacity: inkRippleProg.current.interpolate({
           inputRange: [0, 0.25, 1],
-          outputRange: [0, petPhysics?.inkRippleRing.peakOpacity ?? 0.36, 0],
+          outputRange: [0, petPhysics?.inkRippleRing.peakOpacity ?? 0.72, 0],
         }),
         transform: reduceMotion
           ? []
@@ -582,67 +608,78 @@ export function FirstMeetingScrollOverlay({
 
   const primaryA11yLabel =
     currentState.stepId === 'first_pet'
-      ? t('phase8.onboarding.petZoneA11y')
+      ? tIn(activeLocale, 'phase8.onboarding.petZoneA11y')
       : currentState.stepId === 'first_tea_to_maru'
-        ? t('phase8.onboarding.teaOfferA11y')
+        ? tIn(activeLocale, 'phase8.onboarding.teaOfferA11y')
         : presentation.actionLabel;
 
   return (
     <AnimView
       style={[styles.scrim, scrimAnimStyle]}
-      accessibilityLabel={t('phase8.onboarding.scrollA11y')}
+      accessibilityLabel={tIn(activeLocale, 'phase8.onboarding.scrollA11y')}
       testID="phase3-onboarding-overlay"
     >
-      <AnimView
-        style={[styles.scrollWrap, scrollAnimStyle]}
-        testID="phase8-first-meeting-scroll"
+      <ScrollView
+        style={styles.overlayScroll}
+        contentContainerStyle={[
+          styles.overlayScrollContent,
+          { paddingTop: safeTop, paddingBottom: safeBottom },
+        ]}
+        bounces={false}
+        showsVerticalScrollIndicator={false}
+        testID="phase8-scroll-container"
       >
-        {/* Top wooden scroll roller */}
-        <View style={styles.rollerRow} pointerEvents="none">
-          <View style={styles.rollerCap} />
-          <View style={styles.rollerBar} />
-          <View style={styles.rollerCap} />
-        </View>
-
-        {/* Warm Hanji paper scroll body */}
-        <View style={styles.paperBody} testID={`phase8-step-${currentState.stepId}`}>
-          {/* Top bar: 3 quiet ink-brush dots + step meta + immediate 1-tap skip */}
-          <View style={styles.headerRow}>
-            <View style={styles.stepIndicatorRow}>
-              <View style={styles.inkDotGroup}>
-                {FIRST_MEETING_STEP_IDS.map((sid, idx) => {
-                  const active = idx === currentState.stepIndex;
-                  const passed = idx < currentState.stepIndex;
-                  return (
-                    <View
-                      key={sid}
-                      style={[
-                        styles.inkDot,
-                        active && styles.inkDotActive,
-                        passed && styles.inkDotPassed,
-                      ]}
-                    />
-                  );
-                })}
-              </View>
-              <KText style={styles.stepMetaText} testID="phase8-step-meta">
-                {t('phase8.onboarding.stepMeta', {
-                  step: presentation.stepNumber,
-                  total: presentation.totalSteps,
-                })}
-              </KText>
-            </View>
-
-            <Pressable
-              onPress={handleSkip}
-              style={styles.skipBtn}
-              accessibilityRole="button"
-              accessibilityLabel={t('phase8.onboarding.skipA11y')}
-              testID="phase3-onboarding-skip-btn"
-            >
-              <KText style={styles.skipBtnText}>{presentation.skipLabel}</KText>
-            </Pressable>
+        <AnimView
+          style={[styles.scrollWrap, scrollAnimStyle]}
+          testID="phase8-first-meeting-scroll"
+        >
+          {/* Top wooden scroll roller */}
+          <View style={styles.rollerRow} pointerEvents="none">
+            <View style={styles.rollerCap} />
+            <View style={styles.rollerBar} />
+            <View style={styles.rollerCap} />
           </View>
+
+          {/* Warm Hanji paper scroll body */}
+          <View style={styles.paperBody} testID={`phase8-step-${currentState.stepId}`}>
+            {/* Top bar: 3 quiet ink-brush dots + step meta + immediate 1-tap skip */}
+            <View style={styles.headerRow}>
+              <View style={styles.stepIndicatorRow}>
+                <View style={styles.inkDotGroup}>
+                  {FIRST_MEETING_STEP_IDS.map((sid, idx) => {
+                    const active = idx === currentState.stepIndex;
+                    const passed = idx < currentState.stepIndex;
+                    return (
+                      <View
+                        key={sid}
+                        style={[
+                          styles.inkDot,
+                          active && styles.inkDotActive,
+                          passed && styles.inkDotPassed,
+                        ]}
+                      />
+                    );
+                  })}
+                </View>
+                <KText style={styles.stepMetaText} testID="phase8-step-meta">
+                  {tIn(activeLocale, 'phase8.onboarding.stepMeta', {
+                    step: presentation.stepNumber,
+                    total: presentation.totalSteps,
+                  })}
+                </KText>
+              </View>
+
+              <Pressable
+                onPress={handleSkip}
+                disabled={currentState.phase === 'exiting'}
+                style={styles.skipBtn}
+                accessibilityRole="button"
+                accessibilityLabel={tIn(activeLocale, 'phase8.onboarding.skipA11y')}
+                testID="phase3-onboarding-skip-btn"
+              >
+                <KText style={styles.skipBtnText}>{presentation.skipLabel}</KText>
+              </Pressable>
+            </View>
 
           <View style={styles.inkRule} />
 
@@ -723,8 +760,8 @@ export function FirstMeetingScrollOverlay({
               accessibilityRole="button"
               accessibilityLabel={
                 currentState.stepId === 'first_pet'
-                  ? t('phase8.onboarding.petZoneA11y')
-                  : t('phase8.onboarding.mongVisualA11y')
+                  ? tIn(activeLocale, 'phase8.onboarding.petZoneA11y')
+                  : tIn(activeLocale, 'phase8.onboarding.mongVisualA11y')
               }
               testID="phase8-pet-touch-zone"
             >
@@ -811,6 +848,7 @@ export function FirstMeetingScrollOverlay({
           <View style={styles.rollerCap} />
         </View>
       </AnimView>
+      </ScrollView>
     </AnimView>
   );
 }
@@ -824,6 +862,13 @@ const styles = StyleSheet.create({
     left: 0,
     zIndex: 24,
     backgroundColor: FIRST_MEETING_PALETTE.scrim,
+  },
+  overlayScroll: {
+    flex: 1,
+    width: '100%',
+  },
+  overlayScrollContent: {
+    flexGrow: 1,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: 20,
@@ -875,7 +920,7 @@ const styles = StyleSheet.create({
     width: 8,
     height: 8,
     borderRadius: 4,
-    backgroundColor: 'rgba(74, 64, 54, 0.24)',
+    backgroundColor: FIRST_MEETING_PALETTE.inkDotInactive,
   },
   inkDotPassed: {
     backgroundColor: FIRST_MEETING_PALETTE.inkSub,
@@ -932,6 +977,8 @@ const styles = StyleSheet.create({
     minHeight: 164,
     borderRadius: 86,
     backgroundColor: FIRST_MEETING_PALETTE.hanjiStage,
+    borderWidth: 1.5,
+    borderColor: FIRST_MEETING_PALETTE.stageBorder,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -1093,7 +1140,7 @@ const styles = StyleSheet.create({
     fontFamily: SANS,
     fontSize: 12,
     lineHeight: 18,
-    color: PHASE1_PALETTE.inkSub,
+    color: FIRST_MEETING_PALETTE.inkSub,
     textAlign: 'center',
   },
 });

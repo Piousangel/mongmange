@@ -159,12 +159,15 @@ import {
   sanitizeFirstMeetingState,
   saveFirstMeetingStateSync,
 } from '../firstMeetingOnboarding';
-import { FirstMeetingScrollOverlay } from '../FirstMeetingScrollOverlay';
+import { FIRST_MEETING_PALETTE, FirstMeetingScrollOverlay } from '../FirstMeetingScrollOverlay';
 import { MAX_PET_PARTICLES, REDUCED_MOTION_MAX_OPACITY_MS } from '../livingMotion';
 import { createRitualChoreographer, type RitualHapticPulse } from '../ritualChoreography';
 import { createPhase1RaisingStore, type KeyValueStore } from '../raisingStore';
 import { ONBOARDING_STORAGE_KEY, loadOnboardingStateSync } from '../guiltFreeOnboarding';
-import { Phase1RaisingShell } from '../../screens/phase1/Phase1RaisingShell';
+import {
+  Phase1RaisingShell,
+  resolveFirstMeetingSessionState,
+} from '../../screens/phase1/Phase1RaisingShell';
 import { setLanguagePref } from '../../i18n';
 
 const MOBILE_ROOT = path.resolve(__dirname, '../../..');
@@ -779,5 +782,282 @@ describe('Phase 8 Non-Form Hanji Scroll UI & Real App Wiring', () => {
     expect(gameAppSrc).toContain('Phase1RaisingShell');
     expect(gameAppSrc).toContain('choreographer={ritualChoreographer}');
     expect(gameAppSrc).toContain('reduceMotion={reduceMotionEnabled}');
+  });
+});
+
+describe('Phase 8 Round 2 QA Regression Suite (2H / 4M / 3L)', () => {
+  afterEach(() => {
+    setLanguagePref('ko');
+    capturedPressHandlers.clear();
+    vi.restoreAllMocks();
+  });
+
+  it('H-1: respects locale="en" prop strictly even when global language pref remains "ko" (zero Hangul leakage)', () => {
+    setLanguagePref('ko');
+    const enHtml = renderToStaticMarkup(
+      React.createElement(FirstMeetingScrollOverlay, {
+        storage: createMemKV(),
+        locale: 'en',
+        reduceMotion: false,
+        quiet: false,
+        audioEnabled: true,
+        hapticsEnabled: true,
+      }),
+    );
+
+    expect(enHtml).not.toMatch(HANGUL_RE);
+    expect(enHtml).toContain('1 of 3');
+    expect(enHtml).toContain('Mongmangi first meeting hanji scroll');
+    expect(enHtml).toContain('Skip first meeting and enter the veranda now');
+    expect(enHtml).toContain('Mongmangi stretching softly with perked ears');
+  });
+
+  it('H-2: survives React 19 StrictMode mount -> dispose -> reactivate remount cycle without permanent lockout or render-time mutation', () => {
+    const nowRef = { ms: 1_798_700_000_000 };
+    const kv = createMemKV();
+    const timers = createFakeTimers();
+    const spy = createSpyChoreographer(nowRef);
+
+    const ctrl = createFirstMeetingController({
+      storage: kv,
+      choreographer: spy.choreographer,
+      now: () => nowRef.ms,
+      setTimeout: timers.setTimeout,
+      clearTimeout: timers.clearTimeout,
+    });
+
+    // Simulate React 19 StrictMode effect cleanup then remount
+    ctrl.dispose();
+    expect(ctrl.getLifecycleStats().disposed).toBe(true);
+    ctrl.reactivate();
+    expect(ctrl.getLifecycleStats().disposed).toBe(false);
+    expect(ctrl.isOverlayVisible()).toBe(true);
+
+    // Full 3-step sequence must still work 100% after StrictMode remount
+    expect(ctrl.advanceFromGreet({ nowMs: nowRef.ms }).accepted).toBe(true);
+    nowRef.ms += 400;
+    const pet = ctrl.performFirstPet(
+      90,
+      90,
+      { x: 0, y: 0, width: 184, height: 184 },
+      { nowMs: nowRef.ms, audioEnabled: true, hapticsEnabled: true },
+    );
+    expect(pet.accepted).toBe(true);
+    expect(pet.choreographyTriggered).toBe(true);
+    timers.flushAll();
+    nowRef.ms += 1200;
+    const tea = ctrl.offerFirstTea({ nowMs: nowRef.ms, audioEnabled: true, hapticsEnabled: true });
+    expect(tea.accepted).toBe(true);
+    expect(tea.choreographyTriggered).toBe(true);
+    timers.flushAll();
+    expect(ctrl.getState().completed).toBe(true);
+
+    // Verify overlay uses reactivate() and updates choreographer strictly inside useEffect (not render body)
+    const overlaySrc = readFileSync(
+      path.join(MOBILE_ROOT, 'src/raising/FirstMeetingScrollOverlay.tsx'),
+      'utf8',
+    );
+    expect(overlaySrc).toContain('reactivate()');
+    expect(overlaySrc).not.toMatch(/^ {2}ctrlBox\.controller\.setChoreographer\(/m);
+    expect(overlaySrc).toMatch(/useEffect\(\(\) => \{\n\s+ctrlBox\.controller\.setChoreographer\(choreographer\);/);
+  });
+
+  it('M-1: dynamically latches session after quiet clears mid-session so Step 2 pat_head never causes 0ms premature unmount', () => {
+    // 1) Mount while quiet=true -> not latched, hidden
+    const s0 = resolveFirstMeetingSessionState({
+      enableOnboarding: true,
+      effectiveQuiet: true,
+      view: 'maru',
+      onboardingSessionOpen: true,
+      latched: false,
+      isFreshUser: true,
+    });
+    expect(s0.showOverlay).toBe(false);
+    expect(s0.nextLatched).toBe(false);
+
+    // 2) quiet clears mid-session -> becomes visible AND dynamically latches true
+    const s1 = resolveFirstMeetingSessionState({
+      enableOnboarding: true,
+      effectiveQuiet: false,
+      view: 'maru',
+      onboardingSessionOpen: true,
+      latched: s0.nextLatched,
+      isFreshUser: true,
+    });
+    expect(s1.showOverlay).toBe(true);
+    expect(s1.nextLatched).toBe(true);
+
+    // 3) Step 2 pat_head sets lastInteractionAtMs !== null (isFreshUser becomes false) -> MUST remain mounted!
+    const s2 = resolveFirstMeetingSessionState({
+      enableOnboarding: true,
+      effectiveQuiet: false,
+      view: 'maru',
+      onboardingSessionOpen: true,
+      latched: s1.nextLatched,
+      isFreshUser: false,
+    });
+    expect(s2.showOverlay).toBe(true);
+    expect(s2.nextLatched).toBe(true);
+
+    // 4) K3 109 quiet returns -> immediately hidden in 0ms
+    const s3 = resolveFirstMeetingSessionState({
+      enableOnboarding: true,
+      effectiveQuiet: true,
+      view: 'maru',
+      onboardingSessionOpen: true,
+      latched: s2.nextLatched,
+      isFreshUser: false,
+    });
+    expect(s3.showOverlay).toBe(false);
+  });
+
+  it('M-2: blocks skipToMaru during Step 3 exiting fade so completed tea journey is never overwritten with skipped=true', () => {
+    const nowRef = { ms: 1_798_700_100_000 };
+    const kv = createMemKV();
+    const timers = createFakeTimers();
+    const ctrl = createFirstMeetingController({
+      storage: kv,
+      now: () => nowRef.ms,
+      setTimeout: timers.setTimeout,
+      clearTimeout: timers.clearTimeout,
+    });
+
+    ctrl.advanceFromGreet({ nowMs: nowRef.ms });
+    nowRef.ms += 400;
+    ctrl.performFirstPet(90, 90, { x: 0, y: 0, width: 184, height: 184 }, { nowMs: nowRef.ms });
+    timers.flushAll();
+    nowRef.ms += 1200;
+
+    const teaRes = ctrl.offerFirstTea({ nowMs: nowRef.ms });
+    expect(teaRes.accepted).toBe(true);
+    expect(ctrl.getState().phase).toBe('exiting');
+
+    // Attempt accidental skip during 520ms exit fade -> MUST be rejected & storage stays skipped=false
+    const skipDuringExit = ctrl.skipToMaru({ nowMs: nowRef.ms + 80 });
+    expect(skipDuringExit.accepted).toBe(false);
+    expect(skipDuringExit.reason).toBe('already_completed');
+
+    const storedDuringExit = loadFirstMeetingStateSync(kv);
+    expect(storedDuringExit.completed).toBe(true);
+    expect(storedDuringExit.skipped).toBe(false);
+    expect(storedDuringExit.teaOffered).toBe(true);
+
+    timers.flushAll();
+    expect(ctrl.getState().completed).toBe(true);
+    expect(ctrl.getState().skipped).toBe(false);
+    ctrl.dispose();
+  });
+
+  it('M-3: meets WCAG SC 1.4.11 (>= 3.0:1) alpha-composited non-text contrast for inkDot, inkRippleRing (normal & reduceMotion), and stageBorder', () => {
+    const parseHex = (h: string): [number, number, number] => {
+      const clean = h.replace('#', '');
+      return [
+        parseInt(clean.slice(0, 2), 16),
+        parseInt(clean.slice(2, 4), 16),
+        parseInt(clean.slice(4, 6), 16),
+      ];
+    };
+    const relLum = ([r, g, b]: [number, number, number]) => {
+      const lin = (c: number) => {
+        const v = c / 255;
+        return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+      };
+      return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+    };
+    const alphaContrast = (fgHex: string, alpha: number, bgHex: string) => {
+      const [fr, fg, fb] = parseHex(fgHex);
+      const [br, bg, bb] = parseHex(bgHex);
+      const comp: [number, number, number] = [
+        fr * alpha + br * (1 - alpha),
+        fg * alpha + bg * (1 - alpha),
+        fb * alpha + bb * (1 - alpha),
+      ];
+      const l1 = relLum(comp);
+      const l2 = relLum(parseHex(bgHex));
+      return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    };
+
+    const petNormal = computeFirstPetPhysics(90, 90, { x: 0, y: 0, width: 184, height: 184 }, false, 1);
+    const petReduced = computeFirstPetPhysics(90, 90, { x: 0, y: 0, width: 184, height: 184 }, true, 1);
+
+    const inactiveDotRatio = alphaContrast(
+      FIRST_MEETING_PALETTE.inkDotInactive,
+      1,
+      FIRST_MEETING_PALETTE.hanjiPaper,
+    );
+    const rippleNormalRatio = alphaContrast(
+      FIRST_MEETING_PALETTE.inkRipple,
+      petNormal.inkRippleRing.peakOpacity,
+      FIRST_MEETING_PALETTE.hanjiStage,
+    );
+    const rippleReducedRatio = alphaContrast(
+      FIRST_MEETING_PALETTE.inkRipple,
+      petReduced.inkRippleRing.peakOpacity,
+      FIRST_MEETING_PALETTE.hanjiStage,
+    );
+    const stageBorderRatio = alphaContrast(
+      FIRST_MEETING_PALETTE.stageBorder,
+      1,
+      FIRST_MEETING_PALETTE.hanjiPaper,
+    );
+
+    expect(inactiveDotRatio).toBeGreaterThanOrEqual(3.0);
+    expect(rippleNormalRatio).toBeGreaterThanOrEqual(3.0);
+    expect(rippleReducedRatio).toBeGreaterThanOrEqual(3.0);
+    expect(stageBorderRatio).toBeGreaterThanOrEqual(3.0);
+  });
+
+  it('M-4: renders SafeArea-padded ScrollView container to prevent vertical clipping on small screens with large fontScale', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(FirstMeetingScrollOverlay, {
+        storage: createMemKV(),
+        locale: 'ko',
+      }),
+    );
+    expect(html).toContain('data-testid="phase8-scroll-container"');
+
+    const overlaySrc = readFileSync(
+      path.join(MOBILE_ROOT, 'src/raising/FirstMeetingScrollOverlay.tsx'),
+      'utf8',
+    );
+    expect(overlaySrc).toContain('useSafeAreaInsets');
+    expect(overlaySrc).toContain('ScrollView');
+    expect(overlaySrc).toContain("justifyContent: 'center'");
+  });
+
+  it('L-1, L-2, L-3: guards quiet initial mount, rejects epoch 0, uses monotonic wall delta in shell, and keeps palette & step-1 effect clean', () => {
+    // L-1: initially quiet render does not spuriously invoke choreographer.onCrisisGuardTriggered
+    const nowRef = { ms: 1_798_700_200_000 };
+    const spy = createSpyChoreographer(nowRef);
+    const quietHtml = renderToStaticMarkup(
+      React.createElement(FirstMeetingScrollOverlay, {
+        storage: createMemKV(),
+        choreographer: spy.choreographer,
+        locale: 'ko',
+        quiet: true,
+      }),
+    );
+    expect(quietHtml).toBe('');
+    expect(spy.getCrisisCount()).toBe(0);
+
+    // L-2: epoch 0 rejected cleanly (aligned with refreshments.ts isValidEpochMs >= 1)
+    const ctrl = createFirstMeetingController({ storage: createMemKV(), now: () => nowRef.ms });
+    expect(ctrl.advanceFromGreet({ nowMs: 0 }).accepted).toBe(false);
+    expect(ctrl.advanceFromGreet({ nowMs: 0 }).reason).toBe('invalid_timestamp');
+    ctrl.dispose();
+
+    // L-2 & L-3 static guards in shell & overlay
+    const shellSrc = readFileSync(
+      path.join(MOBILE_ROOT, 'src/screens/phase1/Phase1RaisingShell.tsx'),
+      'utf8',
+    );
+    expect(shellSrc).toContain('mountedWallMsRef');
+
+    const overlaySrc = readFileSync(
+      path.join(MOBILE_ROOT, 'src/raising/FirstMeetingScrollOverlay.tsx'),
+      'utf8',
+    );
+    expect(overlaySrc).not.toContain('PHASE1_PALETTE');
+    expect(overlaySrc).toContain("currentState.stepId !== 'stretch_greet'");
   });
 });

@@ -83,7 +83,7 @@ export interface FirstMeetingOnboardingState {
 }
 
 function isSafeEpochMs(v: unknown): v is number {
-  return typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= MAX_SAFE_LIVING_EPOCH_MS;
+  return typeof v === 'number' && Number.isFinite(v) && v >= 1 && v <= MAX_SAFE_LIVING_EPOCH_MS;
 }
 
 function round4(v: number): number {
@@ -342,7 +342,7 @@ export function computeFirstPetPhysics(
       inkRippleRing: {
         startScale: 1,
         endScale: 1,
-        peakOpacity: 0.28,
+        peakOpacity: 0.7,
         durationMs: Math.min(REDUCED_MOTION_MAX_OPACITY_MS, ripplePreset.opacityDurationMs),
       },
     };
@@ -355,7 +355,7 @@ export function computeFirstPetPhysics(
     inkRippleRing: {
       startScale: 0.78,
       endScale: 1.54,
-      peakOpacity: 0.42,
+      peakOpacity: 0.76,
       durationMs: ripplePreset.durationMs,
     },
   };
@@ -514,6 +514,7 @@ export interface FirstMeetingController {
   readonly skipToMaru: (options?: FirstMeetingActionOptions) => FirstMeetingActionResult;
   readonly haltForCrisis: () => void;
   readonly registerStopHandle: (stopFn: () => void) => () => void;
+  readonly reactivate: () => void;
   readonly dispose: () => void;
   readonly getLifecycleStats: () => FirstMeetingLifecycleStats;
 }
@@ -590,7 +591,9 @@ export function createFirstMeetingController(
   ): { readonly ok: true; readonly ts: number } | { readonly ok: false; readonly reason: FirstMeetingRejectReason } => {
     if (disposed) return { ok: false, reason: 'disposed' };
     if (state.crisisHalted) return { ok: false, reason: 'crisis_halted' };
-    if (state.phase === 'completed') return { ok: false, reason: 'already_completed' };
+    if (state.phase === 'completed' || state.phase === 'exiting') {
+      return { ok: false, reason: 'already_completed' };
+    }
     const ts = options?.nowMs !== undefined ? options.nowMs : nowFn();
     if (!isSafeEpochMs(ts)) return { ok: false, reason: 'invalid_timestamp' };
     // Guard against rapid spam; on clock regression (ts < lastActionAtMs), accept & re-baseline immediately
@@ -820,6 +823,11 @@ export function createFirstMeetingController(
     choreographer = next;
   };
 
+  const reactivate = () => {
+    if (!disposed) return;
+    disposed = false;
+  };
+
   const dispose = () => {
     if (disposed) return;
     disposed = true;
@@ -844,6 +852,7 @@ export function createFirstMeetingController(
     skipToMaru,
     haltForCrisis,
     registerStopHandle,
+    reactivate,
     dispose,
     getLifecycleStats,
   };
