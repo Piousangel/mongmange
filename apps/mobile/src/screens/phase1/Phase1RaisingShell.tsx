@@ -24,10 +24,12 @@ import {
   toRaisingWidgetSnapshot,
   usePhase1Raising,
   type BojagiPropId,
+  type DreamPostcardShareHandlerReturn,
   type ExportHanjiBackupResult,
   type GentleCareId,
   type GrowthBranchId,
   type HanjiBackupRestoreMode,
+  type HanjiDreamPostcardResult,
   type InkSealId,
   type InkSealState,
   type InkStoneId,
@@ -49,6 +51,7 @@ import {
   type SleepTimerOption,
 } from '../../raising';
 import { FirstMeetingScrollOverlay } from '../../raising/FirstMeetingScrollOverlay';
+import { HanjiDreamPostcardSheet } from '../../raising/HanjiDreamPostcardSheet';
 import { HanjiMemoryArchiveSheet } from '../../raising/HanjiMemoryArchiveSheet';
 import { syncWidgetValue } from '../../widget/sync';
 import {
@@ -76,6 +79,7 @@ export type Phase1ViewMode =
   | 'growth'
   | 'seals'
   | 'archive'
+  | 'dream_postcard'
   | 'night_ritual'
   | 'night_slumber';
 
@@ -201,6 +205,9 @@ export interface Phase1RaisingShellProps {
   readonly hapticsEnabled?: boolean;
   readonly choreographer?: RitualChoreographer;
   readonly onSharePostcard?: (result: PostcardShareExportResult) => void;
+  readonly onShareDreamPostcard?: (
+    result: HanjiDreamPostcardResult,
+  ) => DreamPostcardShareHandlerReturn;
   readonly onInkSealUnlocked?: (sealIds: readonly InkSealId[]) => void;
   readonly onStampPostcard?: (stamp: PostcardCornerStamp) => void;
   readonly onExportArchiveBackup?: (
@@ -234,6 +241,7 @@ export function Phase1RaisingShell({
   hapticsEnabled = true,
   choreographer: injectedChoreographer,
   onSharePostcard,
+  onShareDreamPostcard,
   onInkSealUnlocked,
   onStampPostcard,
   onExportArchiveBackup,
@@ -282,7 +290,16 @@ export function Phase1RaisingShell({
 
   useEffect(() => {
     activeChoreographer.setQuietMode(effectiveQuiet);
+    return () => undefined;
   }, [activeChoreographer, effectiveQuiet]);
+
+  // Phase 9 K3 109 / quietMode 0ms immediate sheet close when dream_postcard is open
+  useEffect(() => {
+    if (effectiveQuiet && view === 'dream_postcard') {
+      setView('maru');
+    }
+    return () => undefined;
+  }, [effectiveQuiet, view]);
 
   useEffect(
     () => () => {
@@ -836,6 +853,7 @@ export function Phase1RaisingShell({
               }}
               archiveRecordCount={archiveSummaryCount}
               onOpenArchive={() => setView('archive')}
+              onOpenDreamPostcard={effectiveQuiet ? undefined : () => setView('dream_postcard')}
               onGreetVisitor={handleGreetVisitor}
               onCycleDialogue={handleCycleDialogue}
               onDismissReturnWelcome={handleDismissReturnWelcome}
@@ -942,6 +960,25 @@ export function Phase1RaisingShell({
             hapticsEnabled={hapticsEnabled}
             onExportBackup={onExportArchiveBackup}
             onRestoreBackup={handleRestoreArchiveBackup}
+            onCrisisTriggered={triggerNightCrisisGuard}
+            onOpenDreamPostcard={effectiveQuiet ? undefined : () => setView('dream_postcard')}
+            onBackToMaru={() => setView('maru')}
+          />
+        )}
+
+        {view === 'dream_postcard' && !effectiveQuiet && (
+          <HanjiDreamPostcardSheet
+            raisingState={raising.state}
+            nowMs={liveNowMs}
+            tzOffsetMin={resolvedTzOffsetMin}
+            weatherMood={activeWeather}
+            featuredDialogue={raising.featuredDialogue}
+            locale={activeLocale}
+            reduceMotion={reduceMotion}
+            quiet={effectiveQuiet}
+            audioEnabled={audioEnabled}
+            hapticsEnabled={hapticsEnabled}
+            onSharePostcard={onShareDreamPostcard}
             onCrisisTriggered={triggerNightCrisisGuard}
             onBackToMaru={() => setView('maru')}
           />

@@ -20,6 +20,7 @@ import { Phase1RaisingShell, type Phase1ViewMode } from '../screens/phase1/Phase
 import {
   ritualChoreographer,
   type ExportHanjiBackupResult,
+  type HanjiDreamPostcardResult,
   type InkSealId,
   type ManualWeatherMood,
   type PostcardCornerStamp,
@@ -167,6 +168,32 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
       }).catch(() => undefined);
     }
   }, []);
+  // Phase 9 한지 꿈 엽서 오프라인 OS 공유 (단일 Phase 5 seal_stamp 촉각은 HanjiDreamPostcardSheet 1회로 단일화)
+  const handlePhase9ShareDreamPostcard = useCallback(
+    async (result: HanjiDreamPostcardResult): Promise<boolean | 'dismissed'> => {
+      if (!result.ok) return false;
+      if (typeof Share?.share !== 'function') return false;
+      try {
+        const res = await Share.share({
+          title: result.card.shareTitle,
+          message: result.card.sharePayloadText,
+        });
+        if (
+          res &&
+          typeof res === 'object' &&
+          (res.action === 'dismissedAction' ||
+            (Share.dismissedAction !== undefined && res.action === Share.dismissedAction))
+        ) {
+          return 'dismissed';
+        }
+        recordPostcardShared();
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    [],
+  );
   const lastStampedPostcardRef = useRef<PostcardCornerStamp | null>(null);
   const lastUnlockedSealsRef = useRef<readonly InkSealId[]>([]);
   // [H-3] 낙관 해금 시 다과/돌보기/밤 한 줄 리추얼과 동기 이중 햅틱이 겹치지 않도록 Phase 5 코레오그래퍼 단일 경로로 유지한다
@@ -1841,6 +1868,7 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
             hapticsEnabled={meta.sound.hapticsEnabled}
             choreographer={ritualChoreographer}
             onSharePostcard={handlePhase3SharePostcard}
+            onShareDreamPostcard={handlePhase9ShareDreamPostcard}
             onInkSealUnlocked={handlePhase4SealUnlocked}
             onStampPostcard={handlePhase4StampPostcard}
             onExportArchiveBackup={handlePhase6ExportBackup}

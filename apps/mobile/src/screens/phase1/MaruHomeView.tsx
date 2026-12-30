@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { getLocale, t, type Locale } from '../../i18n';
+import { getLocale, t, tIn, type Locale } from '../../i18n';
 import {
   HEART_WARMTH_MAX,
   MANUAL_WEATHER_MOODS,
@@ -68,6 +68,7 @@ export interface MaruHomeViewProps {
   readonly onDismissSealNotice?: () => void;
   readonly archiveRecordCount?: number;
   readonly onOpenArchive?: () => void;
+  readonly onOpenDreamPostcard?: () => void;
   readonly onGreetVisitor: (friendId: MungsilVisitorId) => void;
   readonly onCycleDialogue?: () => void;
   readonly onDismissReturnWelcome?: () => void;
@@ -140,6 +141,7 @@ export function MaruHomeView({
   onDismissSealNotice,
   archiveRecordCount = 0,
   onOpenArchive,
+  onOpenDreamPostcard,
   onGreetVisitor,
   onCycleDialogue,
   onDismissReturnWelcome,
@@ -395,7 +397,7 @@ export function MaruHomeView({
       {/* 하단 낙관 띠 + 수동 날씨 띠 + 대사 띠 + 우측 48x48 주홍 낙관 + 1열 이중 먹선 한지 도크 (bottom >= 38px) */}
       {!overlayOpen && (
         <View style={[styles.bottomBand, { bottom: bottomOffset }]} testID="phase1-maru-bottom">
-          {(onOpenSeals || onOpenArchive || (!quiet && latestUnlockedSeal)) && (
+          {(onOpenSeals || onOpenArchive || (!quiet && onOpenDreamPostcard) || (!quiet && latestUnlockedSeal)) && (
             <View style={styles.sealBarRow}>
               {!quiet && latestUnlockedSeal ? (
                 <Pressable
@@ -424,6 +426,32 @@ export function MaruHomeView({
                 </Pressable>
               ) : (
                 <View style={styles.sealBarSpacer} />
+              )}
+
+              {!quiet && onOpenDreamPostcard && (
+                <Pressable
+                  onPress={() => {
+                    phase2Sensory.triggerSensory('gentle_touch', {
+                      quiet: quiet || reduceMotion,
+                      audioEnabled,
+                      hapticsEnabled,
+                    });
+                    onOpenDreamPostcard();
+                  }}
+                  style={styles.sealAlbumBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel={tIn(activeLocale, 'phase9.postcard.openBtnA11y')}
+                  testID="phase9-maru-open-postcard-btn"
+                >
+                  <KText
+                    style={styles.sealAlbumBtnText}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.85}
+                  >
+                    {tIn(activeLocale, 'phase9.postcard.openBtn')}
+                  </KText>
+                </Pressable>
               )}
 
               {onOpenArchive && (
@@ -676,8 +704,9 @@ const styles = StyleSheet.create({
   },
   sealBarRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-end',
     gap: 8,
   },
   sealBarSpacer: {
@@ -685,6 +714,7 @@ const styles = StyleSheet.create({
   },
   sealUnlockRibbon: {
     flex: 1,
+    minWidth: 160,
     minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
