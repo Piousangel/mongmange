@@ -22,6 +22,7 @@ import Animated, {
 import { BIBLE_PALETTE, getInkMoodSpec, type InkMoodId } from '../../data/worldBible';
 import { triggerHaptic } from '../../feedback/haptics';
 import { evaluateWorryCrisis } from '../../game/worryCrisisGuard';
+import { ritualChoreographer } from '../../raising';
 import { t } from '../../i18n';
 import { MungsilFriendPlush } from '../../render/PlushMongmangi';
 import { useReduceMotion } from '../../render/reduceMotion';
@@ -72,6 +73,7 @@ export function WorryDissolveModal({
       setDraft('');
       setPhase('vanished');
       setShowK3Card(true);
+      ritualChoreographer.onCrisisGuardTriggered();
       return;
     }
     triggerHaptic('sleepSettle');

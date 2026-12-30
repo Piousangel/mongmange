@@ -92,28 +92,35 @@ export function NightHanjiSlumberView({
   const bottomOffset = Math.max(insets.bottom + 14, 38);
   const activeChoreographer = choreographer ?? ritualChoreographer;
 
+  // [H-1] 언마운트 시 정지 선행(배경음 + 취침 타이머) → 분리 후행 순서로 고정해 마루 복귀 누수 0건 보장
   useEffect(() => {
     attachNightSoundscapeChoreographer(activeChoreographer);
     return () => {
+      activeChoreographer.setNightAmbience('silence', { immediate: true });
+      activeChoreographer.setOnSleepTimerExpired(null);
       attachNightSoundscapeChoreographer(null);
     };
   }, [activeChoreographer]);
+
+  // [L-2] 취침 타이머 자연 만료 시 UI 선택 칩(off) 및 밤 배경음(quiet) 자동 동기화
+  useEffect(() => {
+    activeChoreographer.setOnSleepTimerExpired(() => {
+      onSelectSleepTimer?.('off');
+      onSelectAmbient('quiet');
+    });
+    return () => {
+      activeChoreographer.setOnSleepTimerExpired(null);
+    };
+  }, [activeChoreographer, onSelectSleepTimer, onSelectAmbient]);
 
   useEffect(() => {
     activeChoreographer.setSleepTimer(quiet ? 'off' : sleepTimer, { quietMode: quiet });
   }, [activeChoreographer, sleepTimer, quiet]);
 
-  // [M-1] 상태 동기화 effect와 언마운트 정리 effect를 분리해 밤 소리 토글 시 이중 생성·즉시 종료 스래싱을 차단
+  // [H-2] 상태 동기화 effect에 audioEnabled 포함(무음 설정 우회 재생 0건) + 언마운트 정리와 분리 유지
   useEffect(() => {
-    nightSoundscape.setAmbient(entry.ambientId, { quiet });
-  }, [entry.ambientId, quiet]);
-
-  useEffect(
-    () => () => {
-      nightSoundscape.stop();
-    },
-    [],
-  );
+    nightSoundscape.setAmbient(entry.ambientId, { quiet, audioEnabled });
+  }, [entry.ambientId, quiet, audioEnabled]);
 
   const stoneSpec = INK_STONE_CATALOG[entry.stoneId];
   const daySummary = quiet
@@ -142,12 +149,14 @@ export function NightHanjiSlumberView({
         viewportW={viewportW}
         viewportH={viewportH}
         quiet={quiet}
+        reduceMotionOverride={reduceMotion}
       />
       <SlumberAtmosphereLayer
         ambientId={entry.ambientId}
         viewportW={viewportW}
         viewportH={viewportH}
         quiet={quiet}
+        reduceMotionOverride={reduceMotion}
       />
 
       {/* 상단 한지 리본 (top >= 58px) */}
@@ -156,7 +165,7 @@ export function NightHanjiSlumberView({
           <View style={[styles.topRibbonInner, HANJI_DEPTH_STYLES.innerHighlight]}>
             <Pressable
               onPress={() => {
-                phase2Sensory.triggerSensory('gentle_touch', { quiet });
+                phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled });
                 onBackToMaru();
               }}
               style={styles.backBtn}
@@ -207,6 +216,9 @@ export function NightHanjiSlumberView({
                 size={48}
                 fontSize={13}
                 quiet={quiet}
+                audioEnabled={audioEnabled}
+                hapticsEnabled={hapticsEnabled}
+                reduceMotionOverride={reduceMotion}
                 testID="phase2-slumber-seal-maru"
               />
             </View>
@@ -216,6 +228,7 @@ export function NightHanjiSlumberView({
               {NIGHT_AMBIENT_IDS.map((ambientId, idx) => {
                 const lockedByQuiet = quiet && ambientId !== 'quiet';
                 const selected = quiet ? ambientId === 'quiet' : entry.ambientId === ambientId;
+                const ambientLabel = tIn(activeLocale, AMBIENT_KEY[ambientId]);
                 return (
                   <View key={ambientId} style={styles.ambientSlot}>
                     {idx > 0 && <View style={styles.ambientDivider} />}
@@ -238,11 +251,13 @@ export function NightHanjiSlumberView({
                       style={[styles.ambientBtn, lockedByQuiet && styles.ambientBtnDisabled]}
                       accessibilityRole="button"
                       accessibilityState={{ selected, disabled: lockedByQuiet }}
-                      accessibilityLabel={tIn(activeLocale, AMBIENT_KEY[ambientId])}
+                      accessibilityLabel={tIn(activeLocale, 'phase5.ambience.chipA11y', {
+                        label: ambientLabel,
+                      })}
                       testID={`phase2-ambient-${ambientId}`}
                     >
                       <KText style={[styles.ambientText, selected && styles.ambientTextActive]} numberOfLines={1}>
-                        {tIn(activeLocale, AMBIENT_KEY[ambientId])}
+                        {ambientLabel}
                       </KText>
                       {selected && <View style={styles.ambientUnderline} />}
                     </Pressable>
@@ -250,6 +265,12 @@ export function NightHanjiSlumberView({
                 );
               })}
             </View>
+
+            {quiet && (
+              <KText style={styles.quietLockedNote} numberOfLines={1} testID="phase5-quiet-locked-note">
+                {tIn(activeLocale, 'phase5.ambience.quietLocked')}
+              </KText>
+            )}
 
             {/* 선택적 취침 타이머(끄기 · 10분 · 20분 · 30분 · 종료 전 60초 완만 감쇠 · quietMode 시 비표시) */}
             {!quiet && onSelectSleepTimer && (
@@ -271,7 +292,6 @@ export function NightHanjiSlumberView({
                             audioEnabled,
                             hapticsEnabled,
                           });
-                          activeChoreographer.setSleepTimer(option, { quietMode: quiet });
                           onSelectSleepTimer(option);
                         }}
                         style={[styles.timerChip, selected && styles.timerChipActive]}
@@ -454,6 +474,13 @@ const styles = StyleSheet.create({
     height: 2,
     backgroundColor: PHASE2_PALETTE.seal,
     borderRadius: 1,
+  },
+  quietLockedNote: {
+    fontFamily: SANS,
+    fontSize: 11,
+    color: PHASE2_PALETTE.inkSub,
+    textAlign: 'center',
+    paddingVertical: 4,
   },
   timerRow: {
     flexDirection: 'row',

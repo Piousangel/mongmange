@@ -656,7 +656,7 @@ export function Phase1RaisingShell({
 
   return (
     <View style={styles.root} testID="phase1-raising-shell">
-      <HanjiCrossfadeStage stageKey={stageKey}>
+      <HanjiCrossfadeStage stageKey={stageKey} reduceMotionOverride={reduceMotion}>
         {(view === 'maru' || view === 'sheet') && (
           <View style={styles.fill}>
             <MaruHomeView

@@ -22,7 +22,11 @@ export type Phase2HapticCue =
 
 export interface Phase2SensoryOptions {
   readonly quiet?: boolean;
+  readonly audioEnabled?: boolean;
+  readonly hapticsEnabled?: boolean;
 }
+
+export type NightSoundscapeOptions = Phase2SensoryOptions;
 
 export interface Phase2SensoryResult {
   readonly hapticFired: boolean;
@@ -319,7 +323,7 @@ export function createPhase2SensoryController(deps: Phase2SensoryDeps): Phase2Se
 
   const triggerHapticCue = (cue: Phase2HapticCue, options?: Phase2SensoryOptions): boolean => {
     try {
-      if (options?.quiet) return false;
+      if (options?.quiet || options?.hapticsEnabled === false) return false;
       if (deps.isReduceMotion()) return false;
       const os = deps.platform();
       if (os === 'web') return false;
@@ -359,7 +363,7 @@ export function createPhase2SensoryController(deps: Phase2SensoryDeps): Phase2Se
   };
 
   const triggerSoundCue = (cue: Phase2HapticCue, options?: Phase2SensoryOptions): boolean => {
-    if (options?.quiet) return false;
+    if (options?.quiet || options?.audioEnabled === false) return false;
     if (cue === 'gentle_touch') return false;
     if (deps.playToneFeedback) {
       try {
@@ -483,7 +487,7 @@ export interface NightSoundscapeDeps {
 }
 
 export interface NightSoundscapeController {
-  setAmbient: (ambientId: NightAmbientId, options?: Phase2SensoryOptions) => NightAmbientId;
+  setAmbient: (ambientId: NightAmbientId, options?: NightSoundscapeOptions) => NightAmbientId;
   stop: () => void;
   getActiveAmbient: () => NightAmbientId;
 }
@@ -776,8 +780,8 @@ export function createNightSoundscapeController(deps: NightSoundscapeDeps): Nigh
     }
   };
 
-  const setAmbient = (ambientId: NightAmbientId, options?: Phase2SensoryOptions): NightAmbientId => {
-    if (options?.quiet || ambientId === 'quiet') {
+  const setAmbient = (ambientId: NightAmbientId, options?: NightSoundscapeOptions): NightAmbientId => {
+    if (options?.quiet || options?.audioEnabled === false || ambientId === 'quiet') {
       const prev = activeHandle;
       activeHandle = null;
       activeId = 'quiet';
@@ -839,6 +843,7 @@ export const nightSoundscape: NightSoundscapeController = {
     if (attachedNightChoreographer) {
       const res = attachedNightChoreographer.setNightAmbience(toRitualAmbienceMode(ambientId), {
         quietMode: Boolean(options?.quiet),
+        audioEnabled: options?.audioEnabled,
       });
       return toNightAmbientId(res.activeMode);
     }

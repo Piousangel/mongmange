@@ -139,20 +139,20 @@ export function BojagiOutingView({
   const [propId, setPropId] = useState<BojagiPropId>(DEFAULT_PAIR_BY_DEST[selectedDest].prop);
 
   const handleSelectDest = (dest: OutingDestinationId) => {
-    phase2Sensory.triggerSensory('stone_select', { quiet });
+    phase2Sensory.triggerSensory('stone_select', { quiet, audioEnabled, hapticsEnabled });
     setSelectedDest(dest);
     setSnackId(DEFAULT_PAIR_BY_DEST[dest].snack);
     setPropId(DEFAULT_PAIR_BY_DEST[dest].prop);
   };
 
   const handleCycleSnack = () => {
-    phase2Sensory.triggerSensory('gentle_touch', { quiet });
+    phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled });
     const idx = REFRESHMENT_IDS.indexOf(snackId);
     setSnackId(REFRESHMENT_IDS[(idx + 1) % REFRESHMENT_IDS.length]!);
   };
 
   const handleCycleProp = () => {
-    phase2Sensory.triggerSensory('gentle_touch', { quiet });
+    phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled });
     const idx = BOJAGI_PROP_IDS.indexOf(propId);
     setPropId(BOJAGI_PROP_IDS[(idx + 1) % BOJAGI_PROP_IDS.length]!);
   };
@@ -360,6 +360,9 @@ export function BojagiOutingView({
             size={48}
             fontSize={13}
             quiet={quiet}
+            audioEnabled={audioEnabled}
+            hapticsEnabled={hapticsEnabled}
+            reduceMotionOverride={reduceMotion}
             skipSensory={sealAction === 'depart'}
             testID="phase1-outing-depart-seal"
           />

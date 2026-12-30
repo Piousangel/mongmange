@@ -304,6 +304,7 @@ export interface RitualChoreographerDeps {
     mode: Exclude<NightAmbienceMode, 'silence'>,
   ) => RitualAmbienceHandle | null;
   readonly onVisualRipple?: (event: RitualVisualRippleEvent) => void;
+  readonly onSleepTimerExpired?: () => void;
 }
 
 export type RitualRejectReason =
@@ -366,6 +367,7 @@ export interface RitualChoreographer {
     options?: { readonly nowMs?: number; readonly quietMode?: boolean },
   ) => SleepTimerSnapshot;
   readonly tickSleepTimer: (nowMs?: number) => SleepTimerSnapshot;
+  readonly setOnSleepTimerExpired: (cb: (() => void) | null) => void;
   readonly setQuietMode: (quiet: boolean) => void;
   readonly onCrisisGuardTriggered: () => void;
   readonly stopAll: () => void;
@@ -509,6 +511,20 @@ function defaultDispatchHaptic(pulse: RitualHapticPulse, os: string): boolean {
   }
 }
 
+let nativeAudioModeReady = false;
+function ensureNativeAudioMode(mod: ExpoAudioLike): void {
+  if (nativeAudioModeReady || typeof mod.setAudioModeAsync !== 'function') return;
+  nativeAudioModeReady = true;
+  swallowPromise(
+    mod.setAudioModeAsync({
+      playsInSilentMode: true,
+      interruptionMode: 'mixWithOthers',
+      shouldPlayInBackground: false,
+      allowsRecording: false,
+    }),
+  );
+}
+
 function defaultPlayOneshotAudio(profile: RitualAudioProfile, gain: number): RitualAudioHandle | null {
   if (gain <= 0 || profile.maxDurationMs <= 0) return null;
   if (detectRuntimePlatform() === 'web') {
@@ -519,24 +535,21 @@ function defaultPlayOneshotAudio(profile: RitualAudioProfile, gain: number): Rit
   if (!mod?.createAudioPlayer || !source) return null;
 
   try {
+    ensureNativeAudioMode(mod);
     const player = mod.createAudioPlayer(source);
     let disposed = false;
     const subRef: { current: { remove?: () => void } | void } = { current: undefined };
-    let safetyTimer: ReturnType<typeof setTimeout> | null = null;
 
     const dispose = () => {
       if (disposed) return;
       disposed = true;
-      if (safetyTimer !== null) {
-        clearTimeout(safetyTimer);
-        safetyTimer = null;
-      }
       try {
         subRef.current?.remove?.();
       } catch {
         // 리스너 해제 오류 무시
       }
       try {
+        player.volume = 0;
         player.pause?.();
       } catch {
         // 정지 오류 무시
@@ -553,7 +566,6 @@ function defaultPlayOneshotAudio(profile: RitualAudioProfile, gain: number): Rit
         dispose();
       }
     });
-    safetyTimer = setTimeout(dispose, Math.max(120, profile.maxDurationMs));
     player.loop = false;
     player.volume = Math.max(0, Math.min(1, gain));
     player.play();
@@ -563,10 +575,111 @@ function defaultPlayOneshotAudio(profile: RitualAudioProfile, gain: number): Rit
   }
 }
 
+interface WebHtmlAudioLike {
+  loop: boolean;
+  preload: string;
+  volume: number;
+  currentTime: number;
+  src: string;
+  play: () => Promise<void> | void;
+  pause: () => void;
+}
+
+function resolveWebAssetUri(asset: unknown): string | null {
+  if (typeof asset === 'string' && asset.length > 0) return asset;
+  if (asset && typeof asset === 'object') {
+    const obj = asset as { uri?: unknown; default?: unknown };
+    if (typeof obj.uri === 'string' && obj.uri.length > 0) return obj.uri;
+    if (typeof obj.default === 'string' && obj.default.length > 0) return obj.default;
+  }
+  return null;
+}
+
+function createWebAmbienceStream(
+  mode: Exclude<NightAmbienceMode, 'silence'>,
+): RitualAmbienceHandle | null {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return null;
+  const AudioCtor = (globalThis as unknown as { Audio?: new (uri: string) => WebHtmlAudioLike }).Audio;
+  if (typeof AudioCtor !== 'function') return null;
+  const assetKey = NIGHT_AMBIENCE_CATALOG[mode].assetKey;
+  if (!assetKey) return null;
+  const uri = resolveWebAssetUri(loadOfflineAudioAsset(assetKey)) ?? `offline://asmr_${assetKey}.m4a`;
+  try {
+    const el = new AudioCtor(uri);
+    el.loop = true;
+    el.preload = 'auto';
+    el.volume = 0;
+    swallowPromise(el.play());
+
+    let closed = false;
+    let rampTimer: ReturnType<typeof setInterval> | null = null;
+    const clearRamp = () => {
+      if (rampTimer !== null) {
+        clearInterval(rampTimer);
+        rampTimer = null;
+      }
+    };
+
+    return {
+      fadeTo: (targetVolume, durationMs, onDone) => {
+        if (closed) return;
+        clearRamp();
+        const startVol = el.volume;
+        const endVol = Math.max(0, Math.min(1, targetVolume));
+        const steps = Math.max(1, Math.round(durationMs / 40));
+        let step = 0;
+        rampTimer = setInterval(() => {
+          if (closed) {
+            clearRamp();
+            return;
+          }
+          step += 1;
+          const ratio = Math.min(1, step / steps);
+          try {
+            el.volume = Math.max(0, Math.min(1, startVol + (endVol - startVol) * ratio));
+          } catch {
+            clearRamp();
+          }
+          if (ratio >= 1) {
+            clearRamp();
+            onDone?.();
+          }
+        }, 40);
+      },
+      setVolume: (volume) => {
+        if (closed) return;
+        clearRamp();
+        try {
+          el.volume = Math.max(0, Math.min(1, volume));
+        } catch {
+          // 해제 중 오류 무시
+        }
+      },
+      stopImmediate: () => {
+        if (closed) return;
+        closed = true;
+        clearRamp();
+        try {
+          el.volume = 0;
+          el.pause();
+          el.currentTime = 0;
+          el.src = '';
+        } catch {
+          // 이미 해제됨
+        }
+      },
+    };
+  } catch {
+    return null;
+  }
+}
+
 function defaultCreateAmbienceStream(
   mode: Exclude<NightAmbienceMode, 'silence'>,
 ): RitualAmbienceHandle | null {
-  if (detectRuntimePlatform() === 'web') return null;
+  if (detectRuntimePlatform() === 'web') {
+    return createWebAmbienceStream(mode);
+  }
   const mod = loadExpoAudio();
   const assetKey = NIGHT_AMBIENCE_CATALOG[mode].assetKey;
   if (!mod?.createAudioPlayer || !assetKey) return null;
@@ -574,16 +687,7 @@ function defaultCreateAmbienceStream(
   if (!source) return null;
 
   try {
-    if (typeof mod.setAudioModeAsync === 'function') {
-      swallowPromise(
-        mod.setAudioModeAsync({
-          playsInSilentMode: true,
-          interruptionMode: 'mixWithOthers',
-          shouldPlayInBackground: false,
-          allowsRecording: false,
-        }),
-      );
-    }
+    ensureNativeAudioMode(mod);
     const player = mod.createAudioPlayer(source);
     player.loop = true;
     player.volume = 0;
@@ -666,11 +770,13 @@ export function createRitualChoreographer(
     playOneshotAudio: overrides.playOneshotAudio ?? defaultPlayOneshotAudio,
     createAmbienceStream: overrides.createAmbienceStream ?? defaultCreateAmbienceStream,
     onVisualRipple: overrides.onVisualRipple,
+    onSleepTimerExpired: overrides.onSleepTimerExpired,
   };
 
   let sessionId = 0;
   let disposed = false;
   let quietMode = false;
+  let sleepTimerExpiredListener: (() => void) | null = null;
   const lastTriggerAtByRitual = new Map<RitualChoreographyId, number>();
   const pulseTimers = new Set<ReturnType<typeof setTimeout>>();
   const activeOneshots = new Set<() => void>();
@@ -952,19 +1058,25 @@ export function createRitualChoreographer(
     const audioAllowed = options.audioEnabled !== false;
 
     if (effectiveQuiet || !audioAllowed || normalizedMode === 'silence') {
+      // [M-1] 고요/무음 전환 시 잔류 취침 타이머를 무조건 정리해 다음 세션 좀비 강제 종료를 차단
+      clearSleepTimer();
       const prev = activeAmbienceHandle;
       const wasMode = activeAmbience;
       activeAmbienceHandle = null;
       activeAmbience = 'silence';
 
       if (effectiveQuiet || options.immediate) {
-        clearSleepTimer();
         if (prev) prev.stopOnce();
         stopAllAmbienceHandlesImmediate();
         return { activeMode: 'silence', fadeDurationMs: 0, changed: wasMode !== 'silence' };
       }
 
       if (prev) {
+        const staleOutgoing = [...outgoingAmbienceHandles];
+        outgoingAmbienceHandles.clear();
+        for (const stopFn of staleOutgoing) {
+          stopFn();
+        }
         outgoingAmbienceHandles.add(prev.stopOnce);
         prev.handle.fadeTo(0, NIGHT_AMBIENCE_FADE_OUT_MS, () => {
           prev.stopOnce();
@@ -985,6 +1097,13 @@ export function createRitualChoreographer(
     const prev = activeAmbienceHandle;
     const isCrossfade = prev !== null && activeAmbience !== 'silence';
     const fadeDurationMs = isCrossfade ? NIGHT_AMBIENCE_CROSSFADE_MS : NIGHT_AMBIENCE_FADE_IN_MS;
+
+    // [M-2] 새 크로스페이드 진입 전 기존 퇴장 중 스트림을 즉시 정리해 동시 스트림 최대 2개 상한 고정
+    const staleOutgoing = [...outgoingAmbienceHandles];
+    outgoingAmbienceHandles.clear();
+    for (const stopFn of staleOutgoing) {
+      stopFn();
+    }
 
     activeAmbienceHandle = null;
     if (prev) {
@@ -1021,6 +1140,8 @@ export function createRitualChoreographer(
     if (snap.expired) {
       clearSleepTimer();
       stopAllAmbienceHandlesImmediate();
+      deps.onSleepTimerExpired?.();
+      sleepTimerExpiredListener?.();
       return snap;
     }
 
@@ -1067,6 +1188,9 @@ export function createRitualChoreographer(
     setNightAmbience,
     setSleepTimer,
     tickSleepTimer,
+    setOnSleepTimerExpired: (cb) => {
+      sleepTimerExpiredListener = cb;
+    },
     setQuietMode,
     onCrisisGuardTriggered,
     stopAll,

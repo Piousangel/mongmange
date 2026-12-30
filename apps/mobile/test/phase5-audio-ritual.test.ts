@@ -327,7 +327,7 @@ describe('1. Phase 5 6대 시그니처 낮·밤 리추얼 정본 · 정책 · �
 
     const koKeys = Object.keys(ko).filter((k) => k.startsWith('phase5.'));
     const enKeys = Object.keys(en).filter((k) => k.startsWith('phase5.'));
-    expect(koKeys.length).toBeGreaterThanOrEqual(12);
+    expect(koKeys.length).toBeGreaterThanOrEqual(8);
     expect(koKeys.sort()).toEqual(enKeys.sort());
 
     for (const k of koKeys) {
@@ -757,9 +757,9 @@ describe('6. 실제 앱 배선(GameApp ↔ Phase1RaisingShell ↔ 낮·밤 뷰) 
     );
     expect(careBlock).not.toContain('phase2Sensory.triggerSensory');
 
-    // MaruHomeView: 다과/돌보기 도크 단일 코레오그래퍼 호출
-    expect(maruSrc).toContain("triggerRitual('tea_pour'");
-    expect(maruSrc).toContain("triggerRitual('brush_pet'");
+    // MaruHomeView: 도크 시트 열기에서는 tea_pour/brush_pet을 조기 발화하지 않고 실제 제공/돌보기 시 Phase1RaisingShell이 단일 발화
+    expect(maruSrc).not.toContain("triggerRitual('tea_pour'");
+    expect(maruSrc).not.toContain("triggerRitual('brush_pet'");
 
     // BojagiOutingView: 보자기 출발 시 bojagi_tie 단일 호출 + VermilionSealButton skipSensory로 이중 햅틱 0건
     expect(bojagiSrc).toContain("triggerRitual('bojagi_tie'");

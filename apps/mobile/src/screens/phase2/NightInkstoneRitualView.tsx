@@ -164,7 +164,11 @@ export function NightInkstoneRitualView({
 
   const handleSelectStone = (stoneId: InkStoneId) => {
     if (showK3Overlay) return;
-    phase2Sensory.triggerSensory('stone_select', { quiet: effectiveQuiet });
+    phase2Sensory.triggerSensory('stone_select', {
+      quiet: effectiveQuiet,
+      audioEnabled,
+      hapticsEnabled,
+    });
     setHasTouchedRitual(true);
     setBloomPulseKey((k) => k + 1);
     onSelectStone(stoneId);
@@ -224,6 +228,7 @@ export function NightInkstoneRitualView({
         viewportW={viewportW}
         viewportH={viewportH}
         quiet={effectiveQuiet}
+        reduceMotionOverride={reduceMotion}
       />
 
       {/* 상단 최소 이중 먹선 한지 리본 (top >= 58px) */}
@@ -232,7 +237,11 @@ export function NightInkstoneRitualView({
           <View style={[styles.topRibbonInner, HANJI_DEPTH_STYLES.innerHighlight]}>
             <Pressable
               onPress={() => {
-                phase2Sensory.triggerSensory('gentle_touch', { quiet: effectiveQuiet });
+                phase2Sensory.triggerSensory('gentle_touch', {
+                  quiet: effectiveQuiet,
+                  audioEnabled,
+                  hapticsEnabled,
+                });
                 onBackToMaru();
               }}
               style={styles.backBtn}
@@ -300,6 +309,7 @@ export function NightInkstoneRitualView({
           grindStrokes={grindStrokes}
           bloomPulseKey={bloomPulseKey}
           quiet={effectiveQuiet}
+          reduceMotionOverride={reduceMotion}
         />
       </Pressable>
 
@@ -399,6 +409,9 @@ export function NightInkstoneRitualView({
               size={52}
               fontSize={12}
               quiet={effectiveQuiet}
+              audioEnabled={audioEnabled}
+              hapticsEnabled={hapticsEnabled}
+              reduceMotionOverride={reduceMotion}
               skipSensory
               testID="phase2-seal-submit"
             />

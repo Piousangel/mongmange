@@ -27,6 +27,7 @@ import {
 } from '../../data/worldBible';
 import { triggerHaptic } from '../../feedback/haptics';
 import { evaluateWorryCrisis } from '../../game/worryCrisisGuard';
+import { ritualChoreographer } from '../../raising';
 import { t } from '../../i18n';
 import { PlushMongmangi } from '../../render/PlushMongmangi';
 import { KText, SANS, SERIF, track } from '../../ui/type';
@@ -167,6 +168,7 @@ export function NightAsmrMixerScreen({
     const crisis = evaluateWorryCrisis(raw);
     setWhisperDraft('');
     if (crisis.triggered) {
+      ritualChoreographer.onCrisisGuardTriggered();
       setWhisperSaved(false);
       setShowK3Card(true);
       return;

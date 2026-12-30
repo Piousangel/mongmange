@@ -1058,9 +1058,9 @@ describe('4. Phase 2 딥 크래프트 회귀 검증 (M-1 · M-2 · AmbientCraftL
 
   it('[M-1] NightHanjiSlumberView는 언마운트 정리와 상태 동기화 effect를 분리해 eaves_rain -> bamboo_wind 전환 시 이중 생성/즉시 종료 없이 멱등 전환된다', () => {
     const slumberSrc = readFileSync(path.join(PHASE2_UI_DIR, 'NightHanjiSlumberView.tsx'), 'utf8');
-    // 언마운트 전용 effect([])와 상태 동기화 effect([entry.ambientId, quiet])가 분리되어 있어야 함
-    expect(slumberSrc).toMatch(/useEffect\(\s*\(\)\s*=>\s*\{\s*nightSoundscape\.setAmbient\(entry\.ambientId,\s*\{\s*quiet\s*\}\);\s*\},\s*\[entry\.ambientId,\s*quiet\]\s*\)/);
-    expect(slumberSrc).toMatch(/useEffect\(\s*\(\)\s*=>\s*\(\)\s*=>\s*\{\s*nightSoundscape\.stop\(\);\s*\},\s*\[\]\s*,?\s*\)/);
+    // 언마운트 전용 effect([activeChoreographer]: 정지 선행 → 분리 후행)와 상태 동기화 effect([entry.ambientId, quiet, audioEnabled])가 분리되어 있어야 함
+    expect(slumberSrc).toMatch(/useEffect\(\s*\(\)\s*=>\s*\{\s*nightSoundscape\.setAmbient\(entry\.ambientId,\s*\{\s*quiet,\s*audioEnabled\s*\}\);\s*\},\s*\[entry\.ambientId,\s*quiet,\s*audioEnabled\]\s*\)/);
+    expect(slumberSrc).toMatch(/activeChoreographer\.setNightAmbience\('silence',\s*\{\s*immediate:\s*true\s*\}\);[\s\S]{0,160}attachNightSoundscapeChoreographer\(null\);/);
 
     const createdIds: string[] = [];
     const immediateStopped: string[] = [];
