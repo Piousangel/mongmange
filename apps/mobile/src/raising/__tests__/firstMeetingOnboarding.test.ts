@@ -23,6 +23,11 @@ vi.mock('react-native', () => {
     ({ children, testID, style, onPress, ...rest }: Record<string, unknown>) => {
       const resolvedStyle = typeof style === 'function' ? style({ pressed: false }) : style;
       const flat = flatten(resolvedStyle);
+      const transformArr = Array.isArray(flat.transform)
+        ? (flat.transform as Record<string, unknown>[])
+        : [];
+      const translateYObj = transformArr.find((t) => t && 'translateY' in t);
+      const scaleYObj = transformArr.find((t) => t && 'scaleY' in t);
       if (typeof testID === 'string' && typeof onPress === 'function') {
         capturedPressHandlers.set(testID, onPress as (evt?: unknown) => void);
       }
@@ -33,6 +38,10 @@ vi.mock('react-native', () => {
           'data-min-height': flat.minHeight !== undefined ? String(flat.minHeight) : undefined,
           'data-min-width': flat.minWidth !== undefined ? String(flat.minWidth) : undefined,
           'data-opacity': flat.opacity !== undefined ? String(flat.opacity) : undefined,
+          'data-translate-y':
+            translateYObj?.translateY !== undefined ? String(translateYObj.translateY) : undefined,
+          'data-scale-y':
+            scaleYObj?.scaleY !== undefined ? String(scaleYObj.scaleY) : undefined,
           'aria-label': rest.accessibilityLabel as string | undefined,
           role: rest.accessibilityRole as string | undefined,
         },
@@ -50,8 +59,28 @@ vi.mock('react-native', () => {
     stopAnimation() {
       return undefined;
     }
-    interpolate() {
-      return this.val;
+    interpolate(cfg?: { inputRange?: number[]; outputRange?: (number | string)[] }) {
+      if (!cfg?.inputRange || !cfg?.outputRange || cfg.inputRange.length < 2) {
+        return this.val;
+      }
+      const { inputRange, outputRange } = cfg;
+      if (this.val <= inputRange[0]!) return outputRange[0]!;
+      const last = inputRange.length - 1;
+      if (this.val >= inputRange[last]!) return outputRange[last]!;
+      for (let i = 0; i < last; i += 1) {
+        const a = inputRange[i]!;
+        const b = inputRange[i + 1]!;
+        if (this.val >= a && this.val <= b) {
+          const oa = outputRange[i]!;
+          const ob = outputRange[i + 1]!;
+          if (typeof oa === 'number' && typeof ob === 'number') {
+            const ratio = b === a ? 0 : (this.val - a) / (b - a);
+            return Number((oa + (ob - oa) * ratio).toFixed(4));
+          }
+          return oa;
+        }
+      }
+      return outputRange[0]!;
     }
   }
   const noopAnim = () => ({ start: (cb?: () => void) => cb?.(), stop: () => undefined });
@@ -1059,5 +1088,56 @@ describe('Phase 8 Round 2 QA Regression Suite (2H / 4M / 3L)', () => {
     );
     expect(overlaySrc).not.toContain('PHASE1_PALETTE');
     expect(overlaySrc).toContain("currentState.stepId !== 'stretch_greet'");
+  });
+
+  it('R2-M1: settles scrollUnfold to 1 (opacity=1, translateY=0, scaleY=1) on Step 2/3 resume and Step 1 fast tap (< 520ms)', () => {
+    // Path A: Resume directly at Step 2 (first_pet) or Step 3 (first_tea_to_maru) from persisted storage
+    for (const resumeIndex of [1, 2]) {
+      const resumedKv = createMemKV({
+        [FIRST_MEETING_STORAGE_KEY]: JSON.stringify({
+          v: 1,
+          stepIndex: resumeIndex,
+          completed: false,
+          skipped: false,
+          completedAtMs: null,
+        }),
+      });
+      const resumedHtml = renderToStaticMarkup(
+        React.createElement(FirstMeetingScrollOverlay, {
+          storage: resumedKv,
+          locale: 'ko',
+          reduceMotion: false,
+          quiet: false,
+        }),
+      );
+      const scrollTag = resumedHtml.match(/<div[^>]*data-testid="phase8-first-meeting-scroll"[^>]*>/);
+      expect(scrollTag, `missing scroll node for resumeIndex=${resumeIndex}`).not.toBeNull();
+      expect(scrollTag![0]).toContain('data-opacity="1"');
+      expect(scrollTag![0]).toContain('data-translate-y="0"');
+      expect(scrollTag![0]).toContain('data-scale-y="1"');
+
+      // Also verify reduceMotion=true resume settles opacity=1 (not stuck at 0.7)
+      const resumedRmHtml = renderToStaticMarkup(
+        React.createElement(FirstMeetingScrollOverlay, {
+          storage: resumedKv,
+          locale: 'ko',
+          reduceMotion: true,
+          quiet: false,
+        }),
+      );
+      const rmScrollTag = resumedRmHtml.match(
+        /<div[^>]*data-testid="phase8-first-meeting-scroll"[^>]*>/,
+      );
+      expect(rmScrollTag).not.toBeNull();
+      expect(rmScrollTag![0]).toContain('data-opacity="1"');
+    }
+
+    // Path B: Fast tap out of Step 1 (< 520ms) immediately snaps scrollUnfold to 1 (never stuck mid-unfold)
+    const overlaySrc = readFileSync(
+      path.join(MOBILE_ROOT, 'src/raising/FirstMeetingScrollOverlay.tsx'),
+      'utf8',
+    );
+    expect(overlaySrc).toContain('unfoldVal?.setValue(1)');
+    expect(overlaySrc).toContain('scrollUnfold.current?.setValue(1)');
   });
 });

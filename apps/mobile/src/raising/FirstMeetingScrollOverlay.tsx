@@ -139,7 +139,9 @@ export function FirstMeetingScrollOverlay({
 
   // Animated values (100% useNativeDriver: true)
   const overlayOpacity = useRef<Animated.Value | null>(makeAnimVal(1));
-  const scrollUnfold = useRef<Animated.Value | null>(makeAnimVal(0));
+  const scrollUnfold = useRef<Animated.Value | null>(
+    makeAnimVal(currentState.stepId === 'stretch_greet' ? 0 : 1),
+  );
   const stretchProg = useRef<Animated.Value | null>(makeAnimVal(0));
   const earPerkProg = useRef<Animated.Value | null>(makeAnimVal(0));
   const petSquashProg = useRef<Animated.Value | null>(makeAnimVal(0));
@@ -179,14 +181,17 @@ export function FirstMeetingScrollOverlay({
     const unfoldVal = scrollUnfold.current;
     const stretchVal = stretchProg.current;
     const earVal = earPerkProg.current;
-    if (
-      quiet ||
-      currentState.stepId !== 'stretch_greet' ||
-      !unfoldVal ||
-      !stretchVal ||
-      !earVal ||
-      typeof Animated?.sequence !== 'function'
-    ) {
+    if (quiet) {
+      return () => undefined;
+    }
+    if (currentState.stepId !== 'stretch_greet') {
+      // Ensure settled scroll (opacity=1, translateY=0, scaleY=1) on Step 2/3 resume or fast Step 1 tap (< 520ms)
+      unfoldVal?.setValue(1);
+      stretchVal?.setValue(0);
+      return () => undefined;
+    }
+    if (!unfoldVal || !stretchVal || !earVal || typeof Animated?.sequence !== 'function') {
+      unfoldVal?.setValue(1);
       return () => undefined;
     }
 
@@ -440,12 +445,16 @@ export function FirstMeetingScrollOverlay({
 
   const handlePrimaryAction = () => {
     if (currentState.stepId === 'stretch_greet') {
-      ctrlBox.controller.advanceFromGreet({
+      const greetRes = ctrlBox.controller.advanceFromGreet({
         reduceMotion,
         quietMode: quiet,
         audioEnabled,
         hapticsEnabled,
       });
+      if (greetRes.accepted) {
+        scrollUnfold.current?.setValue(1);
+        stretchProg.current?.setValue(0);
+      }
       return;
     }
     if (currentState.stepId === 'first_pet') {
