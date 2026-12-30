@@ -1,0 +1,52 @@
+{
+  "schemaVersion": "mong.phase8.firstMeeting.v1",
+  "skipLabel": {
+    "ko": "바로 마루로",
+    "en": "Skip to Veranda"
+  },
+  "calmFooterNote": {
+    "ko": "로그인이나 알림 없이 언제든 쉬어 갈 수 있어요.",
+    "en": "No sign-in or pop-ups, rest here whenever you wish."
+  },
+  "steps": [
+    {
+      "id": "stretch_greet",
+      "koTitle": "처마 아래 첫 만남",
+      "enTitle": "First Meeting Beneath the Eaves",
+      "koBody": "한지 두루마리가 열리자 몽망이가 기지개를 켜며 귀를 쫑긋 세워요.",
+      "enBody": "As the hanji scroll opens, Mongmangi stretches and perks both ears toward you.",
+      "koPrompt": "천천히 가까이 다가가요",
+      "enPrompt": "Step softly closer",
+      "koAction": "다가가기",
+      "enAction": "Come Closer",
+      "koReaction": "맑은 눈빛으로 당신을 바라보고 있어요.",
+      "enReaction": "Bright eyes rest warmly on you."
+    },
+    {
+      "id": "first_pet",
+      "koTitle": "첫 쓰다듬기",
+      "enTitle": "First Gentle Pet",
+      "koBody": "몽망이를 한 번 쓰다듬으면 따뜻한 먹물 온기가 한지 위로 번져요.",
+      "enBody": "One gentle touch sends warm ink ripples softly across the hanji paper.",
+      "koPrompt": "몽망이를 한 번 쓰다듬어 주어요",
+      "enPrompt": "Touch Mongmangi gently once",
+      "koAction": "따뜻하게 쓰다듬기",
+      "enAction": "Pet Gently",
+      "koReaction": "귀 끝까지 온기가 닿아 붓꼬리가 살랑여요.",
+      "enReaction": "Warmth reaches the ears and the brush tail sways softly."
+    },
+    {
+      "id": "first_tea_to_maru",
+      "koTitle": "따뜻한 첫 다과",
+      "enTitle": "First Cup of Warm Tea",
+      "koBody": "유자차 한 잔을 건네면 두루마리가 걷히며 마루가 조용히 열려요.",
+      "enBody": "Offer a warm cup of yuja tea and the scroll softly opens onto the veranda.",
+      "koPrompt": "따뜻한 유자차 한 잔으로 첫 인사를 나눠요",
+      "enPrompt": "Share a warm cup of yuja tea",
+      "koAction": "유자차 한 잔 건네기",
+      "enAction": "Offer Warm Yuja Tea",
+      "koReaction": "따뜻한 유자 향이 마루까지 잔잔히 번져요.",
+      "enReaction": "Warm yuja scent drifts gently onto the veranda."
+    }
+  ]
+}

@@ -15,3 +15,4 @@ export * from './ritualChoreography';
 export * from './hanjiMemoryArchive';
 export * from './hanjiArchiveBackup';
 export * from './livingMotion';
+export * from './firstMeetingOnboarding';

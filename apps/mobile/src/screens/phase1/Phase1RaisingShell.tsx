@@ -4,7 +4,7 @@
 // - [H-2] onOpenPostcard / onKeepPostcard 시 lastReceipt를 명시적으로 초기화해 스테일 영수증을 차단한다.
 // - [M-3] quiet(K3 위기/애도 가드)를 전 하위 뷰(Maru · Sheet · Outing · Growth)에 일관 전파한다.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { getLocale, t, type Locale } from '../../i18n';
 import {
   INK_STONE_CATALOG,
@@ -12,17 +12,14 @@ import {
   buildHanjiMemoryArchive,
   buildSafeNightRitualEntry,
   createRitualChoreographer,
-  getOnboardingPresentation,
+  loadFirstMeetingStateSync,
   loadNightRitualEntriesSync,
-  loadOnboardingStateSync,
   localEpochDay,
-  reduceOnboardingState,
   replaceNightRitualEntriesSync,
   resolveAppliedPostcardSeal,
   resolveDefaultStorage,
   restoreHanjiArchiveBackup,
   saveNightRitualEntrySync,
-  saveOnboardingStateSync,
   toLocalDateKey,
   toRaisingWidgetSnapshot,
   usePhase1Raising,
@@ -30,7 +27,6 @@ import {
   type ExportHanjiBackupResult,
   type GentleCareId,
   type GrowthBranchId,
-  type GuiltFreeOnboardingState,
   type HanjiBackupRestoreMode,
   type InkSealId,
   type InkSealState,
@@ -52,8 +48,8 @@ import {
   type SealCornerPosition,
   type SleepTimerOption,
 } from '../../raising';
+import { FirstMeetingScrollOverlay } from '../../raising/FirstMeetingScrollOverlay';
 import { HanjiMemoryArchiveSheet } from '../../raising/HanjiMemoryArchiveSheet';
-import { KText, SANS, SERIF, track } from '../../ui/type';
 import { syncWidgetValue } from '../../widget/sync';
 import {
   HanjiCrossfadeStage,
@@ -159,6 +155,28 @@ export function shouldDispatchNightSlumber(input: {
   readonly recordedForCurrentEntry: boolean;
 }): boolean {
   return input.view === 'night_slumber' && !input.recordedForCurrentEntry;
+}
+
+/** [Phase 8 M-1] quiet 해제 후 동적 세션 래치를 유지하여 Step 2 쓰다듬기 직후 0ms 조기 언마운트를 차단하는 순수 판정 */
+export function resolveFirstMeetingSessionState(input: {
+  readonly enableOnboarding: boolean;
+  readonly effectiveQuiet: boolean;
+  readonly view: Phase1ViewMode;
+  readonly onboardingSessionOpen: boolean;
+  readonly latched: boolean;
+  readonly isFreshUser: boolean;
+}): { readonly showOverlay: boolean; readonly nextLatched: boolean } {
+  if (!input.enableOnboarding || !input.onboardingSessionOpen) {
+    return { showOverlay: false, nextLatched: false };
+  }
+  if (input.effectiveQuiet) {
+    return { showOverlay: false, nextLatched: input.latched };
+  }
+  const canOpenNow = input.view === 'maru' && (input.latched || input.isFreshUser);
+  return {
+    showOverlay: canOpenNow,
+    nextLatched: input.latched || canOpenNow,
+  };
 }
 
 export interface Phase1RaisingShellProps {
@@ -286,8 +304,8 @@ export function Phase1RaisingShell({
     [onboardingStorage],
   );
 
-  const [onboardingState, setOnboardingState] = useState<GuiltFreeOnboardingState>(() =>
-    loadOnboardingStateSync(resolvedOnboardingStorage),
+  const [onboardingSessionOpen, setOnboardingSessionOpen] = useState<boolean>(
+    () => !loadFirstMeetingStateSync(resolvedOnboardingStorage).completed,
   );
 
   const [nightEntries, setNightEntries] = useState<readonly NightRitualEntry[]>(() =>
@@ -435,34 +453,64 @@ export function Phase1RaisingShell({
     setReactionLine(next.reactionLine);
   };
 
-  const handleOnboardingNext = () => {
-    const next = reduceOnboardingState(onboardingState, { type: 'next', nowMs: actionNow() });
-    setOnboardingState(next);
-    saveOnboardingStateSync(resolvedOnboardingStorage, next);
+  const mountedWallMsRef = useRef<number>(Date.now());
+  const isFreshUser =
+    raising.state.lastInteractionAtMs === null && raising.state.care.activeDayKeys.length === 0;
+  const [onboardingSessionLatched, setOnboardingSessionLatched] = useState<boolean>(
+    () =>
+      resolveFirstMeetingSessionState({
+        enableOnboarding,
+        effectiveQuiet,
+        view,
+        onboardingSessionOpen,
+        latched: false,
+        isFreshUser,
+      }).nextLatched,
+  );
+
+  const onboardingDecision = resolveFirstMeetingSessionState({
+    enableOnboarding,
+    effectiveQuiet,
+    view,
+    onboardingSessionOpen,
+    latched: onboardingSessionLatched,
+    isFreshUser,
+  });
+
+  useEffect(() => {
+    if (onboardingDecision.nextLatched && !onboardingSessionLatched) {
+      setOnboardingSessionLatched(true);
+    }
+  }, [onboardingDecision.nextLatched, onboardingSessionLatched]);
+
+  const showOnboardingOverlay = onboardingDecision.showOverlay;
+
+  const firstMeetingClockNow = (): number =>
+    initialNowMs !== undefined
+      ? initialNowMs + Math.max(0, Date.now() - mountedWallMsRef.current)
+      : Date.now();
+
+  const handleFirstMeetingPet = (nowTs: number) => {
+    setOnboardingSessionLatched(true);
+    setCarePulseKey((k) => k + 1);
+    const prevSeals = raising.inkSeals;
+    const tr = raising.gentleCare('pat_head', nowTs);
+    notifyNewlyUnlocked(prevSeals, tr.state.inkSeals);
+    if (tr.effect.type === 'actionApplied' && tr.effect.ok && tr.effect.result) {
+      setReactionLine(localizeActionReaction('pat_head', activeLocale));
+    }
   };
 
-  const handleOnboardingSkip = () => {
-    const next = reduceOnboardingState(onboardingState, { type: 'skipToMaru', nowMs: actionNow() });
-    setOnboardingState(next);
-    saveOnboardingStateSync(resolvedOnboardingStorage, next);
+  const handleFirstMeetingTea = (id: RefreshmentId, nowTs: number) => {
+    setOnboardingSessionLatched(true);
+    setRefreshmentPulseKey((k) => k + 1);
+    const prevSeals = raising.inkSeals;
+    const tr = raising.serveRefreshment(id, nowTs);
+    notifyNewlyUnlocked(prevSeals, tr.state.inkSeals);
+    if (tr.effect.type === 'actionApplied' && tr.effect.ok && tr.effect.result) {
+      setReactionLine(localizeActionReaction(id, activeLocale));
+    }
   };
-
-  const showOnboardingOverlay =
-    enableOnboarding &&
-    !effectiveQuiet &&
-    view === 'maru' &&
-    !onboardingState.completed &&
-    raising.state.lastInteractionAtMs === null &&
-    raising.state.care.activeDayKeys.length === 0;
-
-  const onboardingPres = showOnboardingOverlay
-    ? getOnboardingPresentation({
-        state: onboardingState,
-        locale: activeLocale,
-        reduceMotion,
-        quietMode: effectiveQuiet,
-      })
-    : null;
 
   // [M-1] toRaisingWidgetSnapshot -> syncWidgetValue 실제 위젯 동기화(clock.tzOffsetMin · locale · quiet · 밤 먹빛 유지)
   useEffect(() => {
@@ -794,41 +842,23 @@ export function Phase1RaisingShell({
               onSelectWeatherMood={handleSelectWeatherMood}
               onBackToClassic={handleBackToClassic}
             />
-            {onboardingPres && (
-              <View style={styles.onboardingScrim} testID="phase3-onboarding-overlay">
-                <View style={styles.onboardingCard}>
-                  <KText style={styles.onboardingMeta}>
-                    {t('phase3.onboarding.stepMeta', {
-                      step: onboardingPres.stepNumber,
-                      total: onboardingPres.totalSteps,
-                    })}
-                  </KText>
-                  <KText style={styles.onboardingTitle} serif="title">
-                    {onboardingPres.title}
-                  </KText>
-                  <KText style={styles.onboardingBody}>{onboardingPres.body}</KText>
-                  <View style={styles.onboardingActions}>
-                    <Pressable
-                      onPress={handleOnboardingSkip}
-                      style={styles.onboardingSkipBtn}
-                      accessibilityRole="button"
-                      accessibilityLabel={onboardingPres.skipLabel}
-                      testID="phase3-onboarding-skip-btn"
-                    >
-                      <KText style={styles.onboardingSkipText}>{onboardingPres.skipLabel}</KText>
-                    </Pressable>
-                    <Pressable
-                      onPress={handleOnboardingNext}
-                      style={styles.onboardingNextBtn}
-                      accessibilityRole="button"
-                      accessibilityLabel={onboardingPres.primaryLabel}
-                      testID="phase3-onboarding-next-btn"
-                    >
-                      <KText style={styles.onboardingNextText}>{onboardingPres.primaryLabel}</KText>
-                    </Pressable>
-                  </View>
-                </View>
-              </View>
+            {showOnboardingOverlay && (
+              <FirstMeetingScrollOverlay
+                storage={resolvedOnboardingStorage}
+                choreographer={activeChoreographer}
+                locale={activeLocale}
+                reduceMotion={reduceMotion}
+                quiet={effectiveQuiet}
+                audioEnabled={audioEnabled}
+                hapticsEnabled={hapticsEnabled}
+                now={firstMeetingClockNow}
+                onApplyFirstPet={handleFirstMeetingPet}
+                onApplyFirstTea={handleFirstMeetingTea}
+                onComplete={() => {
+                  setOnboardingSessionOpen(false);
+                  setOnboardingSessionLatched(false);
+                }}
+              />
             )}
             {view === 'sheet' && (
               <RefreshmentCareSheet
@@ -990,76 +1020,5 @@ const styles = StyleSheet.create({
   },
   fill: {
     flex: 1,
-  },
-  onboardingScrim: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    zIndex: 20,
-    backgroundColor: 'rgba(17, 24, 39, 0.34)',
-    justifyContent: 'center',
-    paddingHorizontal: 22,
-  },
-  onboardingCard: {
-    backgroundColor: PHASE1_PALETTE.hanjiSolid,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: PHASE1_PALETTE.inkRule,
-    paddingHorizontal: 20,
-    paddingVertical: 18,
-    gap: 10,
-  },
-  onboardingMeta: {
-    fontFamily: SANS,
-    fontSize: 11,
-    fontWeight: '600',
-    color: PHASE1_PALETTE.inkSub,
-  },
-  onboardingTitle: {
-    fontFamily: SERIF,
-    fontSize: 18,
-    color: PHASE1_PALETTE.ink,
-    letterSpacing: track.serif(18),
-  },
-  onboardingBody: {
-    fontFamily: SANS,
-    fontSize: 13,
-    lineHeight: 20,
-    color: PHASE1_PALETTE.ink,
-  },
-  onboardingActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingTop: 8,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: PHASE1_PALETTE.inkRuleSoft,
-    gap: 10,
-  },
-  onboardingSkipBtn: {
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingHorizontal: 8,
-  },
-  onboardingSkipText: {
-    fontFamily: SANS,
-    fontSize: 12,
-    fontWeight: '600',
-    color: PHASE1_PALETTE.inkSub,
-  },
-  onboardingNextBtn: {
-    minHeight: 44,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    backgroundColor: PHASE1_PALETTE.seal,
-  },
-  onboardingNextText: {
-    fontFamily: SANS,
-    fontSize: 13,
-    fontWeight: '700',
-    color: PHASE1_PALETTE.hanjiSolid,
   },
 });

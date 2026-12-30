@@ -1289,4 +1289,10 @@ export const en: Messages = {
   'phase6.backup.error.invalid_enum_or_id': 'Unknown record identifiers were found in the backup. Current records stay untouched.',
   'phase6.backup.error.crisis_content_blocked': 'Restore paused for safety and nothing was saved. You do not have to carry this alone.',
   'phase6.backup.error.storage_write_failed': 'Could not save to device storage. Current records stay untouched.',
+  'phase8.onboarding.scrollA11y': `${M} first meeting hanji scroll`,
+  'phase8.onboarding.stepMeta': '{step} of {total}',
+  'phase8.onboarding.petZoneA11y': `Pet ${M} gently once`,
+  'phase8.onboarding.teaOfferA11y': 'Offer a warm cup of yuja tea',
+  'phase8.onboarding.skipA11y': 'Skip first meeting and enter the veranda now',
+  'phase8.onboarding.mongVisualA11y': `${M} stretching softly with perked ears`,
 };

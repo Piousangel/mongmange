@@ -1289,6 +1289,12 @@ export const ko = {
   'phase6.backup.error.invalid_enum_or_id': '알 수 없는 항목 식별자가 들어 있어 복원을 멈췄어요. 기존 기록은 그대로예요.',
   'phase6.backup.error.crisis_content_blocked': '안전을 위해 복원을 멈췄고 아무것도 저장하지 않았어요. 혼자 버티지 않아도 괜찮아요.',
   'phase6.backup.error.storage_write_failed': '기기 저장 공간에 기록하지 못해 복원을 멈췄어요. 기존 기록은 그대로예요.',
+  'phase8.onboarding.scrollA11y': '몽망이와의 첫 만남 한지 두루마리',
+  'phase8.onboarding.stepMeta': '{step} / {total}',
+  'phase8.onboarding.petZoneA11y': '몽망이 한 번 쓰다듬기',
+  'phase8.onboarding.teaOfferA11y': '따뜻한 유자차 한 잔 건네기',
+  'phase8.onboarding.skipA11y': '첫 만남 건너뛰고 바로 마루로 들어가기',
+  'phase8.onboarding.mongVisualA11y': '기지개를 켜고 귀를 쫑긋 세운 몽망이',
 } as const;
 
 export type KoMessages = typeof ko;
