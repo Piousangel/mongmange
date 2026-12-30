@@ -121,7 +121,11 @@ export function getOnboardingPresentation(input: {
   readonly quietMode?: boolean;
 }): OnboardingPresentation {
   const locale: Locale = input.locale === 'en' ? 'en' : 'ko';
-  const clamped = Math.max(0, Math.min(ONBOARDING_STEPS.length - 1, input.state.stepIndex));
+  const rawIdx =
+    input.state && typeof input.state.stepIndex === 'number' && Number.isFinite(input.state.stepIndex)
+      ? Math.floor(input.state.stepIndex)
+      : 0;
+  const clamped = Math.max(0, Math.min(ONBOARDING_STEPS.length - 1, rawIdx));
   const step = ONBOARDING_STEPS[clamped]!;
   const calm = input.reduceMotion === true || input.quietMode === true;
 

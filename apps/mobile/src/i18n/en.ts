@@ -1201,4 +1201,11 @@ export const en: Messages = {
   'phase2.slumber.sealMaruA11y': 'Return to Veranda',
   'phase3.postcard.share': 'Share Card',
   'phase3.postcard.shareA11y': 'Share watercolor postcard card',
+  'phase3.weather.clear': 'Clear',
+  'phase3.weather.rain': 'Rain',
+  'phase3.weather.snow': 'Snow',
+  'phase3.weather.mist': 'Mist',
+  'phase3.weather.breeze': 'Breeze',
+  'phase3.weather.a11y': 'Choose {mood} veranda weather',
+  'phase3.onboarding.stepMeta': '{step} of {total}',
 };

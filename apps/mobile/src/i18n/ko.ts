@@ -1201,6 +1201,13 @@ export const ko = {
   'phase2.slumber.sealMaruA11y': '마루로 돌아가기',
   'phase3.postcard.share': '엽서 나누기',
   'phase3.postcard.shareA11y': '수채 엽서 카드 나누기',
+  'phase3.weather.clear': '맑음',
+  'phase3.weather.rain': '비',
+  'phase3.weather.snow': '눈',
+  'phase3.weather.mist': '안개',
+  'phase3.weather.breeze': '바람',
+  'phase3.weather.a11y': '마루 날씨 {mood} 고르기',
+  'phase3.onboarding.stepMeta': '{step} / {total}',
 } as const;
 
 export type KoMessages = typeof ko;

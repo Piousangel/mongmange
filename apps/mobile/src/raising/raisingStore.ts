@@ -908,6 +908,7 @@ export function usePhase1Raising(options?: {
   readonly reduceMotion?: boolean;
   readonly locale?: Locale;
   readonly recentDialogueIds?: readonly string[];
+  readonly dialogueSeed?: number;
 }): UsePhase1RaisingValue {
   const store = options?.store ?? getDefaultPhase1RaisingStore();
   const tzOffsetMin = options?.tzOffsetMin ?? 540;
@@ -967,6 +968,11 @@ export function usePhase1Raising(options?: {
     const intimacy = primaryVisitor
       ? (state.friendVisits.intimacyByFriend[primaryVisitor.friendId] ?? 0)
       : state.care.totalHeartWarmth;
+    const baseSeed = Number.isFinite(currentDayKey) ? currentDayKey : 0;
+    const extraSeed =
+      typeof options?.dialogueSeed === 'number' && Number.isFinite(options.dialogueSeed)
+        ? Math.floor(options.dialogueSeed)
+        : 0;
     return selectMungsilDialogue({
       characterId,
       season: seasonalMoment.season,
@@ -975,13 +981,14 @@ export function usePhase1Raising(options?: {
       intimacy,
       absenceDays,
       recentIds: options?.recentDialogueIds,
-      seed: Number.isFinite(currentDayKey) ? currentDayKey : 0,
+      seed: baseSeed + extraSeed,
       locale: activeLocale,
       quietMode: options?.quiet,
     });
   }, [
     options?.quiet,
     options?.recentDialogueIds,
+    options?.dialogueSeed,
     dayVisits.visitors,
     state.friendVisits.intimacyByFriend,
     state.care.totalHeartWarmth,

@@ -8,6 +8,8 @@ import { isValidEpochMs } from './refreshments';
 
 const DEFAULT_KST_OFFSET_MIN = 540;
 const FALLBACK_EPOCH_MS = Date.UTC(2026, 11, 22, 3, 0, 0); // 2026-12-22 12:00 KST (Dongji)
+// JS Date upper bound minus max +/-14h timezone offset (M-3 Invalid Date guard)
+const MAX_SAFE_DATE_MS = 8_640_000_000_000_000 - 14 * 3_600_000;
 
 export const SEASONAL_SEASONS = ['spring', 'summer', 'autumn', 'winter'] as const;
 export type SeasonalSeasonId = (typeof SEASONAL_SEASONS)[number];
@@ -170,13 +172,18 @@ function normalizeTz(tzOffsetMin?: number): number {
   return DEFAULT_KST_OFFSET_MIN;
 }
 
+// nowMs <= 0 or > MAX_SAFE_DATE_MS (including NaN/Infinity/1e16/MAX_SAFE_INTEGER) deterministically falls back to FALLBACK_EPOCH_MS (Dongji midday).
 function localCalendarParts(nowMs: number, tzOffsetMin?: number): {
   readonly month: number;
   readonly day: number;
   readonly hour: number;
 } {
-  const safeMs = isValidEpochMs(nowMs) ? nowMs : FALLBACK_EPOCH_MS;
-  const shifted = new Date(safeMs + normalizeTz(tzOffsetMin) * 60_000);
+  const tz = normalizeTz(tzOffsetMin);
+  const safeMs = isValidEpochMs(nowMs) && nowMs <= MAX_SAFE_DATE_MS ? nowMs : FALLBACK_EPOCH_MS;
+  let shifted = new Date(safeMs + tz * 60_000);
+  if (!Number.isFinite(shifted.getTime())) {
+    shifted = new Date(FALLBACK_EPOCH_MS + tz * 60_000);
+  }
   return {
     month: shifted.getUTCMonth() + 1,
     day: shifted.getUTCDate(),

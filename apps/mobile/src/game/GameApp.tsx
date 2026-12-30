@@ -2,7 +2,7 @@
 // 화면은 sim 상태에서 고르고, 손이 한 일은 모두 sim 이벤트로 보낸다. 효과(effects)는 소리·햅틱·한 줄 문구·알림으로 나눈다.
 import { PALETTE, bodyScaleOf, cardMongSpec, sim, v3, type AttachLevel, type RawPoint, type StrokeRecord } from '@mong/core';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, AppState, BackHandler, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { AccessibilityInfo, AppState, BackHandler, Platform, Pressable, ScrollView, Share, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { sound, useSoundSettings } from '../audio/sound';
 import { haptics, triggerHaptic } from '../feedback/haptics';
@@ -17,6 +17,7 @@ import { MoodInkSheet } from '../screens/day/MoodInkSheet';
 import { WalkMungsilSheet } from '../screens/day/WalkMungsilSheet';
 import { StageAShell } from '../screens/stageA/StageAShell';
 import { Phase1RaisingShell, type Phase1ViewMode } from '../screens/phase1/Phase1RaisingShell';
+import type { ManualWeatherMood, PostcardShareExportResult } from '../raising';
 import { getStageAState } from '../screens/stageA/stageAStore';
 import { evaluateDayStudioGuard } from '../dayStudio/dayStudioGuard';
 import {
@@ -52,7 +53,7 @@ import { StrokeScreen } from '../screens/StrokeScreen';
 import { SANS, SERIF, layout, styles as ui } from '../screens/ui';
 import { KText, track } from '../ui/type';
 import { PARAMS } from '../render/clock';
-import { isReduceMotion, useSyncReduceMotion } from '../render/reduceMotion';
+import { isReduceMotion, useReduceMotion, useSyncReduceMotion } from '../render/reduceMotion';
 import { WaterRelease } from '../render/WaterRelease';
 import { useLater } from '../lib/useLater';
 import { syncWidgetValue } from '../widget/sync';
@@ -146,6 +147,18 @@ const DEV_MENU = devMenuMode({ dev: __DEV__, internalTest: INTERNAL_TEST });
 export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: string) => void; onStatusBarStyle?: (style: 'light' | 'dark') => void }) {
   ensureBoot();
   useSyncReduceMotion();
+  const reduceMotionEnabled = useReduceMotion();
+  const [phase3WeatherMood, setPhase3WeatherMood] = useState<ManualWeatherMood>('clear');
+  const handlePhase3SharePostcard = useCallback((result: PostcardShareExportResult) => {
+    if (!result.ok) return;
+    recordPostcardShared();
+    if (typeof Share?.share === 'function') {
+      void Share.share({
+        title: result.card.shareSheet.title,
+        message: result.card.shareSheet.message,
+      }).catch(() => undefined);
+    }
+  }, []);
   const locale = useLocale();
   const localeRef = useRef(locale);
   localeRef.current = locale;
@@ -1760,6 +1773,10 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
             mongName={state.name?.text ?? undefined}
             tzOffsetMin={tzOffsetNow()}
             locale={locale}
+            weatherMood={phase3WeatherMood}
+            onSelectWeatherMood={setPhase3WeatherMood}
+            reduceMotion={reduceMotionEnabled}
+            onSharePostcard={handlePhase3SharePostcard}
             onCrisisTriggered={() => {
               const nextCrisis = markCrisisDay(crisisSessionRef.current, state.dayIndex);
               if (nextCrisis !== crisisSessionRef.current) {
