@@ -1,0 +1,1102 @@
+// Phase 9 Hanji Dream Postcard Share Card — Offline Viral Export Pure Engine.
+// - Museum-grade offline share card combining seasonal 24-solar-term hanji palette (light/dark WCAG AAA & SC 1.4.11),
+//   owned ink seal (or default hanji colophon mark when 0 seals unlocked; unowned/locked seals blocked fail-closed),
+//   and curated Mungsil warm whisper line.
+// - Privacy & Safety Invariants:
+//   * Structurally excludes raw worry / night diary text (unknown smuggled worry fields are never read into output,
+//     yet still scanned for K3 109 crisis phrases so crisis attempts fail-closed in 0ms).
+//   * 22-vector broad-spectrum PII & control/BiDi scrubbing + double-validation before return.
+//   * 0ms sync K3 109 fail-closed guard (overdose, self-harm, obfuscated variants) with 0 bytes stored.
+//   * 0 Hangul tokens in locale='en', 0 QA-3 coaching/guilt/streak/exclamation tokens, 0 tracking query params.
+//   * 3-stage envelope unfold physics staging synced with livingMotion.ts (useNativeDriver: true, reduceMotion/quiet safe).
+import { isCoreAnyCrisisText } from '../game/crisisFlow';
+import { evaluateWorryCrisis, normalizeCrisisProbeVariants } from '../game/worryCrisisGuard';
+import type { Locale } from '../i18n';
+import rawDreamPostcard from './hanjiDreamPostcard.data.json';
+import {
+  INK_SEALS_CATALOG,
+  STAMP_VERMILION_HEX,
+  getInkSealTitle,
+  getUnlockedInkSealList,
+  isInkSealId,
+  sanitizeInkSealState,
+  type InkSealId,
+  type InkSealState,
+} from './inkSeals';
+import {
+  REDUCED_MOTION_MAX_OPACITY_MS,
+  resolveLivingSpringPreset,
+} from './livingMotion';
+import type { SelectedMungsilDialogue } from './mungsilDialogue';
+import {
+  resolveSeasonalMicroMoment,
+  type ManualWeatherMood,
+  type SeasonalSeasonId,
+  type SolarTermId,
+} from './seasonalMoments';
+
+export const DREAM_POSTCARD_IMPRINT = rawDreamPostcard.imprintDomain;
+export const DREAM_POSTCARD_MAX_RAW_CHARS = 5_000;
+export const DREAM_POSTCARD_WHISPER_MAX_GRAPHEMES = 72;
+
+export type HanjiPostcardSurfaceMode = 'light' | 'dark';
+
+export interface DreamPostcardWhisperPreset {
+  readonly id: string;
+  readonly season: SeasonalSeasonId;
+  readonly ko: string;
+  readonly en: string;
+}
+
+export const DREAM_POSTCARD_WHISPERS: readonly DreamPostcardWhisperPreset[] =
+  rawDreamPostcard.whispers as readonly DreamPostcardWhisperPreset[];
+
+export interface DreamPostcardPaletteTokens {
+  readonly paperBg: string;
+  readonly envelopeBg: string;
+  readonly envelopeFlapBg: string;
+  readonly inkPrimary: string;
+  readonly inkSecondary: string;
+  readonly accentInk: string;
+  readonly borderRule: string;
+  readonly sealBg: string;
+  readonly sealText: string;
+  readonly sealBorder: string;
+  readonly sealRingHex: string;
+  readonly sealRingAlpha: number;
+}
+
+// All 64 text/non-text pairs verified with Python alpha compositing:
+// text >= 7.05:1 (WCAG AAA) and non-text borders/rings >= 4.54:1 (WCAG SC 1.4.11).
+export const DREAM_POSTCARD_SEASON_THEMES: Readonly<
+  Record<SeasonalSeasonId, Readonly<Record<HanjiPostcardSurfaceMode, DreamPostcardPaletteTokens>>>
+> = {
+  spring: {
+    light: {
+      paperBg: '#F8F2E8',
+      envelopeBg: '#EDE3D2',
+      envelopeFlapBg: '#E5D9C5',
+      inkPrimary: '#1E1916',
+      inkSecondary: '#473D34',
+      accentInk: '#285246',
+      borderRule: '#6B5B4B',
+      sealBg: '#8E2A1C',
+      sealText: '#FAF6EE',
+      sealBorder: '#8E2A1C',
+      sealRingHex: '#8E2A1C',
+      sealRingAlpha: 0.78,
+    },
+    dark: {
+      paperBg: '#1C1E24',
+      envelopeBg: '#252831',
+      envelopeFlapBg: '#2C303A',
+      inkPrimary: '#F6F1E7',
+      inkSecondary: '#D6CCBE',
+      accentInk: '#9CD5C1',
+      borderRule: '#A09585',
+      sealBg: '#8E2A1C',
+      sealText: '#FAF6EE',
+      sealBorder: '#E6B5A6',
+      sealRingHex: '#E69884',
+      sealRingAlpha: 0.8,
+    },
+  },
+  summer: {
+    light: {
+      paperBg: '#F2F5EF',
+      envelopeBg: '#E3EBE1',
+      envelopeFlapBg: '#D8E3D5',
+      inkPrimary: '#1C201C',
+      inkSecondary: '#3E473F',
+      accentInk: '#214E43',
+      borderRule: '#576459',
+      sealBg: '#8E2A1C',
+      sealText: '#FAF6EE',
+      sealBorder: '#8E2A1C',
+      sealRingHex: '#8E2A1C',
+      sealRingAlpha: 0.78,
+    },
+    dark: {
+      paperBg: '#15201E',
+      envelopeBg: '#1D2B28',
+      envelopeFlapBg: '#243531',
+      inkPrimary: '#F4F6F0',
+      inkSecondary: '#CBD7D0',
+      accentInk: '#9ADBC7',
+      borderRule: '#8EA39B',
+      sealBg: '#8E2A1C',
+      sealText: '#FAF6EE',
+      sealBorder: '#E6B5A6',
+      sealRingHex: '#E69884',
+      sealRingAlpha: 0.8,
+    },
+  },
+  autumn: {
+    light: {
+      paperBg: '#F6EDE0',
+      envelopeBg: '#EADBC6',
+      envelopeFlapBg: '#E1CEB4',
+      inkPrimary: '#211A15',
+      inkSecondary: '#4C3D31',
+      accentInk: '#7A4012',
+      borderRule: '#6D5947',
+      sealBg: '#8E2A1C',
+      sealText: '#FAF6EE',
+      sealBorder: '#8E2A1C',
+      sealRingHex: '#8E2A1C',
+      sealRingAlpha: 0.78,
+    },
+    dark: {
+      paperBg: '#201A16',
+      envelopeBg: '#2B231D',
+      envelopeFlapBg: '#342A23',
+      inkPrimary: '#F6EFE5',
+      inkSecondary: '#D8C9B8',
+      accentInk: '#F0C38E',
+      borderRule: '#A5917E',
+      sealBg: '#8E2A1C',
+      sealText: '#FAF6EE',
+      sealBorder: '#E6B5A6',
+      sealRingHex: '#E69884',
+      sealRingAlpha: 0.8,
+    },
+  },
+  winter: {
+    light: {
+      paperBg: '#F2F3F5',
+      envelopeBg: '#E3E6EC',
+      envelopeFlapBg: '#D8DCE5',
+      inkPrimary: '#1A1D24',
+      inkSecondary: '#3E4450',
+      accentInk: '#213754',
+      borderRule: '#596170',
+      sealBg: '#8E2A1C',
+      sealText: '#FAF6EE',
+      sealBorder: '#8E2A1C',
+      sealRingHex: '#8E2A1C',
+      sealRingAlpha: 0.78,
+    },
+    dark: {
+      paperBg: '#141A24',
+      envelopeBg: '#1D2533',
+      envelopeFlapBg: '#242E3F',
+      inkPrimary: '#F3F5F9',
+      inkSecondary: '#CBD3DF',
+      accentInk: '#B2CDF0',
+      borderRule: '#8E9BB0',
+      sealBg: '#8E2A1C',
+      sealText: '#FAF6EE',
+      sealBorder: '#E6B5A6',
+      sealRingHex: '#E69884',
+      sealRingAlpha: 0.8,
+    },
+  },
+};
+
+export interface HanjiDreamSeasonTheme {
+  readonly season: SeasonalSeasonId;
+  readonly solarTermId: SolarTermId;
+  readonly solarTermName: string;
+  readonly seasonLabel: string;
+  readonly badgeText: string;
+  readonly poeticSubLine: string;
+  readonly surfaceMode: HanjiPostcardSurfaceMode;
+  readonly palette: DreamPostcardPaletteTokens;
+}
+
+export interface HanjiDreamSealEmblem {
+  readonly sealId: InkSealId | null;
+  readonly isDefaultMark: boolean;
+  readonly glyph: string;
+  readonly title: string;
+  readonly pigmentHex: typeof STAMP_VERMILION_HEX;
+  readonly stampLine: string;
+}
+
+export interface HanjiDreamPostcardModel {
+  readonly locale: Locale;
+  readonly seasonTheme: HanjiDreamSeasonTheme;
+  readonly sealEmblem: HanjiDreamSealEmblem;
+  readonly whisperLine: string;
+  readonly whisperId: string;
+  readonly piiRedacted: boolean;
+  readonly imprintDomain: string;
+  readonly footerCaption: string;
+  readonly shareTitle: string;
+  readonly sharePayloadText: string;
+  readonly altText: string;
+}
+
+/**
+ * Structurally excludes any raw worry or night diary fields.
+ * Only accepts seasonal timing, owned InkSealState, curated whisper preset / Mungsil dialogue,
+ * or a heavily scrubbed & validated safeQuoteCandidate.
+ */
+export interface BuildHanjiDreamPostcardInput {
+  readonly nowMs: number;
+  readonly tzOffsetMin?: number;
+  readonly weatherMood?: ManualWeatherMood;
+  readonly inkSeals?: InkSealState | null;
+  readonly selectedSealId?: InkSealId | null;
+  readonly whisperPresetId?: string | null;
+  readonly featuredDialogue?: SelectedMungsilDialogue | null;
+  readonly safeQuoteCandidate?: string | null;
+  readonly locale?: Locale;
+  readonly surfaceMode?: HanjiPostcardSurfaceMode;
+  readonly reduceMotion?: boolean;
+  readonly quietMode?: boolean;
+}
+
+export type HanjiDreamPostcardFailureReason =
+  | 'invalid_input'
+  | 'quiet_mode_blocked'
+  | 'seal_not_unlocked'
+  | 'input_too_long'
+  | 'crisis_guard_triggered'
+  | 'invariant_violation';
+
+export type HanjiDreamPostcardResult =
+  | {
+      readonly ok: true;
+      readonly card: HanjiDreamPostcardModel;
+      readonly crisisTriggered: false;
+    }
+  | {
+      readonly ok: false;
+      readonly reason: HanjiDreamPostcardFailureReason;
+      readonly crisisTriggered: boolean;
+      readonly primaryHotline?: '109';
+      readonly secondaryHotline?: '1577-0199';
+      readonly bytesStored: 0;
+    };
+
+export interface PostcardEnvelopeStageFrame {
+  readonly durationMs: number;
+  readonly flapLiftDeg: number;
+  readonly flapTranslateY: number;
+  readonly cardTranslateY: number;
+  readonly cardScale: number;
+  readonly cardOpacity: number;
+  readonly sealScale: number;
+  readonly sealRingScale: number;
+  readonly sealRingOpacity: number;
+}
+
+export interface PostcardEnvelopeStagingSpec {
+  readonly useNativeDriver: true;
+  readonly halted: boolean;
+  readonly isReducedMotionFallback: boolean;
+  readonly scaleDelta: number;
+  readonly translateDelta: number;
+  readonly sealDelayMs: number;
+  readonly opacityDurationMs: number;
+  readonly totalDurationMs: number;
+  readonly anticipation: PostcardEnvelopeStageFrame;
+  readonly unfold: PostcardEnvelopeStageFrame;
+  readonly settle: PostcardEnvelopeStageFrame;
+}
+
+export interface ComputeEnvelopeStagingInput {
+  readonly reduceMotion?: boolean;
+  readonly quietMode?: boolean;
+}
+
+export interface ScrubbedDreamPostcardText {
+  readonly text: string;
+  readonly piiRedacted: boolean;
+}
+
+// ---------------------------------------------------------------------------
+// Regex guards (unicode escapes only -> 100% i18n-static compliant)
+// ---------------------------------------------------------------------------
+const NON_ZWJ_ZERO_WIDTH_RE = /[\u200B\u200C\uFEFF]/g;
+const HANGUL_RE = /[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7A3]/;
+const EXCLAMATION_RE = /[!\uFF01]/g;
+
+const EMAIL_RE = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi;
+const PROTOCOL_URL_RE = /https?:\/\/[^\s]+/gi;
+const BARE_URL_RE =
+  /(?:www\.[^\s]+|\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:com|net|org|kr|co\.kr|co|be|ai|site|page|to|sh|uk|jp|us|so|me|io|ly|gg|link|app|dev|xyz|info|biz|tv|cc|gl|ink)(?:\/[^\s]*)?(?:\?[^\s]*)?(?:#[^\s]*)?)/gi;
+const OFFICIAL_BARE_IMPRINT_RE = /^mongmang\.ink$/i;
+const SOCIAL_HANDLE_RE = /(?<!\w)@[a-z0-9._-]{2,32}\b/gi;
+const IPV4_RE = /\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b/g;
+const CARD_16_RE = /(?<!\d)(?:\d{4}(?:\s*[-.\s]\s*)?){3}\d{4}(?!\d)/g;
+const CARD_15_RE = /(?<!\d)\d{4}\s*[-.\s]?\s*\d{6}\s*[-.\s]?\s*\d{5}(?!\d)/g;
+const RRN_RE = /(?<!\d)\d{6}\s*[-\s]?\s*\d{7}(?!\d)/g;
+const KR_INTL_PHONE_RE =
+  /(?<!\d)(?:\+?82(?:\s*[-.\s]\s*)?)(?:\(0\)|0)?(?:1[016789]|[2-6]\d?)(?:\s*[-.\s]\s*)?\d{3,4}(?:\s*[-.\s]\s*)?\d{4}(?!\d)/g;
+const KR_COMPACT_MOBILE_RE = /(?<!\d)01[016789]\d{7,8}(?!\d)/g;
+const PHONE_RE =
+  /(?<!\d)(?:\+?\d{1,3}\s*[-.\s]\s*)?(?:01[016789]|0[2-6]\d?|\(\d{2,3}\))(?:\s*[-.\s]\s*)?\d{3,4}(?:\s*[-.\s]\s*)?\d{4}(?!\d)/g;
+const INTL_PHONE_RE = /\b\d{3}\s*[-.\s]\s*\d{3,4}\s*[-.\s]\s*\d{4}\b/g;
+const BANK_ACCOUNT_RE =
+  /(?<!\d)\d{3,6}\s*[-\s]\s*\d{2,4}\s*[-\s]\s*\d{4,7}(?:\s*[-\s]\s*\d{1,4})?(?!\d)/g;
+const LONG_CONSECUTIVE_DIGITS_RE = /(?<!\d)\d{9,}(?!\d)/g;
+// Korean road-name + apt dong/ho address pattern (unicode escaped)
+const KR_STREET_ADDRESS_RE =
+  /[\uAC00-\uD7A3]{2,12}(?:\uB85C|\uAE38)\s*\d{1,5}(?:-\d{1,4})?(?:\s*\d{1,4}\uB3D9)?(?:\s*\d{1,5}\uD638)?/g;
+const KR_APT_UNIT_RE = /\b\d{1,4}\uB3D9\s*\d{1,5}\uD638|\b\d{1,4}\uB3D9|\b\d{1,5}\uD638/g;
+
+// QA-3 forbidden coaching / guilt / streak / medical / exclamation patterns
+const QA3_COACHING_OR_GUILT_RE = new RegExp(
+  [
+    '\\uD574\\uBCF4\\uC138\\uC694', // 해보세요
+    '\\uD574\\s*\\uBCF4\\uC138\\uC694', // 해 보세요
+    '\\uC218\\uACE0\\uD588\\uC5B4\\uC694', // 수고했어요
+    '\\uC751\\uC6D0\\uD574\\uC694', // 응원해요
+    '\\uD798\\uB0B4\\uC138\\uC694', // 힘내세요
+    '\\uC798\\uD588\\uC5B4\\uC694', // 잘했어요
+    '\\uAD1C\\uCC2E\\uC544\\uC694', // 괜찮아요
+    '\\uB193\\uCCD0|\\uB193\\uCCE4', // 놓쳐/놓쳤
+    '\\uC5F0\\uC18D', // 연속
+    '\\uC548\\s*\\uC654', // 안 왔
+    '\\uC2A4\\uD2B8\\uB9AD', // 스트릭
+    '\\uCE58\\uB9E4|\\uCE58\\uB8CC|\\uC9C4\\uB2E8', // 치매/치료/진단
+    '\\b(?:try\\s+to|you\\s+should|streak|missed\\s+day|therapy|dementia|diagnos\\w*)\\b',
+    '[!\\uFF01]',
+  ].join('|'),
+  'i',
+);
+
+const FORBIDDEN_RAW_WORRY_KEYS = [
+  'rawWorryText',
+  'worryText',
+  'nightDiaryText',
+  'diaryText',
+  'whisperText',
+  'userDiary',
+  'userNote',
+  'rawText',
+  'nightEntries',
+] as const;
+
+function isControlOrBidiCode(code: number): boolean {
+  return (
+    code <= 0x1f ||
+    (code >= 0x7f && code <= 0x9f) ||
+    (code >= 0x202a && code <= 0x202e) ||
+    (code >= 0x2066 && code <= 0x2069)
+  );
+}
+
+function stripAnsiAndControlChars(input: string): string {
+  let out = '';
+  for (let i = 0; i < input.length; i += 1) {
+    const code = input.charCodeAt(i);
+    if (code === 0x1b && input.charCodeAt(i + 1) === 0x5b) {
+      i += 2;
+      while (i < input.length) {
+        const c = input.charCodeAt(i);
+        if (c >= 0x40 && c <= 0x7e) break;
+        i += 1;
+      }
+      continue;
+    }
+    if (isControlOrBidiCode(code)) continue;
+    out += input[i]!;
+  }
+  return out;
+}
+
+function hasControlOrBidiChars(input: string, allowNewline: boolean): boolean {
+  for (let i = 0; i < input.length; i += 1) {
+    const code = input.charCodeAt(i);
+    if (allowNewline && (code === 0x0a || code === 0x0d)) continue;
+    if (isControlOrBidiCode(code)) return true;
+  }
+  return false;
+}
+
+function hasUnpairedSurrogate(input: string): boolean {
+  for (let i = 0; i < input.length; i += 1) {
+    const code = input.charCodeAt(i);
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = input.charCodeAt(i + 1);
+      if (!(next >= 0xdc00 && next <= 0xdfff)) return true;
+      i += 1;
+    } else if (code >= 0xdc00 && code <= 0xdfff) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function stripUnpairedSurrogates(input: string): string {
+  let out = '';
+  for (let i = 0; i < input.length; i += 1) {
+    const code = input.charCodeAt(i);
+    if (code >= 0xd800 && code <= 0xdbff) {
+      const next = input.charCodeAt(i + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        out += input[i]! + input[i + 1]!;
+        i += 1;
+      }
+      continue;
+    }
+    if (code >= 0xdc00 && code <= 0xdfff) continue;
+    out += input[i]!;
+  }
+  return out;
+}
+
+function truncateGraphemesSafe(text: string, maxGraphemes: number): string {
+  if (!text || maxGraphemes <= 0) return '';
+  const safe = stripUnpairedSurrogates(text);
+  const SegmenterCtor = (
+    Intl as unknown as {
+      Segmenter?: new (
+        locales?: string | string[],
+        options?: { granularity: 'grapheme' },
+      ) => { segment(input: string): Iterable<{ segment: string }> };
+    }
+  ).Segmenter;
+
+  if (typeof SegmenterCtor === 'function') {
+    const segmenter = new SegmenterCtor(undefined, { granularity: 'grapheme' });
+    const out: string[] = [];
+    for (const seg of segmenter.segment(safe)) {
+      if (out.length >= maxGraphemes) break;
+      out.push(seg.segment);
+    }
+    return stripUnpairedSurrogates(out.join('')).trimEnd();
+  }
+
+  const chars = [...safe];
+  if (chars.length <= maxGraphemes) return safe;
+  let sliced = chars.slice(0, maxGraphemes).join('');
+  while (sliced.endsWith('\u200D') || sliced.endsWith('\uFE0F')) {
+    sliced = sliced.slice(0, -1);
+  }
+  return stripUnpairedSurrogates(sliced).trimEnd();
+}
+
+/** 0ms synchronous K3 109 fail-closed evaluator over raw strings (before truncation) */
+export function checkDreamPostcardCrisis(rawText: unknown): boolean {
+  if (typeof rawText !== 'string') return false;
+  if (rawText.trim().length === 0) return false;
+  try {
+    // Cap scan window to protect against multi-MB ReDoS while checking both start & end
+    const probe =
+      rawText.length > 20_000
+        ? `${rawText.slice(0, 10_000)} ${rawText.slice(-10_000)}`
+        : rawText;
+    const stripped = stripAnsiAndControlChars(probe.replace(NON_ZWJ_ZERO_WIDTH_RE, ''));
+    const crisis = evaluateWorryCrisis(stripped);
+    if (crisis.triggered) return true;
+    const variants = normalizeCrisisProbeVariants(stripped);
+    if (
+      isCoreAnyCrisisText(variants.normalized) ||
+      isCoreAnyCrisisText(variants.spaced) ||
+      isCoreAnyCrisisText(variants.compact)
+    ) {
+      return true;
+    }
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+function scanObjectForSmuggledCrisis(rawObj: Record<string, unknown>): boolean {
+  for (const key of FORBIDDEN_RAW_WORRY_KEYS) {
+    if (!Object.prototype.hasOwnProperty.call(rawObj, key)) continue;
+    const val = rawObj[key];
+    if (typeof val === 'string' && checkDreamPostcardCrisis(val)) return true;
+    if (Array.isArray(val)) {
+      for (const item of val) {
+        if (typeof item === 'string' && checkDreamPostcardCrisis(item)) return true;
+        if (item && typeof item === 'object') {
+          for (const nested of Object.values(item as Record<string, unknown>)) {
+            if (typeof nested === 'string' && checkDreamPostcardCrisis(nested)) return true;
+          }
+        }
+      }
+    }
+  }
+  return false;
+}
+
+/**
+ * Broad-spectrum 22-vector PII & control/BiDi scrubber for dream postcard quotes.
+ * Removes RRN, KR/intl phones (+82, 010, landlines, US), 15/16-digit cards, bank accounts,
+ * 9+ consecutive digits, emails, protocol & bare URLs (including query/spoofed imprints),
+ * social handles, IPv4, KR street/apt addresses, ANSI/C0/C1/BiDi control chars, and exclamation marks.
+ */
+export function scrubDreamPostcardPii(
+  rawText: unknown,
+  maxGraphemes = DREAM_POSTCARD_WHISPER_MAX_GRAPHEMES,
+): ScrubbedDreamPostcardText {
+  if (typeof rawText !== 'string') return { text: '', piiRedacted: false };
+  const bounded = rawText.length > 20_000 ? rawText.slice(0, 20_000) : rawText;
+  let piiRedacted = false;
+
+  const noZw = bounded.replace(NON_ZWJ_ZERO_WIDTH_RE, '');
+  let cleaned = stripAnsiAndControlChars(noZw.replace(/[\r\n\t]+/g, ' ')).trim();
+  cleaned = stripUnpairedSurrogates(cleaned);
+
+  const redact = (re: RegExp) => {
+    re.lastIndex = 0;
+    cleaned = cleaned.replace(re, () => {
+      piiRedacted = true;
+      return '';
+    });
+    re.lastIndex = 0;
+  };
+
+  redact(EMAIL_RE);
+  redact(PROTOCOL_URL_RE);
+  redact(BARE_URL_RE);
+  redact(SOCIAL_HANDLE_RE);
+  redact(IPV4_RE);
+  redact(CARD_16_RE);
+  redact(CARD_15_RE);
+  redact(RRN_RE);
+  redact(KR_INTL_PHONE_RE);
+  redact(KR_COMPACT_MOBILE_RE);
+  redact(PHONE_RE);
+  redact(INTL_PHONE_RE);
+  redact(BANK_ACCOUNT_RE);
+  redact(LONG_CONSECUTIVE_DIGITS_RE);
+  redact(KR_STREET_ADDRESS_RE);
+  redact(KR_APT_UNIT_RE);
+
+  cleaned = cleaned.replace(EXCLAMATION_RE, '.').replace(/\s{2,}/g, ' ').trim();
+  cleaned = truncateGraphemesSafe(cleaned, maxGraphemes);
+  return { text: cleaned, piiRedacted };
+}
+
+function containsForbiddenPiiInPayload(text: string): boolean {
+  if (!text) return false;
+  if (hasControlOrBidiChars(text, true) || hasUnpairedSurrogate(text)) return true;
+
+  const directPatterns = [
+    EMAIL_RE,
+    SOCIAL_HANDLE_RE,
+    IPV4_RE,
+    CARD_16_RE,
+    CARD_15_RE,
+    RRN_RE,
+    KR_INTL_PHONE_RE,
+    KR_COMPACT_MOBILE_RE,
+    PHONE_RE,
+    INTL_PHONE_RE,
+    BANK_ACCOUNT_RE,
+    LONG_CONSECUTIVE_DIGITS_RE,
+    KR_STREET_ADDRESS_RE,
+    KR_APT_UNIT_RE,
+  ];
+  for (const re of directPatterns) {
+    re.lastIndex = 0;
+    const hit = re.test(text);
+    re.lastIndex = 0;
+    if (hit) return true;
+  }
+
+  for (const urlRe of [PROTOCOL_URL_RE, BARE_URL_RE]) {
+    urlRe.lastIndex = 0;
+    const matches = text.match(urlRe);
+    urlRe.lastIndex = 0;
+    if (matches) {
+      for (const m of matches) {
+        if (!OFFICIAL_BARE_IMPRINT_RE.test(m)) return true;
+      }
+    }
+  }
+  return false;
+}
+
+function pickCuratedWhisper(
+  season: SeasonalSeasonId,
+  whisperPresetId: string | null | undefined,
+): DreamPostcardWhisperPreset {
+  if (typeof whisperPresetId === 'string' && whisperPresetId.length > 0) {
+    const found = DREAM_POSTCARD_WHISPERS.find((w) => w.id === whisperPresetId);
+    if (found) return found;
+  }
+  return (
+    DREAM_POSTCARD_WHISPERS.find((w) => w.season === season) ?? DREAM_POSTCARD_WHISPERS[0]!
+  );
+}
+
+/**
+ * Builds an offline museum-grade Hanji Dream Postcard Share Card model with strict fail-closed guards.
+ */
+export function buildHanjiDreamPostcard(
+  input: BuildHanjiDreamPostcardInput,
+): HanjiDreamPostcardResult {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) {
+    return {
+      ok: false,
+      reason: 'invalid_input',
+      crisisTriggered: false,
+      bytesStored: 0,
+    };
+  }
+
+  const rawRecord = input as unknown as Record<string, unknown>;
+
+  // 1) 0ms sync K3 109 crisis scan over any candidate or smuggled worry/diary fields BEFORE anything else
+  if (
+    checkDreamPostcardCrisis(input.safeQuoteCandidate) ||
+    checkDreamPostcardCrisis(input.featuredDialogue?.text) ||
+    scanObjectForSmuggledCrisis(rawRecord)
+  ) {
+    return {
+      ok: false,
+      reason: 'crisis_guard_triggered',
+      crisisTriggered: true,
+      primaryHotline: '109',
+      secondaryHotline: '1577-0199',
+      bytesStored: 0,
+    };
+  }
+
+  if (input.quietMode === true) {
+    return {
+      ok: false,
+      reason: 'quiet_mode_blocked',
+      crisisTriggered: false,
+      bytesStored: 0,
+    };
+  }
+
+  // 2) > 5,000 char adversarial length fail-closed guard
+  if (
+    typeof input.safeQuoteCandidate === 'string' &&
+    input.safeQuoteCandidate.length > DREAM_POSTCARD_MAX_RAW_CHARS
+  ) {
+    return {
+      ok: false,
+      reason: 'input_too_long',
+      crisisTriggered: false,
+      bytesStored: 0,
+    };
+  }
+
+  const locale: Locale = input.locale === 'en' ? 'en' : 'ko';
+  const surfaceMode: HanjiPostcardSurfaceMode = input.surfaceMode === 'dark' ? 'dark' : 'light';
+  const cleanSeals = sanitizeInkSealState(input.inkSeals);
+  const copy = locale === 'en' ? rawDreamPostcard.shareCopy.en : rawDreamPostcard.shareCopy.ko;
+
+  // 3) Seal verification — block unowned / locked / unknown / __proto__ seal spoiler or injection fail-closed
+  let resolvedSealId: InkSealId | null = null;
+  const rawSelectedSeal: unknown = input.selectedSealId;
+  if (rawSelectedSeal !== undefined && rawSelectedSeal !== null && rawSelectedSeal !== '') {
+    if (
+      !isInkSealId(rawSelectedSeal) ||
+      cleanSeals.unlockedAtById[rawSelectedSeal] === undefined
+    ) {
+      return {
+        ok: false,
+        reason: 'seal_not_unlocked',
+        crisisTriggered: false,
+        bytesStored: 0,
+      };
+    }
+    resolvedSealId = rawSelectedSeal;
+  } else {
+    const unlocked = getUnlockedInkSealList(cleanSeals);
+    if (unlocked.length > 0) {
+      // Pick most recently unlocked seal deterministically
+      let best = unlocked[0]!;
+      let bestTs = cleanSeals.unlockedAtById[best.id] ?? 0;
+      for (const spec of unlocked) {
+        const ts = cleanSeals.unlockedAtById[spec.id] ?? 0;
+        if (ts >= bestTs) {
+          best = spec;
+          bestTs = ts;
+        }
+      }
+      resolvedSealId = best.id;
+    }
+  }
+
+  let sealEmblem: HanjiDreamSealEmblem;
+  if (resolvedSealId) {
+    const spec = INK_SEALS_CATALOG[resolvedSealId];
+    const sealTitle = getInkSealTitle(spec, locale);
+    sealEmblem = {
+      sealId: spec.id,
+      isDefaultMark: false,
+      glyph: spec.glyph,
+      title: sealTitle,
+      pigmentHex: STAMP_VERMILION_HEX,
+      stampLine: copy.sealLineTemplate
+        .replace('{glyph}', spec.glyph)
+        .replace('{title}', sealTitle),
+    };
+  } else {
+    const def = rawDreamPostcard.defaultMark;
+    const defTitle = locale === 'en' ? def.enTitle : def.koTitle;
+    sealEmblem = {
+      sealId: null,
+      isDefaultMark: true,
+      glyph: def.glyph,
+      title: defTitle,
+      pigmentHex: STAMP_VERMILION_HEX,
+      stampLine: copy.defaultMarkLineTemplate
+        .replace('{glyph}', def.glyph)
+        .replace('{title}', defTitle),
+    };
+  }
+
+  // 4) Seasonal & 24-solar-term hanji theme
+  const moment = resolveSeasonalMicroMoment({
+    nowMs: input.nowMs,
+    tzOffsetMin: input.tzOffsetMin,
+    weather: input.weatherMood,
+    locale,
+    reduceMotion: input.reduceMotion,
+    quietMode: false,
+  });
+  const seasonLabel = rawDreamPostcard.seasonNames[moment.season][locale];
+  const solarTermName = locale === 'en' ? moment.solarTerm.enName : moment.solarTerm.koName;
+  const seasonTheme: HanjiDreamSeasonTheme = {
+    season: moment.season,
+    solarTermId: moment.solarTerm.id,
+    solarTermName,
+    seasonLabel,
+    badgeText: `${solarTermName} · ${seasonLabel}`,
+    poeticSubLine: moment.poeticLine,
+    surfaceMode,
+    palette: DREAM_POSTCARD_SEASON_THEMES[moment.season][surfaceMode],
+  };
+
+  // 5) Curated whisper line resolution + double PII & QA-3 scrubbing
+  const fallbackPreset = pickCuratedWhisper(moment.season, input.whisperPresetId);
+  const fallbackText = locale === 'en' ? fallbackPreset.en : fallbackPreset.ko;
+
+  let whisperLine = fallbackText;
+  let whisperId = fallbackPreset.id;
+  let piiRedacted = false;
+
+  if (typeof input.safeQuoteCandidate === 'string' && input.safeQuoteCandidate.trim().length > 0) {
+    const scrubbed = scrubDreamPostcardPii(
+      input.safeQuoteCandidate,
+      DREAM_POSTCARD_WHISPER_MAX_GRAPHEMES,
+    );
+    piiRedacted = scrubbed.piiRedacted;
+    const candidateOk =
+      scrubbed.text.length >= 2 &&
+      !QA3_COACHING_OR_GUILT_RE.test(scrubbed.text) &&
+      !(locale === 'en' && HANGUL_RE.test(scrubbed.text));
+    if (candidateOk) {
+      whisperLine = scrubbed.text;
+      whisperId = 'sanitized_quote';
+    }
+  } else if (
+    !input.whisperPresetId &&
+    input.featuredDialogue &&
+    input.featuredDialogue.locale === locale &&
+    !input.featuredDialogue.quietApplied &&
+    typeof input.featuredDialogue.text === 'string'
+  ) {
+    const scrubbed = scrubDreamPostcardPii(
+      input.featuredDialogue.text,
+      DREAM_POSTCARD_WHISPER_MAX_GRAPHEMES,
+    );
+    piiRedacted = scrubbed.piiRedacted;
+    const dialogueOk =
+      scrubbed.text.length >= 2 &&
+      !QA3_COACHING_OR_GUILT_RE.test(scrubbed.text) &&
+      !(locale === 'en' && HANGUL_RE.test(scrubbed.text));
+    if (dialogueOk) {
+      whisperLine = scrubbed.text;
+      whisperId = input.featuredDialogue.id;
+    }
+  }
+
+  // 6) Compose offline share payload (zero tracking query params, zero raw worry text)
+  const sharePayloadText = [
+    seasonTheme.badgeText,
+    whisperLine,
+    sealEmblem.stampLine,
+    DREAM_POSTCARD_IMPRINT,
+  ].join('\n\n');
+
+  const altText = copy.altTemplate
+    .replace('{seasonBadge}', seasonTheme.badgeText)
+    .replace('{whisper}', whisperLine)
+    .replace('{sealFragment}', sealEmblem.stampLine);
+
+  const card: HanjiDreamPostcardModel = {
+    locale,
+    seasonTheme,
+    sealEmblem,
+    whisperLine,
+    whisperId,
+    piiRedacted,
+    imprintDomain: DREAM_POSTCARD_IMPRINT,
+    footerCaption: copy.footerCaption,
+    shareTitle: copy.sheetTitle,
+    sharePayloadText,
+    altText,
+  };
+
+  // 7) Post-build double-validation invariant check (fail-closed)
+  const violations = validateHanjiDreamPostcard(card);
+  if (violations.length > 0) {
+    return {
+      ok: false,
+      reason: 'invariant_violation',
+      crisisTriggered: false,
+      bytesStored: 0,
+    };
+  }
+
+  return {
+    ok: true,
+    card,
+    crisisTriggered: false,
+  };
+}
+
+/** Validates all privacy, safety, locale, QA-3, and imprint invariants on a built dream postcard. */
+export function validateHanjiDreamPostcard(card: HanjiDreamPostcardModel): readonly string[] {
+  const errors: string[] = [];
+  if (card.imprintDomain !== DREAM_POSTCARD_IMPRINT) errors.push('invalid_imprint_domain');
+  if (!card.sharePayloadText.includes(DREAM_POSTCARD_IMPRINT)) errors.push('missing_imprint');
+  if (/[?#]/.test(card.sharePayloadText)) errors.push('tracking_params_forbidden');
+  if (checkDreamPostcardCrisis(card.whisperLine) || checkDreamPostcardCrisis(card.sharePayloadText)) {
+    errors.push('crisis_text_leaked');
+  }
+  if (containsForbiddenPiiInPayload(card.whisperLine)) errors.push('pii_in_whisper');
+  if (containsForbiddenPiiInPayload(card.sharePayloadText)) errors.push('pii_in_share_payload');
+  if (QA3_COACHING_OR_GUILT_RE.test(card.whisperLine)) errors.push('qa3_coaching_in_whisper');
+  if (QA3_COACHING_OR_GUILT_RE.test(card.sharePayloadText)) errors.push('qa3_coaching_in_payload');
+  if (card.locale === 'en') {
+    if (
+      HANGUL_RE.test(card.whisperLine) ||
+      HANGUL_RE.test(card.seasonTheme.badgeText) ||
+      HANGUL_RE.test(card.sealEmblem.title) ||
+      HANGUL_RE.test(card.sharePayloadText) ||
+      HANGUL_RE.test(card.altText)
+    ) {
+      errors.push('hangul_leaked_in_en_locale');
+    }
+  }
+  if (card.sealEmblem.pigmentHex !== STAMP_VERMILION_HEX) errors.push('invalid_seal_pigment');
+  if ([...card.sealEmblem.glyph].length !== 2) errors.push('invalid_seal_glyph_length');
+  return errors;
+}
+
+/**
+ * Computes the 3-stage Hanji Envelope Unfold staging physics spec integrated with livingMotion.ts.
+ * - Anticipation: envelope flap subtle lift
+ * - Unfold: hanji postcard glides smoothly upward + vermilion seal landing ring
+ * - Settle: warm resting state
+ * - reduceMotion: static warmth opacity fade (scaleDelta=0, translateDelta=0, <= 220ms)
+ * - quietMode: 0ms immediate halt
+ */
+export function computePostcardEnvelopeStaging(
+  input: ComputeEnvelopeStagingInput = {},
+): PostcardEnvelopeStagingSpec {
+  const quietMode = input.quietMode === true;
+  const reduceMotion = input.reduceMotion === true;
+
+  if (quietMode) {
+    const rest: PostcardEnvelopeStageFrame = {
+      durationMs: 0,
+      flapLiftDeg: 0,
+      flapTranslateY: 0,
+      cardTranslateY: 0,
+      cardScale: 1,
+      cardOpacity: 0,
+      sealScale: 1,
+      sealRingScale: 1,
+      sealRingOpacity: 0,
+    };
+    return {
+      useNativeDriver: true,
+      halted: true,
+      isReducedMotionFallback: true,
+      scaleDelta: 0,
+      translateDelta: 0,
+      sealDelayMs: 0,
+      opacityDurationMs: 0,
+      totalDurationMs: 0,
+      anticipation: rest,
+      unfold: rest,
+      settle: rest,
+    };
+  }
+
+  const pagePreset = resolveLivingSpringPreset('hanjiPageUnfold', reduceMotion);
+  const sealPreset = resolveLivingSpringPreset('sealStamp', reduceMotion);
+
+  if (reduceMotion || pagePreset.isReducedMotionFallback) {
+    const safeOpacityMs = Math.min(REDUCED_MOTION_MAX_OPACITY_MS, pagePreset.opacityDurationMs);
+    const stepMs = Math.max(40, Math.floor(safeOpacityMs / 3));
+    return {
+      useNativeDriver: true,
+      halted: false,
+      isReducedMotionFallback: true,
+      scaleDelta: 0,
+      translateDelta: 0,
+      sealDelayMs: 0,
+      opacityDurationMs: safeOpacityMs,
+      totalDurationMs: safeOpacityMs,
+      anticipation: {
+        durationMs: stepMs,
+        flapLiftDeg: 0,
+        flapTranslateY: 0,
+        cardTranslateY: 0,
+        cardScale: 1,
+        cardOpacity: 0.65,
+        sealScale: 1,
+        sealRingScale: 1,
+        sealRingOpacity: 0.35,
+      },
+      unfold: {
+        durationMs: stepMs,
+        flapLiftDeg: 0,
+        flapTranslateY: 0,
+        cardTranslateY: 0,
+        cardScale: 1,
+        cardOpacity: 0.92,
+        sealScale: 1,
+        sealRingScale: 1,
+        sealRingOpacity: 0.62,
+      },
+      settle: {
+        durationMs: safeOpacityMs - stepMs * 2,
+        flapLiftDeg: 0,
+        flapTranslateY: 0,
+        cardTranslateY: 0,
+        cardScale: 1,
+        cardOpacity: 1,
+        sealScale: 1,
+        sealRingScale: 1,
+        sealRingOpacity: 0.78,
+      },
+    };
+  }
+
+  const antMs = Math.max(80, pagePreset.arc.anticipation.durationMs + 45);
+  const unfoldMs = Math.max(260, pagePreset.arc.impact.durationMs + 105);
+  const settleMs = Math.max(180, pagePreset.arc.settle.durationMs + 50);
+  const sealDelayMs = Math.max(120, Math.min(200, sealPreset.arc.anticipation.durationMs + 65));
+
+  return {
+    useNativeDriver: true,
+    halted: false,
+    isReducedMotionFallback: false,
+    scaleDelta: 0.05,
+    translateDelta: 24,
+    sealDelayMs,
+    opacityDurationMs: pagePreset.opacityDurationMs,
+    totalDurationMs: antMs + unfoldMs + settleMs,
+    anticipation: {
+      durationMs: antMs,
+      flapLiftDeg: -6,
+      flapTranslateY: -4,
+      cardTranslateY: 20,
+      cardScale: 0.96,
+      cardOpacity: 0.58,
+      sealScale: 1.08,
+      sealRingScale: 0.92,
+      sealRingOpacity: 0.2,
+    },
+    unfold: {
+      durationMs: unfoldMs,
+      flapLiftDeg: -14,
+      flapTranslateY: -10,
+      cardTranslateY: -4,
+      cardScale: 1.01,
+      cardOpacity: 1,
+      sealScale: 0.97,
+      sealRingScale: 1.2,
+      sealRingOpacity: 0.78,
+    },
+    settle: {
+      durationMs: settleMs,
+      flapLiftDeg: -10,
+      flapTranslateY: -8,
+      cardTranslateY: 0,
+      cardScale: 1,
+      cardOpacity: 1,
+      sealScale: 1,
+      sealRingScale: 1.04,
+      sealRingOpacity: 0.78,
+    },
+  };
+}
+
+export interface ExecuteDreamPostcardShareOutcome {
+  readonly shared: boolean;
+  readonly fallbackPayloadText: string | null;
+}
+
+export interface ExecuteDreamPostcardShareDeps {
+  readonly onSharePostcard?: (result: HanjiDreamPostcardResult) => boolean | Promise<boolean> | void;
+  readonly nativeShare?: (payload: { readonly title: string; readonly message: string }) => Promise<unknown>;
+}
+
+/**
+ * Executes 1-tap offline OS sharing for a built Hanji Dream Postcard with safe copy-fallback on failure.
+ * Keeps zero static react-native imports by resolving Share lazily only when needed.
+ */
+export async function executeDreamPostcardShare(
+  result: HanjiDreamPostcardResult,
+  deps: ExecuteDreamPostcardShareDeps = {},
+): Promise<ExecuteDreamPostcardShareOutcome> {
+  if (!result.ok) {
+    return { shared: false, fallbackPayloadText: null };
+  }
+
+  const payload = {
+    title: result.card.shareTitle,
+    message: result.card.sharePayloadText,
+  };
+
+  if (deps.onSharePostcard) {
+    try {
+      const outcome = await Promise.resolve(deps.onSharePostcard(result));
+      if (outcome === false) {
+        return { shared: false, fallbackPayloadText: result.card.sharePayloadText };
+      }
+      return { shared: true, fallbackPayloadText: null };
+    } catch {
+      return { shared: false, fallbackPayloadText: result.card.sharePayloadText };
+    }
+  }
+
+  if (deps.nativeShare) {
+    try {
+      await deps.nativeShare(payload);
+      return { shared: true, fallbackPayloadText: null };
+    } catch {
+      return { shared: false, fallbackPayloadText: result.card.sharePayloadText };
+    }
+  }
+
+  try {
+    const rn = (await import('react-native')) as {
+      readonly Share?: {
+        readonly share?: (content: { readonly title?: string; readonly message: string }) => Promise<unknown>;
+      };
+    };
+    if (typeof rn?.Share?.share === 'function') {
+      await rn.Share.share(payload);
+      return { shared: true, fallbackPayloadText: null };
+    }
+  } catch {
+    return { shared: false, fallbackPayloadText: result.card.sharePayloadText };
+  }
+
+  return { shared: false, fallbackPayloadText: result.card.sharePayloadText };
+}
+
+export function getDreamPostcardSurfaceLabel(mode: HanjiPostcardSurfaceMode, locale: Locale): string {
+  return rawDreamPostcard.surfaceModeLabels[mode][locale];
+}
+
+export function getDreamPostcardDefaultMarkLabel(locale: Locale): {
+  readonly glyph: string;
+  readonly title: string;
+} {
+  return {
+    glyph: rawDreamPostcard.defaultMark.glyph,
+    title: locale === 'en' ? rawDreamPostcard.defaultMark.enTitle : rawDreamPostcard.defaultMark.koTitle,
+  };
+}

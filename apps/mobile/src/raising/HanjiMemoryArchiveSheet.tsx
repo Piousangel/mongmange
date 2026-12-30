@@ -49,6 +49,7 @@ export interface HanjiMemoryArchiveSheetProps {
     mode: HanjiBackupRestoreMode,
   ) => RestoreHanjiBackupResult;
   readonly onCrisisTriggered?: () => void;
+  readonly onOpenDreamPostcard?: () => void;
   readonly onBackToMaru: () => void;
 }
 
@@ -78,6 +79,7 @@ export function HanjiMemoryArchiveSheet({
   onExportBackup,
   onRestoreBackup,
   onCrisisTriggered,
+  onOpenDreamPostcard,
   onBackToMaru,
 }: HanjiMemoryArchiveSheetProps) {
   const insets = useSafeAreaInsets();
@@ -264,6 +266,23 @@ export function HanjiMemoryArchiveSheet({
                 {archive.summaryText}
               </KText>
             </View>
+
+            {!quiet && onOpenDreamPostcard && (
+              <Pressable
+                onPress={() => {
+                  phase2Sensory.triggerSensory('gentle_touch', sensoryOpts);
+                  onOpenDreamPostcard();
+                }}
+                style={styles.postcardBtn}
+                accessibilityRole="button"
+                accessibilityLabel={tIn(activeLocale, 'phase9.postcard.openBtnA11y')}
+                testID="phase9-archive-open-postcard-btn"
+              >
+                <KText style={styles.backText} numberOfLines={1}>
+                  {tIn(activeLocale, 'phase9.postcard.openBtn')}
+                </KText>
+              </Pressable>
+            )}
           </View>
         </View>
 
@@ -635,6 +654,15 @@ const styles = StyleSheet.create({
     paddingHorizontal: 8,
     borderRightWidth: StyleSheet.hairlineWidth,
     borderRightColor: PHASE1_PALETTE.inkRule,
+  },
+  postcardBtn: {
+    minWidth: 44,
+    minHeight: 44,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 8,
+    borderLeftWidth: StyleSheet.hairlineWidth,
+    borderLeftColor: PHASE1_PALETTE.inkRule,
   },
   backText: {
     fontFamily: SANS,

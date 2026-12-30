@@ -1,0 +1,87 @@
+{
+  "schemaVersion": "mong.phase9.hanjiDreamPostcard.v1",
+  "imprintDomain": "mongmang.ink",
+  "defaultMark": {
+    "glyph": "墨月",
+    "koTitle": "한지 방점",
+    "enTitle": "Hanji Colophon",
+    "koNote": "아직 낙관이 없어도 한지 여백에 조용한 먹빛 방점이 머물러요.",
+    "enNote": "Even before your first seal, a quiet ink colophon rests on the hanji margin."
+  },
+  "seasonNames": {
+    "spring": { "ko": "봄 한지", "en": "Spring Hanji" },
+    "summer": { "ko": "여름 한지", "en": "Summer Hanji" },
+    "autumn": { "ko": "가을 한지", "en": "Autumn Hanji" },
+    "winter": { "ko": "겨울 한지", "en": "Winter Hanji" }
+  },
+  "surfaceModeLabels": {
+    "light": { "ko": "낮 한지", "en": "Daylight Paper" },
+    "dark": { "ko": "달빛 먹지", "en": "Moonlit Ink" }
+  },
+  "whispers": [
+    {
+      "id": "whisper_spring_eaves",
+      "season": "spring",
+      "ko": "처마 끝 연한 바람이 한지 모서리를 천천히 스쳐요.",
+      "en": "A gentle breeze beneath the eaves brushes across the hanji edge."
+    },
+    {
+      "id": "whisper_spring_tea",
+      "season": "spring",
+      "ko": "따뜻한 찻김 사이로 오늘의 고요한 온기가 머물러요.",
+      "en": "Quiet warmth lingers softly through the rising steam of tea."
+    },
+    {
+      "id": "whisper_summer_bamboo",
+      "season": "summer",
+      "ko": "댓잎 흔들리는 소리가 마루 그늘에 차분히 내려앉아요.",
+      "en": "Rustling bamboo leaves settle calmly across the shaded veranda."
+    },
+    {
+      "id": "whisper_summer_rain",
+      "season": "summer",
+      "ko": "창호지 너머 빗방울이 잔잔한 여백을 적셔 주어요.",
+      "en": "Raindrops beyond the paper screen soften the quiet afternoon."
+    },
+    {
+      "id": "whisper_autumn_ink",
+      "season": "autumn",
+      "ko": "마른 잎 사이로 은은한 먹향이 한지 위에 번져요.",
+      "en": "Between dry autumn leaves, subtle ink fragrance drifts across hanji."
+    },
+    {
+      "id": "whisper_autumn_sunset",
+      "season": "autumn",
+      "ko": "기울어 가는 노을빛이 툇마루 나무결에 조용히 스며요.",
+      "en": "Fading dusk light settles gently into the warm timber grain."
+    },
+    {
+      "id": "whisper_winter_hearth",
+      "season": "winter",
+      "ko": "차가운 밤공기 밖으로 화로의 은근한 온기가 남아요.",
+      "en": "Beyond the crisp winter air, steady hearth warmth remains beside you."
+    },
+    {
+      "id": "whisper_winter_snow",
+      "season": "winter",
+      "ko": "눈송이 하나 내려앉듯 오늘의 마음도 고요히 놓여요.",
+      "en": "Like a single snowflake landing, today rests in quiet stillness."
+    }
+  ],
+  "shareCopy": {
+    "ko": {
+      "sheetTitle": "몽망이 한지 꿈 엽서",
+      "sealLineTemplate": "낙관 · {glyph} {title}",
+      "defaultMarkLineTemplate": "한지 방점 · {glyph} {title}",
+      "altTemplate": "몽망이 한지 꿈 엽서, {seasonBadge}, {whisper}, {sealFragment}",
+      "footerCaption": "고민 원문 없이 계절과 낙관만 담은 한지 엽서"
+    },
+    "en": {
+      "sheetTitle": "Mongmangi Hanji Dream Postcard",
+      "sealLineTemplate": "Seal · {glyph} {title}",
+      "defaultMarkLineTemplate": "Mark · {glyph} {title}",
+      "altTemplate": "Mongmangi Hanji Dream Postcard, {seasonBadge}, {whisper}, {sealFragment}",
+      "footerCaption": "A quiet hanji postcard with seasons and seals only, zero private notes"
+    }
+  }
+}

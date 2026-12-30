@@ -16,3 +16,4 @@ export * from './hanjiMemoryArchive';
 export * from './hanjiArchiveBackup';
 export * from './livingMotion';
 export * from './firstMeetingOnboarding';
+export * from './hanjiDreamPostcard';
