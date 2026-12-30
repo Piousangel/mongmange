@@ -216,6 +216,15 @@
         ]
       },
       {
+        "source": "/js/recruit-inapp.js",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "public, max-age=3600"
+          }
+        ]
+      },
+      {
         "source": "/js/try-preview.js",
         "headers": [
           {

@@ -33,10 +33,43 @@ export const RECRUIT_META = {
   },
 };
 
+export const RECRUIT_CSS = [
+  '.recruit-inapp{background:var(--card);border:1.5px solid var(--seal);border-radius:1rem;padding:1.125rem 1.25rem;margin:0 0 1rem;box-shadow:0 10px 28px rgba(27,26,24,.045)}',
+  '.recruit-inapp[hidden]{display:none}',
+  '.recruit-inapp strong{display:block;color:var(--ink);font-size:1rem;margin:0 0 .375rem}',
+  '.recruit-inapp p{margin:0 0 .875rem;font-size:.9375rem;color:var(--soft)}',
+  '.recruit-timeline{list-style:none;padding:0;margin:.75rem 0 1rem;display:grid;grid-template-columns:minmax(0,1fr);gap:.75rem}',
+  '.recruit-timeline li{background:var(--card);border:0;border-radius:.875rem;padding:.875rem 1rem;font-size:.9375rem;color:var(--ink);box-shadow:0 1px 0 rgba(27,26,24,.04),0 8px 22px rgba(27,26,24,.035)}',
+  '.recruit-timeline .step-num{display:inline-block;font-size:.8125rem;font-weight:700;letter-spacing:.08em;color:var(--seal);margin-right:.5rem}',
+  '.recruit-world{padding-top:1.75rem;margin-top:2.25rem;border-top:1px solid var(--line)}',
+  '.recruit-world .sec-kicker{font-size:.8125rem;font-weight:700;letter-spacing:.08em;color:var(--seal);margin:0 0 .375rem}',
+  '.recruit-world h2{margin:0 0 .625rem}',
+  '.recruit-world .sec-lead{margin:0 0 1.25rem;color:var(--soft)}',
+  '.recruit-world .cast-strip{list-style:none;padding:0;margin:0 0 1.25rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr));gap:.75rem}',
+  '.recruit-world .cast-strip li{background:var(--card);border:0;border-radius:.875rem;padding:.875rem 1rem;box-shadow:0 1px 0 rgba(27,26,24,.04),0 8px 22px rgba(27,26,24,.035)}',
+  '.recruit-world .cast-strip strong{display:block;font-size:1rem;color:var(--ink);margin-bottom:.25rem}',
+  '.recruit-world .cast-strip span{display:block;font-size:.875rem;line-height:1.5;color:var(--soft)}',
+  '.world-links{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:.75rem}',
+  '.world-links a{display:inline-flex;align-items:center;justify-content:center;min-height:3rem;min-width:3rem;padding:.5rem 1.25rem;border:1.5px solid var(--ink);border-radius:3rem;background:var(--card);color:var(--ink);font-weight:700;font-size:.9375rem;text-decoration:none;text-align:center}',
+  '.world-links a:hover{background:var(--paper-deep)}',
+  '.world-links a:focus-visible{outline:3px solid var(--focus);outline-offset:3px}',
+  '@media(max-width:39.99rem){header{flex-wrap:nowrap;gap:.75rem;padding-top:.25rem;padding-bottom:.25rem}header .home{flex:0 0 auto;min-height:3rem;min-width:3rem;white-space:nowrap}header nav{flex:1 1 auto;min-width:0;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent);padding-block:.25rem}header nav::-webkit-scrollbar{display:none}header nav ul{flex-wrap:nowrap;gap:.75rem;font-size:.875rem;width:max-content;padding-right:2rem}header nav a{min-height:3rem;min-width:3rem;padding:.25rem .45rem;white-space:nowrap}main{padding-top:.75rem}}',
+  '@media(max-width:30rem){.actions .btn,.actions .btn-sub,.recruit-inapp .btn,.world-links a{width:100%}}',
+  '@media(min-width:44rem){.recruit-timeline{grid-template-columns:repeat(3,minmax(0,1fr));gap:.875rem}}',
+  '@media (prefers-color-scheme: dark){:root{color-scheme:dark;--paper:#161513;--paper-deep:#100F0D;--card:#201E1B;--ink:#F3EDE2;--soft:#CFC6B8;--line:#3E3932;--seal:#F09483;--focus:#E2C285}body{background:radial-gradient(120% 70% at 50% 0%,#1E1C19 0%,var(--paper) 62%,var(--paper-deep) 100%)}.btn:hover{background:#DED6C8}.btn-sub:hover,.world-links a:hover{background:#2A2723}}',
+  '@media (prefers-reduced-motion: no-preference) {.world-links a{transition:background-color .18s ease,color .18s ease}}',
+  '@media (prefers-reduced-motion: reduce) {.world-links a{transition:none}}',
+].join('');
+
 const COPY = {
   ko: {
     h1: 'Android 비공개 테스트 테스터 모집',
-    lead: '한지와 먹의 세계에서 작은 먹 덩어리 몽망이를 스물여덟 밤 동안 키우는 모바일 게임이에요. 밤에 오늘의 한 마디를 키보드로 적으면, 아침에 몽망이가 꿈 카드로 답해요. 하루를 걸러도 괜찮아요. 돌아오면 그대로 반겨요.',
+    lead: '한지 위 작은 먹 덩어리 몽망이를 스물여덟 밤 동안 키우는 모바일 게임이에요. 밤에 오늘의 한 마디를 키보드로 적으면 아침에 꿈 카드로 답해요. 하루를 걸러도 그대로 반겨요.',
+    inappTitle: 'Chrome에서 열면 Google Play 참여가 바로 이어집니다',
+    inappBody: '카카오톡이나 앱 안 브라우저에서는 구글 그룹 가입 화면이 막힐 수 있어요. 아래 버튼으로 Chrome 브라우저에서 이어서 진행해 주세요.',
+    inappBtn: 'Chrome으로 열기',
+    timelineLabel: '참여 3단계 요약',
+    timeline: ['신청 폼 확인 (30초)', '구글 그룹 가입 (1클릭)', 'Play 설치 뒤 14일 유지'],
     formBtn: '1단계: 신청 폼 작성 (30초)',
     groupBtn: '2단계: 구글 그룹 가입 (필수)',
     cond: 'Android 폰 · 만 14세 이상 · 무료로 내려받아요 · 14일 동안 앱을 지우지 않고 두면 돼요',
@@ -74,13 +107,31 @@ const COPY = {
       '이 사이트와 테스트 빌드는 쿠키, 분석 도구, 계정을 쓰지 않아요.',
     ],
     privacyLink: '테스트 빌드 개인정보처리방침 보기',
+    worldKicker: '한옥 마루 뭉실단 세계관',
+    worldH: '테스트에서 만나는 다섯 친구',
+    worldLead: '낮의 한옥 마루에는 먹 덩어리 몽망이 곁으로 뭉실단 친구들이 찾아와 차와 다과를 나눠요. 설치 전에도 브라우저에서 먼저 만나 볼 수 있어요.',
+    worldCastLabel: '뭉실단 다섯 친구 소개',
+    worldCast: [
+      ['몽망이', '한지 위 먹 한 방울. 붓 꼬리로 오늘의 한 마디에 답해요.'],
+      ['폭솜', '정면 왼쪽 귀가 접힌 크림 토끼. 유자차와 다정한 인사를 나눠요.'],
+      ['졸구', '카라멜 귀를 덮고 쉬는 강아지. 느긋한 호흡으로 마루를 지켜요.'],
+      ['뽀귄', '단정한 하트 얼굴 아기 펭귄. 귤 바구니와 다과 자리를 살피고 챙겨요.'],
+      ['도톨령', '밤색 뜨개 도토리 모자를 쓴 꼬마 유령. 조용히 곁을 비춰 줘요.'],
+    ],
+    worldHubBtn: '홈에서 뭉실단 세계관 더 보기',
+    worldTryBtn: '15초 먼저 체험하기',
     contactH: '신청 및 문의',
     contactBody: '위 버튼으로 신청하거나 구글 그룹에 바로 가입할 수 있어요. 설치가 안 되거나 링크가 열리지 않으면 아래 주소로 메일을 보내 주세요. 사정이 생겨 참여가 어려워졌을 때도 편하게 알려 주세요.',
     homeLink: '몽망이 키우기 소개',
   },
   en: {
     h1: 'Android Closed Test Recruitment',
-    lead: 'Raise Mongmangi, a small drop of ink on paper, over twenty-eight nights. Type one word on the keyboard in the evening, and check your dream card in the morning. Skip a day anytime. When you return, it welcomes you back.',
+    lead: 'Raise Mongmangi, a small drop of ink on paper, over twenty-eight nights. Type one word on the keyboard in the evening, and check your dream card in the morning. Skip a day anytime.',
+    inappTitle: 'Open in Chrome to continue smoothly to Google Play',
+    inappBody: 'In-app browsers may block the Google Group sign-in screen. Open this page in Chrome below to continue joining.',
+    inappBtn: 'Open in Chrome',
+    timelineLabel: 'Three steps to join',
+    timeline: ['Review the form (30s)', 'Join the Google Group', 'Keep installed for 14 days'],
     formBtn: 'Step 1: Fill out the form (30s)',
     groupBtn: 'Step 2: Join the Google Group (required)',
     cond: 'Android phone · Ages 14 and over · Free to download · Keep the app installed for 14 days',
@@ -118,6 +169,19 @@ const COPY = {
       'This site and the test build use no cookies, no analytics tools, and no user accounts.',
     ],
     privacyLink: 'Read the test build privacy policy',
+    worldKicker: 'The Mungsildan World',
+    worldH: 'Five friends you will meet in testing',
+    worldLead: 'By day, four Mungsildan companions visit Mongmangi on the hanok veranda to share warm tea and snacks. You can meet the world in your browser before installing.',
+    worldCastLabel: 'Five Mungsildan friends',
+    worldCast: [
+      ['Mongmangi', 'A small drop of ink on hanji paper with a brush tail.'],
+      ['Poksom', 'A cream plush rabbit with a folded left ear who shares warm yuja tea.'],
+      ['Jolgu', 'A sleepy caramel-eared puppy who keeps the veranda unhurried.'],
+      ['Ppogwin', 'A neat baby penguin who watches over the tangerine basket and snacks.'],
+      ['Dotolryeong', 'A tiny ghost in a knit acorn cap who quietly lends a warm spot.'],
+    ],
+    worldHubBtn: 'Explore Mungsildan on Home',
+    worldTryBtn: 'Try 15-second preview',
     contactH: 'Sign up and contact',
     contactBody: 'Use the buttons above to fill out the form or join the Google Group directly. If installation fails, a link does not open, or you can no longer participate, please email the address below.',
     homeLink: 'About Mongmangi',
@@ -129,11 +193,16 @@ export function renderRecruitBody({ lang, scope, facts, ui, contact, fig, pathOf
   const actionsHtml = `<a class="btn" href="${esc(RECRUIT_FORM_URL)}" rel="noopener">${esc(c.formBtn)}</a><a class="btn-sub" href="${esc(RECRUIT_GROUP_URL)}" rel="noopener">${esc(c.groupBtn)}</a>`;
   const topActions = `<div id="apply" class="actions">${actionsHtml}</div>`;
   const contactActions = `<div class="actions">${actionsHtml}</div>`;
+  const inappHtml = `<div id="recruit-inapp" class="recruit-inapp" role="status" hidden><strong>${esc(c.inappTitle)}</strong><p>${esc(c.inappBody)}</p><a id="recruit-open-chrome" class="btn" href="#">${esc(c.inappBtn)}</a></div>`;
+  const timelineHtml = `<ol class="recruit-timeline" aria-label="${esc(c.timelineLabel)}">${c.timeline.map((step, i) => `<li><span class="step-num">0${i + 1}</span>${esc(step)}</li>`).join('')}</ol>`;
+  const worldHtml = `<section id="mungsil-world" aria-labelledby="mungsil-world-h" class="recruit-world"><p class="sec-kicker">${esc(c.worldKicker)}</p><h2 id="mungsil-world-h">${esc(c.worldH)}</h2><p class="sec-lead">${esc(c.worldLead)}</p><ul class="cast-strip" aria-label="${esc(c.worldCastLabel)}">${c.worldCast.map(([name, desc]) => `<li><strong>${esc(name)}</strong><span>${esc(desc)}</span></li>`).join('')}</ul><ul class="world-links"><li><a href="${pathOf('/', lang, scope)}#mungsil-world">${esc(c.worldHubBtn)}</a></li><li><a href="${pathOf('/try', lang, scope)}">${esc(c.worldTryBtn)}</a></li></ul></section>`;
   return `<section id="top" aria-labelledby="top-h" class="hero recruit-hero">
 ${fig('face', lang, { eager: true, caption: false })}
 <h1 id="top-h">${esc(c.h1)}</h1>
 <p class="tagline">${esc(facts.tagline)}</p>
 <p>${esc(c.lead)}</p>
+${inappHtml}
+${timelineHtml}
 ${topActions}
 <p class="cond">${esc(c.cond)}</p>
 </section>
@@ -153,6 +222,7 @@ ${fig('ire', lang)}
 <ul>${c.privacyItems.map((line) => `<li>${esc(line)}</li>`).join('')}</ul>
 <p><a href="${pathOf('/privacy', lang, scope)}">${esc(c.privacyLink)}</a></p>
 </section>
+${worldHtml}
 <section id="contact" aria-labelledby="contact-h"><h2 id="contact-h">${esc(c.contactH)}</h2>
 ${contactActions}
 <p>${esc(c.contactBody)}</p>

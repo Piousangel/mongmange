@@ -5,10 +5,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
 import { build, BuildError, readInjected, ROOT, visibleText } from '../scripts/build.mjs';
-import { FACTS, MARPPLE_GOODS_URL } from '../scripts/site.mjs';
+import { FACTS, MARPPLE_GOODS_URL, MUNGSIL_WORLD_URLS } from '../scripts/site.mjs';
 
 const JOIN = 'https://groups.google.com/g/mong-tester-test';
 const GOODS_ESC = MARPPLE_GOODS_URL.replace(/&/g, '&amp;');
+const WORLD_ESC = {
+  ko: MUNGSIL_WORLD_URLS.ko.map((u) => u.replace(/&/g, '&amp;')),
+  en: MUNGSIL_WORLD_URLS.en.map((u) => u.replace(/&/g, '&amp;')),
+};
 const BASE = { SITE_SCOPE: 'pages', PRIVACY_OFFICER: '시험상호', POLICY_EFFECTIVE_DATE: '2026-12-14' };
 const dirs = [];
 const tmp = () => {
@@ -37,8 +41,8 @@ const words = (s) => visibleText(s).split(/\s+/).filter(Boolean).length;
 describe('첫 화면 구조', () => {
   for (const [lang, file] of LANGS) {
     for (const [name, b] of [['값 있음', withBtn], ['값 없음', noBtn]]) {
-      it(`${lang} · ${name}: 절 순서 = 첫 화면 → 하루 → 개인정보 → 하지 않는 것 → FAQ → 끝`, () => {
-        expect(ids(b.read(file))).toEqual(['top', 'how', 'privacy', 'not', 'faq', 'join']);
+      it(`${lang} · ${name}: 절 순서 = 첫 화면 → 하루 → 개인정보 → 하지 않는 것 → FAQ → 뭉실단 세계관 → 끝`, () => {
+        expect(ids(b.read(file))).toEqual(['top', 'how', 'privacy', 'not', 'faq', 'mungsil-world', 'join']);
       });
     }
   }
@@ -105,17 +109,17 @@ describe('테스터 버튼 규칙(TESTER_JOIN_URL)', () => {
       expect(section(html, 'top')).toContain('class="cond"');
       expect(section(html, 'join')).toContain('class="btn"');
       expect(html).not.toContain(JOIN);
-      const wantExt = lang === 'ko' ? [GOODS_ESC] : [];
+      const wantExt = lang === 'ko' ? [...WORLD_ESC.ko, GOODS_ESC] : [...WORLD_ESC.en];
       expect([...html.matchAll(/=\s*"(https?:\/\/[^"]+)"/g)].map((m) => m[1]).filter((u) => !u.startsWith('https://mongmang.ink'))).toEqual(wantExt);
       expect(html).toContain('class="mail"');
       expect(html).not.toContain('mailto:');
     }
   });
 
-  it('값 있음에서도 버튼 밖 바깥 주소는 허용된 굿즈 링크(KO 푸터)와 JOIN뿐(/privacy·/delete·/recruit·/en은 굿즈 링크 0)', () => {
+  it('값 있음에서도 버튼 밖 바깥 주소는 허용된 뭉실단 세계관·굿즈 링크(KO)와 JOIN뿐(/privacy·/delete·/recruit·/en은 굿즈 링크 0)', () => {
     for (const [lang, file] of LANGS) {
       const ext = [...withBtn.read(file).matchAll(/=\s*"(https?:\/\/[^"]+)"/g)].map((m) => m[1]).filter((u) => !u.startsWith('https://mongmang.ink'));
-      expect(ext).toEqual(lang === 'ko' ? [JOIN, JOIN, GOODS_ESC] : [JOIN, JOIN]);
+      expect(ext).toEqual(lang === 'ko' ? [JOIN, ...WORLD_ESC.ko, JOIN, GOODS_ESC] : [JOIN, ...WORLD_ESC.en, JOIN]);
     }
     for (const cleanFile of [
       'privacy/index.html',
