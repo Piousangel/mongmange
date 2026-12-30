@@ -125,8 +125,12 @@ function createStagingVm({
   clipboardImpl = undefined,
   execCommandResult = true,
   execCommandThrows = false,
+  ioObserveThrowAt = -1,
+  rectNull = false,
+  usePerformanceNow = false,
 } = {}) {
   let nowMs = 1000;
+  let perfNowMs = 1000;
   let nextTimerId = 1;
   const timers = new Map();
   let createdTimers = 0;
@@ -158,10 +162,16 @@ function createStagingVm({
       if (earliestId === null) break;
       const entry = timers.get(earliestId);
       timers.delete(earliestId);
+      const delta = entry.at - nowMs;
       nowMs = entry.at;
+      perfNowMs += delta;
       entry.fn();
     }
+    perfNowMs += target - nowMs;
     nowMs = target;
+  };
+  const shiftWallClock = (deltaMs) => {
+    nowMs += deltaMs;
   };
 
   const docEl = makeFakeElement('html', { lang });
@@ -182,7 +192,11 @@ function createStagingVm({
   if (copyManual) copyManual.hidden = true;
   const copyManualCode = hasRecruitCopy ? makeFakeElement('code', { id: 'recruit-copy-url' }) : null;
 
-  const revealNodes = revealRects.map((top, i) => makeFakeElement('li', { 'data-reveal': '', id: `rev-${i}` }, top));
+  const revealNodes = revealRects.map((top, i) => {
+    const node = makeFakeElement('li', { 'data-reveal': '', id: `rev-${i}` }, top);
+    if (rectNull) node.getBoundingClientRect = () => null;
+    return node;
+  });
   const canonicalEl = makeFakeElement('link', { rel: 'canonical', href: canonicalHref });
 
   const winListeners = new Map();
@@ -198,12 +212,17 @@ function createStagingVm({
   const ioUnobserved = [];
   let ioDisconnected = false;
 
+  let observeCallCount = 0;
   const FakeIO = withIntersectionObserver
     ? class {
         constructor(cb) {
           ioCallback = cb;
         }
         observe(el) {
+          if (ioObserveThrowAt >= 0 && observeCallCount === ioObserveThrowAt) {
+            throw new Error('Simulated IO.observe failure');
+          }
+          observeCallCount++;
           ioObserved.add(el);
         }
         unobserve(el) {
@@ -278,6 +297,7 @@ function createStagingVm({
     URL,
     URLSearchParams,
     Date: { now: () => nowMs },
+    ...(usePerformanceNow ? { performance: { now: () => perfNowMs } } : {}),
     setTimeout: setTimeoutFake,
     clearTimeout: clearTimeoutFake,
     document: doc,
@@ -302,6 +322,7 @@ function createStagingVm({
     copyManualCode,
     revealNodes,
     advanceTime,
+    shiftWallClock,
     getActiveTimers: () => timers.size,
     getTimerStats: () => ({ createdTimers, clearedTimers, active: timers.size }),
     getExecCommandCalls: () => execCommandCalls,
@@ -412,10 +433,10 @@ describe('축 1: 히어로 몽망이 탭/호버/키보드 반응 (Anticipation -
         }
       }
 
-      // Hover state toggles cleanly
-      env.stage.dispatch('mouseenter');
+      // Hover state toggles cleanly on mouse pointer only
+      env.stage.dispatch('pointerenter', { pointerType: 'mouse' });
       expect(env.stage.getAttribute('data-stage-hover'), `${lang}: hover on`).toBe('1');
-      env.stage.dispatch('mouseleave');
+      env.stage.dispatch('pointerleave', { pointerType: 'mouse' });
       expect(env.stage.getAttribute('data-stage-hover'), `${lang}: hover off`).toBe('0');
 
       env.dispatchPageHide();
@@ -792,5 +813,153 @@ describe('축 4: prefers-reduced-motion: reduce 폴백 · WCAG AAA/SC 1.4.11 명
       const visMain = visibleText(mainOf(pages.read(f)));
       expect(visMain, `${f}: zero Hangul in <main>`).not.toMatch(/[가-힣ㄱ-ㅎㅏ-ㅣ]/);
     }
+  });
+});
+
+describe('Wave 9A-2 Round 2 QA 회귀 검증 (H1 · H2 · M1 · M2 · M3 · L1)', () => {
+  it('[H1] 시계 역행(Date.now() -60s) 발생 시 히어로 쿨다운이 영구 잠금되지 않고 즉시 재동기화되어 반응한다', () => {
+    const js = pages.read('js/hero-staging.js');
+    const env = createStagingVm({ lang: 'ko', hasHero: true, reducedMotion: false, usePerformanceNow: false });
+    env.run(js);
+
+    // 1st click succeeds
+    env.stage.dispatch('click');
+    expect(env.stage.getAttribute('data-stage-phase')).toBe('anticipation');
+    env.advanceTime(600);
+    expect(env.stage.getAttribute('data-stage-phase')).toBe('rest');
+
+    // Wall clock jumps backward by 60 seconds (NTP / sleep wake / manual clock rollback)
+    env.shiftWallClock(-60_000);
+    env.stage.dispatch('click');
+    expect(env.stage.getAttribute('data-stage-phase'), 'clock regression must not lock hero').toBe('anticipation');
+  });
+
+  it('[H2] initScrollReveal() 도중 IO.observe() 예외가 나도 js-reveal-ready 롤백·전 카드 visible 복구 및 initRecruitCopy() 정상 동작', async () => {
+    const js = pages.read('js/hero-staging.js');
+    let copied = '';
+    const env = createStagingVm({
+      lang: 'ko',
+      hasHero: false,
+      hasRecruitCopy: true,
+      revealRects: [950, 1200, 1500],
+      ioObserveThrowAt: 1,
+      canonicalHref: 'https://mongmang.ink/recruit/',
+      clipboardImpl: {
+        writeText: async (txt) => {
+          copied = txt;
+        },
+      },
+    });
+    expect(() => env.run(js)).not.toThrow();
+    expect(env.docEl.classList.contains('js-reveal-ready'), 'rollback js-reveal-ready').toBe(false);
+    for (const node of env.revealNodes) {
+      expect(node.getAttribute('data-reveal'), 'all nodes recovered to visible').toBe('visible');
+    }
+    expect(env.getIoState().disconnected, 'observer disconnected on error').toBe(true);
+
+    // Copy button listener was still initialized independently
+    env.copyBtn.dispatch('click');
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(copied).toBe('https://mongmang.ink/recruit/');
+    expect(env.copyBtn.getAttribute('data-copied')).toBe('1');
+
+    // Also: rect === null must never leave cards hidden as pending
+    const nullRectEnv = createStagingVm({ hasHero: false, revealRects: [950, 1400], rectNull: true });
+    nullRectEnv.run(js);
+    expect(nullRectEnv.docEl.classList.contains('js-reveal-ready')).toBe(false);
+    for (const node of nullRectEnv.revealNodes) {
+      expect(node.getAttribute('data-reveal')).toBe('visible');
+    }
+  });
+
+  it('[M1] HOME_CSS: [data-stage-phase="rest"]가 [data-stage-hover="1"]를 덮어쓰지 않고 @media (hover: hover) and (pointer: fine)로 격리된다', () => {
+    for (const f of ['index.html', 'en/index.html']) {
+      const css = styleOf(pages.read(f));
+      expect(css, f).toContain('@media (hover: hover) and (pointer: fine)');
+      expect(css, f).toContain('.hero-stage[data-stage-phase="rest"][data-stage-hover="1"]');
+      const restIdx = css.indexOf('.hero-stage[data-stage-phase="rest"]{transform:none}');
+      const hoverIdx = css.indexOf('.hero-stage[data-stage-phase="rest"][data-stage-hover="1"]');
+      expect(restIdx, f).toBeGreaterThan(-1);
+      expect(hoverIdx, f).toBeGreaterThan(restIdx);
+    }
+  });
+
+  it('[M2] /recruit/ 복사 버튼 2800ms 내 재클릭 시 체크마크·토스트가 idle->visible 재트리거되고, 만료 시 toast.textContent 정리 및 정적 aria-describedby 제거', async () => {
+    for (const f of ['recruit/index.html', 'en/recruit/index.html']) {
+      expect(pages.read(f), `${f}: no static aria-describedby on copy btn`).not.toContain('aria-describedby="recruit-copy-toast"');
+    }
+
+    const js = pages.read('js/hero-staging.js');
+    const env = createStagingVm({
+      lang: 'ko',
+      hasHero: false,
+      hasRecruitCopy: true,
+      canonicalHref: 'https://mongmang.ink/recruit/',
+      clipboardImpl: { writeText: async () => {} },
+    });
+    const toastStates = [];
+    const origSetAttr = env.copyToast.setAttribute;
+    env.copyToast.setAttribute = (k, v) => {
+      if (k === 'data-state') toastStates.push(String(v));
+      origSetAttr(k, v);
+    };
+
+    env.run(js);
+    env.copyBtn.dispatch('click');
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(env.copyBtn.getAttribute('data-copied')).toBe('1');
+    expect(env.copyToast.getAttribute('data-state')).toBe('visible');
+
+    // Re-click within 2800ms -> must cycle idle -> visible to re-trigger SVG draw & spring toast
+    env.advanceTime(500);
+    toastStates.length = 0;
+    env.copyBtn.dispatch('click');
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(toastStates[0], 'resets to idle first').toBe('idle');
+    env.advanceTime(30);
+    expect(toastStates, 'cycles idle -> visible on re-click').toEqual(['idle', 'visible']);
+    expect(env.copyBtn.getAttribute('data-copied')).toBe('1');
+
+    // After 2800ms timeout -> toast returns to idle AND clears textContent so no stale SR text remains
+    env.advanceTime(2900);
+    expect(env.copyBtn.getAttribute('data-copied')).toBe('0');
+    expect(env.copyToast.getAttribute('data-state')).toBe('idle');
+    expect(env.copyToast.textContent, 'cleared toast textContent').toBe('');
+    expect(env.getActiveTimers()).toBe(0);
+  });
+
+  it('[M3] 마우스 호버 직후(240ms) 클릭이 호버 쿨다운에 삼켜지지 않고 즉시 발동하며, 터치 pointerenter는 sticky hover를 세팅하지 않는다', () => {
+    const js = pages.read('js/hero-staging.js');
+    const env = createStagingVm({ lang: 'ko', hasHero: true, reducedMotion: false });
+    env.run(js);
+
+    // 1) Touch pointerenter must NOT set sticky hover
+    env.stage.dispatch('pointerenter', { pointerType: 'touch' });
+    expect(env.stage.getAttribute('data-stage-hover'), 'touch must not stick hover').toBe('0');
+
+    // 2) Mouse pointerenter shows warm hover + greeting, then click 240ms later MUST NOT be swallowed
+    env.stage.dispatch('pointerenter', { pointerType: 'mouse' });
+    expect(env.stage.getAttribute('data-stage-hover')).toBe('1');
+    expect(env.greeting.getAttribute('data-visible')).toBe('1');
+    const hoverGreeting = env.greeting.textContent;
+
+    env.advanceTime(240);
+    env.stage.dispatch('click');
+    expect(env.stage.getAttribute('data-stage-phase'), 'click right after hover must fire').toBe('anticipation');
+    env.advanceTime(100);
+    expect(env.greeting.textContent, 'click advances greeting').not.toBe(hoverGreeting);
+  });
+
+  it('[L1] .recruit-toast 390px 2줄 대응 min-height >= 3.25rem 및 hero-staging.js 12KB 상한 내 1KB+ 여유 유지', () => {
+    for (const f of ['recruit/index.html', 'en/recruit/index.html']) {
+      const css = styleOf(pages.read(f));
+      const minH = Number(/\.recruit-toast\{[^}]*min-height:\s*(\d+(?:\.\d+)?)rem/.exec(css)?.[1] ?? 0);
+      expect(minH, `${f}: .recruit-toast min-height >= 3.25rem`).toBeGreaterThanOrEqual(3.25);
+    }
+    const jsBytes = statSync(join(pages.out, 'js/hero-staging.js')).size;
+    expect(jsBytes, `hero-staging.js (${jsBytes}B) <= 11264B (1KB+ headroom under 12KB)`).toBeLessThanOrEqual(11264);
   });
 });
