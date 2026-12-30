@@ -18,10 +18,13 @@ import {
   type OutingPostcardId,
   type OutingSouvenirId,
 } from './bojagiOuting';
+import { getFriendVisitContent } from './friendVisits';
 import { evaluateGrowthState, isGrowthBranchId, isGrowthStageId } from './growthBranching';
 import {
   checkArchiveCrisis,
   isSafeArchiveEpochMs,
+  isSafeDayKey,
+  isValidArchiveDateKey,
   scrubArchiveTextPii,
 } from './hanjiMemoryArchive';
 import {
@@ -50,7 +53,12 @@ import {
   type Phase1RaisingState,
   type Phase1RaisingStore,
 } from './raisingStore';
-import { isRefreshmentId } from './refreshments';
+import {
+  HEART_WARMTH_MAX,
+  TEA_AROMA_MAX,
+  TEMPERAMENT_IDS,
+  isRefreshmentId,
+} from './refreshments';
 import { isManualWeatherMood, type ManualWeatherMood } from './seasonalMoments';
 
 export const BACKUP_SCHEMA_VERSION = 1 as const;
@@ -66,6 +74,19 @@ const VALID_POSTCARD_ID_SET = new Set<string>(ALL_OUTING_POSTCARDS.map((p) => p.
 const VALID_SOUVENIR_ID_SET = new Set<string>(
   Object.values(OUTING_DESTINATIONS).map((d) => d.souvenir.id),
 );
+const VALID_FRIEND_GIFT_ID_SET = new Set<string>(
+  MUNGSIL_VISITOR_IDS.flatMap((id) => getFriendVisitContent(id).gifts.map((g) => g.id)),
+);
+const STRICT_OUTING_ID_RE = /^outing_(gyeongju|andong|jeju)_\d{10,15}_\d{1,6}$/;
+const ALLOWED_TOP_LEVEL_KEYS = new Set<string>([
+  'schemaVersion',
+  'app',
+  'exportedAtMs',
+  'exportedAtIso',
+  'payload',
+  'checksum',
+]);
+const ALLOWED_PAYLOAD_KEYS = new Set<string>(['raising', 'nightEntries']);
 
 export type HanjiBackupErrorCode =
   | 'empty_input'
@@ -78,7 +99,8 @@ export type HanjiBackupErrorCode =
   | 'checksum_mismatch'
   | 'invalid_timestamp'
   | 'invalid_enum_or_id'
-  | 'crisis_content_blocked';
+  | 'crisis_content_blocked'
+  | 'storage_write_failed';
 
 export type HanjiBackupRestoreMode = 'merge' | 'replace';
 
@@ -253,11 +275,13 @@ function clampRaisingTimestamps(state: Phase1RaisingState): Phase1RaisingState {
     : null;
   const safeActiveOuting: ActiveOuting | null =
     state.activeOuting &&
+    STRICT_OUTING_ID_RE.test(state.activeOuting.outingId) &&
     isSafeArchiveEpochMs(state.activeOuting.departedAtMs) &&
     isSafeArchiveEpochMs(state.activeOuting.returnAtMs)
       ? state.activeOuting
       : null;
 
+  const ownedPostcardSet = new Set<string>(state.outingArchive.postcardIds);
   const unlockedAtById: Partial<Record<InkSealId, number>> = {};
   for (const [k, v] of Object.entries(state.inkSeals.unlockedAtById)) {
     if (isInkSealId(k) && isSafeArchiveEpochMs(v)) {
@@ -269,6 +293,7 @@ function clampRaisingTimestamps(state: Phase1RaisingState): Phase1RaisingState {
   for (const [k, st] of Object.entries(state.inkSeals.postcardStamps)) {
     if (
       VALID_POSTCARD_ID_SET.has(k) &&
+      ownedPostcardSet.has(k) &&
       st &&
       isInkSealId(st.sealId) &&
       unlockedAtById[st.sealId] !== undefined &&
@@ -283,7 +308,28 @@ function clampRaisingTimestamps(state: Phase1RaisingState): Phase1RaisingState {
 
   return {
     ...state,
+    care: {
+      ...state.care,
+      teaAromaDayKey: isSafeDayKey(state.care.teaAromaDayKey) ? state.care.teaAromaDayKey : null,
+      recentRefreshmentDayKey: isSafeDayKey(state.care.recentRefreshmentDayKey)
+        ? state.care.recentRefreshmentDayKey
+        : null,
+      activeDayKeys: state.care.activeDayKeys.filter((dk) => isSafeDayKey(dk)),
+    },
     activeOuting: safeActiveOuting,
+    outingArchive: {
+      ...state.outingArchive,
+      completedOutingIds: state.outingArchive.completedOutingIds.filter((id) =>
+        STRICT_OUTING_ID_RE.test(id),
+      ),
+    },
+    friendVisits: {
+      ...state.friendVisits,
+      collectedGiftIds: state.friendVisits.collectedGiftIds.filter((id) =>
+        VALID_FRIEND_GIFT_ID_SET.has(id),
+      ),
+    },
+    lastActiveDayKey: isSafeDayKey(state.lastActiveDayKey) ? state.lastActiveDayKey : null,
     lastInteractionAtMs: safeLastInteraction,
     inkSeals: {
       ...state.inkSeals,
@@ -440,29 +486,32 @@ function isPlainObject(v: unknown): v is Record<string, unknown> {
   return Boolean(v) && typeof v === 'object' && !Array.isArray(v);
 }
 
-const SAFE_ASCII_ID_RE = /^[a-z0-9_-]{1,120}$/i;
+function isNonNegSafeInt(value: unknown, max = 1_000_000): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 && value <= max;
+}
 
-/** Strict fail-closed validator for payload timestamps, enums, and IDs. */
+/** Strict fail-closed validator for payload timestamps, enums, types, ranges, and cross-field invariants. */
 function validatePayloadStrict(payload: Record<string, unknown>): 'ok' | 'invalid_timestamp' | 'invalid_enum_or_id' {
+  const payloadKeys = Object.keys(payload);
+  if (
+    payloadKeys.length !== ALLOWED_PAYLOAD_KEYS.size ||
+    !payloadKeys.every((k) => ALLOWED_PAYLOAD_KEYS.has(k))
+  ) {
+    return 'invalid_enum_or_id';
+  }
   const raising = payload.raising;
   const nightEntries = payload.nightEntries;
   if (!isPlainObject(raising) || !Array.isArray(nightEntries)) return 'invalid_enum_or_id';
   if (raising.v !== 1) return 'invalid_enum_or_id';
 
-  // Raising top-level timestamps & enums
-  if (raising.lastInteractionAtMs !== null && raising.lastInteractionAtMs !== undefined) {
+  // Raising top-level timestamps, counters, & enums
+  if (raising.lastInteractionAtMs !== null) {
     if (!isSafeArchiveEpochMs(raising.lastInteractionAtMs)) return 'invalid_timestamp';
   }
-  if (raising.lastActiveDayKey !== null && raising.lastActiveDayKey !== undefined) {
-    if (
-      typeof raising.lastActiveDayKey !== 'number' ||
-      !Number.isFinite(raising.lastActiveDayKey) ||
-      raising.lastActiveDayKey < 0 ||
-      raising.lastActiveDayKey > 47_482
-    ) {
-      return 'invalid_timestamp';
-    }
+  if (raising.lastActiveDayKey !== null) {
+    if (!isSafeDayKey(raising.lastActiveDayKey)) return 'invalid_timestamp';
   }
+  if (!isNonNegSafeInt(raising.outingSequence)) return 'invalid_enum_or_id';
   if (!isGrowthStageId(String(raising.growthStage ?? ''))) return 'invalid_enum_or_id';
   if (raising.lockedBranch !== null && !isGrowthBranchId(String(raising.lockedBranch ?? ''))) {
     return 'invalid_enum_or_id';
@@ -477,27 +526,43 @@ function validatePayloadStrict(payload: Record<string, unknown>): 'ok' | 'invali
   // Care
   if (!isPlainObject(raising.care)) return 'invalid_enum_or_id';
   const care = raising.care;
+  if (!isNonNegSafeInt(care.teaAroma, TEA_AROMA_MAX)) return 'invalid_enum_or_id';
+  if (!isNonNegSafeInt(care.totalTeaAroma)) return 'invalid_enum_or_id';
+  if (!isNonNegSafeInt(care.heartWarmth, HEART_WARMTH_MAX)) return 'invalid_enum_or_id';
+  if (!isNonNegSafeInt(care.totalHeartWarmth)) return 'invalid_enum_or_id';
+  if (care.teaAromaDayKey !== null && !isSafeDayKey(care.teaAromaDayKey)) {
+    return 'invalid_timestamp';
+  }
+  if (care.recentRefreshmentDayKey !== null && !isSafeDayKey(care.recentRefreshmentDayKey)) {
+    return 'invalid_timestamp';
+  }
   if (care.recentRefreshmentId !== null && !isRefreshmentId(String(care.recentRefreshmentId ?? ''))) {
     return 'invalid_enum_or_id';
   }
-  if (Array.isArray(care.activeDayKeys)) {
-    for (const dk of care.activeDayKeys) {
-      if (typeof dk !== 'number' || !Number.isFinite(dk) || dk < 0 || dk > 47_482) {
-        return 'invalid_timestamp';
-      }
-    }
-  } else {
-    return 'invalid_enum_or_id';
+  if (!isPlainObject(care.affinity)) return 'invalid_enum_or_id';
+  for (const tk of TEMPERAMENT_IDS) {
+    if (!isNonNegSafeInt(care.affinity[tk])) return 'invalid_enum_or_id';
+  }
+  if (!Array.isArray(care.activeDayKeys)) return 'invalid_enum_or_id';
+  for (const dk of care.activeDayKeys) {
+    if (!isSafeDayKey(dk)) return 'invalid_timestamp';
   }
 
   // Outing Archive
   if (!isPlainObject(raising.outingArchive)) return 'invalid_enum_or_id';
   const arch = raising.outingArchive;
-  if (!Array.isArray(arch.postcardIds) || !Array.isArray(arch.souvenirIds) || !Array.isArray(arch.visitedDestinations)) {
+  if (
+    !Array.isArray(arch.postcardIds) ||
+    !Array.isArray(arch.souvenirIds) ||
+    !Array.isArray(arch.visitedDestinations) ||
+    !Array.isArray(arch.completedOutingIds)
+  ) {
     return 'invalid_enum_or_id';
   }
+  const ownedPostcardSet = new Set<string>();
   for (const id of arch.postcardIds) {
     if (typeof id !== 'string' || !VALID_POSTCARD_ID_SET.has(id)) return 'invalid_enum_or_id';
+    ownedPostcardSet.add(id);
   }
   for (const id of arch.souvenirIds) {
     if (typeof id !== 'string' || !VALID_SOUVENIR_ID_SET.has(id)) return 'invalid_enum_or_id';
@@ -505,22 +570,32 @@ function validatePayloadStrict(payload: Record<string, unknown>): 'ok' | 'invali
   for (const id of arch.visitedDestinations) {
     if (typeof id !== 'string' || !isOutingDestinationId(id)) return 'invalid_enum_or_id';
   }
-  if (Array.isArray(arch.completedOutingIds)) {
-    for (const id of arch.completedOutingIds) {
-      if (typeof id !== 'string' || !SAFE_ASCII_ID_RE.test(id)) return 'invalid_enum_or_id';
-    }
+  for (const id of arch.completedOutingIds) {
+    if (typeof id !== 'string' || !STRICT_OUTING_ID_RE.test(id)) return 'invalid_enum_or_id';
+  }
+  if (!isPlainObject(arch.companionMeetCounts)) return 'invalid_enum_or_id';
+  for (const fid of MUNGSIL_VISITOR_IDS) {
+    if (!isNonNegSafeInt(arch.companionMeetCounts[fid])) return 'invalid_enum_or_id';
   }
 
   // Active outing
-  if (raising.activeOuting !== null && raising.activeOuting !== undefined) {
+  if (raising.activeOuting !== null) {
     if (!isPlainObject(raising.activeOuting)) return 'invalid_enum_or_id';
     const ao = raising.activeOuting;
+    if (typeof ao.outingId !== 'string' || !STRICT_OUTING_ID_RE.test(ao.outingId)) {
+      return 'invalid_enum_or_id';
+    }
     if (typeof ao.destinationId !== 'string' || !isOutingDestinationId(ao.destinationId)) {
       return 'invalid_enum_or_id';
     }
-    if (typeof ao.companionId !== 'string' || !isMungsilVisitorId(ao.companionId)) {
+    if (
+      typeof ao.companionId !== 'string' ||
+      !isMungsilVisitorId(ao.companionId) ||
+      !OUTING_DESTINATIONS[ao.destinationId].companionPool.includes(ao.companionId)
+    ) {
       return 'invalid_enum_or_id';
     }
+    if (typeof ao.claimed !== 'boolean') return 'invalid_enum_or_id';
     if (!isSafeArchiveEpochMs(ao.departedAtMs) || !isSafeArchiveEpochMs(ao.returnAtMs)) {
       return 'invalid_timestamp';
     }
@@ -539,25 +614,35 @@ function validatePayloadStrict(payload: Record<string, unknown>): 'ok' | 'invali
   // Friend visits
   if (!isPlainObject(raising.friendVisits)) return 'invalid_enum_or_id';
   const fv = raising.friendVisits;
-  if (Array.isArray(fv.collectedGiftIds)) {
-    for (const id of fv.collectedGiftIds) {
-      if (typeof id !== 'string' || !SAFE_ASCII_ID_RE.test(id)) return 'invalid_enum_or_id';
-    }
+  if (!isPlainObject(fv.intimacyByFriend)) return 'invalid_enum_or_id';
+  for (const fid of MUNGSIL_VISITOR_IDS) {
+    if (!isNonNegSafeInt(fv.intimacyByFriend[fid])) return 'invalid_enum_or_id';
   }
-  if (isPlainObject(fv.lastGreetedDayByFriend)) {
-    for (const [k, v] of Object.entries(fv.lastGreetedDayByFriend)) {
-      if (!isMungsilVisitorId(k)) return 'invalid_enum_or_id';
-      if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || v > 47_482) return 'invalid_timestamp';
-    }
+  if (!Array.isArray(fv.collectedGiftIds)) return 'invalid_enum_or_id';
+  for (const id of fv.collectedGiftIds) {
+    if (typeof id !== 'string' || !VALID_FRIEND_GIFT_ID_SET.has(id)) return 'invalid_enum_or_id';
+  }
+  if (!isPlainObject(fv.lastGreetedDayByFriend)) return 'invalid_enum_or_id';
+  for (const [k, v] of Object.entries(fv.lastGreetedDayByFriend)) {
+    if (!isMungsilVisitorId(k)) return 'invalid_enum_or_id';
+    if (!isSafeDayKey(v)) return 'invalid_timestamp';
   }
 
   // Ink Seals
   if (!isPlainObject(raising.inkSeals) || raising.inkSeals.v !== 1) return 'invalid_enum_or_id';
   const seals = raising.inkSeals;
+  if (!isNonNegSafeInt(seals.nightInkCount) || !isNonNegSafeInt(seals.nightSlumberCount)) {
+    return 'invalid_enum_or_id';
+  }
+  if (typeof seals.unhurriedReturnSeen !== 'boolean' || typeof seals.maruVisited !== 'boolean') {
+    return 'invalid_enum_or_id';
+  }
   if (!isPlainObject(seals.unlockedAtById)) return 'invalid_enum_or_id';
+  const unlockedSealSet = new Set<string>();
   for (const [k, v] of Object.entries(seals.unlockedAtById)) {
     if (!isInkSealId(k)) return 'invalid_enum_or_id';
     if (!isSafeArchiveEpochMs(v)) return 'invalid_timestamp';
+    unlockedSealSet.add(k);
   }
   if (!Array.isArray(seals.experiencedWeathers)) return 'invalid_enum_or_id';
   for (const w of seals.experiencedWeathers) {
@@ -565,17 +650,23 @@ function validatePayloadStrict(payload: Record<string, unknown>): 'ok' | 'invali
   }
   if (!isPlainObject(seals.postcardStamps)) return 'invalid_enum_or_id';
   for (const [pcId, stamp] of Object.entries(seals.postcardStamps)) {
-    if (!VALID_POSTCARD_ID_SET.has(pcId) || !isPlainObject(stamp)) return 'invalid_enum_or_id';
-    if (!isInkSealId(stamp.sealId)) return 'invalid_enum_or_id';
+    if (!VALID_POSTCARD_ID_SET.has(pcId) || !ownedPostcardSet.has(pcId) || !isPlainObject(stamp)) {
+      return 'invalid_enum_or_id';
+    }
+    if (!isInkSealId(stamp.sealId) || !unlockedSealSet.has(stamp.sealId)) {
+      return 'invalid_enum_or_id';
+    }
     if (!isSealCornerPosition(stamp.corner)) return 'invalid_enum_or_id';
     if (!isSafeArchiveEpochMs(stamp.stampedAtMs)) return 'invalid_timestamp';
   }
-  if (Array.isArray(seals.pendingNoticeSealIds)) {
-    for (const id of seals.pendingNoticeSealIds) {
-      if (!isInkSealId(id)) return 'invalid_enum_or_id';
-    }
+  if (!Array.isArray(seals.pendingNoticeSealIds)) return 'invalid_enum_or_id';
+  for (const id of seals.pendingNoticeSealIds) {
+    if (!isInkSealId(id) || !unlockedSealSet.has(id)) return 'invalid_enum_or_id';
   }
-  if (seals.lastUnlockedSealId !== null && !isInkSealId(seals.lastUnlockedSealId)) {
+  if (
+    seals.lastUnlockedSealId !== null &&
+    (!isInkSealId(seals.lastUnlockedSealId) || !unlockedSealSet.has(seals.lastUnlockedSealId))
+  ) {
     return 'invalid_enum_or_id';
   }
 
@@ -583,15 +674,13 @@ function validatePayloadStrict(payload: Record<string, unknown>): 'ok' | 'invali
   if (nightEntries.length > 200) return 'invalid_enum_or_id';
   for (const entry of nightEntries) {
     if (!isPlainObject(entry)) return 'invalid_enum_or_id';
-    if (typeof entry.dateKey !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(entry.dateKey)) {
-      return 'invalid_timestamp';
-    }
     if (!isSafeArchiveEpochMs(entry.createdAtMs)) return 'invalid_timestamp';
+    if (!isValidArchiveDateKey(entry.dateKey, entry.createdAtMs)) return 'invalid_timestamp';
     if (!isInkStoneId(entry.stoneId)) return 'invalid_enum_or_id';
     if (!isNightAmbientId(entry.ambientId)) return 'invalid_enum_or_id';
     if (
       typeof entry.grindStrokes !== 'number' ||
-      !Number.isFinite(entry.grindStrokes) ||
+      !Number.isInteger(entry.grindStrokes) ||
       entry.grindStrokes < 0 ||
       entry.grindStrokes > NIGHT_GRIND_MAX_STROKES
     ) {
@@ -615,8 +704,8 @@ function validatePayloadStrict(payload: Record<string, unknown>): 'ok' | 'invali
   return 'ok';
 }
 
-/** Iterative 0ms sync K3 109 scan across EVERY string value inside payload. */
-function payloadContainsCrisisText(root: unknown): boolean {
+/** Iterative 0ms sync K3 109 scan across EVERY object key AND string value in the entire parsed tree. */
+function treeContainsCrisisText(root: unknown): boolean {
   const stack: unknown[] = [root];
   while (stack.length > 0) {
     const node = stack.pop();
@@ -629,8 +718,10 @@ function payloadContainsCrisisText(root: unknown): boolean {
       for (const item of node) stack.push(item);
       continue;
     }
-    for (const val of Object.values(node as Record<string, unknown>)) {
-      stack.push(val);
+    const rec = node as Record<string, unknown>;
+    for (const key of Object.keys(rec)) {
+      if (key.length > 0 && checkArchiveCrisis(key)) return true;
+      stack.push(rec[key]);
     }
   }
   return false;
@@ -638,7 +729,7 @@ function payloadContainsCrisisText(root: unknown): boolean {
 
 /**
  * Parses and validates an offline JSON backup strictly fail-closed.
- * Never mutates external state.
+ * Zero mutation on external state.
  */
 export function parseAndValidateHanjiArchiveBackup(rawJson: unknown): ParseHanjiBackupResult {
   if (typeof rawJson !== 'string' || rawJson.trim().length === 0) {
@@ -666,7 +757,26 @@ export function parseAndValidateHanjiArchiveBackup(rawJson: unknown): ParseHanji
     return { ok: false, errorCode: 'nesting_depth_exceeded', crisisTriggered: false };
   }
 
+  // [H-1] 0ms sync K3 109 whole-tree scan (keys + values) BEFORE envelope/checksum checks
+  // so crisis text injected in top-level extra fields or object keys always triggers K3 109.
+  if (treeContainsCrisisText(parsed)) {
+    return {
+      ok: false,
+      errorCode: 'crisis_content_blocked',
+      crisisTriggered: true,
+      primaryHotline: '109',
+      secondaryHotline: '1577-0199',
+    };
+  }
+
   if (!isPlainObject(parsed)) {
+    return { ok: false, errorCode: 'invalid_envelope', crisisTriggered: false };
+  }
+  const topKeys = Object.keys(parsed);
+  if (
+    topKeys.length !== ALLOWED_TOP_LEVEL_KEYS.size ||
+    !topKeys.every((k) => ALLOWED_TOP_LEVEL_KEYS.has(k))
+  ) {
     return { ok: false, errorCode: 'invalid_envelope', crisisTriggered: false };
   }
   if (parsed.app !== BACKUP_APP_ID || !isPlainObject(parsed.payload)) {
@@ -676,7 +786,7 @@ export function parseAndValidateHanjiArchiveBackup(rawJson: unknown): ParseHanji
     return { ok: false, errorCode: 'unsupported_schema_version', crisisTriggered: false };
   }
 
-  // Verify FNV-1a checksum before trusting fields
+  // Verify FNV-1a checksum before trusting inner fields
   if (typeof parsed.checksum !== 'string' || !/^[0-9a-f]{8}$/.test(parsed.checksum)) {
     return { ok: false, errorCode: 'checksum_mismatch', crisisTriggered: false };
   }
@@ -701,21 +811,10 @@ export function parseAndValidateHanjiArchiveBackup(rawJson: unknown): ParseHanji
     return { ok: false, errorCode: 'invalid_timestamp', crisisTriggered: false };
   }
 
-  // Strict enum / ID / inner timestamp validation
+  // Strict enum / ID / type / range / cross-field / inner timestamp validation
   const strictVerdict = validatePayloadStrict(parsed.payload);
   if (strictVerdict !== 'ok') {
     return { ok: false, errorCode: strictVerdict, crisisTriggered: false };
-  }
-
-  // 0ms sync K3 109 fail-closed scan on all string fields
-  if (payloadContainsCrisisText(parsed.payload)) {
-    return {
-      ok: false,
-      errorCode: 'crisis_content_blocked',
-      crisisTriggered: true,
-      primaryHotline: '109',
-      secondaryHotline: '1577-0199',
-    };
   }
 
   const sanitizedRaising = clampRaisingTimestamps(sanitizePhase1RaisingState(parsed.payload.raising));
@@ -1075,7 +1174,7 @@ export function applyHanjiArchiveBackupSync(input: {
   if (!nightPersist.saved) {
     return {
       ok: false,
-      errorCode: nightPersist.crisisTriggered ? 'crisis_content_blocked' : 'invalid_envelope',
+      errorCode: nightPersist.crisisTriggered ? 'crisis_content_blocked' : 'storage_write_failed',
       crisisTriggered: nightPersist.crisisTriggered,
       primaryHotline: nightPersist.crisisTriggered ? '109' : undefined,
       secondaryHotline: nightPersist.crisisTriggered ? '1577-0199' : undefined,
@@ -1109,6 +1208,7 @@ const BACKUP_ERROR_I18N_KEY: Readonly<
   invalid_timestamp: 'phase6.backup.error.invalid_timestamp',
   invalid_enum_or_id: 'phase6.backup.error.invalid_enum_or_id',
   crisis_content_blocked: 'phase6.backup.error.crisis_content_blocked',
+  storage_write_failed: 'phase6.backup.error.storage_write_failed',
 };
 
 export function getHanjiBackupErrorMessage(code: HanjiBackupErrorCode, locale: Locale): string {

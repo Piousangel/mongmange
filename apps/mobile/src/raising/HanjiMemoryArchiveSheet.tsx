@@ -1,10 +1,12 @@
 // Phase 6 Non-Form Hanji Memory Archive Sheet (Retrospective Timeline + 100% Offline JSON Backup/Restore).
 // - Unified visual craft with Phase 4 InkSealAlbumSheet: double-ink-rule hanji ribbons, vermilion accents,
 //   zero 1px stacked form boxes, zero streaks/guilt, 44pt+ touch targets, reduceMotion & quietMode respected.
+// - Round 2 QA fixes: M-3 strict activeLocale via tIn(), L-1 Share.share try/catch + selectable fallback,
+//   L-2 horizontal ScrollView filter bar for 360dp / large fontScale, Phase 5 audioEnabled/hapticsEnabled parity.
 import { useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, Share, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { getLocale, t, tIn, type Locale } from '../i18n';
+import { getLocale, tIn, type Locale } from '../i18n';
 import { PHASE1_PALETTE } from '../screens/phase1/phase1Assets';
 import { HANJI_DEPTH_STYLES } from '../screens/phase2/AmbientCraftLayers';
 import { phase2Sensory } from '../screens/phase2/phase2Sensory';
@@ -37,6 +39,8 @@ export interface HanjiMemoryArchiveSheetProps {
   readonly locale?: Locale;
   readonly reduceMotion?: boolean;
   readonly quiet?: boolean;
+  readonly audioEnabled?: boolean;
+  readonly hapticsEnabled?: boolean;
   readonly onExportBackup?: (result: ExportHanjiBackupResult) => void;
   readonly onRestoreBackup?: (
     rawJson: string,
@@ -67,6 +71,8 @@ export function HanjiMemoryArchiveSheet({
   locale,
   reduceMotion = false,
   quiet = false,
+  audioEnabled = true,
+  hapticsEnabled = true,
   onExportBackup,
   onRestoreBackup,
   onCrisisTriggered,
@@ -76,7 +82,11 @@ export function HanjiMemoryArchiveSheet({
   const activeLocale: Locale = locale ?? getLocale();
   const topOffset = Math.max(insets.top + 10, 58);
   const bottomOffset = Math.max(insets.bottom + 14, 38);
-  const sensoryQuiet = quiet || reduceMotion;
+  const sensoryOpts = {
+    quiet: quiet || reduceMotion,
+    audioEnabled,
+    hapticsEnabled,
+  };
 
   const [category, setCategory] = useState<HanjiArchiveCategory>('all');
   const [visibleLimit, setVisibleLimit] = useState<number>(HANJI_ARCHIVE_DEFAULT_PAGE_SIZE);
@@ -85,6 +95,7 @@ export function HanjiMemoryArchiveSheet({
   const [restoreMode, setRestoreMode] = useState<HanjiBackupRestoreMode>('merge');
   const [previewResult, setPreviewResult] = useState<ParseHanjiBackupResult | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [exportedFallbackJson, setExportedFallbackJson] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<HanjiBackupErrorCode | null>(null);
   const [crisisBlocked, setCrisisBlocked] = useState<boolean>(false);
 
@@ -105,38 +116,61 @@ export function HanjiMemoryArchiveSheet({
   );
 
   const handleSelectCategory = (nextCat: HanjiArchiveCategory) => {
-    phase2Sensory.triggerSensory('gentle_touch', { quiet: sensoryQuiet });
+    phase2Sensory.triggerSensory('gentle_touch', sensoryOpts);
     setCategory(nextCat);
     setVisibleLimit(HANJI_ARCHIVE_DEFAULT_PAGE_SIZE);
   };
 
   const handleExport = () => {
-    phase2Sensory.triggerSensory('seal_stamp', { quiet: sensoryQuiet });
+    phase2Sensory.triggerSensory('seal_stamp', sensoryOpts);
     setErrorCode(null);
     setCrisisBlocked(false);
+    setExportedFallbackJson(null);
     const res = exportHanjiArchiveBackup({
       raisingState,
       nightEntries,
       nowMs,
       locale: activeLocale,
     });
-    onExportBackup?.(res);
     if (!res.ok) {
+      onExportBackup?.(res);
       setStatusMessage(tIn(activeLocale, 'phase6.backup.exportTooLarge'));
       return;
     }
     const kb = Math.max(0.1, Number((res.byteLength / 1024).toFixed(1)));
-    setStatusMessage(tIn(activeLocale, 'phase6.backup.exportDone', { kb }));
-    if (!onExportBackup && typeof Share?.share === 'function') {
-      void Share.share({
-        title: res.shareTitle,
-        message: res.shareMessage,
-      }).catch(() => undefined);
+    if (onExportBackup) {
+      try {
+        onExportBackup(res);
+        setStatusMessage(tIn(activeLocale, 'phase6.backup.exportDone', { kb }));
+      } catch {
+        setExportedFallbackJson(res.json);
+        setStatusMessage(tIn(activeLocale, 'phase6.backup.exportFallback'));
+      }
+      return;
     }
+    if (typeof Share?.share === 'function') {
+      try {
+        const sharePromise = Share.share({
+          title: res.shareTitle,
+          message: res.shareMessage,
+        });
+        setStatusMessage(tIn(activeLocale, 'phase6.backup.exportDone', { kb }));
+        void Promise.resolve(sharePromise).catch(() => {
+          setExportedFallbackJson(res.json);
+          setStatusMessage(tIn(activeLocale, 'phase6.backup.exportFallback'));
+        });
+      } catch {
+        setExportedFallbackJson(res.json);
+        setStatusMessage(tIn(activeLocale, 'phase6.backup.exportFallback'));
+      }
+      return;
+    }
+    setExportedFallbackJson(res.json);
+    setStatusMessage(tIn(activeLocale, 'phase6.backup.exportFallback'));
   };
 
   const handleValidateBackup = () => {
-    phase2Sensory.triggerSensory('gentle_touch', { quiet: sensoryQuiet });
+    phase2Sensory.triggerSensory('gentle_touch', sensoryOpts);
     setStatusMessage(null);
     const checked = parseAndValidateHanjiArchiveBackup(restoreInput);
     setPreviewResult(checked);
@@ -156,7 +190,7 @@ export function HanjiMemoryArchiveSheet({
   };
 
   const handleConfirmRestore = () => {
-    phase2Sensory.triggerSensory('seal_stamp', { quiet: sensoryQuiet });
+    phase2Sensory.triggerSensory('seal_stamp', sensoryOpts);
     if (!onRestoreBackup) return;
     const res = onRestoreBackup(restoreInput, restoreMode);
     if (!res.ok) {
@@ -172,6 +206,7 @@ export function HanjiMemoryArchiveSheet({
     setErrorCode(null);
     setCrisisBlocked(false);
     setPreviewResult(null);
+    setExportedFallbackJson(null);
     setRestoreInput('');
     setRestoreOpen(false);
     setStatusMessage(tIn(activeLocale, 'phase6.backup.restoreDone'));
@@ -185,20 +220,20 @@ export function HanjiMemoryArchiveSheet({
           <View style={[styles.headerInner, HANJI_DEPTH_STYLES.innerHighlight]}>
             <Pressable
               onPress={() => {
-                phase2Sensory.triggerSensory('gentle_touch', { quiet: sensoryQuiet });
+                phase2Sensory.triggerSensory('gentle_touch', sensoryOpts);
                 onBackToMaru();
               }}
               style={styles.backBtn}
               accessibilityRole="button"
-              accessibilityLabel={t('phase1.common.backMaru')}
+              accessibilityLabel={tIn(activeLocale, 'phase1.common.backMaru')}
               testID="phase6-archive-back-btn"
             >
-              <KText style={styles.backText}>{t('phase1.common.backMaru')}</KText>
+              <KText style={styles.backText}>{tIn(activeLocale, 'phase1.common.backMaru')}</KText>
             </Pressable>
 
             <View style={styles.headerTitleCol}>
               <KText style={styles.headerTitle} serif="title" numberOfLines={1}>
-                {t('phase6.archive.title')}
+                {tIn(activeLocale, 'phase6.archive.title')}
               </KText>
               <KText style={styles.headerSummary} numberOfLines={1} testID="phase6-archive-summary">
                 {archive.summaryText}
@@ -207,8 +242,14 @@ export function HanjiMemoryArchiveSheet({
           </View>
         </View>
 
-        {/* Category filter bar (44pt+ touch targets) */}
-        <View style={styles.filterRow} testID="phase6-archive-filter-row">
+        {/* [L-2] Horizontal scrollable category filter bar (44pt+ touch targets, safe at 360dp / large fontScale) */}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.filterScroll}
+          contentContainerStyle={styles.filterRow}
+          testID="phase6-archive-filter-row"
+        >
           {HANJI_ARCHIVE_CATEGORIES.map((cat) => {
             const active = category === cat;
             const label = tIn(activeLocale, FILTER_LABEL_KEY[cat]);
@@ -235,7 +276,7 @@ export function HanjiMemoryArchiveSheet({
               </Pressable>
             );
           })}
-        </View>
+        </ScrollView>
       </View>
 
       {/* Retrospective timeline + 100% offline backup/restore section */}
@@ -287,15 +328,17 @@ export function HanjiMemoryArchiveSheet({
             {archive.hasMore && (
               <Pressable
                 onPress={() => {
-                  phase2Sensory.triggerSensory('gentle_touch', { quiet: sensoryQuiet });
+                  phase2Sensory.triggerSensory('gentle_touch', sensoryOpts);
                   setVisibleLimit((prev) => prev + HANJI_ARCHIVE_DEFAULT_PAGE_SIZE);
                 }}
                 style={styles.loadMoreBtn}
                 accessibilityRole="button"
-                accessibilityLabel={t('phase6.archive.loadMore')}
+                accessibilityLabel={tIn(activeLocale, 'phase6.archive.loadMore')}
                 testID="phase6-archive-load-more"
               >
-                <KText style={styles.loadMoreText}>{t('phase6.archive.loadMore')}</KText>
+                <KText style={styles.loadMoreText}>
+                  {tIn(activeLocale, 'phase6.archive.loadMore')}
+                </KText>
               </Pressable>
             )}
           </View>
@@ -305,24 +348,28 @@ export function HanjiMemoryArchiveSheet({
         <View style={[styles.backupOuter, HANJI_DEPTH_STYLES.dockOuter]} testID="phase6-backup-section">
           <View style={[styles.backupInner, HANJI_DEPTH_STYLES.innerHighlight]}>
             <KText style={styles.backupTitle} serif="title">
-              {t('phase6.backup.sectionTitle')}
+              {tIn(activeLocale, 'phase6.backup.sectionTitle')}
             </KText>
-            <KText style={styles.backupBadge}>{t('phase6.backup.offlineBadge')}</KText>
+            <KText style={styles.backupBadge}>
+              {tIn(activeLocale, 'phase6.backup.offlineBadge')}
+            </KText>
 
             <View style={styles.backupBtnRow}>
               <Pressable
                 onPress={handleExport}
                 style={styles.backupPrimaryBtn}
                 accessibilityRole="button"
-                accessibilityLabel={t('phase6.backup.exportBtnA11y')}
+                accessibilityLabel={tIn(activeLocale, 'phase6.backup.exportBtnA11y')}
                 testID="phase6-backup-export-btn"
               >
-                <KText style={styles.backupPrimaryText}>{t('phase6.backup.exportBtn')}</KText>
+                <KText style={styles.backupPrimaryText}>
+                  {tIn(activeLocale, 'phase6.backup.exportBtn')}
+                </KText>
               </Pressable>
 
               <Pressable
                 onPress={() => {
-                  phase2Sensory.triggerSensory('gentle_touch', { quiet: sensoryQuiet });
+                  phase2Sensory.triggerSensory('gentle_touch', sensoryOpts);
                   setRestoreOpen((prev) => !prev);
                   setErrorCode(null);
                   setPreviewResult(null);
@@ -330,12 +377,16 @@ export function HanjiMemoryArchiveSheet({
                 style={styles.backupSecondaryBtn}
                 accessibilityRole="button"
                 accessibilityLabel={
-                  restoreOpen ? t('phase6.backup.restoreClose') : t('phase6.backup.restoreToggle')
+                  restoreOpen
+                    ? tIn(activeLocale, 'phase6.backup.restoreClose')
+                    : tIn(activeLocale, 'phase6.backup.restoreToggle')
                 }
                 testID="phase6-backup-restore-toggle-btn"
               >
                 <KText style={styles.backupSecondaryText}>
-                  {restoreOpen ? t('phase6.backup.restoreClose') : t('phase6.backup.restoreToggle')}
+                  {restoreOpen
+                    ? tIn(activeLocale, 'phase6.backup.restoreClose')
+                    : tIn(activeLocale, 'phase6.backup.restoreToggle')}
                 </KText>
               </Pressable>
             </View>
@@ -344,6 +395,18 @@ export function HanjiMemoryArchiveSheet({
               <KText style={styles.statusNote} testID="phase6-backup-status">
                 {statusMessage}
               </KText>
+            )}
+
+            {exportedFallbackJson && (
+              <TextInput
+                value={exportedFallbackJson}
+                editable={false}
+                multiline
+                selectTextOnFocus
+                accessibilityLabel={tIn(activeLocale, 'phase6.backup.exportBtnA11y')}
+                style={styles.restoreInput}
+                testID="phase6-backup-export-fallback"
+              />
             )}
 
             {errorCode && (
@@ -355,9 +418,9 @@ export function HanjiMemoryArchiveSheet({
             {crisisBlocked && (
               <View style={styles.k3Box} testID="phase6-backup-k3-notice">
                 <KText style={styles.k3Title} serif="title">
-                  {t('phase2.k3.title')}
+                  {tIn(activeLocale, 'phase2.k3.title')}
                 </KText>
-                <KText style={styles.k3Body}>{t('phase2.k3.body')}</KText>
+                <KText style={styles.k3Body}>{tIn(activeLocale, 'phase2.k3.body')}</KText>
                 <View style={styles.k3Actions}>
                   <Pressable
                     onPress={() => {
@@ -365,11 +428,11 @@ export function HanjiMemoryArchiveSheet({
                     }}
                     style={styles.k3Btn}
                     accessibilityRole="button"
-                    accessibilityLabel={t('phase2.k3.call109', { num: HOTLINE_109 })}
+                    accessibilityLabel={tIn(activeLocale, 'phase2.k3.call109', { num: HOTLINE_109 })}
                     testID="phase6-backup-k3-109"
                   >
                     <KText style={styles.k3BtnText}>
-                      {t('phase2.k3.call109', { num: HOTLINE_109 })}
+                      {tIn(activeLocale, 'phase2.k3.call109', { num: HOTLINE_109 })}
                     </KText>
                   </Pressable>
                   <Pressable
@@ -378,11 +441,13 @@ export function HanjiMemoryArchiveSheet({
                     }}
                     style={styles.k3Btn}
                     accessibilityRole="button"
-                    accessibilityLabel={t('phase2.k3.call1577', { num: HOTLINE_1577 })}
+                    accessibilityLabel={tIn(activeLocale, 'phase2.k3.call1577', {
+                      num: HOTLINE_1577,
+                    })}
                     testID="phase6-backup-k3-1577"
                   >
                     <KText style={styles.k3BtnText}>
-                      {t('phase2.k3.call1577', { num: HOTLINE_1577 })}
+                      {tIn(activeLocale, 'phase2.k3.call1577', { num: HOTLINE_1577 })}
                     </KText>
                   </Pressable>
                 </View>
@@ -397,7 +462,7 @@ export function HanjiMemoryArchiveSheet({
                     style={[styles.modeChip, restoreMode === 'merge' && styles.modeChipActive]}
                     accessibilityRole="button"
                     accessibilityState={{ selected: restoreMode === 'merge' }}
-                    accessibilityLabel={t('phase6.backup.modeMerge')}
+                    accessibilityLabel={tIn(activeLocale, 'phase6.backup.modeMerge')}
                     testID="phase6-backup-mode-merge"
                   >
                     <KText
@@ -406,7 +471,7 @@ export function HanjiMemoryArchiveSheet({
                         restoreMode === 'merge' && styles.modeChipTextActive,
                       ]}
                     >
-                      {t('phase6.backup.modeMerge')}
+                      {tIn(activeLocale, 'phase6.backup.modeMerge')}
                     </KText>
                   </Pressable>
 
@@ -415,7 +480,7 @@ export function HanjiMemoryArchiveSheet({
                     style={[styles.modeChip, restoreMode === 'replace' && styles.modeChipActive]}
                     accessibilityRole="button"
                     accessibilityState={{ selected: restoreMode === 'replace' }}
-                    accessibilityLabel={t('phase6.backup.modeReplace')}
+                    accessibilityLabel={tIn(activeLocale, 'phase6.backup.modeReplace')}
                     testID="phase6-backup-mode-replace"
                   >
                     <KText
@@ -424,7 +489,7 @@ export function HanjiMemoryArchiveSheet({
                         restoreMode === 'replace' && styles.modeChipTextActive,
                       ]}
                     >
-                      {t('phase6.backup.modeReplace')}
+                      {tIn(activeLocale, 'phase6.backup.modeReplace')}
                     </KText>
                   </Pressable>
                 </View>
@@ -437,9 +502,9 @@ export function HanjiMemoryArchiveSheet({
                     setErrorCode(null);
                   }}
                   multiline
-                  placeholder={t('phase6.backup.inputPlaceholder')}
+                  placeholder={tIn(activeLocale, 'phase6.backup.inputPlaceholder')}
                   placeholderTextColor={PHASE1_PALETTE.inkSub}
-                  accessibilityLabel={t('phase6.backup.inputA11y')}
+                  accessibilityLabel={tIn(activeLocale, 'phase6.backup.inputA11y')}
                   style={styles.restoreInput}
                   testID="phase6-backup-input"
                 />
@@ -459,10 +524,12 @@ export function HanjiMemoryArchiveSheet({
                     onPress={handleValidateBackup}
                     style={styles.backupSecondaryBtn}
                     accessibilityRole="button"
-                    accessibilityLabel={t('phase6.backup.validateBtn')}
+                    accessibilityLabel={tIn(activeLocale, 'phase6.backup.validateBtn')}
                     testID="phase6-backup-validate-btn"
                   >
-                    <KText style={styles.backupSecondaryText}>{t('phase6.backup.validateBtn')}</KText>
+                    <KText style={styles.backupSecondaryText}>
+                      {tIn(activeLocale, 'phase6.backup.validateBtn')}
+                    </KText>
                   </Pressable>
 
                   {previewResult?.ok && onRestoreBackup && (
@@ -470,10 +537,12 @@ export function HanjiMemoryArchiveSheet({
                       onPress={handleConfirmRestore}
                       style={styles.backupPrimaryBtn}
                       accessibilityRole="button"
-                      accessibilityLabel={t('phase6.backup.confirmBtn')}
+                      accessibilityLabel={tIn(activeLocale, 'phase6.backup.confirmBtn')}
                       testID="phase6-backup-confirm-btn"
                     >
-                      <KText style={styles.backupPrimaryText}>{t('phase6.backup.confirmBtn')}</KText>
+                      <KText style={styles.backupPrimaryText}>
+                        {tIn(activeLocale, 'phase6.backup.confirmBtn')}
+                      </KText>
                     </Pressable>
                   )}
                 </View>
@@ -545,24 +614,27 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: PHASE1_PALETTE.inkSub,
   },
-  filterRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+  filterScroll: {
+    flexGrow: 0,
     borderTopWidth: StyleSheet.hairlineWidth,
     borderBottomWidth: StyleSheet.hairlineWidth,
     borderColor: PHASE1_PALETTE.inkRuleSoft,
     backgroundColor: PHASE1_PALETTE.hanjiRibbon,
+  },
+  filterRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flexGrow: 1,
+    justifyContent: 'space-between',
     paddingHorizontal: 4,
-    gap: 2,
+    gap: 4,
   },
   filterChip: {
-    flex: 1,
-    minWidth: 44,
+    minWidth: 64,
     minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: 4,
+    paddingHorizontal: 10,
     borderBottomWidth: 1,
     borderBottomColor: 'transparent',
   },

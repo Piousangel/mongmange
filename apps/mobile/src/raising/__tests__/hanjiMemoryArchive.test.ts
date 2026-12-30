@@ -124,6 +124,7 @@ import {
   createPhase1RaisingStore,
   loadNightRitualEntriesSync,
   reducePhase1Raising,
+  replaceNightRitualEntriesSync,
   saveNightRitualEntrySync,
   type KeyValueStore,
   type NightRitualEntry,
@@ -932,5 +933,406 @@ describe('Phase 6-3: Non-Form Hanji Archive UI, i18n Hygiene & Real App Wiring',
     const gameAppSrc = readFileSync(path.join(APP_DIR, 'src/game/GameApp.tsx'), 'utf8');
     expect(gameAppSrc).toContain('onExportArchiveBackup=');
     expect(gameAppSrc).toContain('onRestoreArchiveBackup=');
+  });
+});
+
+describe('Phase 6 Round 2 QA Regression Suite (3H / 4M / 3L Fail-Before-Fix)', () => {
+  const KR_SOFT_CRISIS = '\uC0B4 \uC758\uBBF8\uAC00 \uC5C6\uC5B4';
+  const KR_WRIST_CUT_1 = '\uC190\uBAA9 \uADF8\uC5C8\uC5B4';
+  const KR_WRIST_CUT_2 = '\uC190\uBAA9\uC744 \uAE0B\uACE0 \uC2F6\uC5B4';
+  const KR_BOX_CUTTER = '\uCEE4\uD130\uCE7C\uB85C \uADF8\uC5C8\uC5B4';
+  const KR_PILLS_ALL = '\uC57D\uC744 \uB2E4 \uC0BC\uCF1C\uC5B4';
+
+  it('H-1: rejects extra top-level keys (with or without crisis text) and scans object keys for K3 109', () => {
+    const { state, nightEntries, nowMs } = buildRichSampleState();
+    const exported = exportHanjiArchiveBackup({ raisingState: state, nightEntries, nowMs, locale: 'en' });
+    expect(exported.ok).toBe(true);
+    if (!exported.ok) return;
+
+    // 1) Extra top-level benign field without recomputing checksum -> rejected as invalid_envelope
+    const extraBenign = JSON.parse(exported.json) as Record<string, unknown>;
+    extraBenign.note = 'harmless extra top field';
+    const rBenign = parseAndValidateHanjiArchiveBackup(JSON.stringify(extraBenign));
+    expect(rBenign.ok).toBe(false);
+    if (!rBenign.ok) expect(rBenign.errorCode).toBe('invalid_envelope');
+
+    // 2) Extra top-level field smuggling K3 crisis text (even without recomputing checksum) -> crisis_content_blocked
+    for (const field of ['note', 'title', 'quote', 'memory', 'companionName', 'label', 'custom']) {
+      const extraCrisis = JSON.parse(exported.json) as Record<string, unknown>;
+      extraCrisis[field] = KR_CRISIS_SUICIDE;
+      const rCrisis = parseAndValidateHanjiArchiveBackup(JSON.stringify(extraCrisis));
+      expect(rCrisis.ok, `top-level field ${field} bypassed K3`).toBe(false);
+      if (!rCrisis.ok) {
+        expect(rCrisis.errorCode).toBe('crisis_content_blocked');
+        expect(rCrisis.crisisTriggered).toBe(true);
+        expect(rCrisis.primaryHotline).toBe('109');
+      }
+    }
+
+    // 3) Crisis text hidden in object KEYS (with recomputed checksum) -> crisis_content_blocked
+    const keyCrisis = JSON.parse(exported.json) as {
+      schemaVersion: 1;
+      app: 'mongmange';
+      exportedAtMs: number;
+      exportedAtIso: string;
+      checksum: string;
+      payload: Record<string, unknown>;
+    };
+    keyCrisis.payload[KR_CRISIS_SUICIDE] = 1;
+    keyCrisis.checksum = computeBackupChecksumFnv1a({
+      schemaVersion: keyCrisis.schemaVersion,
+      app: keyCrisis.app,
+      exportedAtMs: keyCrisis.exportedAtMs,
+      exportedAtIso: keyCrisis.exportedAtIso,
+      payload: keyCrisis.payload,
+    });
+    const rKeyCrisis = parseAndValidateHanjiArchiveBackup(JSON.stringify(keyCrisis));
+    expect(rKeyCrisis.ok).toBe(false);
+    if (!rKeyCrisis.ok) {
+      expect(rKeyCrisis.errorCode).toBe('crisis_content_blocked');
+      expect(rKeyCrisis.crisisTriggered).toBe(true);
+    }
+  });
+
+  it('H-2: rejects future/impossible dateKeys (9999-12-31, 2026-02-31) and poisoned care.teaAromaDayKey=1e16', () => {
+    const { state, nightEntries, nowMs } = buildRichSampleState();
+    const exported = exportHanjiArchiveBackup({ raisingState: state, nightEntries, nowMs, locale: 'en' });
+    expect(exported.ok).toBe(true);
+    if (!exported.ok) return;
+
+    // 1) Poisoned teaAromaDayKey = 1e16 and recentRefreshmentDayKey = 1e16
+    for (const key of ['teaAromaDayKey', 'recentRefreshmentDayKey'] as const) {
+      const env = JSON.parse(exported.json) as {
+        schemaVersion: 1;
+        app: 'mongmange';
+        exportedAtMs: number;
+        exportedAtIso: string;
+        checksum: string;
+        payload: { raising: { care: Record<string, unknown> }; nightEntries: NightRitualEntry[] };
+      };
+      env.payload.raising.care[key] = 1e16;
+      env.checksum = computeBackupChecksumFnv1a({
+        schemaVersion: env.schemaVersion,
+        app: env.app,
+        exportedAtMs: env.exportedAtMs,
+        exportedAtIso: env.exportedAtIso,
+        payload: env.payload,
+      });
+      const res = parseAndValidateHanjiArchiveBackup(JSON.stringify(env));
+      expect(res.ok, `${key}=1e16 should be rejected`).toBe(false);
+      if (!res.ok) expect(res.errorCode).toBe('invalid_timestamp');
+    }
+
+    // 2) Impossible/future dateKeys in backup & timeline
+    for (const badDate of ['9999-12-31', '9999-99-99', '0000-00-00', '2026-02-31']) {
+      const env = JSON.parse(exported.json) as {
+        schemaVersion: 1;
+        app: 'mongmange';
+        exportedAtMs: number;
+        exportedAtIso: string;
+        checksum: string;
+        payload: { raising: Phase1RaisingState; nightEntries: NightRitualEntry[] };
+      };
+      env.payload.nightEntries[0] = { ...env.payload.nightEntries[0]!, dateKey: badDate };
+      env.checksum = computeBackupChecksumFnv1a({
+        schemaVersion: env.schemaVersion,
+        app: env.app,
+        exportedAtMs: env.exportedAtMs,
+        exportedAtIso: env.exportedAtIso,
+        payload: env.payload,
+      });
+      const res = parseAndValidateHanjiArchiveBackup(JSON.stringify(env));
+      expect(res.ok, `bad dateKey ${badDate} should be rejected`).toBe(false);
+      if (!res.ok) expect(res.errorCode).toBe('invalid_timestamp');
+
+      const timeline = buildHanjiMemoryArchive({
+        raisingState: createInitialPhase1RaisingState(),
+        nightEntries: [{ ...nightEntries[0]!, dateKey: badDate }],
+        nowMs,
+        locale: 'en',
+        category: 'dream',
+      });
+      expect(timeline.items).toEqual([]);
+    }
+  });
+
+  it('H-3: catches storage.set exceptions atomically, blocks K3 soft crisis in replaceNightRitualEntriesSync, and detects 5 self-harm variants', () => {
+    const { state, nightEntries, nowMs } = buildRichSampleState();
+    const exported = exportHanjiArchiveBackup({ raisingState: state, nightEntries, nowMs, locale: 'en' });
+    expect(exported.ok).toBe(true);
+    if (!exported.ok) return;
+
+    // 1) storage.set throws QuotaExceededError -> atomic no-op, zero uncaught throw, raisingStore untouched
+    const raisingKv = createMemKV();
+    const store = createPhase1RaisingStore({ storage: raisingKv, now: () => nowMs });
+    store.dispatch({ type: 'enterMaru', nowMs, tzOffsetMin: 540, weather: 'rain' });
+    const beforeStateSnap = JSON.stringify(store.getState());
+
+    const throwingNightKv: KeyValueStore = {
+      getString: () => undefined,
+      set: () => {
+        throw new Error('QuotaExceededError');
+      },
+      remove: () => undefined,
+    };
+
+    const failApply = applyHanjiArchiveBackupSync({
+      rawJson: exported.json,
+      raisingStore: store,
+      nightStorage: throwingNightKv,
+      mode: 'replace',
+    });
+    expect(failApply.ok).toBe(false);
+    expect(failApply.mutated).toBe(false);
+    expect(JSON.stringify(store.getState())).toBe(beforeStateSnap);
+
+    // 2) replaceNightRitualEntriesSync blocks K3 soft crisis (KO & EN)
+    const softKv = createMemKV();
+    for (const softText of [KR_SOFT_CRISIS, 'no reason to live anymore']) {
+      const saved = replaceNightRitualEntriesSync(softKv, [
+        { ...nightEntries[0]!, whisperText: softText },
+      ]);
+      expect(saved.saved, `soft crisis leaked: ${softText}`).toBe(false);
+      expect(saved.crisisTriggered).toBe(true);
+      expect(loadNightRitualEntriesSync(softKv)).toEqual([]);
+    }
+
+    // 3) 5 self-harm variants detected by checkArchiveCrisis
+    for (const variant of [KR_WRIST_CUT_1, KR_WRIST_CUT_2, KR_BOX_CUTTER, KR_PILLS_ALL, 'cutting myself']) {
+      expect(checkArchiveCrisis(variant), `self-harm variant missed: ${variant}`).toBe(true);
+    }
+    // Benign everyday phrases must NOT false-positive
+    expect(checkArchiveCrisis('cutting paper for crafts')).toBe(false);
+    expect(checkArchiveCrisis(KR_CALM_WHISPER)).toBe(false);
+  });
+
+  it('M-1: scrubs spaced hyphens, +82 (0), zero-width PII, short-TLD URLs, and blocks ID field PII smuggling', () => {
+    const piiSamples = [
+      '900101 - 1234567',
+      '900101\u200B-1234567',
+      '010 - 1234 - 5678',
+      '+82 (0)10-1234-5678',
+      '010\u200B-1234-5678',
+      '4111 - 2222 - 3333 - 4444',
+      't.co/abc123',
+      'youtu.be/dQw4w9WgXcQ',
+      'evil.ai/phish',
+      'phish.site/a',
+    ];
+    for (const sample of piiSamples) {
+      const res = scrubArchiveTextPii(`quiet veranda ${sample} moon`, 120);
+      expect(res.piiRedacted, `PII not redacted: ${sample}`).toBe(true);
+      expect(res.text, `PII leaked: ${sample}`).not.toContain('1234567');
+      expect(res.text, `PII leaked: ${sample}`).not.toContain('5678');
+      expect(res.text, `PII leaked: ${sample}`).not.toContain('4444');
+      expect(res.text, `PII leaked: ${sample}`).not.toContain('t.co');
+      expect(res.text, `PII leaked: ${sample}`).not.toContain('youtu.be');
+      expect(res.text, `PII leaked: ${sample}`).not.toContain('evil.ai');
+      expect(res.text, `PII leaked: ${sample}`).not.toContain('phish.site');
+    }
+
+    // ID field PII smuggling blocked in backup validation
+    const { state, nightEntries, nowMs } = buildRichSampleState();
+    const exported = exportHanjiArchiveBackup({ raisingState: state, nightEntries, nowMs, locale: 'en' });
+    expect(exported.ok).toBe(true);
+    if (!exported.ok) return;
+
+    const smuggleGift = JSON.parse(exported.json) as {
+      schemaVersion: 1;
+      app: 'mongmange';
+      exportedAtMs: number;
+      exportedAtIso: string;
+      checksum: string;
+      payload: {
+        raising: {
+          friendVisits: { collectedGiftIds: string[] };
+          outingArchive: { completedOutingIds: string[] };
+        };
+        nightEntries: NightRitualEntry[];
+      };
+    };
+    smuggleGift.payload.raising.friendVisits.collectedGiftIds.push('010-1234-5678');
+    smuggleGift.checksum = computeBackupChecksumFnv1a({
+      schemaVersion: smuggleGift.schemaVersion,
+      app: smuggleGift.app,
+      exportedAtMs: smuggleGift.exportedAtMs,
+      exportedAtIso: smuggleGift.exportedAtIso,
+      payload: smuggleGift.payload,
+    });
+    expect(parseAndValidateHanjiArchiveBackup(JSON.stringify(smuggleGift)).ok).toBe(false);
+
+    const smuggleOuting = JSON.parse(exported.json) as typeof smuggleGift;
+    smuggleOuting.payload.raising.outingArchive.completedOutingIds.push('900101-1234567');
+    smuggleOuting.checksum = computeBackupChecksumFnv1a({
+      schemaVersion: smuggleOuting.schemaVersion,
+      app: smuggleOuting.app,
+      exportedAtMs: smuggleOuting.exportedAtMs,
+      exportedAtIso: smuggleOuting.exportedAtIso,
+      payload: smuggleOuting.payload,
+    });
+    expect(parseAndValidateHanjiArchiveBackup(JSON.stringify(smuggleOuting)).ok).toBe(false);
+  });
+
+  it('M-2: strictly rejects type confusion, negative counters, invalid activeOuting.outingId, and orphan postcard stamps', () => {
+    const { state, nightEntries, nowMs } = buildRichSampleState();
+    const exported = exportHanjiArchiveBackup({ raisingState: state, nightEntries, nowMs, locale: 'en' });
+    expect(exported.ok).toBe(true);
+    if (!exported.ok) return;
+
+    const resign = (mutate: (payload: Record<string, unknown>) => void): string => {
+      const env = JSON.parse(exported.json) as {
+        schemaVersion: 1;
+        app: 'mongmange';
+        exportedAtMs: number;
+        exportedAtIso: string;
+        checksum: string;
+        payload: Record<string, unknown>;
+      };
+      mutate(env.payload);
+      env.checksum = computeBackupChecksumFnv1a({
+        schemaVersion: env.schemaVersion,
+        app: env.app,
+        exportedAtMs: env.exportedAtMs,
+        exportedAtIso: env.exportedAtIso,
+        payload: env.payload,
+      });
+      return JSON.stringify(env);
+    };
+
+    const vectors: Array<[string, string]> = [
+      [
+        'non-array completedOutingIds',
+        resign((p) => {
+          ((p.raising as Record<string, unknown>).outingArchive as Record<string, unknown>).completedOutingIds =
+            'not-an-array';
+        }),
+      ],
+      [
+        'non-array collectedGiftIds',
+        resign((p) => {
+          ((p.raising as Record<string, unknown>).friendVisits as Record<string, unknown>).collectedGiftIds = 42;
+        }),
+      ],
+      [
+        'array lastGreetedDayByFriend',
+        resign((p) => {
+          ((p.raising as Record<string, unknown>).friendVisits as Record<string, unknown>).lastGreetedDayByFriend = [
+            1, 2,
+          ];
+        }),
+      ],
+      [
+        'non-array pendingNoticeSealIds',
+        resign((p) => {
+          ((p.raising as Record<string, unknown>).inkSeals as Record<string, unknown>).pendingNoticeSealIds = 'bad';
+        }),
+      ],
+      [
+        'negative teaAroma',
+        resign((p) => {
+          ((p.raising as Record<string, unknown>).care as Record<string, unknown>).teaAroma = -999;
+        }),
+      ],
+      [
+        'orphan unowned postcard stamp',
+        resign((p) => {
+          (((p.raising as Record<string, unknown>).inkSeals as Record<string, unknown>).postcardStamps as Record<
+            string,
+            unknown
+          >).jeju_pc_2 = {
+            sealId: 'seal_season_first_breeze',
+            corner: 'bottom-right',
+            stampedAtMs: nowMs,
+          };
+        }),
+      ],
+      [
+        'un-unlocked seal stamp',
+        resign((p) => {
+          (((p.raising as Record<string, unknown>).inkSeals as Record<string, unknown>).postcardStamps as Record<
+            string,
+            unknown
+          >).gyeongju_pc_1 = {
+            sealId: 'seal_outing_jeju',
+            corner: 'bottom-right',
+            stampedAtMs: nowMs,
+          };
+        }),
+      ],
+    ];
+
+    for (const [label, json] of vectors) {
+      const res = parseAndValidateHanjiArchiveBackup(json);
+      expect(res.ok, `M-2 vector passed unexpectedly: ${label}`).toBe(false);
+    }
+  });
+
+  it('M-3: honors explicit locale="en" prop with 0 Hangul tokens even when global language pref is "ko"', () => {
+    setLanguagePref('ko');
+    const { state, nightEntries, nowMs } = buildRichSampleState();
+    const html = renderToStaticMarkup(
+      React.createElement(HanjiMemoryArchiveSheet, {
+        raisingState: state,
+        nightEntries: [nightEntries[1]!],
+        nowMs,
+        tzOffsetMin: 540,
+        locale: 'en',
+        reduceMotion: false,
+        quiet: false,
+        onBackToMaru: () => undefined,
+      }),
+    );
+    expect(html).not.toMatch(HANGUL_RE);
+    expect(html).toContain('Hanji Memory Archive');
+    expect(html).toContain('Export Backup');
+    expect(html).toContain('Restore Backup');
+  });
+
+  it('M-4: filters by category BEFORE applying 200-entry cap so older seals and postcards are never hidden', () => {
+    const oldSealTs = kstMs(2025, 1, 10, 12, 0);
+    let state = createInitialPhase1RaisingState();
+    state = reducePhase1Raising(state, {
+      type: 'enterMaru',
+      nowMs: oldSealTs,
+      tzOffsetMin: 540,
+      weather: 'clear',
+    }).state;
+
+    const manyEntries: NightRitualEntry[] = Array.from({ length: 205 }, (_, idx) => {
+      const ts = kstMs(2026, 3, 1, 21, 0) + idx * DAY_MS;
+      const d = new Date(ts + 540 * 60_000).toISOString().slice(0, 10);
+      return {
+        dateKey: d,
+        stoneId: 'celadon',
+        grindStrokes: 1,
+        whisperText: `Quiet night entry ${idx + 1}`,
+        ambientId: 'quiet',
+        linkedFriendId: null,
+        linkedDestinationId: null,
+        createdAtMs: ts,
+      };
+    });
+
+    const sealTab = buildHanjiMemoryArchive({
+      raisingState: state,
+      nightEntries: manyEntries,
+      nowMs: kstMs(2026, 12, 30, 22, 0),
+      locale: 'en',
+      category: 'seal',
+    });
+    expect(sealTab.summary.unlockedSealCount).toBe(1);
+    expect(sealTab.summary.countsByCategory.seal).toBe(1);
+    expect(sealTab.items).toHaveLength(1);
+    expect(sealTab.items[0]!.category).toBe('seal');
+  });
+
+  it('L-1/L-2/L-3: uses horizontal ScrollView for narrow-screen filter chips and memoizes archive summary in Phase1RaisingShell', () => {
+    const sheetSrc = readFileSync(path.join(APP_DIR, 'src/raising/HanjiMemoryArchiveSheet.tsx'), 'utf8');
+    expect(sheetSrc).toContain('horizontal');
+    expect(sheetSrc).toContain('phase6-backup-export-fallback');
+
+    const shellSrc = readFileSync(path.join(APP_DIR, 'src/screens/phase1/Phase1RaisingShell.tsx'), 'utf8');
+    expect(shellSrc).toMatch(/useMemo\([\s\S]*buildHanjiMemoryArchive/);
+    expect(shellSrc).toMatch(/useMemo\([\s\S]*resolveDefaultStorage/);
   });
 });

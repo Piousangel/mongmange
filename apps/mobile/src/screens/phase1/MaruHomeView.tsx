@@ -335,7 +335,11 @@ export function MaruHomeView({
               {onOpenArchive && (
                 <Pressable
                   onPress={() => {
-                    phase2Sensory.triggerSensory('gentle_touch', { quiet: quiet || reduceMotion });
+                    phase2Sensory.triggerSensory('gentle_touch', {
+                      quiet: quiet || reduceMotion,
+                      audioEnabled,
+                      hapticsEnabled,
+                    });
                     onOpenArchive();
                   }}
                   style={styles.sealAlbumBtn}
@@ -345,7 +349,12 @@ export function MaruHomeView({
                   })}
                   testID="phase6-open-archive-btn"
                 >
-                  <KText style={styles.sealAlbumBtnText} numberOfLines={1}>
+                  <KText
+                    style={styles.sealAlbumBtnText}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.85}
+                  >
                     {t('phase6.archive.openBtn', { count: archiveRecordCount })}
                   </KText>
                 </Pressable>
@@ -613,8 +622,8 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    paddingHorizontal: 11,
+    gap: 5,
+    paddingHorizontal: 9,
     backgroundColor: PHASE1_PALETTE.hanjiSolid,
     borderTopWidth: 1,
     borderBottomWidth: 1,

@@ -1265,6 +1265,7 @@ export const ko = {
   'phase6.backup.exportBtnA11y': '오프라인 JSON 백업본 내보내기',
   'phase6.backup.shareTitle': '몽망이 한지 기억 서재 백업본',
   'phase6.backup.exportDone': '오프라인 백업본을 준비했어요 ({kb} KB).',
+  'phase6.backup.exportFallback': '공유 창을 열지 못해 아래에 백업 JSON을 펼쳐 두었어요. 길게 눌러 복사할 수 있어요.',
   'phase6.backup.exportTooLarge': '백업본 크기가 상한을 넘어 내보낼 수 없어요.',
   'phase6.backup.restoreToggle': '백업본 복원',
   'phase6.backup.restoreClose': '복원 닫기',
@@ -1287,6 +1288,7 @@ export const ko = {
   'phase6.backup.error.invalid_timestamp': '시각 정보가 올바르지 않아 복원을 멈췄어요. 기존 기록은 그대로예요.',
   'phase6.backup.error.invalid_enum_or_id': '알 수 없는 항목 식별자가 들어 있어 복원을 멈췄어요. 기존 기록은 그대로예요.',
   'phase6.backup.error.crisis_content_blocked': '안전을 위해 복원을 멈췄고 아무것도 저장하지 않았어요. 혼자 버티지 않아도 괜찮아요.',
+  'phase6.backup.error.storage_write_failed': '기기 저장 공간에 기록하지 못해 복원을 멈췄어요. 기존 기록은 그대로예요.',
 } as const;
 
 export type KoMessages = typeof ko;

@@ -182,10 +182,16 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
   const handlePhase6ExportBackup = useCallback((result: ExportHanjiBackupResult) => {
     if (!result.ok) return;
     if (typeof Share?.share === 'function') {
-      void Share.share({
-        title: result.shareTitle,
-        message: result.shareMessage,
-      }).catch(() => undefined);
+      try {
+        void Promise.resolve(
+          Share.share({
+            title: result.shareTitle,
+            message: result.shareMessage,
+          }),
+        ).catch(() => undefined);
+      } catch {
+        /* ignore synchronous share errors on unsupported hosts */
+      }
     }
   }, []);
   const handlePhase6RestoreBackup = useCallback((result: RestoreHanjiBackupResult) => {

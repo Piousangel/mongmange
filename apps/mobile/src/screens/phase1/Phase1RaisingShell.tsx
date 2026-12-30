@@ -3,7 +3,7 @@
 // - [M-1] tzOffsetMin · locale을 syncWidgetValue에 전달하고 useEffect 의존성을 안정화한다.
 // - [H-2] onOpenPostcard / onKeepPostcard 시 lastReceipt를 명시적으로 초기화해 스테일 영수증을 차단한다.
 // - [M-3] quiet(K3 위기/애도 가드)를 전 하위 뷰(Maru · Sheet · Outing · Growth)에 일관 전파한다.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { getLocale, t, type Locale } from '../../i18n';
 import {
@@ -266,8 +266,14 @@ export function Phase1RaisingShell({
     },
     [injectedChoreographer],
   );
-  const resolvedNightStorage = nightStorage ?? resolveDefaultStorage();
-  const resolvedOnboardingStorage = onboardingStorage ?? resolveDefaultStorage();
+  const resolvedNightStorage = useMemo(
+    () => nightStorage ?? resolveDefaultStorage(),
+    [nightStorage],
+  );
+  const resolvedOnboardingStorage = useMemo(
+    () => onboardingStorage ?? resolveDefaultStorage(),
+    [onboardingStorage],
+  );
 
   const [onboardingState, setOnboardingState] = useState<GuiltFreeOnboardingState>(() =>
     loadOnboardingStateSync(resolvedOnboardingStorage),
@@ -669,15 +675,19 @@ export function Phase1RaisingShell({
     setNightEntries(loadNightRitualEntriesSync(resolvedNightStorage));
   };
 
-  const archiveSummaryCount = buildHanjiMemoryArchive({
-    raisingState: raising.state,
-    nightEntries,
-    nowMs: liveNowMs,
-    tzOffsetMin: resolvedTzOffsetMin,
-    locale: activeLocale,
-    pageSize: 1,
-    quietMode: effectiveQuiet,
-  }).summary.totalRecords;
+  const archiveSummaryCount = useMemo(
+    () =>
+      buildHanjiMemoryArchive({
+        raisingState: raising.state,
+        nightEntries,
+        nowMs: liveNowMs,
+        tzOffsetMin: resolvedTzOffsetMin,
+        locale: activeLocale,
+        pageSize: 1,
+        quietMode: effectiveQuiet,
+      }).summary.totalRecords,
+    [raising.state, nightEntries, liveNowMs, resolvedTzOffsetMin, activeLocale, effectiveQuiet],
+  );
 
   const handleRestoreArchiveBackup = (
     rawJson: string,
@@ -700,7 +710,7 @@ export function Phase1RaisingShell({
     if (!persisted.saved) {
       const failRes: RestoreHanjiBackupResult = {
         ok: false,
-        errorCode: persisted.crisisTriggered ? 'crisis_content_blocked' : 'invalid_envelope',
+        errorCode: persisted.crisisTriggered ? 'crisis_content_blocked' : 'storage_write_failed',
         crisisTriggered: persisted.crisisTriggered,
         primaryHotline: persisted.crisisTriggered ? '109' : undefined,
         secondaryHotline: persisted.crisisTriggered ? '1577-0199' : undefined,
@@ -876,6 +886,8 @@ export function Phase1RaisingShell({
             locale={activeLocale}
             reduceMotion={reduceMotion}
             quiet={effectiveQuiet}
+            audioEnabled={audioEnabled}
+            hapticsEnabled={hapticsEnabled}
             onExportBackup={onExportArchiveBackup}
             onRestoreBackup={handleRestoreArchiveBackup}
             onCrisisTriggered={triggerNightCrisisGuard}

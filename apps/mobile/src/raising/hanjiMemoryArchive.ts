@@ -54,11 +54,43 @@ export const HANJI_ARCHIVE_DEFAULT_PAGE_SIZE = 20;
 export const HANJI_ARCHIVE_BODY_MAX_GRAPHEMES = 140;
 /** Upper safe timestamp bound (2100-01-01 UTC) to reject 1e16 and absurd future poisoned epochs */
 export const MAX_SAFE_ARCHIVE_EPOCH_MS = Date.UTC(2100, 0, 1, 0, 0, 0);
+export const MAX_SAFE_DAY_KEY = 47_482; // 2099-12-31 UTC epoch day
 const FALLBACK_ARCHIVE_EPOCH_MS = Date.UTC(2026, 11, 22, 3, 0, 0);
 const DEFAULT_KST_OFFSET_MIN = 540;
+const DATE_KEY_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const MAX_DATE_KEY_DRIFT_MS = 38 * 3_600_000; // 24h day span + +/-14h timezone offset
 
 export function isSafeArchiveEpochMs(ms: unknown): ms is number {
   return isValidEpochMs(ms) && ms <= MAX_SAFE_ARCHIVE_EPOCH_MS;
+}
+
+export function isSafeDayKey(dayKey: unknown): dayKey is number {
+  return (
+    typeof dayKey === 'number' &&
+    Number.isInteger(dayKey) &&
+    dayKey >= 0 &&
+    dayKey <= MAX_SAFE_DAY_KEY
+  );
+}
+
+/** Validates real Gregorian YYYY-MM-DD (1970..2099, rejects 2026-02-31 / 9999-12-31) and optional createdAtMs coherence. */
+export function isValidArchiveDateKey(dateKey: unknown, createdAtMs?: number): dateKey is string {
+  if (typeof dateKey !== 'string') return false;
+  const match = DATE_KEY_RE.exec(dateKey);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  if (year < 1970 || year > 2099 || month < 1 || month > 12 || day < 1 || day > 31) return false;
+  const utc = new Date(Date.UTC(year, month - 1, day, 0, 0, 0));
+  if (utc.toISOString().slice(0, 10) !== dateKey) {
+    return false;
+  }
+  if (createdAtMs !== undefined) {
+    if (!isSafeArchiveEpochMs(createdAtMs)) return false;
+    if (Math.abs(utc.getTime() - createdAtMs) > MAX_DATE_KEY_DRIFT_MS) return false;
+  }
+  return true;
 }
 
 export interface HanjiArchiveItem {
@@ -121,17 +153,20 @@ export interface BuildHanjiMemoryArchiveInput {
   readonly quietMode?: boolean;
 }
 
-// Shared PII & control patterns synchronized with postcardShareCard.ts + Korean bank account pattern
+// Shared PII & control patterns synchronized with postcardShareCard.ts + Round 2 adversarial hardening
+const NON_ZWJ_ZERO_WIDTH_RE = /[\u200B\u200C\uFEFF]/g;
 const EMAIL_RE = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi;
-const CARD_RE = /(?<!\d)(?:\d{4}[-\s.]?){3}\d{4}(?!\d)/g;
-const RRN_RE = /(?<!\d)\d{6}[-\s]?\d{7}(?!\d)/g;
-const BANK_ACCOUNT_RE = /(?<!\d)\d{3,6}[-\s]\d{2,4}[-\s]\d{4,7}(?:[-\s]\d{1,4})?(?!\d)/g;
-const KR_INTL_PHONE_RE = /(?:\+?82[\s.-]?)(?:0?1[016789]|0?[2-6]\d?)[\s.-]?\d{3,4}[\s.-]?\d{4}(?!\d)/g;
-const PHONE_RE = /(?:\+?\d{1,3}[\s.-]?)?(?:0\d{1,2}|\(\d{2,3}\))[\s.-]?\d{3,4}[\s.-]?\d{4}(?!\d)/g;
-const INTL_PHONE_RE = /\b\d{3}[-.\s]\d{3,4}[-.\s]\d{4}\b/g;
+const CARD_RE = /(?<!\d)(?:\d{4}(?:\s*[-.\s]\s*)?){3}\d{4}(?!\d)/g;
+const RRN_RE = /(?<!\d)\d{6}\s*[-\s]?\s*\d{7}(?!\d)/g;
+const BANK_ACCOUNT_RE = /(?<!\d)\d{3,6}\s*[-\s]\s*\d{2,4}\s*[-\s]\s*\d{4,7}(?:\s*[-\s]\s*\d{1,4})?(?!\d)/g;
+const KR_INTL_PHONE_RE =
+  /(?:\+?82\s*[-.\s]?\s*)(?:\(0\)|0)?(?:1[016789]|[2-6]\d?)\s*[-.\s]\s*\d{3,4}\s*[-.\s]\s*\d{4}(?!\d)/g;
+const PHONE_RE =
+  /(?:\+?\d{1,3}\s*[-.\s]?\s*)?(?:0\d{1,2}|\(\d{2,3}\))\s*[-.\s]\s*\d{3,4}\s*[-.\s]\s*\d{4}(?!\d)/g;
+const INTL_PHONE_RE = /\b\d{3}\s*[-.\s]\s*\d{3,4}\s*[-.\s]\s*\d{4}\b/g;
 const PROTOCOL_URL_RE = /https?:\/\/[^\s]+/gi;
 const BARE_URL_RE =
-  /(?:www\.[^\s]+|\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:com|net|org|kr|co\.kr|me|io|ly|gg|link|app|dev|xyz|info|biz|tv|cc|gl|ink)(?:\/[^\s]*)?)/gi;
+  /(?:www\.[^\s]+|\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:com|net|org|kr|co\.kr|co|be|ai|site|page|to|sh|uk|jp|us|so|me|io|ly|gg|link|app|dev|xyz|info|biz|tv|cc|gl|ink)(?:\/[^\s]*)?)/gi;
 const OFFICIAL_IMPRINT_URL_RE = /^(?:https?:\/\/)?(?:www\.)?mongmang\.ink(?:\/[^\s]*)?$/i;
 const EXCLAMATION_RE = /[!\uFF01]/g;
 
@@ -242,7 +277,9 @@ export function scrubArchiveTextPii(
   const bounded = rawText.length > 20_000 ? rawText.slice(0, 20_000) : rawText;
   let piiRedacted = false;
 
-  let cleaned = stripArchiveControlAndBidi(bounded.replace(/[\r\n\t]+/g, ' ')).trim();
+  let cleaned = stripArchiveControlAndBidi(
+    bounded.replace(NON_ZWJ_ZERO_WIDTH_RE, '').replace(/[\r\n\t]+/g, ' '),
+  ).trim();
 
   cleaned = cleaned.replace(EMAIL_RE, () => {
     piiRedacted = true;
@@ -446,9 +483,9 @@ export function buildHanjiMemoryArchive(input: BuildHanjiMemoryArchiveInput): Ha
     const raw = rawNightList[i];
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
     const e = raw as Record<string, unknown>;
-    if (typeof e.dateKey !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(e.dateKey)) continue;
     if (!isInkStoneId(e.stoneId) || !isNightAmbientId(e.ambientId)) continue;
     if (!isSafeArchiveEpochMs(e.createdAtMs)) continue;
+    if (!isValidArchiveDateKey(e.dateKey, e.createdAtMs)) continue;
 
     const rawWhisper = typeof e.whisperText === 'string' ? e.whisperText : '';
     if (rawWhisper.length > 0 && checkArchiveCrisis(rawWhisper)) {
@@ -646,17 +683,16 @@ export function buildHanjiMemoryArchive(input: BuildHanjiMemoryArchiveInput): Ha
     return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
   });
 
-  const capped = allItems.length > HANJI_ARCHIVE_MAX_ENTRIES;
-  const boundedAll = capped ? allItems.slice(0, HANJI_ARCHIVE_MAX_ENTRIES) : allItems;
-
+  // [M-4] Compute category totals and filter by category BEFORE applying the 200-entry cap
+  // so older seals and postcards remain visible alongside high-volume night entries.
   const counts = {
-    all: boundedAll.length,
+    all: allItems.length,
     dream: 0,
     season: 0,
     postcard: 0,
     seal: 0,
   };
-  for (const item of boundedAll) {
+  for (const item of allItems) {
     counts[item.category] += 1;
   }
 
@@ -665,7 +701,7 @@ export function buildHanjiMemoryArchive(input: BuildHanjiMemoryArchiveInput): Ha
   ).length;
 
   const summary: HanjiArchiveSummary = {
-    totalRecords: boundedAll.length,
+    totalRecords: allItems.length,
     unlockedSealCount,
     totalSealCount: 12,
     collectedPostcardCount: state.outingArchive.postcardIds.length,
@@ -678,7 +714,9 @@ export function buildHanjiMemoryArchive(input: BuildHanjiMemoryArchiveInput): Ha
     piiRedactedCount,
   };
 
-  const matching = category === 'all' ? boundedAll : boundedAll.filter((it) => it.category === category);
+  const filteredByCat = category === 'all' ? allItems : allItems.filter((it) => it.category === category);
+  const capped = filteredByCat.length > HANJI_ARCHIVE_MAX_ENTRIES;
+  const matching = capped ? filteredByCat.slice(0, HANJI_ARCHIVE_MAX_ENTRIES) : filteredByCat;
   const rawPageSize =
     typeof input?.pageSize === 'number' && Number.isFinite(input.pageSize)
       ? Math.floor(input.pageSize)

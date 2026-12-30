@@ -1265,6 +1265,7 @@ export const en: Messages = {
   'phase6.backup.exportBtnA11y': 'Export offline JSON backup',
   'phase6.backup.shareTitle': `${M} Hanji Memory Archive Backup`,
   'phase6.backup.exportDone': 'Offline backup ready ({kb} KB).',
+  'phase6.backup.exportFallback': 'Share sheet was unavailable, so the backup JSON is shown below for direct copying.',
   'phase6.backup.exportTooLarge': 'Backup size exceeds the safe limit and could not be exported.',
   'phase6.backup.restoreToggle': 'Restore Backup',
   'phase6.backup.restoreClose': 'Hide Restore',
@@ -1287,4 +1288,5 @@ export const en: Messages = {
   'phase6.backup.error.invalid_timestamp': 'Backup timestamps are outside the valid range. Current records stay untouched.',
   'phase6.backup.error.invalid_enum_or_id': 'Unknown record identifiers were found in the backup. Current records stay untouched.',
   'phase6.backup.error.crisis_content_blocked': 'Restore paused for safety and nothing was saved. You do not have to carry this alone.',
+  'phase6.backup.error.storage_write_failed': 'Could not save to device storage. Current records stay untouched.',
 };
