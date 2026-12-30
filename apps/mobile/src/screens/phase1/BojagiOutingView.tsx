@@ -11,7 +11,14 @@ import {
   OUTING_DESTINATIONS,
   OUTING_DESTINATION_IDS,
   REFRESHMENT_IDS,
+  SEAL_CORNER_POSITIONS,
+  STAMP_VERMILION_HEX,
+  getInkSealTitle,
+  getSealCornerLabel,
+  type AppliedPostcardSeal,
   type BojagiPropId,
+  type InkSealId,
+  type InkSealSpec,
   type MungsilVisitorId,
   type OutingArchive,
   type OutingDestinationId,
@@ -20,6 +27,7 @@ import {
   type OutingSouvenirSpec,
   type OutingStatusView,
   type RefreshmentId,
+  type SealCornerPosition,
 } from '../../raising';
 import { KText, SANS, SERIF, track } from '../../ui/type';
 import { HANJI_DEPTH_STYLES, VermilionSealButton } from '../phase2/AmbientCraftLayers';
@@ -349,19 +357,29 @@ export interface OutingReturnPostcardViewProps {
   readonly fallbackDestinationId?: OutingDestinationId;
   readonly quiet?: boolean;
   readonly locale?: Locale;
+  readonly appliedSeal?: AppliedPostcardSeal | null;
+  readonly unlockedSeals?: readonly InkSealSpec[];
+  readonly onStampPostcard?: (sealId: InkSealId, corner: SealCornerPosition) => void;
   readonly onSharePostcard?: () => void;
   readonly onKeepPostcard: () => void;
 }
 
-/** 19.5:9 수채 엽서 귀환 뷰 (경주/안동/제주 + 동행 친구 + 기념품 + 2줄 시구 + 주홍 간직 낙관) */
+/** 19.5:9 수채 엽서 귀환 뷰 (경주/안동/제주 + 동행 친구 + 기념품 + 2줄 시구 + 모서리 낙관 + 주홍 간직 낙관) */
 export function OutingReturnPostcardView({
   receipt,
   fallbackDestinationId = 'gyeongju',
   quiet = false,
   locale,
+  appliedSeal = null,
+  unlockedSeals = [],
+  onStampPostcard,
   onSharePostcard,
   onKeepPostcard,
 }: OutingReturnPostcardViewProps) {
+  const [stampPickerOpen, setStampPickerOpen] = useState(false);
+  const [selectedCorner, setSelectedCorner] = useState<SealCornerPosition>(
+    appliedSeal?.corner ?? 'bottom-right',
+  );
   const insets = useSafeAreaInsets();
   const activeLocale = locale ?? getLocale();
   const topOffset = Math.max(insets.top + 10, 58);
@@ -377,6 +395,14 @@ export function OutingReturnPostcardView({
   const postcard = localizePostcard(postcardSpec, activeLocale);
   const souvenir = localizeSouvenir(souvenirSpec, activeLocale);
 
+  const canStamp = !quiet && Boolean(onStampPostcard) && unlockedSeals.length > 0;
+  const cornerStampPlacementStyle =
+    appliedSeal?.corner === 'top-right'
+      ? { top: topOffset + 74, right: 18 }
+      : appliedSeal?.corner === 'bottom-left'
+        ? { bottom: bottomOffset + 206, left: 18 }
+        : { bottom: bottomOffset + 206, right: 18 };
+
   return (
     <View style={styles.root} testID="phase1-outing-postcard-view">
       <Image
@@ -385,6 +411,25 @@ export function OutingReturnPostcardView({
         resizeMode="cover"
         accessibilityIgnoresInvertColors
       />
+
+      {/* 엽서 모서리 주홍 전각 낙관 (아트 중앙 무침범 · 워터마크 0%) */}
+      {!quiet && appliedSeal && (
+        <View
+          style={[styles.cornerStampWrap, cornerStampPlacementStyle]}
+          accessible
+          accessibilityLabel={t('phase4.postcard.stampedA11y', {
+            glyph: appliedSeal.glyph,
+            title: appliedSeal.title,
+          })}
+          testID="phase4-postcard-corner-stamp"
+        >
+          <View style={styles.cornerStampInner}>
+            <KText style={styles.cornerStampGlyph} serif="title">
+              {appliedSeal.glyph}
+            </KText>
+          </View>
+        </View>
+      )}
 
       {/* 상단 엽서 한지 리본 (top >= 58px) */}
       <View style={[styles.topRibbonWrap, { top: topOffset }]} testID="phase1-postcard-top-hud">
@@ -403,7 +448,7 @@ export function OutingReturnPostcardView({
         </View>
       </View>
 
-      {/* 하단 2줄 시구 + 기념품 + 주홍 간직 낙관 (bottom >= 38px) */}
+      {/* 하단 2줄 시구 + 기념품 + 낙관 찍기 + 공유 + 주홍 간직 낙관 (bottom >= 38px) */}
       <View style={[styles.bottomArea, { bottom: bottomOffset }]} testID="phase1-postcard-bottom">
         <View style={[styles.ribbonOuter, HANJI_DEPTH_STYLES.dockOuter]}>
           <View style={[styles.postcardPanelInner, HANJI_DEPTH_STYLES.innerHighlight]}>
@@ -416,6 +461,79 @@ export function OutingReturnPostcardView({
               <KText style={styles.poemLine}>{postcard.lines[1]}</KText>
             </View>
 
+            {canStamp && stampPickerOpen && (
+              <View style={styles.stampPickerBlock} testID="phase4-postcard-stamp-picker">
+                <View style={styles.stampCornerRow}>
+                  <KText style={styles.stampCornerLabel}>
+                    {t('phase4.postcard.stampCornerLabel')}
+                  </KText>
+                  {SEAL_CORNER_POSITIONS.map((corner) => {
+                    const active = selectedCorner === corner;
+                    const cornerLabel = getSealCornerLabel(corner, activeLocale);
+                    return (
+                      <Pressable
+                        key={corner}
+                        onPress={() => {
+                          phase2Sensory.triggerSensory('gentle_touch', { quiet });
+                          setSelectedCorner(corner);
+                          if (appliedSeal && onStampPostcard) {
+                            onStampPostcard(appliedSeal.sealId, corner);
+                          }
+                        }}
+                        style={[styles.stampCornerChip, active && styles.stampCornerChipActive]}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
+                        accessibilityLabel={t('phase4.postcard.stampCornerA11y', {
+                          corner: cornerLabel,
+                        })}
+                        testID={`phase4-stamp-corner-${corner}`}
+                      >
+                        <KText
+                          style={[
+                            styles.stampCornerChipText,
+                            active && styles.stampCornerChipTextActive,
+                          ]}
+                          numberOfLines={1}
+                        >
+                          {cornerLabel}
+                        </KText>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+
+                <View style={styles.stampSealRow}>
+                  {unlockedSeals.slice(0, 6).map((seal) => {
+                    const active = appliedSeal?.sealId === seal.id;
+                    const sealTitle = getInkSealTitle(seal, activeLocale);
+                    return (
+                      <Pressable
+                        key={seal.id}
+                        onPress={() => {
+                          phase2Sensory.triggerSensory('seal_stamp', { quiet });
+                          onStampPostcard?.(seal.id, selectedCorner);
+                        }}
+                        style={[styles.stampSealBtn, active && styles.stampSealBtnActive]}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected: active }}
+                        accessibilityLabel={t('phase4.postcard.stampSealA11y', {
+                          title: sealTitle,
+                        })}
+                        testID={`phase4-stamp-seal-${seal.id}`}
+                      >
+                        <KText
+                          style={[styles.stampSealGlyph, active && styles.stampSealGlyphActive]}
+                          serif="title"
+                        >
+                          {seal.glyph}
+                        </KText>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+            )}
+
             <View style={styles.postcardRule} />
 
             <View style={styles.souvenirRow}>
@@ -426,19 +544,41 @@ export function OutingReturnPostcardView({
                 <KText style={styles.souvenirLore} numberOfLines={1}>
                   {souvenir.loreLine}
                 </KText>
-                {!quiet && onSharePostcard && (
-                  <Pressable
-                    onPress={() => {
-                      phase2Sensory.triggerSensory('gentle_touch', { quiet });
-                      onSharePostcard();
-                    }}
-                    style={styles.postcardLinkBtn}
-                    accessibilityRole="button"
-                    accessibilityLabel={t('phase3.postcard.shareA11y')}
-                    testID="phase3-postcard-share-btn"
-                  >
-                    <KText style={styles.postcardLinkText}>{t('phase3.postcard.share')}</KText>
-                  </Pressable>
+                {(!quiet && (onSharePostcard || canStamp)) && (
+                  <View style={styles.postcardActionRow}>
+                    {canStamp && (
+                      <Pressable
+                        onPress={() => {
+                          phase2Sensory.triggerSensory('gentle_touch', { quiet });
+                          setStampPickerOpen((prev) => !prev);
+                        }}
+                        style={styles.postcardLinkBtn}
+                        accessibilityRole="button"
+                        accessibilityLabel={t('phase4.postcard.stampBtnA11y')}
+                        testID="phase4-postcard-stamp-toggle-btn"
+                      >
+                        <KText style={styles.postcardLinkText}>
+                          {stampPickerOpen
+                            ? t('phase4.postcard.stampClose')
+                            : t('phase4.postcard.stampBtn')}
+                        </KText>
+                      </Pressable>
+                    )}
+                    {!quiet && onSharePostcard && (
+                      <Pressable
+                        onPress={() => {
+                          phase2Sensory.triggerSensory('gentle_touch', { quiet });
+                          onSharePostcard();
+                        }}
+                        style={styles.postcardLinkBtn}
+                        accessibilityRole="button"
+                        accessibilityLabel={t('phase3.postcard.shareA11y')}
+                        testID="phase3-postcard-share-btn"
+                      >
+                        <KText style={styles.postcardLinkText}>{t('phase3.postcard.share')}</KText>
+                      </Pressable>
+                    )}
+                  </View>
                 )}
               </View>
 
@@ -661,15 +801,115 @@ const styles = StyleSheet.create({
     letterSpacing: track.serif(13),
   },
   postcardLinkBtn: {
+    minWidth: 44,
     minHeight: 44,
     justifyContent: 'center',
     alignSelf: 'flex-start',
+    paddingRight: 10,
   },
   postcardLinkText: {
     fontFamily: SANS,
     fontSize: 12,
     fontWeight: '700',
     color: PHASE1_PALETTE.seal,
+  },
+  postcardActionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  cornerStampWrap: {
+    position: 'absolute',
+    zIndex: 6,
+    width: 46,
+    height: 46,
+    borderRadius: 3,
+    padding: 3,
+    backgroundColor: STAMP_VERMILION_HEX,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cornerStampInner: {
+    flex: 1,
+    width: '100%',
+    borderWidth: 1,
+    borderColor: PHASE1_PALETTE.sealBorder,
+    borderRadius: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cornerStampGlyph: {
+    fontFamily: SERIF,
+    fontSize: 14,
+    color: PHASE1_PALETTE.sealText,
+    letterSpacing: 1,
+  },
+  stampPickerBlock: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: PHASE1_PALETTE.inkRuleSoft,
+    paddingTop: 6,
+    gap: 6,
+  },
+  stampCornerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  stampCornerLabel: {
+    fontFamily: SANS,
+    fontSize: 11,
+    fontWeight: '700',
+    color: PHASE1_PALETTE.inkSub,
+  },
+  stampCornerChip: {
+    flex: 1,
+    minHeight: 44,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderBottomWidth: 1,
+    borderBottomColor: 'transparent',
+    paddingHorizontal: 4,
+  },
+  stampCornerChipActive: {
+    borderBottomColor: STAMP_VERMILION_HEX,
+  },
+  stampCornerChipText: {
+    fontFamily: SANS,
+    fontSize: 11,
+    fontWeight: '600',
+    color: PHASE1_PALETTE.inkSub,
+  },
+  stampCornerChipTextActive: {
+    color: PHASE1_PALETTE.ink,
+    fontWeight: '700',
+  },
+  stampSealRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  stampSealBtn: {
+    minWidth: 44,
+    minHeight: 44,
+    paddingHorizontal: 8,
+    borderWidth: 1,
+    borderColor: PHASE1_PALETTE.inkRule,
+    borderRadius: 3,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: PHASE1_PALETTE.hanji,
+  },
+  stampSealBtnActive: {
+    backgroundColor: STAMP_VERMILION_HEX,
+    borderColor: STAMP_VERMILION_HEX,
+  },
+  stampSealGlyph: {
+    fontFamily: SERIF,
+    fontSize: 13,
+    color: PHASE1_PALETTE.ink,
+  },
+  stampSealGlyphActive: {
+    color: PHASE1_PALETTE.sealText,
   },
   postcardTopInner: {
     borderTopWidth: StyleSheet.hairlineWidth,

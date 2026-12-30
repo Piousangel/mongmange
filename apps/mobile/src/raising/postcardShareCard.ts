@@ -19,6 +19,13 @@ import {
   type OutingPostcardSpec,
 } from './bojagiOuting';
 import { MUNGSIL_CAST, isMungsilVisitorId, type MungsilVisitorId } from './mungsilCast';
+import {
+  SEAL_CORNER_POSITIONS,
+  STAMP_VERMILION_HEX,
+  resolveAppliedPostcardSeal,
+  type AppliedPostcardSeal,
+  type InkSealState,
+} from './inkSeals';
 import rawPhase3 from './phase3Content.data.json';
 
 export const SHARE_CARD_ASPECTS = ['9:16', '4:5'] as const;
@@ -65,6 +72,7 @@ export interface PostcardShareCardModel {
   readonly companionName: string | null;
   readonly userNote: string | null;
   readonly piiRedacted: boolean;
+  readonly appliedSeal: AppliedPostcardSeal | null;
   readonly paletteHex: readonly [string, string, string];
   readonly artRegion: ShareCardArtRegion;
   readonly hanjiFooterRegion: ShareCardHanjiFooterRegion;
@@ -97,6 +105,7 @@ export interface BuildPostcardShareCardInput {
   readonly userNote?: string;
   readonly quietMode?: boolean;
   readonly companionId?: MungsilVisitorId | null;
+  readonly inkSeals?: InkSealState;
   readonly customRegistry?: readonly ExtensiblePostcardEntry[];
 }
 
@@ -525,14 +534,18 @@ export function buildPostcardShareCard(input: BuildPostcardShareCardInput): Post
       : MUNGSIL_CAST[validCompanionId].name
     : null;
 
+  const resolvedSeal = resolveAppliedPostcardSeal(input.inkSeals, resolved.postcardId, locale);
+  const appliedSeal = resolvedSeal?.appliedSeal ?? null;
+
   const altBase = copy.altTemplate
     .replace('{destName}', resolved.destinationName)
     .replace('{title}', resolved.title)
     .replace('{line1}', resolved.poemLines[0])
     .replace('{line2}', resolved.poemLines[1]);
-  const altText = companionName
+  const altWithCompanion = companionName
     ? `${altBase} (${copy.withCompanion.replace('{companion}', companionName)})`
     : altBase;
+  const altText = resolvedSeal ? `${altWithCompanion} · ${resolvedSeal.altFragment}` : altWithCompanion;
 
   const aspectSlug = aspect === '4:5' ? '4x5' : '9x16';
   const safeId = resolved.postcardId.replace(/[^a-z0-9_-]/gi, '');
@@ -544,6 +557,9 @@ export function buildPostcardShareCard(input: BuildPostcardShareCardInput): Post
   ];
   if (finalNote) {
     messageParts.push(finalNote);
+  }
+  if (appliedSeal) {
+    messageParts.push(appliedSeal.stampLine);
   }
   messageParts.push(SHARE_IMPRINT_DOMAIN);
 
@@ -561,6 +577,7 @@ export function buildPostcardShareCard(input: BuildPostcardShareCardInput): Post
     companionName,
     userNote: finalNote,
     piiRedacted,
+    appliedSeal,
     paletteHex: resolved.paletteHex,
     artRegion: {
       x: 0,
@@ -610,6 +627,13 @@ export function validatePostcardShareCard(card: PostcardShareCardModel): readonl
   }
   if (card.userNote && containsForbiddenPiiOrControl(card.userNote)) {
     errors.push('pii_leak_in_user_note');
+  }
+  if (card.appliedSeal) {
+    if (card.appliedSeal.pigmentHex !== STAMP_VERMILION_HEX) errors.push('invalid_seal_pigment');
+    if ([...card.appliedSeal.glyph].length !== 2) errors.push('invalid_seal_glyph_length');
+    if (!(SEAL_CORNER_POSITIONS as readonly string[]).includes(card.appliedSeal.corner)) {
+      errors.push('invalid_seal_corner');
+    }
   }
   return errors;
 }

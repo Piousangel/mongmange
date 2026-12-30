@@ -1,4 +1,4 @@
-// Phase 1~3 낮 키우기 · 밤 브리지 · 리텐션 코어 엔진 공개 API 배럴.
+// Phase 1~4 낮 키우기 · 밤 브리지 · 리텐션 · 한지 낙관 엔진 공개 API 배럴.
 export * from './mungsilCast';
 export * from './refreshments';
 export * from './growthBranching';
@@ -10,3 +10,4 @@ export * from './seasonalMoments';
 export * from './mungsilDialogue';
 export * from './postcardShareCard';
 export * from './guiltFreeOnboarding';
+export * from './inkSeals';
