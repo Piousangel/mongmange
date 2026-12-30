@@ -3,6 +3,7 @@
 // - 시간 주입(`nowMs`) 기반 100% 결정적 순수 리듀서 + MMKV/AsyncStorage 호환 KeyValueStore 주입.
 // - Stage A `stageAWidget.ts`와 직결되는 `toRaisingWidgetSnapshot` 제공(R11 무추적 · K3 quiet 준수).
 import { useCallback, useMemo, useSyncExternalStore } from 'react';
+import { getLocale, type Locale } from '../i18n';
 import { buildStageAWidgetSnapshot, type StageAWidgetSnapshot } from '../widget/stageAWidget';
 import {
   OUTING_DESTINATIONS,
@@ -62,6 +63,25 @@ import {
   type GentleCareId,
   type RaisingActionResult,
 } from './refreshments';
+
+import {
+  selectReturnWelcome,
+  type ReturnWelcomeMessage,
+} from './guiltFreeOnboarding';
+import {
+  selectMungsilDialogue,
+  type SelectedMungsilDialogue,
+} from './mungsilDialogue';
+import {
+  buildPostcardShareCard,
+  type PostcardShareExportResult,
+  type ShareCardAspect,
+} from './postcardShareCard';
+import {
+  resolveSeasonalMicroMoment,
+  type ManualWeatherMood,
+  type SeasonalMicroMoment,
+} from './seasonalMoments';
 
 export const PHASE1_RAISING_STORAGE_KEY = 'mongmang.phase1.raising.v1';
 
@@ -851,6 +871,9 @@ export interface UsePhase1RaisingValue {
   readonly growth: ResolvedGrowthState;
   readonly outingStatus: OutingStatusView;
   readonly dayVisits: DayVisitSchedule;
+  readonly seasonalMoment: SeasonalMicroMoment;
+  readonly featuredDialogue: SelectedMungsilDialogue;
+  readonly returnWelcome: ReturnWelcomeMessage | null;
   readonly serveRefreshment: (refreshmentId: RefreshmentId, nowMs?: number) => Phase1RaisingTransition;
   readonly gentleCare: (careId: GentleCareId, nowMs?: number) => Phase1RaisingTransition;
   readonly switchSeasonalBranch: (branchId: GrowthBranchId, nowMs?: number) => Phase1RaisingTransition;
@@ -865,20 +888,34 @@ export interface UsePhase1RaisingValue {
   readonly recordNightWarmth: (nowMs?: number) => Phase1RaisingTransition;
   readonly syncClock: (nowMs?: number) => Phase1RaisingTransition;
   readonly getWidgetSnapshot: (size: '2x2' | '4x2', quiet?: boolean, nowMs?: number) => RaisingWidgetSnapshot;
+  readonly buildPostcardShare: (input: {
+    readonly destinationId: OutingDestinationId | string;
+    readonly postcardId?: OutingPostcardId | string;
+    readonly aspect?: ShareCardAspect;
+    readonly userNote?: string;
+    readonly companionId?: MungsilVisitorId | null;
+    readonly nowMs?: number;
+  }) => PostcardShareExportResult;
 }
 
-/** Phase 1 낮 키우기 통합 React Hook (Gate 0 UI 확정 후 1:1 직결 계층) */
+/** Phase 1~3 낮 키우기 통합 React Hook (Gate 0 UI 확정 후 1:1 직결 계층) */
 export function usePhase1Raising(options?: {
   readonly store?: Phase1RaisingStore;
   readonly nowMs?: number;
   readonly quiet?: boolean;
   readonly tzOffsetMin?: number;
+  readonly weatherMood?: ManualWeatherMood;
+  readonly reduceMotion?: boolean;
+  readonly locale?: Locale;
+  readonly recentDialogueIds?: readonly string[];
 }): UsePhase1RaisingValue {
   const store = options?.store ?? getDefaultPhase1RaisingStore();
   const tzOffsetMin = options?.tzOffsetMin ?? 540;
+  const activeLocale: Locale = options?.locale ?? getLocale();
   const state = useSyncExternalStore(store.subscribe, store.getState, store.getState);
   const effectiveNow =
     options?.nowMs !== undefined && isValidEpochMs(options.nowMs) ? options.nowMs : Date.now();
+  const currentDayKey = localEpochDay(effectiveNow, tzOffsetMin);
 
   const growth = useMemo(() => getResolvedGrowth(state), [state]);
   const outingStatus = useMemo(() => getOutingStatus(state.activeOuting, effectiveNow), [state.activeOuting, effectiveNow]);
@@ -894,6 +931,67 @@ export function usePhase1Raising(options?: {
       }),
     [effectiveNow, tzOffsetMin, state.care.recentRefreshmentId, state.outingArchive.companionMeetCounts, state.friendVisits, options?.quiet],
   );
+
+  const seasonalMoment = useMemo(
+    () =>
+      resolveSeasonalMicroMoment({
+        nowMs: effectiveNow,
+        tzOffsetMin,
+        weather: options?.weatherMood,
+        locale: activeLocale,
+        reduceMotion: options?.reduceMotion,
+        quietMode: options?.quiet,
+      }),
+    [effectiveNow, tzOffsetMin, options?.weatherMood, activeLocale, options?.reduceMotion, options?.quiet],
+  );
+
+  const absenceDays = useMemo(() => {
+    if (state.lastActiveDayKey === null || !Number.isFinite(currentDayKey)) return 0;
+    return Math.max(0, currentDayKey - state.lastActiveDayKey);
+  }, [state.lastActiveDayKey, currentDayKey]);
+
+  const returnWelcome = useMemo(() => {
+    if (absenceDays < 1) return null;
+    return selectReturnWelcome({
+      absenceDays,
+      locale: activeLocale,
+      reduceMotion: options?.reduceMotion,
+      quietMode: options?.quiet,
+      seed: Number.isFinite(currentDayKey) ? currentDayKey : 0,
+    });
+  }, [absenceDays, activeLocale, options?.reduceMotion, options?.quiet, currentDayKey]);
+
+  const featuredDialogue = useMemo(() => {
+    const primaryVisitor = options?.quiet ? null : (dayVisits.visitors[0] ?? null);
+    const characterId = primaryVisitor?.friendId ?? 'mongmang';
+    const intimacy = primaryVisitor
+      ? (state.friendVisits.intimacyByFriend[primaryVisitor.friendId] ?? 0)
+      : state.care.totalHeartWarmth;
+    return selectMungsilDialogue({
+      characterId,
+      season: seasonalMoment.season,
+      timeSlot: seasonalMoment.timeSlot,
+      weather: seasonalMoment.weather,
+      intimacy,
+      absenceDays,
+      recentIds: options?.recentDialogueIds,
+      seed: Number.isFinite(currentDayKey) ? currentDayKey : 0,
+      locale: activeLocale,
+      quietMode: options?.quiet,
+    });
+  }, [
+    options?.quiet,
+    options?.recentDialogueIds,
+    dayVisits.visitors,
+    state.friendVisits.intimacyByFriend,
+    state.care.totalHeartWarmth,
+    seasonalMoment.season,
+    seasonalMoment.timeSlot,
+    seasonalMoment.weather,
+    absenceDays,
+    currentDayKey,
+    activeLocale,
+  ]);
 
   const serveRefreshment = useCallback(
     (refreshmentId: RefreshmentId, nowMs?: number) =>
@@ -957,11 +1055,38 @@ export function usePhase1Raising(options?: {
     [state, effectiveNow, tzOffsetMin, options?.quiet],
   );
 
+  const buildPostcardShare = useCallback(
+    (input: {
+      readonly destinationId: OutingDestinationId | string;
+      readonly postcardId?: OutingPostcardId | string;
+      readonly aspect?: ShareCardAspect;
+      readonly userNote?: string;
+      readonly companionId?: MungsilVisitorId | null;
+      readonly nowMs?: number;
+    }) =>
+      buildPostcardShareCard({
+        destinationId: input.destinationId,
+        postcardId: input.postcardId,
+        aspect: input.aspect ?? '9:16',
+        archive: state.outingArchive,
+        activeOuting: state.activeOuting,
+        nowMs: input.nowMs ?? effectiveNow,
+        locale: activeLocale,
+        userNote: input.userNote,
+        quietMode: options?.quiet,
+        companionId: input.companionId,
+      }),
+    [state.outingArchive, state.activeOuting, effectiveNow, activeLocale, options?.quiet],
+  );
+
   return {
     state,
     growth,
     outingStatus,
     dayVisits,
+    seasonalMoment,
+    featuredDialogue,
+    returnWelcome,
     serveRefreshment,
     gentleCare,
     switchSeasonalBranch,
@@ -971,6 +1096,7 @@ export function usePhase1Raising(options?: {
     recordNightWarmth,
     syncClock,
     getWidgetSnapshot,
+    buildPostcardShare,
   };
 }
 

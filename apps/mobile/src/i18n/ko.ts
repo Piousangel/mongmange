@@ -1199,6 +1199,8 @@ export const ko = {
   'phase2.slumber.ambient.eaves_rain': '처마 빗소리',
   'phase2.slumber.ambient.bamboo_wind': '대숲 바람',
   'phase2.slumber.sealMaruA11y': '마루로 돌아가기',
+  'phase3.postcard.share': '엽서 나누기',
+  'phase3.postcard.shareA11y': '수채 엽서 카드 나누기',
 } as const;
 
 export type KoMessages = typeof ko;

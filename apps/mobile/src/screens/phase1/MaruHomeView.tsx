@@ -11,6 +11,9 @@ import {
   type MungsilVisitorId,
   type OutingStatusView,
   type ResolvedGrowthState,
+  type ReturnWelcomeMessage,
+  type SeasonalMicroMoment,
+  type SelectedMungsilDialogue,
 } from '../../raising';
 import { KText, SANS, SERIF, track } from '../../ui/type';
 import {
@@ -29,6 +32,9 @@ export interface MaruHomeViewProps {
   readonly dayVisits: DayVisitSchedule;
   readonly outingStatus: OutingStatusView;
   readonly activeReactionLine: string | null;
+  readonly seasonalMoment?: SeasonalMicroMoment;
+  readonly featuredDialogue?: SelectedMungsilDialogue;
+  readonly returnWelcome?: ReturnWelcomeMessage | null;
   readonly quiet?: boolean;
   readonly overlayOpen?: boolean;
   readonly locale?: Locale;
@@ -57,6 +63,9 @@ export function MaruHomeView({
   dayVisits,
   outingStatus,
   activeReactionLine,
+  seasonalMoment,
+  featuredDialogue,
+  returnWelcome = null,
   quiet = false,
   overlayOpen = false,
   locale,
@@ -90,9 +99,16 @@ export function MaruHomeView({
   const dialogueLine = quiet
     ? t('phase1.maru.quietLine')
     : activeReactionLine ??
+      returnWelcome?.message ??
+      featuredDialogue?.text ??
       (primaryVisitor
         ? localizeVisitorGreeting(primaryVisitor.friendId, primaryVisitor.greetingLine, activeLocale)
         : t('phase1.maru.quietLine'));
+
+  const dayMetaLine =
+    !quiet && seasonalMoment
+      ? `${t('phase1.maru.dayMeta', { stage: stageLabel, days: displayDays })} · ${seasonalMoment.title}`
+      : t('phase1.maru.dayMeta', { stage: stageLabel, days: displayDays });
 
   const hasReadyOuting = !quiet && outingStatus.phase === 'ready_to_claim';
 
@@ -128,8 +144,8 @@ export function MaruHomeView({
                 </Pressable>
               )}
               <View style={styles.roleBlock}>
-                <KText style={styles.dayMetaText} numberOfLines={1}>
-                  {t('phase1.maru.dayMeta', { stage: stageLabel, days: displayDays })}
+                <KText style={styles.dayMetaText} numberOfLines={1} testID="phase3-seasonal-meta">
+                  {dayMetaLine}
                 </KText>
                 <KText style={styles.roleTitleText} serif="title" numberOfLines={1} testID="phase1-role-title">
                   {roleTitle}

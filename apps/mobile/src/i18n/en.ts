@@ -1199,4 +1199,6 @@ export const en: Messages = {
   'phase2.slumber.ambient.eaves_rain': 'Eaves Rain',
   'phase2.slumber.ambient.bamboo_wind': 'Bamboo Wind',
   'phase2.slumber.sealMaruA11y': 'Return to Veranda',
+  'phase3.postcard.share': 'Share Card',
+  'phase3.postcard.shareA11y': 'Share watercolor postcard card',
 };

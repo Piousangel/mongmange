@@ -20,12 +20,14 @@ import {
   type GrowthBranchId,
   type InkStoneId,
   type KeyValueStore,
+  type ManualWeatherMood,
   type MungsilVisitorId,
   type NightAmbientId,
   type NightRitualEntry,
   type OutingDestinationId,
   type OutingReturnReceipt,
   type Phase1RaisingStore,
+  type PostcardShareExportResult,
   type RefreshmentId,
 } from '../../raising';
 import { syncWidgetValue } from '../../widget/sync';
@@ -90,6 +92,9 @@ export interface Phase1RaisingShellProps {
   readonly mongName?: string;
   readonly tzOffsetMin?: number;
   readonly locale?: Locale;
+  readonly weatherMood?: ManualWeatherMood;
+  readonly reduceMotion?: boolean;
+  readonly onSharePostcard?: (result: PostcardShareExportResult) => void;
   readonly onCrisisTriggered?: () => void;
   readonly onBackToClassic?: () => void;
 }
@@ -107,6 +112,9 @@ export function Phase1RaisingShell({
   mongName,
   tzOffsetMin,
   locale,
+  weatherMood,
+  reduceMotion = false,
+  onSharePostcard,
   onCrisisTriggered,
   onBackToClassic,
 }: Phase1RaisingShellProps) {
@@ -156,6 +164,9 @@ export function Phase1RaisingShell({
     nowMs: liveNowMs,
     quiet: effectiveQuiet,
     tzOffsetMin: resolvedTzOffsetMin,
+    weatherMood,
+    reduceMotion,
+    locale: activeLocale,
   });
 
   // [M-1] toRaisingWidgetSnapshot -> syncWidgetValue 실제 위젯 동기화(clock.tzOffsetMin · locale · quiet · 밤 먹빛 유지)
@@ -253,6 +264,22 @@ export function Phase1RaisingShell({
     setView(next.view);
   };
 
+  const handleShareCurrentPostcard = onSharePostcard
+    ? () => {
+        const res = raising.buildPostcardShare({
+          destinationId: lastReceipt?.destinationId ?? postcardDest,
+          postcardId: lastReceipt?.postcard.id,
+          aspect: '9:16',
+          companionId: lastReceipt?.companionId ?? null,
+          nowMs: actionNow(),
+        });
+        if (!res.ok && res.crisisTriggered) {
+          triggerNightCrisisGuard();
+        }
+        onSharePostcard(res);
+      }
+    : undefined;
+
   const handleSwitchBranch = (branchId: GrowthBranchId) => {
     if (effectiveQuiet) return;
     raising.switchSeasonalBranch(branchId, actionNow());
@@ -328,6 +355,9 @@ export function Phase1RaisingShell({
               dayVisits={raising.dayVisits}
               outingStatus={raising.outingStatus}
               activeReactionLine={reactionLine}
+              seasonalMoment={raising.seasonalMoment}
+              featuredDialogue={raising.featuredDialogue}
+              returnWelcome={raising.returnWelcome}
               quiet={effectiveQuiet}
               overlayOpen={view === 'sheet'}
               locale={activeLocale}
@@ -376,6 +406,7 @@ export function Phase1RaisingShell({
             fallbackDestinationId={postcardDest}
             quiet={effectiveQuiet}
             locale={activeLocale}
+            onSharePostcard={handleShareCurrentPostcard}
             onKeepPostcard={handleKeepPostcard}
           />
         )}

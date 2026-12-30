@@ -1,0 +1,324 @@
+{
+  "schemaVersion": "mong.phase3.retention.v1",
+  "seasonal": {
+    "seasons": {
+      "spring": { "ko": "봄", "en": "Spring" },
+      "summer": { "ko": "여름", "en": "Summer" },
+      "autumn": { "ko": "가을", "en": "Autumn" },
+      "winter": { "ko": "겨울", "en": "Winter" }
+    },
+    "timeSlots": {
+      "dawn": { "ko": "새벽", "en": "Dawn" },
+      "morning": { "ko": "아침", "en": "Morning" },
+      "day": { "ko": "낮", "en": "Midday" },
+      "dusk": { "ko": "노을", "en": "Dusk" },
+      "night": { "ko": "밤", "en": "Night" }
+    },
+    "weatherMoods": {
+      "clear": {
+        "koLabel": "맑음",
+        "enLabel": "Clear Sky",
+        "koLine": "창호지 너머 맑은 빛이 툇마루에 고여요.",
+        "enLine": "Clear daylight pools gently along the hanji screen."
+      },
+      "rain": {
+        "koLabel": "처마 비",
+        "enLabel": "Eaves Rain",
+        "koLine": "처마 끝 빗방울이 잔잔한 박자로 떨어져요.",
+        "enLine": "Soft raindrops tap along the wooden eaves."
+      },
+      "snow": {
+        "koLabel": "함박눈",
+        "enLabel": "Quiet Snow",
+        "koLine": "마당 기와 위로 흰 눈이 소리 없이 쌓여요.",
+        "enLine": "Silent snow settles softly across the courtyard tiles."
+      },
+      "mist": {
+        "koLabel": "물안개",
+        "enLabel": "Morning Mist",
+        "koLine": "엷은 안개가 대숲과 처마 사이를 천천히 건너요.",
+        "enLine": "Pale mist drifts slowly between bamboo and eaves."
+      },
+      "breeze": {
+        "koLabel": "솔바람",
+        "enLabel": "Pine Breeze",
+        "koLine": "서늘한 바람이 처마 풍경을 가볍게 흔들어요.",
+        "enLine": "A cool breeze nudges the brass windchime gently."
+      }
+    },
+    "slotOverrides": {
+      "spring": {
+        "dawn": { "ko": "봄안개 너머 새벽빛이 창을 열어요.", "en": "Spring mist opens softly into pale dawn." },
+        "morning": { "ko": "창호지에 연한 꽃그림자가 기울어요.", "en": "Pale blossom shadows lean across the paper screen." },
+        "day": { "ko": "마루 볕 끝에 꽃잎 하나가 머물러요.", "en": "A stray petal rests along the warm veranda edge." },
+        "dusk": { "ko": "분홍빛 노을이 기와 끝에 앉아요.", "en": "Rose dusk settles lightly on the roof tiles." },
+        "night": { "ko": "봄밤 바람이 처마 끝을 감싸요.", "en": "Soft spring air lingers beneath the quiet eaves." }
+      },
+      "summer": {
+        "dawn": { "ko": "대숲 이슬 바람이 창가를 스쳐요.", "en": "Cool bamboo dew air brushes past the window." },
+        "morning": { "ko": "툇마루 나무결이 아직 서늘해요.", "en": "The wooden veranda still holds morning coolness." },
+        "day": { "ko": "댓잎 그늘 아래 잠깐 숨을 돌려요.", "en": "Quiet shade rests beneath the green bamboo leaves." },
+        "dusk": { "ko": "해 질 녘 바람이 한결 맑아졌어요.", "en": "Evening air turns clear as sunlight fades." },
+        "night": { "ko": "처마 밖으로 작은 반딧불이 스쳐요.", "en": "A lone firefly drifts beyond the dark eaves." }
+      },
+      "autumn": {
+        "dawn": { "ko": "새벽 공기에 맑은 가을 이슬이 묻어요.", "en": "Crisp autumn dew hangs in the quiet dawn air." },
+        "morning": { "ko": "황금빛 볕이 어제보다 깊게 들어요.", "en": "Amber sunlight reaches deeper onto the floor." },
+        "day": { "ko": "마당 끝으로 마른 잎이 굴러가요.", "en": "Dry leaves drift lightly across the stone yard." },
+        "dusk": { "ko": "긴 노을 그림자가 마루를 건너요.", "en": "Long amber shadows stretch across the timber." },
+        "night": { "ko": "서늘한 밤 찻물이 고요히 데워져요.", "en": "Warm tea steeps quietly in the cool night air." }
+      },
+      "winter": {
+        "dawn": { "ko": "창호지 너머 흰 새벽이 밝아 와요.", "en": "Pale winter dawn glows behind the paper lattice." },
+        "morning": { "ko": "겨울 볕이 찻잔 위로 조용히 앉아요.", "en": "Winter light settles softly beside the teacup." },
+        "day": { "ko": "찬 바람 밖과 달리 마루가 포근해요.", "en": "Inside the veranda stays warm against crisp wind." },
+        "dusk": { "ko": "해가 짧아 한지 등불을 일찍 켜요.", "en": "The paper lantern glows early in the short dusk." },
+        "night": { "ko": "먹빛 적막 속에 잔불이 숨 쉬어요.", "en": "Gentle hearth embers breathe inside winter night." }
+      }
+    },
+    "quietMoment": {
+      "koTitle": "고요한 한옥 서실",
+      "enTitle": "Quiet Hanok Study",
+      "koLine": "창호지 너머 빛이 조용히 머물러요.",
+      "enLine": "Soft light rests quietly across the paper screen."
+    },
+    "solarTerms": [
+      { "id": "ipchun", "season": "spring", "month": 2, "day": 4, "koName": "입춘", "enName": "Start of Spring", "koLine": "찬바람 속에 봄 냄새가 섞여요.", "enLine": "A faint scent of spring hides in the cold breeze." },
+      { "id": "usu", "season": "spring", "month": 2, "day": 19, "koName": "우수", "enName": "Rain Water", "koLine": "얼음이 풀려 처마 끝이 울어요.", "enLine": "Melting frost drips softly from the roof tiles." },
+      { "id": "gyeongchip", "season": "spring", "month": 3, "day": 5, "koName": "경칩", "enName": "Awakening", "koLine": "젖은 흙 밑에서 작은 숨이 깨어나요.", "enLine": "Quiet life stirs beneath the damp courtyard soil." },
+      { "id": "chunbun", "season": "spring", "month": 3, "day": 20, "koName": "춘분", "enName": "Spring Equinox", "koLine": "낮과 밤이 나란히 서는 날이에요.", "enLine": "Daylight and darkness rest in quiet balance." },
+      { "id": "cheongmyeong", "season": "spring", "month": 4, "day": 4, "koName": "청명", "enName": "Clear Brightness", "koLine": "하늘빛이 벼루 물처럼 맑아요.", "enLine": "The sky looks as clear as fresh inkstone water." },
+      { "id": "gogu", "season": "spring", "month": 4, "day": 20, "koName": "곡우", "enName": "Grain Rain", "koLine": "가느다란 봄비가 흙을 달래요.", "enLine": "Fine spring rain softens the quiet garden earth." },
+      { "id": "ipha", "season": "summer", "month": 5, "day": 5, "koName": "입하", "enName": "Start of Summer", "koLine": "댓잎 빛깔이 하루 다르게 짙어요.", "enLine": "Bamboo leaves deepen into cool summer green." },
+      { "id": "soman", "season": "summer", "month": 5, "day": 21, "koName": "소만", "enName": "Grain Buds", "koLine": "마당 가득 볕이 한 뼘 올라와요.", "enLine": "Warm sunlight climbs higher across the courtyard." },
+      { "id": "mangjong", "season": "summer", "month": 6, "day": 5, "koName": "망종", "enName": "Grain in Ear", "koLine": "바람이 들풀을 눕혔다 세워요.", "enLine": "A steady breeze bends and lifts the tall grass." },
+      { "id": "haji", "season": "summer", "month": 6, "day": 21, "koName": "하지", "enName": "Summer Solstice", "koLine": "해가 마루에 머무는 날이 길어요.", "enLine": "Daylight lingers longest along the wooden eaves." },
+      { "id": "soseo", "season": "summer", "month": 7, "day": 7, "koName": "소서", "enName": "Minor Heat", "koLine": "젖은 바람 끝에 빗소리가 다가와요.", "enLine": "Distant rain hums at the edge of humid air." },
+      { "id": "daeseo", "season": "summer", "month": 7, "day": 22, "koName": "대서", "enName": "Major Heat", "koLine": "댓잎 그늘 아래 느긋히 쉬어요.", "enLine": "Cool bamboo shade shelters the quiet noon." },
+      { "id": "ipchu", "season": "autumn", "month": 8, "day": 7, "koName": "입추", "enName": "Start of Autumn", "koLine": "저녁 바람 끝이 살짝 달라졌어요.", "enLine": "Evening air carries a first cool autumn edge." },
+      { "id": "cheoseo", "season": "autumn", "month": 8, "day": 23, "koName": "처서", "enName": "End of Heat", "koLine": "더위가 물러가고 돌확 물이 맑아요.", "enLine": "Heat recedes and stone basin water clears." },
+      { "id": "baengno", "season": "autumn", "month": 9, "day": 7, "koName": "백로", "enName": "White Dew", "koLine": "풀잎마다 하얀 이슬이 맺혀요.", "enLine": "Pale morning dew pearls along each grass blade." },
+      { "id": "chubun", "season": "autumn", "month": 9, "day": 22, "koName": "추분", "enName": "Autumn Equinox", "koLine": "노을이 마루 끝까지 길게 누워요.", "enLine": "Autumn sunset stretches long across the veranda." },
+      { "id": "hallo", "season": "autumn", "month": 10, "day": 8, "koName": "한로", "enName": "Cold Dew", "koLine": "차가운 이슬에 찻주전자를 닦아요.", "enLine": "Cold dew arrives and the tea kettle warms." },
+      { "id": "sanggang", "season": "autumn", "month": 10, "day": 23, "koName": "상강", "enName": "Frost Descent", "koLine": "기와 끝에 하얀 서리가 앉아요.", "enLine": "A thin veil of frost rests on the dark tiles." },
+      { "id": "ipdong", "season": "winter", "month": 11, "day": 7, "koName": "입동", "enName": "Start of Winter", "koLine": "문풍지 틈을 조용히 살펴요.", "enLine": "Paper window edges seal against winter air." },
+      { "id": "soseol", "season": "winter", "month": 11, "day": 22, "koName": "소설", "enName": "Minor Snow", "koLine": "첫눈이 마당에 얇게 내려앉아요.", "enLine": "First light snow dusts the quiet stone path." },
+      { "id": "daeseol", "season": "winter", "month": 12, "day": 7, "koName": "대설", "enName": "Major Snow", "koLine": "세상이 하얀 한지처럼 고요해요.", "enLine": "The courtyard rests quiet as fresh white paper." },
+      { "id": "dongji", "season": "winter", "month": 12, "day": 21, "koName": "동지", "enName": "Winter Solstice", "koLine": "밤이 깊어도 불씨는 꺼지지 않아요.", "enLine": "Through the longest night, soft embers stay lit." },
+      { "id": "sohan", "season": "winter", "month": 1, "day": 5, "koName": "소한", "enName": "Minor Cold", "koLine": "밖이 시릴수록 찻잔이 따뜻해요.", "enLine": "Crisp air outside makes the warm cup gentler." },
+      { "id": "daehan", "season": "winter", "month": 1, "day": 20, "koName": "대한", "enName": "Major Cold", "koLine": "긴 겨울 끝에서 꽃망울이 숨 쉬어요.", "enLine": "At deep winter edge, plum buds hold quiet breath." }
+    ]
+  },
+  "dialogues": [
+    { "id": "mm_01", "characterId": "mongmang", "season": "spring", "ko": "창호지에 꽃그림자가 얇게 번졌어요.", "en": "Soft blossom shadows drift on the paper screen." },
+    { "id": "mm_02", "characterId": "mongmang", "season": "summer", "ko": "댓잎 그늘 아래 붓 꼬리를 식혀요.", "en": "Resting my brush tail in cool bamboo shade." },
+    { "id": "mm_03", "characterId": "mongmang", "season": "autumn", "ko": "마른 잎 소리에 벼루 물이 잔잔해요.", "en": "Inkstone water stays still as dry leaves pass." },
+    { "id": "mm_04", "characterId": "mongmang", "season": "winter", "ko": "눈 내리는 처마 밑이 유난히 포근해요.", "en": "Beneath snowy eaves the study feels warm." },
+    { "id": "mm_05", "characterId": "mongmang", "timeSlot": "dawn", "ko": "새벽 첫 빛에 젖은 한지가 말라요.", "en": "Wet hanji dries slowly in the first pale light." },
+    { "id": "mm_06", "characterId": "mongmang", "timeSlot": "morning", "ko": "아침 찻물 끓는 소리가 들려요.", "en": "Morning kettle water hums softly on the tray." },
+    { "id": "mm_07", "characterId": "mongmang", "timeSlot": "day", "ko": "여기 앉아 아무 말 없이 쉬어도 돼요.", "en": "You can sit here in silence for a spell." },
+    { "id": "mm_08", "characterId": "mongmang", "timeSlot": "dusk", "ko": "노을빛이 벼루 가장자리에 고였어요.", "en": "Evening amber rests on the edge of the stone." },
+    { "id": "mm_09", "characterId": "mongmang", "timeSlot": "night", "ko": "오늘의 조각은 벼루에 내려두어요.", "en": "Leave the weight of today beside the inkstone." },
+    { "id": "mm_10", "characterId": "mongmang", "weather": "rain", "ko": "처마 빗소리에 먹향이 더 깊어져요.", "en": "Eaves rain makes the pine ink scent deeper." },
+    { "id": "mm_11", "characterId": "mongmang", "weather": "snow", "ko": "하얀 마당 위로 발자국 없는 오후예요.", "en": "An unmarked white courtyard holds the afternoon." },
+    { "id": "mm_12", "characterId": "mongmang", "weather": "mist", "ko": "안개 낀 날엔 붓끝도 느리게 움직여요.", "en": "On misty days even the brush moves unhurried." },
+    { "id": "mm_13", "characterId": "mongmang", "intimacyTier": "deep", "ko": "당신 발소리만 들어도 마루가 밝아요.", "en": "Just your footsteps brighten the quiet veranda." },
+    { "id": "mm_14", "characterId": "mongmang", "returnContext": "return_long", "ko": "장지문은 늘 열어 두었어요, 천천히 쉬어요.", "en": "The sliding door stayed open, rest unhurried." },
+
+    { "id": "pk_01", "characterId": "poksom", "season": "spring", "ko": "보자기 안에 봄 매화 향을 쌌어요.", "en": "Wrapped a hint of spring plum in the bojagi." },
+    { "id": "pk_02", "characterId": "poksom", "season": "summer", "ko": "시원한 유자청 한 스푼을 띄웠어요.", "en": "Stirred a bright spoon of yuja into cool tea." },
+    { "id": "pk_03", "characterId": "poksom", "season": "autumn", "ko": "가을 볕에 말린 찻잎을 가져왔어요.", "en": "Brought tea leaves dried slowly in autumn sun." },
+    { "id": "pk_04", "characterId": "poksom", "season": "winter", "ko": "손 녹이시라고 뜨거운 유자차를 탔어요.", "en": "Steeped hot yuja tea to warm your hands." },
+    { "id": "pk_05", "characterId": "poksom", "timeSlot": "dawn", "ko": "이른 아침이라 주전자부터 올렸어요.", "en": "Set the kettle on early before the mist lifts." },
+    { "id": "pk_06", "characterId": "poksom", "timeSlot": "morning", "ko": "천천히 식혀 마시면 향이 더 고와요.", "en": "Let it cool slowly so the aroma stays clear." },
+    { "id": "pk_07", "characterId": "poksom", "timeSlot": "day", "ko": "보자기 매듭을 새로 다듬어 왔어요.", "en": "Retied the bojagi knot neatly on the way here." },
+    { "id": "pk_08", "characterId": "poksom", "timeSlot": "dusk", "ko": "노을빛이 찻잔 안에서 반짝여요.", "en": "Dusk light shimmers across the golden teacup." },
+    { "id": "pk_09", "characterId": "poksom", "timeSlot": "night", "ko": "밤공기가 서늘하니 무릎 덮개를 뒀어요.", "en": "Left a soft cloth nearby for the cool night." },
+    { "id": "pk_10", "characterId": "poksom", "weather": "rain", "ko": "비 오는 날엔 유자 향이 더 선명해요.", "en": "Rainy air makes yuja peel smell brighter." },
+    { "id": "pk_11", "characterId": "poksom", "weather": "breeze", "ko": "바람결에 접힌 왼쪽 귀가 간지러워요.", "en": "The soft breeze tickles my folded left ear." },
+    { "id": "pk_12", "characterId": "poksom", "intimacyTier": "warm", "ko": "밀랍 봉투에 작은 안부를 접어 뒀어요.", "en": "Folded a small note inside a wax-sealed pouch." },
+    { "id": "pk_13", "characterId": "poksom", "intimacyTier": "deep", "ko": "마루 끝 찻자리는 언제나 당신 몫이에요.", "en": "This sunlit teacup seat is always kept for you." },
+    { "id": "pk_14", "characterId": "poksom", "returnContext": "return_short", "ko": "주전자 물이 마침 알맞게 끓었어요.", "en": "The tea kettle came to a gentle boil just now." },
+
+    { "id": "jg_01", "characterId": "jolgu", "season": "spring", "ko": "꽃그늘 아래 방석이 유난히 폭신해요.", "en": "The cushion beneath blossom shade feels soft." },
+    { "id": "jg_02", "characterId": "jolgu", "season": "summer", "ko": "대자리 위에 배를 깔고 구름을 세어요.", "en": "Counting slow clouds from the cool bamboo mat." },
+    { "id": "jg_03", "characterId": "jolgu", "season": "autumn", "ko": "가을 볕이 눈꺼풀 위로 포근히 내려요.", "en": "Autumn sun rests warmly across closed eyelids." },
+    { "id": "jg_04", "characterId": "jolgu", "season": "winter", "ko": "따뜻한 방석 구석에 발을 쏙 넣었어요.", "en": "Tucked my paws into the warm cushion corner." },
+    { "id": "jg_05", "characterId": "jolgu", "timeSlot": "dawn", "ko": "아직 이른 새벽이라 한 숨 더 자요.", "en": "Still early dawn, taking one more slow breath." },
+    { "id": "jg_06", "characterId": "jolgu", "timeSlot": "morning", "ko": "마루 볕이 한 뼘쯤 옆으로 옮겨 왔어요.", "en": "Sunlight shifted one handspan across the wood." },
+    { "id": "jg_07", "characterId": "jolgu", "timeSlot": "day", "ko": "숨을 천천히 내쉬면 어깨가 가벼워요.", "en": "Exhale slowly and let your shoulders soften." },
+    { "id": "jg_08", "characterId": "jolgu", "timeSlot": "dusk", "ko": "저녁 구름이 천천히 지붕을 건너가요.", "en": "Evening clouds drift unhurried past the tiles." },
+    { "id": "jg_09", "characterId": "jolgu", "timeSlot": "night", "ko": "밤 마루에 누우면 숨결이 길어져요.", "en": "Lying on the night floor slows every breath." },
+    { "id": "jg_10", "characterId": "jolgu", "weather": "rain", "ko": "빗소리를 자장가 삼아 눈을 감아요.", "en": "Closing my eyes to the steady eaves rain." },
+    { "id": "jg_11", "characterId": "jolgu", "weather": "mist", "ko": "안개가 솜이불처럼 마당을 덮었어요.", "en": "Mist blankets the yard like a cotton quilt." },
+    { "id": "jg_12", "characterId": "jolgu", "intimacyTier": "warm", "ko": "옆자리는 늘 비워 뒀으니 편히 기대요.", "en": "Kept the sunlit spot beside me clear for you." },
+    { "id": "jg_13", "characterId": "jolgu", "intimacyTier": "deep", "ko": "아무것도 하지 않는 오후가 제일 좋아요.", "en": "Doing nothing together makes the best noon." },
+    { "id": "jg_14", "characterId": "jolgu", "returnContext": "return_long", "ko": "마루 자리는 그대로예요, 잠시 누워 가요.", "en": "Your spot stayed warm, rest here awhile." },
+
+    { "id": "pg_01", "characterId": "ppogwin", "season": "spring", "ko": "남쪽 돌담에 동백이 피었다는 소식이에요.", "en": "Word arrived that camellias bloom by stone walls." },
+    { "id": "pg_02", "characterId": "ppogwin", "season": "summer", "ko": "강물 바람이 한지 봉투에 스몄어요.", "en": "Cool river wind lingered on the paper pouch." },
+    { "id": "pg_03", "characterId": "ppogwin", "season": "autumn", "ko": "먼 산 단풍 소식을 우편 가방에 넣었어요.", "en": "Carried mountain autumn news in my mail bag." },
+    { "id": "pg_04", "characterId": "ppogwin", "season": "winter", "ko": "찬 바람이 맑아서 걸음이 가벼워요.", "en": "Crisp winter air makes every step feel light." },
+    { "id": "pg_05", "characterId": "ppogwin", "timeSlot": "dawn", "ko": "첫 새벽 물안개를 뚫고 소식을 전해요.", "en": "Delivered quiet mail through early river mist." },
+    { "id": "pg_06", "characterId": "ppogwin", "timeSlot": "morning", "ko": "아침 문지방에 새 엽서를 놓고 가요.", "en": "Left a crisp postcard right on the threshold." },
+    { "id": "pg_07", "characterId": "ppogwin", "timeSlot": "day", "ko": "오늘은 경주 바람이 유난히 맑았어요.", "en": "The wind across Gyeongju felt bright today." },
+    { "id": "pg_08", "characterId": "ppogwin", "timeSlot": "dusk", "ko": "노을 진 강가에서 조약돌을 주웠어요.", "en": "Picked a smooth river pebble at sunset." },
+    { "id": "pg_09", "characterId": "ppogwin", "timeSlot": "night", "ko": "별빛 소인이 찍힌 봉투를 정리해요.", "en": "Sorting envelopes stamped with quiet starlight." },
+    { "id": "pg_10", "characterId": "ppogwin", "weather": "snow", "ko": "눈송이가 우편 가방 위에 내려앉았어요.", "en": "Light snowflakes settled on my courier satchel." },
+    { "id": "pg_11", "characterId": "ppogwin", "weather": "breeze", "ko": "솔바람 타고 안동 강물 소식이 왔어요.", "en": "Pine breeze carried quiet news from Andong." },
+    { "id": "pg_12", "characterId": "ppogwin", "intimacyTier": "warm", "ko": "다음 보자기 길도 제가 앞장설게요.", "en": "I will guide the way on your next bojagi walk." },
+    { "id": "pg_13", "characterId": "ppogwin", "intimacyTier": "deep", "ko": "멀리 다녀와도 이 마루가 제일 반가워요.", "en": "After far roads, this veranda feels finest." },
+    { "id": "pg_14", "characterId": "ppogwin", "returnContext": "return_short", "ko": "그동안 모은 먼 길 소식을 꺼내 둘게요.", "en": "Saved quiet road stories here for your return." },
+
+    { "id": "dt_01", "characterId": "dotolryeong", "season": "spring", "ko": "고목 가지 끝에 새 물이 천천히 올라요.", "en": "Fresh sap rises quietly inside the old tree." },
+    { "id": "dt_02", "characterId": "dotolryeong", "season": "summer", "ko": "오래된 숲 그늘은 한낮에도 서늘해요.", "en": "Old forest shade stays cool even at high noon." },
+    { "id": "dt_03", "characterId": "dotolryeong", "season": "autumn", "ko": "도토리 갓 위로 맑은 가을 이슬이 맺혀요.", "en": "Clear autumn dew beads upon my acorn cap." },
+    { "id": "dt_04", "characterId": "dotolryeong", "season": "winter", "ko": "겨울 숲의 정적이 벼루 돌결과 닮았어요.", "en": "Winter forest stillness mirrors smooth slate." },
+    { "id": "dt_05", "characterId": "dotolryeong", "timeSlot": "dawn", "ko": "새벽 솔향을 작은 한지 쪽지에 적었어요.", "en": "Wrote dawn pine scent onto a thin paper slip." },
+    { "id": "dt_06", "characterId": "dotolryeong", "timeSlot": "morning", "ko": "오래 우린 찻잎일수록 빛이 맑아져요.", "en": "Tea steeped slowly grows clearer with time." },
+    { "id": "dt_07", "characterId": "dotolryeong", "timeSlot": "day", "ko": "절기가 바뀔 때마다 마루 빛도 달라져요.", "en": "Each solar term shifts the light on this wood." },
+    { "id": "dt_08", "characterId": "dotolryeong", "timeSlot": "dusk", "ko": "처마 그림자가 오늘도 조용히 길어져요.", "en": "Eaves shadows lengthen quietly across dusk." },
+    { "id": "dt_09", "characterId": "dotolryeong", "timeSlot": "night", "ko": "어둠이 깊을수록 찻잔 물빛이 고와요.", "en": "Deeper night makes the teacup gleam softly." },
+    { "id": "dt_10", "characterId": "dotolryeong", "weather": "rain", "ko": "빗물에 씻긴 소나무 향이 마당에 차요.", "en": "Rain-washed pine aroma fills the quiet yard." },
+    { "id": "dt_11", "characterId": "dotolryeong", "weather": "mist", "ko": "숲안개는 서두르지 않는 이에게 열려요.", "en": "Forest mist opens gently to unhurried steps." },
+    { "id": "dt_12", "characterId": "dotolryeong", "intimacyTier": "warm", "ko": "작은 소품마다 지난 계절 이야기가 깃들어요.", "en": "Every small keepsake holds a past season tale." },
+    { "id": "dt_13", "characterId": "dotolryeong", "intimacyTier": "deep", "ko": "함께 쌓은 계절이 한지처럼 단단해졌어요.", "en": "Shared seasons have grown sturdy as old hanji." },
+    { "id": "dt_14", "characterId": "dotolryeong", "returnContext": "return_long", "ko": "세월은 기다림을 알아요, 다시 반가워요.", "en": "Time knows how to wait, glad to see you again." }
+  ],
+  "quietDialogue": {
+    "ko": "마루 볕이 조용히 머물러요.",
+    "en": "Soft daylight rests quietly on the veranda."
+  },
+  "onboarding": {
+    "steps": [
+      {
+        "id": "step_1_eaves",
+        "koTitle": "처마 밑 먹빛 서실",
+        "enTitle": "Study Beneath the Eaves",
+        "koBody": "한옥 마루에서 몽망이와 계절 빛을 바라봐요.",
+        "enBody": "Watch seasonal light pass across the veranda with Mongmangi.",
+        "koAction": "다음으로",
+        "enAction": "Next"
+      },
+      {
+        "id": "step_2_tea_veranda",
+        "koTitle": "다과와 뭉실단 이웃",
+        "enTitle": "Tea and Mungsil Neighbors",
+        "koBody": "따뜻한 차를 나누고 보자기 여행 엽서를 모아요.",
+        "enBody": "Share warm tea and gather watercolor postcards from gentle walks.",
+        "koAction": "다음으로",
+        "enAction": "Next"
+      },
+      {
+        "id": "step_3_enter_maru",
+        "koTitle": "쉬어가도 남는 온기",
+        "enTitle": "Warmth That Stays",
+        "koBody": "며칠 비워도 온기는 사라지지 않아요. 편할 때 들러요.",
+        "enBody": "Even if you step away for days, warmth stays here for you.",
+        "koAction": "마루로 들어가기",
+        "enAction": "Enter Veranda"
+      }
+    ],
+    "skipLabel": {
+      "ko": "바로 마루로",
+      "en": "Enter Veranda Now"
+    }
+  },
+  "returnWelcome": {
+    "same_day": [
+      {
+        "speaker": "mongmang",
+        "koTitle": "고요한 마루",
+        "enTitle": "Quiet Veranda",
+        "koMessage": "오늘 볕이 마루에 잔잔히 머물러요.",
+        "enMessage": "Daylight rests gently on the veranda today."
+      }
+    ],
+    "short_1d": [
+      {
+        "speaker": "poksom",
+        "koTitle": "새 아침 찻잔",
+        "enTitle": "Fresh Morning Cup",
+        "koMessage": "새 찻잔을 데워 두었어요. 천천히 쉬어가요.",
+        "enMessage": "Warmed a fresh teacup for you. Rest unhurried."
+      },
+      {
+        "speaker": "mongmang",
+        "koTitle": "어제와 이어진 볕",
+        "enTitle": "Sunlight Continues",
+        "koMessage": "장지문 너머 새 빛이 들었어요.",
+        "enMessage": "Fresh morning light settled past the sliding door."
+      }
+    ],
+    "few_days_3d": [
+      {
+        "speaker": "jolgu",
+        "koTitle": "그대로인 햇살 자리",
+        "enTitle": "Same Sunlit Spot",
+        "koMessage": "며칠 사이 바람이 맑아졌어요. 방석은 그대로예요.",
+        "enMessage": "The breeze turned clear while you rested. Your cushion stayed warm."
+      },
+      {
+        "speaker": "ppogwin",
+        "koTitle": "모아 둔 마당 소식",
+        "enTitle": "Saved Yard Notes",
+        "koMessage": "지나간 바람 소식을 한지함에 고이 접어 뒀어요.",
+        "enMessage": "Folded passing breeze notes neatly inside the paper box."
+      }
+    ],
+    "week_7d": [
+      {
+        "speaker": "dotolryeong",
+        "koTitle": "다시 열린 서실 문",
+        "enTitle": "Open Study Door",
+        "koMessage": "이레쯤 쉬어 가도 먹빛과 온기는 그대로 남아요.",
+        "enMessage": "Even after a week away, ink and warmth stay right here."
+      },
+      {
+        "speaker": "poksom",
+        "koTitle": "다시 끓인 유자차",
+        "enTitle": "Steeped Yuja Tea",
+        "koMessage": "주전자에 새 물을 올렸어요. 편히 앉아 쉬어요.",
+        "enMessage": "Put fresh water on the kettle. Sit and rest awhile."
+      }
+    ],
+    "long_30d_plus": [
+      {
+        "speaker": "mongmang",
+        "koTitle": "계절을 건너온 반가움",
+        "enTitle": "Across the Seasons",
+        "koMessage": "계절이 한 바퀴 돌았어도 마루 온기는 그대로예요.",
+        "enMessage": "Even as seasons turned, the veranda warmth stayed untouched."
+      },
+      {
+        "speaker": "dotolryeong",
+        "koTitle": "오래 기다린 처마",
+        "enTitle": "Patient Eaves",
+        "koMessage": "한지 위의 먹은 지워지지 않아요. 언제든 돌아와요.",
+        "enMessage": "Ink on hanji never fades. You are always welcome back."
+      }
+    ],
+    "quiet": {
+      "speaker": "mongmang",
+      "koTitle": "고요한 마루",
+      "enTitle": "Quiet Veranda",
+      "koMessage": "조용한 마루에 잠시 머물러요.",
+      "enMessage": "Rest quietly on the veranda for a moment."
+    }
+  },
+  "postcardShare": {
+    "imprintDomain": "mongmang.ink",
+    "ko": {
+      "sheetTitle": "몽망이 수채 엽서",
+      "altTemplate": "{destName} 수채화 엽서, {title}. {line1} {line2}",
+      "withCompanion": "{companion} 동행",
+      "footerCaption": "한옥 서실 보자기 엽서"
+    },
+    "en": {
+      "sheetTitle": "Mongmangi Watercolor Postcard",
+      "altTemplate": "Watercolor postcard of {destName}, {title}. {line1} {line2}",
+      "withCompanion": "with {companion}",
+      "footerCaption": "Hanok Study Bojagi Postcard"
+    }
+  }
+}

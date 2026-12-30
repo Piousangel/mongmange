@@ -349,6 +349,7 @@ export interface OutingReturnPostcardViewProps {
   readonly fallbackDestinationId?: OutingDestinationId;
   readonly quiet?: boolean;
   readonly locale?: Locale;
+  readonly onSharePostcard?: () => void;
   readonly onKeepPostcard: () => void;
 }
 
@@ -358,6 +359,7 @@ export function OutingReturnPostcardView({
   fallbackDestinationId = 'gyeongju',
   quiet = false,
   locale,
+  onSharePostcard,
   onKeepPostcard,
 }: OutingReturnPostcardViewProps) {
   const insets = useSafeAreaInsets();
@@ -424,6 +426,20 @@ export function OutingReturnPostcardView({
                 <KText style={styles.souvenirLore} numberOfLines={1}>
                   {souvenir.loreLine}
                 </KText>
+                {!quiet && onSharePostcard && (
+                  <Pressable
+                    onPress={() => {
+                      phase2Sensory.triggerSensory('gentle_touch', { quiet });
+                      onSharePostcard();
+                    }}
+                    style={styles.postcardLinkBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('phase3.postcard.shareA11y')}
+                    testID="phase3-postcard-share-btn"
+                  >
+                    <KText style={styles.postcardLinkText}>{t('phase3.postcard.share')}</KText>
+                  </Pressable>
+                )}
               </View>
 
               <VermilionSealButton
