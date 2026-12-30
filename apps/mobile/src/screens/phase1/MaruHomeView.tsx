@@ -1,16 +1,22 @@
 // Phase 1 낮 한옥 마루 · 뭉실단 친구 방문 메인 화면 (0-누끼 · 0-폼 한지 UI).
 // - maru-friends-visit.jpg(19.5:9) 무크롭 풀블리드 배경 위에 상단 한지 리본(top >= 58) + 하단 대사 띠/주홍 낙관/1열 도크(bottom >= 38).
 // - 찻향(찻잔 3칸) · 마음 온기(매화 3칸)는 선형 진척 바 없이 전통 기호로만 표기한다.
+import { useState } from 'react';
 import { Image, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getLocale, t, type Locale } from '../../i18n';
 import {
   HEART_WARMTH_MAX,
+  MANUAL_WEATHER_MOODS,
   TEA_AROMA_MAX,
   type DayVisitSchedule,
+  type ManualWeatherMood,
   type MungsilVisitorId,
   type OutingStatusView,
   type ResolvedGrowthState,
+  type ReturnWelcomeMessage,
+  type SeasonalMicroMoment,
+  type SelectedMungsilDialogue,
 } from '../../raising';
 import { KText, SANS, SERIF, track } from '../../ui/type';
 import {
@@ -29,6 +35,11 @@ export interface MaruHomeViewProps {
   readonly dayVisits: DayVisitSchedule;
   readonly outingStatus: OutingStatusView;
   readonly activeReactionLine: string | null;
+  readonly seasonalMoment?: SeasonalMicroMoment;
+  readonly featuredDialogue?: SelectedMungsilDialogue;
+  readonly returnWelcome?: ReturnWelcomeMessage | null;
+  readonly weatherMood?: ManualWeatherMood;
+  readonly reduceMotion?: boolean;
   readonly quiet?: boolean;
   readonly overlayOpen?: boolean;
   readonly locale?: Locale;
@@ -38,8 +49,28 @@ export interface MaruHomeViewProps {
   readonly onOpenGrowth: () => void;
   readonly onOpenNightRitual?: () => void;
   readonly onGreetVisitor: (friendId: MungsilVisitorId) => void;
+  readonly onCycleDialogue?: () => void;
+  readonly onDismissReturnWelcome?: () => void;
+  readonly onSelectWeatherMood?: (mood: ManualWeatherMood) => void;
   readonly onBackToClassic?: () => void;
 }
+
+const WEATHER_LABEL_KEY: Readonly<
+  Record<
+    ManualWeatherMood,
+    | 'phase3.weather.clear'
+    | 'phase3.weather.rain'
+    | 'phase3.weather.snow'
+    | 'phase3.weather.mist'
+    | 'phase3.weather.breeze'
+  >
+> = {
+  clear: 'phase3.weather.clear',
+  rain: 'phase3.weather.rain',
+  snow: 'phase3.weather.snow',
+  mist: 'phase3.weather.mist',
+  breeze: 'phase3.weather.breeze',
+};
 
 const STAGE_KEY = {
   stage_1_dew: 'phase1.maru.stage1',
@@ -50,6 +81,12 @@ const STAGE_KEY = {
 const TEA_SLOTS = Array.from({ length: TEA_AROMA_MAX }, (_, idx) => idx);
 const WARMTH_SLOTS = Array.from({ length: HEART_WARMTH_MAX }, (_, idx) => idx);
 
+/** returnWelcome 식별 키(방문객 유무와 무관하게 탭 닫기 상태 동기화용) */
+export function getReturnWelcomeKey(welcome: ReturnWelcomeMessage | null | undefined): string | null {
+  if (!welcome) return null;
+  return `${welcome.absenceDays}:${welcome.speaker}:${welcome.message}`;
+}
+
 export function MaruHomeView({
   growth,
   teaAroma,
@@ -57,6 +94,11 @@ export function MaruHomeView({
   dayVisits,
   outingStatus,
   activeReactionLine,
+  seasonalMoment,
+  featuredDialogue,
+  returnWelcome = null,
+  weatherMood = 'clear',
+  reduceMotion = false,
   quiet = false,
   overlayOpen = false,
   locale,
@@ -66,8 +108,12 @@ export function MaruHomeView({
   onOpenGrowth,
   onOpenNightRitual,
   onGreetVisitor,
+  onCycleDialogue,
+  onDismissReturnWelcome,
+  onSelectWeatherMood,
   onBackToClassic,
 }: MaruHomeViewProps) {
+  const [dismissedWelcomeKey, setDismissedWelcomeKey] = useState<string | null>(null);
   const insets = useSafeAreaInsets();
   const dims = useWindowDimensions();
   const viewportW = dims.width > 0 ? dims.width : 390;
@@ -81,18 +127,45 @@ export function MaruHomeView({
   const stageLabel = t(STAGE_KEY[growth.stage]);
   const roleTitle = localizeGrowthTitle(growth, activeLocale);
 
+  // M-1 & L-2: returnWelcome 표시 시 speakerTag를 returnWelcome.speaker와 100% 일치시키고,
+  // 방문객이 없는 상태에서도 탭으로 즉시 닫고 다음 대사로 자연스럽게 전환한다.
+  const welcomeKey = getReturnWelcomeKey(returnWelcome);
+  const activeReturnWelcome = returnWelcome && dismissedWelcomeKey !== welcomeKey ? returnWelcome : null;
+  const showingReturnWelcome = !quiet && !activeReactionLine && activeReturnWelcome !== null;
   const speakerTag = quiet
     ? t('phase1.maru.quietTag')
-    : primaryVisitor
-      ? t('phase1.maru.visitorTag', { name: localizeCastName(primaryVisitor.friendId, activeLocale) })
-      : t('phase1.maru.quietTag');
+    : showingReturnWelcome
+      ? activeReturnWelcome.speaker === 'mongmang'
+        ? localizeCastName('mongmang', activeLocale)
+        : t('phase1.maru.visitorTag', { name: localizeCastName(activeReturnWelcome.speaker, activeLocale) })
+      : primaryVisitor
+        ? t('phase1.maru.visitorTag', { name: localizeCastName(primaryVisitor.friendId, activeLocale) })
+        : featuredDialogue
+          ? featuredDialogue.characterId === 'mongmang'
+            ? localizeCastName('mongmang', activeLocale)
+            : t('phase1.maru.visitorTag', { name: localizeCastName(featuredDialogue.characterId, activeLocale) })
+          : t('phase1.maru.quietTag');
 
   const dialogueLine = quiet
     ? t('phase1.maru.quietLine')
     : activeReactionLine ??
+      activeReturnWelcome?.message ??
+      featuredDialogue?.text ??
       (primaryVisitor
         ? localizeVisitorGreeting(primaryVisitor.friendId, primaryVisitor.greetingLine, activeLocale)
         : t('phase1.maru.quietLine'));
+
+  const dayMetaLine =
+    !quiet && seasonalMoment
+      ? `${t('phase1.maru.dayMeta', { stage: stageLabel, days: displayDays })} · ${seasonalMoment.title}`
+      : t('phase1.maru.dayMeta', { stage: stageLabel, days: displayDays });
+
+  const ambientTintHex = seasonalMoment?.ambient.tintHex ?? PHASE1_PALETTE.hanji;
+  const rawLight = seasonalMoment?.ambient.lightLevel ?? 0.85;
+  const ambientTintOpacity =
+    quiet || reduceMotion
+      ? 0.06
+      : Number(Math.max(0.06, Math.min(0.24, (1 - rawLight) * 0.35 + 0.06)).toFixed(2));
 
   const hasReadyOuting = !quiet && outingStatus.phase === 'ready_to_claim';
 
@@ -105,8 +178,15 @@ export function MaruHomeView({
         accessibilityIgnoresInvertColors
       />
 
+      {/* 계절·수동 날씨 시각 앰비언트 틴트 레이어 (reduceMotion/quietMode 시 절제된 고정 농도) */}
+      <View
+        pointerEvents="none"
+        style={[styles.ambientTintVeil, { backgroundColor: ambientTintHex, opacity: ambientTintOpacity }]}
+        testID="phase3-ambient-tint-layer"
+      />
+
       {/* 낮 마루 화로 효과: 소반 찻잔 찻김 2가닥(4.4s) + 창호지 마당 햇살 꽃잎 티끌 2개(0px 가림) */}
-      <MaruAmbientCraftLayer viewportW={viewportW} viewportH={viewportH} quiet={quiet} />
+      <MaruAmbientCraftLayer viewportW={viewportW} viewportH={viewportH} quiet={quiet || reduceMotion} />
 
       {/* 상단 비-폼 한지 리본 (top >= 58px) */}
       <View style={[styles.topRibbonWrap, { top: topOffset }]} testID="phase1-top-hud">
@@ -128,8 +208,8 @@ export function MaruHomeView({
                 </Pressable>
               )}
               <View style={styles.roleBlock}>
-                <KText style={styles.dayMetaText} numberOfLines={1}>
-                  {t('phase1.maru.dayMeta', { stage: stageLabel, days: displayDays })}
+                <KText style={styles.dayMetaText} numberOfLines={1} testID="phase3-seasonal-meta">
+                  {dayMetaLine}
                 </KText>
                 <KText style={styles.roleTitleText} serif="title" numberOfLines={1} testID="phase1-role-title">
                   {roleTitle}
@@ -189,16 +269,51 @@ export function MaruHomeView({
         </View>
       </View>
 
-      {/* 하단 대사 띠 + 우측 48x48 주홍 낙관 + 1열 이중 먹선 한지 도크 (bottom >= 38px) */}
+      {/* 하단 수동 날씨 띠 + 대사 띠 + 우측 48x48 주홍 낙관 + 1열 이중 먹선 한지 도크 (bottom >= 38px) */}
       {!overlayOpen && (
         <View style={[styles.bottomBand, { bottom: bottomOffset }]} testID="phase1-maru-bottom">
+          {!quiet && onSelectWeatherMood && (
+            <View style={styles.weatherStrip} testID="phase3-weather-strip">
+              {MANUAL_WEATHER_MOODS.map((mood) => {
+                const active = weatherMood === mood;
+                const moodLabel = t(WEATHER_LABEL_KEY[mood]);
+                return (
+                  <Pressable
+                    key={mood}
+                    onPress={() => {
+                      phase2Sensory.triggerSensory('gentle_touch', { quiet });
+                      onSelectWeatherMood(mood);
+                    }}
+                    style={[styles.weatherChip, active && styles.weatherChipActive]}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: active }}
+                    accessibilityLabel={t('phase3.weather.a11y', { mood: moodLabel })}
+                    testID={`phase3-weather-${mood}`}
+                  >
+                    <KText style={[styles.weatherChipText, active && styles.weatherChipTextActive]} numberOfLines={1}>
+                      {moodLabel}
+                    </KText>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
           <View style={styles.dialogueRow}>
             <Pressable
               onPress={() => {
+                phase2Sensory.triggerSensory('gentle_touch', { quiet });
+                if (showingReturnWelcome && welcomeKey) {
+                  setDismissedWelcomeKey(welcomeKey);
+                  onDismissReturnWelcome?.();
+                  if (!onDismissReturnWelcome) {
+                    onCycleDialogue?.();
+                  }
+                  return;
+                }
                 if (primaryVisitor) {
-                  phase2Sensory.triggerSensory('gentle_touch', { quiet });
                   onGreetVisitor(primaryVisitor.friendId);
                 }
+                onCycleDialogue?.();
               }}
               style={[styles.speechRibbon, HANJI_DEPTH_STYLES.speechElevation]}
               accessibilityRole="button"
@@ -324,6 +439,49 @@ const styles = StyleSheet.create({
     left: 0,
     width: '100%',
     height: '100%',
+  },
+  ambientTintVeil: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    zIndex: 1,
+  },
+  weatherStrip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: PHASE1_PALETTE.hanjiRibbon,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: PHASE1_PALETTE.inkRuleSoft,
+    paddingHorizontal: 6,
+    paddingVertical: 0,
+    gap: 4,
+  },
+  weatherChip: {
+    flex: 1,
+    minWidth: 44,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+    borderBottomWidth: 1,
+    borderBottomColor: 'transparent',
+  },
+  weatherChipActive: {
+    borderBottomColor: PHASE1_PALETTE.seal,
+  },
+  weatherChipText: {
+    fontFamily: SANS,
+    fontSize: 11,
+    fontWeight: '600',
+    color: PHASE1_PALETTE.inkSub,
+  },
+  weatherChipTextActive: {
+    color: PHASE1_PALETTE.ink,
+    fontWeight: '700',
   },
   topRibbonWrap: {
     position: 'absolute',

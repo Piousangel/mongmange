@@ -4,30 +4,38 @@
 // - [H-2] onOpenPostcard / onKeepPostcard 시 lastReceipt를 명시적으로 초기화해 스테일 영수증을 차단한다.
 // - [M-3] quiet(K3 위기/애도 가드)를 전 하위 뷰(Maru · Sheet · Outing · Growth)에 일관 전파한다.
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { getLocale, t, type Locale } from '../../i18n';
 import {
   INK_STONE_CATALOG,
   buildSafeNightRitualEntry,
+  getOnboardingPresentation,
   loadNightRitualEntriesSync,
+  loadOnboardingStateSync,
+  reduceOnboardingState,
   resolveDefaultStorage,
   saveNightRitualEntrySync,
+  saveOnboardingStateSync,
   toLocalDateKey,
   toRaisingWidgetSnapshot,
   usePhase1Raising,
   type BojagiPropId,
   type GentleCareId,
   type GrowthBranchId,
+  type GuiltFreeOnboardingState,
   type InkStoneId,
   type KeyValueStore,
+  type ManualWeatherMood,
   type MungsilVisitorId,
   type NightAmbientId,
   type NightRitualEntry,
   type OutingDestinationId,
   type OutingReturnReceipt,
   type Phase1RaisingStore,
+  type PostcardShareExportResult,
   type RefreshmentId,
 } from '../../raising';
+import { KText, SANS, SERIF, track } from '../../ui/type';
 import { syncWidgetValue } from '../../widget/sync';
 import {
   HanjiCrossfadeStage,
@@ -36,7 +44,7 @@ import {
 } from '../phase2';
 import { BojagiOutingView, OutingReturnPostcardView } from './BojagiOutingView';
 import { GrowthBranchesView } from './GrowthBranchesView';
-import { MaruHomeView } from './MaruHomeView';
+import { MaruHomeView, getReturnWelcomeKey } from './MaruHomeView';
 import { RefreshmentCareSheet } from './RefreshmentCareSheet';
 import { PHASE1_PALETTE } from './phase1Assets';
 import {
@@ -77,9 +85,45 @@ export function keepPostcardTransition(currentDest: OutingDestinationId): Phase1
   };
 }
 
+export interface Phase1DialogueTapState {
+  readonly dismissedWelcomeKey: string | null;
+  readonly recentDialogueIds: readonly string[];
+  readonly dialogueSeed: number;
+  readonly reactionLine: string | null;
+}
+
+/** [L-2] 방문객 유무(primaryVisitor == null 포함)와 무관하게 returnWelcome 대사 띠 탭 시 닫고 다음 대사로 전환하는 순수 전이 함수 */
+export function reduceMaruSpeechTap(
+  state: Phase1DialogueTapState,
+  input: {
+    readonly returnWelcomeKey: string | null;
+    readonly currentDialogueId: string;
+  },
+): Phase1DialogueTapState {
+  if (input.returnWelcomeKey && state.dismissedWelcomeKey !== input.returnWelcomeKey) {
+    return {
+      ...state,
+      dismissedWelcomeKey: input.returnWelcomeKey,
+      reactionLine: null,
+    };
+  }
+  const nextRecent =
+    state.recentDialogueIds[state.recentDialogueIds.length - 1] === input.currentDialogueId
+      ? state.recentDialogueIds
+      : [...state.recentDialogueIds, input.currentDialogueId];
+  return {
+    ...state,
+    recentDialogueIds: nextRecent.slice(-12),
+    dialogueSeed: state.dialogueSeed + 1,
+    reactionLine: null,
+  };
+}
+
 export interface Phase1RaisingShellProps {
   readonly store?: Phase1RaisingStore;
   readonly nightStorage?: KeyValueStore;
+  readonly onboardingStorage?: KeyValueStore;
+  readonly enableOnboarding?: boolean;
   readonly initialView?: Phase1ViewMode;
   readonly initialDestination?: OutingDestinationId;
   readonly initialNightStone?: InkStoneId;
@@ -90,6 +134,10 @@ export interface Phase1RaisingShellProps {
   readonly mongName?: string;
   readonly tzOffsetMin?: number;
   readonly locale?: Locale;
+  readonly weatherMood?: ManualWeatherMood;
+  readonly onSelectWeatherMood?: (mood: ManualWeatherMood) => void;
+  readonly reduceMotion?: boolean;
+  readonly onSharePostcard?: (result: PostcardShareExportResult) => void;
   readonly onCrisisTriggered?: () => void;
   readonly onBackToClassic?: () => void;
 }
@@ -97,6 +145,8 @@ export interface Phase1RaisingShellProps {
 export function Phase1RaisingShell({
   store,
   nightStorage,
+  onboardingStorage,
+  enableOnboarding = true,
   initialView = 'maru',
   initialDestination = 'gyeongju',
   initialNightStone = 'celadon',
@@ -107,6 +157,10 @@ export function Phase1RaisingShell({
   mongName,
   tzOffsetMin,
   locale,
+  weatherMood,
+  onSelectWeatherMood,
+  reduceMotion = false,
+  onSharePostcard,
   onCrisisTriggered,
   onBackToClassic,
 }: Phase1RaisingShellProps) {
@@ -117,14 +171,24 @@ export function Phase1RaisingShell({
   const [postcardDest, setPostcardDest] = useState<OutingDestinationId>(initialDestination);
   const [selectedStone, setSelectedStone] = useState<InkStoneId>(initialNightStone);
   const [nightQuietGuard, setNightQuietGuard] = useState<boolean>(initialShowK3);
+  const [localWeather, setLocalWeather] = useState<ManualWeatherMood>(weatherMood ?? 'clear');
+  const [recentDialogueIds, setRecentDialogueIds] = useState<readonly string[]>([]);
+  const [dialogueSeed, setDialogueSeed] = useState<number>(0);
+  const [dismissedWelcomeKey, setDismissedWelcomeKey] = useState<string | null>(null);
 
   const activeLocale: Locale = locale ?? getLocale();
+  const activeWeather: ManualWeatherMood = onSelectWeatherMood ? (weatherMood ?? localWeather) : localWeather;
   const resolvedTzOffsetMin =
     tzOffsetMin !== undefined && Number.isFinite(tzOffsetMin)
       ? Math.round(tzOffsetMin)
       : -(new Date(liveNowMs).getTimezoneOffset());
   const effectiveQuiet = quiet || nightQuietGuard;
   const resolvedNightStorage = nightStorage ?? resolveDefaultStorage();
+  const resolvedOnboardingStorage = onboardingStorage ?? resolveDefaultStorage();
+
+  const [onboardingState, setOnboardingState] = useState<GuiltFreeOnboardingState>(() =>
+    loadOnboardingStateSync(resolvedOnboardingStorage),
+  );
 
   const [nightEntry, setNightEntry] = useState<NightRitualEntry | null>(() => {
     const existing = loadNightRitualEntriesSync(resolvedNightStorage);
@@ -156,7 +220,76 @@ export function Phase1RaisingShell({
     nowMs: liveNowMs,
     quiet: effectiveQuiet,
     tzOffsetMin: resolvedTzOffsetMin,
+    weatherMood: activeWeather,
+    reduceMotion,
+    locale: activeLocale,
+    recentDialogueIds,
+    dialogueSeed,
   });
+
+  const handleSelectWeatherMood = (mood: ManualWeatherMood) => {
+    setLocalWeather(mood);
+    onSelectWeatherMood?.(mood);
+  };
+
+  const currentWelcomeKey = getReturnWelcomeKey(raising.returnWelcome);
+  const effectiveReturnWelcome =
+    raising.returnWelcome && dismissedWelcomeKey !== currentWelcomeKey ? raising.returnWelcome : null;
+
+  const handleDismissReturnWelcome = () => {
+    if (currentWelcomeKey) {
+      setDismissedWelcomeKey(currentWelcomeKey);
+    }
+    setReactionLine(null);
+  };
+
+  const handleCycleDialogue = () => {
+    const next = reduceMaruSpeechTap(
+      {
+        dismissedWelcomeKey,
+        recentDialogueIds,
+        dialogueSeed,
+        reactionLine,
+      },
+      {
+        returnWelcomeKey: currentWelcomeKey,
+        currentDialogueId: raising.featuredDialogue.id,
+      },
+    );
+    setDismissedWelcomeKey(next.dismissedWelcomeKey);
+    setRecentDialogueIds(next.recentDialogueIds);
+    setDialogueSeed(next.dialogueSeed);
+    setReactionLine(next.reactionLine);
+  };
+
+  const handleOnboardingNext = () => {
+    const next = reduceOnboardingState(onboardingState, { type: 'next', nowMs: actionNow() });
+    setOnboardingState(next);
+    saveOnboardingStateSync(resolvedOnboardingStorage, next);
+  };
+
+  const handleOnboardingSkip = () => {
+    const next = reduceOnboardingState(onboardingState, { type: 'skipToMaru', nowMs: actionNow() });
+    setOnboardingState(next);
+    saveOnboardingStateSync(resolvedOnboardingStorage, next);
+  };
+
+  const showOnboardingOverlay =
+    enableOnboarding &&
+    !effectiveQuiet &&
+    view === 'maru' &&
+    !onboardingState.completed &&
+    raising.state.lastInteractionAtMs === null &&
+    raising.state.care.activeDayKeys.length === 0;
+
+  const onboardingPres = showOnboardingOverlay
+    ? getOnboardingPresentation({
+        state: onboardingState,
+        locale: activeLocale,
+        reduceMotion,
+        quietMode: effectiveQuiet,
+      })
+    : null;
 
   // [M-1] toRaisingWidgetSnapshot -> syncWidgetValue 실제 위젯 동기화(clock.tzOffsetMin · locale · quiet · 밤 먹빛 유지)
   useEffect(() => {
@@ -253,6 +386,22 @@ export function Phase1RaisingShell({
     setView(next.view);
   };
 
+  const handleShareCurrentPostcard = onSharePostcard
+    ? () => {
+        const res = raising.buildPostcardShare({
+          destinationId: lastReceipt?.destinationId ?? postcardDest,
+          postcardId: lastReceipt?.postcard.id,
+          aspect: '9:16',
+          companionId: lastReceipt?.companionId ?? null,
+          nowMs: actionNow(),
+        });
+        if (!res.ok && res.crisisTriggered) {
+          triggerNightCrisisGuard();
+        }
+        onSharePostcard(res);
+      }
+    : undefined;
+
   const handleSwitchBranch = (branchId: GrowthBranchId) => {
     if (effectiveQuiet) return;
     raising.switchSeasonalBranch(branchId, actionNow());
@@ -328,8 +477,13 @@ export function Phase1RaisingShell({
               dayVisits={raising.dayVisits}
               outingStatus={raising.outingStatus}
               activeReactionLine={reactionLine}
+              seasonalMoment={raising.seasonalMoment}
+              featuredDialogue={raising.featuredDialogue}
+              returnWelcome={effectiveReturnWelcome}
+              weatherMood={activeWeather}
+              reduceMotion={reduceMotion}
               quiet={effectiveQuiet}
-              overlayOpen={view === 'sheet'}
+              overlayOpen={view === 'sheet' || showOnboardingOverlay}
               locale={activeLocale}
               onOpenRefreshment={() => setView('sheet')}
               onOpenCare={() => setView('sheet')}
@@ -337,8 +491,47 @@ export function Phase1RaisingShell({
               onOpenGrowth={() => setView('growth')}
               onOpenNightRitual={() => setView('night_ritual')}
               onGreetVisitor={handleGreetVisitor}
+              onCycleDialogue={handleCycleDialogue}
+              onDismissReturnWelcome={handleDismissReturnWelcome}
+              onSelectWeatherMood={handleSelectWeatherMood}
               onBackToClassic={handleBackToClassic}
             />
+            {onboardingPres && (
+              <View style={styles.onboardingScrim} testID="phase3-onboarding-overlay">
+                <View style={styles.onboardingCard}>
+                  <KText style={styles.onboardingMeta}>
+                    {t('phase3.onboarding.stepMeta', {
+                      step: onboardingPres.stepNumber,
+                      total: onboardingPres.totalSteps,
+                    })}
+                  </KText>
+                  <KText style={styles.onboardingTitle} serif="title">
+                    {onboardingPres.title}
+                  </KText>
+                  <KText style={styles.onboardingBody}>{onboardingPres.body}</KText>
+                  <View style={styles.onboardingActions}>
+                    <Pressable
+                      onPress={handleOnboardingSkip}
+                      style={styles.onboardingSkipBtn}
+                      accessibilityRole="button"
+                      accessibilityLabel={onboardingPres.skipLabel}
+                      testID="phase3-onboarding-skip-btn"
+                    >
+                      <KText style={styles.onboardingSkipText}>{onboardingPres.skipLabel}</KText>
+                    </Pressable>
+                    <Pressable
+                      onPress={handleOnboardingNext}
+                      style={styles.onboardingNextBtn}
+                      accessibilityRole="button"
+                      accessibilityLabel={onboardingPres.primaryLabel}
+                      testID="phase3-onboarding-next-btn"
+                    >
+                      <KText style={styles.onboardingNextText}>{onboardingPres.primaryLabel}</KText>
+                    </Pressable>
+                  </View>
+                </View>
+              </View>
+            )}
             {view === 'sheet' && (
               <RefreshmentCareSheet
                 teaAroma={raising.state.care.teaAroma}
@@ -376,6 +569,7 @@ export function Phase1RaisingShell({
             fallbackDestinationId={postcardDest}
             quiet={effectiveQuiet}
             locale={activeLocale}
+            onSharePostcard={handleShareCurrentPostcard}
             onKeepPostcard={handleKeepPostcard}
           />
         )}
@@ -441,5 +635,76 @@ const styles = StyleSheet.create({
   },
   fill: {
     flex: 1,
+  },
+  onboardingScrim: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    zIndex: 20,
+    backgroundColor: 'rgba(17, 24, 39, 0.34)',
+    justifyContent: 'center',
+    paddingHorizontal: 22,
+  },
+  onboardingCard: {
+    backgroundColor: PHASE1_PALETTE.hanjiSolid,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: PHASE1_PALETTE.inkRule,
+    paddingHorizontal: 20,
+    paddingVertical: 18,
+    gap: 10,
+  },
+  onboardingMeta: {
+    fontFamily: SANS,
+    fontSize: 11,
+    fontWeight: '600',
+    color: PHASE1_PALETTE.inkSub,
+  },
+  onboardingTitle: {
+    fontFamily: SERIF,
+    fontSize: 18,
+    color: PHASE1_PALETTE.ink,
+    letterSpacing: track.serif(18),
+  },
+  onboardingBody: {
+    fontFamily: SANS,
+    fontSize: 13,
+    lineHeight: 20,
+    color: PHASE1_PALETTE.ink,
+  },
+  onboardingActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingTop: 8,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: PHASE1_PALETTE.inkRuleSoft,
+    gap: 10,
+  },
+  onboardingSkipBtn: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 8,
+  },
+  onboardingSkipText: {
+    fontFamily: SANS,
+    fontSize: 12,
+    fontWeight: '600',
+    color: PHASE1_PALETTE.inkSub,
+  },
+  onboardingNextBtn: {
+    minHeight: 44,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    backgroundColor: PHASE1_PALETTE.seal,
+  },
+  onboardingNextText: {
+    fontFamily: SANS,
+    fontSize: 13,
+    fontWeight: '700',
+    color: PHASE1_PALETTE.hanjiSolid,
   },
 });

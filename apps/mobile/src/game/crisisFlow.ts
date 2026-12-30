@@ -104,3 +104,8 @@ export function crisisChannelButtonLabel(ch: v3.CrisisChannel, lang: Locale): st
 export function isCoreStrongCrisisText(raw: string): boolean {
   return v3.crisisMatch(raw).level === 'strong';
 }
+
+/** 휘발성 텍스트가 @mong/core K3 strong 또는 soft 위기 규칙에 해당하는지 메모리에서만 판정한다(공개 공유 카드용 Fail-Closed 상향 가드) */
+export function isCoreAnyCrisisText(raw: string): boolean {
+  return v3.crisisMatch(raw).level !== 'none';
+}
