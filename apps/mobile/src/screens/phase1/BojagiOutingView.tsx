@@ -15,6 +15,7 @@ import {
   STAMP_VERMILION_HEX,
   getInkSealTitle,
   getSealCornerLabel,
+  ritualChoreographer,
   type AppliedPostcardSeal,
   type BojagiPropId,
   type InkSealId,
@@ -27,6 +28,7 @@ import {
   type OutingSouvenirSpec,
   type OutingStatusView,
   type RefreshmentId,
+  type RitualChoreographer,
   type SealCornerPosition,
 } from '../../raising';
 import { KText, SANS, SERIF, track } from '../../ui/type';
@@ -91,6 +93,10 @@ export interface BojagiOutingViewProps {
   readonly outingArchive: OutingArchive;
   readonly initialDestination?: OutingDestinationId;
   readonly quiet?: boolean;
+  readonly reduceMotion?: boolean;
+  readonly audioEnabled?: boolean;
+  readonly hapticsEnabled?: boolean;
+  readonly choreographer?: RitualChoreographer;
   readonly locale?: Locale;
   readonly onDepartOuting: (
     snackId: RefreshmentId,
@@ -107,6 +113,10 @@ export function BojagiOutingView({
   outingArchive,
   initialDestination = 'gyeongju',
   quiet = false,
+  reduceMotion = false,
+  audioEnabled = true,
+  hapticsEnabled = true,
+  choreographer,
   locale,
   onDepartOuting,
   onClaimOuting,
@@ -189,6 +199,12 @@ export function BojagiOutingView({
       onBackToMaru();
       return;
     }
+    (choreographer ?? ritualChoreographer).triggerRitual('bojagi_tie', {
+      quietMode: quiet,
+      reduceMotion,
+      audioEnabled,
+      hapticsEnabled,
+    });
     onDepartOuting(snackId, propId, selectedDest);
   };
 
@@ -344,6 +360,7 @@ export function BojagiOutingView({
             size={48}
             fontSize={13}
             quiet={quiet}
+            skipSensory={sealAction === 'depart'}
             testID="phase1-outing-depart-seal"
           />
         </View>

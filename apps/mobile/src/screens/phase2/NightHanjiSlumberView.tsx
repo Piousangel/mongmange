@@ -8,11 +8,16 @@ import { getLocale, tIn, type Locale } from '../../i18n';
 import {
   INK_STONE_CATALOG,
   NIGHT_AMBIENT_IDS,
+  SLEEP_TIMER_OPTIONS,
   buildEveningShortSummaryFromPhase1,
+  ritualChoreographer,
+  toRitualAmbienceMode,
   type InkStoneId,
   type NightAmbientId,
   type NightRitualEntry,
   type Phase1RaisingState,
+  type RitualChoreographer,
+  type SleepTimerOption,
 } from '../../raising';
 import { KText, SANS, SERIF, track } from '../../ui/type';
 import {
@@ -22,12 +27,22 @@ import {
   VermilionSealButton,
 } from './AmbientCraftLayers';
 import { PHASE2_PALETTE, getPhase2SceneSource } from './phase2Assets';
-import { nightSoundscape, phase2Sensory } from './phase2Sensory';
+import {
+  attachNightSoundscapeChoreographer,
+  nightSoundscape,
+  phase2Sensory,
+} from './phase2Sensory';
 
 export interface NightHanjiSlumberViewProps {
   readonly raisingState: Phase1RaisingState;
   readonly entry: NightRitualEntry;
   readonly quiet?: boolean;
+  readonly reduceMotion?: boolean;
+  readonly audioEnabled?: boolean;
+  readonly hapticsEnabled?: boolean;
+  readonly choreographer?: RitualChoreographer;
+  readonly sleepTimer?: SleepTimerOption;
+  readonly onSelectSleepTimer?: (option: SleepTimerOption) => void;
   readonly locale?: Locale;
   readonly onSelectAmbient: (ambientId: NightAmbientId) => void;
   readonly onBackToMaru: () => void;
@@ -47,10 +62,23 @@ const AMBIENT_KEY: Readonly<Record<NightAmbientId, `phase2.slumber.ambient.${Nig
   bamboo_wind: 'phase2.slumber.ambient.bamboo_wind',
 };
 
+const TIMER_KEY: Readonly<Record<SleepTimerOption, `phase5.timer.${SleepTimerOption}`>> = {
+  off: 'phase5.timer.off',
+  '10m': 'phase5.timer.10m',
+  '20m': 'phase5.timer.20m',
+  '30m': 'phase5.timer.30m',
+};
+
 export function NightHanjiSlumberView({
   raisingState,
   entry,
   quiet = false,
+  reduceMotion = false,
+  audioEnabled = true,
+  hapticsEnabled = true,
+  choreographer,
+  sleepTimer = 'off',
+  onSelectSleepTimer,
   locale,
   onSelectAmbient,
   onBackToMaru,
@@ -62,6 +90,18 @@ export function NightHanjiSlumberView({
   const activeLocale: Locale = locale ?? getLocale();
   const topOffset = Math.max(insets.top + 10, 58);
   const bottomOffset = Math.max(insets.bottom + 14, 38);
+  const activeChoreographer = choreographer ?? ritualChoreographer;
+
+  useEffect(() => {
+    attachNightSoundscapeChoreographer(activeChoreographer);
+    return () => {
+      attachNightSoundscapeChoreographer(null);
+    };
+  }, [activeChoreographer]);
+
+  useEffect(() => {
+    activeChoreographer.setSleepTimer(quiet ? 'off' : sleepTimer, { quietMode: quiet });
+  }, [activeChoreographer, sleepTimer, quiet]);
 
   // [M-1] 상태 동기화 effect와 언마운트 정리 effect를 분리해 밤 소리 토글 시 이중 생성·즉시 종료 스래싱을 차단
   useEffect(() => {
@@ -171,22 +211,33 @@ export function NightHanjiSlumberView({
               />
             </View>
 
-            {/* 3종 밤 소리 0-폼 텍스트 토글 (각 >= 44px, 결제 배너 0건) */}
+            {/* 3종 밤 소리 0-폼 텍스트 토글 (각 >= 44px, quietMode 시 고요 고정, 결제 배너 0건) */}
             <View style={styles.ambientRow} testID="phase2-slumber-ambient-row">
               {NIGHT_AMBIENT_IDS.map((ambientId, idx) => {
-                const selected = entry.ambientId === ambientId;
+                const lockedByQuiet = quiet && ambientId !== 'quiet';
+                const selected = quiet ? ambientId === 'quiet' : entry.ambientId === ambientId;
                 return (
                   <View key={ambientId} style={styles.ambientSlot}>
                     {idx > 0 && <View style={styles.ambientDivider} />}
                     <Pressable
+                      disabled={lockedByQuiet}
                       onPress={() => {
-                        phase2Sensory.triggerSensory('stone_select', { quiet });
-                        nightSoundscape.setAmbient(ambientId, { quiet });
+                        if (lockedByQuiet) return;
+                        activeChoreographer.triggerRitual('night_ambience', {
+                          quietMode: quiet,
+                          reduceMotion,
+                          audioEnabled,
+                          hapticsEnabled,
+                        });
+                        activeChoreographer.setNightAmbience(toRitualAmbienceMode(ambientId), {
+                          quietMode: quiet,
+                          audioEnabled,
+                        });
                         onSelectAmbient(ambientId);
                       }}
-                      style={styles.ambientBtn}
+                      style={[styles.ambientBtn, lockedByQuiet && styles.ambientBtnDisabled]}
                       accessibilityRole="button"
-                      accessibilityState={{ selected }}
+                      accessibilityState={{ selected, disabled: lockedByQuiet }}
                       accessibilityLabel={tIn(activeLocale, AMBIENT_KEY[ambientId])}
                       testID={`phase2-ambient-${ambientId}`}
                     >
@@ -199,6 +250,45 @@ export function NightHanjiSlumberView({
                 );
               })}
             </View>
+
+            {/* 선택적 취침 타이머(끄기 · 10분 · 20분 · 30분 · 종료 전 60초 완만 감쇠 · quietMode 시 비표시) */}
+            {!quiet && onSelectSleepTimer && (
+              <View style={styles.timerRow} testID="phase5-sleep-timer-row">
+                <KText style={styles.timerLabel} numberOfLines={1}>
+                  {tIn(activeLocale, 'phase5.timer.label')}
+                </KText>
+                <View style={styles.timerChips}>
+                  {SLEEP_TIMER_OPTIONS.map((option) => {
+                    const selected = sleepTimer === option;
+                    const label = tIn(activeLocale, TIMER_KEY[option]);
+                    return (
+                      <Pressable
+                        key={option}
+                        onPress={() => {
+                          activeChoreographer.triggerRitual('night_ambience', {
+                            quietMode: quiet,
+                            reduceMotion,
+                            audioEnabled,
+                            hapticsEnabled,
+                          });
+                          activeChoreographer.setSleepTimer(option, { quietMode: quiet });
+                          onSelectSleepTimer(option);
+                        }}
+                        style={[styles.timerChip, selected && styles.timerChipActive]}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected }}
+                        accessibilityLabel={tIn(activeLocale, 'phase5.timer.chipA11y', { label })}
+                        testID={`phase5-timer-${option}`}
+                      >
+                        <KText style={[styles.timerChipText, selected && styles.timerChipTextActive]} numberOfLines={1}>
+                          {label}
+                        </KText>
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              </View>
+            )}
           </View>
         </View>
       </View>
@@ -346,6 +436,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     gap: 3,
   },
+  ambientBtnDisabled: {
+    opacity: 0.4,
+  },
   ambientText: {
     fontFamily: SANS,
     fontSize: 12,
@@ -361,5 +454,49 @@ const styles = StyleSheet.create({
     height: 2,
     backgroundColor: PHASE2_PALETTE.seal,
     borderRadius: 1,
+  },
+  timerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: PHASE2_PALETTE.inkRuleSoft,
+    gap: 8,
+  },
+  timerLabel: {
+    fontFamily: SANS,
+    fontSize: 11,
+    fontWeight: '600',
+    color: PHASE2_PALETTE.inkSub,
+    flexShrink: 0,
+  },
+  timerChips: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: 4,
+  },
+  timerChip: {
+    minWidth: 44,
+    minHeight: 44,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: 'transparent',
+  },
+  timerChipActive: {
+    borderBottomColor: PHASE2_PALETTE.seal,
+  },
+  timerChipText: {
+    fontFamily: SANS,
+    fontSize: 11,
+    fontWeight: '600',
+    color: PHASE2_PALETTE.inkSub,
+  },
+  timerChipTextActive: {
+    fontWeight: '700',
+    color: PHASE2_PALETTE.ink,
   },
 });

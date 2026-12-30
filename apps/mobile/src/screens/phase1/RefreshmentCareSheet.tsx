@@ -105,7 +105,6 @@ export function RefreshmentCareSheet({
                     {idx > 0 && <View style={styles.vertRule} />}
                     <Pressable
                       onPress={() => {
-                        phase2Sensory.triggerSensory('gentle_touch', { quiet });
                         onServeRefreshment(item.id as RefreshmentId);
                       }}
                       style={styles.refreshmentCell}
@@ -142,7 +141,6 @@ export function RefreshmentCareSheet({
                     {idx > 0 && <View style={styles.vertRule} />}
                     <Pressable
                       onPress={() => {
-                        phase2Sensory.triggerSensory('gentle_touch', { quiet });
                         onGentleCare(careId);
                       }}
                       style={styles.careCell}

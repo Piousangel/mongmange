@@ -17,11 +17,12 @@ import { MoodInkSheet } from '../screens/day/MoodInkSheet';
 import { WalkMungsilSheet } from '../screens/day/WalkMungsilSheet';
 import { StageAShell } from '../screens/stageA/StageAShell';
 import { Phase1RaisingShell, type Phase1ViewMode } from '../screens/phase1/Phase1RaisingShell';
-import type {
-  InkSealId,
-  ManualWeatherMood,
-  PostcardCornerStamp,
-  PostcardShareExportResult,
+import {
+  ritualChoreographer,
+  type InkSealId,
+  type ManualWeatherMood,
+  type PostcardCornerStamp,
+  type PostcardShareExportResult,
 } from '../raising';
 import { getStageAState } from '../screens/stageA/stageAStore';
 import { evaluateDayStudioGuard } from '../dayStudio/dayStudioGuard';
@@ -1791,10 +1792,13 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
             weatherMood={phase3WeatherMood}
             onSelectWeatherMood={setPhase3WeatherMood}
             reduceMotion={reduceMotionEnabled}
+            audioEnabled={meta.sound.soundEnabled}
+            hapticsEnabled={meta.sound.hapticsEnabled}
             onSharePostcard={handlePhase3SharePostcard}
             onInkSealUnlocked={handlePhase4SealUnlocked}
             onStampPostcard={handlePhase4StampPostcard}
             onCrisisTriggered={() => {
+              ritualChoreographer.onCrisisGuardTriggered();
               const nextCrisis = markCrisisDay(crisisSessionRef.current, state.dayIndex);
               if (nextCrisis !== crisisSessionRef.current) {
                 crisisSessionRef.current = nextCrisis;

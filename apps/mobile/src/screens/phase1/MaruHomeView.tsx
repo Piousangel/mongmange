@@ -11,6 +11,7 @@ import {
   STAMP_VERMILION_HEX,
   TEA_AROMA_MAX,
   getInkSealTitle,
+  ritualChoreographer,
   type DayVisitSchedule,
   type InkSealSpec,
   type ManualWeatherMood,
@@ -18,6 +19,7 @@ import {
   type OutingStatusView,
   type ResolvedGrowthState,
   type ReturnWelcomeMessage,
+  type RitualChoreographer,
   type SeasonalMicroMoment,
   type SelectedMungsilDialogue,
 } from '../../raising';
@@ -44,6 +46,9 @@ export interface MaruHomeViewProps {
   readonly weatherMood?: ManualWeatherMood;
   readonly reduceMotion?: boolean;
   readonly quiet?: boolean;
+  readonly audioEnabled?: boolean;
+  readonly hapticsEnabled?: boolean;
+  readonly choreographer?: RitualChoreographer;
   readonly overlayOpen?: boolean;
   readonly locale?: Locale;
   readonly onOpenRefreshment: () => void;
@@ -108,6 +113,9 @@ export function MaruHomeView({
   weatherMood = 'clear',
   reduceMotion = false,
   quiet = false,
+  audioEnabled = true,
+  hapticsEnabled = true,
+  choreographer,
   overlayOpen = false,
   locale,
   onOpenRefreshment,
@@ -411,7 +419,12 @@ export function MaruHomeView({
             <View style={[styles.dockInner, HANJI_DEPTH_STYLES.innerHighlight]}>
               <Pressable
                 onPress={() => {
-                  phase2Sensory.triggerSensory('gentle_touch', { quiet });
+                  (choreographer ?? ritualChoreographer).triggerRitual('tea_pour', {
+                    quietMode: quiet,
+                    reduceMotion,
+                    audioEnabled,
+                    hapticsEnabled,
+                  });
                   onOpenRefreshment();
                 }}
                 style={styles.dockItem}
@@ -448,7 +461,12 @@ export function MaruHomeView({
 
               <Pressable
                 onPress={() => {
-                  phase2Sensory.triggerSensory('gentle_touch', { quiet });
+                  (choreographer ?? ritualChoreographer).triggerRitual('brush_pet', {
+                    quietMode: quiet,
+                    reduceMotion,
+                    audioEnabled,
+                    hapticsEnabled,
+                  });
                   onOpenCare();
                 }}
                 style={styles.dockItem}

@@ -10,6 +10,7 @@ import {
   INK_STONE_CATALOG,
   OUTING_DESTINATIONS,
   buildSafeNightRitualEntry,
+  createRitualChoreographer,
   getOnboardingPresentation,
   loadNightRitualEntriesSync,
   loadOnboardingStateSync,
@@ -41,7 +42,9 @@ import {
   type PostcardCornerStamp,
   type PostcardShareExportResult,
   type RefreshmentId,
+  type RitualChoreographer,
   type SealCornerPosition,
+  type SleepTimerOption,
 } from '../../raising';
 import { KText, SANS, SERIF, track } from '../../ui/type';
 import { syncWidgetValue } from '../../widget/sync';
@@ -168,6 +171,9 @@ export interface Phase1RaisingShellProps {
   readonly weatherMood?: ManualWeatherMood;
   readonly onSelectWeatherMood?: (mood: ManualWeatherMood) => void;
   readonly reduceMotion?: boolean;
+  readonly audioEnabled?: boolean;
+  readonly hapticsEnabled?: boolean;
+  readonly choreographer?: RitualChoreographer;
   readonly onSharePostcard?: (result: PostcardShareExportResult) => void;
   readonly onInkSealUnlocked?: (sealIds: readonly InkSealId[]) => void;
   readonly onStampPostcard?: (stamp: PostcardCornerStamp) => void;
@@ -193,6 +199,9 @@ export function Phase1RaisingShell({
   weatherMood,
   onSelectWeatherMood,
   reduceMotion = false,
+  audioEnabled = true,
+  hapticsEnabled = true,
+  choreographer: injectedChoreographer,
   onSharePostcard,
   onInkSealUnlocked,
   onStampPostcard,
@@ -206,10 +215,21 @@ export function Phase1RaisingShell({
   const [postcardDest, setPostcardDest] = useState<OutingDestinationId>(initialDestination);
   const [selectedStone, setSelectedStone] = useState<InkStoneId>(initialNightStone);
   const [nightQuietGuard, setNightQuietGuard] = useState<boolean>(initialShowK3);
+  const [nightSleepTimer, setNightSleepTimer] = useState<SleepTimerOption>('off');
   const [localWeather, setLocalWeather] = useState<ManualWeatherMood>(weatherMood ?? 'clear');
   const [recentDialogueIds, setRecentDialogueIds] = useState<readonly string[]>([]);
   const [dialogueSeed, setDialogueSeed] = useState<number>(0);
   const [dismissedWelcomeKey, setDismissedWelcomeKey] = useState<string | null>(null);
+
+  const reduceMotionRef = useRef(reduceMotion);
+  reduceMotionRef.current = reduceMotion;
+  const ownedChoreographerRef = useRef<RitualChoreographer | null>(null);
+  if (!injectedChoreographer && !ownedChoreographerRef.current) {
+    ownedChoreographerRef.current = createRitualChoreographer({
+      isReduceMotion: () => reduceMotionRef.current,
+    });
+  }
+  const activeChoreographer = injectedChoreographer ?? ownedChoreographerRef.current!;
 
   const activeLocale: Locale = locale ?? getLocale();
   const activeWeather: ManualWeatherMood = onSelectWeatherMood ? (weatherMood ?? localWeather) : localWeather;
@@ -218,6 +238,22 @@ export function Phase1RaisingShell({
       ? Math.round(tzOffsetMin)
       : -(new Date(liveNowMs).getTimezoneOffset());
   const effectiveQuiet = quiet || nightQuietGuard;
+
+  useEffect(() => {
+    activeChoreographer.setQuietMode(effectiveQuiet);
+  }, [activeChoreographer, effectiveQuiet]);
+
+  useEffect(
+    () => () => {
+      if (ownedChoreographerRef.current) {
+        ownedChoreographerRef.current.dispose();
+        ownedChoreographerRef.current = null;
+      } else {
+        injectedChoreographer?.stopAll();
+      }
+    },
+    [injectedChoreographer],
+  );
   const resolvedNightStorage = nightStorage ?? resolveDefaultStorage();
   const resolvedOnboardingStorage = onboardingStorage ?? resolveDefaultStorage();
 
@@ -426,6 +462,12 @@ export function Phase1RaisingShell({
   const actionNow = (): number => initialNowMs ?? Date.now();
 
   const handleServeRefreshment = (id: RefreshmentId) => {
+    activeChoreographer.triggerRitual('tea_pour', {
+      quietMode: effectiveQuiet,
+      reduceMotion,
+      audioEnabled,
+      hapticsEnabled,
+    });
     const prevSeals = raising.inkSeals;
     const tr = raising.serveRefreshment(id, actionNow());
     notifyNewlyUnlocked(prevSeals, tr.state.inkSeals);
@@ -445,6 +487,12 @@ export function Phase1RaisingShell({
   };
 
   const handleGentleCare = (id: GentleCareId) => {
+    activeChoreographer.triggerRitual('brush_pet', {
+      quietMode: effectiveQuiet,
+      reduceMotion,
+      audioEnabled,
+      hapticsEnabled,
+    });
     const prevSeals = raising.inkSeals;
     const tr = raising.gentleCare(id, actionNow());
     notifyNewlyUnlocked(prevSeals, tr.state.inkSeals);
@@ -545,6 +593,8 @@ export function Phase1RaisingShell({
   };
 
   const triggerNightCrisisGuard = () => {
+    activeChoreographer.onCrisisGuardTriggered();
+    setNightSleepTimer('off');
     setNightQuietGuard(true);
     onCrisisTriggered?.();
   };
@@ -622,6 +672,9 @@ export function Phase1RaisingShell({
               weatherMood={activeWeather}
               reduceMotion={reduceMotion}
               quiet={effectiveQuiet}
+              audioEnabled={audioEnabled}
+              hapticsEnabled={hapticsEnabled}
+              choreographer={activeChoreographer}
               overlayOpen={view === 'sheet' || showOnboardingOverlay}
               locale={activeLocale}
               onOpenRefreshment={() => setView('sheet')}
@@ -701,6 +754,10 @@ export function Phase1RaisingShell({
             outingArchive={raising.state.outingArchive}
             initialDestination={postcardDest}
             quiet={effectiveQuiet}
+            reduceMotion={reduceMotion}
+            audioEnabled={audioEnabled}
+            hapticsEnabled={hapticsEnabled}
+            choreographer={activeChoreographer}
             locale={activeLocale}
             onDepartOuting={handleDepartOuting}
             onClaimOuting={handleClaimOuting}
@@ -754,6 +811,10 @@ export function Phase1RaisingShell({
             initialWhisperText={initialNightWhisper}
             initialShowK3={initialShowK3}
             quiet={effectiveQuiet}
+            reduceMotion={reduceMotion}
+            audioEnabled={audioEnabled}
+            hapticsEnabled={hapticsEnabled}
+            choreographer={activeChoreographer}
             locale={activeLocale}
             onSelectStone={setSelectedStone}
             onCompleteRitual={handleCompleteNightRitual}
@@ -778,6 +839,12 @@ export function Phase1RaisingShell({
               }
             }
             quiet={effectiveQuiet}
+            reduceMotion={reduceMotion}
+            audioEnabled={audioEnabled}
+            hapticsEnabled={hapticsEnabled}
+            choreographer={activeChoreographer}
+            sleepTimer={nightSleepTimer}
+            onSelectSleepTimer={setNightSleepTimer}
             locale={activeLocale}
             onSelectAmbient={handleSelectNightAmbient}
             onBackToMaru={() => setView('maru')}

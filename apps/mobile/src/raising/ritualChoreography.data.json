@@ -1,0 +1,299 @@
+{
+  "version": 1,
+  "minCooldownMs": 250,
+  "rituals": {
+    "tea_pour": {
+      "id": "tea_pour",
+      "domain": "day",
+      "cooldownMs": 420,
+      "visualRipple": true,
+      "audioProfile": {
+        "id": "porcelain_tea_resonance",
+        "assetKey": "kettle_tea",
+        "baseGain": 0.22,
+        "maxDurationMs": 1200,
+        "synthBaseHz": 520,
+        "synthEndHz": 390,
+        "filterHz": 1100
+      },
+      "pulses": [
+        {
+          "offsetMs": 0,
+          "style": "soft",
+          "androidType": "context-click",
+          "intensity": 0.45,
+          "phase": "pour_start"
+        },
+        {
+          "offsetMs": 140,
+          "style": "light",
+          "androidType": "segment-frequent-tick",
+          "intensity": 0.62,
+          "phase": "warmth_hold"
+        },
+        {
+          "offsetMs": 310,
+          "style": "micro",
+          "androidType": "clock-tick",
+          "intensity": 0.35,
+          "phase": "cup_settle"
+        }
+      ],
+      "reducedPulse": {
+        "offsetMs": 0,
+        "style": "micro",
+        "androidType": "clock-tick",
+        "intensity": 0.3,
+        "phase": "cup_settle"
+      },
+      "koLabel": "다과 나누기",
+      "enLabel": "Tea Pour",
+      "koDescription": "도자기 찻잔에 따뜻한 찻물이 세 박자로 고요히 담겨요.",
+      "enDescription": "Warm tea settles into a porcelain cup across three quiet beats."
+    },
+    "brush_pet": {
+      "id": "brush_pet",
+      "domain": "day",
+      "cooldownMs": 320,
+      "visualRipple": true,
+      "audioProfile": {
+        "id": "hanji_wool_brush",
+        "assetKey": "pet_hum",
+        "baseGain": 0.18,
+        "maxDurationMs": 900,
+        "synthBaseHz": 420,
+        "synthEndHz": 340,
+        "filterHz": 920
+      },
+      "pulses": [
+        {
+          "offsetMs": 0,
+          "style": "micro",
+          "androidType": "clock-tick",
+          "intensity": 0.32,
+          "phase": "grain_brush"
+        },
+        {
+          "offsetMs": 135,
+          "style": "soft",
+          "androidType": "context-click",
+          "intensity": 0.4,
+          "phase": "grain_release"
+        }
+      ],
+      "reducedPulse": {
+        "offsetMs": 0,
+        "style": "micro",
+        "androidType": "clock-tick",
+        "intensity": 0.28,
+        "phase": "grain_brush"
+      },
+      "koLabel": "쓰다듬기와 빗질",
+      "enLabel": "Gentle Brush",
+      "koDescription": "한지와 털실 결을 따라 두 박자로 낮게 스쳐요.",
+      "enDescription": "Two soft tactile strokes follow the grain of hanji and yarn."
+    },
+    "bojagi_tie": {
+      "id": "bojagi_tie",
+      "domain": "day",
+      "cooldownMs": 360,
+      "visualRipple": true,
+      "audioProfile": {
+        "id": "linen_cloth_fold",
+        "assetKey": "seal_tak",
+        "baseGain": 0.2,
+        "maxDurationMs": 950,
+        "synthBaseHz": 360,
+        "synthEndHz": 250,
+        "filterHz": 780
+      },
+      "pulses": [
+        {
+          "offsetMs": 0,
+          "style": "light",
+          "androidType": "segment-frequent-tick",
+          "intensity": 0.48,
+          "phase": "cloth_gather"
+        },
+        {
+          "offsetMs": 165,
+          "style": "medium",
+          "androidType": "virtual-key",
+          "intensity": 0.65,
+          "phase": "knot_tuck"
+        }
+      ],
+      "reducedPulse": {
+        "offsetMs": 0,
+        "style": "soft",
+        "androidType": "context-click",
+        "intensity": 0.35,
+        "phase": "knot_tuck"
+      },
+      "koLabel": "보자기 매듭",
+      "enLabel": "Bojagi Knot",
+      "koDescription": "고운 천을 모아 매듭을 여미는 두 박자 감촉이에요.",
+      "enDescription": "Two gentle beats trace the fold and tuck of a cloth knot."
+    },
+    "ink_grind": {
+      "id": "ink_grind",
+      "domain": "night",
+      "cooldownMs": 280,
+      "visualRipple": true,
+      "audioProfile": {
+        "id": "inkstone_circular_grind",
+        "assetKey": "ink_drop",
+        "baseGain": 0.19,
+        "maxDurationMs": 850,
+        "synthBaseHz": 310,
+        "synthEndHz": 215,
+        "filterHz": 620
+      },
+      "pulses": [
+        {
+          "offsetMs": 0,
+          "style": "soft",
+          "androidType": "context-click",
+          "intensity": 0.46,
+          "phase": "stone_drag"
+        }
+      ],
+      "reducedPulse": {
+        "offsetMs": 0,
+        "style": "micro",
+        "androidType": "clock-tick",
+        "intensity": 0.28,
+        "phase": "stone_drag"
+      },
+      "koLabel": "먹 갈기",
+      "enLabel": "Ink Grinding",
+      "koDescription": "돌벼루 위 먹물이 둥글게 스며드는 한 박자 저항감이에요.",
+      "enDescription": "A single stone-drag beat traces circular ink grinding."
+    },
+    "hanji_line": {
+      "id": "hanji_line",
+      "domain": "night",
+      "cooldownMs": 300,
+      "visualRipple": true,
+      "audioProfile": {
+        "id": "hanji_brush_stroke",
+        "assetKey": "stroke_attach",
+        "baseGain": 0.2,
+        "maxDurationMs": 900,
+        "synthBaseHz": 240,
+        "synthEndHz": 165,
+        "filterHz": 540
+      },
+      "pulses": [
+        {
+          "offsetMs": 0,
+          "style": "light",
+          "androidType": "virtual-key",
+          "intensity": 0.52,
+          "phase": "brush_settle"
+        }
+      ],
+      "reducedPulse": {
+        "offsetMs": 0,
+        "style": "micro",
+        "androidType": "clock-tick",
+        "intensity": 0.3,
+        "phase": "brush_settle"
+      },
+      "koLabel": "한지 한 줄 남기기",
+      "enLabel": "Hanji Line",
+      "koDescription": "붓끝이 한지에 닿아 한 줄을 맺는 한 박자예요.",
+      "enDescription": "One brush-tip touch settles a line onto hanji paper."
+    },
+    "night_ambience": {
+      "id": "night_ambience",
+      "domain": "night",
+      "cooldownMs": 250,
+      "visualRipple": false,
+      "audioProfile": {
+        "id": "hanok_night_ambience",
+        "assetKey": "eaves_rain",
+        "baseGain": 0.24,
+        "maxDurationMs": 0,
+        "synthBaseHz": 180,
+        "synthEndHz": 160,
+        "filterHz": 760
+      },
+      "pulses": [
+        {
+          "offsetMs": 0,
+          "style": "micro",
+          "androidType": "segment-frequent-tick",
+          "intensity": 0.25,
+          "phase": "ambience_shift"
+        }
+      ],
+      "reducedPulse": {
+        "offsetMs": 0,
+        "style": "micro",
+        "androidType": "clock-tick",
+        "intensity": 0.2,
+        "phase": "ambience_shift"
+      },
+      "koLabel": "밤 배경음",
+      "enLabel": "Night Soundscape",
+      "koDescription": "처마 빗소리와 대숲 바람을 고요히 오가는 밤 소리예요.",
+      "enDescription": "Offline rain and bamboo breeze shift softly through the night."
+    }
+  },
+  "nightAmbience": {
+    "fadeInMs": 1200,
+    "crossfadeMs": 800,
+    "fadeOutMs": 1000,
+    "sleepTimerFadeWindowMs": 60000,
+    "modes": {
+      "eaves_rain": {
+        "id": "eaves_rain",
+        "assetKey": "eaves_rain",
+        "targetGain": 0.24,
+        "koLabel": "처마 빗소리",
+        "enLabel": "Eaves Rain"
+      },
+      "bamboo_wind": {
+        "id": "bamboo_wind",
+        "assetKey": "bamboo_wind",
+        "targetGain": 0.22,
+        "koLabel": "대숲 바람",
+        "enLabel": "Bamboo Wind"
+      },
+      "silence": {
+        "id": "silence",
+        "assetKey": null,
+        "targetGain": 0,
+        "koLabel": "고요",
+        "enLabel": "Silence"
+      }
+    },
+    "sleepTimers": {
+      "off": {
+        "id": "off",
+        "durationMs": 0,
+        "koLabel": "끄기",
+        "enLabel": "Off"
+      },
+      "10m": {
+        "id": "10m",
+        "durationMs": 600000,
+        "koLabel": "10분",
+        "enLabel": "10m"
+      },
+      "20m": {
+        "id": "20m",
+        "durationMs": 1200000,
+        "koLabel": "20분",
+        "enLabel": "20m"
+      },
+      "30m": {
+        "id": "30m",
+        "durationMs": 1800000,
+        "koLabel": "30분",
+        "enLabel": "30m"
+      }
+    }
+  }
+}
