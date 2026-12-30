@@ -33,6 +33,7 @@ import {
 } from '../../raising';
 import {
   BojagiFoldLivingLayer,
+  DiurnalAtmosphereBreathLayer,
   SealStampLivingOverlay,
 } from '../../raising/LivingStagingOverlay';
 import { useLivingMotion } from '../../raising/useLivingMotion';
@@ -102,6 +103,7 @@ export interface BojagiOutingViewProps {
   readonly audioEnabled?: boolean;
   readonly hapticsEnabled?: boolean;
   readonly choreographer?: RitualChoreographer;
+  readonly diurnalHourOrPhase?: number | string;
   readonly locale?: Locale;
   readonly onDepartOuting: (
     snackId: RefreshmentId,
@@ -122,6 +124,7 @@ export function BojagiOutingView({
   audioEnabled = true,
   hapticsEnabled = true,
   choreographer,
+  diurnalHourOrPhase = 'day',
   locale,
   onDepartOuting,
   onClaimOuting,
@@ -214,7 +217,7 @@ export function BojagiOutingView({
       onBackToMaru();
       return;
     }
-    livingMotion.triggerBojagiPhase('tying', 2, false);
+    livingMotion.triggerBojagiPhase('departing', 2, false);
     (choreographer ?? ritualChoreographer).triggerRitual('bojagi_tie', {
       quietMode: quiet,
       reduceMotion,
@@ -247,7 +250,14 @@ export function BojagiOutingView({
         accessibilityIgnoresInvertColors
       />
 
-      {/* Phase 7 보자기 4모서리 접힘 이징 & 탄성 꾸리기 레이어 */}
+      {/* Phase 7 낮->황혼->밤 유기적 빛 전환 (배경 위 · HUD 아래 zIndex: 1 단일 배치) */}
+      <DiurnalAtmosphereBreathLayer
+        hourOrPhase={diurnalHourOrPhase}
+        quiet={quiet}
+        reduceMotion={reduceMotion}
+      />
+
+      {/* Phase 7 보자기 4모서리 스태거 접힘 이징 & 출발 상승 여운 레이어 */}
       <BojagiFoldLivingLayer
         response={livingMotion.bojagiResponse}
         pulseKey={livingMotion.bojagiPulseKey}

@@ -1,15 +1,20 @@
 // Phase 7 Living Staging UI Overlays — 5 Core Living Interactions using built-in RN Animated/Easing.
-// - Zero new npm dependencies, zero raw UI text, 100% reduceMotion & quietMode respectful,
+// - Zero new npm dependencies, zero raw UI text, 100% useNativeDriver: true, 100% reduceMotion & quietMode respectful,
 //   and 100% Animated.stop() cleanup on unmount / K3 crisis halt.
-import { useEffect, useRef, type ReactNode } from 'react';
+// - Round 2 QA fixes: H-1/H-3/H-4 (background-only organic crossfade + glowHex + K3 0ms halt),
+//   H-2 (memoized SealStampLivingOverlay spec + pulseKey guard), M-1 (mount unfold + per-card HanjiStaggerItem),
+//   M-2 (separate ear 48ms / tail 88ms / 6-particle stagger / 4-corner bojagi stagger + departing lift + flicker-free aura).
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
 import { STAMP_VERMILION_HEX } from './inkSeals';
 import {
+  MAX_PET_PARTICLES,
   computeBojagiFoldPhysics,
   computeDiurnalLightAtmosphere,
   computeSealStampPhysics,
   resolveLivingSpringPreset,
   type BojagiFoldPhysics,
+  type DiurnalLightAtmosphere,
   type InkGrindStrokePhysics,
   type PetPhysicsResponse,
   type SealStampPhysics,
@@ -20,9 +25,23 @@ function makeAnimVal(initial: number): Animated.Value | null {
   return new Animated.Value(initial);
 }
 
+function resolveEasingFn(name: 'cubicOut' | 'backOut' | 'sinInOut'): ((t: number) => number) | undefined {
+  if (!Easing) return undefined;
+  if (name === 'backOut' && typeof Easing.out === 'function' && typeof Easing.back === 'function') {
+    return Easing.out(Easing.back(1.35));
+  }
+  if (name === 'sinInOut' && typeof Easing.inOut === 'function' && typeof Easing.sin === 'function') {
+    return Easing.inOut(Easing.sin);
+  }
+  if (typeof Easing.out === 'function' && typeof Easing.cubic === 'function') {
+    return Easing.out(Easing.cubic);
+  }
+  return undefined;
+}
+
 // ---------------------------------------------------------------------------
-// 1) Maru Pet Living Overlay: gaze glint, squash-stretch warmth halo,
-//    delayed ear/brush-tail recoil ink wisps, and <=6 deterministic warmth particles.
+// 1) Maru Pet Living Overlay: gaze glint, flicker-free squash-stretch warmth halo,
+//    staggered ear (48ms) & brush-tail (88ms) recoil ink wisps, and <=6 staggered warmth particles.
 // ---------------------------------------------------------------------------
 export interface MaruPetLivingOverlayProps {
   readonly response: PetPhysicsResponse | null;
@@ -44,34 +63,44 @@ export function MaruPetLivingOverlay({
   refreshmentPulseKey = 0,
 }: MaruPetLivingOverlayProps) {
   const squashProg = useRef<Animated.Value | null>(makeAnimVal(0));
-  const secondaryProg = useRef<Animated.Value | null>(makeAnimVal(0));
-  const particleProg = useRef<Animated.Value | null>(makeAnimVal(0));
+  const auraOpacityProg = useRef<Animated.Value | null>(makeAnimVal(0));
+  const earProg = useRef<Animated.Value | null>(makeAnimVal(0));
+  const tailProg = useRef<Animated.Value | null>(makeAnimVal(0));
+  const particleProgs = useRef<readonly (Animated.Value | null)[]>(
+    Array.from({ length: MAX_PET_PARTICLES }, () => makeAnimVal(0)),
+  );
   const warmthHaloProg = useRef<Animated.Value | null>(makeAnimVal(0));
 
   useEffect(() => {
     const sq = squashProg.current;
-    const sec = secondaryProg.current;
-    const pt = particleProg.current;
-    if (quiet || pulseKey <= 0 || !response || !sq || !sec || !pt || typeof Animated?.sequence !== 'function') {
+    const auraOp = auraOpacityProg.current;
+    const ear = earProg.current;
+    const tail = tailProg.current;
+    const pVals = particleProgs.current;
+    if (quiet || pulseKey <= 0 || !response || !sq || !auraOp || !ear || !tail || typeof Animated?.sequence !== 'function') {
       sq?.setValue(0);
-      sec?.setValue(0);
-      pt?.setValue(0);
+      auraOp?.setValue(0);
+      ear?.setValue(0);
+      tail?.setValue(0);
+      for (const pv of pVals) pv?.setValue(0);
       return () => undefined;
     }
 
     sq.setValue(0);
-    sec.setValue(0);
-    pt.setValue(0);
+    auraOp.setValue(0);
+    ear.setValue(0);
+    tail.setValue(0);
+    for (const pv of pVals) pv?.setValue(0);
 
     const preset = resolveLivingSpringPreset('petSquash', reduceMotion);
     if (reduceMotion || preset.isReducedMotionFallback) {
       const fadeAnim = Animated.sequence([
-        Animated.timing(sq, {
+        Animated.timing(auraOp, {
           toValue: 1,
           duration: Math.round(preset.opacityDurationMs * 0.45),
           useNativeDriver: true,
         }),
-        Animated.timing(sq, {
+        Animated.timing(auraOp, {
           toValue: 0,
           duration: Math.round(preset.opacityDurationMs * 0.55),
           useNativeDriver: true,
@@ -83,9 +112,42 @@ export function MaruPetLivingOverlay({
       };
     }
 
-    const easeOut = Easing?.out ? Easing.out(Easing.cubic) : undefined;
+    const easeOut = resolveEasingFn('cubicOut');
+    const earTailPreset = resolveLivingSpringPreset('earTailRecoil', false);
+    const particleAnims: Animated.CompositeAnimation[] = [];
+    response.particles.forEach((p, idx) => {
+      const pv = pVals[idx];
+      if (!pv) return;
+      particleAnims.push(
+        Animated.sequence([
+          Animated.delay(p.delayMs),
+          Animated.timing(pv, {
+            toValue: 1,
+            duration: p.durationMs,
+            easing: easeOut,
+            useNativeDriver: true,
+          }),
+        ]),
+      );
+    });
+
     const mainAnim = Animated.parallel([
-      // 3-stage Disney arc: anticipation -> spring impact -> settle
+      // Decoupled flicker-free warmth aura opacity curve (0 -> 1 -> 0, zero mid-squash dip!)
+      Animated.sequence([
+        Animated.timing(auraOp, {
+          toValue: 1,
+          duration: response.arc.anticipation.durationMs + Math.round(response.arc.impact.durationMs * 0.65),
+          easing: easeOut,
+          useNativeDriver: true,
+        }),
+        Animated.timing(auraOp, {
+          toValue: 0,
+          duration: response.arc.settle.durationMs + 80,
+          easing: easeOut,
+          useNativeDriver: true,
+        }),
+      ]),
+      // 3-stage Disney squash-stretch arc: anticipation (-0.35) -> spring impact (1) -> settle (0)
       Animated.sequence([
         Animated.timing(sq, {
           toValue: -0.35,
@@ -106,29 +168,39 @@ export function MaruPetLivingOverlay({
           useNativeDriver: true,
         }),
       ]),
-      // Delayed ear & brush-tail recoil secondary motion
+      // Ear recoil secondary motion (48ms lag)
       Animated.sequence([
         Animated.delay(response.earDelayMs),
-        Animated.spring(sec, {
+        Animated.spring(ear, {
           toValue: 1,
-          tension: 165,
-          friction: 12,
+          tension: earTailPreset.tension,
+          friction: earTailPreset.friction,
           useNativeDriver: true,
         }),
-        Animated.timing(sec, {
+        Animated.timing(ear, {
           toValue: 0,
-          duration: 240,
+          duration: 210,
           easing: easeOut,
           useNativeDriver: true,
         }),
       ]),
-      // Deterministic <=6 hanji warmth particles
-      Animated.timing(pt, {
-        toValue: 1,
-        duration: 580,
-        easing: easeOut,
-        useNativeDriver: true,
-      }),
+      // Brush-tail recoil secondary motion (88ms lag — distinct trailing follow-through)
+      Animated.sequence([
+        Animated.delay(response.tailDelayMs),
+        Animated.spring(tail, {
+          toValue: 1,
+          tension: earTailPreset.tension - 20,
+          friction: earTailPreset.friction,
+          useNativeDriver: true,
+        }),
+        Animated.timing(tail, {
+          toValue: 0,
+          duration: 250,
+          easing: easeOut,
+          useNativeDriver: true,
+        }),
+      ]),
+      ...particleAnims,
     ]);
     mainAnim.start();
     return () => {
@@ -172,11 +244,11 @@ export function MaruPetLivingOverlay({
   const tailDeg = response && !reduceMotion ? response.tailRecoilDeg : 0;
 
   const haloStyle =
-    squashProg.current && !reduceMotion
+    squashProg.current && auraOpacityProg.current && !reduceMotion
       ? {
-          opacity: squashProg.current.interpolate({
-            inputRange: [-0.35, 0, 1],
-            outputRange: [0.18, 0, response?.warmGlowOpacity ?? 0.32],
+          opacity: auraOpacityProg.current.interpolate({
+            inputRange: [0, 1],
+            outputRange: [0, response?.warmGlowOpacity ?? 0.34],
           }),
           transform: [
             { translateX: gazeOffsetX },
@@ -195,9 +267,9 @@ export function MaruPetLivingOverlay({
             },
           ],
         }
-      : squashProg.current
+      : auraOpacityProg.current
         ? {
-            opacity: squashProg.current.interpolate({
+            opacity: auraOpacityProg.current.interpolate({
               inputRange: [0, 1],
               outputRange: [0, 0.26],
             }),
@@ -205,15 +277,15 @@ export function MaruPetLivingOverlay({
         : { opacity: 0 };
 
   const earWispStyle =
-    secondaryProg.current && !reduceMotion
+    earProg.current && !reduceMotion
       ? {
-          opacity: secondaryProg.current.interpolate({
+          opacity: earProg.current.interpolate({
             inputRange: [0, 0.4, 1],
             outputRange: [0, 0.42, 0.2],
           }),
           transform: [
             {
-              rotate: secondaryProg.current.interpolate({
+              rotate: earProg.current.interpolate({
                 inputRange: [0, 1],
                 outputRange: ['0deg', `${earDeg}deg`],
               }),
@@ -223,15 +295,15 @@ export function MaruPetLivingOverlay({
       : { opacity: 0 };
 
   const tailWispStyle =
-    secondaryProg.current && !reduceMotion
+    tailProg.current && !reduceMotion
       ? {
-          opacity: secondaryProg.current.interpolate({
+          opacity: tailProg.current.interpolate({
             inputRange: [0, 0.45, 1],
             outputRange: [0, 0.38, 0.14],
           }),
           transform: [
             {
-              rotate: secondaryProg.current.interpolate({
+              rotate: tailProg.current.interpolate({
                 inputRange: [0, 1],
                 outputRange: ['0deg', `${tailDeg}deg`],
               }),
@@ -266,7 +338,7 @@ export function MaruPetLivingOverlay({
       style={StyleSheet.absoluteFill}
       testID="phase7-maru-pet-living-overlay"
     >
-      {/* Squash-stretch & gaze-reactive hanji warmth aura */}
+      {/* Flicker-free squash-stretch & gaze-reactive hanji warmth aura */}
       <AnimView
         style={[
           styles.petWarmthAura,
@@ -286,7 +358,7 @@ export function MaruPetLivingOverlay({
         testID="phase7-maru-refreshment-halo"
       />
 
-      {/* Secondary motion ear & brush-tail ink recoil wisps */}
+      {/* Secondary motion ear (48ms) & brush-tail (88ms) ink recoil wisps */}
       {!reduceMotion && !quiet && pulseKey > 0 && (
         <>
           <AnimView
@@ -308,32 +380,33 @@ export function MaruPetLivingOverlay({
         </>
       )}
 
-      {/* Up to 6 deterministic warm hanji particles (omitted when reduceMotion or quiet) */}
+      {/* Up to 6 individually staggered deterministic warm hanji particles (omitted when reduceMotion or quiet) */}
       {!reduceMotion &&
         !quiet &&
         response &&
-        response.particles.map((p) => {
-          const pStyle = particleProg.current
+        response.particles.map((p, idx) => {
+          const pv = particleProgs.current[idx];
+          const pStyle = pv
             ? {
-                opacity: particleProg.current.interpolate({
+                opacity: pv.interpolate({
                   inputRange: [0, 0.25, 1],
                   outputRange: [0, p.initialOpacity, 0],
                 }),
                 transform: [
                   {
-                    translateX: particleProg.current.interpolate({
+                    translateX: pv.interpolate({
                       inputRange: [0, 1],
                       outputRange: [0, p.dx],
                     }),
                   },
                   {
-                    translateY: particleProg.current.interpolate({
+                    translateY: pv.interpolate({
                       inputRange: [0, 1],
                       outputRange: [0, p.dy],
                     }),
                   },
                   {
-                    scale: particleProg.current.interpolate({
+                    scale: pv.interpolate({
                       inputRange: [0, 0.5, 1],
                       outputRange: [0.6, 1.05, 0.5],
                     }),
@@ -394,7 +467,7 @@ export function InkGrindLivingTrailLayer({
     }
     rv.setValue(0);
     const preset = resolveLivingSpringPreset('inkRipple', reduceMotion);
-    const easeOut = Easing?.out ? Easing.out(Easing.cubic) : undefined;
+    const easeOut = resolveEasingFn('cubicOut');
     const anim = Animated.timing(rv, {
       toValue: 1,
       duration: preset.isReducedMotionFallback ? preset.opacityDurationMs : preset.durationMs,
@@ -487,7 +560,7 @@ export function InkGrindLivingTrailLayer({
 }
 
 // ---------------------------------------------------------------------------
-// 3) Bojagi 4-Corner Cloth Fold & Elastic Pack Layer
+// 3) Bojagi 4-Corner Staggered Cloth Fold (0/55/110/165ms) & Departing Lift Layer
 // ---------------------------------------------------------------------------
 export interface BojagiFoldLivingLayerProps {
   readonly response: BojagiFoldPhysics | null;
@@ -502,49 +575,90 @@ export function BojagiFoldLivingLayer({
   quiet = false,
   reduceMotion = false,
 }: BojagiFoldLivingLayerProps) {
-  const foldProg = useRef<Animated.Value | null>(makeAnimVal(0));
+  const cornerProgs = useRef<readonly (Animated.Value | null)[]>([
+    makeAnimVal(0),
+    makeAnimVal(0),
+    makeAnimVal(0),
+    makeAnimVal(0),
+  ]);
+  const liftProg = useRef<Animated.Value | null>(makeAnimVal(0));
 
   useEffect(() => {
-    const fp = foldProg.current;
-    if (quiet || pulseKey <= 0 || !response || !fp || typeof Animated?.sequence !== 'function') {
-      fp?.setValue(0);
+    const cVals = cornerProgs.current;
+    const lp = liftProg.current;
+    if (quiet || pulseKey <= 0 || !response || !lp || typeof Animated?.sequence !== 'function') {
+      for (const cv of cVals) cv?.setValue(0);
+      lp?.setValue(0);
       return () => undefined;
     }
-    fp.setValue(0);
+
+    for (const cv of cVals) cv?.setValue(0);
+    lp.setValue(0);
     const preset = resolveLivingSpringPreset('bojagiFold', reduceMotion);
+
     if (reduceMotion || preset.isReducedMotionFallback) {
-      const fade = Animated.sequence([
-        Animated.timing(fp, {
-          toValue: 1,
-          duration: Math.round(preset.opacityDurationMs * 0.5),
-          useNativeDriver: true,
-        }),
-        Animated.timing(fp, {
-          toValue: 0,
-          duration: Math.round(preset.opacityDurationMs * 0.5),
-          useNativeDriver: true,
-        }),
-      ]);
+      const half = Math.round(preset.opacityDurationMs * 0.5);
+      const fadeAnims = cVals
+        .filter((cv): cv is Animated.Value => cv !== null)
+        .map((cv) =>
+          Animated.sequence([
+            Animated.timing(cv, { toValue: 1, duration: half, useNativeDriver: true }),
+            Animated.timing(cv, { toValue: 0, duration: half, useNativeDriver: true }),
+          ]),
+        );
+      const fade = Animated.parallel(fadeAnims);
       fade.start();
       return () => {
         fade.stop();
       };
     }
 
-    const anim = Animated.sequence([
-      Animated.spring(fp, {
-        toValue: 1,
-        tension: preset.tension,
-        friction: preset.friction,
-        useNativeDriver: true,
-      }),
-      Animated.timing(fp, {
-        toValue: 0,
-        duration: 280,
-        easing: Easing?.out ? Easing.out(Easing.cubic) : undefined,
-        useNativeDriver: true,
-      }),
-    ]);
+    const cornerAnims: Animated.CompositeAnimation[] = [];
+    response.corners.forEach((corner, idx) => {
+      const cv = cVals[idx];
+      if (!cv) return;
+      const easeFn = resolveEasingFn(corner.easingName);
+      cornerAnims.push(
+        Animated.sequence([
+          Animated.delay(corner.delayMs),
+          Animated.timing(cv, {
+            toValue: 1,
+            duration: preset.arc.impact.durationMs,
+            easing: easeFn,
+            useNativeDriver: true,
+          }),
+          Animated.timing(cv, {
+            toValue: 0,
+            duration: preset.arc.settle.durationMs,
+            easing: resolveEasingFn('cubicOut'),
+            useNativeDriver: true,
+          }),
+        ]),
+      );
+    });
+
+    const allAnims: Animated.CompositeAnimation[] = [...cornerAnims];
+    if (response.departureLiftY !== 0) {
+      allAnims.push(
+        Animated.sequence([
+          Animated.delay(110),
+          Animated.timing(lp, {
+            toValue: 1,
+            duration: 280,
+            easing: resolveEasingFn('cubicOut'),
+            useNativeDriver: true,
+          }),
+          Animated.timing(lp, {
+            toValue: 0,
+            duration: 260,
+            easing: resolveEasingFn('cubicOut'),
+            useNativeDriver: true,
+          }),
+        ]),
+      );
+    }
+
+    const anim = Animated.parallel(allAnims);
     anim.start();
     return () => {
       anim.stop();
@@ -554,15 +668,34 @@ export function BojagiFoldLivingLayer({
   const AnimView = Animated?.View ?? View;
   const spec = response ?? computeBojagiFoldPhysics('idle', 0, reduceMotion);
 
+  const containerLiftStyle =
+    !reduceMotion && !quiet && liftProg.current && spec.departureLiftY !== 0
+      ? {
+          opacity: liftProg.current.interpolate({
+            inputRange: [0, 1],
+            outputRange: [1, spec.departureOpacity],
+          }),
+          transform: [
+            {
+              translateY: liftProg.current.interpolate({
+                inputRange: [0, 1],
+                outputRange: [0, spec.departureLiftY],
+              }),
+            },
+          ],
+        }
+      : undefined;
+
   return (
-    <View
+    <AnimView
       pointerEvents="none"
-      style={StyleSheet.absoluteFill}
+      style={[StyleSheet.absoluteFill, containerLiftStyle]}
       testID="phase7-bojagi-fold-layer"
     >
       {!quiet &&
         pulseKey > 0 &&
-        spec.corners.map((corner) => {
+        spec.corners.map((corner, idx) => {
+          const cv = cornerProgs.current[idx];
           const cornerPos =
             corner.corner === 'topLeft'
               ? styles.bojagiCornerTL
@@ -572,34 +705,34 @@ export function BojagiFoldLivingLayer({
                   ? styles.bojagiCornerBL
                   : styles.bojagiCornerBR;
 
-          const cornerAnimStyle = foldProg.current
+          const cornerAnimStyle = cv
             ? reduceMotion
               ? {
-                  opacity: foldProg.current.interpolate({
+                  opacity: cv.interpolate({
                     inputRange: [0, 1],
                     outputRange: [0, 0.24],
                   }),
                 }
               : {
-                  opacity: foldProg.current.interpolate({
+                  opacity: cv.interpolate({
                     inputRange: [0, 0.4, 1],
                     outputRange: [0, 0.36, 0.16],
                   }),
                   transform: [
                     {
-                      translateX: foldProg.current.interpolate({
+                      translateX: cv.interpolate({
                         inputRange: [0, 1],
                         outputRange: [0, corner.translateX],
                       }),
                     },
                     {
-                      translateY: foldProg.current.interpolate({
+                      translateY: cv.interpolate({
                         inputRange: [0, 1],
                         outputRange: [0, corner.translateY],
                       }),
                     },
                     {
-                      rotate: foldProg.current.interpolate({
+                      rotate: cv.interpolate({
                         inputRange: [0, 1],
                         outputRange: ['0deg', `${corner.rotateDeg}deg`],
                       }),
@@ -616,12 +749,13 @@ export function BojagiFoldLivingLayer({
             />
           );
         })}
-    </View>
+    </AnimView>
   );
 }
 
 // ---------------------------------------------------------------------------
 // 4) Seal Stamp Anticipation -> Impact -> Vermilion Ink-Bleed Ring Overlay
+//    (Memoized spec + lastTriggered guard prevents spontaneous re-trigger on parent re-renders)
 // ---------------------------------------------------------------------------
 export interface SealStampLivingOverlayProps {
   readonly sealId: string;
@@ -642,7 +776,16 @@ export function SealStampLivingOverlay({
 }: SealStampLivingOverlayProps) {
   const stampProg = useRef<Animated.Value | null>(makeAnimVal(1));
   const ringProg = useRef<Animated.Value | null>(makeAnimVal(0));
-  const spec = physics ?? computeSealStampPhysics(sealId, reduceMotion);
+  const spec = useMemo(
+    () => physics ?? computeSealStampPhysics(sealId, reduceMotion),
+    [physics, sealId, reduceMotion],
+  );
+  const specRef = useRef(spec);
+  specRef.current = spec;
+  const lastTriggeredRef = useRef<{ pulseKey: number; sealId: string }>({
+    pulseKey: 0,
+    sealId: '',
+  });
 
   useEffect(() => {
     const sp = stampProg.current;
@@ -653,12 +796,22 @@ export function SealStampLivingOverlay({
       return () => undefined;
     }
 
-    if (reduceMotion || spec.isReducedMotionFallback) {
+    // Only animate when a genuinely new stamp event (pulseKey or sealId change) occurs
+    if (
+      lastTriggeredRef.current.pulseKey === pulseKey &&
+      lastTriggeredRef.current.sealId === sealId
+    ) {
+      return () => undefined;
+    }
+    lastTriggeredRef.current = { pulseKey, sealId };
+
+    const activeSpec = specRef.current;
+    if (reduceMotion || activeSpec.isReducedMotionFallback) {
       sp.setValue(0.75);
       rp.setValue(0);
       const fade = Animated.timing(sp, {
         toValue: 1,
-        duration: spec.opacityDurationMs,
+        duration: activeSpec.opacityDurationMs,
         useNativeDriver: true,
       });
       fade.start();
@@ -670,13 +823,13 @@ export function SealStampLivingOverlay({
     sp.setValue(0);
     rp.setValue(0);
     const preset = resolveLivingSpringPreset('sealStamp', false);
-    const easeOut = Easing?.out ? Easing.out(Easing.cubic) : undefined;
+    const easeOut = resolveEasingFn('cubicOut');
     const anim = Animated.parallel([
       // Anticipation lift -> elastic landing impact -> artisan settle
       Animated.sequence([
         Animated.timing(sp, {
           toValue: 0.35,
-          duration: spec.seal.arc.anticipation.durationMs,
+          duration: activeSpec.seal.arc.anticipation.durationMs,
           easing: easeOut,
           useNativeDriver: true,
         }),
@@ -689,10 +842,10 @@ export function SealStampLivingOverlay({
       ]),
       // Vermilion ink-bleed ring expansion after stamp lands
       Animated.sequence([
-        Animated.delay(spec.seal.arc.anticipation.durationMs),
+        Animated.delay(activeSpec.seal.arc.anticipation.durationMs),
         Animated.timing(rp, {
           toValue: 1,
-          duration: spec.seal.inkBleedRing.durationMs,
+          duration: activeSpec.seal.inkBleedRing.durationMs,
           easing: easeOut,
           useNativeDriver: true,
         }),
@@ -702,7 +855,7 @@ export function SealStampLivingOverlay({
     return () => {
       anim.stop();
     };
-  }, [pulseKey, sealId, quiet, reduceMotion, spec]);
+  }, [pulseKey, sealId, quiet, reduceMotion]);
 
   const AnimView = Animated?.View ?? View;
 
@@ -768,7 +921,8 @@ export function SealStampLivingOverlay({
 }
 
 // ---------------------------------------------------------------------------
-// 5) Hanji Memory Archive Page Unfold Stage
+// 5) Hanji Memory Archive Page Unfold Stage (animates on mount AND key change)
+//    + HanjiStaggerItem for per-card staggered unfold (capped at 8 items)
 // ---------------------------------------------------------------------------
 export interface HanjiPageUnfoldStageProps {
   readonly unfoldKey: string;
@@ -783,22 +937,17 @@ export function HanjiPageUnfoldStage({
   quiet = false,
   children,
 }: HanjiPageUnfoldStageProps) {
-  const prog = useRef<Animated.Value | null>(makeAnimVal(1));
-  const prevKeyRef = useRef<string>(unfoldKey);
+  const prog = useRef<Animated.Value | null>(makeAnimVal(0));
 
   useEffect(() => {
     const val = prog.current;
-    if (prevKeyRef.current === unfoldKey) {
-      return () => undefined;
-    }
-    prevKeyRef.current = unfoldKey;
     if (!val || typeof Animated?.timing !== 'function') {
       val?.setValue(1);
       return () => undefined;
     }
     const preset = resolveLivingSpringPreset('hanjiPageUnfold', reduceMotion || quiet);
     val.setValue(0);
-    const easeOut = Easing?.out ? Easing.out(Easing.cubic) : undefined;
+    const easeOut = resolveEasingFn('cubicOut');
     const anim = Animated.timing(val, {
       toValue: 1,
       duration: preset.isReducedMotionFallback ? preset.opacityDurationMs : preset.durationMs,
@@ -844,31 +993,160 @@ export function HanjiPageUnfoldStage({
   );
 }
 
+export interface HanjiStaggerItemProps {
+  readonly itemIndex: number;
+  readonly staggerKey: string;
+  readonly delayMs: number;
+  readonly translateY: number;
+  readonly durationMs: number;
+  readonly initialOpacity: number;
+  readonly reduceMotion?: boolean;
+  readonly quiet?: boolean;
+  readonly children: ReactNode;
+}
+
+export function HanjiStaggerItem({
+  itemIndex,
+  staggerKey,
+  delayMs,
+  translateY,
+  durationMs,
+  initialOpacity,
+  reduceMotion = false,
+  quiet = false,
+  children,
+}: HanjiStaggerItemProps) {
+  const prog = useRef<Animated.Value | null>(makeAnimVal(0));
+
+  useEffect(() => {
+    const val = prog.current;
+    if (!val || typeof Animated?.timing !== 'function') {
+      val?.setValue(1);
+      return () => undefined;
+    }
+    val.setValue(0);
+    const effectiveReduced = reduceMotion || quiet;
+    const timingAnim = Animated.timing(val, {
+      toValue: 1,
+      duration: effectiveReduced ? Math.min(200, durationMs) : durationMs,
+      easing: resolveEasingFn('cubicOut'),
+      useNativeDriver: true,
+    });
+    const anim =
+      !effectiveReduced && delayMs > 0 && typeof Animated.sequence === 'function'
+        ? Animated.sequence([Animated.delay(delayMs), timingAnim])
+        : timingAnim;
+    anim.start();
+    return () => {
+      anim.stop();
+    };
+  }, [staggerKey, delayMs, durationMs, reduceMotion, quiet]);
+
+  const AnimView = Animated?.View ?? View;
+  const effectiveReduced = reduceMotion || quiet;
+  const itemStyle =
+    prog.current
+      ? effectiveReduced
+        ? {
+            opacity: prog.current.interpolate({
+              inputRange: [0, 1],
+              outputRange: [Math.max(0.7, initialOpacity), 1],
+            }),
+          }
+        : {
+            opacity: prog.current.interpolate({
+              inputRange: [0, 1],
+              outputRange: [initialOpacity, 1],
+            }),
+            transform: [
+              {
+                translateY: prog.current.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [translateY, 0],
+                }),
+              },
+            ],
+          }
+      : undefined;
+
+  return (
+    <AnimView style={itemStyle} testID={`phase7-hanji-stagger-item-${itemIndex}`}>
+      {children}
+    </AnimView>
+  );
+}
+
 // ---------------------------------------------------------------------------
-// 6) Diurnal Atmosphere Breath Layer (Day -> Twilight -> Night light transition)
+// 6) Diurnal Atmosphere Breath Layer (Day -> Twilight -> Night organic crossfade
+//    using atm.transitionDurationMs + glowHex horizon glow + K3 0ms halt)
+//    IMPORTANT: Must be mounted strictly BELOW HUD ribbons (zIndex: 1) on artwork scenes only!
 // ---------------------------------------------------------------------------
 export interface DiurnalAtmosphereBreathLayerProps {
   readonly hourOrPhase: number | string;
   readonly quiet?: boolean;
   readonly reduceMotion?: boolean;
+  readonly crisisHalted?: boolean;
 }
 
 export function DiurnalAtmosphereBreathLayer({
   hourOrPhase,
   quiet = false,
   reduceMotion = false,
+  crisisHalted = false,
 }: DiurnalAtmosphereBreathLayerProps) {
   const effectiveReduced = reduceMotion || quiet;
-  const atm = computeDiurnalLightAtmosphere(hourOrPhase, effectiveReduced);
+  const atm = useMemo(
+    () => computeDiurnalLightAtmosphere(hourOrPhase, effectiveReduced),
+    [hourOrPhase, effectiveReduced],
+  );
+  const [transitionPair, setTransitionPair] = useState<{
+    readonly prev: DiurnalLightAtmosphere | null;
+    readonly curr: DiurnalLightAtmosphere;
+  }>(() => ({ prev: null, curr: atm }));
+
+  const crossfade = useRef<Animated.Value | null>(makeAnimVal(1));
   const breath = useRef<Animated.Value | null>(makeAnimVal(0));
+
+  // Track phase transitions to crossfade previous tint -> current tint over atm.transitionDurationMs
+  useEffect(() => {
+    if (crisisHalted) return () => undefined;
+    if (transitionPair.curr.phase === atm.phase) return () => undefined;
+    setTransitionPair({ prev: transitionPair.curr, curr: atm });
+    return () => undefined;
+  }, [atm, crisisHalted, transitionPair.curr]);
+
+  useEffect(() => {
+    const cf = crossfade.current;
+    if (crisisHalted || !transitionPair.prev || !cf || typeof Animated?.timing !== 'function') {
+      cf?.setValue(1);
+      return () => undefined;
+    }
+    let cancelled = false;
+    cf.setValue(0);
+    const anim = Animated.timing(cf, {
+      toValue: 1,
+      duration: atm.transitionDurationMs,
+      easing: resolveEasingFn('sinInOut'),
+      useNativeDriver: true,
+    });
+    anim.start(() => {
+      if (!cancelled) {
+        setTransitionPair((p) => (p.prev ? { prev: null, curr: p.curr } : p));
+      }
+    });
+    return () => {
+      cancelled = true;
+      anim.stop();
+    };
+  }, [transitionPair.prev, transitionPair.curr.phase, atm.transitionDurationMs, crisisHalted]);
 
   useEffect(() => {
     const b = breath.current;
-    if (effectiveReduced || !b || typeof Animated?.loop !== 'function') {
+    if (crisisHalted || effectiveReduced || !b || typeof Animated?.loop !== 'function') {
       b?.setValue(0.35);
       return () => undefined;
     }
-    const easeInOut = Easing?.inOut ? Easing.inOut(Easing.sin) : undefined;
+    const easeInOut = resolveEasingFn('sinInOut');
     const half = Math.max(800, Math.round(atm.breathCycleMs / 2));
     const loop = Animated.loop(
       Animated.sequence([
@@ -890,32 +1168,85 @@ export function DiurnalAtmosphereBreathLayer({
     return () => {
       loop.stop();
     };
-  }, [atm.breathCycleMs, effectiveReduced]);
+  }, [atm.breathCycleMs, effectiveReduced, crisisHalted]);
+
+  if (crisisHalted) {
+    return null;
+  }
 
   const AnimView = Animated?.View ?? View;
   const minOp = Math.max(0.02, atm.tintOpacity - atm.breathAmplitude * 0.5);
-  const maxOp = Math.min(0.28, atm.tintOpacity + atm.breathAmplitude);
+  const maxOp = Math.min(0.24, atm.tintOpacity + atm.breathAmplitude);
 
-  const veilStyle =
-    !effectiveReduced && breath.current
-      ? {
-          backgroundColor: atm.tintHex,
-          opacity: breath.current.interpolate({
+  const currTintOpacity =
+    crossfade.current && transitionPair.prev
+      ? crossfade.current.interpolate({
+          inputRange: [0, 1],
+          outputRange: [0, atm.tintOpacity],
+        })
+      : !effectiveReduced && breath.current
+        ? breath.current.interpolate({
             inputRange: [0, 1],
             outputRange: [minOp, maxOp],
+          })
+        : atm.tintOpacity;
+
+  const prevTintOpacity =
+    crossfade.current && transitionPair.prev
+      ? crossfade.current.interpolate({
+          inputRange: [0, 1],
+          outputRange: [transitionPair.prev.tintOpacity, 0],
+        })
+      : 0;
+
+  const glowMinOp = Math.max(0.02, atm.glowOpacity * 0.55);
+  const glowMaxOp = Math.min(0.24, atm.glowOpacity + atm.breathAmplitude * 0.6);
+  const glowStyle =
+    !effectiveReduced && breath.current
+      ? {
+          backgroundColor: atm.glowHex,
+          opacity: breath.current.interpolate({
+            inputRange: [0, 1],
+            outputRange: [glowMinOp, glowMaxOp],
           }),
         }
       : {
-          backgroundColor: atm.tintHex,
-          opacity: atm.tintOpacity,
+          backgroundColor: atm.glowHex,
+          opacity: Math.min(0.12, atm.glowOpacity),
         };
 
   return (
-    <AnimView
+    <View
       pointerEvents="none"
-      style={[styles.diurnalVeil, veilStyle]}
+      style={styles.diurnalHost}
       testID="phase7-diurnal-atmosphere-layer"
-    />
+    >
+      {/* Outgoing phase veil fading smoothly 1 -> 0 over atm.transitionDurationMs */}
+      {transitionPair.prev && (
+        <AnimView
+          style={[
+            StyleSheet.absoluteFill,
+            { backgroundColor: transitionPair.prev.tintHex, opacity: prevTintOpacity },
+          ]}
+          testID="phase7-diurnal-outgoing-veil"
+        />
+      )}
+
+      {/* Active phase tint veil */}
+      <AnimView
+        style={[
+          StyleSheet.absoluteFill,
+          { backgroundColor: atm.tintHex, opacity: currTintOpacity },
+        ]}
+        testID="phase7-diurnal-active-veil"
+      />
+
+      {/* Organic horizon glow layer driven by atm.glowHex & atm.glowOpacity */}
+      <AnimView
+        style={[styles.diurnalGlowBand, glowStyle]}
+        testID="phase7-diurnal-glow-layer"
+      />
+    </View>
   );
 }
 
@@ -1013,12 +1344,19 @@ const styles = StyleSheet.create({
   unfoldStage: {
     flex: 1,
   },
-  diurnalVeil: {
+  diurnalHost: {
     position: 'absolute',
     top: 0,
     right: 0,
     bottom: 0,
     left: 0,
     zIndex: 1,
+  },
+  diurnalGlowBand: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: '38%',
   },
 });

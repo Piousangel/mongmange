@@ -18,7 +18,6 @@ import { WalkMungsilSheet } from '../screens/day/WalkMungsilSheet';
 import { StageAShell } from '../screens/stageA/StageAShell';
 import { Phase1RaisingShell, type Phase1ViewMode } from '../screens/phase1/Phase1RaisingShell';
 import {
-  computeDiurnalLightAtmosphere,
   ritualChoreographer,
   type ExportHanjiBackupResult,
   type InkSealId,
@@ -258,6 +257,7 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
   const [stageAOpen, setStageAOpen] = useState(false);
   const [phase1Open, setPhase1Open] = useState(false);
   const [phase1InitialView, setPhase1InitialView] = useState<Phase1ViewMode>('maru');
+  const [phase1ActiveView, setPhase1ActiveView] = useState<Phase1ViewMode>('maru');
   const supporterFlagOn = useSupporterStoreEnabled();
   const [supporterSheet, setSupporterSheet] = useState<{ open: boolean; source: SupporterPromptSource }>({
     open: false,
@@ -963,19 +963,19 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
     lightFullCover: nameSheet !== null || wordSheet.cover || (noteOpen && noteTagOpen),
     darkFullCover: noteOpen && noteViewerOpen,
   });
-  const phase1DiurnalAtm = phase1Open
-    ? computeDiurnalLightAtmosphere(
-        phase1InitialView === 'night_ritual' || phase1InitialView === 'night_slumber'
-          ? 'night'
-          : new Date(nowT + tzOffsetNow() * 60_000).getUTCHours(),
-        reduceMotionEnabled,
-      )
-    : null;
-  const statusBarStyle = phase1DiurnalAtm
-    ? phase1DiurnalAtm.phase === 'night'
+  // Bright hanji views (maru/sheet/outing/postcard/growth/seals/archive) always use dark status bar text;
+  // only dark night views (night_ritual/night_slumber) use light status bar text.
+  const statusBarStyle = phase1Open
+    ? phase1ActiveView === 'night_ritual' || phase1ActiveView === 'night_slumber'
       ? 'light'
       : 'dark'
     : baseStatusBarStyle;
+  useEffect(() => {
+    if (phase1Open) {
+      setPhase1ActiveView(phase1InitialView);
+    }
+    return () => undefined;
+  }, [phase1Open, phase1InitialView]);
   useEffect(() => {
     onStatusBarStyle?.(statusBarStyle);
   }, [statusBarStyle, onStatusBarStyle]);
@@ -1844,6 +1844,7 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
             onStampPostcard={handlePhase4StampPostcard}
             onExportArchiveBackup={handlePhase6ExportBackup}
             onRestoreArchiveBackup={handlePhase6RestoreBackup}
+            onActiveViewChange={setPhase1ActiveView}
             onCrisisTriggered={() => {
               ritualChoreographer.onCrisisGuardTriggered();
               const nextCrisis = markCrisisDay(crisisSessionRef.current, state.dayIndex);

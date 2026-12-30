@@ -450,7 +450,11 @@ export function computeInkGrindStrokePhysics(
 
   const rippleRadiusPx = round4(clamp(28 + normalizedVelocity * 56 + Math.min(safeStroke, 4) * 5, 24, 104));
   const prevSafe = Array.isArray(prevBuffer) ? prevBuffer : [];
-  const nextOrder = prevSafe.length > 0 ? prevSafe[prevSafe.length - 1]!.createdOrder + 1 : 1;
+  const rawLastOrder = prevSafe.length > 0 ? prevSafe[prevSafe.length - 1]!.createdOrder : 0;
+  const nextOrder =
+    Number.isFinite(rawLastOrder) && rawLastOrder >= 0
+      ? Math.floor(rawLastOrder) + 1
+      : prevSafe.length + 1;
   const uAngle = seededUnit(safeStroke * 131 + nextOrder * 37, 0);
   const angleDeg = round4(-42 + uAngle * 84);
   const lengthPx = round4(26 + normalizedVelocity * 38);
@@ -866,6 +870,7 @@ export function computeDiurnalLightAtmosphere(
 export type LivingInteractionKind =
   | 'maru_pet'
   | 'tea_pour'
+  | 'bojagi_pack'
   | 'bojagi_tie'
   | 'ink_grind'
   | 'hanji_line'
@@ -938,6 +943,7 @@ export interface LivingMotionController {
   ) => PetPhysicsResponse;
   readonly scheduleManagedTimeout: (fn: () => void, ms: number) => () => void;
   readonly registerStopHandle: (stopFn: () => void) => () => void;
+  readonly setChoreographer: (next: RitualChoreographer | null) => void;
   readonly resetCrisisHalt: () => void;
   readonly onCrisisGuardTriggered: () => void;
   readonly stopAll: () => void;
@@ -955,7 +961,7 @@ export function createLivingMotionController(
       : MIN_LIVING_COOLDOWN_MS;
   const setTimer = deps.setTimeout ?? ((fn, ms) => setTimeout(fn, ms));
   const clearTimer = deps.clearTimeout ?? ((id) => clearTimeout(id));
-  const choreographer = deps.choreographer ?? null;
+  let choreographer = deps.choreographer ?? null;
 
   let disposed = false;
   let crisisHalted = false;
@@ -1001,8 +1007,9 @@ export function createLivingMotionController(
       return { accepted: false, reason: 'invalid_timestamp', kind, choreographyTriggered: false };
     }
 
+    // Guard against clock regression (NTP/manual adjustment): if ts < prevTs, accept and re-baseline immediately
     const prevTs = lastTriggerAt.get(kind);
-    if (prevTs !== undefined && ts - prevTs < cooldownMs) {
+    if (prevTs !== undefined && ts >= prevTs && ts - prevTs < cooldownMs) {
       return { accepted: false, reason: 'cooldown', kind, choreographyTriggered: false };
     }
     lastTriggerAt.set(kind, ts);
@@ -1096,6 +1103,10 @@ export function createLivingMotionController(
     };
   };
 
+  const setChoreographer = (next: RitualChoreographer | null) => {
+    choreographer = next;
+  };
+
   const onCrisisGuardTriggered = () => {
     crisisHalted = true;
     stopAll();
@@ -1133,6 +1144,7 @@ export function createLivingMotionController(
     recordPet,
     scheduleManagedTimeout,
     registerStopHandle,
+    setChoreographer,
     resetCrisisHalt,
     onCrisisGuardTriggered,
     stopAll,

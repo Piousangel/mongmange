@@ -1,10 +1,9 @@
 // Phase 7 React Hook bridging pure livingMotion physics engine with React Native Animated lifecycle.
-// - Guarantees zero memory leaks on unmount (stops every Animated handle + clears every timer).
-// - Enforces single-trigger audio/haptic sync with Phase 5 RitualChoreographer.
+// - Guarantees zero memory leaks on unmount (clears every timer & registered stop handle).
+// - Enforces single-trigger audio/haptic sync with Phase 5 RitualChoreographer (dynamically synced on prop updates).
 // - Supports K3 109 0ms immediate halt (haltForCrisis) clearing particles, trails, timers, and animations.
 // - Uses only useState + useEffect so both React Fiber and lightweight hook harnesses stay 100% compatible.
 import { useEffect, useState } from 'react';
-import type { Animated } from 'react-native';
 import {
   computeBojagiFoldPhysics,
   computeSealStampPhysics,
@@ -12,6 +11,7 @@ import {
   type BojagiFoldPhase,
   type BojagiFoldPhysics,
   type InkGrindStrokePhysics,
+  type LivingInteractionKind,
   type LivingMotionController,
   type PetBounds,
   type PetPhysicsResponse,
@@ -57,7 +57,6 @@ export interface LivingMotionHookApi {
     sealId: string,
     pageItemCount?: number,
   ) => SealStampPhysics | null;
-  readonly startManagedAnimation: (anim: Animated.CompositeAnimation | null | undefined) => void;
   readonly haltForCrisis: () => void;
   readonly clearAllVisuals: () => void;
 }
@@ -79,6 +78,9 @@ export function useLivingMotion({
     seed: 1,
   }));
 
+  // Keep latest choreographer reference synced dynamically across prop updates
+  box.controller.setChoreographer(choreographer ?? null);
+
   const [petResponse, setPetResponse] = useState<PetPhysicsResponse | null>(null);
   const [petPulseKey, setPetPulseKey] = useState(0);
   const [inkResponse, setInkResponse] = useState<InkGrindStrokePhysics | null>(null);
@@ -89,7 +91,7 @@ export function useLivingMotion({
   const [sealPulseKey, setSealPulseKey] = useState(0);
   const [crisisHalted, setCrisisHalted] = useState(false);
 
-  // Stop all active animations & timers cleanly on unmount
+  // Stop all active handles & timers cleanly on unmount
   useEffect(() => {
     const ctrl = box.controller;
     return () => {
@@ -106,32 +108,23 @@ export function useLivingMotion({
     return () => undefined;
   }, [box, quiet]);
 
-  const startManagedAnimation = (anim: Animated.CompositeAnimation | null | undefined) => {
-    if (!anim) return;
-    const unregister = box.controller.registerStopHandle(() => {
-      anim.stop();
-    });
-    anim.start(() => {
-      unregister();
-    });
-  };
-
   const triggerPet = (
     touchX: number,
     touchY: number,
     bounds: PetBounds,
     syncChoreographer = true,
   ): PetPhysicsResponse | null => {
+    if (quiet || crisisHalted) return null;
     const gate = box.controller.triggerInteraction('maru_pet', {
       reduceMotion,
-      quietMode: quiet,
+      quietMode: false,
       audioEnabled,
       hapticsEnabled,
       syncChoreographer,
     });
     if (!gate.accepted) return null;
     box.seed += 1;
-    const resp = box.controller.recordPet(touchX, touchY, bounds, reduceMotion || quiet, box.seed);
+    const resp = box.controller.recordPet(touchX, touchY, bounds, reduceMotion, box.seed);
     setPetResponse(resp);
     setPetPulseKey((k) => k + 1);
     return resp;
@@ -142,15 +135,16 @@ export function useLivingMotion({
     strokeIndex: number,
     syncChoreographer = false,
   ): InkGrindStrokePhysics | null => {
+    if (quiet || crisisHalted) return null;
     const gate = box.controller.triggerInteraction('ink_grind', {
       reduceMotion,
-      quietMode: quiet,
+      quietMode: false,
       audioEnabled,
       hapticsEnabled,
       syncChoreographer,
     });
     if (!gate.accepted) return null;
-    const resp = box.controller.recordInkGrind(velocity, strokeIndex, reduceMotion || quiet);
+    const resp = box.controller.recordInkGrind(velocity, strokeIndex, reduceMotion);
     setInkResponse(resp);
     setInkPulseKey((k) => k + 1);
     return resp;
@@ -161,16 +155,22 @@ export function useLivingMotion({
     itemCount: number,
     syncChoreographer = false,
   ): BojagiFoldPhysics | null => {
-    const interactionKind = phase === 'refreshment_offer' ? 'tea_pour' : 'bojagi_tie';
+    if (quiet || crisisHalted) return null;
+    const interactionKind: LivingInteractionKind =
+      phase === 'refreshment_offer'
+        ? 'tea_pour'
+        : phase === 'packing'
+          ? 'bojagi_pack'
+          : 'bojagi_tie';
     const gate = box.controller.triggerInteraction(interactionKind, {
       reduceMotion,
-      quietMode: quiet,
+      quietMode: false,
       audioEnabled,
       hapticsEnabled,
       syncChoreographer,
     });
     if (!gate.accepted) return null;
-    const resp = computeBojagiFoldPhysics(phase, itemCount, reduceMotion || quiet);
+    const resp = computeBojagiFoldPhysics(phase, itemCount, reduceMotion);
     setBojagiResponse(resp);
     setBojagiPulseKey((k) => k + 1);
     return resp;
@@ -180,15 +180,16 @@ export function useLivingMotion({
     sealId: string,
     pageItemCount = 6,
   ): SealStampPhysics | null => {
+    if (quiet || crisisHalted) return null;
     const gate = box.controller.triggerInteraction('seal_stamp', {
       reduceMotion,
-      quietMode: quiet,
+      quietMode: false,
       audioEnabled,
       hapticsEnabled,
       syncChoreographer: false,
     });
     if (!gate.accepted) return null;
-    const resp = computeSealStampPhysics(sealId, reduceMotion || quiet, pageItemCount);
+    const resp = computeSealStampPhysics(sealId, reduceMotion, pageItemCount);
     setSealResponse(resp);
     setSealPulseKey((k) => k + 1);
     return resp;
@@ -225,7 +226,6 @@ export function useLivingMotion({
     triggerInkGrind,
     triggerBojagiPhase,
     triggerSealStamp,
-    startManagedAnimation,
     haltForCrisis,
     clearAllVisuals,
   };

@@ -112,24 +112,41 @@ export function RefreshmentCareSheet({
   const offerSpec = computeBojagiFoldPhysics('refreshment_offer', 1, reduceMotion);
   const AnimView = Animated?.View ?? View;
   const sheetBounceStyle =
-    !quiet && bounceBox.val && !reduceMotion
-      ? {
-          transform: [
-            {
-              scaleX: bounceBox.val.interpolate({
-                inputRange: [0, 1],
-                outputRange: [1, offerSpec.bounceScaleX],
-              }),
-            },
-            {
-              scaleY: bounceBox.val.interpolate({
-                inputRange: [0, 1],
-                outputRange: [1, offerSpec.bounceScaleY],
-              }),
-            },
-          ],
-        }
+    !quiet && bounceBox.val
+      ? reduceMotion
+        ? {
+            opacity: bounceBox.val.interpolate({
+              inputRange: [0, 1],
+              outputRange: [1, 0.9],
+            }),
+          }
+        : {
+            transform: [
+              {
+                scaleX: bounceBox.val.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [1, offerSpec.bounceScaleX],
+                }),
+              },
+              {
+                scaleY: bounceBox.val.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [1, offerSpec.bounceScaleY],
+                }),
+              },
+            ],
+          }
       : undefined;
+
+  const reducedGlowStyle =
+    !quiet && reduceMotion && bounceBox.val
+      ? {
+          opacity: bounceBox.val.interpolate({
+            inputRange: [0, 1],
+            outputRange: [0, offerSpec.warmthHaloOpacity],
+          }),
+        }
+      : { opacity: 0 };
 
   const primaryVisitor = quiet ? null : (dayVisits.visitors[0] ?? null);
   const friendEchoLine =
@@ -148,6 +165,13 @@ export function RefreshmentCareSheet({
   return (
     <AnimView style={[styles.sheetAnchor, { bottom: bottomOffset }, sheetBounceStyle]} testID="phase1-refreshment-care-sheet">
       <View style={[styles.sheetOuter, HANJI_DEPTH_STYLES.dockOuter]}>
+        {!quiet && reduceMotion && (
+          <AnimView
+            pointerEvents="none"
+            style={[styles.reducedWarmGlow, reducedGlowStyle]}
+            testID="phase7-refreshment-reduced-glow"
+          />
+        )}
         <View style={[styles.sheetInner, HANJI_DEPTH_STYLES.innerHighlight]}>
           {/* 상단 제목 + 실시간 반응 한 줄 + 닫기 (44x44) */}
           <View style={styles.headerRow}>
@@ -390,5 +414,13 @@ const styles = StyleSheet.create({
     fontFamily: SANS,
     fontSize: 11,
     color: PHASE1_PALETTE.inkSub,
+  },
+  reducedWarmGlow: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: 'rgba(240, 212, 168, 0.42)',
   },
 });

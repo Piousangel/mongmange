@@ -26,7 +26,10 @@ import {
   type Phase1RaisingState,
   type RitualChoreographer,
 } from '../../raising';
-import { InkGrindLivingTrailLayer } from '../../raising/LivingStagingOverlay';
+import {
+  DiurnalAtmosphereBreathLayer,
+  InkGrindLivingTrailLayer,
+} from '../../raising/LivingStagingOverlay';
 import { useLivingMotion } from '../../raising/useLivingMotion';
 import { KText, SANS, SERIF, track } from '../../ui/type';
 import {
@@ -205,7 +208,6 @@ export function NightInkstoneRitualView({
       triggerK3Guard();
       return;
     }
-    livingMotion.triggerInkGrind(760, Math.max(1, grindStrokes), false);
     activeChoreographer.triggerRitual('hanji_line', {
       quietMode: effectiveQuiet,
       reduceMotion,
@@ -237,12 +239,21 @@ export function NightInkstoneRitualView({
         accessibilityIgnoresInvertColors
       />
 
-      {/* 좌측 한지 호롱불 촛불 숨결 글로우(화로 효과 · 0-누끼 · 0px 가림) */}
+      {/* Phase 7 밤 벼루 유기적 달빛 호흡 레이어 (배경 위 · HUD 아래 zIndex: 1 · K3 시 0ms 정지) */}
+      <DiurnalAtmosphereBreathLayer
+        hourOrPhase="night_ritual"
+        quiet={effectiveQuiet}
+        reduceMotion={reduceMotion}
+        crisisHalted={livingMotion.crisisHalted || showK3Overlay}
+      />
+
+      {/* 좌측 한지 호롱불 촛불 숨결 글로우(화로 효과 · 0-누끼 · 0px 가림 · K3 시 0ms 정지) */}
       <NightLanternBreathLayer
         variant="ritual"
         viewportW={viewportW}
         viewportH={viewportH}
         quiet={effectiveQuiet}
+        crisisHalted={livingMotion.crisisHalted || showK3Overlay}
         reduceMotionOverride={reduceMotion}
       />
 
@@ -324,6 +335,7 @@ export function NightInkstoneRitualView({
           grindStrokes={grindStrokes}
           bloomPulseKey={bloomPulseKey}
           quiet={effectiveQuiet}
+          crisisHalted={livingMotion.crisisHalted || showK3Overlay}
           reduceMotionOverride={reduceMotion}
         />
         <InkGrindLivingTrailLayer

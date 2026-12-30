@@ -23,7 +23,7 @@ import {
   type SeasonalMicroMoment,
   type SelectedMungsilDialogue,
 } from '../../raising';
-import { MaruPetLivingOverlay } from '../../raising/LivingStagingOverlay';
+import { DiurnalAtmosphereBreathLayer, MaruPetLivingOverlay } from '../../raising/LivingStagingOverlay';
 import { useLivingMotion } from '../../raising/useLivingMotion';
 import { KText, SANS, SERIF, track } from '../../ui/type';
 import {
@@ -51,6 +51,7 @@ export interface MaruHomeViewProps {
   readonly audioEnabled?: boolean;
   readonly hapticsEnabled?: boolean;
   readonly choreographer?: RitualChoreographer;
+  readonly diurnalHourOrPhase?: number | string;
   readonly refreshmentPulseKey?: number;
   readonly carePulseKey?: number;
   readonly overlayOpen?: boolean;
@@ -122,6 +123,7 @@ export function MaruHomeView({
   audioEnabled = true,
   hapticsEnabled = true,
   choreographer,
+  diurnalHourOrPhase = 'day',
   refreshmentPulseKey = 0,
   carePulseKey = 0,
   overlayOpen = false,
@@ -249,6 +251,13 @@ export function MaruHomeView({
         testID="phase3-ambient-tint-layer"
       />
 
+      {/* Phase 7 낮->황혼->밤 유기적 빛·호흡 전환 레이어 (배경 위 · HUD 아래 zIndex: 1 단일 배치, WCAG 텍스트 0% 가림) */}
+      <DiurnalAtmosphereBreathLayer
+        hourOrPhase={diurnalHourOrPhase}
+        quiet={quiet}
+        reduceMotion={reduceMotion}
+      />
+
       {/* 낮 마루 화로 효과: 소반 찻잔 찻김 2가닥(4.4s) + 창호지 마당 햇살 꽃잎 티끌 2개(0px 가림) */}
       <MaruAmbientCraftLayer
         viewportW={viewportW}
@@ -257,8 +266,8 @@ export function MaruHomeView({
         reduceMotionOverride={reduceMotion}
       />
 
-      {/* Phase 7 마루 몽망이 직접 쓰다듬기 터치/스트로크 영역 (HUD 아래 zIndex: 2, brush_pet 단일 동기) */}
-      {!overlayOpen && (
+      {/* Phase 7 마루 몽망이 직접 쓰다듬기 터치/스트로크 영역 (HUD 아래 zIndex: 2, brush_pet 단일 동기, quiet 시 비노출) */}
+      {!overlayOpen && !quiet && (
         <View
           onMoveShouldSetResponder={() => !overlayOpen && !quiet}
           onResponderMove={(evt) => {

@@ -190,6 +190,7 @@ export interface Phase1RaisingShellProps {
   ) => boolean | Promise<boolean> | void;
   readonly onRestoreArchiveBackup?: (result: RestoreHanjiBackupResult) => void;
   readonly onCrisisTriggered?: () => void;
+  readonly onActiveViewChange?: (view: Phase1ViewMode) => void;
   readonly onBackToClassic?: () => void;
 }
 
@@ -220,6 +221,7 @@ export function Phase1RaisingShell({
   onExportArchiveBackup,
   onRestoreArchiveBackup,
   onCrisisTriggered,
+  onActiveViewChange,
   onBackToClassic,
 }: Phase1RaisingShellProps) {
   const [view, setView] = useState<Phase1ViewMode>(initialView);
@@ -254,6 +256,11 @@ export function Phase1RaisingShell({
       ? Math.round(tzOffsetMin)
       : -(new Date(liveNowMs).getTimezoneOffset());
   const effectiveQuiet = quiet || nightQuietGuard;
+
+  useEffect(() => {
+    onActiveViewChange?.(view);
+    return () => undefined;
+  }, [view, onActiveViewChange]);
 
   useEffect(() => {
     activeChoreographer.setQuietMode(effectiveQuiet);
@@ -740,17 +747,10 @@ export function Phase1RaisingShell({
     const shifted = new Date(liveNowMs + resolvedTzOffsetMin * 60_000);
     return shifted.getUTCHours() + shifted.getUTCMinutes() / 60;
   }, [liveNowMs, resolvedTzOffsetMin]);
-  const diurnalHourOrPhase: number | string =
-    view === 'night_ritual' || view === 'night_slumber' ? 'night' : localHour;
 
   return (
     <View style={styles.root} testID="phase1-raising-shell">
-      <HanjiCrossfadeStage
-        stageKey={stageKey}
-        diurnalHourOrPhase={diurnalHourOrPhase}
-        quiet={effectiveQuiet}
-        reduceMotionOverride={reduceMotion}
-      >
+      <HanjiCrossfadeStage stageKey={stageKey} reduceMotionOverride={reduceMotion}>
         {(view === 'maru' || view === 'sheet') && (
           <View style={styles.fill}>
             <MaruHomeView
@@ -769,6 +769,7 @@ export function Phase1RaisingShell({
               audioEnabled={audioEnabled}
               hapticsEnabled={hapticsEnabled}
               choreographer={activeChoreographer}
+              diurnalHourOrPhase={localHour}
               refreshmentPulseKey={refreshmentPulseKey}
               carePulseKey={carePulseKey}
               overlayOpen={view === 'sheet' || showOnboardingOverlay}
@@ -859,6 +860,7 @@ export function Phase1RaisingShell({
             audioEnabled={audioEnabled}
             hapticsEnabled={hapticsEnabled}
             choreographer={activeChoreographer}
+            diurnalHourOrPhase={localHour}
             locale={activeLocale}
             onDepartOuting={handleDepartOuting}
             onClaimOuting={handleClaimOuting}

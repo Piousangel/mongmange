@@ -155,11 +155,24 @@ import { scheduleDayFriendVisits } from '../friendVisits';
 import { getOutingStatus } from '../bojagiOuting';
 import { Phase1RaisingShell } from '../../screens/phase1/Phase1RaisingShell';
 import { InkSealAlbumSheet } from '../../screens/phase1/InkSealAlbumSheet';
+import { RefreshmentCareSheet } from '../../screens/phase1/RefreshmentCareSheet';
 import { HanjiMemoryArchiveSheet } from '../HanjiMemoryArchiveSheet';
 import { NightInkstoneRitualView } from '../../screens/phase2/NightInkstoneRitualView';
 import { NightHanjiSlumberView } from '../../screens/phase2/NightHanjiSlumberView';
+import {
+  HanjiCrossfadeStage,
+  InkstoneWatercolorBloomLayer,
+  NightLanternBreathLayer,
+} from '../../screens/phase2/AmbientCraftLayers';
 import { BojagiOutingView, OutingReturnPostcardView } from '../../screens/phase1/BojagiOutingView';
 import { MaruHomeView } from '../../screens/phase1/MaruHomeView';
+import {
+  BojagiFoldLivingLayer,
+  DiurnalAtmosphereBreathLayer,
+  HanjiPageUnfoldStage,
+  MaruPetLivingOverlay,
+  SealStampLivingOverlay,
+} from '../LivingStagingOverlay';
 import { setLanguagePref } from '../../i18n';
 
 const MOBILE_ROOT = path.resolve(__dirname, '../../..');
@@ -778,5 +791,374 @@ describe('Phase 7 Real App Wiring & Zero-Policy-Regression Checks', () => {
     // Verify GameApp wires live diurnal/Phase 7 staging continuity
     const gameAppSrc = readFileSync(path.join(MOBILE_ROOT, 'src/game/GameApp.tsx'), 'utf8');
     expect(gameAppSrc).toContain('Phase1RaisingShell');
+  });
+});
+
+describe('Phase 7 Round 2 Red-Team QA Regression Suite (H1-H4, M1-M4, L1-L3)', () => {
+  afterEach(() => {
+    setLanguagePref('ko');
+    vi.restoreAllMocks();
+  });
+
+  it('[H-1] places DiurnalAtmosphereBreathLayer strictly below HUD without double-stacking in NightHanjiSlumberView and syncs GameApp StatusBar by active view', () => {
+    const store = createPhase1RaisingStore();
+    const state = store.getState();
+    const nowMs = Date.UTC(2026, 11, 30, 9, 0, 0); // 18:00 KST twilight
+
+    // HanjiCrossfadeStage must NOT overlay DiurnalAtmosphereBreathLayer after children over HUD
+    const crossfadeHtml = renderToStaticMarkup(
+      React.createElement(HanjiCrossfadeStage, {
+        stageKey: 'maru',
+        children: React.createElement('div', { 'data-testid': 'child-hud' }),
+      }),
+    );
+    expect(crossfadeHtml).not.toContain('phase7-diurnal-atmosphere-layer');
+
+    // MaruHomeView renders diurnal atmosphere BEFORE phase1-top-hud (strictly below HUD)
+    const growth = evaluateGrowthState({
+      cumulativeDays: state.care.activeDayKeys.length,
+      affinity: state.care.affinity,
+      previousStage: state.growthStage,
+      lockedBranch: state.lockedBranch,
+      seasonalBranchOverride: state.seasonalBranchOverride,
+    });
+    const dayVisits = scheduleDayFriendVisits({
+      ledger: state.friendVisits,
+      recentRefreshmentId: state.care.recentRefreshmentId,
+      companionMeetCounts: state.outingArchive.companionMeetCounts,
+      nowMs,
+      tzOffsetMin: 540,
+      quiet: false,
+    });
+    const outingStatus = getOutingStatus(state.activeOuting, nowMs);
+    const maruHtml = renderToStaticMarkup(
+      React.createElement(MaruHomeView, {
+        growth,
+        teaAroma: state.care.teaAroma,
+        heartWarmth: state.care.heartWarmth,
+        dayVisits,
+        outingStatus,
+        activeReactionLine: null,
+        diurnalHourOrPhase: 18,
+        onOpenRefreshment: () => undefined,
+        onOpenCare: () => undefined,
+        onOpenOuting: () => undefined,
+        onOpenGrowth: () => undefined,
+        onGreetVisitor: () => undefined,
+      }),
+    );
+    const diurnalIdx = maruHtml.indexOf('phase7-diurnal-atmosphere-layer');
+    const topHudIdx = maruHtml.indexOf('phase1-top-hud');
+    expect(diurnalIdx).toBeGreaterThan(-1);
+    expect(topHudIdx).toBeGreaterThan(diurnalIdx);
+
+    // Phase1RaisingShell in night_slumber renders DiurnalAtmosphereBreathLayer EXACTLY ONCE (zero double-stacking)
+    const slumberShellHtml = renderToStaticMarkup(
+      React.createElement(Phase1RaisingShell, {
+        store,
+        enableOnboarding: false,
+        initialView: 'night_slumber',
+        initialNowMs: nowMs,
+        tzOffsetMin: 540,
+      }),
+    );
+    const diurnalMatches = slumberShellHtml.match(/phase7-diurnal-atmosphere-layer/g) ?? [];
+    expect(diurnalMatches).toHaveLength(1);
+
+    // Light sheets (seals / archive) have zero diurnal veil over WCAG text
+    const archiveShellHtml = renderToStaticMarkup(
+      React.createElement(Phase1RaisingShell, {
+        store,
+        enableOnboarding: false,
+        initialView: 'archive',
+        initialNowMs: nowMs,
+        tzOffsetMin: 540,
+      }),
+    );
+    expect(archiveShellHtml).not.toContain('phase7-diurnal-atmosphere-layer');
+
+    // GameApp tracks active view via onActiveViewChange rather than static phase1InitialView
+    const gameAppSrc = readFileSync(path.join(MOBILE_ROOT, 'src/game/GameApp.tsx'), 'utf8');
+    expect(gameAppSrc).toContain('onActiveViewChange');
+    expect(gameAppSrc).toContain('phase1ActiveView');
+  });
+
+  it('[H-2] keeps SealStampLivingOverlay spec memoized and prevents spontaneous re-trigger on parent re-renders', () => {
+    const overlaySrc = readFileSync(
+      path.join(MOBILE_ROOT, 'src/raising/LivingStagingOverlay.tsx'),
+      'utf8',
+    );
+    // SealStampLivingOverlay must memoize spec and guard by pulseKey/sealId rather than raw unstable spec ref
+    expect(overlaySrc).toContain('useMemo');
+    expect(overlaySrc).not.toContain('[pulseKey, sealId, quiet, reduceMotion, spec]');
+
+    // InkSealAlbumSheet starts at stampPulseKey = 0 (no spontaneous stamp animation on cold open)
+    const albumSrc = readFileSync(
+      path.join(MOBILE_ROOT, 'src/screens/phase1/InkSealAlbumSheet.tsx'),
+      'utf8',
+    );
+    expect(albumSrc).toContain('useState<number>(0)');
+
+    const html = renderToStaticMarkup(
+      React.createElement(SealStampLivingOverlay, {
+        sealId: 'seal_outing_gyeongju',
+        pulseKey: 0,
+        children: React.createElement('div', { 'data-testid': 'seal-body' }),
+      }),
+    );
+    expect(html).toContain('phase7-seal-stamp-bleed-layer');
+  });
+
+  it('[H-3] implements organic crossfade using transitionDurationMs and renders glowHex horizon glow in DiurnalAtmosphereBreathLayer', () => {
+    const overlaySrc = readFileSync(
+      path.join(MOBILE_ROOT, 'src/raising/LivingStagingOverlay.tsx'),
+      'utf8',
+    );
+    expect(overlaySrc).toContain('atm.transitionDurationMs');
+    expect(overlaySrc).toContain('atm.glowHex');
+    expect(overlaySrc).toContain('atm.glowOpacity');
+
+    const diurnalHtml = renderToStaticMarkup(
+      React.createElement(DiurnalAtmosphereBreathLayer, {
+        hourOrPhase: 'twilight',
+        quiet: false,
+        reduceMotion: false,
+      }),
+    );
+    expect(diurnalHtml).toContain('phase7-diurnal-atmosphere-layer');
+    expect(diurnalHtml).toContain('phase7-diurnal-glow-layer');
+  });
+
+  it('[H-4] halts NightLanternBreathLayer, InkstoneWatercolorBloomLayer, and DiurnalAtmosphereBreathLayer at 0ms when K3 crisisHalted is active', () => {
+    const ambientSrc = readFileSync(
+      path.join(MOBILE_ROOT, 'src/screens/phase2/AmbientCraftLayers.tsx'),
+      'utf8',
+    );
+    const ritualSrc = readFileSync(
+      path.join(MOBILE_ROOT, 'src/screens/phase2/NightInkstoneRitualView.tsx'),
+      'utf8',
+    );
+    expect(ambientSrc).toContain('crisisHalted');
+    expect(ritualSrc).toContain('crisisHalted={livingMotion.crisisHalted || showK3Overlay}');
+
+    // DiurnalAtmosphereBreathLayer returns empty when crisisHalted=true
+    const haltedDiurnal = renderToStaticMarkup(
+      React.createElement(DiurnalAtmosphereBreathLayer, {
+        hourOrPhase: 'night',
+        crisisHalted: true,
+      }),
+    );
+    expect(haltedDiurnal).toBe('');
+
+    // Lantern & Bloom render safely in halted static state
+    const haltedLantern = renderToStaticMarkup(
+      React.createElement(NightLanternBreathLayer, {
+        variant: 'ritual',
+        viewportW: 390,
+        viewportH: 844,
+        crisisHalted: true,
+      }),
+    );
+    expect(haltedLantern).toContain('phase2-lantern-breath-ritual');
+
+    const haltedBloom = renderToStaticMarkup(
+      React.createElement(InkstoneWatercolorBloomLayer, {
+        washRgb: [46, 82, 72],
+        grindStrokes: 2,
+        bloomPulseKey: 2,
+        crisisHalted: true,
+      }),
+    );
+    expect(haltedBloom).toContain('phase2-inkwell-bloom-layer');
+  });
+
+  it('[M-1] animates HanjiPageUnfoldStage on initial mount and wires per-card HanjiStaggerItem in HanjiMemoryArchiveSheet', () => {
+    const overlaySrc = readFileSync(
+      path.join(MOBILE_ROOT, 'src/raising/LivingStagingOverlay.tsx'),
+      'utf8',
+    );
+    expect(overlaySrc).toContain('HanjiStaggerItem');
+    expect(overlaySrc).not.toContain('if (prevKeyRef.current === unfoldKey)');
+
+    const store = createPhase1RaisingStore();
+    const state = store.getState();
+    const nowMs = Date.UTC(2026, 11, 30, 9, 0, 0);
+    const archiveHtml = renderToStaticMarkup(
+      React.createElement(HanjiMemoryArchiveSheet, {
+        raisingState: state,
+        nightEntries: [
+          {
+            dateKey: '2026-12-30',
+            stoneId: 'celadon',
+            grindStrokes: 2,
+            whisperText: 'calm night',
+            ambientId: 'quiet',
+            linkedFriendId: null,
+            linkedDestinationId: null,
+            createdAtMs: nowMs,
+          },
+        ],
+        nowMs,
+        onBackToMaru: () => undefined,
+      }),
+    );
+    expect(archiveHtml).toContain('phase7-hanji-page-unfold-stage');
+    expect(archiveHtml).toContain('phase7-hanji-stagger-item-0');
+
+    const unfoldHtml = renderToStaticMarkup(
+      React.createElement(HanjiPageUnfoldStage, {
+        unfoldKey: 'open-1',
+        children: React.createElement('div', { 'data-testid': 'page-body' }),
+      }),
+    );
+    expect(unfoldHtml).toContain('phase7-hanji-page-unfold-stage');
+  });
+
+  it('[M-2] wires staggered ear(48ms)/tail(88ms)/particles(34ms), bojagi 4-corner stagger & departing lift, separates packing/tying cooldowns, and removes aura opacity-0 dip', () => {
+    // Cooldown separation: bojagi_pack followed 20ms later by bojagi_tie MUST both be accepted
+    let nowMs = 20_000;
+    const ctrl = createLivingMotionController({ now: () => nowMs });
+    const packRes = ctrl.triggerInteraction('bojagi_pack', { nowMs });
+    expect(packRes.accepted).toBe(true);
+    nowMs += 20;
+    const tieRes = ctrl.triggerInteraction('bojagi_tie', { nowMs });
+    expect(tieRes.accepted).toBe(true);
+
+    // Overlay source wires tailDelayMs, particle delayMs/durationMs, bojagi corner.delayMs & departureLiftY, and removes [-0.35, 0, 1] -> [0.18, 0, ...] opacity dip
+    const overlaySrc = readFileSync(
+      path.join(MOBILE_ROOT, 'src/raising/LivingStagingOverlay.tsx'),
+      'utf8',
+    );
+    expect(overlaySrc).toContain('response.tailDelayMs');
+    expect(overlaySrc).toContain('p.delayMs');
+    expect(overlaySrc).toContain('p.durationMs');
+    expect(overlaySrc).toContain('corner.delayMs');
+    expect(overlaySrc).toContain('spec.departureLiftY');
+    expect(overlaySrc).not.toContain('outputRange: [0.18, 0,');
+
+    const bojagiSrc = readFileSync(
+      path.join(MOBILE_ROOT, 'src/screens/phase1/BojagiOutingView.tsx'),
+      'utf8',
+    );
+    expect(bojagiSrc).toContain("'departing'");
+
+    // Render smoke check for MaruPetLivingOverlay & BojagiFoldLivingLayer with active responses
+    const petResp = computePetPhysicsResponse(200, 320, { x: 40, y: 200, width: 300, height: 240 }, false, 3);
+    const petHtml = renderToStaticMarkup(
+      React.createElement(MaruPetLivingOverlay, {
+        response: petResp,
+        pulseKey: 1,
+        anchorX: 190,
+        anchorY: 320,
+      }),
+    );
+    expect(petHtml).toContain('phase7-maru-ear-recoil');
+    expect(petHtml).toContain('phase7-maru-tail-recoil');
+
+    const foldResp = computeBojagiFoldPhysics('departing', 2, false);
+    const foldHtml = renderToStaticMarkup(
+      React.createElement(BojagiFoldLivingLayer, {
+        response: foldResp,
+        pulseKey: 1,
+      }),
+    );
+    expect(foldHtml).toContain('phase7-bojagi-corner-topLeft');
+    expect(foldHtml).toContain('phase7-bojagi-corner-bottomRight');
+  });
+
+  it('[M-3] connects RefreshmentCareSheet reduceMotion=true warm opacity fallback layer to the rendered view', () => {
+    const html = renderToStaticMarkup(
+      React.createElement(RefreshmentCareSheet, {
+        teaAroma: 1,
+        heartWarmth: 1,
+        recentRefreshmentId: 'yuja_tea',
+        dayVisits: { slot: 'day', dayKey: 20452, visitors: [] },
+        reactionLine: null,
+        reduceMotion: true,
+        quiet: false,
+        onServeRefreshment: () => undefined,
+        onGentleCare: () => undefined,
+        onClose: () => undefined,
+      }),
+    );
+    expect(html).toContain('phase7-refreshment-reduced-glow');
+  });
+
+  it('[M-4] recovers immediately when system clock moves backward instead of locking cooldown permanently', () => {
+    const ctrl = createLivingMotionController({ cooldownMs: 120 });
+    const first = ctrl.triggerInteraction('maru_pet', { nowMs: 10_000 });
+    expect(first.accepted).toBe(true);
+
+    // Clock jumps backward by 500ms (NTP/timezone adjustment) -> must accept & re-baseline
+    const regressed = ctrl.triggerInteraction('maru_pet', { nowMs: 9_500 });
+    expect(regressed.accepted).toBe(true);
+
+    // Subsequent rapid spam within 120ms of new baseline (9_500) is still throttled properly
+    const spamAfter = ctrl.triggerInteraction('maru_pet', { nowMs: 9_550 });
+    expect(spamAfter.accepted).toBe(false);
+    expect(spamAfter.reason).toBe('cooldown');
+  });
+
+  it('[L-1, L-2, L-3] guards NaN createdOrder in prevBuffer, removes dead startManagedAnimation & quiet pet pressable, and drops pre-unmount ink trigger', () => {
+    // [L-1] Corrupted prevBuffer with createdOrder: NaN must not propagate NaN
+    const corrupted: readonly InkTrailAfterimage[] = [
+      {
+        id: 'corrupt-0',
+        strokeIndex: 1,
+        angleDeg: 0,
+        lengthPx: 30,
+        opacity: 0.2,
+        spreadScale: 1,
+        createdOrder: Number.NaN,
+      },
+    ];
+    const safeInk = computeInkGrindStrokePhysics(480, 2, false, corrupted);
+    const latest = safeInk.brushTrails[safeInk.brushTrails.length - 1]!;
+    expect(Number.isFinite(latest.createdOrder)).toBe(true);
+    expect(latest.id).not.toContain('NaN');
+
+    // [L-2] useLivingMotion removes unused startManagedAnimation & keeps choreographer ref synced
+    const hookSrc = readFileSync(
+      path.join(MOBILE_ROOT, 'src/raising/useLivingMotion.ts'),
+      'utf8',
+    );
+    expect(hookSrc).not.toContain('startManagedAnimation');
+    expect(hookSrc).toContain('setChoreographer');
+
+    // [L-3] MaruHomeView hides pet pressable when quiet=true
+    const store = createPhase1RaisingStore();
+    const state = store.getState();
+    const nowMs = Date.UTC(2026, 11, 30, 9, 0, 0);
+    const growth = evaluateGrowthState({
+      cumulativeDays: state.care.activeDayKeys.length,
+      affinity: state.care.affinity,
+      previousStage: state.growthStage,
+      lockedBranch: state.lockedBranch,
+      seasonalBranchOverride: state.seasonalBranchOverride,
+    });
+    const quietMaruHtml = renderToStaticMarkup(
+      React.createElement(MaruHomeView, {
+        growth,
+        teaAroma: 0,
+        heartWarmth: 0,
+        dayVisits: { slot: 'day', dayKey: 20452, visitors: [] },
+        outingStatus: getOutingStatus(state.activeOuting, nowMs),
+        activeReactionLine: null,
+        quiet: true,
+        onOpenRefreshment: () => undefined,
+        onOpenCare: () => undefined,
+        onOpenOuting: () => undefined,
+        onOpenGrowth: () => undefined,
+        onGreetVisitor: () => undefined,
+      }),
+    );
+    expect(quietMaruHtml).not.toContain('phase7-maru-pet-pressable');
+
+    // [L-3] NightInkstoneRitualView does not fire wasted triggerInkGrind(760) right before unmount
+    const ritualSrc = readFileSync(
+      path.join(MOBILE_ROOT, 'src/screens/phase2/NightInkstoneRitualView.tsx'),
+      'utf8',
+    );
+    expect(ritualSrc).not.toContain('triggerInkGrind(760');
   });
 });

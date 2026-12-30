@@ -58,7 +58,7 @@ export function InkSealAlbumSheet({
   const initialSelected: InkSealId =
     inkSeals.lastUnlockedSealId ?? unlockedList[0]?.id ?? INK_SEALS_LIST[0]!.id;
   const [selectedId, setSelectedId] = useState<InkSealId>(initialSelected);
-  const [stampPulseKey, setStampPulseKey] = useState<number>(1);
+  const [stampPulseKey, setStampPulseKey] = useState<number>(0);
 
   const selectedSpec = INK_SEALS_CATALOG[selectedId];
   const selectedUnlocked = inkSeals.unlockedAtById[selectedId] !== undefined;
@@ -105,7 +105,7 @@ export function InkSealAlbumSheet({
       </View>
 
       {/* 4범주 x 3종 한지 격자 (1px 폼박스 적층 0건 · Phase 7 한지 페이지 전개 + 인주 번짐 연출) */}
-      <HanjiPageUnfoldStage unfoldKey="seals-album-grid" reduceMotion={reduceMotion} quiet={quiet}>
+      <HanjiPageUnfoldStage unfoldKey={`seals-${unlockedCount}`} reduceMotion={reduceMotion} quiet={quiet}>
         <ScrollView
           style={styles.scroll}
           contentContainerStyle={styles.scrollContent}
