@@ -283,11 +283,13 @@ describe('외부 자원 0·자체 스크립트만·한영 짝·접근성', () =>
         const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
         const heroScripts = scripts.filter(([, a, body]) => /^\/js\/hero\.[0-9a-f]{10}\.js$/.test(/\ssrc="([^"]+)"/.exec(a)?.[1] ?? '') && /\bdefer\b/.test(a) && !body.trim());
         const utmScripts = scripts.filter(([, a, body]) => /\ssrc="\/js\/recruit-utm\.js"/.test(a) && /\bdefer\b/.test(a) && !body.trim());
+        const stagingScripts = scripts.filter(([, a, body]) => /\ssrc="\/js\/hero-staging\.js"/.test(a) && /\bdefer\b/.test(a) && !body.trim());
         const ldScripts = scripts.filter(([, a]) => /type="application\/ld\+json"/.test(a));
         expect(heroScripts).toHaveLength(1);
         expect(utmScripts).toHaveLength(1);
+        expect(stagingScripts).toHaveLength(1);
         expect(ldScripts).toHaveLength(1);
-        expect(scripts).toHaveLength(3);
+        expect(scripts).toHaveLength(4);
         expect(html).not.toMatch(/<link[^>]+rel="?(stylesheet|preload|preconnect|dns-prefetch)/i);
         expect(html).not.toMatch(/<(iframe|video|audio|object|embed)\b/i);
         expect(html).not.toMatch(/\s(src|srcset)="(?:https?:)?\/\//);

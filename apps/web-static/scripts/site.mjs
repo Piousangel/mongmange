@@ -241,7 +241,7 @@ const UI = {
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 const CSS = [
-  ':root{color-scheme:light;--paper:#EFE8DA;--paper-deep:#E5DCCB;--card:#F7F3EA;--ink:#1B1A18;--soft:#433E37;--line:#CFC6B4;--seal:#7A2013;--focus:#523B16}',
+  ':root{color-scheme:light;--paper:#EFE8DA;--paper-deep:#E5DCCB;--card:#F7F3EA;--ink:#1B1A18;--soft:#433E37;--line:#CFC6B4;--ui-border:#6D6456;--seal:#7A2013;--focus:#523B16}',
   '*{box-sizing:border-box}',
   'html{-webkit-text-size-adjust:100%}',
   'html,body{margin:0;background:var(--paper);color:var(--ink)}',
@@ -321,12 +321,18 @@ const HOME_CSS = [
   'body:has(.hero-stage) header,body:has(.hero-stage) main,body:has(.hero-stage) footer{max-width:58rem}',
   '.hero-actions{display:flex;flex-wrap:wrap;gap:.75rem;margin:0 0 .375rem}',
   '.hero-home{display:grid;grid-template-columns:minmax(0,1fr);gap:1.75rem;align-items:center;padding:.75rem 0 3.25rem}',
-  '.hero-stage{position:relative;margin:0 auto;width:100%;max-width:28rem;aspect-ratio:3/2;border-radius:1rem;overflow:hidden}',
+  '.hero-visual{display:flex;flex-direction:column;align-items:center;width:100%}',
+  '.hero-stage{position:relative;margin:0 auto;width:100%;max-width:28rem;min-height:3rem;min-width:3rem;aspect-ratio:3/2;border-radius:1rem;overflow:hidden;transform-origin:50% 85%}',
   '.hero-stage[role="button"]{cursor:pointer}',
   '.hero-stage:focus-visible{outline:3px solid var(--focus);outline-offset:4px}',
   '.hero-stage img{display:block;width:100%;height:100%;max-height:none;object-fit:contain;background:transparent;border-radius:0}',
   '.hero-stage[data-ready="1"] img{opacity:0}',
   '.hero-canvas{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}',
+  '.hero-ink-ripple{position:absolute;left:50%;top:56%;width:52%;aspect-ratio:1/1;border-radius:50%;border:2px solid var(--seal);opacity:0;transform:translate(-50%,-50%) scale(.45);pointer-events:none}',
+  '.hero-greeting{min-height:2.75rem;margin:.625rem auto 0;padding:.5rem 1rem;width:100%;max-width:26rem;display:flex;align-items:center;justify-content:center;text-align:center;font-size:.9375rem;line-height:1.45;color:var(--ink);background:var(--card);border:1.5px solid var(--ui-border);border-radius:1.25rem;opacity:0;transform:translateY(6px);pointer-events:none}',
+  '@media(max-width:24rem){.hero-greeting{min-height:3.25rem}}',
+  '.hero-greeting[data-visible="1"]{opacity:1;transform:none}',
+  '@keyframes inkRipple{0%{opacity:.52;transform:translate(-50%,-50%) scale(.45)}100%{opacity:0;transform:translate(-50%,-50%) scale(1.65)}}',
   '.hero-copy h1{font-size:clamp(2.25rem,5.4vw,3.375rem);line-height:1.14;margin:0 0 1rem;letter-spacing:-.028em}',
   '.hero-copy .tagline{font-size:clamp(1.25rem,2.3vw,1.5625rem);margin:0 0 .875rem}',
   '.hero-lead{margin:0 0 1.625rem;max-width:30rem}',
@@ -371,9 +377,11 @@ const HOME_CSS = [
   '@media(max-width:39.99rem){header{flex-wrap:nowrap;gap:.75rem;padding-top:.25rem;padding-bottom:.25rem}header .home{flex:0 0 auto;min-height:3rem;min-width:3rem;white-space:nowrap}header nav{flex:1 1 auto;min-width:0;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent);padding-block:.25rem}header nav::-webkit-scrollbar{display:none}header nav ul{flex-wrap:nowrap;gap:.75rem;font-size:.875rem;width:max-content;padding-right:2rem}header nav a{min-height:3rem;min-width:3rem;padding:.25rem .45rem;white-space:nowrap}main{padding-top:.75rem}.hero-home{gap:1rem;padding:.25rem 0 2.25rem}.hero-stage{max-width:16.5rem;max-height:11rem}.hero-copy h1{margin:0 0 .45rem}.hero-copy .tagline{margin:0 0 .5rem}.hero-lead{margin:0 0 .75rem}.ios-alt,.try-alt{margin:.125rem 0 0}}',
   '@media(max-width:30rem){.hero-actions .btn,.hero-actions .btn-sub,.actions .btn,.actions .btn-sub,.world-cards .card-link{width:100%}}',
   '@media(min-width:52rem){.hero-home{grid-template-columns:minmax(0,1.06fr) minmax(0,.94fr);gap:3.25rem;padding:3rem 0 4.75rem}.hero-stage{max-width:none}.home-sec{padding:4.5rem 0}.steps-cards,.trust-grid,.world-cards{grid-template-columns:repeat(3,minmax(0,1fr));gap:1.25rem}.not-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ire-frame{padding:2.25rem}.join-panel{padding:3rem 3rem 2.5rem;margin-top:2.5rem}}',
-  '@media (prefers-color-scheme: dark){:root{color-scheme:dark;--paper:#161513;--paper-deep:#100F0D;--card:#201E1B;--ink:#F3EDE2;--soft:#CFC6B8;--line:#3E3932;--seal:#F09483;--focus:#E2C285}body{background:radial-gradient(120% 70% at 50% 0%,#1E1C19 0%,var(--paper) 62%,var(--paper-deep) 100%)}.hero-stage{background:#EFE8DA;box-shadow:0 12px 36px rgba(0,0,0,.38)}.btn:hover{background:#DED6C8}.btn-sub:hover{background:#2A2723}}',
-  '@media (prefers-reduced-motion: no-preference) {.world-cards .card-link{transition:background-color .18s ease,color .18s ease}}',
-  '@media (prefers-reduced-motion: reduce) {.world-cards .card-link{transition:none}}',
+  '@media (prefers-color-scheme: dark){:root{color-scheme:dark;--paper:#161513;--paper-deep:#100F0D;--card:#201E1B;--ink:#F3EDE2;--soft:#CFC6B8;--line:#3E3932;--ui-border:#968D7E;--seal:#F09483;--focus:#E2C285}body{background:radial-gradient(120% 70% at 50% 0%,#1E1C19 0%,var(--paper) 62%,var(--paper-deep) 100%)}.hero-stage{background:#EFE8DA;box-shadow:0 12px 36px rgba(0,0,0,.38)}.hero-ink-ripple{border-color:#7A2013}.btn:hover{background:#DED6C8}.btn-sub:hover{background:#2A2723}}',
+  '@media (prefers-reduced-motion: no-preference) {.world-cards .card-link{transition:background-color .18s ease,color .18s ease}.hero-stage{transition:transform .16s cubic-bezier(.22,1,.36,1)}.hero-stage[data-stage-phase="rest"]{transform:none}.hero-stage[data-stage-phase="anticipation"]{transform:scale(1.035,.962) translateY(2px)}.hero-stage[data-stage-phase="impact"]{transform:scale(.955,1.052) translateY(-3px)}.hero-stage[data-stage-phase="settle"]{transform:scale(1.014,.988)}.hero-ink-ripple[data-ripple="active"]{animation:inkRipple .56s cubic-bezier(.22,1,.36,1) forwards}.hero-greeting{transition:opacity .28s ease,transform .28s cubic-bezier(.22,1,.36,1)}html.js-reveal-ready [data-reveal="pending"]{opacity:0;transform:translateY(14px)}html.js-reveal-ready [data-reveal="visible"]{opacity:1;transform:none;transition:opacity .52s cubic-bezier(.22,1,.36,1),transform .52s cubic-bezier(.22,1,.36,1)}}',
+  '@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference){.hero-stage[data-stage-phase="rest"][data-stage-hover="1"]{transform:translateY(-2px) scale(1.012)}}',
+  '@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: reduce){.hero-stage[data-stage-hover="1"]{box-shadow:0 0 0 2px var(--ui-border)}}',
+  '@media (prefers-reduced-motion: reduce) {.world-cards .card-link,.hero-stage,.hero-greeting,html.js-reveal-ready [data-reveal]{transition:none;animation:none;transform:none}.hero-ink-ripple{display:none}.hero-greeting[data-visible="1"],html.js-reveal-ready [data-reveal="pending"]{opacity:1;transform:none}}',
 ].join('');
 
 // 12-16 회의 D절: '스크립트 0' → '자체 스크립트만, 외부 자원 0, 추적 0'. 첫 화면(/·/en/)만 자체 k0-tail 캔버스 스크립트(defer)를 붙인다
@@ -515,9 +523,9 @@ function renderMungsilWorldHome(lang, scope) {
 <li><strong>Dotolryeong</strong><span>A tiny ghost in a knit acorn cap who quietly lends a warm spot.</span></li>
 </ul>
 <ul class="world-cards">
-<li><div><span class="card-tag">Music and Shorts</span><h3>YouTube @mungsildan</h3><p>Listen to quiet attic piano and acoustic sessions alongside short everyday clips featuring the Mungsildan friends.</p></div><a class="card-link" href="${esc(MUNGSIL_YT_URL_EN)}" target="_blank" rel="noopener noreferrer">Open YouTube channel</a></li>
-<li><div><span class="card-tag">Web Preview · EXP01</span><h3>Find your Mungsildan companion</h3><p>Answer five short questions to meet your matching Mungsildan friend and save a 9:16 keepsake card with no sign-up required.</p></div><a class="card-link" href="${esc(MUNGSIL_EXP01_URL_EN)}" target="_blank" rel="noopener noreferrer">Open EXP01 preview</a></li>
-<li><div><span class="card-tag">15-Second Web Preview</span><h3>Try grinding ink right here</h3><p>Grind ink on the inkstone, write one quiet word, and save a 9:16 hanji postcard directly in your browser before installing.</p></div><a class="card-link" href="${p('/try', 'en', scope)}">Try the 15-second preview</a></li>
+<li data-reveal><div><span class="card-tag">Music and Shorts</span><h3>YouTube @mungsildan</h3><p>Listen to quiet attic piano and acoustic sessions alongside short everyday clips featuring the Mungsildan friends.</p></div><a class="card-link" href="${esc(MUNGSIL_YT_URL_EN)}" target="_blank" rel="noopener noreferrer">Open YouTube channel</a></li>
+<li data-reveal><div><span class="card-tag">Web Preview · EXP01</span><h3>Find your Mungsildan companion</h3><p>Answer five short questions to meet your matching Mungsildan friend and save a 9:16 keepsake card with no sign-up required.</p></div><a class="card-link" href="${esc(MUNGSIL_EXP01_URL_EN)}" target="_blank" rel="noopener noreferrer">Open EXP01 preview</a></li>
+<li data-reveal><div><span class="card-tag">15-Second Web Preview</span><h3>Try grinding ink right here</h3><p>Grind ink on the inkstone, write one quiet word, and save a 9:16 hanji postcard directly in your browser before installing.</p></div><a class="card-link" href="${p('/try', 'en', scope)}">Try the 15-second preview</a></li>
 </ul>
 <p class="world-note">This site uses no cookies or tracking scripts when you open an external link. Want to join testing? <a href="${recruitHref}">Read the 14-day closed test guide</a></p>
 </section>`;
@@ -534,9 +542,9 @@ function renderMungsilWorldHome(lang, scope) {
 <li><strong>도톨령</strong><span>밤색 뜨개 도토리 모자를 쓴 꼬마 유령. 조용히 곁을 비춰 줘요.</span></li>
 </ul>
 <ul class="world-cards">
-<li><div><span class="card-tag">음악과 짧은 이야기</span><h3>유튜브 @mungsildan</h3><p>다락방 피아노와 어쿠스틱 연주, 다섯 친구의 짧은 일상 영상을 올려요. 작업하거나 쉴 때 틀어 두기 좋아요.</p></div><a class="card-link" href="${esc(MUNGSIL_YT_URL_KO)}" target="_blank" rel="noopener noreferrer">유튜브 채널 열기</a></li>
-<li><div><span class="card-tag">웹 체험 · EXP01</span><h3>나와 닮은 뭉실단 친구 찾기</h3><p>다섯 질문에 답하면 나와 어울리는 뭉실단 친구와 9:16 부적 카드를 바로 받아 볼 수 있어요. 가입 없이 바로 열려요.</p></div><a class="card-link" href="${esc(MUNGSIL_EXP01_URL_KO)}" target="_blank" rel="noopener noreferrer">EXP01 체험 열기</a></li>
-<li><div><span class="card-tag">실물 소품 · 22종</span><h3>뭉실단 공식 마플샵</h3><p>아크릴 키링과 스티커, 탁상 캘린더와 노트까지 뭉실단 친구들을 담은 실물 소품 22종을 모아 두었어요.</p></div><a class="card-link" href="${esc(MUNGSIL_MARPPLE_WORLD_URL)}" target="_blank" rel="noopener noreferrer">공식 굿즈 둘러보기</a></li>
+<li data-reveal><div><span class="card-tag">음악과 짧은 이야기</span><h3>유튜브 @mungsildan</h3><p>다락방 피아노와 어쿠스틱 연주, 다섯 친구의 짧은 일상 영상을 올려요. 작업하거나 쉴 때 틀어 두기 좋아요.</p></div><a class="card-link" href="${esc(MUNGSIL_YT_URL_KO)}" target="_blank" rel="noopener noreferrer">유튜브 채널 열기</a></li>
+<li data-reveal><div><span class="card-tag">웹 체험 · EXP01</span><h3>나와 닮은 뭉실단 친구 찾기</h3><p>다섯 질문에 답하면 나와 어울리는 뭉실단 친구와 9:16 부적 카드를 바로 받아 볼 수 있어요. 가입 없이 바로 열려요.</p></div><a class="card-link" href="${esc(MUNGSIL_EXP01_URL_KO)}" target="_blank" rel="noopener noreferrer">EXP01 체험 열기</a></li>
+<li data-reveal><div><span class="card-tag">실물 소품 · 22종</span><h3>뭉실단 공식 마플샵</h3><p>아크릴 키링과 스티커, 탁상 캘린더와 노트까지 뭉실단 친구들을 담은 실물 소품 22종을 모아 두었어요.</p></div><a class="card-link" href="${esc(MUNGSIL_MARPPLE_WORLD_URL)}" target="_blank" rel="noopener noreferrer">공식 굿즈 둘러보기</a></li>
 </ul>
 <p class="world-note">외부 채널로 이동할 때도 이 페이지는 쿠키나 추적 스크립트를 쓰지 않아요. 테스트에 참여하려면 <a href="${recruitHref}">14일 비공개 테스트 안내 보기</a></p>
 </section>`;
@@ -564,7 +572,10 @@ function home(lang, scope = 'full', testerJoinUrl = '') {
   const line = (t) => `<li>${esc(t)}</li>`;
   const heroImg = `<img src="${imgSrc('face', lang)}" width="${IMAGES.face.w}" height="${IMAGES.face.h}" alt="${esc(IMAGES.face[lang])}" decoding="async" fetchpriority="high">`;
   return `<section id="top" aria-labelledby="top-h" class="hero hero-home">
-<figure class="hero-stage" data-mongmangi data-lang="${lang}" data-label="${esc(u.mongLabel)}">${heroImg}</figure>
+<div class="hero-visual">
+<figure class="hero-stage" data-mongmangi data-lang="${lang}" data-label="${esc(u.mongLabel)}" role="button" tabindex="0" aria-label="${esc(u.mongLabel)}">${heroImg}<span class="hero-ink-ripple" aria-hidden="true"></span></figure>
+<p id="hero-greeting" class="hero-greeting" role="status" aria-live="polite" data-visible="0"></p>
+</div>
 <div class="hero-copy">
 <h1 id="top-h">${esc(f.name)}</h1>
 <p class="tagline">${esc(f.tagline)}</p>
@@ -575,19 +586,19 @@ ${joinCtaPair(u, ctaUrl, tryUrl, ctaExternal, 'hero-actions')}
 </div>
 </section>
 <section id="how" aria-labelledby="how-h" class="home-sec"><h2 id="how-h">${esc(u.how)}</h2>
-<ol class="steps steps-cards">${steps.map((st, i) => `<li><strong>${esc(u.steps[i])}</strong> ${esc(st.join(' '))}</li>`).join('')}</ol>
-<div class="ire-frame">${fig('ire', lang)}</div>
+<ol class="steps steps-cards" data-reveal>${steps.map((st, i) => `<li><strong>${esc(u.steps[i])}</strong> ${esc(st.join(' '))}</li>`).join('')}</ol>
+<div class="ire-frame" data-reveal>${fig('ire', lang)}</div>
 </section>
 <section id="privacy" aria-labelledby="privacy-h" class="home-sec"><h2 id="privacy-h">${esc(u.privacyH)}</h2>
-<ul class="trust-grid">${[0, 3, 4].map((i) => line(f.privacyNow[i])).join('')}</ul>
+<ul class="trust-grid" data-reveal>${[0, 3, 4].map((i) => line(f.privacyNow[i])).join('')}</ul>
 <p><a href="${p('/privacy', lang, scope)}">${esc(u.privacyMore)}</a></p></section>
 <section id="not" aria-labelledby="not-h" class="home-sec"><h2 id="not-h">${esc(u.notH)}</h2>
-<ul class="not-grid">${f.not.map(line).join('')}</ul></section>
+<ul class="not-grid" data-reveal>${f.not.map(line).join('')}</ul></section>
 <section id="faq" aria-labelledby="faq-h" class="home-sec"><h2 id="faq-h">${esc(u.faqH)}</h2>
-<div class="faq-list">${faqPick.map(([q, a]) => `<div class="faq-item"><h3>${esc(q)}</h3>\n<p>${esc(a)}</p></div>`).join('\n')}</div>
+<div class="faq-list">${faqPick.map(([q, a]) => `<div class="faq-item" data-reveal><h3>${esc(q)}</h3>\n<p>${esc(a)}</p></div>`).join('\n')}</div>
 <p><a href="${p('/facts', lang, scope)}#faq">${esc(u.faqMore)}</a></p></section>
 ${renderMungsilWorldHome(lang, scope)}
-<section id="join" aria-labelledby="join-h" class="join-panel"><h2 id="join-h">${esc(u.testerH)}</h2>
+<section id="join" aria-labelledby="join-h" class="join-panel" data-reveal><h2 id="join-h">${esc(u.testerH)}</h2>
 <p class="join-lead">${esc(u.winter)}. ${esc(u.winterBody)}</p>
 <p>${esc(u.tester[0])}</p>
 <p>${esc(u.tester[1])}</p>
@@ -755,7 +766,7 @@ export function renderSite({ origin, privacyMd, mode = 'prelaunch', scope = 'ful
       description = RECRUIT_META[lang].description;
       body = renderRecruitBody({ lang, scope, facts: f, ui: u, contact: CONTACT, fig, pathOf: p });
       ld = jsonLd('recruit', lang, origin, scope);
-      scriptSrc = ['/js/recruit-utm.js', '/js/recruit-inapp.js'];
+      scriptSrc = ['/js/recruit-utm.js', '/js/recruit-inapp.js', '/js/hero-staging.js'];
       extraCss = RECRUIT_CSS;
       darkTheme = true;
     } else if (page.path.endsWith('/try')) {
@@ -784,7 +795,7 @@ export function renderSite({ origin, privacyMd, mode = 'prelaunch', scope = 'ful
       description = u.descHome;
       body = home(lang, scope, testerJoinUrl);
       ld = jsonLd('home', lang, origin, scope);
-      scriptSrc = [heroScript, '/js/recruit-utm.js'].filter(Boolean);
+      scriptSrc = [heroScript, '/js/recruit-utm.js', '/js/hero-staging.js'].filter(Boolean);
       extraCss = HOME_CSS;
       darkTheme = true;
     }
