@@ -26,6 +26,11 @@ import {
   type Phase1RaisingState,
   type RitualChoreographer,
 } from '../../raising';
+import {
+  DiurnalAtmosphereBreathLayer,
+  InkGrindLivingTrailLayer,
+} from '../../raising/LivingStagingOverlay';
+import { useLivingMotion } from '../../raising/useLivingMotion';
 import { KText, SANS, SERIF, track } from '../../ui/type';
 import {
   HANJI_DEPTH_STYLES,
@@ -133,15 +138,23 @@ export function NightInkstoneRitualView({
   );
 
   const activeChoreographer = choreographer ?? ritualChoreographer;
+  const livingMotion = useLivingMotion({
+    reduceMotion,
+    quiet: effectiveQuiet,
+    audioEnabled,
+    hapticsEnabled,
+    choreographer: activeChoreographer,
+  });
 
   const triggerK3Guard = () => {
+    livingMotion.haltForCrisis();
     activeChoreographer.onCrisisGuardTriggered();
     setWhisperDraft('');
     setShowK3Overlay(true);
     onCrisisTriggered?.();
   };
 
-  const handleGrindInk = () => {
+  const handleGrindInk = (velocityPxPerSec = 420) => {
     if (showK3Overlay) return;
     const nextStrokes = Math.min(NIGHT_GRIND_MAX_STROKES, grindStrokes + 1);
     activeChoreographer.triggerRitual('ink_grind', {
@@ -150,6 +163,7 @@ export function NightInkstoneRitualView({
       audioEnabled,
       hapticsEnabled,
     });
+    livingMotion.triggerInkGrind(velocityPxPerSec, nextStrokes, false);
     setHasTouchedRitual(true);
     setBloomPulseKey((k) => k + 1);
     setGrindStrokes(nextStrokes);
@@ -157,9 +171,11 @@ export function NightInkstoneRitualView({
 
   const handleInkwellRub = () => {
     const nowMs = Date.now();
-    if (nowMs - lastRubAtRef.current < 320) return;
+    const dt = nowMs - lastRubAtRef.current;
+    if (dt < 320) return;
     lastRubAtRef.current = nowMs;
-    handleGrindInk();
+    const velocity = dt > 0 && dt < 2000 ? Math.min(1800, Math.round(320_000 / dt)) : 540;
+    handleGrindInk(velocity);
   };
 
   const handleSelectStone = (stoneId: InkStoneId) => {
@@ -169,6 +185,7 @@ export function NightInkstoneRitualView({
       audioEnabled,
       hapticsEnabled,
     });
+    livingMotion.triggerInkGrind(280, Math.max(1, grindStrokes), false);
     setHasTouchedRitual(true);
     setBloomPulseKey((k) => k + 1);
     onSelectStone(stoneId);
@@ -222,12 +239,21 @@ export function NightInkstoneRitualView({
         accessibilityIgnoresInvertColors
       />
 
-      {/* 좌측 한지 호롱불 촛불 숨결 글로우(화로 효과 · 0-누끼 · 0px 가림) */}
+      {/* Phase 7 밤 벼루 유기적 달빛 호흡 레이어 (배경 위 · HUD 아래 zIndex: 1 · K3 시 0ms 정지) */}
+      <DiurnalAtmosphereBreathLayer
+        hourOrPhase="night_ritual"
+        quiet={effectiveQuiet}
+        reduceMotion={reduceMotion}
+        crisisHalted={livingMotion.crisisHalted || showK3Overlay}
+      />
+
+      {/* 좌측 한지 호롱불 촛불 숨결 글로우(화로 효과 · 0-누끼 · 0px 가림 · K3 시 0ms 정지) */}
       <NightLanternBreathLayer
         variant="ritual"
         viewportW={viewportW}
         viewportH={viewportH}
         quiet={effectiveQuiet}
+        crisisHalted={livingMotion.crisisHalted || showK3Overlay}
         reduceMotionOverride={reduceMotion}
       />
 
@@ -287,9 +313,9 @@ export function NightInkstoneRitualView({
         </View>
       </View>
 
-      {/* 중앙 벼루 먹물 직접 탭/문지르기 히트박스 + Gris 영감 3중 동심원 수채 먹번짐 */}
+      {/* 중앙 벼루 먹물 직접 탭/문지르기 히트박스 + Gris 영감 3중 동심원 수채 먹번짐 + Phase 7 먹물 파동·붓터치 잔상 */}
       <Pressable
-        onPress={handleGrindInk}
+        onPress={() => handleGrindInk(420)}
         onResponderMove={handleInkwellRub}
         style={[
           styles.inkwellHitbox,
@@ -309,7 +335,16 @@ export function NightInkstoneRitualView({
           grindStrokes={grindStrokes}
           bloomPulseKey={bloomPulseKey}
           quiet={effectiveQuiet}
+          crisisHalted={livingMotion.crisisHalted || showK3Overlay}
           reduceMotionOverride={reduceMotion}
+        />
+        <InkGrindLivingTrailLayer
+          response={livingMotion.inkResponse}
+          pulseKey={livingMotion.inkPulseKey}
+          washRgb={activeStoneSpec.washRgb}
+          quiet={effectiveQuiet}
+          reduceMotion={reduceMotion}
+          crisisHalted={livingMotion.crisisHalted || showK3Overlay}
         />
       </Pressable>
 

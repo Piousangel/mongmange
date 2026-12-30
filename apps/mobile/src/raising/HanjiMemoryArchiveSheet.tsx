@@ -28,6 +28,8 @@ import {
   type HanjiArchiveCategory,
 } from './hanjiMemoryArchive';
 import { STAMP_VERMILION_HEX } from './inkSeals';
+import { computeSealStampPhysics } from './livingMotion';
+import { HanjiPageUnfoldStage, HanjiStaggerItem } from './LivingStagingOverlay';
 import type { NightRitualEntry } from './nightRitualBridge';
 import type { Phase1RaisingState } from './raisingStore';
 
@@ -113,6 +115,11 @@ export function HanjiMemoryArchiveSheet({
         quietMode: quiet,
       }),
     [raisingState, nightEntries, nowMs, tzOffsetMin, activeLocale, category, visibleLimit, quiet],
+  );
+
+  const pageUnfoldSpecs = useMemo(
+    () => computeSealStampPhysics('archive_page', reduceMotion || quiet, archive.items.length).hanjiPage.itemSpecs,
+    [reduceMotion, quiet, archive.items.length],
   );
 
   const handleSelectCategory = (nextCat: HanjiArchiveCategory) => {
@@ -297,12 +304,17 @@ export function HanjiMemoryArchiveSheet({
         </ScrollView>
       </View>
 
-      {/* Retrospective timeline + 100% offline backup/restore section */}
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomOffset }]}
-        showsVerticalScrollIndicator={false}
+      {/* Retrospective timeline + 100% offline backup/restore section (Phase 7 Hanji page unfold) */}
+      <HanjiPageUnfoldStage
+        unfoldKey={`archive-${category}`}
+        reduceMotion={reduceMotion}
+        quiet={quiet}
       >
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomOffset }]}
+          showsVerticalScrollIndicator={false}
+        >
         {archive.items.length === 0 ? (
           <View style={styles.emptyShelf} testID="phase6-archive-empty">
             <KText style={styles.emptyTitle} serif="title">
@@ -312,36 +324,50 @@ export function HanjiMemoryArchiveSheet({
           </View>
         ) : (
           <View style={styles.timelineList} testID="phase6-archive-timeline">
-            {archive.items.map((item) => (
-              <View
-                key={item.id}
-                style={[styles.timelineMat, HANJI_DEPTH_STYLES.ribbonOuter]}
-                testID={`phase6-archive-item-${item.id}`}
-              >
-                <View style={[styles.itemAccentBar, { backgroundColor: item.accentHex }]} />
-                <View style={styles.itemBodyCol}>
-                  <View style={styles.itemMetaRow}>
-                    <KText style={styles.itemCatTag} numberOfLines={1}>
-                      {tIn(activeLocale, FILTER_LABEL_KEY[item.category])}
-                    </KText>
-                    <KText style={styles.itemDate} numberOfLines={1}>
-                      {item.dateLabel}
-                    </KText>
+            {archive.items.map((item, idx) => {
+              const staggerSpec = pageUnfoldSpecs[idx];
+              return (
+                <HanjiStaggerItem
+                  key={item.id}
+                  itemIndex={idx}
+                  staggerKey={`archive-${category}`}
+                  delayMs={staggerSpec?.delayMs ?? 0}
+                  translateY={staggerSpec?.translateY ?? 0}
+                  durationMs={staggerSpec?.durationMs ?? 200}
+                  initialOpacity={staggerSpec?.initialOpacity ?? 0.72}
+                  reduceMotion={reduceMotion}
+                  quiet={quiet}
+                >
+                  <View
+                    style={[styles.timelineMat, HANJI_DEPTH_STYLES.ribbonOuter]}
+                    testID={`phase6-archive-item-${item.id}`}
+                  >
+                    <View style={[styles.itemAccentBar, { backgroundColor: item.accentHex }]} />
+                    <View style={styles.itemBodyCol}>
+                      <View style={styles.itemMetaRow}>
+                        <KText style={styles.itemCatTag} numberOfLines={1}>
+                          {tIn(activeLocale, FILTER_LABEL_KEY[item.category])}
+                        </KText>
+                        <KText style={styles.itemDate} numberOfLines={1}>
+                          {item.dateLabel}
+                        </KText>
+                      </View>
+                      <KText style={styles.itemTitle} serif="title" numberOfLines={1}>
+                        {item.title}
+                      </KText>
+                      <KText style={styles.itemBody}>{item.body}</KText>
+                    </View>
+                    {item.glyph && (
+                      <View style={styles.itemSealBadge}>
+                        <KText style={styles.itemSealGlyph} serif="title">
+                          {item.glyph}
+                        </KText>
+                      </View>
+                    )}
                   </View>
-                  <KText style={styles.itemTitle} serif="title" numberOfLines={1}>
-                    {item.title}
-                  </KText>
-                  <KText style={styles.itemBody}>{item.body}</KText>
-                </View>
-                {item.glyph && (
-                  <View style={styles.itemSealBadge}>
-                    <KText style={styles.itemSealGlyph} serif="title">
-                      {item.glyph}
-                    </KText>
-                  </View>
-                )}
-              </View>
-            ))}
+                </HanjiStaggerItem>
+              );
+            })}
 
             {archive.hasMore && (
               <Pressable
@@ -569,6 +595,7 @@ export function HanjiMemoryArchiveSheet({
           </View>
         </View>
       </ScrollView>
+      </HanjiPageUnfoldStage>
     </View>
   );
 }

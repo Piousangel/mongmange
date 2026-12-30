@@ -19,6 +19,7 @@ import {
   type RitualChoreographer,
   type SleepTimerOption,
 } from '../../raising';
+import { DiurnalAtmosphereBreathLayer } from '../../raising/LivingStagingOverlay';
 import { KText, SANS, SERIF, track } from '../../ui/type';
 import {
   HANJI_DEPTH_STYLES,
@@ -143,12 +144,21 @@ export function NightHanjiSlumberView({
         accessibilityIgnoresInvertColors
       />
 
+      {/* Phase 7 달빛 한옥 유기적 호흡·빛 전환 레이어 (배경 위 · HUD 아래 단일 배치) */}
+      <DiurnalAtmosphereBreathLayer
+        hourOrPhase="night_slumber"
+        quiet={quiet}
+        reduceMotion={reduceMotion}
+        crisisHalted={quiet}
+      />
+
       {/* 좌측 호롱불 촛불 숨결 + 밤 소리 토글 연동 창호지 환경 리듬(z·z·z 0건 · 캐릭터/두루마리 0px 가림) */}
       <NightLanternBreathLayer
         variant="slumber"
         viewportW={viewportW}
         viewportH={viewportH}
         quiet={quiet}
+        crisisHalted={quiet}
         reduceMotionOverride={reduceMotion}
       />
       <SlumberAtmosphereLayer

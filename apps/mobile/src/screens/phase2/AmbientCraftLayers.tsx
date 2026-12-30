@@ -14,6 +14,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import type { NightAmbientId } from '../../raising';
+import { DiurnalAtmosphereBreathLayer } from '../../raising/LivingStagingOverlay';
 import { useReduceMotion } from '../../render/reduceMotion';
 import { KText, SERIF, track } from '../../ui/type';
 import { PHASE2_PALETTE, mapArtPointToCoverViewport, type ArtPointPx } from './phase2Assets';
@@ -257,6 +258,7 @@ export interface NightLanternBreathLayerProps {
   readonly viewportW: number;
   readonly viewportH: number;
   readonly quiet?: boolean;
+  readonly crisisHalted?: boolean;
   readonly reduceMotionOverride?: boolean;
 }
 
@@ -265,6 +267,7 @@ export function NightLanternBreathLayer({
   viewportW,
   viewportH,
   quiet = false,
+  crisisHalted = false,
   reduceMotionOverride,
 }: NightLanternBreathLayerProps) {
   const reduced = useCraftReduceMotion(reduceMotionOverride);
@@ -272,7 +275,7 @@ export function NightLanternBreathLayer({
 
   useEffect(() => {
     const p = pulse.current;
-    if (reduced || !p || typeof Animated?.loop !== 'function') {
+    if (reduced || crisisHalted || !p || typeof Animated?.loop !== 'function') {
       p?.setValue(0.3);
       return () => undefined;
     }
@@ -297,26 +300,26 @@ export function NightLanternBreathLayer({
     return () => {
       loop.stop();
     };
-  }, [reduced]);
+  }, [reduced, crisisHalted]);
 
   const pt = mapArtPointToCoverViewport(NIGHT_LANTERN_ART_POINTS[variant], viewportW, viewportH);
   const haloSize = variant === 'ritual' ? 136 : 116;
   const coreSize = variant === 'ritual' ? 74 : 64;
   const AnimView = Animated?.View ?? View;
 
-  const maxOpacity = quiet ? 0.14 : 0.24;
-  const minOpacity = quiet ? 0.08 : 0.1;
+  const maxOpacity = quiet || crisisHalted ? 0.14 : 0.24;
+  const minOpacity = quiet || crisisHalted ? 0.08 : 0.1;
 
   const haloStyle =
-    !reduced && pulse.current
+    !reduced && !crisisHalted && pulse.current
       ? {
           opacity: pulse.current.interpolate({ inputRange: [0, 1], outputRange: [minOpacity, maxOpacity] }),
           transform: [{ scale: pulse.current.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1.05] }) }],
         }
-      : { opacity: minOpacity + 0.04 };
+      : { opacity: minOpacity + 0.02 };
 
   const coreStyle =
-    !reduced && pulse.current
+    !reduced && !crisisHalted && pulse.current
       ? {
           opacity: pulse.current.interpolate({
             inputRange: [0, 1],
@@ -324,7 +327,7 @@ export function NightLanternBreathLayer({
           }),
           transform: [{ scale: pulse.current.interpolate({ inputRange: [0, 1], outputRange: [0.98, 1.04] }) }],
         }
-      : { opacity: minOpacity + 0.02 };
+      : { opacity: minOpacity };
 
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill} testID={`phase2-lantern-breath-${variant}`}>
@@ -364,6 +367,7 @@ export interface InkstoneWatercolorBloomLayerProps {
   readonly grindStrokes: number;
   readonly bloomPulseKey: number;
   readonly quiet?: boolean;
+  readonly crisisHalted?: boolean;
   readonly reduceMotionOverride?: boolean;
 }
 
@@ -372,6 +376,7 @@ export function InkstoneWatercolorBloomLayer({
   grindStrokes,
   bloomPulseKey,
   quiet = false,
+  crisisHalted = false,
   reduceMotionOverride,
 }: InkstoneWatercolorBloomLayerProps) {
   const reduced = useCraftReduceMotion(reduceMotionOverride);
@@ -380,7 +385,7 @@ export function InkstoneWatercolorBloomLayer({
 
   useEffect(() => {
     const r = ripple.current;
-    if (reduced || !r || bloomPulseKey <= 0 || typeof Animated?.timing !== 'function') {
+    if (reduced || crisisHalted || !r || bloomPulseKey <= 0 || typeof Animated?.timing !== 'function') {
       r?.setValue(1);
       return () => undefined;
     }
@@ -396,11 +401,11 @@ export function InkstoneWatercolorBloomLayer({
     return () => {
       anim.stop();
     };
-  }, [bloomPulseKey, reduced]);
+  }, [bloomPulseKey, reduced, crisisHalted]);
 
   useEffect(() => {
     const td = tide.current;
-    if (reduced || quiet || grindStrokes <= 0 || !td || typeof Animated?.loop !== 'function') {
+    if (reduced || quiet || crisisHalted || grindStrokes <= 0 || !td || typeof Animated?.loop !== 'function') {
       td?.setValue(0.35);
       return () => undefined;
     }
@@ -425,13 +430,13 @@ export function InkstoneWatercolorBloomLayer({
     return () => {
       loop.stop();
     };
-  }, [grindStrokes, quiet, reduced]);
+  }, [grindStrokes, quiet, reduced, crisisHalted]);
 
   const [r, g, b] = washRgb;
   const AnimView = Animated?.View ?? View;
 
   const bloomRingStyle =
-    !reduced && ripple.current && bloomPulseKey > 0
+    !reduced && !crisisHalted && ripple.current && bloomPulseKey > 0
       ? {
           opacity: ripple.current.interpolate({ inputRange: [0, 0.35, 1], outputRange: [0.44, 0.28, 0.08] }),
           transform: [
@@ -439,10 +444,10 @@ export function InkstoneWatercolorBloomLayer({
             { scaleY: ripple.current.interpolate({ inputRange: [0, 1], outputRange: [0.64, 1.12] }) },
           ],
         }
-      : { opacity: bloomPulseKey > 0 ? 0.12 : 0 };
+      : { opacity: !crisisHalted && bloomPulseKey > 0 ? 0.12 : 0 };
 
   const gentleTideStyle =
-    !reduced && !quiet && tide.current
+    !reduced && !quiet && !crisisHalted && tide.current
       ? {
           transform: [{ scale: tide.current.interpolate({ inputRange: [0, 1], outputRange: [0.97, 1.03] }) }],
         }
@@ -645,7 +650,7 @@ export function SlumberAtmosphereLayer({
   );
 }
 
-/** 5) Phase1RaisingShell 자연스러운 220ms 한지 화면 크로스페이드(reduceMotion 시 즉시 전환) */
+/** 5) Phase1RaisingShell 자연스러운 240ms 한지 화면 크로스페이드(reduceMotion 시 즉시 전환 · HUD 위 베일 0건) */
 export interface HanjiCrossfadeStageProps {
   readonly stageKey: string;
   readonly children: ReactNode;
@@ -675,7 +680,7 @@ export function HanjiCrossfadeStage({
     const easeOut = Easing?.out ? Easing.out(Easing.cubic) : undefined;
     const anim = Animated.timing(val, {
       toValue: 1,
-      duration: 220,
+      duration: 240,
       easing: easeOut,
       useNativeDriver: true,
     });
@@ -696,6 +701,8 @@ export function HanjiCrossfadeStage({
     </AnimView>
   );
 }
+
+export { DiurnalAtmosphereBreathLayer };
 
 /** 6) 공통 촉감 주홍 낙관 프레스 버튼(scale 1.0 -> 0.94 -> 1.0 · >= 48×48px 보장 · quiet 시 음소거) */
 export interface VermilionSealButtonProps {

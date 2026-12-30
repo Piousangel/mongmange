@@ -31,6 +31,12 @@ import {
   type RitualChoreographer,
   type SealCornerPosition,
 } from '../../raising';
+import {
+  BojagiFoldLivingLayer,
+  DiurnalAtmosphereBreathLayer,
+  SealStampLivingOverlay,
+} from '../../raising/LivingStagingOverlay';
+import { useLivingMotion } from '../../raising/useLivingMotion';
 import { KText, SANS, SERIF, track } from '../../ui/type';
 import { HANJI_DEPTH_STYLES, VermilionSealButton } from '../phase2/AmbientCraftLayers';
 import { phase2Sensory } from '../phase2/phase2Sensory';
@@ -97,6 +103,7 @@ export interface BojagiOutingViewProps {
   readonly audioEnabled?: boolean;
   readonly hapticsEnabled?: boolean;
   readonly choreographer?: RitualChoreographer;
+  readonly diurnalHourOrPhase?: number | string;
   readonly locale?: Locale;
   readonly onDepartOuting: (
     snackId: RefreshmentId,
@@ -117,6 +124,7 @@ export function BojagiOutingView({
   audioEnabled = true,
   hapticsEnabled = true,
   choreographer,
+  diurnalHourOrPhase = 'day',
   locale,
   onDepartOuting,
   onClaimOuting,
@@ -137,9 +145,17 @@ export function BojagiOutingView({
   );
   const [snackId, setSnackId] = useState<RefreshmentId>(DEFAULT_PAIR_BY_DEST[selectedDest].snack);
   const [propId, setPropId] = useState<BojagiPropId>(DEFAULT_PAIR_BY_DEST[selectedDest].prop);
+  const livingMotion = useLivingMotion({
+    reduceMotion,
+    quiet,
+    audioEnabled,
+    hapticsEnabled,
+    choreographer: choreographer ?? ritualChoreographer,
+  });
 
   const handleSelectDest = (dest: OutingDestinationId) => {
     phase2Sensory.triggerSensory('stone_select', { quiet, audioEnabled, hapticsEnabled });
+    livingMotion.triggerBojagiPhase('packing', 2, false);
     setSelectedDest(dest);
     setSnackId(DEFAULT_PAIR_BY_DEST[dest].snack);
     setPropId(DEFAULT_PAIR_BY_DEST[dest].prop);
@@ -147,12 +163,14 @@ export function BojagiOutingView({
 
   const handleCycleSnack = () => {
     phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled });
+    livingMotion.triggerBojagiPhase('packing', 2, false);
     const idx = REFRESHMENT_IDS.indexOf(snackId);
     setSnackId(REFRESHMENT_IDS[(idx + 1) % REFRESHMENT_IDS.length]!);
   };
 
   const handleCycleProp = () => {
     phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled });
+    livingMotion.triggerBojagiPhase('packing', 2, false);
     const idx = BOJAGI_PROP_IDS.indexOf(propId);
     setPropId(BOJAGI_PROP_IDS[(idx + 1) % BOJAGI_PROP_IDS.length]!);
   };
@@ -199,6 +217,7 @@ export function BojagiOutingView({
       onBackToMaru();
       return;
     }
+    livingMotion.triggerBojagiPhase('departing', 2, false);
     (choreographer ?? ritualChoreographer).triggerRitual('bojagi_tie', {
       quietMode: quiet,
       reduceMotion,
@@ -229,6 +248,21 @@ export function BojagiOutingView({
         style={styles.sceneBg}
         resizeMode="cover"
         accessibilityIgnoresInvertColors
+      />
+
+      {/* Phase 7 낮->황혼->밤 유기적 빛 전환 (배경 위 · HUD 아래 zIndex: 1 단일 배치) */}
+      <DiurnalAtmosphereBreathLayer
+        hourOrPhase={diurnalHourOrPhase}
+        quiet={quiet}
+        reduceMotion={reduceMotion}
+      />
+
+      {/* Phase 7 보자기 4모서리 스태거 접힘 이징 & 출발 상승 여운 레이어 */}
+      <BojagiFoldLivingLayer
+        response={livingMotion.bojagiResponse}
+        pulseKey={livingMotion.bojagiPulseKey}
+        quiet={quiet}
+        reduceMotion={reduceMotion}
       />
 
       {/* 상단 비-폼 한지 리본 (top >= 58px) */}
@@ -448,6 +482,7 @@ export function OutingReturnPostcardView({
   const [selectedCorner, setSelectedCorner] = useState<SealCornerPosition>(
     appliedSeal?.corner ?? 'bottom-right',
   );
+  const [stampPulseKey, setStampPulseKey] = useState<number>(appliedSeal ? 1 : 0);
   const insets = useSafeAreaInsets();
   const activeLocale = locale ?? getLocale();
   const topOffset = Math.max(insets.top + 10, 58);
@@ -484,10 +519,10 @@ export function OutingReturnPostcardView({
         accessibilityIgnoresInvertColors
       />
 
-      {/* 엽서 모서리 주홍 전각 낙관 (아트 중앙 무침범 · 워터마크 0%) */}
+      {/* 엽서 모서리 주홍 전각 낙관 + Phase 7 인주 번짐 링 확산 연출 (아트 중앙 무침범 · 워터마크 0%) */}
       {!quiet && appliedSeal && (
         <View
-          style={[styles.cornerStampWrap, cornerStampPlacementStyle]}
+          style={[styles.cornerStampHost, cornerStampPlacementStyle]}
           accessible
           accessibilityLabel={t('phase4.postcard.stampedA11y', {
             glyph: appliedSeal.glyph,
@@ -495,11 +530,20 @@ export function OutingReturnPostcardView({
           })}
           testID="phase4-postcard-corner-stamp"
         >
-          <View style={styles.cornerStampInner}>
-            <KText style={styles.cornerStampGlyph} serif="title">
-              {appliedSeal.glyph}
-            </KText>
-          </View>
+          <SealStampLivingOverlay
+            sealId={appliedSeal.sealId}
+            pulseKey={stampPulseKey}
+            quiet={quiet}
+            reduceMotion={reduceMotion}
+          >
+            <View style={styles.cornerStampWrap}>
+              <View style={styles.cornerStampInner}>
+                <KText style={styles.cornerStampGlyph} serif="title">
+                  {appliedSeal.glyph}
+                </KText>
+              </View>
+            </View>
+          </SealStampLivingOverlay>
         </View>
       )}
 
@@ -558,6 +602,7 @@ export function OutingReturnPostcardView({
                           phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled });
                           setSelectedCorner(corner);
                           if (appliedSeal && onStampPostcard) {
+                            setStampPulseKey((k) => k + 1);
                             onStampPostcard(appliedSeal.sealId, corner);
                           }
                         }}
@@ -597,6 +642,7 @@ export function OutingReturnPostcardView({
                         key={seal.id}
                         onPress={() => {
                           phase2Sensory.triggerSensory('seal_stamp', { quiet, audioEnabled, hapticsEnabled });
+                          setStampPulseKey((k) => k + 1);
                           onStampPostcard?.(seal.id, selectedCorner);
                         }}
                         style={[styles.stampSealBtn, active && styles.stampSealBtnActive]}
@@ -921,9 +967,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 12,
   },
-  cornerStampWrap: {
+  cornerStampHost: {
     position: 'absolute',
     zIndex: 7,
+  },
+  cornerStampWrap: {
     width: 46,
     height: 46,
     borderRadius: 3,

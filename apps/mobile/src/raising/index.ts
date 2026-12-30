@@ -14,3 +14,4 @@ export * from './inkSeals';
 export * from './ritualChoreography';
 export * from './hanjiMemoryArchive';
 export * from './hanjiArchiveBackup';
+export * from './livingMotion';

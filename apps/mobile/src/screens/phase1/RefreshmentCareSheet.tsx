@@ -1,12 +1,15 @@
 // Phase 1 비-폼 다과 나누기 & 돌보기 반투명 한지 시트.
 // - maru-friends-visit.jpg 위 몽망이와 친구들 얼굴을 가리지 않도록 하단 마루 영역에만 간결히 펼쳐진다.
 // - 네모 카드 스택 · 선형 진척 바 · 검은 풀폭 CTA 0건, 모든 버튼 >= 44px 터치 타깃.
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Animated, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getLocale, t, type Locale } from '../../i18n';
 import {
   GENTLE_CARE_LIST,
   REFRESHMENT_LIST,
+  computeBojagiFoldPhysics,
+  resolveLivingSpringPreset,
   type DayVisitSchedule,
   type GentleCareId,
   type RefreshmentId,
@@ -31,6 +34,7 @@ export interface RefreshmentCareSheetProps {
   readonly dayVisits: DayVisitSchedule;
   readonly reactionLine: string | null;
   readonly quiet?: boolean;
+  readonly reduceMotion?: boolean;
   readonly audioEnabled?: boolean;
   readonly hapticsEnabled?: boolean;
   readonly locale?: Locale;
@@ -44,6 +48,7 @@ export function RefreshmentCareSheet({
   dayVisits,
   reactionLine,
   quiet = false,
+  reduceMotion = false,
   audioEnabled = true,
   hapticsEnabled = true,
   locale,
@@ -54,6 +59,94 @@ export function RefreshmentCareSheet({
   const insets = useSafeAreaInsets();
   const activeLocale = locale ?? getLocale();
   const bottomOffset = Math.max(insets.bottom + 14, 38);
+  const [servePulseKey, setServePulseKey] = useState(0);
+  const [bounceBox] = useState<{ readonly val: Animated.Value | null }>(() => ({
+    val: typeof Animated?.Value === 'function' ? new Animated.Value(0) : null,
+  }));
+
+  useEffect(() => {
+    const bv = bounceBox.val;
+    if (quiet || servePulseKey <= 0 || !bv || typeof Animated?.sequence !== 'function') {
+      bv?.setValue(0);
+      return () => undefined;
+    }
+    bv.setValue(0);
+    const preset = resolveLivingSpringPreset('bojagiFold', reduceMotion);
+    if (reduceMotion || preset.isReducedMotionFallback) {
+      const fade = Animated.sequence([
+        Animated.timing(bv, {
+          toValue: 1,
+          duration: Math.round(preset.opacityDurationMs * 0.5),
+          useNativeDriver: true,
+        }),
+        Animated.timing(bv, {
+          toValue: 0,
+          duration: Math.round(preset.opacityDurationMs * 0.5),
+          useNativeDriver: true,
+        }),
+      ]);
+      fade.start();
+      return () => {
+        fade.stop();
+      };
+    }
+    const anim = Animated.sequence([
+      Animated.spring(bv, {
+        toValue: 1,
+        tension: preset.tension,
+        friction: preset.friction,
+        useNativeDriver: true,
+      }),
+      Animated.timing(bv, {
+        toValue: 0,
+        duration: 210,
+        useNativeDriver: true,
+      }),
+    ]);
+    anim.start();
+    return () => {
+      anim.stop();
+    };
+  }, [bounceBox, servePulseKey, quiet, reduceMotion]);
+
+  const offerSpec = computeBojagiFoldPhysics('refreshment_offer', 1, reduceMotion);
+  const AnimView = Animated?.View ?? View;
+  const sheetBounceStyle =
+    !quiet && bounceBox.val
+      ? reduceMotion
+        ? {
+            opacity: bounceBox.val.interpolate({
+              inputRange: [0, 1],
+              outputRange: [1, 0.9],
+            }),
+          }
+        : {
+            transform: [
+              {
+                scaleX: bounceBox.val.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [1, offerSpec.bounceScaleX],
+                }),
+              },
+              {
+                scaleY: bounceBox.val.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [1, offerSpec.bounceScaleY],
+                }),
+              },
+            ],
+          }
+      : undefined;
+
+  const reducedGlowStyle =
+    !quiet && reduceMotion && bounceBox.val
+      ? {
+          opacity: bounceBox.val.interpolate({
+            inputRange: [0, 1],
+            outputRange: [0, offerSpec.warmthHaloOpacity],
+          }),
+        }
+      : { opacity: 0 };
 
   const primaryVisitor = quiet ? null : (dayVisits.visitors[0] ?? null);
   const friendEchoLine =
@@ -70,8 +163,15 @@ export function RefreshmentCareSheet({
         : t('phase1.maru.quietLine');
 
   return (
-    <View style={[styles.sheetAnchor, { bottom: bottomOffset }]} testID="phase1-refreshment-care-sheet">
+    <AnimView style={[styles.sheetAnchor, { bottom: bottomOffset }, sheetBounceStyle]} testID="phase1-refreshment-care-sheet">
       <View style={[styles.sheetOuter, HANJI_DEPTH_STYLES.dockOuter]}>
+        {!quiet && reduceMotion && (
+          <AnimView
+            pointerEvents="none"
+            style={[styles.reducedWarmGlow, reducedGlowStyle]}
+            testID="phase7-refreshment-reduced-glow"
+          />
+        )}
         <View style={[styles.sheetInner, HANJI_DEPTH_STYLES.innerHighlight]}>
           {/* 상단 제목 + 실시간 반응 한 줄 + 닫기 (44x44) */}
           <View style={styles.headerRow}>
@@ -109,6 +209,7 @@ export function RefreshmentCareSheet({
                     {idx > 0 && <View style={styles.vertRule} />}
                     <Pressable
                       onPress={() => {
+                        setServePulseKey((k) => k + 1);
                         onServeRefreshment(item.id as RefreshmentId);
                       }}
                       style={styles.refreshmentCell}
@@ -166,7 +267,7 @@ export function RefreshmentCareSheet({
           </View>
         </View>
       </View>
-    </View>
+    </AnimView>
   );
 }
 
@@ -313,5 +414,13 @@ const styles = StyleSheet.create({
     fontFamily: SANS,
     fontSize: 11,
     color: PHASE1_PALETTE.inkSub,
+  },
+  reducedWarmGlow: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: 'rgba(240, 212, 168, 0.42)',
   },
 });
