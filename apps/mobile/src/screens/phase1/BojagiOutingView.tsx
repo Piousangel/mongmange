@@ -15,6 +15,7 @@ import {
   STAMP_VERMILION_HEX,
   getInkSealTitle,
   getSealCornerLabel,
+  ritualChoreographer,
   type AppliedPostcardSeal,
   type BojagiPropId,
   type InkSealId,
@@ -27,6 +28,7 @@ import {
   type OutingSouvenirSpec,
   type OutingStatusView,
   type RefreshmentId,
+  type RitualChoreographer,
   type SealCornerPosition,
 } from '../../raising';
 import { KText, SANS, SERIF, track } from '../../ui/type';
@@ -91,6 +93,10 @@ export interface BojagiOutingViewProps {
   readonly outingArchive: OutingArchive;
   readonly initialDestination?: OutingDestinationId;
   readonly quiet?: boolean;
+  readonly reduceMotion?: boolean;
+  readonly audioEnabled?: boolean;
+  readonly hapticsEnabled?: boolean;
+  readonly choreographer?: RitualChoreographer;
   readonly locale?: Locale;
   readonly onDepartOuting: (
     snackId: RefreshmentId,
@@ -107,6 +113,10 @@ export function BojagiOutingView({
   outingArchive,
   initialDestination = 'gyeongju',
   quiet = false,
+  reduceMotion = false,
+  audioEnabled = true,
+  hapticsEnabled = true,
+  choreographer,
   locale,
   onDepartOuting,
   onClaimOuting,
@@ -129,20 +139,20 @@ export function BojagiOutingView({
   const [propId, setPropId] = useState<BojagiPropId>(DEFAULT_PAIR_BY_DEST[selectedDest].prop);
 
   const handleSelectDest = (dest: OutingDestinationId) => {
-    phase2Sensory.triggerSensory('stone_select', { quiet });
+    phase2Sensory.triggerSensory('stone_select', { quiet, audioEnabled, hapticsEnabled });
     setSelectedDest(dest);
     setSnackId(DEFAULT_PAIR_BY_DEST[dest].snack);
     setPropId(DEFAULT_PAIR_BY_DEST[dest].prop);
   };
 
   const handleCycleSnack = () => {
-    phase2Sensory.triggerSensory('gentle_touch', { quiet });
+    phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled });
     const idx = REFRESHMENT_IDS.indexOf(snackId);
     setSnackId(REFRESHMENT_IDS[(idx + 1) % REFRESHMENT_IDS.length]!);
   };
 
   const handleCycleProp = () => {
-    phase2Sensory.triggerSensory('gentle_touch', { quiet });
+    phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled });
     const idx = BOJAGI_PROP_IDS.indexOf(propId);
     setPropId(BOJAGI_PROP_IDS[(idx + 1) % BOJAGI_PROP_IDS.length]!);
   };
@@ -189,6 +199,12 @@ export function BojagiOutingView({
       onBackToMaru();
       return;
     }
+    (choreographer ?? ritualChoreographer).triggerRitual('bojagi_tie', {
+      quietMode: quiet,
+      reduceMotion,
+      audioEnabled,
+      hapticsEnabled,
+    });
     onDepartOuting(snackId, propId, selectedDest);
   };
 
@@ -221,7 +237,7 @@ export function BojagiOutingView({
           <View style={[styles.topRibbonInner, HANJI_DEPTH_STYLES.innerHighlight]}>
             <Pressable
               onPress={() => {
-                phase2Sensory.triggerSensory('gentle_touch', { quiet });
+                phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled });
                 onBackToMaru();
               }}
               style={styles.backBtn}
@@ -322,7 +338,7 @@ export function BojagiOutingView({
               {showPostcardLink && (
                 <Pressable
                   onPress={() => {
-                    phase2Sensory.triggerSensory('gentle_touch', { quiet });
+                    phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled });
                     if (isReady) onClaimOuting();
                     else onOpenPostcard(selectedDest);
                   }}
@@ -344,6 +360,10 @@ export function BojagiOutingView({
             size={48}
             fontSize={13}
             quiet={quiet}
+            audioEnabled={audioEnabled}
+            hapticsEnabled={hapticsEnabled}
+            reduceMotionOverride={reduceMotion}
+            skipSensory={sealAction === 'depart'}
             testID="phase1-outing-depart-seal"
           />
         </View>
@@ -356,6 +376,9 @@ export interface OutingReturnPostcardViewProps {
   readonly receipt: OutingReturnReceipt | null;
   readonly fallbackDestinationId?: OutingDestinationId;
   readonly quiet?: boolean;
+  readonly reduceMotion?: boolean;
+  readonly audioEnabled?: boolean;
+  readonly hapticsEnabled?: boolean;
   readonly locale?: Locale;
   readonly initialStampPickerOpen?: boolean;
   readonly appliedSeal?: AppliedPostcardSeal | null;
@@ -408,6 +431,9 @@ export function OutingReturnPostcardView({
   receipt,
   fallbackDestinationId = 'gyeongju',
   quiet = false,
+  reduceMotion = false,
+  audioEnabled = true,
+  hapticsEnabled = true,
   locale,
   initialStampPickerOpen = false,
   appliedSeal = null,
@@ -529,7 +555,7 @@ export function OutingReturnPostcardView({
                       <Pressable
                         key={corner}
                         onPress={() => {
-                          phase2Sensory.triggerSensory('gentle_touch', { quiet });
+                          phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled });
                           setSelectedCorner(corner);
                           if (appliedSeal && onStampPostcard) {
                             onStampPostcard(appliedSeal.sealId, corner);
@@ -570,7 +596,7 @@ export function OutingReturnPostcardView({
                       <Pressable
                         key={seal.id}
                         onPress={() => {
-                          phase2Sensory.triggerSensory('seal_stamp', { quiet });
+                          phase2Sensory.triggerSensory('seal_stamp', { quiet, audioEnabled, hapticsEnabled });
                           onStampPostcard?.(seal.id, selectedCorner);
                         }}
                         style={[styles.stampSealBtn, active && styles.stampSealBtnActive]}
@@ -593,7 +619,7 @@ export function OutingReturnPostcardView({
                   {appliedSeal && onClearPostcardStamp && (
                     <Pressable
                       onPress={() => {
-                        phase2Sensory.triggerSensory('gentle_touch', { quiet });
+                        phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled });
                         onClearPostcardStamp();
                       }}
                       style={styles.stampClearBtn}
@@ -623,7 +649,7 @@ export function OutingReturnPostcardView({
                     {canStamp && (
                       <Pressable
                         onPress={() => {
-                          phase2Sensory.triggerSensory('gentle_touch', { quiet });
+                          phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled });
                           setStampPickerOpen((prev) => !prev);
                         }}
                         style={styles.postcardLinkBtn}
@@ -641,7 +667,7 @@ export function OutingReturnPostcardView({
                     {!quiet && onSharePostcard && (
                       <Pressable
                         onPress={() => {
-                          phase2Sensory.triggerSensory('gentle_touch', { quiet });
+                          phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled });
                           onSharePostcard();
                         }}
                         style={styles.postcardLinkBtn}
@@ -663,6 +689,9 @@ export function OutingReturnPostcardView({
                 size={48}
                 fontSize={13}
                 quiet={quiet}
+                audioEnabled={audioEnabled}
+                hapticsEnabled={hapticsEnabled}
+                reduceMotionOverride={reduceMotion}
                 testID="phase1-postcard-keep-seal"
               />
             </View>

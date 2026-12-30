@@ -17,11 +17,12 @@ import { MoodInkSheet } from '../screens/day/MoodInkSheet';
 import { WalkMungsilSheet } from '../screens/day/WalkMungsilSheet';
 import { StageAShell } from '../screens/stageA/StageAShell';
 import { Phase1RaisingShell, type Phase1ViewMode } from '../screens/phase1/Phase1RaisingShell';
-import type {
-  InkSealId,
-  ManualWeatherMood,
-  PostcardCornerStamp,
-  PostcardShareExportResult,
+import {
+  ritualChoreographer,
+  type InkSealId,
+  type ManualWeatherMood,
+  type PostcardCornerStamp,
+  type PostcardShareExportResult,
 } from '../raising';
 import { getStageAState } from '../screens/stageA/stageAStore';
 import { evaluateDayStudioGuard } from '../dayStudio/dayStudioGuard';
@@ -165,9 +166,11 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
     }
   }, []);
   const lastStampedPostcardRef = useRef<PostcardCornerStamp | null>(null);
+  const lastUnlockedSealsRef = useRef<readonly InkSealId[]>([]);
+  // [H-3] 낙관 해금 시 다과/돌보기/밤 한 줄 리추얼과 동기 이중 햅틱이 겹치지 않도록 Phase 5 코레오그래퍼 단일 경로로 유지한다
   const handlePhase4SealUnlocked = useCallback((sealIds: readonly InkSealId[]) => {
     if (sealIds.length === 0) return;
-    triggerHaptic('pet');
+    lastUnlockedSealsRef.current = sealIds;
   }, []);
   // [L-2] 낙관 찍기 촉각 피드백은 BojagiOutingView의 phase2Sensory('seal_stamp') 1회로 단일화한다
   const handlePhase4StampPostcard = useCallback((stamp: PostcardCornerStamp) => {
@@ -305,6 +308,7 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
   // V48: 애도 날(홈 애도 = 마지막 꿈 카드 차림이 애도, v3Flow homeMournOf)은 햅틱 0. 소리는 그대로.
   // AppState·onEffects 구독보다 먼저 동기화해 초기 마운트·재개 효과에서 햅틱이 누수되지 않게 한다.
   const mournNow = homeMournOf(state?.cards ?? [], cardScenes);
+  const crisisNow = state ? isCrisisDay(crisisSession, state.dayIndex) : false;
 
   useSoundSettings(meta.sound);
   useEffect(() => {
@@ -314,6 +318,9 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
     sound.setHapticsQuiet(mournNow);
     haptics.setQuiet(mournNow);
   }, [mournNow]);
+  useEffect(() => {
+    ritualChoreographer.setQuietMode(mournNow || crisisNow);
+  }, [mournNow, crisisNow]);
   useEffect(() => {
     if (!Number.isFinite(quietUntil) || quietUntil <= 0) return;
     const wait = quietUntil - Date.now();
@@ -406,6 +413,7 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
         }
         mealAsk.reset();
         sound.suspend();
+        ritualChoreographer.stopAll();
         scheduleForBackground();
         void syncMealNudgeOnBackground();
       }
@@ -570,6 +578,9 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
                 announce(answerA11yText(obsKey ? t(obsKey) : null, t('v3.answer.a11y')));
                 // K3: 그날 첫 strong이면 닫을 수 있는 한지 쪽지(하루 1회 상한, 메모리 전용, 모션 줄이기에서도 표시)
                 const crisisNext = onCrisisInterpretation(crisisSessionRef.current, { interpretation: pick.interpretation, dayIndex: st.dayIndex });
+                if (isCrisisDay(crisisNext.state, st.dayIndex)) {
+                  ritualChoreographer.onCrisisGuardTriggered();
+                }
                 if (crisisNext.state !== crisisSessionRef.current) {
                   crisisSessionRef.current = crisisNext.state;
                   setCrisisSession(crisisNext.state);
@@ -1137,8 +1148,6 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
     }
     return undefined;
   }, []);
-
-  const crisisNow = state ? isCrisisDay(crisisSession, state.dayIndex) : false;
 
   // K3 위기·애도 관측 시각을 로컬 스토어(mong.dayStudio.v1)에 기록해 이후 72시간 fail-closed 가드를 유지한다
   useEffect(() => {
@@ -1784,17 +1793,21 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
         <View style={styles.stageAHost} testID="gameapp-phase1-host">
           <Phase1RaisingShell
             initialView={phase1InitialView}
-            quiet={mournNow || isCrisisDay(crisisSession, state.dayIndex)}
+            quiet={mournNow || crisisNow}
             mongName={state.name?.text ?? undefined}
             tzOffsetMin={tzOffsetNow()}
             locale={locale}
             weatherMood={phase3WeatherMood}
             onSelectWeatherMood={setPhase3WeatherMood}
             reduceMotion={reduceMotionEnabled}
+            audioEnabled={meta.sound.soundEnabled}
+            hapticsEnabled={meta.sound.hapticsEnabled}
+            choreographer={ritualChoreographer}
             onSharePostcard={handlePhase3SharePostcard}
             onInkSealUnlocked={handlePhase4SealUnlocked}
             onStampPostcard={handlePhase4StampPostcard}
             onCrisisTriggered={() => {
+              ritualChoreographer.onCrisisGuardTriggered();
               const nextCrisis = markCrisisDay(crisisSessionRef.current, state.dayIndex);
               if (nextCrisis !== crisisSessionRef.current) {
                 crisisSessionRef.current = nextCrisis;

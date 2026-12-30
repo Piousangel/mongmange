@@ -706,6 +706,9 @@ export interface VermilionSealButtonProps {
   readonly size?: number;
   readonly fontSize?: number;
   readonly quiet?: boolean;
+  readonly audioEnabled?: boolean;
+  readonly hapticsEnabled?: boolean;
+  readonly skipSensory?: boolean;
   readonly reduceMotionOverride?: boolean;
   readonly style?: StyleProp<ViewStyle>;
 }
@@ -718,6 +721,9 @@ export function VermilionSealButton({
   size = 48,
   fontSize = 13,
   quiet = false,
+  audioEnabled = true,
+  hapticsEnabled = true,
+  skipSensory = false,
   reduceMotionOverride,
   style,
 }: VermilionSealButtonProps) {
@@ -740,7 +746,9 @@ export function VermilionSealButton({
   };
 
   const handlePress = () => {
-    phase2Sensory.triggerSensory('seal_stamp', { quiet });
+    if (!skipSensory) {
+      phase2Sensory.triggerSensory('seal_stamp', { quiet, audioEnabled, hapticsEnabled });
+    }
     onPress();
   };
 

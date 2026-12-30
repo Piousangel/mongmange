@@ -31,6 +31,8 @@ export interface RefreshmentCareSheetProps {
   readonly dayVisits: DayVisitSchedule;
   readonly reactionLine: string | null;
   readonly quiet?: boolean;
+  readonly audioEnabled?: boolean;
+  readonly hapticsEnabled?: boolean;
   readonly locale?: Locale;
   readonly onServeRefreshment: (id: RefreshmentId) => void;
   readonly onGentleCare: (id: GentleCareId) => void;
@@ -42,6 +44,8 @@ export function RefreshmentCareSheet({
   dayVisits,
   reactionLine,
   quiet = false,
+  audioEnabled = true,
+  hapticsEnabled = true,
   locale,
   onServeRefreshment,
   onGentleCare,
@@ -81,7 +85,7 @@ export function RefreshmentCareSheet({
             </View>
             <Pressable
               onPress={() => {
-                phase2Sensory.triggerSensory('gentle_touch', { quiet });
+                phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled });
                 onClose();
               }}
               style={styles.closeBtn}
@@ -105,7 +109,6 @@ export function RefreshmentCareSheet({
                     {idx > 0 && <View style={styles.vertRule} />}
                     <Pressable
                       onPress={() => {
-                        phase2Sensory.triggerSensory('gentle_touch', { quiet });
                         onServeRefreshment(item.id as RefreshmentId);
                       }}
                       style={styles.refreshmentCell}
@@ -142,7 +145,6 @@ export function RefreshmentCareSheet({
                     {idx > 0 && <View style={styles.vertRule} />}
                     <Pressable
                       onPress={() => {
-                        phase2Sensory.triggerSensory('gentle_touch', { quiet });
                         onGentleCare(careId);
                       }}
                       style={styles.careCell}

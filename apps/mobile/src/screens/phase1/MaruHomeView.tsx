@@ -18,6 +18,7 @@ import {
   type OutingStatusView,
   type ResolvedGrowthState,
   type ReturnWelcomeMessage,
+  type RitualChoreographer,
   type SeasonalMicroMoment,
   type SelectedMungsilDialogue,
 } from '../../raising';
@@ -44,6 +45,9 @@ export interface MaruHomeViewProps {
   readonly weatherMood?: ManualWeatherMood;
   readonly reduceMotion?: boolean;
   readonly quiet?: boolean;
+  readonly audioEnabled?: boolean;
+  readonly hapticsEnabled?: boolean;
+  readonly choreographer?: RitualChoreographer;
   readonly overlayOpen?: boolean;
   readonly locale?: Locale;
   readonly onOpenRefreshment: () => void;
@@ -108,6 +112,9 @@ export function MaruHomeView({
   weatherMood = 'clear',
   reduceMotion = false,
   quiet = false,
+  audioEnabled = true,
+  hapticsEnabled = true,
+  choreographer: _choreographer,
   overlayOpen = false,
   locale,
   onOpenRefreshment,
@@ -199,7 +206,12 @@ export function MaruHomeView({
       />
 
       {/* 낮 마루 화로 효과: 소반 찻잔 찻김 2가닥(4.4s) + 창호지 마당 햇살 꽃잎 티끌 2개(0px 가림) */}
-      <MaruAmbientCraftLayer viewportW={viewportW} viewportH={viewportH} quiet={quiet || reduceMotion} />
+      <MaruAmbientCraftLayer
+        viewportW={viewportW}
+        viewportH={viewportH}
+        quiet={quiet || reduceMotion}
+        reduceMotionOverride={reduceMotion}
+      />
 
       {/* 상단 비-폼 한지 리본 (top >= 58px) */}
       <View style={[styles.topRibbonWrap, { top: topOffset }]} testID="phase1-top-hud">
@@ -209,7 +221,7 @@ export function MaruHomeView({
               {onBackToClassic && (
                 <Pressable
                   onPress={() => {
-                    phase2Sensory.triggerSensory('gentle_touch', { quiet });
+                    phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled });
                     onBackToClassic();
                   }}
                   style={styles.backStudyBtn}
@@ -290,7 +302,11 @@ export function MaruHomeView({
               {!quiet && latestUnlockedSeal ? (
                 <Pressable
                   onPress={() => {
-                    phase2Sensory.triggerSensory('gentle_touch', { quiet: quiet || reduceMotion });
+                    phase2Sensory.triggerSensory('gentle_touch', {
+                      quiet: quiet || reduceMotion,
+                      audioEnabled,
+                      hapticsEnabled,
+                    });
                     onDismissSealNotice?.();
                   }}
                   style={styles.sealUnlockRibbon}
@@ -315,7 +331,11 @@ export function MaruHomeView({
               {onOpenSeals && (
                 <Pressable
                   onPress={() => {
-                    phase2Sensory.triggerSensory('seal_stamp', { quiet: quiet || reduceMotion });
+                    phase2Sensory.triggerSensory('seal_stamp', {
+                      quiet: quiet || reduceMotion,
+                      audioEnabled,
+                      hapticsEnabled,
+                    });
                     onOpenSeals();
                   }}
                   style={styles.sealAlbumBtn}
@@ -346,7 +366,11 @@ export function MaruHomeView({
                   <Pressable
                     key={mood}
                     onPress={() => {
-                      phase2Sensory.triggerSensory('gentle_touch', { quiet });
+                      phase2Sensory.triggerSensory('gentle_touch', {
+                        quiet,
+                        audioEnabled,
+                        hapticsEnabled,
+                      });
                       onSelectWeatherMood(mood);
                     }}
                     style={[styles.weatherChip, active && styles.weatherChipActive]}
@@ -366,7 +390,11 @@ export function MaruHomeView({
           <View style={styles.dialogueRow}>
             <Pressable
               onPress={() => {
-                phase2Sensory.triggerSensory('gentle_touch', { quiet });
+                phase2Sensory.triggerSensory('gentle_touch', {
+                  quiet,
+                  audioEnabled,
+                  hapticsEnabled,
+                });
                 if (showingReturnWelcome && welcomeKey) {
                   setDismissedWelcomeKey(welcomeKey);
                   onDismissReturnWelcome?.();
@@ -403,6 +431,9 @@ export function MaruHomeView({
               size={48}
               fontSize={13}
               quiet={quiet}
+              audioEnabled={audioEnabled}
+              hapticsEnabled={hapticsEnabled}
+              reduceMotionOverride={reduceMotion}
               testID="phase1-growth-seal"
             />
           </View>
@@ -411,7 +442,7 @@ export function MaruHomeView({
             <View style={[styles.dockInner, HANJI_DEPTH_STYLES.innerHighlight]}>
               <Pressable
                 onPress={() => {
-                  phase2Sensory.triggerSensory('gentle_touch', { quiet });
+                  phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled });
                   onOpenRefreshment();
                 }}
                 style={styles.dockItem}
@@ -428,7 +459,7 @@ export function MaruHomeView({
 
               <Pressable
                 onPress={() => {
-                  phase2Sensory.triggerSensory('gentle_touch', { quiet });
+                  phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled });
                   onOpenOuting();
                 }}
                 style={styles.dockItem}
@@ -448,7 +479,7 @@ export function MaruHomeView({
 
               <Pressable
                 onPress={() => {
-                  phase2Sensory.triggerSensory('gentle_touch', { quiet });
+                  phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled });
                   onOpenCare();
                 }}
                 style={styles.dockItem}
@@ -467,7 +498,11 @@ export function MaruHomeView({
 
                   <Pressable
                     onPress={() => {
-                      phase2Sensory.triggerSensory('gentle_touch', { quiet });
+                      phase2Sensory.triggerSensory('gentle_touch', {
+                        quiet,
+                        audioEnabled,
+                        hapticsEnabled,
+                      });
                       onOpenNightRitual();
                     }}
                     style={styles.dockItem}

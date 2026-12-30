@@ -21,8 +21,10 @@ import {
   NIGHT_WHISPER_MAX_CHARS,
   buildEveningPromptFromPhase1,
   evaluateNightWhisperSafety,
+  ritualChoreographer,
   type InkStoneId,
   type Phase1RaisingState,
+  type RitualChoreographer,
 } from '../../raising';
 import { KText, SANS, SERIF, track } from '../../ui/type';
 import {
@@ -47,6 +49,10 @@ export interface NightInkstoneRitualViewProps {
   readonly initialWhisperText?: string;
   readonly initialShowK3?: boolean;
   readonly quiet?: boolean;
+  readonly reduceMotion?: boolean;
+  readonly audioEnabled?: boolean;
+  readonly hapticsEnabled?: boolean;
+  readonly choreographer?: RitualChoreographer;
   readonly locale?: Locale;
   readonly onSelectStone: (stoneId: InkStoneId) => void;
   readonly onCompleteRitual: (payload: {
@@ -84,6 +90,10 @@ export function NightInkstoneRitualView({
   initialWhisperText = '',
   initialShowK3 = false,
   quiet = false,
+  reduceMotion = false,
+  audioEnabled = true,
+  hapticsEnabled = true,
+  choreographer,
   locale,
   onSelectStone,
   onCompleteRitual,
@@ -122,7 +132,10 @@ export function NightInkstoneRitualView({
     Math.round(lowestStonePos.y + 114),
   );
 
+  const activeChoreographer = choreographer ?? ritualChoreographer;
+
   const triggerK3Guard = () => {
+    activeChoreographer.onCrisisGuardTriggered();
     setWhisperDraft('');
     setShowK3Overlay(true);
     onCrisisTriggered?.();
@@ -131,10 +144,12 @@ export function NightInkstoneRitualView({
   const handleGrindInk = () => {
     if (showK3Overlay) return;
     const nextStrokes = Math.min(NIGHT_GRIND_MAX_STROKES, grindStrokes + 1);
-    phase2Sensory.triggerSensory(
-      nextStrokes >= NIGHT_GRIND_MAX_STROKES ? 'ink_grind_medium' : 'ink_grind_light',
-      { quiet: effectiveQuiet },
-    );
+    activeChoreographer.triggerRitual('ink_grind', {
+      quietMode: effectiveQuiet,
+      reduceMotion,
+      audioEnabled,
+      hapticsEnabled,
+    });
     setHasTouchedRitual(true);
     setBloomPulseKey((k) => k + 1);
     setGrindStrokes(nextStrokes);
@@ -149,7 +164,11 @@ export function NightInkstoneRitualView({
 
   const handleSelectStone = (stoneId: InkStoneId) => {
     if (showK3Overlay) return;
-    phase2Sensory.triggerSensory('stone_select', { quiet: effectiveQuiet });
+    phase2Sensory.triggerSensory('stone_select', {
+      quiet: effectiveQuiet,
+      audioEnabled,
+      hapticsEnabled,
+    });
     setHasTouchedRitual(true);
     setBloomPulseKey((k) => k + 1);
     onSelectStone(stoneId);
@@ -172,6 +191,12 @@ export function NightInkstoneRitualView({
       triggerK3Guard();
       return;
     }
+    activeChoreographer.triggerRitual('hanji_line', {
+      quietMode: effectiveQuiet,
+      reduceMotion,
+      audioEnabled,
+      hapticsEnabled,
+    });
     onCompleteRitual({
       stoneId: selectedStone,
       grindStrokes: Math.max(1, grindStrokes),
@@ -203,6 +228,7 @@ export function NightInkstoneRitualView({
         viewportW={viewportW}
         viewportH={viewportH}
         quiet={effectiveQuiet}
+        reduceMotionOverride={reduceMotion}
       />
 
       {/* 상단 최소 이중 먹선 한지 리본 (top >= 58px) */}
@@ -211,7 +237,11 @@ export function NightInkstoneRitualView({
           <View style={[styles.topRibbonInner, HANJI_DEPTH_STYLES.innerHighlight]}>
             <Pressable
               onPress={() => {
-                phase2Sensory.triggerSensory('gentle_touch', { quiet: effectiveQuiet });
+                phase2Sensory.triggerSensory('gentle_touch', {
+                  quiet: effectiveQuiet,
+                  audioEnabled,
+                  hapticsEnabled,
+                });
                 onBackToMaru();
               }}
               style={styles.backBtn}
@@ -279,6 +309,7 @@ export function NightInkstoneRitualView({
           grindStrokes={grindStrokes}
           bloomPulseKey={bloomPulseKey}
           quiet={effectiveQuiet}
+          reduceMotionOverride={reduceMotion}
         />
       </Pressable>
 
@@ -378,6 +409,10 @@ export function NightInkstoneRitualView({
               size={52}
               fontSize={12}
               quiet={effectiveQuiet}
+              audioEnabled={audioEnabled}
+              hapticsEnabled={hapticsEnabled}
+              reduceMotionOverride={reduceMotion}
+              skipSensory
               testID="phase2-seal-submit"
             />
           </View>

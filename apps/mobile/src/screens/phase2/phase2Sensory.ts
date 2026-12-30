@@ -5,7 +5,12 @@
 // - [M-2] 웹 HTML5 Audio 거부 시 synthFallback으로 마지막 fadeTo 램프를 인계하고, 종료 시 모든 Web Audio 노드를 disconnect한다.
 // - [L-1] Android에서는 performAndroidHapticsAsync를 우선 사용하고 미지원 시 selectionAsync/impactAsync로 폴백한다.
 import { Platform } from 'react-native';
-import type { NightAmbientId } from '../../raising';
+import {
+  toNightAmbientId,
+  toRitualAmbienceMode,
+  type NightAmbientId,
+  type RitualChoreographer,
+} from '../../raising';
 import { isReduceMotion } from '../../render/reduceMotion';
 
 export type Phase2HapticCue =
@@ -17,7 +22,11 @@ export type Phase2HapticCue =
 
 export interface Phase2SensoryOptions {
   readonly quiet?: boolean;
+  readonly audioEnabled?: boolean;
+  readonly hapticsEnabled?: boolean;
 }
+
+export type NightSoundscapeOptions = Phase2SensoryOptions;
 
 export interface Phase2SensoryResult {
   readonly hapticFired: boolean;
@@ -314,7 +323,7 @@ export function createPhase2SensoryController(deps: Phase2SensoryDeps): Phase2Se
 
   const triggerHapticCue = (cue: Phase2HapticCue, options?: Phase2SensoryOptions): boolean => {
     try {
-      if (options?.quiet) return false;
+      if (options?.quiet || options?.hapticsEnabled === false) return false;
       if (deps.isReduceMotion()) return false;
       const os = deps.platform();
       if (os === 'web') return false;
@@ -354,7 +363,7 @@ export function createPhase2SensoryController(deps: Phase2SensoryDeps): Phase2Se
   };
 
   const triggerSoundCue = (cue: Phase2HapticCue, options?: Phase2SensoryOptions): boolean => {
-    if (options?.quiet) return false;
+    if (options?.quiet || options?.audioEnabled === false) return false;
     if (cue === 'gentle_touch') return false;
     if (deps.playToneFeedback) {
       try {
@@ -478,7 +487,7 @@ export interface NightSoundscapeDeps {
 }
 
 export interface NightSoundscapeController {
-  setAmbient: (ambientId: NightAmbientId, options?: Phase2SensoryOptions) => NightAmbientId;
+  setAmbient: (ambientId: NightAmbientId, options?: NightSoundscapeOptions) => NightAmbientId;
   stop: () => void;
   getActiveAmbient: () => NightAmbientId;
 }
@@ -771,8 +780,8 @@ export function createNightSoundscapeController(deps: NightSoundscapeDeps): Nigh
     }
   };
 
-  const setAmbient = (ambientId: NightAmbientId, options?: Phase2SensoryOptions): NightAmbientId => {
-    if (options?.quiet || ambientId === 'quiet') {
+  const setAmbient = (ambientId: NightAmbientId, options?: NightSoundscapeOptions): NightAmbientId => {
+    if (options?.quiet || options?.audioEnabled === false || ambientId === 'quiet') {
       const prev = activeHandle;
       activeHandle = null;
       activeId = 'quiet';
@@ -813,6 +822,44 @@ export function createNightSoundscapeController(deps: NightSoundscapeDeps): Nigh
   };
 }
 
-export const nightSoundscape: NightSoundscapeController = createNightSoundscapeController({
+const fallbackNightSoundscape: NightSoundscapeController = createNightSoundscapeController({
   platform: () => Platform.OS,
 });
+
+let attachedNightChoreographer: RitualChoreographer | null = null;
+
+/** Phase 5 코레오그래퍼를 nightSoundscape 싱글턴에 연결해 이중 재생 없이 크로스페이드 단일 경로로 통합한다 */
+export function attachNightSoundscapeChoreographer(
+  choreographer: RitualChoreographer | null,
+): void {
+  if (choreographer && attachedNightChoreographer !== choreographer) {
+    fallbackNightSoundscape.stop();
+  }
+  attachedNightChoreographer = choreographer;
+}
+
+export const nightSoundscape: NightSoundscapeController = {
+  setAmbient(ambientId, options) {
+    if (attachedNightChoreographer) {
+      const res = attachedNightChoreographer.setNightAmbience(toRitualAmbienceMode(ambientId), {
+        quietMode: Boolean(options?.quiet),
+        audioEnabled: options?.audioEnabled,
+      });
+      return toNightAmbientId(res.activeMode);
+    }
+    return fallbackNightSoundscape.setAmbient(ambientId, options);
+  },
+  stop() {
+    if (attachedNightChoreographer) {
+      attachedNightChoreographer.setNightAmbience('silence', { immediate: true });
+      return;
+    }
+    fallbackNightSoundscape.stop();
+  },
+  getActiveAmbient() {
+    if (attachedNightChoreographer) {
+      return toNightAmbientId(attachedNightChoreographer.getState().activeAmbience);
+    }
+    return fallbackNightSoundscape.getActiveAmbient();
+  },
+};

@@ -1228,6 +1228,14 @@ export const ko = {
   'phase4.postcard.stampedA11y': '엽서 모서리 낙관 {glyph} {title}',
   'phase4.postcard.stampClear': '지우기',
   'phase4.postcard.stampClearA11y': '엽서 모서리 낙관 지우기',
+  'phase5.ambience.quietLocked': '고요한 밤을 지켜 두고 있어요.',
+  'phase5.ambience.chipA11y': '밤 소리 {label} 고르기',
+  'phase5.timer.label': '잠자리 시간',
+  'phase5.timer.off': '끄기',
+  'phase5.timer.10m': '10분',
+  'phase5.timer.20m': '20분',
+  'phase5.timer.30m': '30분',
+  'phase5.timer.chipA11y': '잠자리 시간 {label} 고르기',
 } as const;
 
 export type KoMessages = typeof ko;
