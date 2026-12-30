@@ -1310,6 +1310,7 @@ export const ko = {
   'phase9.postcard.shareBtn': '한지 꿈 엽서 나누기',
   'phase9.postcard.shareBtnA11y': '한지 꿈 엽서를 오프라인 공유 시트로 나누기',
   'phase9.postcard.shareDone': '한지 꿈 엽서를 공유할 수 있게 펼쳐 두었어요.',
+  'phase9.postcard.shareDismissed': '공유를 잠시 멈추었어요. 원하시면 아래 문구를 길게 눌러 복사할 수 있어요.',
   'phase9.postcard.shareFallback': '공유 창을 열지 못해 아래에 엽서 문구를 펼쳐 두었어요. 길게 눌러 복사할 수 있어요.',
   'phase9.postcard.fallbackInputA11y': '복사용 한지 꿈 엽서 공유 문구',
   'phase9.postcard.envelopeA11y': '한지 봉투에서 펼쳐진 꿈 엽서 미리보기',

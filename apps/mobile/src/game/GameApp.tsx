@@ -170,14 +170,22 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
   }, []);
   // Phase 9 한지 꿈 엽서 오프라인 OS 공유 (단일 Phase 5 seal_stamp 촉각은 HanjiDreamPostcardSheet 1회로 단일화)
   const handlePhase9ShareDreamPostcard = useCallback(
-    async (result: HanjiDreamPostcardResult): Promise<boolean> => {
+    async (result: HanjiDreamPostcardResult): Promise<boolean | 'dismissed'> => {
       if (!result.ok) return false;
       if (typeof Share?.share !== 'function') return false;
       try {
-        await Share.share({
+        const res = await Share.share({
           title: result.card.shareTitle,
           message: result.card.sharePayloadText,
         });
+        if (
+          res &&
+          typeof res === 'object' &&
+          (res.action === 'dismissedAction' ||
+            (Share.dismissedAction !== undefined && res.action === Share.dismissedAction))
+        ) {
+          return 'dismissed';
+        }
         recordPostcardShared();
         return true;
       } catch {

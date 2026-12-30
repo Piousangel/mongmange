@@ -24,6 +24,7 @@ import {
   toRaisingWidgetSnapshot,
   usePhase1Raising,
   type BojagiPropId,
+  type DreamPostcardShareHandlerReturn,
   type ExportHanjiBackupResult,
   type GentleCareId,
   type GrowthBranchId,
@@ -206,7 +207,7 @@ export interface Phase1RaisingShellProps {
   readonly onSharePostcard?: (result: PostcardShareExportResult) => void;
   readonly onShareDreamPostcard?: (
     result: HanjiDreamPostcardResult,
-  ) => boolean | Promise<boolean> | void;
+  ) => DreamPostcardShareHandlerReturn;
   readonly onInkSealUnlocked?: (sealIds: readonly InkSealId[]) => void;
   readonly onStampPostcard?: (stamp: PostcardCornerStamp) => void;
   readonly onExportArchiveBackup?: (

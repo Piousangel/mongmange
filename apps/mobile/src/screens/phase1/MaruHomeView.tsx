@@ -714,6 +714,7 @@ const styles = StyleSheet.create({
   },
   sealUnlockRibbon: {
     flex: 1,
+    minWidth: 160,
     minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',

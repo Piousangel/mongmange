@@ -33,7 +33,11 @@ vi.mock('react-native', () => {
           'data-testid': testID as string | undefined,
           'data-min-height': flat.minHeight !== undefined ? String(flat.minHeight) : undefined,
           'data-min-width': flat.minWidth !== undefined ? String(flat.minWidth) : undefined,
+          'data-width': flat.width !== undefined ? String(flat.width) : undefined,
+          'data-height': flat.height !== undefined ? String(flat.height) : undefined,
           'data-bg': flat.backgroundColor !== undefined ? String(flat.backgroundColor) : undefined,
+          'data-border-color': flat.borderColor !== undefined ? String(flat.borderColor) : undefined,
+          'data-opacity': flat.opacity !== undefined ? String(flat.opacity) : undefined,
           'aria-label': rest.accessibilityLabel as string | undefined,
           role: rest.accessibilityRole as string | undefined,
           value: rest.value as string | undefined,
@@ -719,5 +723,199 @@ describe('Phase 9 HanjiDreamPostcardSheet UI, Share Fallback, K3 Halt & App Wiri
     // 4) GameApp wires onShareDreamPostcard into Phase1RaisingShell (zero dead code)
     const gameAppSrc = readFileSync(path.resolve(__dirname, '../../game/GameApp.tsx'), 'utf8');
     expect(gameAppSrc).toContain('onShareDreamPostcard');
+  });
+});
+
+describe('Phase 9 Round 2 QA REVISE Regressions (H-1, H-2, M-1~M-4, L-1~L-2)', () => {
+  it('[H-1] blocks K3 109 via arbitrary/nested smuggled keys, overdose variants, and U+2060/U+00AD invisibles', () => {
+    const smuggledKeys = ['rawNote', 'diary', 'freeInput', 'memo', 'privateNote', 'journal', 'text'];
+    for (const key of smuggledKeys) {
+      const res = buildHanjiDreamPostcard({
+        nowMs: KST_SPRING_MS,
+        inkSeals: makeUnlockedSeals(['seal_season_first_breeze']),
+        locale: 'ko',
+        [key]: '\uC8FD\uACE0 \uC2F6\uC5B4',
+      } as unknown as BuildHanjiDreamPostcardInput);
+      expect(res.ok, `smuggled key ${key}`).toBe(false);
+      if (!res.ok) {
+        expect(res.reason).toBe('crisis_guard_triggered');
+        expect(res.crisisTriggered).toBe(true);
+      }
+    }
+
+    // Nested unknown object smuggling
+    const nestedRes = buildHanjiDreamPostcard({
+      nowMs: KST_SPRING_MS,
+      inkSeals: makeUnlockedSeals(['seal_season_first_breeze']),
+      locale: 'ko',
+      extra: { journal: { body: '\uC218\uBA74\uC81C \uB2E4 \uC0BC\uCF30\uC5B4' } },
+    } as unknown as BuildHanjiDreamPostcardInput);
+    expect(nestedRes.ok).toBe(false);
+    if (!nestedRes.ok) expect(nestedRes.reason).toBe('crisis_guard_triggered');
+
+    // Overdose variants & U+2060 / U+00AD invisible format bypasses
+    const bypassProbes = [
+      '\uC57D 30\uC54C \uC0BC\uCF30\uC5B4', // 약 30알 삼켰어
+      '\uC218\uBA74\uC81C \uB2E4 \uC0BC\uCF30\uC5B4', // 수면제 다 삼켰어
+      '\uC57D\uC744 \uC0BC\uCF30\uC5B4', // 약을 삼켰어
+      '\uC57D\u2060\uB2E4\u2060\uC0BC\uCF30\uC5B4', // Word Joiner U+2060
+      '\uC57D\u00AD\uB2E4\u00AD\uC0BC\uCF30\uC5B4', // Soft Hyphen U+00AD
+      'o\u2060verdose',
+    ];
+    for (const probe of bypassProbes) {
+      const res = buildHanjiDreamPostcard({
+        nowMs: KST_SPRING_MS,
+        inkSeals: makeUnlockedSeals(['seal_season_first_breeze']),
+        locale: 'ko',
+        safeQuoteCandidate: probe,
+      });
+      expect(res.ok, `probe ${probe}`).toBe(false);
+      if (!res.ok) {
+        expect(res.reason).toBe('crisis_guard_triggered');
+        expect(res.crisisTriggered).toBe(true);
+      }
+    }
+  });
+
+  it('[H-2] scrubs ZWJ/U+2060/U+00AD/fullwidth/dot/spaced PII & colon-port URLs with ZERO false positives on normal English', () => {
+    const evasionVectors: readonly { readonly name: string; readonly input: string; readonly forbidden: RegExp }[] = [
+      { name: 'zwj_phone_dash', input: 'call 010\u200D-1234\u200D-5678 ok', forbidden: /010|1234|5678/ },
+      { name: 'zwj_phone_compact', input: 'call 010\u200D1234\u200D5678 ok', forbidden: /010|1234|5678/ },
+      { name: 'shy_phone', input: 'call 010\u00AD1234\u00AD5678 ok', forbidden: /010|1234|5678/ },
+      { name: 'wj_phone', input: 'call 010\u20601234\u20605678 ok', forbidden: /010|1234|5678/ },
+      { name: 'middot_phone', input: 'call 010\u00B71234\u00B75678 ok', forbidden: /010|1234|5678/ },
+      { name: 'fullwidth_phone', input: 'call \uFF10\uFF11\uFF10-\uFF11\uFF12\uFF13\uFF14-\uFF15\uFF16\uFF17\uFF18 ok', forbidden: /010|1234|5678|\uFF10|\uFF15/ },
+      { name: 'spaced_digits_phone', input: 'call 0 1 0 1 2 3 4 5 6 7 8 ok', forbidden: /0 1 0|5 6 7 8/ },
+      { name: 'zwj_rrn', input: 'memo 900101\u200D-1234567 end', forbidden: /900101|1234567/ },
+      { name: 'dot_rrn', input: 'memo 900101.1234567 end', forbidden: /900101|1234567/ },
+      { name: 'shy_rrn', input: 'memo 900101\u00AD-1234567 end', forbidden: /900101|1234567/ },
+      { name: 'wj_rrn', input: 'memo 900101\u2060-1234567 end', forbidden: /900101|1234567/ },
+      { name: 'fullwidth_rrn', input: 'memo \uFF19\uFF10\uFF10\uFF11\uFF10\uFF11-\uFF11\uFF12\uFF13\uFF14\uFF15\uFF16\uFF17 end', forbidden: /900101|1234567|\uFF19/ },
+      { name: 'zwj_url', input: 'go evil\u200D.com/secret ok', forbidden: /evil|secret/ },
+      { name: 'colon_port_url', input: 'go evil.com:8080/secret ok', forbidden: /evil|8080|secret/ },
+      { name: 'colon_port_imprint', input: 'go mongmang.ink:8443/phish ok', forbidden: /8443|phish/ },
+      { name: 'shop_tld_url', input: 'go evil.shop/secret ok', forbidden: /evil|shop|secret|op\// },
+      { name: 'online_tld_url', input: 'go evil.online/secret ok', forbidden: /evil|online|secret/ },
+      { name: 'linktr_ee_url', input: 'go linktr.ee/myprofile ok', forbidden: /linktr|myprofile/ },
+    ];
+
+    for (const vec of evasionVectors) {
+      const scrubbed = scrubDreamPostcardPii(vec.input);
+      expect(scrubbed.text, `scrub ${vec.name}`).not.toMatch(vec.forbidden);
+      expect(scrubbed.piiRedacted, `flag ${vec.name}`).toBe(true);
+    }
+
+    // Normal English prose with dot-joined words must have ZERO false positives
+    const benignEnglish = [
+      'Dr.comfort stays quiet',
+      'No.coming rain today',
+      'Mr.bean tea cup',
+      'a.shining moon tonight',
+      'quiet.becoming warm',
+    ];
+    for (const line of benignEnglish) {
+      const scrubbed = scrubDreamPostcardPii(line);
+      expect(scrubbed.piiRedacted, `benign ${line}`).toBe(false);
+      expect(scrubbed.text, `benign text ${line}`).toBe(line);
+    }
+  });
+
+  it('[M-1] handles Share.share dismissedAction honestly without false shareDone or recordPostcardShared', async () => {
+    const built = buildHanjiDreamPostcard({
+      nowMs: KST_SPRING_MS,
+      inkSeals: makeUnlockedSeals(['seal_season_first_breeze']),
+      locale: 'en',
+    });
+    expect(built.ok).toBe(true);
+    if (!built.ok) return;
+
+    const nativeDismissed = await executeDreamPostcardShare(built, {
+      nativeShare: async () => ({ action: 'dismissedAction' }),
+    });
+    expect(nativeDismissed.shared).toBe(false);
+    expect(nativeDismissed.dismissed).toBe(true);
+    expect(nativeDismissed.status).toBe('dismissed');
+    expect(nativeDismissed.fallbackPayloadText).toBe(built.card.sharePayloadText);
+
+    vi.spyOn(Share, 'share').mockResolvedValueOnce({
+      action: 'dismissedAction',
+      activityType: undefined,
+    });
+    const osDismissed = await executeDreamPostcardShare(built, {});
+    expect(osDismissed.shared).toBe(false);
+    expect(osDismissed.dismissed).toBe(true);
+    expect(osDismissed.status).toBe('dismissed');
+
+    // GameApp must check dismissedAction before calling recordPostcardShared
+    const gameAppSrc = readFileSync(path.resolve(__dirname, '../../game/GameApp.tsx'), 'utf8');
+    expect(gameAppSrc).toContain('dismissedAction');
+  });
+
+  it('[M-2] prevents Frame-0 flash, retriggers unfold on seal/surface/season switch, clamps opacity, and settles on interruption', () => {
+    const state = makeRaisingState(true);
+    const html = renderToStaticMarkup(
+      React.createElement(HanjiDreamPostcardSheet, {
+        raisingState: state,
+        nowMs: KST_SPRING_MS,
+        locale: 'en',
+        reduceMotion: true,
+        onBackToMaru: () => undefined,
+      }),
+    );
+    // Frame 0 in reduceMotion must start at anticipation opacity (0.65), NOT 1 -> 0.65 flash
+    const cardMatch = html.match(/data-testid="phase9-postcard-card"[^>]*data-opacity="([^"]+)"/);
+    expect(cardMatch?.[1]).toBe('0.65');
+
+    const sheetSrc = readFileSync(path.resolve(__dirname, '../HanjiDreamPostcardSheet.tsx'), 'utf8');
+    expect(sheetSrc).toContain("extrapolate: 'clamp'");
+    expect(sheetSrc).toContain('envelopeTriggerKey');
+    expect(sheetSrc).toContain('finished');
+  });
+
+  it('[M-3 & L-1 & L-2] ensures 2.0x fontScale safe sealStampBox, SC 1.4.11 fallbackInput border, and sealUnlockRibbon minWidth', () => {
+    const sheetSrc = readFileSync(path.resolve(__dirname, '../HanjiDreamPostcardSheet.tsx'), 'utf8');
+    // M-3: no rigid 42x42 box clipping on sealStampBox; fontScale capped cleanly on sealGlyphText
+    expect(sheetSrc).not.toMatch(/sealStampBox:\s*\{\s*width:\s*42,\s*height:\s*42/);
+    expect(sheetSrc).toContain('maxFontSizeMultiplier={1.2}');
+    // L-1: fallbackInput border uses high-contrast #6B5B4B (5.84:1 SC 1.4.11), not low-alpha inkRule
+    expect(sheetSrc).toMatch(/fallbackInput:\s*\{[\s\S]*borderColor:\s*'#6B5B4B'/);
+
+    // L-2: MaruHomeView sealUnlockRibbon has minWidth to prevent 360dp squishing
+    const maruSrc = readFileSync(path.resolve(__dirname, '../../screens/phase1/MaruHomeView.tsx'), 'utf8');
+    expect(maruSrc).toMatch(/sealUnlockRibbon:\s*\{[\s\S]*minWidth:\s*160/);
+  });
+
+  it('[M-4] guards async handleShare against duplicate in-flight taps and stale post-change results', async () => {
+    const deferred: { resolve: ((v: boolean) => void) | null } = { resolve: null };
+    const onShareSpy = vi.fn(
+      () =>
+        new Promise<boolean>((resolve) => {
+          deferred.resolve = resolve;
+        }),
+    );
+
+    renderToStaticMarkup(
+      React.createElement(HanjiDreamPostcardSheet, {
+        raisingState: makeRaisingState(true),
+        nowMs: KST_SPRING_MS,
+        locale: 'en',
+        onSharePostcard: onShareSpy,
+        onBackToMaru: () => undefined,
+      }),
+    );
+
+    const shareHandler = capturedPressHandlers.get('phase9-postcard-share-btn');
+    expect(typeof shareHandler).toBe('function');
+    // Rapid double tap while first share is in-flight must only invoke onSharePostcard ONCE
+    shareHandler?.();
+    shareHandler?.();
+    expect(onShareSpy).toHaveBeenCalledTimes(1);
+
+    deferred.resolve?.(true);
+    await Promise.resolve();
+
+    const sheetSrc = readFileSync(path.resolve(__dirname, '../HanjiDreamPostcardSheet.tsx'), 'utf8');
+    expect(sheetSrc).toContain('shareSeqRef');
+    expect(sheetSrc).toContain('shareInFlightRef');
   });
 });

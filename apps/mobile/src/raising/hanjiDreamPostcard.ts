@@ -309,33 +309,54 @@ export interface ScrubbedDreamPostcardText {
 // ---------------------------------------------------------------------------
 // Regex guards (unicode escapes only -> 100% i18n-static compliant)
 // ---------------------------------------------------------------------------
-const NON_ZWJ_ZERO_WIDTH_RE = /[\u200B\u200C\uFEFF]/g;
 const HANGUL_RE = /[\u1100-\u11FF\u3130-\u318F\uAC00-\uD7A3]/;
 const EXCLAMATION_RE = /[!\uFF01]/g;
 
 const EMAIL_RE = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi;
 const PROTOCOL_URL_RE = /https?:\/\/[^\s]+/gi;
+const HOST_PORT_URL_RE = /\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}:\d{1,5}(?:\/[^\s]*)?(?:\?[^\s]*)?(?:#[^\s]*)?/gi;
 const BARE_URL_RE =
-  /(?:www\.[^\s]+|\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:com|net|org|kr|co\.kr|co|be|ai|site|page|to|sh|uk|jp|us|so|me|io|ly|gg|link|app|dev|xyz|info|biz|tv|cc|gl|ink)(?:\/[^\s]*)?(?:\?[^\s]*)?(?:#[^\s]*)?)/gi;
+  /(?:www\.[^\s]+|\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:com|net|org|kr|co\.kr|co|be|ai|site|page|to|sh|uk|jp|us|so|me|io|ly|gg|link|app|dev|xyz|info|biz|tv|cc|gl|ink|shop|store|online|ee|la|edu|gov|cn|de|fr|top|club|pro|ca|au|in|ru|nl|se|ch|it|es|br|mx|sg|hk|tw|vn|th|id|my|ph|nz|tech|cloud|space|live|life|world|today|email|news|media|blog|wiki|bio|fm|im|ws|cx|vc|ac|is|no|fi|dk|at|pl|cz|hu|ro|gr|pt|ie|il|ae|sa|za)(?::\d{1,5})?(?:\/[^\s]*)?(?:\?[^\s]*)?(?:#[^\s]*)?(?=$|[\s/:?#),;\]"'\u2019\u201D]))/gi;
 const OFFICIAL_BARE_IMPRINT_RE = /^mongmang\.ink$/i;
 const SOCIAL_HANDLE_RE = /(?<!\w)@[a-z0-9._-]{2,32}\b/gi;
 const IPV4_RE = /\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b/g;
-const CARD_16_RE = /(?<!\d)(?:\d{4}(?:\s*[-.\s]\s*)?){3}\d{4}(?!\d)/g;
-const CARD_15_RE = /(?<!\d)\d{4}\s*[-.\s]?\s*\d{6}\s*[-.\s]?\s*\d{5}(?!\d)/g;
-const RRN_RE = /(?<!\d)\d{6}\s*[-\s]?\s*\d{7}(?!\d)/g;
+const CARD_16_RE = /(?<!\d)(?:\d{4}(?:\s*[-.\s\u00B7\u2022/]\s*)?){3}\d{4}(?!\d)/g;
+const CARD_15_RE = /(?<!\d)\d{4}\s*[-.\s\u00B7\u2022/]?\s*\d{6}\s*[-.\s\u00B7\u2022/]?\s*\d{5}(?!\d)/g;
+const RRN_RE = /(?<!\d)\d{6}\s*[-.\s\u00B7\u2022/]?\s*\d{7}(?!\d)/g;
 const KR_INTL_PHONE_RE =
-  /(?<!\d)(?:\+?82(?:\s*[-.\s]\s*)?)(?:\(0\)|0)?(?:1[016789]|[2-6]\d?)(?:\s*[-.\s]\s*)?\d{3,4}(?:\s*[-.\s]\s*)?\d{4}(?!\d)/g;
+  /(?<!\d)(?:\+?82(?:\s*[-.\s\u00B7\u2022/]\s*)?)(?:\(0\)|0)?(?:1[016789]|[2-6]\d?)(?:\s*[-.\s\u00B7\u2022/]\s*)?\d{3,4}(?:\s*[-.\s\u00B7\u2022/]\s*)?\d{4}(?!\d)/g;
 const KR_COMPACT_MOBILE_RE = /(?<!\d)01[016789]\d{7,8}(?!\d)/g;
 const PHONE_RE =
-  /(?<!\d)(?:\+?\d{1,3}\s*[-.\s]\s*)?(?:01[016789]|0[2-6]\d?|\(\d{2,3}\))(?:\s*[-.\s]\s*)?\d{3,4}(?:\s*[-.\s]\s*)?\d{4}(?!\d)/g;
-const INTL_PHONE_RE = /\b\d{3}\s*[-.\s]\s*\d{3,4}\s*[-.\s]\s*\d{4}\b/g;
+  /(?<!\d)(?:\+?\d{1,3}\s*[-.\s\u00B7\u2022/]\s*)?(?:01[016789]|0[2-6]\d?|\(\d{2,3}\))(?:\s*[-.\s\u00B7\u2022/]\s*)?\d{3,4}(?:\s*[-.\s\u00B7\u2022/]\s*)?\d{4}(?!\d)/g;
+const INTL_PHONE_RE = /\b\d{3}\s*[-.\s\u00B7\u2022/]\s*\d{3,4}\s*[-.\s\u00B7\u2022/]\s*\d{4}\b/g;
 const BANK_ACCOUNT_RE =
-  /(?<!\d)\d{3,6}\s*[-\s]\s*\d{2,4}\s*[-\s]\s*\d{4,7}(?:\s*[-\s]\s*\d{1,4})?(?!\d)/g;
+  /(?<!\d)\d{3,6}\s*[-\s\u00B7\u2022/]\s*\d{2,4}\s*[-\s\u00B7\u2022/]\s*\d{4,7}(?:\s*[-\s\u00B7\u2022/]\s*\d{1,4})?(?!\d)/g;
+const SPACED_DIGITS_RE = /(?<!\d)(?:\d[\s.\-\u00B7\u2022/]?){8,}\d(?!\d)/g;
 const LONG_CONSECUTIVE_DIGITS_RE = /(?<!\d)\d{9,}(?!\d)/g;
 // Korean road-name + apt dong/ho address pattern (unicode escaped)
 const KR_STREET_ADDRESS_RE =
   /[\uAC00-\uD7A3]{2,12}(?:\uB85C|\uAE38)\s*\d{1,5}(?:-\d{1,4})?(?:\s*\d{1,4}\uB3D9)?(?:\s*\d{1,5}\uD638)?/g;
 const KR_APT_UNIT_RE = /\b\d{1,4}\uB3D9\s*\d{1,5}\uD638|\b\d{1,4}\uB3D9|\b\d{1,5}\uD638/g;
+
+// Extended K3 109 overdose / self-harm variants (unicode escaped for i18n-static compliance)
+const EXTENDED_KR_CRISIS_PATTERNS: readonly RegExp[] = [
+  /(?:\uC57D|\uC54C\uC57D|\uC218\uBA74\uC81C|\uC2E0\uACBD\uC548\uC815\uC81C|\uC6B0\uC6B8\uC99D\uC57D).{0,12}(?:\uC0BC[\uCF1C\uCF30\uD0A4\uD0A8\uD0AC]|\uBA39\uC5B4\s*\uBC84|\uD138\uC5B4|\uACFC\uB2E4\s*\uBCF5\uC6A9|\uD55C\uBC88\uC5D0\s*\uBA39)/,
+];
+
+const ALLOWED_INPUT_KEYS = new Set<string>([
+  'nowMs',
+  'tzOffsetMin',
+  'weatherMood',
+  'inkSeals',
+  'selectedSealId',
+  'whisperPresetId',
+  'featuredDialogue',
+  'safeQuoteCandidate',
+  'locale',
+  'surfaceMode',
+  'reduceMotion',
+  'quietMode',
+]);
 
 // QA-3 forbidden coaching / guilt / streak / medical / exclamation patterns
 const QA3_COACHING_OR_GUILT_RE = new RegExp(
@@ -358,17 +379,75 @@ const QA3_COACHING_OR_GUILT_RE = new RegExp(
   'i',
 );
 
-const FORBIDDEN_RAW_WORRY_KEYS = [
-  'rawWorryText',
-  'worryText',
-  'nightDiaryText',
-  'diaryText',
-  'whisperText',
-  'userDiary',
-  'userNote',
-  'rawText',
-  'nightEntries',
-] as const;
+function isUnconditionalInvisibleCode(code: number): boolean {
+  return (
+    code === 0x00ad ||
+    code === 0x034f ||
+    code === 0x061c ||
+    code === 0x180e ||
+    code === 0x200b ||
+    code === 0x200c ||
+    code === 0x200e ||
+    code === 0x200f ||
+    code === 0x2060 ||
+    code === 0xfeff
+  );
+}
+
+function stripAllInvisibleAndZwj(input: string): string {
+  let out = '';
+  for (let i = 0; i < input.length; i += 1) {
+    const code = input.charCodeAt(i);
+    if (code === 0x200d || isUnconditionalInvisibleCode(code)) continue;
+    out += input[i]!;
+  }
+  return out;
+}
+
+function isEmojiJoinableCodeUnit(code: number): boolean {
+  if (code < 0x2600) return false;
+  if (code >= 0xac00 && code <= 0xd7a3) return false;
+  if (code >= 0xff00 && code <= 0xffef) return false;
+  return true;
+}
+
+/** Strips invisible format chars and non-emoji ZWJ, and normalizes wide-width ASCII/dashes to ASCII */
+function normalizePiiSurface(input: string): string {
+  let noUncond = '';
+  for (let i = 0; i < input.length; i += 1) {
+    const code = input.charCodeAt(i);
+    if (isUnconditionalInvisibleCode(code)) continue;
+    noUncond += input[i]!;
+  }
+  let out = '';
+  for (let i = 0; i < noUncond.length; i += 1) {
+    const ch = noUncond[i]!;
+    const code = noUncond.charCodeAt(i);
+    if (code === 0x200d) {
+      const prev = i > 0 ? noUncond.charCodeAt(i - 1) : 0;
+      const next = i + 1 < noUncond.length ? noUncond.charCodeAt(i + 1) : 0;
+      if (isEmojiJoinableCodeUnit(prev) && isEmojiJoinableCodeUnit(next)) {
+        out += ch;
+      }
+      continue;
+    }
+    // Wide-width ASCII (U+FF01..U+FF5E) -> standard ASCII (0x21..0x7E)
+    if (code >= 0xff01 && code <= 0xff5e) {
+      out += String.fromCharCode(code - 0xfee0);
+      continue;
+    }
+    if (code === 0x3000) {
+      out += ' ';
+      continue;
+    }
+    if ((code >= 0x2010 && code <= 0x2015) || code === 0x2212) {
+      out += '-';
+      continue;
+    }
+    out += ch;
+  }
+  return out;
+}
 
 function isControlOrBidiCode(code: number): boolean {
   return (
@@ -480,7 +559,9 @@ export function checkDreamPostcardCrisis(rawText: unknown): boolean {
       rawText.length > 20_000
         ? `${rawText.slice(0, 10_000)} ${rawText.slice(-10_000)}`
         : rawText;
-    const stripped = stripAnsiAndControlChars(probe.replace(NON_ZWJ_ZERO_WIDTH_RE, ''));
+    const stripped = stripAnsiAndControlChars(
+      stripAllInvisibleAndZwj(probe),
+    ).normalize('NFKC');
     const crisis = evaluateWorryCrisis(stripped);
     if (crisis.triggered) return true;
     const variants = normalizeCrisisProbeVariants(stripped);
@@ -491,36 +572,66 @@ export function checkDreamPostcardCrisis(rawText: unknown): boolean {
     ) {
       return true;
     }
+    if (
+      EXTENDED_KR_CRISIS_PATTERNS.some(
+        (re) => re.test(variants.normalized) || re.test(variants.spaced) || re.test(variants.compact),
+      )
+    ) {
+      return true;
+    }
     return false;
   } catch {
     return true;
   }
 }
 
-function scanObjectForSmuggledCrisis(rawObj: Record<string, unknown>): boolean {
-  for (const key of FORBIDDEN_RAW_WORRY_KEYS) {
-    if (!Object.prototype.hasOwnProperty.call(rawObj, key)) continue;
-    const val = rawObj[key];
-    if (typeof val === 'string' && checkDreamPostcardCrisis(val)) return true;
-    if (Array.isArray(val)) {
-      for (const item of val) {
-        if (typeof item === 'string' && checkDreamPostcardCrisis(item)) return true;
-        if (item && typeof item === 'object') {
-          for (const nested of Object.values(item as Record<string, unknown>)) {
-            if (typeof nested === 'string' && checkDreamPostcardCrisis(nested)) return true;
-          }
-        }
-      }
+function scanUnknownValueForCrisis(
+  value: unknown,
+  depth: number,
+  seen: WeakSet<object>,
+  budget: { remaining: number },
+): boolean {
+  if (budget.remaining <= 0 || depth > 4 || value === null || value === undefined) return false;
+  budget.remaining -= 1;
+  if (typeof value === 'string') {
+    return checkDreamPostcardCrisis(value);
+  }
+  if (typeof value !== 'object') return false;
+  if (seen.has(value)) return false;
+  seen.add(value);
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      if (scanUnknownValueForCrisis(item, depth + 1, seen, budget)) return true;
     }
+    return false;
+  }
+  for (const key of Object.keys(value as Record<string, unknown>)) {
+    if (scanUnknownValueForCrisis((value as Record<string, unknown>)[key], depth + 1, seen, budget)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Recursively scans ALL non-whitelisted top-level and nested fields (depth <= 4) for smuggled K3 109 crisis strings */
+function scanObjectForSmuggledCrisis(rawObj: Record<string, unknown>): boolean {
+  const seen = new WeakSet<object>();
+  seen.add(rawObj);
+  const budget = { remaining: 256 };
+  for (const key of Object.keys(rawObj)) {
+    if (ALLOWED_INPUT_KEYS.has(key)) continue;
+    if (scanUnknownValueForCrisis(rawObj[key], 1, seen, budget)) return true;
   }
   return false;
 }
 
 /**
  * Broad-spectrum 22-vector PII & control/BiDi scrubber for dream postcard quotes.
- * Removes RRN, KR/intl phones (+82, 010, landlines, US), 15/16-digit cards, bank accounts,
- * 9+ consecutive digits, emails, protocol & bare URLs (including query/spoofed imprints),
- * social handles, IPv4, KR street/apt addresses, ANSI/C0/C1/BiDi control chars, and exclamation marks.
+ * Strips non-emoji ZWJ/U+2060/U+00AD/zero-width invisibles, normalizes wide-width ASCII,
+ * removes RRN, KR/intl phones (+82, 010, landlines, US, middot/spaced digits), 15/16-digit cards,
+ * bank accounts, 9+ consecutive digits, emails, protocol/colon-port/bare URLs (with TLD boundary
+ * for zero English false positives), social handles, IPv4, KR street/apt addresses, ANSI/BiDi control chars,
+ * and exclamation marks.
  */
 export function scrubDreamPostcardPii(
   rawText: unknown,
@@ -530,8 +641,8 @@ export function scrubDreamPostcardPii(
   const bounded = rawText.length > 20_000 ? rawText.slice(0, 20_000) : rawText;
   let piiRedacted = false;
 
-  const noZw = bounded.replace(NON_ZWJ_ZERO_WIDTH_RE, '');
-  let cleaned = stripAnsiAndControlChars(noZw.replace(/[\r\n\t]+/g, ' ')).trim();
+  const normalizedSurface = normalizePiiSurface(bounded);
+  let cleaned = stripAnsiAndControlChars(normalizedSurface.replace(/[\r\n\t]+/g, ' ')).trim();
   cleaned = stripUnpairedSurrogates(cleaned);
 
   const redact = (re: RegExp) => {
@@ -545,6 +656,7 @@ export function scrubDreamPostcardPii(
 
   redact(EMAIL_RE);
   redact(PROTOCOL_URL_RE);
+  redact(HOST_PORT_URL_RE);
   redact(BARE_URL_RE);
   redact(SOCIAL_HANDLE_RE);
   redact(IPV4_RE);
@@ -556,6 +668,7 @@ export function scrubDreamPostcardPii(
   redact(PHONE_RE);
   redact(INTL_PHONE_RE);
   redact(BANK_ACCOUNT_RE);
+  redact(SPACED_DIGITS_RE);
   redact(LONG_CONSECUTIVE_DIGITS_RE);
   redact(KR_STREET_ADDRESS_RE);
   redact(KR_APT_UNIT_RE);
@@ -569,8 +682,10 @@ function containsForbiddenPiiInPayload(text: string): boolean {
   if (!text) return false;
   if (hasControlOrBidiChars(text, true) || hasUnpairedSurrogate(text)) return true;
 
+  const checkSurface = normalizePiiSurface(text);
   const directPatterns = [
     EMAIL_RE,
+    HOST_PORT_URL_RE,
     SOCIAL_HANDLE_RE,
     IPV4_RE,
     CARD_16_RE,
@@ -581,20 +696,21 @@ function containsForbiddenPiiInPayload(text: string): boolean {
     PHONE_RE,
     INTL_PHONE_RE,
     BANK_ACCOUNT_RE,
+    SPACED_DIGITS_RE,
     LONG_CONSECUTIVE_DIGITS_RE,
     KR_STREET_ADDRESS_RE,
     KR_APT_UNIT_RE,
   ];
   for (const re of directPatterns) {
     re.lastIndex = 0;
-    const hit = re.test(text);
+    const hit = re.test(checkSurface);
     re.lastIndex = 0;
     if (hit) return true;
   }
 
   for (const urlRe of [PROTOCOL_URL_RE, BARE_URL_RE]) {
     urlRe.lastIndex = 0;
-    const matches = text.match(urlRe);
+    const matches = checkSurface.match(urlRe);
     urlRe.lastIndex = 0;
     if (matches) {
       for (const m of matches) {
@@ -635,10 +751,12 @@ export function buildHanjiDreamPostcard(
 
   const rawRecord = input as unknown as Record<string, unknown>;
 
-  // 1) 0ms sync K3 109 crisis scan over any candidate or smuggled worry/diary fields BEFORE anything else
+  // 1) 0ms sync K3 109 crisis scan over any candidate, string field, or smuggled/nested keys BEFORE anything else
   if (
     checkDreamPostcardCrisis(input.safeQuoteCandidate) ||
     checkDreamPostcardCrisis(input.featuredDialogue?.text) ||
+    checkDreamPostcardCrisis(input.whisperPresetId) ||
+    checkDreamPostcardCrisis(input.selectedSealId) ||
     scanObjectForSmuggledCrisis(rawRecord)
   ) {
     return {
@@ -1022,18 +1140,37 @@ export function computePostcardEnvelopeStaging(
   };
 }
 
+export type DreamPostcardShareStatus = 'shared' | 'dismissed' | 'fallback';
+
+export type DreamPostcardShareHandlerReturn =
+  | boolean
+  | 'dismissed'
+  | Promise<boolean | 'dismissed'>
+  | void;
+
 export interface ExecuteDreamPostcardShareOutcome {
+  readonly status: DreamPostcardShareStatus;
   readonly shared: boolean;
+  readonly dismissed: boolean;
   readonly fallbackPayloadText: string | null;
 }
 
 export interface ExecuteDreamPostcardShareDeps {
-  readonly onSharePostcard?: (result: HanjiDreamPostcardResult) => boolean | Promise<boolean> | void;
+  readonly onSharePostcard?: (result: HanjiDreamPostcardResult) => DreamPostcardShareHandlerReturn;
   readonly nativeShare?: (payload: { readonly title: string; readonly message: string }) => Promise<unknown>;
 }
 
+function isDismissedShareResult(res: unknown, dismissedToken?: unknown): boolean {
+  if (!res || typeof res !== 'object') return false;
+  const action = (res as { readonly action?: unknown }).action;
+  if (action === 'dismissedAction') return true;
+  if (dismissedToken !== undefined && action === dismissedToken) return true;
+  return false;
+}
+
 /**
- * Executes 1-tap offline OS sharing for a built Hanji Dream Postcard with safe copy-fallback on failure.
+ * Executes 1-tap offline OS sharing for a built Hanji Dream Postcard with honest dismissedAction handling
+ * and safe copy-fallback on cancellation or failure.
  * Keeps zero static react-native imports by resolving Share lazily only when needed.
  */
 export async function executeDreamPostcardShare(
@@ -1041,7 +1178,7 @@ export async function executeDreamPostcardShare(
   deps: ExecuteDreamPostcardShareDeps = {},
 ): Promise<ExecuteDreamPostcardShareOutcome> {
   if (!result.ok) {
-    return { shared: false, fallbackPayloadText: null };
+    return { status: 'fallback', shared: false, dismissed: false, fallbackPayloadText: null };
   }
 
   const payload = {
@@ -1052,39 +1189,89 @@ export async function executeDreamPostcardShare(
   if (deps.onSharePostcard) {
     try {
       const outcome = await Promise.resolve(deps.onSharePostcard(result));
-      if (outcome === false) {
-        return { shared: false, fallbackPayloadText: result.card.sharePayloadText };
+      if (outcome === 'dismissed') {
+        return {
+          status: 'dismissed',
+          shared: false,
+          dismissed: true,
+          fallbackPayloadText: result.card.sharePayloadText,
+        };
       }
-      return { shared: true, fallbackPayloadText: null };
+      if (outcome === false) {
+        return {
+          status: 'fallback',
+          shared: false,
+          dismissed: false,
+          fallbackPayloadText: result.card.sharePayloadText,
+        };
+      }
+      return { status: 'shared', shared: true, dismissed: false, fallbackPayloadText: null };
     } catch {
-      return { shared: false, fallbackPayloadText: result.card.sharePayloadText };
+      return {
+        status: 'fallback',
+        shared: false,
+        dismissed: false,
+        fallbackPayloadText: result.card.sharePayloadText,
+      };
     }
   }
 
   if (deps.nativeShare) {
     try {
-      await deps.nativeShare(payload);
-      return { shared: true, fallbackPayloadText: null };
+      const shareRes = await deps.nativeShare(payload);
+      if (isDismissedShareResult(shareRes)) {
+        return {
+          status: 'dismissed',
+          shared: false,
+          dismissed: true,
+          fallbackPayloadText: result.card.sharePayloadText,
+        };
+      }
+      return { status: 'shared', shared: true, dismissed: false, fallbackPayloadText: null };
     } catch {
-      return { shared: false, fallbackPayloadText: result.card.sharePayloadText };
+      return {
+        status: 'fallback',
+        shared: false,
+        dismissed: false,
+        fallbackPayloadText: result.card.sharePayloadText,
+      };
     }
   }
 
   try {
     const rn = (await import('react-native')) as {
       readonly Share?: {
+        readonly dismissedAction?: string;
         readonly share?: (content: { readonly title?: string; readonly message: string }) => Promise<unknown>;
       };
     };
     if (typeof rn?.Share?.share === 'function') {
-      await rn.Share.share(payload);
-      return { shared: true, fallbackPayloadText: null };
+      const shareRes = await rn.Share.share(payload);
+      if (isDismissedShareResult(shareRes, rn.Share.dismissedAction)) {
+        return {
+          status: 'dismissed',
+          shared: false,
+          dismissed: true,
+          fallbackPayloadText: result.card.sharePayloadText,
+        };
+      }
+      return { status: 'shared', shared: true, dismissed: false, fallbackPayloadText: null };
     }
   } catch {
-    return { shared: false, fallbackPayloadText: result.card.sharePayloadText };
+    return {
+      status: 'fallback',
+      shared: false,
+      dismissed: false,
+      fallbackPayloadText: result.card.sharePayloadText,
+    };
   }
 
-  return { shared: false, fallbackPayloadText: result.card.sharePayloadText };
+  return {
+    status: 'fallback',
+    shared: false,
+    dismissed: false,
+    fallbackPayloadText: result.card.sharePayloadText,
+  };
 }
 
 export function getDreamPostcardSurfaceLabel(mode: HanjiPostcardSurfaceMode, locale: Locale): string {

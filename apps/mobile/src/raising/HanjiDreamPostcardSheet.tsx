@@ -19,6 +19,7 @@ import {
   computePostcardEnvelopeStaging,
   executeDreamPostcardShare,
   getDreamPostcardDefaultMarkLabel,
+  type DreamPostcardShareHandlerReturn,
   type HanjiDreamPostcardResult,
   type HanjiPostcardSurfaceMode,
 } from './hanjiDreamPostcard';
@@ -43,7 +44,7 @@ export interface HanjiDreamPostcardSheetProps {
   readonly quiet?: boolean;
   readonly audioEnabled?: boolean;
   readonly hapticsEnabled?: boolean;
-  readonly onSharePostcard?: (result: HanjiDreamPostcardResult) => boolean | Promise<boolean> | void;
+  readonly onSharePostcard?: (result: HanjiDreamPostcardResult) => DreamPostcardShareHandlerReturn;
   readonly onCrisisTriggered?: () => void;
   readonly onBackToMaru: () => void;
 }
@@ -109,6 +110,10 @@ export function HanjiDreamPostcardSheet({
   const resolvedNowMs = nowMs ?? fallbackNowMs;
 
   const mountedRef = useRef<boolean>(true);
+  const quietRef = useRef<boolean>(quiet);
+  quietRef.current = quiet;
+  const shareSeqRef = useRef<number>(0);
+  const shareInFlightRef = useRef<boolean>(false);
   const activeAnimRef = useRef<Animated.CompositeAnimation | null>(null);
   const wasActiveSessionRef = useRef<boolean>(!quiet);
   const callbacksRef = useRef({ onBackToMaru, onCrisisTriggered });
@@ -119,6 +124,8 @@ export function HanjiDreamPostcardSheet({
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      shareSeqRef.current += 1;
+      shareInFlightRef.current = false;
       activeAnimRef.current?.stop();
       activeAnimRef.current = null;
     };
@@ -169,17 +176,26 @@ export function HanjiDreamPostcardSheet({
     [reduceMotion, quiet],
   );
 
-  // Animated values (100% useNativeDriver: true)
-  const flapProg = useRef<Animated.Value | null>(makeAnimVal(quiet ? 0 : 1));
-  const cardProg = useRef<Animated.Value | null>(makeAnimVal(quiet ? 0 : 1));
-  const sealRingProg = useRef<Animated.Value | null>(makeAnimVal(quiet ? 0 : 1));
+  // Animated values initialized at 0 to eliminate Frame-0 opacity flash (100% useNativeDriver: true)
+  const flapProg = useRef<Animated.Value | null>(makeAnimVal(0));
+  const cardProg = useRef<Animated.Value | null>(makeAnimVal(0));
+  const sealRingProg = useRef<Animated.Value | null>(makeAnimVal(0));
 
-  // K3 109 / quietMode 0ms immediate halt & sheet close
+  // Retrigger envelope & seal staging whenever season, seal, paper tone, or replay button changes
+  const activeSeasonKey = postcardResult.ok ? postcardResult.card.seasonTheme.season : 'none';
+  const activeSealKey = postcardResult.ok ? (postcardResult.card.sealEmblem.sealId ?? 'default') : 'none';
+  const envelopeTriggerKey = `${activeSeasonKey}:${activeSealKey}:${surfaceMode}:${replayKey}`;
+
+  // K3 109 / quietMode 0ms immediate halt, invalidate pending share & sheet close
   useEffect(() => {
     if (!quiet) {
       wasActiveSessionRef.current = true;
       return () => undefined;
     }
+    shareSeqRef.current += 1;
+    shareInFlightRef.current = false;
+    setStatusMessage(null);
+    setFallbackPayload(null);
     activeAnimRef.current?.stop();
     activeAnimRef.current = null;
     flapProg.current?.setValue(0);
@@ -306,14 +322,21 @@ export function HanjiDreamPostcardSheet({
         ]);
 
     activeAnimRef.current = anim;
-    anim.start();
+    anim.start((res?: { readonly finished?: boolean }) => {
+      const finished = res?.finished ?? true;
+      if (!finished && mountedRef.current && !quietRef.current && activeAnimRef.current === anim) {
+        fVal.setValue(staging.isReducedMotionFallback ? 1 : 0.85);
+        cVal.setValue(1);
+        sVal.setValue(staging.isReducedMotionFallback ? 1 : 0.72);
+      }
+    });
     return () => {
       anim.stop();
       if (activeAnimRef.current === anim) {
         activeAnimRef.current = null;
       }
     };
-  }, [quiet, staging, replayKey]);
+  }, [quiet, staging, envelopeTriggerKey]);
 
   // 0ms Fail-Closed render guard when quiet (K3 109) or card failed to build
   if (quiet || !postcardResult.ok) {
@@ -332,12 +355,14 @@ export function HanjiDreamPostcardSheet({
               translateY: flapProg.current.interpolate({
                 inputRange: [0, 1],
                 outputRange: [0, staging.unfold.flapTranslateY],
+                extrapolate: 'clamp',
               }),
             },
             {
               rotate: flapProg.current.interpolate({
                 inputRange: [0, 1],
                 outputRange: ['0deg', `${staging.unfold.flapLiftDeg}deg`],
+                extrapolate: 'clamp',
               }),
             },
           ],
@@ -350,24 +375,28 @@ export function HanjiDreamPostcardSheet({
           opacity: cardProg.current.interpolate({
             inputRange: [0, 1],
             outputRange: [staging.anticipation.cardOpacity, 1],
+            extrapolate: 'clamp',
           }),
         }
       : {
           opacity: cardProg.current.interpolate({
             inputRange: [0, 0.3, 1],
             outputRange: [staging.anticipation.cardOpacity, 0.9, 1],
+            extrapolate: 'clamp',
           }),
           transform: [
             {
               translateY: cardProg.current.interpolate({
                 inputRange: [0, 0.3, 1, 1.04],
                 outputRange: [staging.anticipation.cardTranslateY, 10, 0, staging.unfold.cardTranslateY],
+                extrapolate: 'clamp',
               }),
             },
             {
               scale: cardProg.current.interpolate({
                 inputRange: [0, 1, 1.04],
                 outputRange: [staging.anticipation.cardScale, 1, staging.unfold.cardScale],
+                extrapolate: 'clamp',
               }),
             },
           ],
@@ -380,18 +409,21 @@ export function HanjiDreamPostcardSheet({
           opacity: sealRingProg.current.interpolate({
             inputRange: [0, 1],
             outputRange: [palette.sealRingAlpha, palette.sealRingAlpha],
+            extrapolate: 'clamp',
           }),
         }
       : {
           opacity: sealRingProg.current.interpolate({
             inputRange: [0, 0.72, 1],
             outputRange: [0.35, palette.sealRingAlpha, palette.sealRingAlpha],
+            extrapolate: 'clamp',
           }),
           transform: [
             {
               scale: sealRingProg.current.interpolate({
                 inputRange: [0, 0.72, 1],
                 outputRange: [staging.anticipation.sealRingScale, staging.settle.sealRingScale, staging.unfold.sealRingScale],
+                extrapolate: 'clamp',
               }),
             },
           ],
@@ -399,20 +431,32 @@ export function HanjiDreamPostcardSheet({
     : undefined;
 
   const clearShareFeedback = () => {
+    shareSeqRef.current += 1;
+    shareInFlightRef.current = false;
     setStatusMessage(null);
     setFallbackPayload(null);
   };
 
   const handleShare = () => {
+    if (shareInFlightRef.current || quietRef.current) return;
+    shareInFlightRef.current = true;
+    const seq = shareSeqRef.current + 1;
+    shareSeqRef.current = seq;
     // Phase 5 single sensory sync (seal_stamp fired once here; GameApp fires zero duplicate haptics)
     phase2Sensory.triggerSensory('seal_stamp', sensoryOpts);
     setStatusMessage(null);
     setFallbackPayload(null);
     void executeDreamPostcardShare(postcardResult, { onSharePostcard }).then((outcome) => {
-      if (!mountedRef.current) return;
-      if (outcome.shared) {
+      if (shareSeqRef.current === seq) {
+        shareInFlightRef.current = false;
+      }
+      if (!mountedRef.current || quietRef.current || shareSeqRef.current !== seq) return;
+      if (outcome.status === 'shared') {
         setStatusMessage(tIn(activeLocale, 'phase9.postcard.shareDone'));
         setFallbackPayload(null);
+      } else if (outcome.status === 'dismissed') {
+        setStatusMessage(tIn(activeLocale, 'phase9.postcard.shareDismissed'));
+        setFallbackPayload(outcome.fallbackPayloadText);
       } else {
         setStatusMessage(tIn(activeLocale, 'phase9.postcard.shareFallback'));
         setFallbackPayload(outcome.fallbackPayloadText);
@@ -537,33 +581,41 @@ export function HanjiDreamPostcardSheet({
                 </View>
 
                 <View style={styles.sealWrap} testID="phase9-seal-emblem">
-                  <AnimView
-                    pointerEvents="none"
-                    style={[
-                      styles.sealLandingRing,
-                      {
-                        borderColor: palette.sealRingHex,
-                      },
-                      sealRingStyle,
-                    ]}
-                    testID="phase9-seal-ring"
-                  />
-                  <View
-                    style={[
-                      styles.sealStampBox,
-                      {
-                        backgroundColor: palette.sealBg,
-                        borderColor: palette.sealBorder,
-                      },
-                    ]}
-                  >
-                    <KText style={[styles.sealGlyphText, { color: palette.sealText }]} serif="title">
-                      {card.sealEmblem.glyph}
-                    </KText>
+                  <View style={styles.sealBoxWrap}>
+                    <AnimView
+                      pointerEvents="none"
+                      style={[
+                        styles.sealLandingRing,
+                        {
+                          borderColor: palette.sealRingHex,
+                        },
+                        sealRingStyle,
+                      ]}
+                      testID="phase9-seal-ring"
+                    />
+                    <View
+                      style={[
+                        styles.sealStampBox,
+                        {
+                          backgroundColor: palette.sealBg,
+                          borderColor: palette.sealBorder,
+                        },
+                      ]}
+                    >
+                      <KText
+                        style={[styles.sealGlyphText, { color: palette.sealText }]}
+                        serif="title"
+                        maxFontSizeMultiplier={1.2}
+                        adjustsFontSizeToFit
+                        numberOfLines={1}
+                      >
+                        {card.sealEmblem.glyph}
+                      </KText>
+                    </View>
                   </View>
                   <KText
                     style={[styles.sealTitleText, { color: palette.inkSecondary }]}
-                    numberOfLines={1}
+                    numberOfLines={2}
                   >
                     {card.sealEmblem.title}
                   </KText>
@@ -914,13 +966,14 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     paddingTop: 12,
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: 12,
   },
   imprintCol: {
     flex: 1,
-    minWidth: 0,
+    minWidth: 140,
     gap: 4,
   },
   imprintText: {
@@ -936,21 +989,30 @@ const styles = StyleSheet.create({
   sealWrap: {
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 4,
+    flexShrink: 0,
+    gap: 5,
     minWidth: 64,
+    maxWidth: 120,
+  },
+  sealBoxWrap: {
     position: 'relative',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   sealLandingRing: {
     position: 'absolute',
     top: -4,
-    width: 50,
-    height: 50,
+    right: -4,
+    bottom: -4,
+    left: -4,
     borderWidth: 2,
     borderRadius: 4,
   },
   sealStampBox: {
-    width: 42,
-    height: 42,
+    minWidth: 44,
+    minHeight: 44,
+    paddingHorizontal: 6,
+    paddingVertical: 6,
     borderWidth: 1,
     borderRadius: 2,
     alignItems: 'center',
@@ -964,7 +1026,8 @@ const styles = StyleSheet.create({
     fontFamily: SANS,
     fontSize: 10,
     fontWeight: '600',
-    maxWidth: 88,
+    maxWidth: 112,
+    textAlign: 'center',
   },
   controlSection: {
     gap: 6,
@@ -1055,7 +1118,7 @@ const styles = StyleSheet.create({
     backgroundColor: PHASE1_PALETTE.hanjiSolid,
     borderTopWidth: 1,
     borderBottomWidth: 1,
-    borderColor: PHASE1_PALETTE.inkRule,
+    borderColor: '#6B5B4B',
     fontFamily: SANS,
     fontSize: 12,
     lineHeight: 18,

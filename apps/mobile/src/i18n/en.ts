@@ -1310,6 +1310,7 @@ export const en: Messages = {
   'phase9.postcard.shareBtn': 'Share Hanji Postcard',
   'phase9.postcard.shareBtnA11y': 'Share Hanji Dream Postcard via offline share sheet',
   'phase9.postcard.shareDone': 'Your Hanji Dream Postcard is ready to share.',
+  'phase9.postcard.shareDismissed': 'Sharing paused. You can copy the postcard text below whenever you wish.',
   'phase9.postcard.shareFallback': 'Share sheet was unavailable, so your postcard text is shown below for direct copying.',
   'phase9.postcard.fallbackInputA11y': 'Selectable Hanji Dream Postcard share text',
   'phase9.postcard.envelopeA11y': 'Hanji Dream Postcard unfolded from paper envelope',
