@@ -19,10 +19,12 @@ import { StageAShell } from '../screens/stageA/StageAShell';
 import { Phase1RaisingShell, type Phase1ViewMode } from '../screens/phase1/Phase1RaisingShell';
 import {
   ritualChoreographer,
+  type ExportHanjiBackupResult,
   type InkSealId,
   type ManualWeatherMood,
   type PostcardCornerStamp,
   type PostcardShareExportResult,
+  type RestoreHanjiBackupResult,
 } from '../raising';
 import { getStageAState } from '../screens/stageA/stageAStore';
 import { evaluateDayStudioGuard } from '../dayStudio/dayStudioGuard';
@@ -176,6 +178,19 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
   const handlePhase4StampPostcard = useCallback((stamp: PostcardCornerStamp) => {
     if (!stamp.sealId) return;
     lastStampedPostcardRef.current = stamp;
+  }, []);
+  const handlePhase6ExportBackup = useCallback((result: ExportHanjiBackupResult) => {
+    if (!result.ok) return;
+    if (typeof Share?.share === 'function') {
+      void Share.share({
+        title: result.shareTitle,
+        message: result.shareMessage,
+      }).catch(() => undefined);
+    }
+  }, []);
+  const handlePhase6RestoreBackup = useCallback((result: RestoreHanjiBackupResult) => {
+    if (!result.ok) return;
+    triggerHaptic('pet');
   }, []);
   const locale = useLocale();
   const localeRef = useRef(locale);
@@ -1806,6 +1821,8 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
             onSharePostcard={handlePhase3SharePostcard}
             onInkSealUnlocked={handlePhase4SealUnlocked}
             onStampPostcard={handlePhase4StampPostcard}
+            onExportArchiveBackup={handlePhase6ExportBackup}
+            onRestoreArchiveBackup={handlePhase6RestoreBackup}
             onCrisisTriggered={() => {
               ritualChoreographer.onCrisisGuardTriggered();
               const nextCrisis = markCrisisDay(crisisSessionRef.current, state.dayIndex);

@@ -463,6 +463,7 @@ export type Phase1RaisingAction =
     }
   | { readonly type: 'clearPostcardStamp'; readonly postcardId: OutingPostcardId }
   | { readonly type: 'dismissSealNotice' }
+  | { readonly type: 'restoreState'; readonly state: Phase1RaisingState }
   | { readonly type: 'reset' };
 
 export type Phase1RaisingEffect =
@@ -481,6 +482,7 @@ export type Phase1RaisingEffect =
     }
   | { readonly type: 'postcardStampCleared'; readonly postcardId: OutingPostcardId }
   | { readonly type: 'sealNoticeDismissed' }
+  | { readonly type: 'stateRestored' }
   | { readonly type: 'clockSynced'; readonly freshMorningCup: boolean }
   | { readonly type: 'reset' };
 
@@ -569,6 +571,11 @@ export function reducePhase1Raising(
   switch (action.type) {
     case 'reset':
       return { state: createInitialPhase1RaisingState(), effect: { type: 'reset' } };
+
+    case 'restoreState': {
+      const sanitized = sanitizePhase1RaisingState(action.state);
+      return { state: sanitized, effect: { type: 'stateRestored' } };
+    }
 
     case 'syncClock': {
       if (!isValidEpochMs(action.nowMs)) {
@@ -1125,6 +1132,7 @@ export interface UsePhase1RaisingValue {
   ) => Phase1RaisingTransition;
   readonly clearPostcardStamp: (postcardId: OutingPostcardId) => Phase1RaisingTransition;
   readonly dismissSealNotice: () => Phase1RaisingTransition;
+  readonly restoreRaisingState: (nextState: Phase1RaisingState) => Phase1RaisingTransition;
   readonly syncClock: (nowMs?: number) => Phase1RaisingTransition;
   readonly getWidgetSnapshot: (size: '2x2' | '4x2', quiet?: boolean, nowMs?: number) => RaisingWidgetSnapshot;
   readonly buildPostcardShare: (input: {
@@ -1325,6 +1333,11 @@ export function usePhase1Raising(options?: {
     [store],
   );
 
+  const restoreRaisingState = useCallback(
+    (nextState: Phase1RaisingState) => store.dispatch({ type: 'restoreState', state: nextState }),
+    [store],
+  );
+
   const syncClock = useCallback(
     (nowMs?: number) => store.dispatch({ type: 'syncClock', nowMs: nowMs ?? Date.now(), tzOffsetMin }),
     [store, tzOffsetMin],
@@ -1399,6 +1412,7 @@ export function usePhase1Raising(options?: {
     stampPostcard,
     clearPostcardStamp: clearPostcardStampAction,
     dismissSealNotice,
+    restoreRaisingState,
     syncClock,
     getWidgetSnapshot,
     buildPostcardShare,

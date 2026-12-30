@@ -435,6 +435,36 @@ export function loadNightRitualEntriesSync(
   }
 }
 
+/**
+ * 원자적 복원용 밤 기록 전체 교체 저장(K3 109 0ms fail-closed: 위기 문구 포함 시 단 1바이트도 기록하지 않는다).
+ */
+export function replaceNightRitualEntriesSync(
+  storage: KeyValueStore,
+  entries: readonly NightRitualEntry[],
+  key = NIGHT_RITUAL_STORAGE_KEY,
+): { readonly saved: boolean; readonly crisisTriggered: boolean; readonly entries: readonly NightRitualEntry[] } {
+  const cleaned: NightRitualEntry[] = [];
+  for (const rawEntry of entries) {
+    if (typeof rawEntry?.whisperText === 'string' && evaluateWorryCrisis(rawEntry.whisperText).triggered) {
+      return { saved: false, crisisTriggered: true, entries: loadNightRitualEntriesSync(storage, key) };
+    }
+    const clean = sanitizeNightRitualEntry(rawEntry);
+    if (clean) cleaned.push(clean);
+  }
+  const deduped = new Map<string, NightRitualEntry>();
+  for (const entry of cleaned) {
+    const prev = deduped.get(entry.dateKey);
+    if (!prev || entry.createdAtMs >= prev.createdAtMs) {
+      deduped.set(entry.dateKey, entry);
+    }
+  }
+  const normalized = [...deduped.values()]
+    .sort((a, b) => a.createdAtMs - b.createdAtMs)
+    .slice(-NIGHT_RITUAL_HISTORY_LIMIT);
+  storage.set(key, JSON.stringify(normalized));
+  return { saved: true, crisisTriggered: false, entries: normalized };
+}
+
 export async function loadNightRitualEntriesAsync(
   storage: AsyncKeyValueStore,
   key = NIGHT_RITUAL_STORAGE_KEY,

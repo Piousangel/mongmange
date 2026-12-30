@@ -9,6 +9,7 @@ import { getLocale, t, type Locale } from '../../i18n';
 import {
   INK_STONE_CATALOG,
   OUTING_DESTINATIONS,
+  buildHanjiMemoryArchive,
   buildSafeNightRitualEntry,
   createRitualChoreographer,
   getOnboardingPresentation,
@@ -16,17 +17,21 @@ import {
   loadOnboardingStateSync,
   localEpochDay,
   reduceOnboardingState,
+  replaceNightRitualEntriesSync,
   resolveAppliedPostcardSeal,
   resolveDefaultStorage,
+  restoreHanjiArchiveBackup,
   saveNightRitualEntrySync,
   saveOnboardingStateSync,
   toLocalDateKey,
   toRaisingWidgetSnapshot,
   usePhase1Raising,
   type BojagiPropId,
+  type ExportHanjiBackupResult,
   type GentleCareId,
   type GrowthBranchId,
   type GuiltFreeOnboardingState,
+  type HanjiBackupRestoreMode,
   type InkSealId,
   type InkSealState,
   type InkStoneId,
@@ -42,10 +47,12 @@ import {
   type PostcardCornerStamp,
   type PostcardShareExportResult,
   type RefreshmentId,
+  type RestoreHanjiBackupResult,
   type RitualChoreographer,
   type SealCornerPosition,
   type SleepTimerOption,
 } from '../../raising';
+import { HanjiMemoryArchiveSheet } from '../../raising/HanjiMemoryArchiveSheet';
 import { KText, SANS, SERIF, track } from '../../ui/type';
 import { syncWidgetValue } from '../../widget/sync';
 import {
@@ -72,6 +79,7 @@ export type Phase1ViewMode =
   | 'postcard'
   | 'growth'
   | 'seals'
+  | 'archive'
   | 'night_ritual'
   | 'night_slumber';
 
@@ -177,6 +185,8 @@ export interface Phase1RaisingShellProps {
   readonly onSharePostcard?: (result: PostcardShareExportResult) => void;
   readonly onInkSealUnlocked?: (sealIds: readonly InkSealId[]) => void;
   readonly onStampPostcard?: (stamp: PostcardCornerStamp) => void;
+  readonly onExportArchiveBackup?: (result: ExportHanjiBackupResult) => void;
+  readonly onRestoreArchiveBackup?: (result: RestoreHanjiBackupResult) => void;
   readonly onCrisisTriggered?: () => void;
   readonly onBackToClassic?: () => void;
 }
@@ -205,6 +215,8 @@ export function Phase1RaisingShell({
   onSharePostcard,
   onInkSealUnlocked,
   onStampPostcard,
+  onExportArchiveBackup,
+  onRestoreArchiveBackup,
   onCrisisTriggered,
   onBackToClassic,
 }: Phase1RaisingShellProps) {
@@ -261,9 +273,12 @@ export function Phase1RaisingShell({
     loadOnboardingStateSync(resolvedOnboardingStorage),
   );
 
+  const [nightEntries, setNightEntries] = useState<readonly NightRitualEntry[]>(() =>
+    loadNightRitualEntriesSync(resolvedNightStorage),
+  );
+
   const [nightEntry, setNightEntry] = useState<NightRitualEntry | null>(() => {
-    const existing = loadNightRitualEntriesSync(resolvedNightStorage);
-    const latest = existing[existing.length - 1] ?? null;
+    const latest = nightEntries[nightEntries.length - 1] ?? null;
     if (latest) return latest;
     if (initialView === 'night_slumber') {
       return {
@@ -639,6 +654,7 @@ export function Phase1RaisingShell({
     }
     setSelectedStone(built.entry.stoneId);
     setNightEntry(built.entry);
+    setNightEntries(loadNightRitualEntriesSync(resolvedNightStorage));
     const prevSeals = raising.inkSeals;
     const nightTr = raising.recordNightWarmth(nowTs);
     notifyNewlyUnlocked(prevSeals, nightTr.state.inkSeals);
@@ -650,6 +666,57 @@ export function Phase1RaisingShell({
     const updated: NightRitualEntry = { ...nightEntry, ambientId };
     saveNightRitualEntrySync(resolvedNightStorage, updated);
     setNightEntry(updated);
+    setNightEntries(loadNightRitualEntriesSync(resolvedNightStorage));
+  };
+
+  const archiveSummaryCount = buildHanjiMemoryArchive({
+    raisingState: raising.state,
+    nightEntries,
+    nowMs: liveNowMs,
+    tzOffsetMin: resolvedTzOffsetMin,
+    locale: activeLocale,
+    pageSize: 1,
+    quietMode: effectiveQuiet,
+  }).summary.totalRecords;
+
+  const handleRestoreArchiveBackup = (
+    rawJson: string,
+    mode: HanjiBackupRestoreMode,
+  ): RestoreHanjiBackupResult => {
+    const restored = restoreHanjiArchiveBackup({
+      rawJson,
+      currentRaising: raising.state,
+      currentNightEntries: nightEntries,
+      mode,
+    });
+    if (!restored.ok) {
+      if (restored.crisisTriggered) {
+        triggerNightCrisisGuard();
+      }
+      onRestoreArchiveBackup?.(restored);
+      return restored;
+    }
+    const persisted = replaceNightRitualEntriesSync(resolvedNightStorage, restored.nextNightEntries);
+    if (!persisted.saved) {
+      const failRes: RestoreHanjiBackupResult = {
+        ok: false,
+        errorCode: persisted.crisisTriggered ? 'crisis_content_blocked' : 'invalid_envelope',
+        crisisTriggered: persisted.crisisTriggered,
+        primaryHotline: persisted.crisisTriggered ? '109' : undefined,
+        secondaryHotline: persisted.crisisTriggered ? '1577-0199' : undefined,
+        nextRaising: raising.state,
+        nextNightEntries: nightEntries,
+        mutated: false,
+      };
+      if (persisted.crisisTriggered) triggerNightCrisisGuard();
+      onRestoreArchiveBackup?.(failRes);
+      return failRes;
+    }
+    raising.restoreRaisingState(restored.nextRaising);
+    setNightEntries(persisted.entries);
+    setNightEntry(persisted.entries[persisted.entries.length - 1] ?? null);
+    onRestoreArchiveBackup?.(restored);
+    return restored;
   };
 
   const stageKey = view === 'sheet' ? 'maru' : view;
@@ -689,6 +756,8 @@ export function Phase1RaisingShell({
               onDismissSealNotice={() => {
                 raising.dismissSealNotice();
               }}
+              archiveRecordCount={archiveSummaryCount}
+              onOpenArchive={() => setView('archive')}
               onGreetVisitor={handleGreetVisitor}
               onCycleDialogue={handleCycleDialogue}
               onDismissReturnWelcome={handleDismissReturnWelcome}
@@ -794,6 +863,22 @@ export function Phase1RaisingShell({
             quiet={effectiveQuiet}
             audioEnabled={audioEnabled}
             hapticsEnabled={hapticsEnabled}
+            onBackToMaru={() => setView('maru')}
+          />
+        )}
+
+        {view === 'archive' && (
+          <HanjiMemoryArchiveSheet
+            raisingState={raising.state}
+            nightEntries={nightEntries}
+            nowMs={liveNowMs}
+            tzOffsetMin={resolvedTzOffsetMin}
+            locale={activeLocale}
+            reduceMotion={reduceMotion}
+            quiet={effectiveQuiet}
+            onExportBackup={onExportArchiveBackup}
+            onRestoreBackup={handleRestoreArchiveBackup}
+            onCrisisTriggered={triggerNightCrisisGuard}
             onBackToMaru={() => setView('maru')}
           />
         )}
