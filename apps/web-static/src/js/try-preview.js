@@ -16,6 +16,7 @@
     disquiet: 1,
     naver_blog: 1,
     naver_cafe: 1,
+    navercafe: 1,
     threads: 1,
     instagram: 1,
     youtube: 1,
@@ -32,6 +33,14 @@
     share: 1,
     qr: 1,
     email: 1,
+    marpple: 1,
+    mungsildan: 1,
+    mungsil_exp01: 1,
+    mungsildan_yt: 1,
+    mungsildan_exp01: 1,
+    mungsildan_goods: 1,
+    mungsildan_newyear: 1,
+    mungsildan_merge: 1,
   };
   var VALID_UTM_RE = /^[a-z0-9_]{1,24}$/;
   var RECRUIT_PATH_RE = /^\/(?:en\/)?recruit\/?$/;

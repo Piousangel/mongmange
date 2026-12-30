@@ -53,7 +53,7 @@ import {
 import { buildSync } from 'esbuild';
 import { stripInternal } from './markdown.mjs';
 import { RECRUIT_EXTERNAL_URLS } from './recruit.mjs';
-import { CONTACT, effectiveLabels, hasOfficerSlot, MARPPLE_GOODS_PAGES, MARPPLE_GOODS_URL, MODES, pagesOf, readPrivacy, renderSite, SCOPES, urlOf } from './site.mjs';
+import { CONTACT, effectiveLabels, hasOfficerSlot, MARPPLE_GOODS_PAGES, MARPPLE_GOODS_URL, MODES, MUNGSIL_WORLD_URLS, pagesOf, readPrivacy, renderSite, SCOPES, urlOf } from './site.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const ROOT = join(HERE, '..');
@@ -164,12 +164,14 @@ export function cloudflareHeaders(firebase) {
   const all = [...of('**'), ...of('/').filter((h) => h.key !== 'Cache-Control')];
   const htmlCache = of('/').find((h) => h.key === 'Cache-Control')?.value ?? 'public, max-age=300';
   const recruitUtm = of('/js/recruit-utm.js');
+  const recruitInapp = of('/js/recruit-inapp.js');
   const tryPreview = of('/js/try-preview.js');
   const blocks = [
     `/*\n${lines(all)}\n  Cache-Control: ${htmlCache}`,
     `/img/*\n  ! Cache-Control\n${lines(of('/img/**'))}`,
     `/js/*\n  ! Cache-Control\n${lines(of('/js/hero.*.js'))}`,
     ...(recruitUtm.length ? [`/js/recruit-utm.js\n  ! Cache-Control\n${lines(recruitUtm)}`] : []),
+    ...(recruitInapp.length ? [`/js/recruit-inapp.js\n  ! Cache-Control\n${lines(recruitInapp)}`] : []),
     ...(tryPreview.length ? [`/js/try-preview.js\n  ! Cache-Control\n${lines(tryPreview)}`] : []),
     `/llms.txt\n${lines(of('/llms.txt'))}`,
   ];
@@ -277,7 +279,7 @@ o.textContent=r.status===404?t.nf:r.status===400?t.bad:r.status===429?t.rl:t.err
 .catch(function(){o.textContent=t.err;}).then(function(){b.disabled=false;});});})();`;
 }
 /** 페이지만 모드가 src/에서 가져오는 파일(출시 전 페이지가 쓰는 정적 파일) */
-const PAGES_ONLY_SRC = /^(?:robots\.txt|favicon\.ico|icon\.png|apple-touch-icon\.png|img\/.+|js\/(?:recruit-utm|try-preview)\.js)$/;
+const PAGES_ONLY_SRC = /^(?:robots\.txt|favicon\.ico|icon\.png|apple-touch-icon\.png|img\/.+|js\/(?:recruit-utm|recruit-inapp|try-preview)\.js)$/;
 const TEXT = /\.(html|json|txt|xml)$|apple-app-site-association$/;
 
 /** 공개키 자리(B4): 앱 번들의 원격 문서 공개키 목록과 같은 값을 둔다(C11). 비어 있으면 '아직 키 없음' */
@@ -611,8 +613,9 @@ export function check(out, v) {
     for (const [, src] of html.matchAll(/<script\b[^>]*\ssrc\s*=\s*["']?([^"'\s>]+)/gi)) {
       const okHero = isHome && /^\/js\/hero\.[0-9a-f]{10}\.js$/.test(src);
       const okRecruitUtm = (isHome || isRecruit) && src === '/js/recruit-utm.js';
+      const okRecruitInapp = isRecruit && src === '/js/recruit-inapp.js';
       const okTryPreview = isTry && src === '/js/try-preview.js';
-      if (!okHero && !okRecruitUtm && !okTryPreview) problems.push(`${rel}: 외부 스크립트`);
+      if (!okHero && !okRecruitUtm && !okRecruitInapp && !okTryPreview) problems.push(`${rel}: 외부 스크립트`);
     }
     // 통신·분석 흔적은 '코드'에서만 찾는다(태그·주석·스크립트 본문). 처리방침 본문의 낱말(예: 'usage analytics')은 코드가 아니다
     const code = codeOf(html);
@@ -642,6 +645,12 @@ export function check(out, v) {
     // 한국어 마케팅 페이지 푸터의 공식 뭉실단 마플샵 링크만 허용(/privacy·/delete·/recruit·/en 제외)
     const goodsFile = rel === 'index.html' ? '/' : `/${rel.replace(/\/index\.html$/, '')}`;
     if (MARPPLE_GOODS_PAGES.has(goodsFile)) allowed.push(new RegExp(`^${MARPPLE_GOODS_URL.replace(/&/g, '&amp;').replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}$`));
+    // 홈(#mungsil-world) 뭉실단 세계관 크로스 링크 허용(KO: YouTube·EXP01·마플샵 / EN: YouTube·EXP01, 마플샵 0건)
+    if (rel === 'index.html') {
+      for (const u of MUNGSIL_WORLD_URLS.ko) allowed.push(new RegExp(`^${u.replace(/&/g, '&amp;').replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}$`));
+    } else if (rel === 'en/index.html') {
+      for (const u of MUNGSIL_WORLD_URLS.en) allowed.push(new RegExp(`^${u.replace(/&/g, '&amp;').replace(/[.*+?^${}()|[\]\\/]/g, '\\$&')}$`));
+    }
     // 위험한 스킴(javascript:·data:·vbscript:) 링크·자원 금지(리뷰 L4)
     for (const [, attr, url] of html.matchAll(/\s(href|src|action|formaction|srcset|poster)\s*=\s*["']?\s*((?:javascript|data|vbscript)\s*:[^"'\s>]*)/gi)) {
       problems.push(`${rel}: 위험한 스킴 ${attr}="${url.slice(0, 20)}"`);
@@ -760,6 +769,18 @@ export function check(out, v) {
       problems.push('js/try-preview.js: 금지 API 또는 외부 주소가 들어 있다');
     }
     if (/\b(ko|en)\.0001\b/.test(tJs)) problems.push('js/try-preview.js: 낱말 사전(ko·en)이 들어 있다');
+  }
+  // ⑥e Android 인앱 브라우저 Chrome Intent 탈출 스크립트(/js/recruit-inapp.js): 존재·경량·금지 API 0
+  const inappPath = join(jsDir, 'recruit-inapp.js');
+  if (!existsSync(inappPath)) {
+    problems.push('js/recruit-inapp.js: 인앱 브라우저 Chrome 탈출 스크립트가 없다');
+  } else {
+    const iBuf = readFileSync(inappPath);
+    if (iBuf.length > 4096) problems.push(`js/recruit-inapp.js: 크기 ${iBuf.length}B가 상한 4096B를 넘는다`);
+    const iJs = iBuf.toString('utf8');
+    if (/innerHTML|document\.write|sendBeacon|XMLHttpRequest|fetch\(|localStorage|sessionStorage|document\.cookie|\beval\(|new Function/.test(iJs)) {
+      problems.push('js/recruit-inapp.js: 금지 API(쿠키·스토리지·통신·innerHTML·eval)가 들어 있다');
+    }
   }
   checkPages(out, v, problems);
   if (problems.length) throw new BuildError(problems);
@@ -954,8 +975,9 @@ function checkPages(out, v, problems) {
         const src = /\ssrc="([^"]+)"/.exec(attrs)?.[1] ?? '';
         const okHero = isHomePage && /^\/js\/hero\.[0-9a-f]{10}\.js$/.test(src);
         const okRecruitUtm = (isHomePage || isRecruitPage) && src === '/js/recruit-utm.js';
+        const okRecruitInapp = isRecruitPage && src === '/js/recruit-inapp.js';
         const okTryPreview = isTryPage && src === '/js/try-preview.js';
-        if ((okHero || okRecruitUtm || okTryPreview) && /\bdefer\b/.test(attrs) && !body.trim()) {
+        if ((okHero || okRecruitUtm || okRecruitInapp || okTryPreview) && /\bdefer\b/.test(attrs) && !body.trim()) {
           continue;
         }
         problems.push(`${rel}: 실행되는 스크립트가 있다(허용된 자체 defer 스크립트 외 금지)`);

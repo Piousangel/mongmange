@@ -39,7 +39,7 @@ describe('테스터 모집 페이지(/recruit · /en/recruit)', () => {
     it(`${scope}: 한·영 절 구조가 같고 확인된 신청 폼·구글 그룹·처리방침 링크와 문의 메일이 있다`, () => {
       const ko = b.read('recruit/index.html');
       const en = b.read('en/recruit/index.html');
-      expect(ids(ko)).toEqual(['top', 'steps', 'guide', 'eligibility', 'privacy', 'contact']);
+      expect(ids(ko)).toEqual(['top', 'steps', 'guide', 'eligibility', 'privacy', 'mungsil-world', 'contact']);
       expect(ids(en)).toEqual(ids(ko));
 
       const escapedForm = RECRUIT_FORM_URL.replace(/&/g, '&amp;');

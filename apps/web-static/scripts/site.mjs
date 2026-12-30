@@ -10,11 +10,11 @@
 // 두 모드 모두 내부 메모·기입 칸([ … ])이 렌더 HTML에 남으면 빌드 실패(build.mjs ⑦, W7·K32).
 import { readFileSync } from 'node:fs';
 import { markdownToHtml, stripInternal } from './markdown.mjs';
-import { RECRUIT_META, renderRecruitBody } from './recruit.mjs';
+import { RECRUIT_CSS, RECRUIT_META, renderRecruitBody } from './recruit.mjs';
 import { renderTryBody, TRY_CSS, TRY_META } from './try-preview.mjs';
 
 /** 사실을 마지막으로 정본과 대조한 날(sitemap lastmod·facts '마지막 확인') */
-export const FACTS_CHECKED = '2026-11-25';
+export const FACTS_CHECKED = '2026-12-30';
 export const MODES = ['prelaunch', 'launch'];
 /**
  * 빌드 범위(SITE_SCOPE). full(기본) = 앱 링크·서버 의존 산출물까지 전부(Firebase Hosting) /
@@ -27,6 +27,21 @@ export const CONTACT = 'hello@mongmang.ink';
 export const MARPPLE_GOODS_URL =
   'https://marpple.shop/kr/mungsildan?utm_source=mongmang_web&utm_medium=site_footer&utm_campaign=week1_cash';
 export const MARPPLE_GOODS_PAGES = new Set(['/', '/try', '/facts', '/press']);
+/** 홈(#mungsil-world) 뭉실단 세계관 무쿠키 크로스 링크 정본(EN은 마플샵 0건 격리 유지) */
+export const MUNGSIL_YT_URL_KO =
+  'https://www.youtube.com/@mungsildan?utm_source=mongmang_web&utm_medium=home_world&utm_campaign=mungsildan_crosslink&utm_content=yt_channel';
+export const MUNGSIL_YT_URL_EN =
+  'https://www.youtube.com/@mungsildan?utm_source=mongmang_web_en&utm_medium=home_world&utm_campaign=mungsildan_crosslink&utm_content=yt_channel';
+export const MUNGSIL_EXP01_URL_KO =
+  'https://mungsil-soulmate-exp01.pages.dev/?utm_source=mongmang_web&utm_medium=home_world&utm_campaign=mungsildan_crosslink&utm_content=exp01_quiz';
+export const MUNGSIL_EXP01_URL_EN =
+  'https://mungsil-soulmate-exp01.pages.dev/?utm_source=mongmang_web_en&utm_medium=home_world&utm_campaign=mungsildan_crosslink&utm_content=exp01_quiz';
+export const MUNGSIL_MARPPLE_WORLD_URL =
+  'https://marpple.shop/kr/mungsildan?utm_source=mongmang_web&utm_medium=home_world&utm_campaign=mungsildan_crosslink&utm_content=marpple_shop';
+export const MUNGSIL_WORLD_URLS = {
+  ko: [MUNGSIL_YT_URL_KO, MUNGSIL_EXP01_URL_KO, MUNGSIL_MARPPLE_WORLD_URL],
+  en: [MUNGSIL_YT_URL_EN, MUNGSIL_EXP01_URL_EN],
+};
 
 /**
  * 색인 정책 표(빌드 검사의 기준). 여기 없는 HTML이 public/에 생기면 빌드 실패.
@@ -226,7 +241,7 @@ const UI = {
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 const CSS = [
-  ':root{color-scheme:light;--paper:#EFE8DA;--paper-deep:#E5DCCB;--card:#F6F1E6;--ink:#1B1A18;--soft:#5E584F;--line:#CFC6B4;--seal:#B5432F;--focus:#73582B}',
+  ':root{color-scheme:light;--paper:#EFE8DA;--paper-deep:#E5DCCB;--card:#F7F3EA;--ink:#1B1A18;--soft:#433E37;--line:#CFC6B4;--seal:#7A2013;--focus:#523B16}',
   '*{box-sizing:border-box}',
   'html{-webkit-text-size-adjust:100%}',
   'html,body{margin:0;background:var(--paper);color:var(--ink)}',
@@ -304,7 +319,7 @@ const CSS = [
 
 const HOME_CSS = [
   'body:has(.hero-stage) header,body:has(.hero-stage) main,body:has(.hero-stage) footer{max-width:58rem}',
-  '.hero-actions{display:flex;flex-wrap:wrap;gap:.625rem;margin:0 0 .25rem}',
+  '.hero-actions{display:flex;flex-wrap:wrap;gap:.75rem;margin:0 0 .375rem}',
   '.hero-home{display:grid;grid-template-columns:minmax(0,1fr);gap:1.75rem;align-items:center;padding:.75rem 0 3.25rem}',
   '.hero-stage{position:relative;margin:0 auto;width:100%;max-width:28rem;aspect-ratio:3/2;border-radius:1rem;overflow:hidden}',
   '.hero-stage[role="button"]{cursor:pointer}',
@@ -318,14 +333,14 @@ const HOME_CSS = [
   '.home-sec{padding:3.25rem 0;border-top:1px solid rgba(207,198,180,.75)}',
   '.home-sec h2{margin-top:0;margin-bottom:1.5rem}',
   '.steps-cards{list-style:none;padding:0;margin:0 0 2.5rem;counter-reset:daystep;display:grid;grid-template-columns:minmax(0,1fr);gap:1rem}',
-  '.steps-cards li{counter-increment:daystep;background:var(--card);border:1px solid rgba(207,198,180,.85);border-radius:.875rem;padding:1.375rem;margin:0;box-shadow:0 8px 24px rgba(27,26,24,.035)}',
+  '.steps-cards li{counter-increment:daystep;background:var(--card);border:0;border-radius:1rem;padding:1.5rem;margin:0;box-shadow:0 1px 0 rgba(27,26,24,.04),0 10px 28px rgba(27,26,24,.035)}',
   '.steps-cards li::before{content:"0" counter(daystep);display:inline-block;font-size:.8125rem;font-weight:700;letter-spacing:.08em;color:var(--seal);margin-bottom:.5rem}',
   '.steps-cards li strong{display:block;font-size:1.125rem;margin-bottom:.5rem;color:var(--ink)}',
-  '.ire-frame{background:var(--card);border:1px solid rgba(207,198,180,.85);border-radius:1rem;padding:1.5rem 1.25rem 1.25rem;box-shadow:0 12px 32px rgba(27,26,24,.045)}',
+  '.ire-frame{background:var(--card);border:0;border-radius:1rem;padding:1.5rem 1.25rem 1.25rem;box-shadow:0 1px 0 rgba(27,26,24,.04),0 12px 32px rgba(27,26,24,.045)}',
   '.ire-frame figure{margin:0;text-align:center}',
   '.ire-frame figure img{max-width:23rem;margin:0 auto;border-radius:.375rem}',
   '.trust-grid{list-style:none;padding:0;margin:0 0 1.25rem;display:grid;grid-template-columns:minmax(0,1fr);gap:.875rem}',
-  '.trust-grid li{background:var(--card);border:1px solid rgba(207,198,180,.8);border-radius:.75rem;padding:1.125rem 1.25rem;color:var(--ink)}',
+  '.trust-grid li{background:var(--card);border:0;border-radius:.875rem;padding:1.25rem;color:var(--ink);box-shadow:0 1px 0 rgba(27,26,24,.04),0 8px 22px rgba(27,26,24,.035)}',
   '.not-grid{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:minmax(0,1fr);gap:.625rem 1.5rem}',
   '.not-grid li{padding:.625rem 0 .625rem 1.25rem;position:relative;border-bottom:1px solid rgba(207,198,180,.5);color:var(--ink)}',
   '.not-grid li::before{content:"";position:absolute;left:0;top:1.25rem;width:.55rem;height:1.5px;background:var(--seal)}',
@@ -333,12 +348,31 @@ const HOME_CSS = [
   '.faq-item{padding:1.25rem 0;border-bottom:1px solid rgba(207,198,180,.75)}',
   '.faq-item h3{margin:0 0 .5rem;color:var(--ink)}',
   '.faq-item p{margin:0;max-width:44rem}',
-  '.join-panel{background:var(--card);border:1px solid rgba(207,198,180,.9);border-radius:1.125rem;padding:2rem 1.375rem;margin-top:2rem;box-shadow:0 14px 36px rgba(27,26,24,.045)}',
+  '.mungsil-world .sec-kicker{font-size:.8125rem;font-weight:700;letter-spacing:.08em;color:var(--seal);margin:0 0 .5rem}',
+  '.mungsil-world h2{margin:0 0 .75rem}',
+  '.mungsil-world .sec-lead{margin:0 0 1.5rem;max-width:42rem;color:var(--soft)}',
+  '.cast-strip{list-style:none;padding:0;margin:0 0 1.75rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr));gap:.75rem}',
+  '.cast-strip li{background:var(--card);border:0;border-radius:.875rem;padding:.9375rem 1rem;box-shadow:0 1px 0 rgba(27,26,24,.04),0 8px 22px rgba(27,26,24,.035)}',
+  '.cast-strip strong{display:block;font-size:1rem;color:var(--ink);margin-bottom:.25rem}',
+  '.cast-strip span{display:block;font-size:.875rem;line-height:1.5;color:var(--soft)}',
+  '.world-cards{list-style:none;padding:0;margin:0;display:grid;grid-template-columns:minmax(0,1fr);gap:1rem}',
+  '.world-cards li{background:var(--card);border:0;border-radius:1rem;padding:1.5rem;display:flex;flex-direction:column;justify-content:space-between;gap:1rem;box-shadow:0 1px 0 rgba(27,26,24,.04),0 10px 28px rgba(27,26,24,.035)}',
+  '.world-cards .card-tag{display:inline-block;font-size:.8125rem;font-weight:700;letter-spacing:.06em;color:var(--seal);margin-bottom:.375rem}',
+  '.world-cards h3{margin:0 0 .5rem;font-size:1.125rem;color:var(--ink)}',
+  '.world-cards p{margin:0;font-size:.9375rem;line-height:1.65;color:var(--soft)}',
+  '.world-cards .card-link{display:inline-flex;align-items:center;justify-content:center;min-height:3rem;min-width:3rem;padding:.5rem 1.25rem;border:1.5px solid var(--ink);border-radius:3rem;color:var(--ink);background:var(--paper);font-weight:700;font-size:.9375rem;text-decoration:none;align-self:flex-start;text-align:center}',
+  '.world-cards .card-link:focus-visible{outline:3px solid var(--focus);outline-offset:3px}',
+  '.world-note{margin:1.25rem 0 0;font-size:.9375rem;color:var(--soft)}',
+  '.join-panel{background:var(--card);border:0;border-radius:1.125rem;padding:2rem 1.375rem;margin-top:2rem;box-shadow:0 1px 0 rgba(27,26,24,.04),0 14px 36px rgba(27,26,24,.045)}',
   '.join-panel h2{margin-top:0}',
   '.join-lead{font-size:1.125rem;color:var(--ink);margin:0 0 1rem}',
   '.join-panel .mail{background:var(--paper)}',
-  '@media(max-width:39.99rem){header{flex-wrap:nowrap;gap:.5rem;padding-top:.25rem;padding-bottom:.25rem}header .home{flex:0 0 auto;min-height:3rem;min-width:3rem;white-space:nowrap}header nav{flex:1 1 auto;min-width:0;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none}header nav::-webkit-scrollbar{display:none}header nav ul{flex-wrap:nowrap;gap:.25rem;font-size:.875rem}header nav a{min-height:3rem;min-width:3rem;padding:.25rem .45rem;white-space:nowrap}main{padding-top:.75rem}.hero-home{gap:1rem;padding:.25rem 0 2.25rem}.hero-stage{max-width:16.5rem;max-height:11rem}.hero-copy h1{margin:0 0 .45rem}.hero-copy .tagline{margin:0 0 .5rem}.hero-lead{margin:0 0 .75rem}.ios-alt,.try-alt{margin:.125rem 0 0}}',
-  '@media(min-width:52rem){.hero-home{grid-template-columns:minmax(0,1.06fr) minmax(0,.94fr);gap:3.25rem;padding:3rem 0 4.75rem}.hero-stage{max-width:none}.home-sec{padding:4.5rem 0}.steps-cards,.trust-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:1.25rem}.not-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ire-frame{padding:2.25rem}.join-panel{padding:3rem 3rem 2.5rem;margin-top:2.5rem}}',
+  '@media(max-width:39.99rem){header{flex-wrap:nowrap;gap:.5rem;padding-top:.25rem;padding-bottom:.25rem}header .home{flex:0 0 auto;min-height:3rem;min-width:3rem;white-space:nowrap}header nav{flex:1 1 auto;min-width:0;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;mask-image:linear-gradient(90deg,#000 88%,transparent)}header nav::-webkit-scrollbar{display:none}header nav ul{flex-wrap:nowrap;gap:.25rem;font-size:.875rem;width:max-content;padding-right:.75rem}header nav a{min-height:3rem;min-width:3rem;padding:.25rem .45rem;white-space:nowrap}main{padding-top:.75rem}.hero-home{gap:1rem;padding:.25rem 0 2.25rem}.hero-stage{max-width:16.5rem;max-height:11rem}.hero-copy h1{margin:0 0 .45rem}.hero-copy .tagline{margin:0 0 .5rem}.hero-lead{margin:0 0 .75rem}.ios-alt,.try-alt{margin:.125rem 0 0}}',
+  '@media(max-width:30rem){.hero-actions .btn,.hero-actions .btn-sub,.actions .btn,.actions .btn-sub,.world-cards .card-link{width:100%}}',
+  '@media(min-width:52rem){.hero-home{grid-template-columns:minmax(0,1.06fr) minmax(0,.94fr);gap:3.25rem;padding:3rem 0 4.75rem}.hero-stage{max-width:none}.home-sec{padding:4.5rem 0}.steps-cards,.trust-grid,.world-cards{grid-template-columns:repeat(3,minmax(0,1fr));gap:1.25rem}.not-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ire-frame{padding:2.25rem}.join-panel{padding:3rem 3rem 2.5rem;margin-top:2.5rem}}',
+  '@media (prefers-color-scheme: dark){:root{color-scheme:dark;--paper:#161513;--paper-deep:#100F0D;--card:#201E1B;--ink:#F3EDE2;--soft:#CFC6B8;--line:#3E3932;--seal:#F09483;--focus:#E2C285}body{background:radial-gradient(120% 70% at 50% 0%,#1E1C19 0%,var(--paper) 62%,var(--paper-deep) 100%)}.btn:hover{background:#DED6C8}.btn-sub:hover{background:#2A2723}}',
+  '@media (prefers-reduced-motion: no-preference) {.world-cards .card-link{transition:background-color .18s ease,color .18s ease}.world-cards .card-link:hover{background:var(--ink);color:var(--paper)}}',
+  '@media (prefers-reduced-motion: reduce) {.world-cards .card-link{transition:none}}',
 ].join('');
 
 // 12-16 회의 D절: '스크립트 0' → '자체 스크립트만, 외부 자원 0, 추적 0'. 첫 화면(/·/en/)만 자체 k0-tail 캔버스 스크립트(defer)를 붙인다
@@ -464,9 +498,52 @@ const p = (path, lang, scope = 'full') => urlOf(lang === 'ko' ? path : `/en${pat
 const joinCtaPair = (u, ctaUrl, tryUrl, external = false, cls = 'actions') =>
   `<div class="${cls}"><a class="btn" href="${esc(ctaUrl)}"${external ? ' rel="noopener"' : ''}>${esc(u.btn)}</a><a class="btn-sub" href="${esc(tryUrl)}">${esc(u.tryBtn)}</a></div>`;
 
+/** 홈 #mungsil-world 뭉실단 세계관 크로스 링크 섹션(KO/EN 대칭 · EN 마플샵 0건 격리 · R11 무쿠키 고정 UTM) */
+function renderMungsilWorldHome(lang, scope) {
+  const recruitHref = p('/recruit', lang, scope);
+  if (lang === 'en') {
+    return `<section id="mungsil-world" aria-labelledby="mungsil-world-h" class="home-sec mungsil-world">
+<p class="sec-kicker">Beyond the Hanok Veranda</p>
+<h2 id="mungsil-world-h">Five friends who share the world of Mongmangi</h2>
+<p class="sec-lead">By day, four Mungsildan companions visit Mongmangi on the hanok veranda to share warm tea and snacks. Outside the app, the same world continues through music, short stories, and interactive previews.</p>
+<ul class="cast-strip" aria-label="Five Mungsildan friends">
+<li><strong>Mongmangi</strong><span>A small drop of ink on hanji paper with a brush tail.</span></li>
+<li><strong>Poksom</strong><span>A cream plush rabbit with a folded left ear who shares warm yuja tea.</span></li>
+<li><strong>Jolgu</strong><span>A sleepy caramel-eared puppy who keeps the veranda unhurried.</span></li>
+<li><strong>Ppogwin</strong><span>A neat baby penguin who watches over the tangerine basket and snacks.</span></li>
+<li><strong>Dotolryeong</strong><span>A tiny ghost in a knit acorn cap who quietly lends a warm spot.</span></li>
+</ul>
+<ul class="world-cards">
+<li><div><span class="card-tag">Music and Shorts</span><h3>YouTube @mungsildan</h3><p>Listen to quiet attic piano and acoustic sessions alongside short everyday clips featuring the Mungsildan friends.</p></div><a class="card-link" href="${esc(MUNGSIL_YT_URL_EN)}" target="_blank" rel="noopener noreferrer">Open YouTube channel</a></li>
+<li><div><span class="card-tag">Web Preview · EXP01</span><h3>Find your Mungsildan companion</h3><p>Answer five short questions to meet your matching Mungsildan friend and save a 9:16 keepsake card with no sign-up required.</p></div><a class="card-link" href="${esc(MUNGSIL_EXP01_URL_EN)}" target="_blank" rel="noopener noreferrer">Open EXP01 preview</a></li>
+<li><div><span class="card-tag">15-Second Web Preview</span><h3>Try grinding ink right here</h3><p>Grind ink on the inkstone, write one quiet word, and save a 9:16 hanji postcard directly in your browser before installing.</p></div><a class="card-link" href="${p('/try', 'en', scope)}">Try the 15-second preview</a></li>
+</ul>
+<p class="world-note">This site uses no cookies or tracking scripts when you open an external link. Want to join testing? <a href="${recruitHref}">Read the 14-day closed test guide</a></p>
+</section>`;
+  }
+  return `<section id="mungsil-world" aria-labelledby="mungsil-world-h" class="home-sec mungsil-world">
+<p class="sec-kicker">한옥 마루 밖 뭉실단 세계관</p>
+<h2 id="mungsil-world-h">몽망이와 한옥 마루를 함께 채우는 다섯 친구</h2>
+<p class="sec-lead">낮의 한옥 마루에는 먹 덩어리 몽망이 곁으로 뭉실단 친구들이 찾아와 차와 다과를 나눠요. 앱 밖에서도 음악과 짧은 이야기, 작은 소품으로 같은 세계를 이어가고 있어요.</p>
+<ul class="cast-strip" aria-label="뭉실단 다섯 친구 소개">
+<li><strong>몽망이</strong><span>한지 위 먹 한 방울. 붓 꼬리로 오늘의 한 마디에 답해요.</span></li>
+<li><strong>폭솜</strong><span>정면 왼쪽 귀가 접힌 크림 토끼. 유자차와 다정한 인사를 나눠요.</span></li>
+<li><strong>졸구</strong><span>카라멜 귀를 덮고 쉬는 강아지. 느긋한 호흡으로 마루를 지켜요.</span></li>
+<li><strong>뽀귄</strong><span>단정한 하트 얼굴 아기 펭귄. 귤 바구니와 다과 자리를 살피고 챙겨요.</span></li>
+<li><strong>도톨령</strong><span>밤색 뜨개 도토리 모자를 쓴 꼬마 유령. 조용히 곁을 비춰 줘요.</span></li>
+</ul>
+<ul class="world-cards">
+<li><div><span class="card-tag">음악과 짧은 이야기</span><h3>유튜브 @mungsildan</h3><p>다락방 피아노와 어쿠스틱 연주, 다섯 친구의 짧은 일상 영상을 올려요. 작업하거나 쉴 때 틀어 두기 좋아요.</p></div><a class="card-link" href="${esc(MUNGSIL_YT_URL_KO)}" target="_blank" rel="noopener noreferrer">유튜브 채널 열기</a></li>
+<li><div><span class="card-tag">웹 체험 · EXP01</span><h3>나와 닮은 뭉실단 친구 찾기</h3><p>다섯 질문에 답하면 나와 어울리는 뭉실단 친구와 9:16 부적 카드를 바로 받아 볼 수 있어요. 가입 없이 바로 열려요.</p></div><a class="card-link" href="${esc(MUNGSIL_EXP01_URL_KO)}" target="_blank" rel="noopener noreferrer">EXP01 체험 열기</a></li>
+<li><div><span class="card-tag">실물 소품 · 22종</span><h3>뭉실단 공식 마플샵</h3><p>아크릴 키링과 스티커, 탁상 캘린더와 노트까지 뭉실단 친구들을 담은 실물 소품 22종을 모아 두었어요.</p></div><a class="card-link" href="${esc(MUNGSIL_MARPPLE_WORLD_URL)}" target="_blank" rel="noopener noreferrer">공식 굿즈 둘러보기</a></li>
+</ul>
+<p class="world-note">외부 채널로 이동할 때도 이 페이지는 쿠키나 추적 스크립트를 쓰지 않아요. 테스트에 참여하려면 <a href="${recruitHref}">14일 비공개 테스트 안내 보기</a></p>
+</section>`;
+}
+
 /**
  * 첫 화면(개편 3단계): 움직이는 k0-tail 무대(폴백 face.jpg 즉시 로드) · 제목 · 한 줄 · 부제 · 2-CTA(/recruit/ + /try/) + 조건 한 줄
- * → 하루 3단계(+ 아침 꿈 카드) → 개인정보 3줄 → 하지 않는 것 → 짧은 FAQ → 끝(2-CTA 한 번 더, 메일, 지금 상태).
+ * → 하루 3단계(+ 아침 꿈 카드) → 개인정보 3줄 → 하지 않는 것 → 짧은 FAQ → 뭉실단 세계관(#mungsil-world) → 끝(2-CTA 한 번 더, 메일, 지금 상태).
  * 모든 문장은 FACTS·UI에서 온다(새 사실 0). 개인정보 3줄은 privacyNow의 0·3·4번 — 손글씨(ML Kit) 문장은 1.0이 키보드라 홈에 올리지 않는다.
  */
 function home(lang, scope = 'full', testerJoinUrl = '') {
@@ -508,6 +585,7 @@ ${joinCtaPair(u, ctaUrl, tryUrl, ctaExternal, 'hero-actions')}
 <section id="faq" aria-labelledby="faq-h" class="home-sec"><h2 id="faq-h">${esc(u.faqH)}</h2>
 <div class="faq-list">${faqPick.map(([q, a]) => `<div class="faq-item"><h3>${esc(q)}</h3>\n<p>${esc(a)}</p></div>`).join('\n')}</div>
 <p><a href="${p('/facts', lang, scope)}#faq">${esc(u.faqMore)}</a></p></section>
+${renderMungsilWorldHome(lang, scope)}
 <section id="join" aria-labelledby="join-h" class="join-panel"><h2 id="join-h">${esc(u.testerH)}</h2>
 <p class="join-lead">${esc(u.winter)}. ${esc(u.winterBody)}</p>
 <p>${esc(u.tester[0])}</p>
@@ -675,7 +753,8 @@ export function renderSite({ origin, privacyMd, mode = 'prelaunch', scope = 'ful
       description = RECRUIT_META[lang].description;
       body = renderRecruitBody({ lang, scope, facts: f, ui: u, contact: CONTACT, fig, pathOf: p });
       ld = jsonLd('recruit', lang, origin, scope);
-      scriptSrc = '/js/recruit-utm.js';
+      scriptSrc = ['/js/recruit-utm.js', '/js/recruit-inapp.js'];
+      extraCss = RECRUIT_CSS;
     } else if (page.path.endsWith('/try')) {
       title = `${TRY_META[lang].title} · ${f.name}`;
       description = TRY_META[lang].description;
