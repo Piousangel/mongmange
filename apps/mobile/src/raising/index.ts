@@ -12,3 +12,5 @@ export * from './postcardShareCard';
 export * from './guiltFreeOnboarding';
 export * from './inkSeals';
 export * from './ritualChoreography';
+export * from './hanjiMemoryArchive';
+export * from './hanjiArchiveBackup';

@@ -6,4 +6,5 @@ export * from './RefreshmentCareSheet';
 export * from './BojagiOutingView';
 export * from './GrowthBranchesView';
 export * from './InkSealAlbumSheet';
+export * from '../../raising/HanjiMemoryArchiveSheet';
 export * from './Phase1RaisingShell';

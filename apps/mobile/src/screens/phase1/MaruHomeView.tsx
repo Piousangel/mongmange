@@ -60,6 +60,8 @@ export interface MaruHomeViewProps {
   readonly latestUnlockedSeal?: InkSealSpec | null;
   readonly onOpenSeals?: () => void;
   readonly onDismissSealNotice?: () => void;
+  readonly archiveRecordCount?: number;
+  readonly onOpenArchive?: () => void;
   readonly onGreetVisitor: (friendId: MungsilVisitorId) => void;
   readonly onCycleDialogue?: () => void;
   readonly onDismissReturnWelcome?: () => void;
@@ -127,6 +129,8 @@ export function MaruHomeView({
   latestUnlockedSeal = null,
   onOpenSeals,
   onDismissSealNotice,
+  archiveRecordCount = 0,
+  onOpenArchive,
   onGreetVisitor,
   onCycleDialogue,
   onDismissReturnWelcome,
@@ -297,7 +301,7 @@ export function MaruHomeView({
       {/* 하단 낙관 띠 + 수동 날씨 띠 + 대사 띠 + 우측 48x48 주홍 낙관 + 1열 이중 먹선 한지 도크 (bottom >= 38px) */}
       {!overlayOpen && (
         <View style={[styles.bottomBand, { bottom: bottomOffset }]} testID="phase1-maru-bottom">
-          {(onOpenSeals || (!quiet && latestUnlockedSeal)) && (
+          {(onOpenSeals || onOpenArchive || (!quiet && latestUnlockedSeal)) && (
             <View style={styles.sealBarRow}>
               {!quiet && latestUnlockedSeal ? (
                 <Pressable
@@ -326,6 +330,34 @@ export function MaruHomeView({
                 </Pressable>
               ) : (
                 <View style={styles.sealBarSpacer} />
+              )}
+
+              {onOpenArchive && (
+                <Pressable
+                  onPress={() => {
+                    phase2Sensory.triggerSensory('gentle_touch', {
+                      quiet: quiet || reduceMotion,
+                      audioEnabled,
+                      hapticsEnabled,
+                    });
+                    onOpenArchive();
+                  }}
+                  style={styles.sealAlbumBtn}
+                  accessibilityRole="button"
+                  accessibilityLabel={t('phase6.archive.openBtnA11y', {
+                    count: archiveRecordCount,
+                  })}
+                  testID="phase6-open-archive-btn"
+                >
+                  <KText
+                    style={styles.sealAlbumBtnText}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.85}
+                  >
+                    {t('phase6.archive.openBtn', { count: archiveRecordCount })}
+                  </KText>
+                </Pressable>
               )}
 
               {onOpenSeals && (
@@ -586,11 +618,12 @@ const styles = StyleSheet.create({
   sealAlbumBtn: {
     minWidth: 44,
     minHeight: 44,
+    flexShrink: 0,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    paddingHorizontal: 11,
+    gap: 5,
+    paddingHorizontal: 9,
     backgroundColor: PHASE1_PALETTE.hanjiSolid,
     borderTopWidth: 1,
     borderBottomWidth: 1,

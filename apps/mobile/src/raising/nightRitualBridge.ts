@@ -4,7 +4,12 @@
 // - K3 109 위기안전 0ms 동기 fail-closed 가드(evaluateWorryCrisis): 위기 감지 시 디스크/스토리지/메모리 저장 0건.
 // - saveNightRitualEntryAsync: raisingStore.ts와 동일한 WeakMap 키별 직렬화 + .catch(() => undefined)(unhandledRejection 0건).
 import type { InkMoodId } from '../data/worldBible';
-import { evaluateWorryCrisis, type WorryCrisisResult } from '../game/worryCrisisGuard';
+import { isCoreAnyCrisisText } from '../game/crisisFlow';
+import {
+  evaluateWorryCrisis,
+  normalizeCrisisProbeVariants,
+  type WorryCrisisResult,
+} from '../game/worryCrisisGuard';
 import { tIn, type Locale } from '../i18n';
 import { OUTING_DESTINATIONS, isOutingDestinationId, type OutingDestinationId } from './bojagiOuting';
 import type { GrowthBranchId } from './growthBranching';
@@ -432,6 +437,51 @@ export function loadNightRitualEntriesSync(
     return parseNightRitualEntries(storage.getString(key));
   } catch {
     return [];
+  }
+}
+
+function hasAnyNightCrisis(rawText: string): boolean {
+  if (rawText.trim().length === 0) return false;
+  if (evaluateWorryCrisis(rawText).triggered) return true;
+  const variants = normalizeCrisisProbeVariants(rawText);
+  return (
+    isCoreAnyCrisisText(variants.normalized) ||
+    isCoreAnyCrisisText(variants.spaced) ||
+    isCoreAnyCrisisText(variants.compact)
+  );
+}
+
+/**
+ * 원자적 복원용 밤 기록 전체 교체 저장(K3 109 strong+soft 0ms fail-closed + storage.set 예외 시 원자적 no-op).
+ */
+export function replaceNightRitualEntriesSync(
+  storage: KeyValueStore,
+  entries: readonly NightRitualEntry[],
+  key = NIGHT_RITUAL_STORAGE_KEY,
+): { readonly saved: boolean; readonly crisisTriggered: boolean; readonly entries: readonly NightRitualEntry[] } {
+  const cleaned: NightRitualEntry[] = [];
+  for (const rawEntry of entries) {
+    if (typeof rawEntry?.whisperText === 'string' && hasAnyNightCrisis(rawEntry.whisperText)) {
+      return { saved: false, crisisTriggered: true, entries: loadNightRitualEntriesSync(storage, key) };
+    }
+    const clean = sanitizeNightRitualEntry(rawEntry);
+    if (clean) cleaned.push(clean);
+  }
+  const deduped = new Map<string, NightRitualEntry>();
+  for (const entry of cleaned) {
+    const prev = deduped.get(entry.dateKey);
+    if (!prev || entry.createdAtMs >= prev.createdAtMs) {
+      deduped.set(entry.dateKey, entry);
+    }
+  }
+  const normalized = [...deduped.values()]
+    .sort((a, b) => a.createdAtMs - b.createdAtMs)
+    .slice(-NIGHT_RITUAL_HISTORY_LIMIT);
+  try {
+    storage.set(key, JSON.stringify(normalized));
+    return { saved: true, crisisTriggered: false, entries: normalized };
+  } catch {
+    return { saved: false, crisisTriggered: false, entries: loadNightRitualEntriesSync(storage, key) };
   }
 }
 
