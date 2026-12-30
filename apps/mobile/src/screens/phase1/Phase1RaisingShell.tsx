@@ -13,6 +13,7 @@ import {
   getOnboardingPresentation,
   loadNightRitualEntriesSync,
   loadOnboardingStateSync,
+  localEpochDay,
   reduceOnboardingState,
   resolveAppliedPostcardSeal,
   resolveDefaultStorage,
@@ -126,6 +127,27 @@ export function reduceMaruSpeechTap(
     dialogueSeed: state.dialogueSeed + 1,
     reactionLine: null,
   };
+}
+
+/** [M-2] 야간 직행(view !== 'maru') 및 같은 날·같은 날씨 60초 반복 enterMaru 오발동 차단 순수 판정 */
+export function shouldDispatchMaruEntry(input: {
+  readonly view: Phase1ViewMode;
+  readonly dayKey: number;
+  readonly weather: ManualWeatherMood;
+  readonly lastEvaluatedKey: string | null;
+}): string | null {
+  if (input.view !== 'maru' || !Number.isFinite(input.dayKey)) return null;
+  const key = `${Math.floor(input.dayKey)}:${input.weather}`;
+  if (input.lastEvaluatedKey === key) return null;
+  return key;
+}
+
+/** [M-2] night_slumber 진입당 1회만 recordNightSlumber를 기록하도록 제어하는 순수 판정 */
+export function shouldDispatchNightSlumber(input: {
+  readonly view: Phase1ViewMode;
+  readonly recordedForCurrentEntry: boolean;
+}): boolean {
+  return input.view === 'night_slumber' && !input.recordedForCurrentEntry;
 }
 
 export interface Phase1RaisingShellProps {
@@ -256,10 +278,23 @@ export function Phase1RaisingShell({
   };
 
   const { enterMaru, recordNightSlumber } = raising;
+  const liveNowMsRef = useRef(liveNowMs);
+  liveNowMsRef.current = liveNowMs;
+  const lastMaruEvalKeyRef = useRef<string | null>(null);
+  const slumberRecordedRef = useRef<boolean>(false);
+  const maruDayKey = localEpochDay(liveNowMs, resolvedTzOffsetMin);
 
-  // 마루 첫 입장 및 1일+ 공백 귀환 시 한지 낙관 자동 해금 평가
+  // [M-2] view === 'maru'일 때만 일자·날씨 조합당 1회 한지 낙관 자동 해금 평가(야간 직행 오해금·60초 폭주 0건)
   useEffect(() => {
-    const tr = enterMaru(liveNowMs, activeWeather);
+    const evalKey = shouldDispatchMaruEntry({
+      view,
+      dayKey: maruDayKey,
+      weather: activeWeather,
+      lastEvaluatedKey: lastMaruEvalKeyRef.current,
+    });
+    if (!evalKey) return;
+    lastMaruEvalKeyRef.current = evalKey;
+    const tr = enterMaru(liveNowMsRef.current, activeWeather);
     if (
       !effectiveQuiet &&
       tr.effect.type === 'inkSealsEvaluated' &&
@@ -267,12 +302,19 @@ export function Phase1RaisingShell({
     ) {
       onInkSealUnlockedRef.current?.(tr.effect.newlyUnlockedIds);
     }
-  }, [enterMaru, liveNowMs, activeWeather, effectiveQuiet]);
+  }, [view, maruDayKey, activeWeather, enterMaru, effectiveQuiet]);
 
-  // 밤 한지 휴식 화면 진입 시 달빛 휴식 낙관 자동 해금 평가
+  // [M-2] night_slumber 진입당 1회만 달빛 휴식 낙관 해금 평가(liveNowMs 60초 타이머 의존 제거 -> 폭주 쓰기 0건)
   useEffect(() => {
-    if (view !== 'night_slumber') return;
-    const tr = recordNightSlumber(liveNowMs);
+    if (view !== 'night_slumber') {
+      slumberRecordedRef.current = false;
+      return;
+    }
+    if (!shouldDispatchNightSlumber({ view, recordedForCurrentEntry: slumberRecordedRef.current })) {
+      return;
+    }
+    slumberRecordedRef.current = true;
+    const tr = recordNightSlumber(liveNowMsRef.current);
     if (
       !effectiveQuiet &&
       tr.effect.type === 'inkSealsEvaluated' &&
@@ -280,7 +322,7 @@ export function Phase1RaisingShell({
     ) {
       onInkSealUnlockedRef.current?.(tr.effect.newlyUnlockedIds);
     }
-  }, [view, recordNightSlumber, liveNowMs, effectiveQuiet]);
+  }, [view, recordNightSlumber, effectiveQuiet]);
 
   const handleSelectWeatherMood = (mood: ManualWeatherMood) => {
     setLocalWeather(mood);
@@ -474,6 +516,11 @@ export function Phase1RaisingShell({
     if (tr.effect.type === 'postcardStamped' && tr.effect.ok && tr.effect.stamp) {
       onStampPostcard?.(tr.effect.stamp);
     }
+  };
+
+  const handleClearCurrentPostcardStamp = () => {
+    if (effectiveQuiet) return;
+    raising.clearPostcardStamp(currentPostcardId);
   };
 
   const handleShareCurrentPostcard = onSharePostcard
@@ -671,6 +718,7 @@ export function Phase1RaisingShell({
             appliedSeal={currentAppliedSeal}
             unlockedSeals={raising.unlockedSeals}
             onStampPostcard={handleStampCurrentPostcard}
+            onClearPostcardStamp={handleClearCurrentPostcardStamp}
             onSharePostcard={handleShareCurrentPostcard}
             onKeepPostcard={handleKeepPostcard}
           />

@@ -164,13 +164,15 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
       }).catch(() => undefined);
     }
   }, []);
+  const lastStampedPostcardRef = useRef<PostcardCornerStamp | null>(null);
   const handlePhase4SealUnlocked = useCallback((sealIds: readonly InkSealId[]) => {
     if (sealIds.length === 0) return;
     triggerHaptic('pet');
   }, []);
+  // [L-2] 낙관 찍기 촉각 피드백은 BojagiOutingView의 phase2Sensory('seal_stamp') 1회로 단일화한다
   const handlePhase4StampPostcard = useCallback((stamp: PostcardCornerStamp) => {
     if (!stamp.sealId) return;
-    triggerHaptic('postcardShare');
+    lastStampedPostcardRef.current = stamp;
   }, []);
   const locale = useLocale();
   const localeRef = useRef(locale);

@@ -14,6 +14,12 @@ import { isValidEpochMs } from './refreshments';
 import { isManualWeatherMood, type ManualWeatherMood } from './seasonalMoments';
 
 export const STAMP_VERMILION_HEX = '#B43A28' as const;
+/** JS Date 상한(8.64e15)에서 최대 ±14시간 타임존 오프셋을 뺀 안전 epoch ms 상한(Invalid Date 및 1e16 오염 차단) */
+export const MAX_SAFE_SEAL_EPOCH_MS = 8_640_000_000_000_000 - 14 * 3_600_000;
+
+export function isSafeSealEpochMs(ms: unknown): ms is number {
+  return isValidEpochMs(ms) && ms <= MAX_SAFE_SEAL_EPOCH_MS;
+}
 
 export const INK_SEAL_CATEGORIES = ['season', 'tea', 'outing', 'night'] as const;
 export type InkSealCategoryId = (typeof INK_SEAL_CATEGORIES)[number];
@@ -94,6 +100,8 @@ export interface InkSealState {
   readonly unhurriedReturnSeen: boolean;
   readonly maruVisited: boolean;
   readonly postcardStamps: Readonly<Partial<Record<OutingPostcardId, PostcardCornerStamp>>>;
+  /** 미닫힌 새 낙관 해금 순차 알림 대기열(예: 初墨 -> 月休 연속 해금 시 덮어쓰기 방지) */
+  readonly pendingNoticeSealIds: readonly InkSealId[];
   readonly lastUnlockedSealId: InkSealId | null;
 }
 
@@ -234,11 +242,12 @@ export function createInitialInkSealState(): InkSealState {
     unhurriedReturnSeen: false,
     maruVisited: false,
     postcardStamps: {},
+    pendingNoticeSealIds: [],
     lastUnlockedSealId: null,
   };
 }
 
-/** 런타임 손상 입력(null/undefined/배열/NaN/Infinity/__proto__/constructor/미지 ID/비정상 타임스탬프) 안전 정화 */
+/** 런타임 손상 입력(null/undefined/배열/NaN/Infinity/1e16/__proto__/constructor/미지 ID/비정상 타임스탬프) 안전 정화 */
 export function sanitizeInkSealState(raw: unknown): InkSealState {
   const base = createInitialInkSealState();
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
@@ -251,7 +260,7 @@ export function sanitizeInkSealState(raw: unknown): InkSealState {
     for (const key of Object.keys(rawMap)) {
       if (FORBIDDEN_PROTO_KEYS.has(key) || !isInkSealId(key)) continue;
       const ts = rawMap[key];
-      if (isValidEpochMs(ts)) {
+      if (isSafeSealEpochMs(ts)) {
         unlockedAtById[key] = Math.floor(ts);
       }
     }
@@ -275,7 +284,7 @@ export function sanitizeInkSealState(raw: unknown): InkSealState {
       if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
       const e = entry as Record<string, unknown>;
       if (!isInkSealId(e.sealId) || unlockedAtById[e.sealId] === undefined) continue;
-      if (!isValidEpochMs(e.stampedAtMs)) continue;
+      if (!isSafeSealEpochMs(e.stampedAtMs)) continue;
       const { corner } = resolveSafeSealCorner(e.corner);
       postcardStamps[key] = {
         sealId: e.sealId,
@@ -285,10 +294,18 @@ export function sanitizeInkSealState(raw: unknown): InkSealState {
     }
   }
 
-  const lastUnlockedSealId: InkSealId | null =
-    isInkSealId(obj.lastUnlockedSealId) && unlockedAtById[obj.lastUnlockedSealId] !== undefined
-      ? obj.lastUnlockedSealId
-      : null;
+  const pendingNoticeSealIds: InkSealId[] = [];
+  if (Array.isArray(obj.pendingNoticeSealIds)) {
+    for (const item of obj.pendingNoticeSealIds) {
+      if (isInkSealId(item) && unlockedAtById[item] !== undefined && !pendingNoticeSealIds.includes(item)) {
+        pendingNoticeSealIds.push(item);
+      }
+    }
+  } else if (isInkSealId(obj.lastUnlockedSealId) && unlockedAtById[obj.lastUnlockedSealId] !== undefined) {
+    pendingNoticeSealIds.push(obj.lastUnlockedSealId);
+  }
+
+  const lastUnlockedSealId: InkSealId | null = pendingNoticeSealIds[0] ?? null;
 
   return {
     v: 1,
@@ -299,6 +316,7 @@ export function sanitizeInkSealState(raw: unknown): InkSealState {
     unhurriedReturnSeen: obj.unhurriedReturnSeen === true,
     maruVisited: obj.maruVisited === true,
     postcardStamps,
+    pendingNoticeSealIds,
     lastUnlockedSealId,
   };
 }
@@ -354,7 +372,7 @@ export function evaluateInkSealUnlocks(
   nowMs: number,
 ): EvaluateInkSealsResult {
   const existingUnlockedCount = Object.keys(prevState.unlockedAtById).length;
-  if (!isValidEpochMs(nowMs)) {
+  if (!isSafeSealEpochMs(nowMs)) {
     return {
       nextState: prevState,
       newlyUnlockedIds: [],
@@ -390,7 +408,7 @@ export function evaluateInkSealUnlocks(
 
   let maxExistingTs = 0;
   for (const ts of Object.values(prevState.unlockedAtById)) {
-    if (typeof ts === 'number' && Number.isFinite(ts) && ts > maxExistingTs) {
+    if (isSafeSealEpochMs(ts) && ts > maxExistingTs) {
       maxExistingTs = ts;
     }
   }
@@ -435,10 +453,13 @@ export function evaluateInkSealUnlocks(
     };
   }
 
-  const lastUnlockedSealId: InkSealId | null =
-    newlyUnlockedIds.length > 0
-      ? newlyUnlockedIds[newlyUnlockedIds.length - 1]!
-      : prevState.lastUnlockedSealId;
+  const nextPendingNotices = [...prevState.pendingNoticeSealIds];
+  for (const id of newlyUnlockedIds) {
+    if (!nextPendingNotices.includes(id)) {
+      nextPendingNotices.push(id);
+    }
+  }
+  const lastUnlockedSealId: InkSealId | null = nextPendingNotices[0] ?? prevState.lastUnlockedSealId;
 
   const nextState: InkSealState = {
     ...prevState,
@@ -448,6 +469,7 @@ export function evaluateInkSealUnlocks(
     nightSlumberCount,
     unhurriedReturnSeen,
     maruVisited,
+    pendingNoticeSealIds: nextPendingNotices,
     lastUnlockedSealId,
   };
 
@@ -478,7 +500,7 @@ export function stampPostcardCorner(input: StampPostcardCornerInput): StampPostc
     return { ok: false, reason: 'postcard_not_unlocked', nextState: sealState };
   }
 
-  if (!isValidEpochMs(nowMs)) {
+  if (!isSafeSealEpochMs(nowMs)) {
     return { ok: false, reason: 'invalid_timestamp', nextState: sealState };
   }
 
@@ -502,6 +524,24 @@ export function stampPostcardCorner(input: StampPostcardCornerInput): StampPostc
     nextState,
     stamp,
     cornerFallbackApplied: resolvedCorner.fallbackApplied,
+  };
+}
+
+/** 엽서 모서리에 찍힌 낙관을 부드럽게 제거해 원본 엽서 상태로 되돌린다 */
+export function clearPostcardStamp(
+  sealState: InkSealState,
+  postcardId: OutingPostcardId | string,
+): InkSealState {
+  if (!isOutingPostcardId(postcardId) || sealState.postcardStamps[postcardId] === undefined) {
+    return sealState;
+  }
+  const nextStamps: Partial<Record<OutingPostcardId, PostcardCornerStamp>> = {
+    ...sealState.postcardStamps,
+  };
+  delete nextStamps[postcardId];
+  return {
+    ...sealState,
+    postcardStamps: nextStamps,
   };
 }
 

@@ -3,7 +3,7 @@
 // - [H-2] 외출 중(traveling) 조기 엽서 스포일러 차단 + 현재 선택 명소의 실제 방문 여부(visitedDestinations)만 판정.
 // - 귀환 엽서(OutingReturnPostcardView): Gate 0 통일 수채 엽서 3종 + 동행 친구 + 기념품 + 2줄 시구 + 주홍 간직 낙관.
 import { useState } from 'react';
-import { Image, Pressable, StyleSheet, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getLocale, t, type Locale } from '../../i18n';
 import {
@@ -357,11 +357,50 @@ export interface OutingReturnPostcardViewProps {
   readonly fallbackDestinationId?: OutingDestinationId;
   readonly quiet?: boolean;
   readonly locale?: Locale;
+  readonly initialStampPickerOpen?: boolean;
   readonly appliedSeal?: AppliedPostcardSeal | null;
   readonly unlockedSeals?: readonly InkSealSpec[];
   readonly onStampPostcard?: (sealId: InkSealId, corner: SealCornerPosition) => void;
+  readonly onClearPostcardStamp?: () => void;
   readonly onSharePostcard?: () => void;
   readonly onKeepPostcard: () => void;
+}
+
+const DESTINATION_SEAL_ID: Readonly<Record<OutingDestinationId, InkSealId>> = {
+  gyeongju: 'seal_outing_gyeongju',
+  andong: 'seal_outing_andong',
+  jeju: 'seal_outing_jeju',
+};
+
+/** [H-1] 해금된 낙관 최대 12종 전체를 절단 없이 반환하며 현재 엽서 명소 낙관을 맨 앞에 우선 정렬한다 */
+export function orderPostcardStampSeals(
+  unlockedSeals: readonly InkSealSpec[],
+  destinationId: OutingDestinationId,
+): readonly InkSealSpec[] {
+  const priorityId = DESTINATION_SEAL_ID[destinationId];
+  const preferred = unlockedSeals.find((s) => s.id === priorityId);
+  if (!preferred) return unlockedSeals;
+  return [preferred, ...unlockedSeals.filter((s) => s.id !== priorityId)];
+}
+
+/** [M-3] bottomArea 실측 높이(및 선택기 펼침 폴백) 기반으로 엽서 모서리 낙관의 0px 무가림 위치를 계산한다 */
+export function computeCornerStampPlacement(input: {
+  readonly corner: SealCornerPosition;
+  readonly topOffset: number;
+  readonly bottomOffset: number;
+  readonly bottomAreaHeight: number;
+  readonly stampPickerOpen: boolean;
+}): { readonly top?: number; readonly bottom?: number; readonly left?: number; readonly right?: number } {
+  if (input.corner === 'top-right') {
+    return { top: input.topOffset + 74, right: 18 };
+  }
+  const resolvedBottomHeight =
+    input.bottomAreaHeight > 0 ? input.bottomAreaHeight : input.stampPickerOpen ? 316 : 206;
+  const bottom = input.bottomOffset + resolvedBottomHeight + 12;
+  if (input.corner === 'bottom-left') {
+    return { bottom, left: 18 };
+  }
+  return { bottom, right: 18 };
 }
 
 /** 19.5:9 수채 엽서 귀환 뷰 (경주/안동/제주 + 동행 친구 + 기념품 + 2줄 시구 + 모서리 낙관 + 주홍 간직 낙관) */
@@ -370,13 +409,16 @@ export function OutingReturnPostcardView({
   fallbackDestinationId = 'gyeongju',
   quiet = false,
   locale,
+  initialStampPickerOpen = false,
   appliedSeal = null,
   unlockedSeals = [],
   onStampPostcard,
+  onClearPostcardStamp,
   onSharePostcard,
   onKeepPostcard,
 }: OutingReturnPostcardViewProps) {
-  const [stampPickerOpen, setStampPickerOpen] = useState(false);
+  const [stampPickerOpen, setStampPickerOpen] = useState(initialStampPickerOpen);
+  const [bottomAreaHeight, setBottomAreaHeight] = useState(0);
   const [selectedCorner, setSelectedCorner] = useState<SealCornerPosition>(
     appliedSeal?.corner ?? 'bottom-right',
   );
@@ -395,13 +437,17 @@ export function OutingReturnPostcardView({
   const postcard = localizePostcard(postcardSpec, activeLocale);
   const souvenir = localizeSouvenir(souvenirSpec, activeLocale);
 
-  const canStamp = !quiet && Boolean(onStampPostcard) && unlockedSeals.length > 0;
-  const cornerStampPlacementStyle =
-    appliedSeal?.corner === 'top-right'
-      ? { top: topOffset + 74, right: 18 }
-      : appliedSeal?.corner === 'bottom-left'
-        ? { bottom: bottomOffset + 206, left: 18 }
-        : { bottom: bottomOffset + 206, right: 18 };
+  const orderedSeals = orderPostcardStampSeals(unlockedSeals, destId);
+  const canStamp = !quiet && Boolean(onStampPostcard) && orderedSeals.length > 0;
+  const cornerStampPlacementStyle = appliedSeal
+    ? computeCornerStampPlacement({
+        corner: appliedSeal.corner,
+        topOffset,
+        bottomOffset,
+        bottomAreaHeight,
+        stampPickerOpen,
+      })
+    : undefined;
 
   return (
     <View style={styles.root} testID="phase1-outing-postcard-view">
@@ -449,7 +495,16 @@ export function OutingReturnPostcardView({
       </View>
 
       {/* 하단 2줄 시구 + 기념품 + 낙관 찍기 + 공유 + 주홍 간직 낙관 (bottom >= 38px) */}
-      <View style={[styles.bottomArea, { bottom: bottomOffset }]} testID="phase1-postcard-bottom">
+      <View
+        style={[styles.bottomArea, { bottom: bottomOffset }]}
+        onLayout={(event) => {
+          const measured = Math.ceil(event.nativeEvent.layout.height);
+          if (measured > 0 && measured !== bottomAreaHeight) {
+            setBottomAreaHeight(measured);
+          }
+        }}
+        testID="phase1-postcard-bottom"
+      >
         <View style={[styles.ribbonOuter, HANJI_DEPTH_STYLES.dockOuter]}>
           <View style={[styles.postcardPanelInner, HANJI_DEPTH_STYLES.innerHighlight]}>
             <KText style={styles.postcardTitle} serif="title" numberOfLines={1} testID="phase1-postcard-title">
@@ -502,8 +557,13 @@ export function OutingReturnPostcardView({
                   })}
                 </View>
 
-                <View style={styles.stampSealRow}>
-                  {unlockedSeals.slice(0, 6).map((seal) => {
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.stampSealRow}
+                  testID="phase4-stamp-seal-scroll"
+                >
+                  {orderedSeals.map((seal) => {
                     const active = appliedSeal?.sealId === seal.id;
                     const sealTitle = getInkSealTitle(seal, activeLocale);
                     return (
@@ -530,7 +590,21 @@ export function OutingReturnPostcardView({
                       </Pressable>
                     );
                   })}
-                </View>
+                  {appliedSeal && onClearPostcardStamp && (
+                    <Pressable
+                      onPress={() => {
+                        phase2Sensory.triggerSensory('gentle_touch', { quiet });
+                        onClearPostcardStamp();
+                      }}
+                      style={styles.stampClearBtn}
+                      accessibilityRole="button"
+                      accessibilityLabel={t('phase4.postcard.stampClearA11y')}
+                      testID="phase4-postcard-stamp-clear-btn"
+                    >
+                      <KText style={styles.stampClearText}>{t('phase4.postcard.stampClear')}</KText>
+                    </Pressable>
+                  )}
+                </ScrollView>
               </View>
             )}
 
@@ -820,7 +894,7 @@ const styles = StyleSheet.create({
   },
   cornerStampWrap: {
     position: 'absolute',
-    zIndex: 6,
+    zIndex: 7,
     width: 46,
     height: 46,
     borderRadius: 3,
@@ -885,8 +959,26 @@ const styles = StyleSheet.create({
   },
   stampSealRow: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
+    alignItems: 'center',
     gap: 8,
+    paddingVertical: 2,
+  },
+  stampClearBtn: {
+    minWidth: 44,
+    minHeight: 44,
+    paddingHorizontal: 10,
+    borderWidth: 1,
+    borderColor: PHASE1_PALETTE.inkRule,
+    borderRadius: 3,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: PHASE1_PALETTE.hanjiSolid,
+  },
+  stampClearText: {
+    fontFamily: SANS,
+    fontSize: 11,
+    fontWeight: '700',
+    color: PHASE1_PALETTE.inkSub,
   },
   stampSealBtn: {
     minWidth: 44,

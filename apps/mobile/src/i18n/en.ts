@@ -1226,4 +1226,6 @@ export const en: Messages = {
   'phase4.postcard.stampSealA11y': 'Stamp {title} seal',
   'phase4.postcard.stampCornerA11y': 'Choose {corner} corner',
   'phase4.postcard.stampedA11y': 'Postcard corner seal {glyph} {title}',
+  'phase4.postcard.stampClear': 'Remove',
+  'phase4.postcard.stampClearA11y': 'Remove seal from postcard corner',
 };

@@ -1226,6 +1226,8 @@ export const ko = {
   'phase4.postcard.stampSealA11y': '{title} 낙관 찍기',
   'phase4.postcard.stampCornerA11y': '{corner} 모서리 고르기',
   'phase4.postcard.stampedA11y': '엽서 모서리 낙관 {glyph} {title}',
+  'phase4.postcard.stampClear': '지우기',
+  'phase4.postcard.stampClearA11y': '엽서 모서리 낙관 지우기',
 } as const;
 
 export type KoMessages = typeof ko;

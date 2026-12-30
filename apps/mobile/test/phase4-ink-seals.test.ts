@@ -31,6 +31,9 @@ vi.mock('react-native', () => {
           'data-testid': testID as string | undefined,
           'data-min-height': flat.minHeight !== undefined ? String(flat.minHeight) : undefined,
           'data-min-width': flat.minWidth !== undefined ? String(flat.minWidth) : undefined,
+          'data-bottom': flat.bottom !== undefined ? String(flat.bottom) : undefined,
+          'data-top': flat.top !== undefined ? String(flat.top) : undefined,
+          'data-z-index': flat.zIndex !== undefined ? String(flat.zIndex) : undefined,
           'data-bg': flat.backgroundColor !== undefined ? String(flat.backgroundColor) : undefined,
           'data-border-color': flat.borderColor !== undefined ? String(flat.borderColor) : undefined,
           'aria-label': rest.accessibilityLabel as string | undefined,
@@ -128,16 +131,19 @@ import {
   INK_SEAL_IDS,
   INK_SEALS_CATALOG,
   INK_SEALS_LIST,
+  MAX_SAFE_SEAL_EPOCH_MS,
   OUTING_DURATION_MS,
   SEAL_CORNER_POSITIONS,
   STAMP_VERMILION_HEX,
   buildPostcardShareCard,
+  clearPostcardStamp,
   createInitialInkSealState,
   createInitialPhase1RaisingState,
   createPhase1RaisingStore,
   deserializePhase1RaisingState,
   evaluateInkSealUnlocks,
   getUnlockedInkSealList,
+  isSafeSealEpochMs,
   reducePhase1Raising,
   sanitizeInkSealState,
   serializePhase1RaisingState,
@@ -147,10 +153,18 @@ import {
   type InkSealId,
   type KeyValueStore,
 } from '../src/raising';
-import { OutingReturnPostcardView } from '../src/screens/phase1/BojagiOutingView';
+import {
+  OutingReturnPostcardView,
+  computeCornerStampPlacement,
+  orderPostcardStampSeals,
+} from '../src/screens/phase1/BojagiOutingView';
 import { InkSealAlbumSheet } from '../src/screens/phase1/InkSealAlbumSheet';
 import { MaruHomeView } from '../src/screens/phase1/MaruHomeView';
-import { Phase1RaisingShell } from '../src/screens/phase1/Phase1RaisingShell';
+import {
+  Phase1RaisingShell,
+  shouldDispatchMaruEntry,
+  shouldDispatchNightSlumber,
+} from '../src/screens/phase1/Phase1RaisingShell';
 
 const APP_DIR = path.resolve(__dirname, '..');
 const HOUR_MS = 60 * 60 * 1000;
@@ -770,5 +784,253 @@ describe('Phase 4-5: 비-폼 수채 UI & GameApp.tsx 실배선(데드 와이어�
     expect(gameAppSrc).toContain('onInkSealUnlocked=');
     expect(gameAppSrc).toContain('onStampPostcard=');
     expect(gameAppSrc).toContain('onSharePostcard=');
+  });
+});
+
+describe('Phase 4 Round 2 QA 회귀 검증 (1H / 3M / 2L 전수 해소)', () => {
+  it('H-1: 12종 낙관 모두 해금 상태에서 엽서 선택기 펼침 시 7~12번(慶州·安東·濟州·初墨·月休·再會) 포함 전원 노출 + 현재 명소 낙관 최우선 정렬', () => {
+    setLanguagePref('ko');
+    const ordered = orderPostcardStampSeals(INK_SEALS_LIST, 'jeju');
+    expect(ordered).toHaveLength(12);
+    expect(ordered[0]?.id).toBe('seal_outing_jeju');
+
+    const html = renderToStaticMarkup(
+      React.createElement(OutingReturnPostcardView, {
+        receipt: null,
+        fallbackDestinationId: 'gyeongju',
+        locale: 'ko',
+        initialStampPickerOpen: true,
+        appliedSeal: null,
+        unlockedSeals: INK_SEALS_LIST,
+        onStampPostcard: () => undefined,
+        onClearPostcardStamp: () => undefined,
+        onSharePostcard: () => undefined,
+        onKeepPostcard: () => undefined,
+      }),
+    );
+
+    expect(html).toContain('data-testid="phase4-postcard-stamp-picker"');
+    for (const id of INK_SEAL_IDS) {
+      expect(html, `missing seal button in picker: ${id}`).toContain(`data-testid="phase4-stamp-seal-${id}"`);
+    }
+    for (const glyph of ['慶州', '安東', '濟州', '初墨', '月休', '再會']) {
+      expect(html, `missing 7~12 glyph in picker: ${glyph}`).toContain(glyph);
+    }
+  });
+
+  it('M-1: 1e16 / MAX_SAFE_INTEGER 등 Invalid Date 초거대 타임스탬프를 sanitize/evaluate/stamp 3곳 모두 차단하고 maxExistingTs 영구 전염 0%를 보장한다', () => {
+    expect(isSafeSealEpochMs(1e16)).toBe(false);
+    expect(isSafeSealEpochMs(Number.MAX_SAFE_INTEGER)).toBe(false);
+    expect(isSafeSealEpochMs(MAX_SAFE_SEAL_EPOCH_MS + 1)).toBe(false);
+    expect(isSafeSealEpochMs(MAX_SAFE_SEAL_EPOCH_MS)).toBe(true);
+
+    const poisoned = sanitizeInkSealState({
+      v: 1,
+      unlockedAtById: {
+        seal_season_first_breeze: 1e16,
+        seal_tea_first_cup: Number.MAX_SAFE_INTEGER,
+      },
+      postcardStamps: {
+        gyeongju_pc_1: {
+          sealId: 'seal_season_first_breeze',
+          corner: 'bottom-right',
+          stampedAtMs: 1e16,
+        },
+      },
+    });
+    expect(poisoned.unlockedAtById.seal_season_first_breeze).toBeUndefined();
+    expect(poisoned.unlockedAtById.seal_tea_first_cup).toBeUndefined();
+    expect(poisoned.postcardStamps.gyeongju_pc_1).toBeUndefined();
+
+    // 미정화 상태에 1e16이 들어 있더라도 evaluateInkSealUnlocks에서 maxExistingTs 영구 전염 0%
+    const normalNow = kstMs(2026, 12, 30, 15, 0);
+    const evaluated = evaluateInkSealUnlocks(
+      {
+        ...createInitialInkSealState(),
+        unlockedAtById: { seal_season_first_breeze: 1e16 },
+      },
+      { totalRefreshments: 1 },
+      normalNow,
+    );
+    expect(evaluated.nextState.unlockedAtById.seal_tea_first_cup).toBe(normalNow);
+    expect(Number.isFinite(new Date(evaluated.nextState.unlockedAtById.seal_tea_first_cup!).getTime())).toBe(true);
+
+    // evaluateInkSealUnlocks 자체에 1e16 주입 시 fail-closed 거부
+    const badEval = evaluateInkSealUnlocks(createInitialInkSealState(), { maruVisited: true }, 1e16);
+    expect(badEval.newlyUnlockedIds).toEqual([]);
+    expect(badEval.unlockedCount).toBe(0);
+
+    // stampPostcardCorner에 1e16 주입 시 invalid_timestamp 거부
+    let st = createInitialPhase1RaisingState();
+    st = reducePhase1Raising(st, { type: 'enterMaru', nowMs: normalNow, tzOffsetMin: 540 }).state;
+    st = reducePhase1Raising(st, {
+      type: 'departOuting',
+      snackId: 'gotgam',
+      propId: 'hanji_lantern',
+      destinationOverride: 'gyeongju',
+      nowMs: normalNow,
+    }).state;
+    st = reducePhase1Raising(st, { type: 'claimOuting', nowMs: normalNow + OUTING_DURATION_MS }).state;
+
+    const badStamp = stampPostcardCorner({
+      sealState: st.inkSeals,
+      archive: st.outingArchive,
+      postcardId: 'gyeongju_pc_1',
+      sealId: 'seal_outing_gyeongju',
+      nowMs: 1e16,
+    });
+    expect(badStamp.ok).toBe(false);
+    if (!badStamp.ok) expect(badStamp.reason).toBe('invalid_timestamp');
+  });
+
+  it('M-2: 야간 직행(night_ritual) 시 enterMaru 오발동 차단 · night_slumber 진입당 1회 가드 · 初墨 알림이 月休에 덮어써지지 않고 순차 보존된다', () => {
+    // 1) view !== 'maru'면 enterMaru 미발동, 같은 날+같은 날씨 재평가 차단(60초 폭주 0건)
+    expect(
+      shouldDispatchMaruEntry({
+        view: 'night_ritual',
+        dayKey: 20817,
+        weather: 'clear',
+        lastEvaluatedKey: null,
+      }),
+    ).toBeNull();
+    const firstKey = shouldDispatchMaruEntry({
+      view: 'maru',
+      dayKey: 20817,
+      weather: 'clear',
+      lastEvaluatedKey: null,
+    });
+    expect(firstKey).toBe('20817:clear');
+    expect(
+      shouldDispatchMaruEntry({
+        view: 'maru',
+        dayKey: 20817,
+        weather: 'clear',
+        lastEvaluatedKey: firstKey,
+      }),
+    ).toBeNull();
+
+    // 2) night_slumber 진입당 1회만 허용 (60초 경과해도 추가 기록 0건)
+    expect(shouldDispatchNightSlumber({ view: 'maru', recordedForCurrentEntry: false })).toBe(false);
+    expect(shouldDispatchNightSlumber({ view: 'night_slumber', recordedForCurrentEntry: false })).toBe(true);
+    expect(shouldDispatchNightSlumber({ view: 'night_slumber', recordedForCurrentEntry: true })).toBe(false);
+
+    // 3) 첫 밤 기록(初墨) 직후 night_slumber(月休) 진입 시 初墨 알림이 덮어써지지 않고 순차 대기열로 보존된다
+    const nightNow = kstMs(2026, 12, 30, 22, 0);
+    let st = createInitialPhase1RaisingState();
+    st = reducePhase1Raising(st, { type: 'recordNightWarmth', nowMs: nightNow, tzOffsetMin: 540 }).state;
+    expect(st.inkSeals.lastUnlockedSealId).toBe('seal_night_first_ink');
+
+    st = reducePhase1Raising(st, { type: 'recordNightSlumber', nowMs: nightNow + 1000, tzOffsetMin: 540 }).state;
+    expect(st.inkSeals.unlockedAtById.seal_night_quiet_slumber).toBeDefined();
+    // 初墨 알림이 먼저 보존되고, 닫으면 다음으로 月休가 노출된다
+    expect(st.inkSeals.lastUnlockedSealId).toBe('seal_night_first_ink');
+    expect(st.inkSeals.pendingNoticeSealIds).toEqual(['seal_night_first_ink', 'seal_night_quiet_slumber']);
+
+    st = reducePhase1Raising(st, { type: 'dismissSealNotice' }).state;
+    expect(st.inkSeals.lastUnlockedSealId).toBe('seal_night_quiet_slumber');
+    st = reducePhase1Raising(st, { type: 'dismissSealNotice' }).state;
+    expect(st.inkSeals.lastUnlockedSealId).toBeNull();
+  });
+
+  it('M-3: 선택기 펼침(stampPickerOpen=true) 시 하단 모서리 낙관이 bottomArea 위(zIndex:7)로 동적 이동해 0px 가림 + 낙관 지우기 동작', () => {
+    const collapsed = computeCornerStampPlacement({
+      corner: 'bottom-right',
+      topOffset: 58,
+      bottomOffset: 38,
+      bottomAreaHeight: 0,
+      stampPickerOpen: false,
+    });
+    const expanded = computeCornerStampPlacement({
+      corner: 'bottom-right',
+      topOffset: 58,
+      bottomOffset: 38,
+      bottomAreaHeight: 340,
+      stampPickerOpen: true,
+    });
+    expect(expanded.bottom).toBeGreaterThan(collapsed.bottom!);
+    expect(expanded.bottom).toBeGreaterThanOrEqual(38 + 340 + 12);
+
+    setLanguagePref('ko');
+    const html = renderToStaticMarkup(
+      React.createElement(OutingReturnPostcardView, {
+        receipt: null,
+        fallbackDestinationId: 'gyeongju',
+        locale: 'ko',
+        initialStampPickerOpen: true,
+        appliedSeal: {
+          sealId: 'seal_outing_gyeongju',
+          glyph: '慶州',
+          title: '경주 연못 낙관',
+          pigmentHex: '#B43A28',
+          corner: 'bottom-right',
+          stampLine: '낙관 · 慶州 경주 연못 낙관',
+        },
+        unlockedSeals: INK_SEALS_LIST,
+        onStampPostcard: () => undefined,
+        onClearPostcardStamp: () => undefined,
+        onSharePostcard: () => undefined,
+        onKeepPostcard: () => undefined,
+      }),
+    );
+    expect(html).toContain('data-testid="phase4-postcard-corner-stamp"');
+    expect(html).toContain('data-z-index="7"');
+    expect(html).toContain('data-testid="phase4-postcard-stamp-clear-btn"');
+
+    // clearPostcardStamp 단위 검증
+    const nowMs = kstMs(2026, 12, 30, 15, 0);
+    let st = createInitialPhase1RaisingState();
+    st = reducePhase1Raising(st, {
+      type: 'departOuting',
+      snackId: 'gotgam',
+      propId: 'hanji_lantern',
+      destinationOverride: 'gyeongju',
+      nowMs,
+    }).state;
+    st = reducePhase1Raising(st, { type: 'claimOuting', nowMs: nowMs + OUTING_DURATION_MS }).state;
+    st = reducePhase1Raising(st, {
+      type: 'stampPostcard',
+      postcardId: 'gyeongju_pc_1',
+      sealId: 'seal_outing_gyeongju',
+      corner: 'bottom-right',
+      nowMs: nowMs + OUTING_DURATION_MS + 1000,
+    }).state;
+    expect(st.inkSeals.postcardStamps.gyeongju_pc_1).toBeDefined();
+    const cleared = clearPostcardStamp(st.inkSeals, 'gyeongju_pc_1');
+    expect(cleared.postcardStamps.gyeongju_pc_1).toBeUndefined();
+  });
+
+  it('L-1: Day 1에 외출(departOuting/claimOuting)만 수행한 뒤 5일 후 마루 귀환해도 lastActiveDayKey 단조 갱신으로 再會 낙관이 정상 해금된다', () => {
+    const day1 = kstMs(2026, 12, 30, 10, 0);
+    let st = createInitialPhase1RaisingState();
+    st = reducePhase1Raising(st, {
+      type: 'departOuting',
+      snackId: 'gotgam',
+      propId: 'hanji_lantern',
+      destinationOverride: 'gyeongju',
+      nowMs: day1,
+      tzOffsetMin: 540,
+    }).state;
+    expect(st.lastActiveDayKey).not.toBeNull();
+    st = reducePhase1Raising(st, {
+      type: 'claimOuting',
+      nowMs: day1 + OUTING_DURATION_MS,
+      tzOffsetMin: 540,
+    }).state;
+    expect(st.inkSeals.unlockedAtById.seal_return_unhurried).toBeUndefined();
+
+    // 5일 후 마루 귀환
+    st = reducePhase1Raising(st, {
+      type: 'enterMaru',
+      nowMs: day1 + 5 * DAY_MS,
+      tzOffsetMin: 540,
+    }).state;
+    expect(st.inkSeals.unlockedAtById.seal_return_unhurried).toBeDefined();
+  });
+
+  it('L-2: 엽서 낙관 찍기 햅틱은 BojagiOutingView(seal_stamp) 1회로 단일화되어 GameApp 이중 triggerHaptic을 유발하지 않는다', () => {
+    const gameAppSrc = readFileSync(path.join(APP_DIR, 'src/game/GameApp.tsx'), 'utf8');
+    const stampHandlerMatch = /handlePhase4StampPostcard[\s\S]{0,220}\}, \[\]\);/.exec(gameAppSrc);
+    expect(stampHandlerMatch).not.toBeNull();
+    expect(stampHandlerMatch![0]).not.toContain('triggerHaptic(');
   });
 });
