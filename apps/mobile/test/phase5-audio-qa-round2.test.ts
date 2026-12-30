@@ -262,7 +262,7 @@ import {
 } from '../src/raising';
 import { MaruHomeView } from '../src/screens/phase1/MaruHomeView';
 import { NightHanjiSlumberView, type NightHanjiSlumberViewProps } from '../src/screens/phase2/NightHanjiSlumberView';
-import { createPhase2SensoryController } from '../src/screens/phase2/phase2Sensory';
+import { createPhase2SensoryController, phase2Sensory } from '../src/screens/phase2/phase2Sensory';
 
 const APP_DIR = path.resolve(__dirname, '..');
 
@@ -856,6 +856,158 @@ describe('Round 2 적대적 QA 결함 10건 실동작·생명주기 회귀 검�
       (globalThis as Record<string, unknown>).window = prevWindow;
       (globalThis as Record<string, unknown>).document = prevDocument;
       (globalThis as Record<string, unknown>).Audio = prevAudio;
+    }
+  });
+
+  it('[R2-L1] 취침 타이머(10m) 활성 중 수동 고요(quiet) 칩 탭 시 부모 UI sleepTimer(off) 자동 동기화', () => {
+    const clock = makeFakeClock(4_000_000);
+    const choreo = createRitualChoreographer({
+      platform: () => 'ios',
+      now: clock.now,
+      setTimeout: clock.setTimeout,
+      clearTimeout: clock.clearTimeout,
+      setInterval: clock.setInterval,
+      clearInterval: clock.clearInterval,
+      dispatchHaptic: () => true,
+      playOneshotAudio: () => ({ dispose: vi.fn() }),
+      createAmbienceStream: () => ({
+        fadeTo: vi.fn(),
+        setVolume: vi.fn(),
+        stopImmediate: vi.fn(),
+      }),
+    });
+
+    let currentTimer: SleepTimerOption = '10m';
+    const onSelectSleepTimer = vi.fn((opt: SleepTimerOption) => {
+      currentTimer = opt;
+    });
+    const onSelectAmbient = vi.fn();
+
+    const mounted = mountSlumber({
+      raisingState: sampleState,
+      entry: { ...sampleEntry, ambientId: 'eaves_rain' },
+      quiet: false,
+      audioEnabled: true,
+      hapticsEnabled: true,
+      choreographer: choreo,
+      sleepTimer: currentTimer,
+      onSelectSleepTimer,
+      onSelectAmbient,
+      onBackToMaru: vi.fn(),
+    });
+
+    expect(choreo.getState().activeAmbience).toBe('eaves_rain');
+    expect(choreo.getState().sleepTimerActive).toBe(true);
+
+    // 사용자가 수동으로 '고요' 칩 탭 -> 코레오그래퍼 내부 타이머 정리 + 부모 UI 타이머도 즉시 'off'로 동기화
+    const quietBtn = findElementByTestId(mounted.getTree(), 'phase2-ambient-quiet');
+    expect(quietBtn).not.toBeNull();
+    (quietBtn!.props as { onPress?: () => void }).onPress?.();
+
+    expect(onSelectSleepTimer).toHaveBeenCalledWith('off');
+    expect(currentTimer).toBe('off');
+    expect(onSelectAmbient).toHaveBeenCalledWith('quiet');
+    expect(choreo.getState().activeAmbience).toBe('silence');
+    expect(choreo.getState().sleepTimerActive).toBe(false);
+
+    mounted.unmount();
+    choreo.dispose();
+  });
+
+  it('[R2-L2] defaultCreateAmbienceStream이 deps.platform()을 준수하고 Phase 1/3/4 보조 화면 phase2Sensory가 audioEnabled/hapticsEnabled를 전파한다', () => {
+    // 1) window/document/Audio가 존재해도 deps.platform() === 'ios'면 웹 HTML5 Audio 폴백을 타지 않고,
+    //    deps.platform() === 'web'일 때만 웹 폴백을 생성한다.
+    const prevWindow = (globalThis as Record<string, unknown>).window;
+    const prevDocument = (globalThis as Record<string, unknown>).document;
+    const prevAudio = (globalThis as Record<string, unknown>).Audio;
+    const mockPlay = vi.fn().mockResolvedValue(undefined);
+    const mockPause = vi.fn();
+    class FakeHtmlAudio {
+      loop = false;
+      preload = '';
+      volume = 0;
+      currentTime = 0;
+      src: string;
+      constructor(uri: string) {
+        this.src = uri;
+      }
+      play = mockPlay;
+      pause = mockPause;
+    }
+    try {
+      (globalThis as Record<string, unknown>).window = {};
+      (globalThis as Record<string, unknown>).document = {};
+      (globalThis as Record<string, unknown>).Audio = FakeHtmlAudio;
+
+      const iosChoreo = createRitualChoreographer({ platform: () => 'ios' });
+      iosChoreo.setNightAmbience('eaves_rain');
+      expect(mockPlay).not.toHaveBeenCalled();
+      iosChoreo.dispose();
+
+      const webChoreo = createRitualChoreographer({ platform: () => 'web' });
+      webChoreo.setNightAmbience('eaves_rain');
+      expect(mockPlay).toHaveBeenCalledTimes(1);
+      webChoreo.dispose();
+    } finally {
+      (globalThis as Record<string, unknown>).window = prevWindow;
+      (globalThis as Record<string, unknown>).document = prevDocument;
+      (globalThis as Record<string, unknown>).Audio = prevAudio;
+    }
+
+    // 2) Phase 1/3/4 보조 화면(MaruHomeView · BojagiOutingView · OutingReturnPostcardView · InkSealAlbumSheet · GrowthBranchesView · RefreshmentCareSheet)
+    //    모든 phase2Sensory.triggerSensory 호출이 audioEnabled와 hapticsEnabled를 누락하지 않는다.
+    const sensoryFiles = [
+      'src/screens/phase1/MaruHomeView.tsx',
+      'src/screens/phase1/BojagiOutingView.tsx',
+      'src/screens/phase1/InkSealAlbumSheet.tsx',
+      'src/screens/phase1/GrowthBranchesView.tsx',
+      'src/screens/phase1/RefreshmentCareSheet.tsx',
+    ];
+    for (const rel of sensoryFiles) {
+      const src = readFileSync(path.join(APP_DIR, rel), 'utf8');
+      const calls = [...src.matchAll(/phase2Sensory\.triggerSensory\([\s\S]*?\);/g)].map((m) => m[0]);
+      expect(calls.length, `${rel} should have triggerSensory calls`).toBeGreaterThan(0);
+      for (const call of calls) {
+        expect(call, `${rel} missing audioEnabled: ${call}`).toContain('audioEnabled');
+        expect(call, `${rel} missing hapticsEnabled: ${call}`).toContain('hapticsEnabled');
+      }
+    }
+
+    // 3) MaruHomeView '밤 기록' 도크 버튼 탭 시 audioEnabled=false/hapticsEnabled=false가 phase2Sensory로 정확히 전달됨
+    const triggerSpy = vi.spyOn(phase2Sensory, 'triggerSensory');
+    try {
+      hookHarness.reset();
+      hookHarness.beginRender();
+      const maruTree = MaruHomeView({
+        growth: getResolvedGrowth(sampleState),
+        teaAroma: 50,
+        heartWarmth: 50,
+        dayVisits: { slot: 'day', dayKey: 20452, visitors: [] },
+        outingStatus: getOutingStatus(sampleState.activeOuting, Date.UTC(2026, 11, 30, 3, 0, 0)),
+        activeReactionLine: null,
+        quiet: false,
+        reduceMotion: false,
+        audioEnabled: false,
+        hapticsEnabled: false,
+        locale: 'ko',
+        onOpenRefreshment: vi.fn(),
+        onOpenCare: vi.fn(),
+        onOpenOuting: vi.fn(),
+        onOpenGrowth: vi.fn(),
+        onOpenNightRitual: vi.fn(),
+        onGreetVisitor: vi.fn(),
+      }) as React.ReactElement;
+      const nightDockBtn = findElementByTestId(maruTree, 'phase1-dock-night-ritual');
+      expect(nightDockBtn).not.toBeNull();
+      (nightDockBtn!.props as { onPress?: () => void }).onPress?.();
+      expect(triggerSpy).toHaveBeenCalledWith('gentle_touch', {
+        quiet: false,
+        audioEnabled: false,
+        hapticsEnabled: false,
+      });
+    } finally {
+      hookHarness.reset();
+      triggerSpy.mockRestore();
     }
   });
 });

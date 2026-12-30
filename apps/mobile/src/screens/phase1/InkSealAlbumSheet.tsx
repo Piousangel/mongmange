@@ -28,6 +28,8 @@ export interface InkSealAlbumSheetProps {
   readonly locale?: Locale;
   readonly reduceMotion?: boolean;
   readonly quiet?: boolean;
+  readonly audioEnabled?: boolean;
+  readonly hapticsEnabled?: boolean;
   readonly onBackToMaru: () => void;
 }
 
@@ -36,6 +38,8 @@ export function InkSealAlbumSheet({
   locale,
   reduceMotion = false,
   quiet = false,
+  audioEnabled = true,
+  hapticsEnabled = true,
   onBackToMaru,
 }: InkSealAlbumSheetProps) {
   const insets = useSafeAreaInsets();
@@ -68,7 +72,11 @@ export function InkSealAlbumSheet({
           <View style={[styles.headerInner, HANJI_DEPTH_STYLES.innerHighlight]}>
             <Pressable
               onPress={() => {
-                phase2Sensory.triggerSensory('gentle_touch', { quiet: quiet || reduceMotion });
+                phase2Sensory.triggerSensory('gentle_touch', {
+                  quiet: quiet || reduceMotion,
+                  audioEnabled,
+                  hapticsEnabled,
+                });
                 onBackToMaru();
               }}
               style={styles.backBtn}
@@ -125,6 +133,8 @@ export function InkSealAlbumSheet({
                         onPress={() => {
                           phase2Sensory.triggerSensory(unlocked ? 'seal_stamp' : 'gentle_touch', {
                             quiet: quiet || reduceMotion,
+                            audioEnabled,
+                            hapticsEnabled,
                           });
                           setSelectedId(spec.id);
                         }}

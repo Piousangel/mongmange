@@ -525,9 +525,13 @@ function ensureNativeAudioMode(mod: ExpoAudioLike): void {
   );
 }
 
-function defaultPlayOneshotAudio(profile: RitualAudioProfile, gain: number): RitualAudioHandle | null {
+function defaultPlayOneshotAudio(
+  profile: RitualAudioProfile,
+  gain: number,
+  os: string = detectRuntimePlatform(),
+): RitualAudioHandle | null {
   if (gain <= 0 || profile.maxDurationMs <= 0) return null;
-  if (detectRuntimePlatform() === 'web') {
+  if (os === 'web') {
     return null;
   }
   const mod = loadExpoAudio();
@@ -676,8 +680,9 @@ function createWebAmbienceStream(
 
 function defaultCreateAmbienceStream(
   mode: Exclude<NightAmbienceMode, 'silence'>,
+  os: string = detectRuntimePlatform(),
 ): RitualAmbienceHandle | null {
-  if (detectRuntimePlatform() === 'web') {
+  if (os === 'web') {
     return createWebAmbienceStream(mode);
   }
   const mod = loadExpoAudio();
@@ -758,8 +763,9 @@ function defaultCreateAmbienceStream(
 export function createRitualChoreographer(
   overrides: Partial<RitualChoreographerDeps> = {},
 ): RitualChoreographer {
+  const platformFn = overrides.platform ?? detectRuntimePlatform;
   const deps: RitualChoreographerDeps = {
-    platform: overrides.platform ?? detectRuntimePlatform,
+    platform: platformFn,
     now: overrides.now ?? (() => Date.now()),
     isReduceMotion: overrides.isReduceMotion ?? detectRuntimeReduceMotion,
     setTimeout: overrides.setTimeout ?? ((fn, ms) => setTimeout(fn, ms)),
@@ -767,8 +773,12 @@ export function createRitualChoreographer(
     setInterval: overrides.setInterval ?? ((fn, ms) => setInterval(fn, ms)),
     clearInterval: overrides.clearInterval ?? ((id) => clearInterval(id)),
     dispatchHaptic: overrides.dispatchHaptic ?? defaultDispatchHaptic,
-    playOneshotAudio: overrides.playOneshotAudio ?? defaultPlayOneshotAudio,
-    createAmbienceStream: overrides.createAmbienceStream ?? defaultCreateAmbienceStream,
+    playOneshotAudio:
+      overrides.playOneshotAudio ??
+      ((profile, gain) => defaultPlayOneshotAudio(profile, gain, platformFn())),
+    createAmbienceStream:
+      overrides.createAmbienceStream ??
+      ((mode) => defaultCreateAmbienceStream(mode, platformFn())),
     onVisualRipple: overrides.onVisualRipple,
     onSleepTimerExpired: overrides.onSleepTimerExpired,
   };

@@ -237,7 +237,7 @@ export function BojagiOutingView({
           <View style={[styles.topRibbonInner, HANJI_DEPTH_STYLES.innerHighlight]}>
             <Pressable
               onPress={() => {
-                phase2Sensory.triggerSensory('gentle_touch', { quiet });
+                phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled });
                 onBackToMaru();
               }}
               style={styles.backBtn}
@@ -338,7 +338,7 @@ export function BojagiOutingView({
               {showPostcardLink && (
                 <Pressable
                   onPress={() => {
-                    phase2Sensory.triggerSensory('gentle_touch', { quiet });
+                    phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled });
                     if (isReady) onClaimOuting();
                     else onOpenPostcard(selectedDest);
                   }}
@@ -376,6 +376,9 @@ export interface OutingReturnPostcardViewProps {
   readonly receipt: OutingReturnReceipt | null;
   readonly fallbackDestinationId?: OutingDestinationId;
   readonly quiet?: boolean;
+  readonly reduceMotion?: boolean;
+  readonly audioEnabled?: boolean;
+  readonly hapticsEnabled?: boolean;
   readonly locale?: Locale;
   readonly initialStampPickerOpen?: boolean;
   readonly appliedSeal?: AppliedPostcardSeal | null;
@@ -428,6 +431,9 @@ export function OutingReturnPostcardView({
   receipt,
   fallbackDestinationId = 'gyeongju',
   quiet = false,
+  reduceMotion = false,
+  audioEnabled = true,
+  hapticsEnabled = true,
   locale,
   initialStampPickerOpen = false,
   appliedSeal = null,
@@ -549,7 +555,7 @@ export function OutingReturnPostcardView({
                       <Pressable
                         key={corner}
                         onPress={() => {
-                          phase2Sensory.triggerSensory('gentle_touch', { quiet });
+                          phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled });
                           setSelectedCorner(corner);
                           if (appliedSeal && onStampPostcard) {
                             onStampPostcard(appliedSeal.sealId, corner);
@@ -590,7 +596,7 @@ export function OutingReturnPostcardView({
                       <Pressable
                         key={seal.id}
                         onPress={() => {
-                          phase2Sensory.triggerSensory('seal_stamp', { quiet });
+                          phase2Sensory.triggerSensory('seal_stamp', { quiet, audioEnabled, hapticsEnabled });
                           onStampPostcard?.(seal.id, selectedCorner);
                         }}
                         style={[styles.stampSealBtn, active && styles.stampSealBtnActive]}
@@ -613,7 +619,7 @@ export function OutingReturnPostcardView({
                   {appliedSeal && onClearPostcardStamp && (
                     <Pressable
                       onPress={() => {
-                        phase2Sensory.triggerSensory('gentle_touch', { quiet });
+                        phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled });
                         onClearPostcardStamp();
                       }}
                       style={styles.stampClearBtn}
@@ -643,7 +649,7 @@ export function OutingReturnPostcardView({
                     {canStamp && (
                       <Pressable
                         onPress={() => {
-                          phase2Sensory.triggerSensory('gentle_touch', { quiet });
+                          phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled });
                           setStampPickerOpen((prev) => !prev);
                         }}
                         style={styles.postcardLinkBtn}
@@ -661,7 +667,7 @@ export function OutingReturnPostcardView({
                     {!quiet && onSharePostcard && (
                       <Pressable
                         onPress={() => {
-                          phase2Sensory.triggerSensory('gentle_touch', { quiet });
+                          phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled });
                           onSharePostcard();
                         }}
                         style={styles.postcardLinkBtn}
@@ -683,6 +689,9 @@ export function OutingReturnPostcardView({
                 size={48}
                 fontSize={13}
                 quiet={quiet}
+                audioEnabled={audioEnabled}
+                hapticsEnabled={hapticsEnabled}
+                reduceMotionOverride={reduceMotion}
                 testID="phase1-postcard-keep-seal"
               />
             </View>

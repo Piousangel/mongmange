@@ -30,6 +30,8 @@ export interface GrowthBranchesViewProps {
   readonly friendVisits: FriendVisitLedger;
   readonly outingArchive: OutingArchive;
   readonly quiet?: boolean;
+  readonly audioEnabled?: boolean;
+  readonly hapticsEnabled?: boolean;
   readonly locale?: Locale;
   readonly onSwitchSeasonalBranch: (branchId: GrowthBranchId) => void;
   readonly onGreetVisitor: (friendId: MungsilVisitorId) => void;
@@ -64,6 +66,8 @@ export function GrowthBranchesView({
   friendVisits,
   outingArchive,
   quiet = false,
+  audioEnabled = true,
+  hapticsEnabled = true,
   locale,
   onSwitchSeasonalBranch,
   onGreetVisitor,
@@ -86,7 +90,7 @@ export function GrowthBranchesView({
           <View style={[styles.headerInner, HANJI_DEPTH_STYLES.innerHighlight]}>
             <Pressable
               onPress={() => {
-                phase2Sensory.triggerSensory('gentle_touch', { quiet });
+                phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled });
                 onBackToMaru();
               }}
               style={styles.backBtn}
@@ -172,7 +176,7 @@ export function GrowthBranchesView({
                 ) : growth.allowPenaltyFreeSeasonSwitch && !quiet ? (
                   <Pressable
                     onPress={() => {
-                      phase2Sensory.triggerSensory('seal_stamp', { quiet });
+                      phase2Sensory.triggerSensory('seal_stamp', { quiet, audioEnabled, hapticsEnabled });
                       onSwitchSeasonalBranch(branch.id);
                     }}
                     style={styles.switchBtn}
@@ -248,7 +252,7 @@ export function GrowthBranchesView({
                 {!quiet && (
                   <Pressable
                     onPress={() => {
-                      phase2Sensory.triggerSensory('gentle_touch', { quiet });
+                      phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled });
                       onGreetVisitor(vid);
                     }}
                     style={styles.greetBtn}

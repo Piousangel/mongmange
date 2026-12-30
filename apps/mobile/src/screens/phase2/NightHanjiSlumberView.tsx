@@ -246,6 +246,9 @@ export function NightHanjiSlumberView({
                           quietMode: quiet,
                           audioEnabled,
                         });
+                        if (ambientId === 'quiet' && sleepTimer !== 'off') {
+                          onSelectSleepTimer?.('off');
+                        }
                         onSelectAmbient(ambientId);
                       }}
                       style={[styles.ambientBtn, lockedByQuiet && styles.ambientBtnDisabled]}

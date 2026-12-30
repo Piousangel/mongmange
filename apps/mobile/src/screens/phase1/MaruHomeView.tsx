@@ -302,7 +302,11 @@ export function MaruHomeView({
               {!quiet && latestUnlockedSeal ? (
                 <Pressable
                   onPress={() => {
-                    phase2Sensory.triggerSensory('gentle_touch', { quiet: quiet || reduceMotion });
+                    phase2Sensory.triggerSensory('gentle_touch', {
+                      quiet: quiet || reduceMotion,
+                      audioEnabled,
+                      hapticsEnabled,
+                    });
                     onDismissSealNotice?.();
                   }}
                   style={styles.sealUnlockRibbon}
@@ -327,7 +331,11 @@ export function MaruHomeView({
               {onOpenSeals && (
                 <Pressable
                   onPress={() => {
-                    phase2Sensory.triggerSensory('seal_stamp', { quiet: quiet || reduceMotion });
+                    phase2Sensory.triggerSensory('seal_stamp', {
+                      quiet: quiet || reduceMotion,
+                      audioEnabled,
+                      hapticsEnabled,
+                    });
                     onOpenSeals();
                   }}
                   style={styles.sealAlbumBtn}
@@ -358,7 +366,11 @@ export function MaruHomeView({
                   <Pressable
                     key={mood}
                     onPress={() => {
-                      phase2Sensory.triggerSensory('gentle_touch', { quiet });
+                      phase2Sensory.triggerSensory('gentle_touch', {
+                        quiet,
+                        audioEnabled,
+                        hapticsEnabled,
+                      });
                       onSelectWeatherMood(mood);
                     }}
                     style={[styles.weatherChip, active && styles.weatherChipActive]}
@@ -378,7 +390,11 @@ export function MaruHomeView({
           <View style={styles.dialogueRow}>
             <Pressable
               onPress={() => {
-                phase2Sensory.triggerSensory('gentle_touch', { quiet });
+                phase2Sensory.triggerSensory('gentle_touch', {
+                  quiet,
+                  audioEnabled,
+                  hapticsEnabled,
+                });
                 if (showingReturnWelcome && welcomeKey) {
                   setDismissedWelcomeKey(welcomeKey);
                   onDismissReturnWelcome?.();
@@ -482,7 +498,11 @@ export function MaruHomeView({
 
                   <Pressable
                     onPress={() => {
-                      phase2Sensory.triggerSensory('gentle_touch', { quiet });
+                      phase2Sensory.triggerSensory('gentle_touch', {
+                        quiet,
+                        audioEnabled,
+                        hapticsEnabled,
+                      });
                       onOpenNightRitual();
                     }}
                     style={styles.dockItem}

@@ -739,6 +739,8 @@ export function Phase1RaisingShell({
                 dayVisits={raising.dayVisits}
                 reactionLine={reactionLine}
                 quiet={effectiveQuiet}
+                audioEnabled={audioEnabled}
+                hapticsEnabled={hapticsEnabled}
                 locale={activeLocale}
                 onServeRefreshment={handleServeRefreshment}
                 onGentleCare={handleGentleCare}
@@ -771,6 +773,9 @@ export function Phase1RaisingShell({
             receipt={lastReceipt}
             fallbackDestinationId={postcardDest}
             quiet={effectiveQuiet}
+            reduceMotion={reduceMotion}
+            audioEnabled={audioEnabled}
+            hapticsEnabled={hapticsEnabled}
             locale={activeLocale}
             appliedSeal={currentAppliedSeal}
             unlockedSeals={raising.unlockedSeals}
@@ -787,6 +792,8 @@ export function Phase1RaisingShell({
             locale={activeLocale}
             reduceMotion={reduceMotion}
             quiet={effectiveQuiet}
+            audioEnabled={audioEnabled}
+            hapticsEnabled={hapticsEnabled}
             onBackToMaru={() => setView('maru')}
           />
         )}
@@ -797,6 +804,8 @@ export function Phase1RaisingShell({
             friendVisits={raising.state.friendVisits}
             outingArchive={raising.state.outingArchive}
             quiet={effectiveQuiet}
+            audioEnabled={audioEnabled}
+            hapticsEnabled={hapticsEnabled}
             locale={activeLocale}
             onSwitchSeasonalBranch={handleSwitchBranch}
             onGreetVisitor={handleGreetVisitor}
