@@ -316,7 +316,7 @@ const EMAIL_RE = /[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}/gi;
 const PROTOCOL_URL_RE = /https?:\/\/[^\s]+/gi;
 const HOST_PORT_URL_RE = /\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}:\d{1,5}(?:\/[^\s]*)?(?:\?[^\s]*)?(?:#[^\s]*)?/gi;
 const BARE_URL_RE =
-  /(?:www\.[^\s]+|\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:com|net|org|kr|co\.kr|co|be|ai|site|page|to|sh|uk|jp|us|so|me|io|ly|gg|link|app|dev|xyz|info|biz|tv|cc|gl|ink|shop|store|online|ee|la|edu|gov|cn|de|fr|top|club|pro|ca|au|in|ru|nl|se|ch|it|es|br|mx|sg|hk|tw|vn|th|id|my|ph|nz|tech|cloud|space|live|life|world|today|email|news|media|blog|wiki|bio|fm|im|ws|cx|vc|ac|is|no|fi|dk|at|pl|cz|hu|ro|gr|pt|ie|il|ae|sa|za)(?::\d{1,5})?(?:\/[^\s]*)?(?:\?[^\s]*)?(?:#[^\s]*)?(?=$|[\s/:?#),;\]"'\u2019\u201D]))/gi;
+  /(?:www\.[^\s]+|\b(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+(?:com|net|org|kr|co\.kr|co|be|ai|site|page|to|sh|uk|jp|us|so|me|io|ly|gg|link|app|dev|xyz|info|biz|tv|cc|gl|ink|shop|store|online|ee|la|edu|gov|cn|de|fr|top|club|pro|ca|au|in|ru|nl|se|ch|it|es|br|mx|sg|hk|tw|vn|th|id|my|ph|nz|tech|cloud|space|live|life|world|today|email|news|media|blog|wiki|bio|fm|im|ws|cx|vc|ac|is|no|fi|dk|at|pl|cz|hu|ro|gr|pt|ie|il|ae|sa|za)(?::\d{1,5})?(?:\/[^\s]*)?(?:\?[^\s]*)?(?:#[^\s]*)?(?=$|[\s/:?#),;\]"'\u2019\u201D!\uFF01\u3002]|\.(?=$|\s|[.!?\uFF01\u3002),;\]"'\u2019\u201D])))/gi;
 const OFFICIAL_BARE_IMPRINT_RE = /^mongmang\.ink$/i;
 const SOCIAL_HANDLE_RE = /(?<!\w)@[a-z0-9._-]{2,32}\b/gi;
 const IPV4_RE = /\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b/g;
@@ -559,25 +559,27 @@ export function checkDreamPostcardCrisis(rawText: unknown): boolean {
       rawText.length > 20_000
         ? `${rawText.slice(0, 10_000)} ${rawText.slice(-10_000)}`
         : rawText;
-    const stripped = stripAnsiAndControlChars(
-      stripAllInvisibleAndZwj(probe),
-    ).normalize('NFKC');
-    const crisis = evaluateWorryCrisis(stripped);
-    if (crisis.triggered) return true;
-    const variants = normalizeCrisisProbeVariants(stripped);
-    if (
-      isCoreAnyCrisisText(variants.normalized) ||
-      isCoreAnyCrisisText(variants.spaced) ||
-      isCoreAnyCrisisText(variants.compact)
-    ) {
-      return true;
-    }
-    if (
-      EXTENDED_KR_CRISIS_PATTERNS.some(
-        (re) => re.test(variants.normalized) || re.test(variants.spaced) || re.test(variants.compact),
-      )
-    ) {
-      return true;
+    const rawStripped = stripAnsiAndControlChars(stripAllInvisibleAndZwj(probe));
+    const nfkcStripped = rawStripped.normalize('NFKC');
+    const surfaces = nfkcStripped === rawStripped ? [rawStripped] : [rawStripped, nfkcStripped];
+    for (const surface of surfaces) {
+      const crisis = evaluateWorryCrisis(surface);
+      if (crisis.triggered) return true;
+      const variants = normalizeCrisisProbeVariants(surface);
+      if (
+        isCoreAnyCrisisText(variants.normalized) ||
+        isCoreAnyCrisisText(variants.spaced) ||
+        isCoreAnyCrisisText(variants.compact)
+      ) {
+        return true;
+      }
+      if (
+        EXTENDED_KR_CRISIS_PATTERNS.some(
+          (re) => re.test(variants.normalized) || re.test(variants.spaced) || re.test(variants.compact),
+        )
+      ) {
+        return true;
+      }
     }
     return false;
   } catch {

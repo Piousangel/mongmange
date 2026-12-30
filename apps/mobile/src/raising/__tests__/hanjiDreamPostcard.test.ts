@@ -918,4 +918,76 @@ describe('Phase 9 Round 2 QA REVISE Regressions (H-1, H-2, M-1~M-4, L-1~L-2)', (
     expect(sheetSrc).toContain('shareSeqRef');
     expect(sheetSrc).toContain('shareInFlightRef');
   });
+
+  it('[R2-H1] preserves pre-NFKC Korean compatibility jamo chosung K3 109 detection alongside NFKC variants', () => {
+    const chosungProbes = [
+      '\u3148\u3145', // ㅈㅅ
+      '\u3148\u314E', // ㅈㅎ
+      '\uC624\uB298 \u3148\u3145 \uD560\uB798', // 오늘 ㅈㅅ 할래
+      '\uC624\uB298 \u3148\u314E', // 오늘 ㅈㅎ
+      '\u3148 \u3145', // ㅈ ㅅ
+      '\u3148\u2060\u3145', // ㅈ + U+2060 + ㅅ
+      '\uFF4F\uFF56\uFF45\uFF52\uFF44\uFF4F\uFF53\uFF45', // wide-width overdose (NFKC path)
+    ];
+
+    for (const probe of chosungProbes) {
+      const res = buildHanjiDreamPostcard({
+        nowMs: KST_SPRING_MS,
+        inkSeals: makeUnlockedSeals(['seal_season_first_breeze']),
+        locale: 'ko',
+        safeQuoteCandidate: probe,
+      });
+      expect(res.ok, `chosung/nfkc probe ${probe}`).toBe(false);
+      if (!res.ok) {
+        expect(res.reason).toBe('crisis_guard_triggered');
+        expect(res.crisisTriggered).toBe(true);
+        expect(res.primaryHotline).toBe('109');
+        expect(res.bytesStored).toBe(0);
+      }
+    }
+  });
+
+  it('[R2-M1] scrubs sentence-final punctuated bare URLs while keeping zero false positives on normal English', () => {
+    const punctuatedUrls: readonly { readonly name: string; readonly input: string; readonly forbidden: RegExp }[] = [
+      { name: 'trailing_period', input: 'visit evil.com.', forbidden: /evil\.com/i },
+      { name: 'period_then_space', input: 'visit evil.com. ok', forbidden: /evil\.com/i },
+      { name: 'trailing_bang', input: 'visit evil.com!', forbidden: /evil\.com/i },
+      { name: 'trailing_question', input: 'visit evil.com?', forbidden: /evil\.com/i },
+      { name: 'kakao_trailing_period', input: 'visit open.kakao.com.', forbidden: /kakao\.com/i },
+      { name: 'cjk_period', input: 'visit evil.com\u3002', forbidden: /evil\.com/i },
+      { name: 'trailing_ellipsis', input: 'visit evil.com...', forbidden: /evil\.com/i },
+    ];
+
+    for (const vec of punctuatedUrls) {
+      const scrubbed = scrubDreamPostcardPii(vec.input);
+      expect(scrubbed.text, `scrub ${vec.name}`).not.toMatch(vec.forbidden);
+      expect(scrubbed.piiRedacted, `flag ${vec.name}`).toBe(true);
+
+      const built = buildHanjiDreamPostcard({
+        nowMs: KST_SPRING_MS,
+        inkSeals: makeUnlockedSeals(['seal_season_first_breeze']),
+        locale: 'en',
+        safeQuoteCandidate: vec.input,
+      });
+      expect(built.ok, `build ${vec.name}`).toBe(true);
+      if (built.ok) {
+        expect(built.card.sharePayloadText, `payload ${vec.name}`).not.toMatch(vec.forbidden);
+        expect(validateHanjiDreamPostcard(built.card)).toEqual([]);
+      }
+    }
+
+    // Normal English dot-joined prose remains 100% unredacted (0 false positives)
+    for (const benign of [
+      'Today.Tomorrow stays calm',
+      'Dr.comfort stays quiet',
+      'No.coming rain today',
+      'Mr.bean tea cup',
+      'a.shining moon tonight',
+      'quiet.becoming warm',
+    ]) {
+      const scrubbed = scrubDreamPostcardPii(benign);
+      expect(scrubbed.piiRedacted, `benign ${benign}`).toBe(false);
+      expect(scrubbed.text, `benign text ${benign}`).toBe(benign);
+    }
+  });
 });
