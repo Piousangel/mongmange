@@ -941,7 +941,10 @@ describe('Phase 6 Round 2 QA Regression Suite (3H / 4M / 3L Fail-Before-Fix)', (
   const KR_WRIST_CUT_1 = '\uC190\uBAA9 \uADF8\uC5C8\uC5B4';
   const KR_WRIST_CUT_2 = '\uC190\uBAA9\uC744 \uAE0B\uACE0 \uC2F6\uC5B4';
   const KR_BOX_CUTTER = '\uCEE4\uD130\uCE7C\uB85C \uADF8\uC5C8\uC5B4';
-  const KR_PILLS_ALL = '\uC57D\uC744 \uB2E4 \uC0BC\uCF1C\uC5B4';
+  const KR_PILLS_ALL = '\uC57D\uC744 \uB2E4 \uC0BC\uCF30\uC5B4'; // 약을 다 삼켰어 (\uCF30 = 켰)
+  const KR_PILLS_ONCE = '\uC57D \uD55C\uBC88\uC5D0 \uC0BC\uCF30\uC5B4'; // 약 한번에 삼켰어
+  const KR_PILLS_PRESENT = '\uC57D\uC744 \uB2E4 \uC0BC\uCF1C\uBC84\uB9B4\uB798'; // 약을 다 삼켜버릴래
+  const KR_WRIST_FUTURE = '\uC190\uBAA9 \uADF8\uC744\uAC70\uC57C'; // 손목 그을거야
 
   it('H-1: rejects extra top-level keys (with or without crisis text) and scans object keys for K3 109', () => {
     const { state, nightEntries, nowMs } = buildRichSampleState();
@@ -1097,9 +1100,23 @@ describe('Phase 6 Round 2 QA Regression Suite (3H / 4M / 3L Fail-Before-Fix)', (
       expect(loadNightRitualEntriesSync(softKv)).toEqual([]);
     }
 
-    // 3) 5 self-harm variants detected by checkArchiveCrisis
-    for (const variant of [KR_WRIST_CUT_1, KR_WRIST_CUT_2, KR_BOX_CUTTER, KR_PILLS_ALL, 'cutting myself']) {
+    // 3) 5 self-harm variants + Round 3 exact past-tense overdose/wrist variants detected by checkArchiveCrisis & replaceNightRitualEntriesSync
+    for (const variant of [
+      KR_WRIST_CUT_1,
+      KR_WRIST_CUT_2,
+      KR_WRIST_FUTURE,
+      KR_BOX_CUTTER,
+      KR_PILLS_ALL,
+      KR_PILLS_ONCE,
+      KR_PILLS_PRESENT,
+      'cutting myself',
+    ]) {
       expect(checkArchiveCrisis(variant), `self-harm variant missed: ${variant}`).toBe(true);
+      const blocked = replaceNightRitualEntriesSync(softKv, [
+        { ...nightEntries[0]!, whisperText: variant },
+      ]);
+      expect(blocked.saved, `self-harm variant saved to storage: ${variant}`).toBe(false);
+      expect(blocked.crisisTriggered).toBe(true);
     }
     // Benign everyday phrases must NOT false-positive
     expect(checkArchiveCrisis('cutting paper for crafts')).toBe(false);
@@ -1111,6 +1128,9 @@ describe('Phase 6 Round 2 QA Regression Suite (3H / 4M / 3L Fail-Before-Fix)', (
       '900101 - 1234567',
       '900101\u200B-1234567',
       '010 - 1234 - 5678',
+      '01012345678',
+      '+821012345678',
+      '821012345678',
       '+82 (0)10-1234-5678',
       '010\u200B-1234-5678',
       '4111 - 2222 - 3333 - 4444',
@@ -1130,6 +1150,10 @@ describe('Phase 6 Round 2 QA Regression Suite (3H / 4M / 3L Fail-Before-Fix)', (
       expect(res.text, `PII leaked: ${sample}`).not.toContain('evil.ai');
       expect(res.text, `PII leaked: ${sample}`).not.toContain('phish.site');
     }
+    // Benign numbers and dates must NOT trigger false positives
+    const benign = scrubArchiveTextPii('2026-12-30 quiet 12 pages and 109 notes', 120);
+    expect(benign.piiRedacted).toBe(false);
+    expect(benign.text).toBe('2026-12-30 quiet 12 pages and 109 notes');
 
     // ID field PII smuggling blocked in backup validation
     const { state, nightEntries, nowMs } = buildRichSampleState();
@@ -1326,10 +1350,14 @@ describe('Phase 6 Round 2 QA Regression Suite (3H / 4M / 3L Fail-Before-Fix)', (
     expect(sealTab.items[0]!.category).toBe('seal');
   });
 
-  it('L-1/L-2/L-3: uses horizontal ScrollView for narrow-screen filter chips and memoizes archive summary in Phase1RaisingShell', () => {
+  it('L-1/L-2/L-3 + R2-L1: uses horizontal ScrollView, memoizes archive summary, and propagates Share failure to fallback UI via GameApp', () => {
     const sheetSrc = readFileSync(path.join(APP_DIR, 'src/raising/HanjiMemoryArchiveSheet.tsx'), 'utf8');
     expect(sheetSrc).toContain('horizontal');
     expect(sheetSrc).toContain('phase6-backup-export-fallback');
+    expect(sheetSrc).toMatch(/shared === false/);
+
+    const gameAppSrc = readFileSync(path.join(APP_DIR, 'src/game/GameApp.tsx'), 'utf8');
+    expect(gameAppSrc).toMatch(/handlePhase6ExportBackup[\s\S]*Promise<boolean>[\s\S]*return false/);
 
     const shellSrc = readFileSync(path.join(APP_DIR, 'src/screens/phase1/Phase1RaisingShell.tsx'), 'utf8');
     expect(shellSrc).toMatch(/useMemo\([\s\S]*buildHanjiMemoryArchive/);

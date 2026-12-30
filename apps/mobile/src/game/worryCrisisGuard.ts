@@ -41,9 +41,9 @@ const KR_CRISIS_PATTERNS: readonly RegExp[] = [
   /\uC138\uC0C1\uC744\s*\uB5A0\uB098/, // 세상을 떠나
   /\uBC88\uAC1C\uD0C4/, // 번개탄
   /\uC57D.*\uD138\uC5B4/, // 약 ... 털어
-  /\uC190\uBAA9.{0,8}(?:\uADF8\uC5C8|\uAE0B\uACE0|\uAE0B\uC744|\uADF8\uC73C)/, // 손목 그었/긋고/그을/그으
+  /\uC190\uBAA9.{0,8}(?:\uADF8\uC5C8|\uAE0B\uACE0|\uADF8\uC744|\uAE0B\uC744|\uADF8\uC73C)/, // 손목 그었/긋고/그을/긋을/그으
   /\uCEE4\uD130\uCE7C.{0,8}(?:\uADF8\uC5C8|\uAE0B|\uC790\uD574|\uC190\uBAA9)/, // 커터칼 그었/긋/자해
-  /\uC57D.{0,8}(?:\uB2E4\s*\uC0BC\uCF1C|\uB2E4\s*\uC0BC\uD0A4|\uD55C\uBC88\uC5D0\s*\uC0BC\uCF1C|\uACFC\uB2E4\s*\uBCF5\uC6A9)/, // 약 다 삼켰/삼키/과다복용
+  /\uC57D.{0,8}(?:\uB2E4\s*\uC0BC[\uCF1C\uCF30\uD0A4\uD0A8\uD0AC]|\uD55C\uBC88\uC5D0\s*\uC0BC[\uCF1C\uCF30\uD0A4\uD0A8\uD0AC]|\uACFC\uB2E4\s*\uBCF5\uC6A9)/, // 약 다 삼켜/삼켰/삼키/삼킨/삼킬/과다복용
 ];
 
 // 단독 또는 구분자로 둘러싸인 초성(ㅈㅅ / ㅈㅎ)

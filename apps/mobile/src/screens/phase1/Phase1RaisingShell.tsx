@@ -185,7 +185,9 @@ export interface Phase1RaisingShellProps {
   readonly onSharePostcard?: (result: PostcardShareExportResult) => void;
   readonly onInkSealUnlocked?: (sealIds: readonly InkSealId[]) => void;
   readonly onStampPostcard?: (stamp: PostcardCornerStamp) => void;
-  readonly onExportArchiveBackup?: (result: ExportHanjiBackupResult) => void;
+  readonly onExportArchiveBackup?: (
+    result: ExportHanjiBackupResult,
+  ) => boolean | Promise<boolean> | void;
   readonly onRestoreArchiveBackup?: (result: RestoreHanjiBackupResult) => void;
   readonly onCrisisTriggered?: () => void;
   readonly onBackToClassic?: () => void;

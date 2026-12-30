@@ -41,7 +41,7 @@ export interface HanjiMemoryArchiveSheetProps {
   readonly quiet?: boolean;
   readonly audioEnabled?: boolean;
   readonly hapticsEnabled?: boolean;
-  readonly onExportBackup?: (result: ExportHanjiBackupResult) => void;
+  readonly onExportBackup?: (result: ExportHanjiBackupResult) => boolean | Promise<boolean> | void;
   readonly onRestoreBackup?: (
     rawJson: string,
     mode: HanjiBackupRestoreMode,
@@ -133,15 +133,33 @@ export function HanjiMemoryArchiveSheet({
       locale: activeLocale,
     });
     if (!res.ok) {
-      onExportBackup?.(res);
+      void Promise.resolve(onExportBackup?.(res)).catch(() => undefined);
       setStatusMessage(tIn(activeLocale, 'phase6.backup.exportTooLarge'));
       return;
     }
     const kb = Math.max(0.1, Number((res.byteLength / 1024).toFixed(1)));
     if (onExportBackup) {
       try {
-        onExportBackup(res);
+        const outcome = onExportBackup(res);
+        if (outcome === false) {
+          setExportedFallbackJson(res.json);
+          setStatusMessage(tIn(activeLocale, 'phase6.backup.exportFallback'));
+          return;
+        }
         setStatusMessage(tIn(activeLocale, 'phase6.backup.exportDone', { kb }));
+        if (outcome && typeof (outcome as Promise<boolean>).then === 'function') {
+          void (outcome as Promise<boolean>)
+            .then((shared) => {
+              if (shared === false) {
+                setExportedFallbackJson(res.json);
+                setStatusMessage(tIn(activeLocale, 'phase6.backup.exportFallback'));
+              }
+            })
+            .catch(() => {
+              setExportedFallbackJson(res.json);
+              setStatusMessage(tIn(activeLocale, 'phase6.backup.exportFallback'));
+            });
+        }
       } catch {
         setExportedFallbackJson(res.json);
         setStatusMessage(tIn(activeLocale, 'phase6.backup.exportFallback'));

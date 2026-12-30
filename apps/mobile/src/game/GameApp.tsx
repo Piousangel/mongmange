@@ -179,21 +179,22 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
     if (!stamp.sealId) return;
     lastStampedPostcardRef.current = stamp;
   }, []);
-  const handlePhase6ExportBackup = useCallback((result: ExportHanjiBackupResult) => {
-    if (!result.ok) return;
-    if (typeof Share?.share === 'function') {
+  const handlePhase6ExportBackup = useCallback(
+    async (result: ExportHanjiBackupResult): Promise<boolean> => {
+      if (!result.ok) return false;
+      if (typeof Share?.share !== 'function') return false;
       try {
-        void Promise.resolve(
-          Share.share({
-            title: result.shareTitle,
-            message: result.shareMessage,
-          }),
-        ).catch(() => undefined);
+        await Share.share({
+          title: result.shareTitle,
+          message: result.shareMessage,
+        });
+        return true;
       } catch {
-        /* ignore synchronous share errors on unsupported hosts */
+        return false;
       }
-    }
-  }, []);
+    },
+    [],
+  );
   const handlePhase6RestoreBackup = useCallback((result: RestoreHanjiBackupResult) => {
     if (!result.ok) return;
     triggerHaptic('pet');
