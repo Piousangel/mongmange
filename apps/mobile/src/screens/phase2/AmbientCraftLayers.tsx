@@ -1,4 +1,5 @@
 // Phase 2 딥 크래프트 살아있는 환경 미세 모션("화로 효과") · 아날로그 한지 깊이감 · 촉감 주홍 낙관 공통 레이어.
+// - MIDS v1.0 SSOT 토큰(MIDS_COLORS · MIDS_ELEVATION · MIDS_DURATIONS · MIDS_SPRINGS · formatMidsRgba) 100% 정합.
 // - React Native 기본 Animated(useNativeDriver: true) + render/reduceMotion 단일 진실원천(OS 동작 줄이기 + ?rm=1) 자동 존중.
 // - 0-누끼 · 0px 캐릭터/두루마리 가림: 780×1688 원화 실측 좌표(mapArtPointToCoverViewport) 기반으로
 //   소반 찻잔 위 찻김, 창호지 마당 햇살 티끌, 호롱불 촛불 숨결, 벼루 3중 수채 먹번짐, 창호지 빗방울/바람결만 배치한다.
@@ -13,12 +14,28 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import {
+  MIDS_COLORS,
+  MIDS_COMPONENT_STATES,
+  MIDS_DURATIONS,
+  MIDS_ELEVATION,
+  MIDS_ELEVATION_BY_THEME,
+  MIDS_RADIUS,
+  MIDS_SPACING,
+  formatMidsRgba,
+  getMidsTheme,
+  resolveMidsEasingFn,
+  toMidsAnimatedSpringConfig,
+  type MidsThemeMode,
+} from '../../design-system';
 import type { NightAmbientId } from '../../raising';
 import { DiurnalAtmosphereBreathLayer } from '../../raising/LivingStagingOverlay';
 import { useReduceMotion } from '../../render/reduceMotion';
 import { KText, SERIF, track } from '../../ui/type';
-import { PHASE2_PALETTE, mapArtPointToCoverViewport, type ArtPointPx } from './phase2Assets';
+import { mapArtPointToCoverViewport, type ArtPointPx } from './phase2Assets';
 import { phase2Sensory } from './phase2Sensory';
+
+const LIGHT_COLORS = MIDS_COLORS.light;
 
 /** 780×1688 원화 기준 환경 모션 앵커 좌표(캐릭터 얼굴/몸통/두루마리 0px 가림 실측 정본) */
 export const MARU_STEAM_ART_POINTS: readonly ArtPointPx[] = [
@@ -49,34 +66,46 @@ export const SLUMBER_SHOJI_WIND_ART_POINTS: readonly ArtPointPx[] = [
   { cxPx: 626, cyPx: 618 },
 ];
 
-/** 아날로그 한지 깊이감 공통 스타일 토큰(이중 먹선 + 안쪽 따뜻한 하이라이트 + 미세 종이 그림자 · 글래스모피즘 0%) */
-export const HANJI_DEPTH_STYLES = StyleSheet.create({
-  ribbonOuter: {
-    shadowColor: '#2B2219',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.08,
-    shadowRadius: 6,
-    elevation: 2,
-  },
-  dockOuter: {
-    shadowColor: '#2B2219',
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.09,
-    shadowRadius: 7,
-    elevation: 2,
-  },
-  innerHighlight: {
-    borderTopColor: 'rgba(255, 252, 245, 0.78)',
-    backgroundColor: 'rgba(255, 252, 246, 0.22)',
-  },
-  speechElevation: {
-    shadowColor: '#2B2219',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.07,
-    shadowRadius: 5,
-    elevation: 2,
-  },
-});
+/** 아날로그 한지 깊이감 테마별 스타일 토큰(Light Hanji / Dark Night Ink 양방향 정합 · 글래스모피즘 0%) */
+const HANJI_DEPTH_STYLES_BY_THEME = {
+  light: StyleSheet.create({
+    ribbonOuter: {
+      ...MIDS_ELEVATION_BY_THEME.light.paper,
+    },
+    dockOuter: {
+      ...MIDS_ELEVATION_BY_THEME.light.dock,
+    },
+    innerHighlight: {
+      borderTopColor: MIDS_COLORS.light.border.innerHighlightTop.hex,
+      backgroundColor: MIDS_COLORS.light.surface.innerHighlight.hex,
+    },
+    speechElevation: {
+      ...MIDS_ELEVATION_BY_THEME.light.speech,
+    },
+  }),
+  dark: StyleSheet.create({
+    ribbonOuter: {
+      ...MIDS_ELEVATION_BY_THEME.dark.paper,
+    },
+    dockOuter: {
+      ...MIDS_ELEVATION_BY_THEME.dark.dock,
+    },
+    innerHighlight: {
+      borderTopColor: MIDS_COLORS.dark.border.innerHighlightTop.hex,
+      backgroundColor: MIDS_COLORS.dark.surface.innerHighlight.hex,
+    },
+    speechElevation: {
+      ...MIDS_ELEVATION_BY_THEME.dark.speech,
+    },
+  }),
+} as const;
+
+export function getHanjiDepthStyles(mode: MidsThemeMode = 'light') {
+  return mode === 'dark' ? HANJI_DEPTH_STYLES_BY_THEME.dark : HANJI_DEPTH_STYLES_BY_THEME.light;
+}
+
+/** 하위 호환 기본 Light Hanji 깊이감 스타일 */
+export const HANJI_DEPTH_STYLES = HANJI_DEPTH_STYLES_BY_THEME.light;
 
 /** 앱 전역 reduceMotion 브릿지(render/reduceMotion.ts) 실시간 동기 훅 */
 export function useCraftReduceMotion(override?: boolean): boolean {
@@ -122,20 +151,20 @@ export function MaruAmbientCraftLayer({
       return () => undefined;
     }
 
-    const easeInOut = Easing?.inOut ? Easing.inOut(Easing.sin) : undefined;
-    const makeBreath = (val: Animated.Value, durationMs: number, delayMs: number) =>
+    const easeInOut = resolveMidsEasingFn('breathInOut', Easing);
+    const makeBreath = (val: Animated.Value, halfDurationMs: number, delayMs: number) =>
       Animated.loop(
         Animated.sequence([
           Animated.delay(delayMs),
           Animated.timing(val, {
             toValue: 1,
-            duration: durationMs / 2,
+            duration: halfDurationMs,
             easing: easeInOut,
             useNativeDriver: true,
           }),
           Animated.timing(val, {
             toValue: 0,
-            duration: durationMs / 2,
+            duration: halfDurationMs,
             easing: easeInOut,
             useNativeDriver: true,
           }),
@@ -143,10 +172,10 @@ export function MaruAmbientCraftLayer({
       );
 
     const anims = [
-      makeBreath(a, 4400, 0),
-      makeBreath(b, 4400, 1400),
-      makeBreath(ma, 5600, 300),
-      makeBreath(mb, 6400, 1900),
+      makeBreath(a, MIDS_DURATIONS.steamHalf, MIDS_DURATIONS.instant),
+      makeBreath(b, MIDS_DURATIONS.steamHalf, MIDS_DURATIONS.steamDelay),
+      makeBreath(ma, MIDS_DURATIONS.moteHalfA, MIDS_DURATIONS.moteDelayA),
+      makeBreath(mb, MIDS_DURATIONS.moteHalfB, MIDS_DURATIONS.moteDelayB),
     ];
     for (const anim of anims) anim.start();
     return () => {
@@ -260,6 +289,7 @@ export interface NightLanternBreathLayerProps {
   readonly quiet?: boolean;
   readonly crisisHalted?: boolean;
   readonly reduceMotionOverride?: boolean;
+  readonly themeMode?: MidsThemeMode;
 }
 
 export function NightLanternBreathLayer({
@@ -269,8 +299,10 @@ export function NightLanternBreathLayer({
   quiet = false,
   crisisHalted = false,
   reduceMotionOverride,
+  themeMode = 'light',
 }: NightLanternBreathLayerProps) {
   const reduced = useCraftReduceMotion(reduceMotionOverride);
+  const lanternColors = getMidsTheme(themeMode).colors.ambient;
   const pulse = useRef<Animated.Value | null>(createAnimatedVal(0));
 
   useEffect(() => {
@@ -279,18 +311,18 @@ export function NightLanternBreathLayer({
       p?.setValue(0.3);
       return () => undefined;
     }
-    const easeInOut = Easing?.inOut ? Easing.inOut(Easing.sin) : undefined;
+    const easeInOut = resolveMidsEasingFn('breathInOut', Easing);
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(p, {
           toValue: 1,
-          duration: 1900,
+          duration: MIDS_DURATIONS.lanternHalf,
           easing: easeInOut,
           useNativeDriver: true,
         }),
         Animated.timing(p, {
           toValue: 0,
-          duration: 1900,
+          duration: MIDS_DURATIONS.lanternHalf,
           easing: easeInOut,
           useNativeDriver: true,
         }),
@@ -340,6 +372,7 @@ export function NightLanternBreathLayer({
             width: haloSize,
             height: haloSize,
             borderRadius: haloSize / 2,
+            backgroundColor: lanternColors.lanternHaloOuter.hex,
           },
           haloStyle,
         ]}
@@ -353,6 +386,7 @@ export function NightLanternBreathLayer({
             width: coreSize,
             height: coreSize,
             borderRadius: coreSize / 2,
+            backgroundColor: lanternColors.lanternHaloCore.hex,
           },
           coreStyle,
         ]}
@@ -390,10 +424,10 @@ export function InkstoneWatercolorBloomLayer({
       return () => undefined;
     }
     r.setValue(0);
-    const easeOut = Easing?.out ? Easing.out(Easing.cubic) : undefined;
+    const easeOut = resolveMidsEasingFn('hanjiOut', Easing);
     const anim = Animated.timing(r, {
       toValue: 1,
-      duration: 640,
+      duration: MIDS_DURATIONS.inkBloomWave,
       easing: easeOut,
       useNativeDriver: true,
     });
@@ -409,18 +443,18 @@ export function InkstoneWatercolorBloomLayer({
       td?.setValue(0.35);
       return () => undefined;
     }
-    const easeInOut = Easing?.inOut ? Easing.inOut(Easing.sin) : undefined;
+    const easeInOut = resolveMidsEasingFn('breathInOut', Easing);
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(td, {
           toValue: 1,
-          duration: 2100,
+          duration: MIDS_DURATIONS.inkTideHalf,
           easing: easeInOut,
           useNativeDriver: true,
         }),
         Animated.timing(td, {
           toValue: 0,
-          duration: 2100,
+          duration: MIDS_DURATIONS.inkTideHalf,
           easing: easeInOut,
           useNativeDriver: true,
         }),
@@ -432,7 +466,6 @@ export function InkstoneWatercolorBloomLayer({
     };
   }, [grindStrokes, quiet, reduced, crisisHalted]);
 
-  const [r, g, b] = washRgb;
   const AnimView = Animated?.View ?? View;
 
   const bloomRingStyle =
@@ -461,8 +494,8 @@ export function InkstoneWatercolorBloomLayer({
           style={[
             styles.inkBloomWave,
             {
-              backgroundColor: `rgba(${r}, ${g}, ${b}, 0.24)`,
-              borderColor: `rgba(${r}, ${g}, ${b}, 0.32)`,
+              backgroundColor: formatMidsRgba(washRgb, 0.24),
+              borderColor: formatMidsRgba(washRgb, 0.32),
             },
             bloomRingStyle,
           ]}
@@ -474,7 +507,7 @@ export function InkstoneWatercolorBloomLayer({
         <AnimView
           style={[
             styles.inkWashCore,
-            { backgroundColor: `rgba(${r}, ${g}, ${b}, 0.38)` },
+            { backgroundColor: formatMidsRgba(washRgb, 0.38) },
             gentleTideStyle,
           ]}
           testID="phase2-inkwell-wash-1"
@@ -485,8 +518,8 @@ export function InkstoneWatercolorBloomLayer({
           style={[
             styles.inkWashMid,
             {
-              backgroundColor: `rgba(${r}, ${g}, ${b}, 0.24)`,
-              borderColor: `rgba(${r}, ${g}, ${b}, 0.20)`,
+              backgroundColor: formatMidsRgba(washRgb, 0.24),
+              borderColor: formatMidsRgba(washRgb, 0.2),
             },
             gentleTideStyle,
           ]}
@@ -498,8 +531,8 @@ export function InkstoneWatercolorBloomLayer({
           style={[
             styles.inkWashOuter,
             {
-              backgroundColor: `rgba(${r}, ${g}, ${b}, 0.16)`,
-              borderColor: `rgba(${r}, ${g}, ${b}, 0.14)`,
+              backgroundColor: formatMidsRgba(washRgb, 0.16),
+              borderColor: formatMidsRgba(washRgb, 0.14),
             },
             gentleTideStyle,
           ]}
@@ -539,21 +572,21 @@ export function SlumberAtmosphereLayer({
       return () => undefined;
     }
 
-    const durationA = ambientId === 'eaves_rain' ? 2400 : 4800;
-    const durationB = ambientId === 'eaves_rain' ? 2900 : 5400;
-    const easeInOut = Easing?.inOut ? Easing.inOut(Easing.sin) : undefined;
+    const durationA = ambientId === 'eaves_rain' ? MIDS_DURATIONS.rainCycleA : MIDS_DURATIONS.windCycleA;
+    const durationB = ambientId === 'eaves_rain' ? MIDS_DURATIONS.rainCycleB : MIDS_DURATIONS.windCycleB;
+    const easeInOut = resolveMidsEasingFn('breathInOut', Easing);
 
     const animA = Animated.loop(
       Animated.sequence([
         Animated.timing(a, { toValue: 1, duration: durationA, easing: easeInOut, useNativeDriver: true }),
-        Animated.timing(a, { toValue: 0, duration: 0, useNativeDriver: true }),
+        Animated.timing(a, { toValue: 0, duration: MIDS_DURATIONS.instant, useNativeDriver: true }),
       ]),
     );
     const animB = Animated.loop(
       Animated.sequence([
-        Animated.delay(700),
+        Animated.delay(MIDS_DURATIONS.rainDelayB),
         Animated.timing(b, { toValue: 1, duration: durationB, easing: easeInOut, useNativeDriver: true }),
-        Animated.timing(b, { toValue: 0, duration: 0, useNativeDriver: true }),
+        Animated.timing(b, { toValue: 0, duration: MIDS_DURATIONS.instant, useNativeDriver: true }),
       ]),
     );
     animA.start();
@@ -677,10 +710,10 @@ export function HanjiCrossfadeStage({
       return () => undefined;
     }
     val.setValue(0.82);
-    const easeOut = Easing?.out ? Easing.out(Easing.cubic) : undefined;
+    const easeOut = resolveMidsEasingFn('hanjiOut', Easing);
     const anim = Animated.timing(val, {
       toValue: 1,
-      duration: 240,
+      duration: MIDS_DURATIONS.crossfade,
       easing: easeOut,
       useNativeDriver: true,
     });
@@ -713,10 +746,12 @@ export interface VermilionSealButtonProps {
   readonly size?: number;
   readonly fontSize?: number;
   readonly quiet?: boolean;
+  readonly disabled?: boolean;
   readonly audioEnabled?: boolean;
   readonly hapticsEnabled?: boolean;
   readonly skipSensory?: boolean;
   readonly reduceMotionOverride?: boolean;
+  readonly themeMode?: MidsThemeMode;
   readonly style?: StyleProp<ViewStyle>;
 }
 
@@ -728,31 +763,48 @@ export function VermilionSealButton({
   size = 48,
   fontSize = 13,
   quiet = false,
+  disabled = false,
   audioEnabled = true,
   hapticsEnabled = true,
   skipSensory = false,
   reduceMotionOverride,
+  themeMode = 'light',
   style,
 }: VermilionSealButtonProps) {
   const reduced = useCraftReduceMotion(reduceMotionOverride);
+  const sealTheme = getMidsTheme(themeMode);
   const scale = useRef<Animated.Value | null>(createAnimatedVal(1));
+  const activeSpringRef = useRef<Animated.CompositeAnimation | null>(null);
   const safeSize = Math.max(48, Math.round(size));
+
+  // [M-1] 언마운트(K3 109 발동 포함) · disabled · reduceMotion 전환 시 진행 중 스프링 즉시 정지
+  useEffect(() => {
+    if (disabled || reduced) {
+      activeSpringRef.current?.stop();
+      activeSpringRef.current = null;
+      scale.current?.setValue(1);
+    }
+    return () => {
+      activeSpringRef.current?.stop();
+      activeSpringRef.current = null;
+    };
+  }, [disabled, reduced]);
 
   const animateTo = (target: number) => {
     const s = scale.current;
-    if (reduced || !s || typeof Animated?.spring !== 'function') {
+    activeSpringRef.current?.stop();
+    activeSpringRef.current = null;
+    if (reduced || disabled || !s || typeof Animated?.spring !== 'function') {
       s?.setValue(1);
       return;
     }
-    Animated.spring(s, {
-      toValue: target,
-      friction: 7,
-      tension: 260,
-      useNativeDriver: true,
-    }).start();
+    const springAnim = Animated.spring(s, toMidsAnimatedSpringConfig('sealStamp', target));
+    activeSpringRef.current = springAnim;
+    springAnim.start();
   };
 
   const handlePress = () => {
+    if (disabled) return;
     if (!skipSensory) {
       phase2Sensory.triggerSensory('seal_stamp', { quiet, audioEnabled, hapticsEnabled });
     }
@@ -770,17 +822,36 @@ export function VermilionSealButton({
       ]}
     >
       <Pressable
+        disabled={disabled}
         onPress={handlePress}
         onPressIn={() => animateTo(0.94)}
         onPressOut={() => animateTo(1)}
-        style={[styles.sealBtn, { width: safeSize, height: safeSize }]}
+        onResponderTerminate={() => animateTo(1)}
+        style={[
+          styles.sealBtn,
+          {
+            width: safeSize,
+            height: safeSize,
+            backgroundColor: sealTheme.colors.accent.vermilion.hex,
+            ...sealTheme.elevation.seal,
+          },
+          disabled ? styles.sealBtnDisabled : null,
+        ]}
         accessibilityRole="button"
+        accessibilityState={{ disabled }}
         accessibilityLabel={accessibilityLabel}
         testID={testID}
       >
-        <View style={styles.sealInnerBorder}>
+        <View style={[styles.sealInnerBorder, { borderColor: sealTheme.colors.border.sealInner.hex }]}>
           <KText
-            style={[styles.sealText, { fontSize, letterSpacing: track.serif(fontSize) }]}
+            style={[
+              styles.sealText,
+              {
+                fontSize,
+                letterSpacing: track.serif(fontSize),
+                color: sealTheme.colors.ink.onAccent.hex,
+              },
+            ]}
             serif="title"
           >
             {label}
@@ -799,37 +870,37 @@ const styles = StyleSheet.create({
     position: 'absolute',
     width: 7,
     height: 26,
-    borderRadius: 6,
-    backgroundColor: 'rgba(255, 252, 244, 0.85)',
+    borderRadius: MIDS_RADIUS.chip - 2,
+    backgroundColor: LIGHT_COLORS.ambient.teaSteam.hex,
   },
   teaSteamWispShort: {
     position: 'absolute',
     width: 6,
     height: 21,
-    borderRadius: 5,
-    backgroundColor: 'rgba(255, 252, 244, 0.8)',
+    borderRadius: MIDS_RADIUS.seal + 1,
+    backgroundColor: LIGHT_COLORS.ambient.teaSteamSoft.hex,
   },
   sunlightMote: {
     position: 'absolute',
     width: 6,
     height: 6,
-    borderRadius: 3,
-    backgroundColor: 'rgba(250, 218, 202, 0.82)',
+    borderRadius: MIDS_RADIUS.action,
+    backgroundColor: LIGHT_COLORS.ambient.sunlightMote.hex,
   },
   sunlightMoteSmall: {
     position: 'absolute',
     width: 4,
     height: 4,
-    borderRadius: 2,
-    backgroundColor: 'rgba(255, 244, 218, 0.85)',
+    borderRadius: MIDS_RADIUS.sealInner,
+    backgroundColor: LIGHT_COLORS.ambient.sunlightMoteSoft.hex,
   },
   lanternHaloOuter: {
     position: 'absolute',
-    backgroundColor: 'rgba(248, 198, 118, 0.78)',
+    backgroundColor: LIGHT_COLORS.ambient.lanternHaloOuter.hex,
   },
   lanternHaloCore: {
     position: 'absolute',
-    backgroundColor: 'rgba(255, 232, 168, 0.72)',
+    backgroundColor: LIGHT_COLORS.ambient.lanternHaloCore.hex,
   },
   inkBloomHost: {
     position: 'absolute',
@@ -870,42 +941,41 @@ const styles = StyleSheet.create({
   rainStreak: {
     position: 'absolute',
     width: 1.5,
-    borderRadius: 1,
-    backgroundColor: 'rgba(220, 232, 242, 0.82)',
+    borderRadius: MIDS_RADIUS.hair,
+    backgroundColor: LIGHT_COLORS.ambient.rainStreak.hex,
   },
   windRibbon: {
     position: 'absolute',
     height: 2.5,
-    borderRadius: 2,
-    backgroundColor: 'rgba(224, 236, 232, 0.72)',
+    borderRadius: MIDS_RADIUS.sealInner,
+    backgroundColor: LIGHT_COLORS.ambient.windRibbon.hex,
   },
   sealAnimWrap: {
     flexShrink: 0,
   },
   sealBtn: {
-    backgroundColor: PHASE2_PALETTE.seal,
-    borderRadius: 4,
-    padding: 3,
+    backgroundColor: LIGHT_COLORS.accent.vermilion.hex,
+    borderRadius: MIDS_RADIUS.seal,
+    padding: MIDS_SPACING.hair + 1,
     justifyContent: 'center',
     alignItems: 'center',
-    shadowColor: '#5C1B12',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
-    elevation: 3,
+    ...MIDS_ELEVATION.seal,
+  },
+  sealBtnDisabled: {
+    opacity: MIDS_COMPONENT_STATES.light.disabled.opacity,
   },
   sealInnerBorder: {
     width: '100%',
     height: '100%',
-    borderRadius: 2,
+    borderRadius: MIDS_RADIUS.sealInner,
     borderWidth: 1,
-    borderColor: PHASE2_PALETTE.sealBorder,
+    borderColor: LIGHT_COLORS.border.sealInner.hex,
     justifyContent: 'center',
     alignItems: 'center',
   },
   sealText: {
     fontFamily: SERIF,
     fontWeight: '700',
-    color: PHASE2_PALETTE.sealText,
+    color: LIGHT_COLORS.ink.onAccent.hex,
   },
 });

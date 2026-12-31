@@ -5,6 +5,7 @@
 // - [M-3] quiet(K3 위기/애도 가드)를 전 하위 뷰(Maru · Sheet · Outing · Growth)에 일관 전파한다.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import type { MidsThemeMode } from '../../design-system';
 import { getLocale, t, type Locale } from '../../i18n';
 import {
   INK_STONE_CATALOG,
@@ -203,6 +204,9 @@ export interface Phase1RaisingShellProps {
   readonly reduceMotion?: boolean;
   readonly audioEnabled?: boolean;
   readonly hapticsEnabled?: boolean;
+  readonly nightThemeMode?: MidsThemeMode;
+  readonly isSubmittingNightRitual?: boolean;
+  readonly nightRitualError?: boolean;
   readonly choreographer?: RitualChoreographer;
   readonly onSharePostcard?: (result: PostcardShareExportResult) => void;
   readonly onShareDreamPostcard?: (
@@ -239,6 +243,9 @@ export function Phase1RaisingShell({
   reduceMotion = false,
   audioEnabled = true,
   hapticsEnabled = true,
+  nightThemeMode = 'light',
+  isSubmittingNightRitual = false,
+  nightRitualError = false,
   choreographer: injectedChoreographer,
   onSharePostcard,
   onShareDreamPostcard,
@@ -1009,6 +1016,9 @@ export function Phase1RaisingShell({
             reduceMotion={reduceMotion}
             audioEnabled={audioEnabled}
             hapticsEnabled={hapticsEnabled}
+            themeMode={nightThemeMode}
+            isSubmitting={isSubmittingNightRitual}
+            ritualError={nightRitualError}
             choreographer={activeChoreographer}
             locale={activeLocale}
             onSelectStone={setSelectedStone}

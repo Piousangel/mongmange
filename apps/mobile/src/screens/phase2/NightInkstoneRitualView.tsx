@@ -1,9 +1,14 @@
-// Phase 2 밤 비-폼 벼루/한지 리추얼 화면(NightInkstoneRitualView).
-// - 0-폼 불변식: 벼루 위 카드 스택 0건 · 선형 진척 바 0건 · 동그라미 라디오 0건 · 검은 풀폭 CTA 0건 · 밤 결제 배너 0건.
+// Phase 2 밤 비-폼 벼루/한지 리추얼 화면(NightInkstoneRitualView) — MIDS v1.0 SSOT 실배선.
+// - 100% MIDS v1.0 토큰(MIDS_COLORS · MIDS_SPACING · MIDS_RADIUS · MIDS_TYPOGRAPHY · MIDS_COMPONENT_STATES)
+//   및 3단계 연출 아크(Anticipation 0.96 -> Impact 부피보존 스쿼시&스트레치 + 동심 파동 + 붓잔상 -> Settle 온기 안착).
+// - 0-폼 불변식: 벼루 위 카드 스택 0건 · 선형 진척 바 0건 · 동그라미 라디오 0건 · 밤 결제 배너 0건.
 // - PIL 실측 좌표 기반 5원석 · 중앙 벼루 1:1 직접 터치(중심 편차 <= 1px, 전 터치 타깃 >= 44×44px).
-// - K3 109 위기안전 0ms 동기 fail-closed 가드: 입력/제출 즉시 감지 · 저장 0건 · 차분한 109/1577-0199 한지 카드 노출.
-import { useRef, useState } from 'react';
+// - K3 109 위기안전 0ms 동기 fail-closed 가드: 입력/제출 즉시 감지 · 저장 0건 · 모든 애니메이션/파동 즉시 정지.
+// - React 19 StrictMode 이중 마운트 안전 · reduceMotion Frame-0 플래시 0 · quietMode 무음 · 이중 햅틱 0.
+import { useEffect, useRef, useState } from 'react';
 import {
+  Animated,
+  Easing,
   Image,
   Linking,
   Pressable,
@@ -13,6 +18,22 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  MIDS_COLORS,
+  MIDS_ELEVATION,
+  MIDS_RADIUS,
+  MIDS_SPACING,
+  MIDS_TOUCH_MIN,
+  MIDS_TYPOGRAPHY,
+  getMidsStateStyle,
+  getMidsStoneInk,
+  getMidsTheme,
+  resolveMidsEasingFn,
+  resolveMidsMotionSpec,
+  toMidsAnimatedSpringConfig,
+  type MidsComponentState,
+  type MidsThemeMode,
+} from '../../design-system';
 import { getLocale, tIn, type Locale } from '../../i18n';
 import {
   INK_STONE_CATALOG,
@@ -33,15 +54,14 @@ import {
 import { useLivingMotion } from '../../raising/useLivingMotion';
 import { KText, SANS, SERIF, track } from '../../ui/type';
 import {
-  HANJI_DEPTH_STYLES,
   InkstoneWatercolorBloomLayer,
   NightLanternBreathLayer,
   VermilionSealButton,
+  getHanjiDepthStyles,
 } from './AmbientCraftLayers';
 import {
   NIGHT_INKWELL_ART_RECT,
   NIGHT_STONE_ART_POINTS,
-  PHASE2_PALETTE,
   getPhase2SceneSource,
   mapArtPointToCoverViewport,
 } from './phase2Assets';
@@ -57,6 +77,9 @@ export interface NightInkstoneRitualViewProps {
   readonly reduceMotion?: boolean;
   readonly audioEnabled?: boolean;
   readonly hapticsEnabled?: boolean;
+  readonly isSubmitting?: boolean;
+  readonly ritualError?: boolean;
+  readonly themeMode?: MidsThemeMode;
   readonly choreographer?: RitualChoreographer;
   readonly locale?: Locale;
   readonly onSelectStone: (stoneId: InkStoneId) => void;
@@ -87,6 +110,12 @@ const STONE_MOOD_KEY: Readonly<Record<InkStoneId, `phase2.stoneMood.${InkStoneId
 
 const STONE_HIT_W = 50;
 const STONE_HIT_H = 48;
+const DEFAULT_LIGHT_COLORS = MIDS_COLORS.light;
+
+function makeAnimValue(initial: number): Animated.Value | null {
+  if (typeof Animated?.Value !== 'function') return null;
+  return new Animated.Value(initial);
+}
 
 export function NightInkstoneRitualView({
   raisingState,
@@ -98,6 +127,9 @@ export function NightInkstoneRitualView({
   reduceMotion = false,
   audioEnabled = true,
   hapticsEnabled = true,
+  isSubmitting = false,
+  ritualError = false,
+  themeMode = 'light',
   choreographer,
   locale,
   onSelectStone,
@@ -110,9 +142,10 @@ export function NightInkstoneRitualView({
   const viewportW = dims.width > 0 ? dims.width : 390;
   const viewportH = dims.height > 0 ? dims.height : 844;
   const activeLocale: Locale = locale ?? getLocale();
+  const theme = getMidsTheme(themeMode);
 
-  const topOffset = Math.max(insets.top + 10, 58);
-  const bottomOffset = Math.max(insets.bottom + 14, 38);
+  const topOffset = Math.max(insets.top + 10, MIDS_SPACING.ribbonTopMin);
+  const bottomOffset = Math.max(insets.bottom + 14, MIDS_SPACING.ribbonBottomMin);
 
   const [grindStrokes, setGrindStrokes] = useState<number>(() =>
     Math.max(0, Math.min(NIGHT_GRIND_MAX_STROKES, Math.floor(initialGrindStrokes))),
@@ -121,12 +154,21 @@ export function NightInkstoneRitualView({
   const [bloomPulseKey, setBloomPulseKey] = useState<number>(() => (initialGrindStrokes > 0 ? 1 : 0));
   const [whisperDraft, setWhisperDraft] = useState<string>(initialShowK3 ? '' : initialWhisperText);
   const [showK3Overlay, setShowK3Overlay] = useState<boolean>(initialShowK3);
+  const [inkwellPressed, setInkwellPressed] = useState<boolean>(false);
   const lastRubAtRef = useRef<number>(0);
+
+  // MIDS v1.0 3-Stage Inkstone Staging Animated Values (useNativeDriver: true only: scaleX, scaleY, opacity)
+  const inkwellScaleX = useRef<Animated.Value | null>(makeAnimValue(1));
+  const inkwellScaleY = useRef<Animated.Value | null>(makeAnimValue(1));
+  const inkwellOpacity = useRef<Animated.Value | null>(makeAnimValue(1));
+  const activeInkAnimRef = useRef<Animated.CompositeAnimation | null>(null);
 
   const effectiveQuiet = quiet || showK3Overlay;
   const eveningPrompt = buildEveningPromptFromPhase1(raisingState, activeLocale, effectiveQuiet);
   const activeStoneSpec = INK_STONE_CATALOG[selectedStone];
+  const activeStoneInkHex = getMidsStoneInk(selectedStone, theme.mode).hex;
   const activeStoneMoodLabel = tIn(activeLocale, STONE_MOOD_KEY[selectedStone]);
+  const depthStyles = getHanjiDepthStyles(theme.mode);
 
   const inkwellPos = mapArtPointToCoverViewport(NIGHT_INKWELL_ART_RECT, viewportW, viewportH);
   const inkwellW = Math.max(108, Math.round(NIGHT_INKWELL_ART_RECT.widthPx * inkwellPos.scale));
@@ -138,15 +180,218 @@ export function NightInkstoneRitualView({
   );
 
   const activeChoreographer = choreographer ?? ritualChoreographer;
+  const preMotionSpec = resolveMidsMotionSpec('inkRipple', {
+    reduceMotion,
+    quietMode: effectiveQuiet,
+    crisisActive: showK3Overlay,
+  });
   const livingMotion = useLivingMotion({
     reduceMotion,
     quiet: effectiveQuiet,
     audioEnabled,
-    hapticsEnabled,
+    hapticsEnabled: hapticsEnabled && preMotionSpec.hapticsAllowed,
     choreographer: activeChoreographer,
   });
 
+  const isCrisisHalted = livingMotion.crisisHalted || showK3Overlay;
+  const inkMotionSpec = resolveMidsMotionSpec('inkRipple', {
+    reduceMotion,
+    quietMode: effectiveQuiet,
+    crisisActive: isCrisisHalted,
+  });
+  // [M-2] MIDS-v1.md §2.5 · midsMotion.ts · 실배선 3자 1:1 정합(reduceMotion/quiet/K3 시 햅틱 일관 차단)
+  const effectiveHaptics = hapticsEnabled && inkMotionSpec.hapticsAllowed;
+
+  // Resolve 5-state MIDS matrix for input ribbon & inkwell surface
+  const inputControlState: MidsComponentState = isCrisisHalted
+    ? 'disabled'
+    : ritualError
+      ? 'error'
+      : isSubmitting
+        ? 'loading'
+        : 'default';
+  const inputStateSpec = getMidsStateStyle(inputControlState, theme.mode);
+
+  const inkwellControlState: MidsComponentState = isCrisisHalted
+    ? 'disabled'
+    : ritualError
+      ? 'error'
+      : isSubmitting
+        ? 'loading'
+        : inkwellPressed
+          ? 'pressed'
+          : 'default';
+  const inkwellStateSpec = getMidsStateStyle(inkwellControlState, theme.mode);
+
+  const stopInkwellAnimation = () => {
+    activeInkAnimRef.current?.stop();
+    activeInkAnimRef.current = null;
+    inkwellScaleX.current?.setValue(1);
+    inkwellScaleY.current?.setValue(1);
+    inkwellOpacity.current?.setValue(1);
+  };
+
+  // React 19 StrictMode double-mount & K3 0ms immediate halt cleanup
+  useEffect(() => {
+    if (isCrisisHalted) {
+      activeInkAnimRef.current?.stop();
+      activeInkAnimRef.current = null;
+      inkwellScaleX.current?.setValue(1);
+      inkwellScaleY.current?.setValue(1);
+      inkwellOpacity.current?.setValue(1);
+    }
+    return () => {
+      activeInkAnimRef.current?.stop();
+      activeInkAnimRef.current = null;
+    };
+  }, [isCrisisHalted]);
+
+  const runInkwellAnticipation = () => {
+    if (isCrisisHalted || isSubmitting) return;
+    setInkwellPressed(true);
+    const sx = inkwellScaleX.current;
+    const sy = inkwellScaleY.current;
+    const op = inkwellOpacity.current;
+    if (!sx || !sy || !op || typeof Animated?.timing !== 'function') return;
+
+    activeInkAnimRef.current?.stop();
+    if (inkMotionSpec.halted) {
+      stopInkwellAnimation();
+      return;
+    }
+
+    const easeFn = resolveMidsEasingFn(inkMotionSpec.anticipation.easing, Easing);
+    if (inkMotionSpec.isReducedMotionFallback) {
+      // Frame-0 flash 0: warm opacity settle only, zero scale/translate delta
+      const anim = Animated.timing(op, {
+        toValue: inkMotionSpec.anticipation.opacity,
+        duration: inkMotionSpec.anticipation.durationMs,
+        easing: easeFn,
+        useNativeDriver: true,
+      });
+      activeInkAnimRef.current = anim;
+      anim.start();
+      return;
+    }
+
+    if (typeof Animated?.parallel === 'function') {
+      const anim = Animated.parallel([
+        Animated.timing(sx, {
+          toValue: inkMotionSpec.anticipation.scaleX,
+          duration: inkMotionSpec.anticipation.durationMs,
+          easing: easeFn,
+          useNativeDriver: true,
+        }),
+        Animated.timing(sy, {
+          toValue: inkMotionSpec.anticipation.scaleY,
+          duration: inkMotionSpec.anticipation.durationMs,
+          easing: easeFn,
+          useNativeDriver: true,
+        }),
+      ]);
+      activeInkAnimRef.current = anim;
+      anim.start();
+    }
+  };
+
+  const runInkwellImpactAndSettle = () => {
+    const sx = inkwellScaleX.current;
+    const sy = inkwellScaleY.current;
+    const op = inkwellOpacity.current;
+    if (!sx || !sy || !op || typeof Animated?.sequence !== 'function' || typeof Animated?.timing !== 'function') {
+      return;
+    }
+
+    activeInkAnimRef.current?.stop();
+    if (inkMotionSpec.halted) {
+      stopInkwellAnimation();
+      return;
+    }
+
+    const impactEase = resolveMidsEasingFn(inkMotionSpec.impact.easing, Easing);
+    const settleEase = resolveMidsEasingFn(inkMotionSpec.settle.easing, Easing);
+
+    if (inkMotionSpec.isReducedMotionFallback) {
+      const fadeAnim = Animated.sequence([
+        Animated.timing(op, {
+          toValue: inkMotionSpec.impact.opacity,
+          duration: inkMotionSpec.impact.durationMs,
+          easing: impactEase,
+          useNativeDriver: true,
+        }),
+        Animated.timing(op, {
+          toValue: 1,
+          duration: inkMotionSpec.settle.durationMs,
+          easing: settleEase,
+          useNativeDriver: true,
+        }),
+      ]);
+      activeInkAnimRef.current = fadeAnim;
+      fadeAnim.start();
+      return;
+    }
+
+    if (typeof Animated?.parallel === 'function' && typeof Animated?.spring === 'function') {
+      const impactSpringX = toMidsAnimatedSpringConfig('inkRipple', inkMotionSpec.impact.scaleX);
+      const impactSpringY = toMidsAnimatedSpringConfig('inkRipple', inkMotionSpec.impact.scaleY);
+      const settleSpringX = toMidsAnimatedSpringConfig('inkRipple', inkMotionSpec.settle.scaleX);
+      const settleSpringY = toMidsAnimatedSpringConfig('inkRipple', inkMotionSpec.settle.scaleY);
+
+      const arcAnim = Animated.sequence([
+        Animated.parallel([
+          Animated.spring(sx, impactSpringX),
+          Animated.spring(sy, impactSpringY),
+        ]),
+        Animated.parallel([
+          Animated.spring(sx, settleSpringX),
+          Animated.spring(sy, settleSpringY),
+        ]),
+      ]);
+      activeInkAnimRef.current = arcAnim;
+      arcAnim.start();
+    }
+  };
+
+  const releaseInkwellPress = () => {
+    setInkwellPressed(false);
+    if (isCrisisHalted) return;
+    const sx = inkwellScaleX.current;
+    const sy = inkwellScaleY.current;
+    const op = inkwellOpacity.current;
+    if (!sx || !sy || !op) return;
+
+    activeInkAnimRef.current?.stop();
+    activeInkAnimRef.current = null;
+
+    if (inkMotionSpec.isReducedMotionFallback && typeof Animated?.timing === 'function') {
+      const anim = Animated.timing(op, {
+        toValue: 1,
+        duration: inkMotionSpec.settle.durationMs,
+        easing: resolveMidsEasingFn(inkMotionSpec.settle.easing, Easing),
+        useNativeDriver: true,
+      });
+      activeInkAnimRef.current = anim;
+      anim.start();
+      return;
+    }
+
+    // [M-1] 일반 모션에서 press-cancel(드래그 이탈 / responder terminate) 시 scale 0.96 고착 방지 -> 1.0 스프링 복원
+    if (typeof Animated?.parallel === 'function' && typeof Animated?.spring === 'function') {
+      const restoreAnim = Animated.parallel([
+        Animated.spring(sx, toMidsAnimatedSpringConfig('inkRipple', 1)),
+        Animated.spring(sy, toMidsAnimatedSpringConfig('inkRipple', 1)),
+      ]);
+      activeInkAnimRef.current = restoreAnim;
+      restoreAnim.start();
+    } else {
+      sx.setValue(1);
+      sy.setValue(1);
+    }
+  };
+
   const triggerK3Guard = () => {
+    stopInkwellAnimation();
+    setInkwellPressed(false);
     livingMotion.haltForCrisis();
     activeChoreographer.onCrisisGuardTriggered();
     setWhisperDraft('');
@@ -155,21 +400,23 @@ export function NightInkstoneRitualView({
   };
 
   const handleGrindInk = (velocityPxPerSec = 420) => {
-    if (showK3Overlay) return;
+    if (showK3Overlay || isSubmitting) return;
     const nextStrokes = Math.min(NIGHT_GRIND_MAX_STROKES, grindStrokes + 1);
     activeChoreographer.triggerRitual('ink_grind', {
       quietMode: effectiveQuiet,
       reduceMotion,
       audioEnabled,
-      hapticsEnabled,
+      hapticsEnabled: effectiveHaptics,
     });
     livingMotion.triggerInkGrind(velocityPxPerSec, nextStrokes, false);
+    runInkwellImpactAndSettle();
     setHasTouchedRitual(true);
     setBloomPulseKey((k) => k + 1);
     setGrindStrokes(nextStrokes);
   };
 
   const handleInkwellRub = () => {
+    if (showK3Overlay || isSubmitting) return;
     const nowMs = Date.now();
     const dt = nowMs - lastRubAtRef.current;
     if (dt < 320) return;
@@ -179,19 +426,21 @@ export function NightInkstoneRitualView({
   };
 
   const handleSelectStone = (stoneId: InkStoneId) => {
-    if (showK3Overlay) return;
+    if (showK3Overlay || isSubmitting) return;
     phase2Sensory.triggerSensory('stone_select', {
       quiet: effectiveQuiet,
       audioEnabled,
-      hapticsEnabled,
+      hapticsEnabled: effectiveHaptics,
     });
     livingMotion.triggerInkGrind(280, Math.max(1, grindStrokes), false);
+    runInkwellImpactAndSettle();
     setHasTouchedRitual(true);
     setBloomPulseKey((k) => k + 1);
     onSelectStone(stoneId);
   };
 
   const handleChangeWhisper = (nextText: string) => {
+    if (isSubmitting) return;
     // 0ms 동기 K3 위기안전 fail-closed 검사(저장 0건)
     const crisis = evaluateNightWhisperSafety(nextText);
     if (crisis.triggered) {
@@ -202,6 +451,7 @@ export function NightInkstoneRitualView({
   };
 
   const handleSubmitSeal = () => {
+    if (isSubmitting || showK3Overlay) return;
     const volatileText = whisperDraft.trim();
     const crisis = evaluateNightWhisperSafety(volatileText);
     if (crisis.triggered) {
@@ -212,7 +462,7 @@ export function NightInkstoneRitualView({
       quietMode: effectiveQuiet,
       reduceMotion,
       audioEnabled,
-      hapticsEnabled,
+      hapticsEnabled: effectiveHaptics,
     });
     onCompleteRitual({
       stoneId: selectedStone,
@@ -222,6 +472,7 @@ export function NightInkstoneRitualView({
   };
 
   const handleK3Return = () => {
+    stopInkwellAnimation();
     setWhisperDraft('');
     setShowK3Overlay(false);
     onBackToMaru();
@@ -229,9 +480,26 @@ export function NightInkstoneRitualView({
 
   const showFirstTouchHint = !effectiveQuiet && !showK3Overlay && !hasTouchedRitual && grindStrokes === 0;
   const showInkBloomLine = !effectiveQuiet && !showK3Overlay && (hasTouchedRitual || grindStrokes > 0);
+  const AnimView = Animated?.View ?? View;
+
+  const inkwellStageAnimStyle =
+    !isCrisisHalted && inkwellScaleX.current && inkwellScaleY.current && inkwellOpacity.current
+      ? inkMotionSpec.isReducedMotionFallback
+        ? { opacity: inkwellOpacity.current }
+        : {
+            opacity: inkwellOpacity.current,
+            transform: [
+              { scaleX: inkwellScaleX.current },
+              { scaleY: inkwellScaleY.current },
+            ],
+          }
+      : { opacity: inkwellStateSpec.opacity };
 
   return (
-    <View style={styles.root} testID="phase2-night-ritual-view">
+    <View
+      style={[styles.root, { backgroundColor: theme.colors.surface.paper.hex }]}
+      testID="phase2-night-ritual-view"
+    >
       <Image
         source={getPhase2SceneSource('night_ritual')}
         style={styles.sceneBg}
@@ -255,36 +523,75 @@ export function NightInkstoneRitualView({
         quiet={effectiveQuiet}
         crisisHalted={livingMotion.crisisHalted || showK3Overlay}
         reduceMotionOverride={reduceMotion}
+        themeMode={theme.mode}
       />
 
       {/* 상단 최소 이중 먹선 한지 리본 (top >= 58px) */}
       <View style={[styles.topRibbonWrap, { top: topOffset }]} testID="phase2-ritual-top-hud">
-        <View style={[styles.topRibbonOuter, HANJI_DEPTH_STYLES.ribbonOuter]}>
-          <View style={[styles.topRibbonInner, HANJI_DEPTH_STYLES.innerHighlight]}>
+        <View
+          style={[
+            styles.topRibbonOuter,
+            depthStyles.ribbonOuter,
+            {
+              backgroundColor: theme.colors.surface.ribbon.hex,
+              borderColor: theme.colors.border.rule.hex,
+            },
+          ]}
+        >
+          <View
+            style={[
+              styles.topRibbonInner,
+              depthStyles.innerHighlight,
+              { borderColor: theme.colors.border.hairline.hex },
+            ]}
+          >
             <Pressable
+              disabled={isSubmitting}
               onPress={() => {
                 phase2Sensory.triggerSensory('gentle_touch', {
                   quiet: effectiveQuiet,
                   audioEnabled,
-                  hapticsEnabled,
+                  hapticsEnabled: effectiveHaptics,
                 });
                 onBackToMaru();
               }}
-              style={styles.backBtn}
+              style={({ pressed }) => {
+                const st: MidsComponentState = isSubmitting
+                  ? 'disabled'
+                  : pressed
+                    ? 'pressed'
+                    : 'default';
+                const spec = getMidsStateStyle(st, theme.mode);
+                return [
+                  styles.backBtn,
+                  {
+                    borderRightColor: theme.colors.border.rule.hex,
+                    opacity: spec.opacity,
+                    transform: !reduceMotion && pressed ? [{ scale: spec.scale }] : undefined,
+                  },
+                ];
+              }}
               accessibilityRole="button"
+              accessibilityState={{ disabled: isSubmitting }}
               accessibilityLabel={tIn(activeLocale, 'phase1.common.backMaru')}
               testID="phase2-ritual-back-maru"
             >
-              <KText style={styles.backBtnText}>{tIn(activeLocale, 'phase1.common.backMaru')}</KText>
+              <KText style={[styles.backBtnText, { color: theme.colors.ink.primary.hex }]}>
+                {tIn(activeLocale, 'phase1.common.backMaru')}
+              </KText>
             </Pressable>
 
             <View style={styles.topCenterCol}>
-              <KText style={styles.eveningContextText} numberOfLines={1} testID="phase2-evening-context">
+              <KText
+                style={[styles.eveningContextText, { color: theme.colors.ink.primary.hex }]}
+                numberOfLines={1}
+                testID="phase2-evening-context"
+              >
                 {eveningPrompt}
               </KText>
               <View style={styles.stoneStatusRow}>
                 <KText
-                  style={[styles.stoneMoodText, { color: activeStoneSpec.inkHex }]}
+                  style={[styles.stoneMoodText, { color: activeStoneInkHex }]}
                   numberOfLines={1}
                   testID="phase2-selected-stone-label"
                 >
@@ -300,8 +607,8 @@ export function NightInkstoneRitualView({
                         style={[
                           styles.inkDropGlyph,
                           filled
-                            ? { backgroundColor: activeStoneSpec.inkHex, borderColor: activeStoneSpec.inkHex }
-                            : styles.inkDropEmpty,
+                            ? { backgroundColor: activeStoneInkHex, borderColor: activeStoneInkHex }
+                            : [styles.inkDropEmpty, { borderColor: theme.colors.border.rule.hex }],
                         ]}
                       />
                     );
@@ -313,40 +620,58 @@ export function NightInkstoneRitualView({
         </View>
       </View>
 
-      {/* 중앙 벼루 먹물 직접 탭/문지르기 히트박스 + Gris 영감 3중 동심원 수채 먹번짐 + Phase 7 먹물 파동·붓터치 잔상 */}
-      <Pressable
-        onPress={() => handleGrindInk(420)}
-        onResponderMove={handleInkwellRub}
+      {/* 중앙 벼루 먹물 직접 탭/문지르기 히트박스 + MIDS 3단계 아크(Anticipation->Impact->Settle) + Gris 수채 먹번짐 + Phase 7 파동·붓잔상 */}
+      <AnimView
         style={[
-          styles.inkwellHitbox,
+          styles.inkwellStageAnchor,
           {
             left: Math.round(inkwellPos.x - inkwellW / 2),
             top: Math.round(inkwellPos.y - inkwellH / 2),
             width: inkwellW,
             height: inkwellH,
           },
+          inkwellStageAnimStyle,
         ]}
-        accessibilityRole="button"
-        accessibilityLabel={tIn(activeLocale, 'phase2.ritual.inkwellA11y', { count: grindStrokes })}
-        testID="phase2-inkwell-hitbox"
+        testID="mids-inkwell-staging-arc"
       >
-        <InkstoneWatercolorBloomLayer
-          washRgb={activeStoneSpec.washRgb}
-          grindStrokes={grindStrokes}
-          bloomPulseKey={bloomPulseKey}
-          quiet={effectiveQuiet}
-          crisisHalted={livingMotion.crisisHalted || showK3Overlay}
-          reduceMotionOverride={reduceMotion}
-        />
-        <InkGrindLivingTrailLayer
-          response={livingMotion.inkResponse}
-          pulseKey={livingMotion.inkPulseKey}
-          washRgb={activeStoneSpec.washRgb}
-          quiet={effectiveQuiet}
-          reduceMotion={reduceMotion}
-          crisisHalted={livingMotion.crisisHalted || showK3Overlay}
-        />
-      </Pressable>
+        <Pressable
+          disabled={isCrisisHalted || isSubmitting}
+          onPressIn={runInkwellAnticipation}
+          onPressOut={releaseInkwellPress}
+          onResponderTerminate={releaseInkwellPress}
+          onPress={() => handleGrindInk(420)}
+          onResponderMove={handleInkwellRub}
+          style={[
+            styles.inkwellHitbox,
+            {
+              width: inkwellW,
+              height: inkwellH,
+              opacity: inkwellStateSpec.opacity,
+            },
+          ]}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: isCrisisHalted || isSubmitting, busy: isSubmitting }}
+          accessibilityLabel={tIn(activeLocale, 'phase2.ritual.inkwellA11y', { count: grindStrokes })}
+          testID="phase2-inkwell-hitbox"
+        >
+          <InkstoneWatercolorBloomLayer
+            washRgb={activeStoneSpec.washRgb}
+            grindStrokes={grindStrokes}
+            bloomPulseKey={bloomPulseKey}
+            quiet={effectiveQuiet}
+            crisisHalted={livingMotion.crisisHalted || showK3Overlay}
+            reduceMotionOverride={reduceMotion}
+          />
+          <InkGrindLivingTrailLayer
+            response={livingMotion.inkResponse}
+            pulseKey={livingMotion.inkPulseKey}
+            washRgb={activeStoneSpec.washRgb}
+            quiet={effectiveQuiet}
+            reduceMotion={reduceMotion}
+            crisisHalted={livingMotion.crisisHalted || showK3Overlay}
+          />
+        </Pressable>
+      </AnimView>
 
       {/* 5개 천연 안료 원석 직접 투명 히트박스(>=44×44px, 실측 중심 1:1 정합) + 하단 1줄 작은 먹글씨 라벨 */}
       {INK_STONE_IDS.map((stoneId) => {
@@ -356,18 +681,26 @@ export function NightInkstoneRitualView({
         return (
           <View key={stoneId} pointerEvents="box-none" style={StyleSheet.absoluteFill}>
             <Pressable
+              disabled={isCrisisHalted || isSubmitting}
               onPress={() => handleSelectStone(stoneId)}
-              style={[
-                styles.stoneHitbox,
-                {
-                  left: Math.round(pt.x - STONE_HIT_W / 2),
-                  top: Math.round(pt.y - STONE_HIT_H / 2),
-                  width: STONE_HIT_W,
-                  height: STONE_HIT_H,
-                },
-              ]}
+              style={({ pressed }) => {
+                const st: MidsComponentState =
+                  isCrisisHalted || isSubmitting ? 'disabled' : pressed ? 'pressed' : 'default';
+                const spec = getMidsStateStyle(st, theme.mode);
+                return [
+                  styles.stoneHitbox,
+                  {
+                    left: Math.round(pt.x - STONE_HIT_W / 2),
+                    top: Math.round(pt.y - STONE_HIT_H / 2),
+                    width: STONE_HIT_W,
+                    height: STONE_HIT_H,
+                    opacity: spec.opacity,
+                    transform: !reduceMotion && pressed ? [{ scale: spec.scale }] : undefined,
+                  },
+                ];
+              }}
               accessibilityRole="button"
-              accessibilityState={{ selected: isSelected }}
+              accessibilityState={{ selected: isSelected, disabled: isCrisisHalted || isSubmitting }}
               accessibilityLabel={tIn(activeLocale, 'phase2.ritual.stoneA11y', { stone: stoneName })}
               testID={`phase2-stone-${stoneId}`}
             />
@@ -382,12 +715,21 @@ export function NightInkstoneRitualView({
               ]}
             >
               <KText
-                style={[styles.stoneLabelText, isSelected && styles.stoneLabelTextActive]}
+                style={[
+                  styles.stoneLabelText,
+                  { color: theme.colors.ink.secondary.hex },
+                  isSelected && [styles.stoneLabelTextActive, { color: theme.colors.ink.primary.hex }],
+                ]}
                 numberOfLines={1}
               >
                 {stoneName}
               </KText>
-              {isSelected && <View style={styles.stoneUnderline} testID={`phase2-stone-underline-${stoneId}`} />}
+              {isSelected && (
+                <View
+                  style={[styles.stoneUnderline, { backgroundColor: theme.colors.accent.vermilion.hex }]}
+                  testID={`phase2-stone-underline-${stoneId}`}
+                />
+              )}
             </View>
           </View>
         );
@@ -401,12 +743,16 @@ export function NightInkstoneRitualView({
           testID="phase2-diegetic-cue-wrap"
         >
           {showFirstTouchHint ? (
-            <KText style={styles.diegeticHintText} numberOfLines={1} testID="phase2-diegetic-hint">
+            <KText
+              style={[styles.diegeticHintText, { color: theme.colors.ink.secondary.hex }]}
+              numberOfLines={1}
+              testID="phase2-diegetic-hint"
+            >
               {tIn(activeLocale, 'phase2.ritual.firstTouchHint')}
             </KText>
           ) : (
             <KText
-              style={[styles.diegeticInkText, { color: activeStoneSpec.inkHex }]}
+              style={[styles.diegeticInkText, { color: activeStoneInkHex }]}
               numberOfLines={1}
               testID="phase2-diegetic-ink-line"
             >
@@ -420,17 +766,35 @@ export function NightInkstoneRitualView({
       {!showK3Overlay && (
         <View style={[styles.bottomStripWrap, { bottom: bottomOffset }]} testID="phase2-ritual-bottom">
           <View style={styles.bottomStripRow}>
-            <View style={[styles.inputRibbonOuter, HANJI_DEPTH_STYLES.dockOuter]}>
-              <View style={[styles.inputRibbonInner, HANJI_DEPTH_STYLES.innerHighlight]}>
+            <View
+              style={[
+                styles.inputRibbonOuter,
+                depthStyles.dockOuter,
+                {
+                  backgroundColor: inputStateSpec.surfaceHex,
+                  borderColor: inputStateSpec.borderHex,
+                  opacity: inputStateSpec.opacity,
+                },
+              ]}
+              testID="mids-input-ribbon-state"
+            >
+              <View
+                style={[
+                  styles.inputRibbonInner,
+                  depthStyles.innerHighlight,
+                  { borderColor: theme.colors.border.hairline.hex },
+                ]}
+              >
                 <TextInput
+                  editable={!isSubmitting && !showK3Overlay}
                   value={whisperDraft}
                   onChangeText={handleChangeWhisper}
                   placeholder={tIn(activeLocale, 'phase2.ritual.whisperPlaceholder')}
-                  placeholderTextColor={PHASE2_PALETTE.inkPlaceholder}
+                  placeholderTextColor={theme.colors.ink.muted.hex}
                   maxLength={NIGHT_WHISPER_MAX_CHARS}
                   returnKeyType="done"
                   onSubmitEditing={handleSubmitSeal}
-                  style={styles.whisperInput}
+                  style={[styles.whisperInput, { color: inputStateSpec.inkHex }]}
                   accessibilityLabel={tIn(activeLocale, 'phase2.ritual.whisperA11y')}
                   testID="phase2-whisper-input"
                 />
@@ -441,12 +805,14 @@ export function NightInkstoneRitualView({
               label={tIn(activeLocale, 'phase2.ritual.sealSubmit')}
               accessibilityLabel={tIn(activeLocale, 'phase2.ritual.sealSubmitA11y')}
               onPress={handleSubmitSeal}
+              disabled={isSubmitting || showK3Overlay}
               size={52}
-              fontSize={12}
+              fontSize={MIDS_TYPOGRAPHY.microStrong.fontSize}
               quiet={effectiveQuiet}
               audioEnabled={audioEnabled}
-              hapticsEnabled={hapticsEnabled}
+              hapticsEnabled={effectiveHaptics}
               reduceMotionOverride={reduceMotion}
+              themeMode={theme.mode}
               skipSensory
               testID="phase2-seal-submit"
             />
@@ -456,47 +822,87 @@ export function NightInkstoneRitualView({
 
       {/* K3 109 위기안전 fail-closed 한지 오버레이 (저장 0건 · 감탄부호/설교/밝은 캐릭터 대사 0건) */}
       {showK3Overlay && (
-        <View style={styles.k3Backdrop} testID="phase2-k3-safety-card" accessibilityViewIsModal>
-          <View style={[styles.k3CardOuter, HANJI_DEPTH_STYLES.dockOuter]}>
-            <View style={[styles.k3CardInner, HANJI_DEPTH_STYLES.innerHighlight]}>
-              <KText style={styles.k3Title} serif="title">
+        <View
+          style={[styles.k3Backdrop, { backgroundColor: theme.colors.surface.k3Backdrop.hex }]}
+          testID="phase2-k3-safety-card"
+          accessibilityViewIsModal
+        >
+          <View
+            style={[
+              styles.k3CardOuter,
+              depthStyles.dockOuter,
+              theme.elevation.overlay,
+              {
+                backgroundColor: theme.colors.surface.overlay.hex,
+                borderColor: theme.colors.border.rule.hex,
+              },
+            ]}
+          >
+            <View
+              style={[
+                styles.k3CardInner,
+                depthStyles.innerHighlight,
+                { borderColor: theme.colors.border.hairline.hex },
+              ]}
+            >
+              <KText style={[styles.k3Title, { color: theme.colors.ink.primary.hex }]} serif="title">
                 {tIn(activeLocale, 'phase2.k3.title')}
               </KText>
-              <KText style={styles.k3Body}>{tIn(activeLocale, 'phase2.k3.body')}</KText>
+              <KText style={[styles.k3Body, { color: theme.colors.ink.secondary.hex }]}>
+                {tIn(activeLocale, 'phase2.k3.body')}
+              </KText>
 
               <View style={styles.k3Actions}>
                 <Pressable
                   onPress={() => void Linking.openURL('tel:109')}
-                  style={styles.k3PrimaryBtn}
+                  style={({ pressed }) => [
+                    styles.k3PrimaryBtn,
+                    {
+                      backgroundColor: theme.colors.state.crisis109.hex,
+                      opacity: pressed ? theme.states.pressed.opacity : theme.states.default.opacity,
+                    },
+                  ]}
                   accessibilityRole="button"
                   accessibilityLabel={tIn(activeLocale, 'phase2.k3.call109', { num: '109' })}
                   testID="phase2-k3-call-109"
                 >
-                  <KText style={styles.k3PrimaryText}>
+                  <KText style={[styles.k3PrimaryText, { color: theme.colors.ink.onAccent.hex }]}>
                     {tIn(activeLocale, 'phase2.k3.call109', { num: '109' })}
                   </KText>
                 </Pressable>
 
                 <Pressable
                   onPress={() => void Linking.openURL('tel:15770199')}
-                  style={styles.k3SecondaryBtn}
+                  style={({ pressed }) => [
+                    styles.k3SecondaryBtn,
+                    {
+                      backgroundColor: theme.colors.surface.k3Secondary.hex,
+                      borderColor: theme.colors.border.k3Secondary.hex,
+                      opacity: pressed ? theme.states.pressed.opacity : theme.states.default.opacity,
+                    },
+                  ]}
                   accessibilityRole="button"
                   accessibilityLabel={tIn(activeLocale, 'phase2.k3.call1577', { num: '1577-0199' })}
                   testID="phase2-k3-call-1577"
                 >
-                  <KText style={styles.k3SecondaryText}>
+                  <KText style={[styles.k3SecondaryText, { color: theme.colors.ink.primary.hex }]}>
                     {tIn(activeLocale, 'phase2.k3.call1577', { num: '1577-0199' })}
                   </KText>
                 </Pressable>
 
                 <Pressable
                   onPress={handleK3Return}
-                  style={styles.k3ReturnBtn}
+                  style={({ pressed }) => [
+                    styles.k3ReturnBtn,
+                    { opacity: pressed ? theme.states.pressed.opacity : theme.states.default.opacity },
+                  ]}
                   accessibilityRole="button"
                   accessibilityLabel={tIn(activeLocale, 'phase2.k3.returnMaru')}
                   testID="phase2-k3-return-maru"
                 >
-                  <KText style={styles.k3ReturnText}>{tIn(activeLocale, 'phase2.k3.returnMaru')}</KText>
+                  <KText style={[styles.k3ReturnText, { color: theme.colors.ink.secondary.hex }]}>
+                    {tIn(activeLocale, 'phase2.k3.returnMaru')}
+                  </KText>
                 </Pressable>
               </View>
             </View>
@@ -510,7 +916,7 @@ export function NightInkstoneRitualView({
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: PHASE2_PALETTE.hanjiBg,
+    backgroundColor: DEFAULT_LIGHT_COLORS.surface.paper.hex,
     position: 'relative',
     overflow: 'hidden',
   },
@@ -525,104 +931,106 @@ const styles = StyleSheet.create({
   },
   topRibbonWrap: {
     position: 'absolute',
-    left: 14,
-    right: 14,
+    left: MIDS_SPACING.ribbonInsetX,
+    right: MIDS_SPACING.ribbonInsetX,
     zIndex: 6,
   },
   topRibbonOuter: {
-    backgroundColor: PHASE2_PALETTE.hanjiRibbon,
+    backgroundColor: DEFAULT_LIGHT_COLORS.surface.ribbon.hex,
     borderTopWidth: 1,
     borderBottomWidth: 1,
-    borderColor: PHASE2_PALETTE.inkRule,
-    paddingVertical: 3,
+    borderColor: DEFAULT_LIGHT_COLORS.border.rule.hex,
+    paddingVertical: MIDS_SPACING.hair + 1,
   },
   topRibbonInner: {
     borderTopWidth: StyleSheet.hairlineWidth,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: PHASE2_PALETTE.inkRuleSoft,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    borderColor: DEFAULT_LIGHT_COLORS.border.hairline.hex,
+    paddingHorizontal: MIDS_SPACING.xs + 2,
+    paddingVertical: MIDS_SPACING.xxs + 2,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: MIDS_SPACING.xs + 2,
   },
   backBtn: {
-    minWidth: 44,
-    minHeight: 44,
+    minWidth: MIDS_TOUCH_MIN,
+    minHeight: MIDS_TOUCH_MIN,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 6,
+    paddingHorizontal: MIDS_SPACING.xxs + 2,
     borderRightWidth: StyleSheet.hairlineWidth,
-    borderRightColor: PHASE2_PALETTE.inkRule,
+    borderRightColor: DEFAULT_LIGHT_COLORS.border.rule.hex,
   },
   backBtnText: {
     fontFamily: SANS,
-    fontSize: 12,
-    fontWeight: '700',
-    color: PHASE2_PALETTE.ink,
+    fontSize: MIDS_TYPOGRAPHY.microStrong.fontSize,
+    fontWeight: MIDS_TYPOGRAPHY.microStrong.fontWeight,
+    color: DEFAULT_LIGHT_COLORS.ink.primary.hex,
   },
   topCenterCol: {
     flex: 1,
     minWidth: 0,
-    gap: 3,
+    gap: MIDS_SPACING.hair + 1,
   },
   eveningContextText: {
     fontFamily: SERIF,
-    fontSize: 13,
-    color: PHASE2_PALETTE.ink,
-    letterSpacing: track.serif(13),
+    fontSize: MIDS_TYPOGRAPHY.whisper.fontSize,
+    color: DEFAULT_LIGHT_COLORS.ink.primary.hex,
+    letterSpacing: track.serif(MIDS_TYPOGRAPHY.whisper.fontSize),
   },
   stoneStatusRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 8,
+    gap: MIDS_SPACING.xs,
   },
   stoneMoodText: {
     fontFamily: SANS,
-    fontSize: 11,
+    fontSize: MIDS_TYPOGRAPHY.micro.fontSize,
     fontWeight: '700',
   },
   inkDropRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: MIDS_SPACING.xxs + 1,
   },
   inkDropGlyph: {
     width: 7,
     height: 7,
-    borderRadius: 4,
+    borderRadius: MIDS_RADIUS.inkDrop,
     borderWidth: 1,
   },
   inkDropEmpty: {
     backgroundColor: 'transparent',
-    borderColor: PHASE2_PALETTE.inkRule,
+    borderColor: DEFAULT_LIGHT_COLORS.border.rule.hex,
   },
-  inkwellHitbox: {
+  inkwellStageAnchor: {
     position: 'absolute',
     zIndex: 4,
+  },
+  inkwellHitbox: {
     justifyContent: 'center',
     alignItems: 'center',
-    borderRadius: 28,
+    borderRadius: MIDS_RADIUS.inkwell,
   },
   diegeticCueWrap: {
     position: 'absolute',
-    left: 24,
-    right: 24,
+    left: MIDS_SPACING.xl,
+    right: MIDS_SPACING.xl,
     alignItems: 'center',
     zIndex: 5,
   },
   diegeticHintText: {
     fontFamily: SERIF,
-    fontSize: 12,
-    color: PHASE2_PALETTE.inkSub,
-    letterSpacing: track.serif(12),
+    fontSize: MIDS_TYPOGRAPHY.microStrong.fontSize,
+    color: DEFAULT_LIGHT_COLORS.ink.secondary.hex,
+    letterSpacing: track.serif(MIDS_TYPOGRAPHY.microStrong.fontSize),
     textAlign: 'center',
   },
   diegeticInkText: {
     fontFamily: SERIF,
-    fontSize: 12,
-    letterSpacing: track.serif(12),
+    fontSize: MIDS_TYPOGRAPHY.microStrong.fontSize,
+    letterSpacing: track.serif(MIDS_TYPOGRAPHY.microStrong.fontSize),
     textAlign: 'center',
   },
   stoneHitbox: {
@@ -635,60 +1043,60 @@ const styles = StyleSheet.create({
     width: 54,
     alignItems: 'center',
     zIndex: 5,
-    gap: 2,
+    gap: MIDS_SPACING.hair,
   },
   stoneLabelText: {
     fontFamily: SANS,
-    fontSize: 11,
-    fontWeight: '600',
-    color: PHASE2_PALETTE.inkSub,
+    fontSize: MIDS_TYPOGRAPHY.micro.fontSize,
+    fontWeight: MIDS_TYPOGRAPHY.micro.fontWeight,
+    color: DEFAULT_LIGHT_COLORS.ink.secondary.hex,
     textAlign: 'center',
   },
   stoneLabelTextActive: {
     fontWeight: '700',
-    color: PHASE2_PALETTE.ink,
+    color: DEFAULT_LIGHT_COLORS.ink.primary.hex,
   },
   stoneUnderline: {
-    width: 24,
-    height: 2,
-    backgroundColor: PHASE2_PALETTE.seal,
-    borderRadius: 1,
+    width: MIDS_SPACING.xl,
+    height: MIDS_SPACING.hair,
+    backgroundColor: DEFAULT_LIGHT_COLORS.accent.vermilion.hex,
+    borderRadius: MIDS_RADIUS.hair,
   },
   bottomStripWrap: {
     position: 'absolute',
-    left: 14,
-    right: 14,
+    left: MIDS_SPACING.ribbonInsetX,
+    right: MIDS_SPACING.ribbonInsetX,
     zIndex: 6,
   },
   bottomStripRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: MIDS_SPACING.xs + 2,
   },
   inputRibbonOuter: {
     flex: 1,
     minHeight: 52,
-    backgroundColor: PHASE2_PALETTE.hanjiSolid,
+    backgroundColor: DEFAULT_LIGHT_COLORS.surface.ribbonSolid.hex,
     borderTopWidth: 1,
     borderBottomWidth: 1,
-    borderColor: PHASE2_PALETTE.inkRule,
-    paddingVertical: 2,
+    borderColor: DEFAULT_LIGHT_COLORS.border.rule.hex,
+    paddingVertical: MIDS_SPACING.hair,
     justifyContent: 'center',
   },
   inputRibbonInner: {
     borderTopWidth: StyleSheet.hairlineWidth,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: PHASE2_PALETTE.inkRuleSoft,
-    paddingHorizontal: 12,
+    borderColor: DEFAULT_LIGHT_COLORS.border.hairline.hex,
+    paddingHorizontal: MIDS_SPACING.sm,
     minHeight: 46,
     justifyContent: 'center',
   },
   whisperInput: {
     fontFamily: SERIF,
-    fontSize: 14,
-    color: PHASE2_PALETTE.ink,
-    paddingVertical: 8,
-    minHeight: 44,
+    fontSize: MIDS_TYPOGRAPHY.ritualBody.fontSize,
+    color: DEFAULT_LIGHT_COLORS.ink.primary.hex,
+    paddingVertical: MIDS_SPACING.xs,
+    minHeight: MIDS_TOUCH_MIN,
   },
   k3Backdrop: {
     position: 'absolute',
@@ -696,86 +1104,87 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     left: 0,
-    backgroundColor: PHASE2_PALETTE.k3Backdrop,
+    backgroundColor: DEFAULT_LIGHT_COLORS.surface.k3Backdrop.hex,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 20,
+    paddingHorizontal: MIDS_SPACING.lg,
     zIndex: 20,
   },
   k3CardOuter: {
     width: '100%',
     maxWidth: 348,
-    backgroundColor: PHASE2_PALETTE.hanjiOverlay,
+    backgroundColor: DEFAULT_LIGHT_COLORS.surface.overlay.hex,
     borderTopWidth: 1,
     borderBottomWidth: 1,
-    borderColor: PHASE2_PALETTE.inkRule,
-    paddingVertical: 4,
+    borderColor: DEFAULT_LIGHT_COLORS.border.rule.hex,
+    paddingVertical: MIDS_SPACING.xxs,
+    ...MIDS_ELEVATION.overlay,
   },
   k3CardInner: {
     borderTopWidth: StyleSheet.hairlineWidth,
     borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: PHASE2_PALETTE.inkRuleSoft,
-    paddingHorizontal: 18,
-    paddingVertical: 20,
-    gap: 12,
+    borderColor: DEFAULT_LIGHT_COLORS.border.hairline.hex,
+    paddingHorizontal: MIDS_SPACING.md + 2,
+    paddingVertical: MIDS_SPACING.lg,
+    gap: MIDS_SPACING.sm,
   },
   k3Title: {
     fontFamily: SERIF,
-    fontSize: 17,
-    color: PHASE2_PALETTE.ink,
-    letterSpacing: track.serif(17),
+    fontSize: MIDS_TYPOGRAPHY.title.fontSize,
+    color: DEFAULT_LIGHT_COLORS.ink.primary.hex,
+    letterSpacing: track.serif(MIDS_TYPOGRAPHY.title.fontSize),
   },
   k3Body: {
     fontFamily: SANS,
-    fontSize: 13,
-    lineHeight: 20,
-    color: PHASE2_PALETTE.inkSub,
+    fontSize: MIDS_TYPOGRAPHY.bodySans.fontSize,
+    lineHeight: MIDS_TYPOGRAPHY.bodySans.lineHeight,
+    color: DEFAULT_LIGHT_COLORS.ink.secondary.hex,
   },
   k3Actions: {
-    gap: 8,
-    marginTop: 4,
+    gap: MIDS_SPACING.xs,
+    marginTop: MIDS_SPACING.xxs,
   },
   k3PrimaryBtn: {
     minHeight: 46,
-    backgroundColor: PHASE2_PALETTE.k3PrimaryBg,
+    backgroundColor: DEFAULT_LIGHT_COLORS.state.crisis109.hex,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 14,
-    borderRadius: 3,
+    paddingHorizontal: MIDS_SPACING.ribbonInsetX,
+    borderRadius: MIDS_RADIUS.action,
   },
   k3PrimaryText: {
     fontFamily: SANS,
-    fontSize: 14,
-    fontWeight: '700',
-    color: PHASE2_PALETTE.k3PrimaryText,
+    fontSize: MIDS_TYPOGRAPHY.actionLabel.fontSize,
+    fontWeight: MIDS_TYPOGRAPHY.actionLabel.fontWeight,
+    color: DEFAULT_LIGHT_COLORS.ink.onAccent.hex,
   },
   k3SecondaryBtn: {
     minHeight: 46,
-    backgroundColor: PHASE2_PALETTE.k3SecondaryBg,
+    backgroundColor: DEFAULT_LIGHT_COLORS.surface.k3Secondary.hex,
     borderWidth: 1,
-    borderColor: PHASE2_PALETTE.k3SecondaryBorder,
+    borderColor: DEFAULT_LIGHT_COLORS.border.k3Secondary.hex,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 14,
-    borderRadius: 3,
+    paddingHorizontal: MIDS_SPACING.ribbonInsetX,
+    borderRadius: MIDS_RADIUS.action,
   },
   k3SecondaryText: {
     fontFamily: SANS,
-    fontSize: 13,
+    fontSize: MIDS_TYPOGRAPHY.bodySans.fontSize,
     fontWeight: '700',
-    color: PHASE2_PALETTE.ink,
+    color: DEFAULT_LIGHT_COLORS.ink.primary.hex,
   },
   k3ReturnBtn: {
-    minHeight: 44,
+    minHeight: MIDS_TOUCH_MIN,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: 10,
+    paddingHorizontal: MIDS_SPACING.xs + 2,
   },
   k3ReturnText: {
     fontFamily: SANS,
-    fontSize: 13,
-    fontWeight: '600',
-    color: PHASE2_PALETTE.inkSub,
+    fontSize: MIDS_TYPOGRAPHY.bodySans.fontSize,
+    fontWeight: MIDS_TYPOGRAPHY.bodySans.fontWeight,
+    color: DEFAULT_LIGHT_COLORS.ink.secondary.hex,
     textDecorationLine: 'underline',
   },
 });
