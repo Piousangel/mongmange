@@ -6,6 +6,7 @@ import { Animated, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   MIDS_DURATIONS,
+  getMidsStateStyle,
   getMidsTheme,
   resolveMidsMotionSpec,
   type MidsThemeMode,
@@ -68,6 +69,14 @@ export function RefreshmentCareSheet({
   const midsTheme = getMidsTheme(themeMode);
   const styles = REFRESHMENT_STYLES_BY_THEME[midsTheme.mode];
   const depthStyles = getHanjiDepthStyles(midsTheme.mode);
+  const pressedSpec = getMidsStateStyle('pressed', midsTheme.mode);
+  const pressedStyle = (pressed: boolean) =>
+    pressed
+      ? {
+          opacity: pressedSpec.opacity,
+          transform: reduceMotion ? undefined : [{ scale: pressedSpec.scale }],
+        }
+      : undefined;
   const motionSpec = resolveMidsMotionSpec('petSquash', { reduceMotion, quietMode: quiet });
   const effectiveHaptics = hapticsEnabled && motionSpec.hapticsAllowed;
   const bottomOffset = Math.max(insets.bottom + 14, 38);
@@ -200,7 +209,7 @@ export function RefreshmentCareSheet({
                 phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled: effectiveHaptics });
                 onClose();
               }}
-              style={styles.closeBtn}
+              style={({ pressed }) => [styles.closeBtn, pressedStyle(pressed)]}
               accessibilityRole="button"
               accessibilityLabel={t('phase1.common.close')}
               testID="phase1-sheet-close"
@@ -224,14 +233,19 @@ export function RefreshmentCareSheet({
                         setServePulseKey((k) => k + 1);
                         onServeRefreshment(item.id as RefreshmentId);
                       }}
-                      style={styles.refreshmentCell}
+                      style={({ pressed }) => [styles.refreshmentCell, pressedStyle(pressed)]}
                       accessibilityRole="button"
                       accessibilityLabel={label}
                       testID={`phase1-refreshment-${item.id}`}
                     >
                       <View style={styles.cellNameRow}>
                         {isRecent && <View style={styles.activeDot} />}
-                        <KText style={[styles.cellName, isRecent && styles.cellNameActive]} numberOfLines={1}>
+                        <KText
+                          style={[styles.cellName, isRecent && styles.cellNameActive]}
+                          numberOfLines={1}
+                          adjustsFontSizeToFit
+                          minimumFontScale={0.82}
+                        >
                           {label}
                         </KText>
                       </View>
@@ -260,7 +274,7 @@ export function RefreshmentCareSheet({
                       onPress={() => {
                         onGentleCare(careId);
                       }}
-                      style={styles.careCell}
+                      style={({ pressed }) => [styles.careCell, pressedStyle(pressed)]}
                       accessibilityRole="button"
                       accessibilityLabel={careLabel}
                       testID={`phase1-care-${item.id}`}
@@ -420,6 +434,7 @@ function createRefreshmentStyles(mode: MidsThemeMode) {
       fontSize: 12,
       color: colors.ink.primary.hex,
       letterSpacing: track.serif(12),
+      flexShrink: 1,
     },
     cellNameActive: {
       color: colors.accent.vermilion.hex,

@@ -5,6 +5,7 @@
 // - [M-2] 웹 HTML5 Audio 거부 시 synthFallback으로 마지막 fadeTo 램프를 인계하고, 종료 시 모든 Web Audio 노드를 disconnect한다.
 // - [L-1] Android에서는 performAndroidHapticsAsync를 우선 사용하고 미지원 시 selectionAsync/impactAsync로 폴백한다.
 import { Platform } from 'react-native';
+import { disposeExpoAudioPlayer } from '../../audio/expoAudioCleanup';
 import {
   toNightAmbientId,
   toRitualAmbienceMode,
@@ -54,6 +55,8 @@ export interface ExpoAudioPlayerLike {
   play: () => void;
   pause?: () => void;
   remove?: () => void;
+  release?: () => void;
+  seekTo?: (seconds: number) => Promise<void> | void;
   addListener?: (
     event: 'playbackStatusUpdate',
     cb: (status: ExpoAudioPlaybackStatus) => void,
@@ -77,7 +80,7 @@ export interface Phase2SensoryDeps {
 }
 
 const MIN_HAPTIC_GAP_MS = 65;
-export const MAX_ACTIVE_ONESHOTS = 4;
+export const MAX_ACTIVE_ONESHOTS = 2;
 export const ONESHOT_CLEANUP_TIMEOUT_MS = 1500;
 
 /** Android 시스템 터치 피드백 설정을 따르는 performAndroidHapticsAsync 매핑 */
@@ -405,16 +408,7 @@ export function createPhase2SensoryController(deps: Phase2SensoryDeps): Phase2Se
         } catch {
           // 리스너 해제 오류 무시
         }
-        try {
-          player.pause?.();
-        } catch {
-          // 일시정지 오류 무시
-        }
-        try {
-          player.remove?.();
-        } catch {
-          // 네이티브 핸들 해제 오류 무시
-        }
+        disposeExpoAudioPlayer(player);
       };
 
       activeOneshots.push(dispose);
@@ -753,13 +747,7 @@ function createNativeAmbientHandle(ambientId: Exclude<NightAmbientId, 'quiet'>):
         if (closed) return;
         closed = true;
         clearRamp();
-        try {
-          player.volume = 0;
-          player.pause?.();
-          player.remove?.();
-        } catch {
-          // 이미 해제됨
-        }
+        disposeExpoAudioPlayer(player);
       },
     };
   } catch {

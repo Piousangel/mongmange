@@ -12,6 +12,7 @@ import {
   MIDS_COLORS,
   MIDS_RADIUS,
   MIDS_SPACING,
+  getMidsStateStyle,
   getMidsTheme,
   resolveMidsEasingFn,
   resolveMidsMotionSpec,
@@ -151,6 +152,16 @@ export function HanjiDreamPostcardSheet({
     }
     return unlockedSeals[unlockedSeals.length - 1]?.id ?? null;
   }, [useDefaultMark, unlockedSeals, selectedSealId]);
+
+  // MED-2: Keep active / most recently unlocked seal first so it is immediately visible on 392dp without right-edge clipping
+  const orderedUnlockedSeals = useMemo(() => {
+    if (unlockedSeals.length <= 1) return unlockedSeals;
+    const reversed = [...unlockedSeals].reverse();
+    if (!effectiveSelectedSealId) return reversed;
+    const activeSpec = reversed.find((s) => s.id === effectiveSelectedSealId);
+    if (!activeSpec) return reversed;
+    return [activeSpec, ...reversed.filter((s) => s.id !== effectiveSelectedSealId)];
+  }, [unlockedSeals, effectiveSelectedSealId]);
 
   const postcardResult = useMemo<HanjiDreamPostcardResult>(
     () =>
@@ -449,6 +460,15 @@ export function HanjiDreamPostcardSheet({
     setFallbackPayload(null);
   };
 
+  const pressedStyle = getMidsStateStyle('pressed', midsTheme.mode);
+  const pressedMotionStyle = (pressed: boolean) =>
+    pressed
+      ? {
+          opacity: pressedStyle.opacity,
+          transform: !reduceMotion ? [{ scale: pressedStyle.scale }] : undefined,
+        }
+      : undefined;
+
   const handleShare = () => {
     if (shareInFlightRef.current || quietRef.current) return;
     shareInFlightRef.current = true;
@@ -487,7 +507,7 @@ export function HanjiDreamPostcardSheet({
                 phase2Sensory.triggerSensory('gentle_touch', sensoryOpts);
                 onBackToMaru();
               }}
-              style={styles.backBtn}
+              style={({ pressed }) => [styles.backBtn, pressedMotionStyle(pressed)]}
               accessibilityRole="button"
               accessibilityLabel={tIn(activeLocale, 'phase1.common.backMaru')}
               testID="phase9-postcard-back-btn"
@@ -649,7 +669,11 @@ export function HanjiDreamPostcardSheet({
                 clearShareFeedback();
                 setSurfaceMode('light');
               }}
-              style={[styles.optionChip, surfaceMode === 'light' && styles.optionChipActive]}
+              style={({ pressed }) => [
+                styles.optionChip,
+                surfaceMode === 'light' && styles.optionChipActive,
+                pressedMotionStyle(pressed),
+              ]}
               accessibilityRole="button"
               accessibilityState={{ selected: surfaceMode === 'light' }}
               accessibilityLabel={tIn(activeLocale, 'phase9.postcard.surfaceLight')}
@@ -671,7 +695,11 @@ export function HanjiDreamPostcardSheet({
                 clearShareFeedback();
                 setSurfaceMode('dark');
               }}
-              style={[styles.optionChip, surfaceMode === 'dark' && styles.optionChipActive]}
+              style={({ pressed }) => [
+                styles.optionChip,
+                surfaceMode === 'dark' && styles.optionChipActive,
+                pressedMotionStyle(pressed),
+              ]}
               accessibilityRole="button"
               accessibilityState={{ selected: surfaceMode === 'dark' }}
               accessibilityLabel={tIn(activeLocale, 'phase9.postcard.surfaceDark')}
@@ -692,7 +720,7 @@ export function HanjiDreamPostcardSheet({
                 phase2Sensory.triggerSensory('gentle_touch', sensoryOpts);
                 setReplayKey((k) => k + 1);
               }}
-              style={styles.optionChip}
+              style={({ pressed }) => [styles.optionChip, pressedMotionStyle(pressed)]}
               accessibilityRole="button"
               accessibilityLabel={tIn(activeLocale, 'phase9.postcard.replayEnvelopeA11y')}
               testID="phase9-replay-envelope-btn"
@@ -722,7 +750,11 @@ export function HanjiDreamPostcardSheet({
                 setUseDefaultMark(true);
                 setSelectedSealId(null);
               }}
-              style={[styles.optionChip, useDefaultMark && styles.optionChipActive]}
+              style={({ pressed }) => [
+                styles.optionChip,
+                useDefaultMark && styles.optionChipActive,
+                pressedMotionStyle(pressed),
+              ]}
               accessibilityRole="button"
               accessibilityState={{ selected: useDefaultMark }}
               accessibilityLabel={tIn(activeLocale, 'phase9.postcard.defaultMarkChip', {
@@ -740,7 +772,7 @@ export function HanjiDreamPostcardSheet({
               </KText>
             </Pressable>
 
-            {unlockedSeals.map((spec) => {
+            {orderedUnlockedSeals.map((spec) => {
               const selected = !useDefaultMark && effectiveSelectedSealId === spec.id;
               const label = `${spec.glyph} ${getInkSealTitle(spec, activeLocale)}`;
               return (
@@ -752,7 +784,11 @@ export function HanjiDreamPostcardSheet({
                     setUseDefaultMark(false);
                     setSelectedSealId(spec.id);
                   }}
-                  style={[styles.optionChip, selected && styles.optionChipActive]}
+                  style={({ pressed }) => [
+                    styles.optionChip,
+                    selected && styles.optionChipActive,
+                    pressedMotionStyle(pressed),
+                  ]}
                   accessibilityRole="button"
                   accessibilityState={{ selected }}
                   accessibilityLabel={label}
@@ -792,7 +828,11 @@ export function HanjiDreamPostcardSheet({
                     clearShareFeedback();
                     setWhisperPresetId(preset.id);
                   }}
-                  style={[styles.whisperChip, active && styles.optionChipActive]}
+                  style={({ pressed }) => [
+                    styles.whisperChip,
+                    active && styles.optionChipActive,
+                    pressedMotionStyle(pressed),
+                  ]}
                   accessibilityRole="button"
                   accessibilityState={{ selected: active }}
                   accessibilityLabel={line}
@@ -800,7 +840,7 @@ export function HanjiDreamPostcardSheet({
                 >
                   <KText
                     style={[styles.optionChipText, active && styles.optionChipTextActive]}
-                    numberOfLines={1}
+                    numberOfLines={2}
                   >
                     {line}
                   </KText>
@@ -814,7 +854,7 @@ export function HanjiDreamPostcardSheet({
         <View style={styles.actionSection}>
           <Pressable
             onPress={handleShare}
-            style={styles.sharePrimaryBtn}
+            style={({ pressed }) => [styles.sharePrimaryBtn, pressedMotionStyle(pressed)]}
             accessibilityRole="button"
             accessibilityLabel={tIn(activeLocale, 'phase9.postcard.shareBtnA11y')}
             testID="phase9-postcard-share-btn"
@@ -862,6 +902,7 @@ function buildPostcardStyles(mode: MidsThemeMode) {
       backgroundColor: c.surface.paper.hex,
     },
     headerOuter: {
+      backgroundColor: c.surface.ribbonSolid.hex,
       borderTopWidth: 1,
       borderBottomWidth: 1,
       borderColor: c.border.rule.hex,
@@ -878,8 +919,8 @@ function buildPostcardStyles(mode: MidsThemeMode) {
       gap: MIDS_SPACING.xs,
     },
     backBtn: {
-      minWidth: MIDS_SPACING.touchMin,
-      minHeight: MIDS_SPACING.touchMin,
+      minWidth: MIDS_SPACING.touchMin + 4,
+      minHeight: MIDS_SPACING.touchMin + 4,
       justifyContent: 'center',
       alignItems: 'center',
       paddingHorizontal: MIDS_SPACING.xs,
@@ -923,10 +964,11 @@ function buildPostcardStyles(mode: MidsThemeMode) {
       paddingTop: 22,
       paddingBottom: MIDS_SPACING.ribbonInsetX,
       position: 'relative',
+      overflow: 'hidden',
     },
     envelopeFlap: {
       height: 18,
-      marginHorizontal: MIDS_SPACING.sm,
+      marginHorizontal: MIDS_SPACING.md,
       marginBottom: -8,
       borderTopWidth: 1,
       borderLeftWidth: 1,
@@ -1004,21 +1046,22 @@ function buildPostcardStyles(mode: MidsThemeMode) {
       alignItems: 'center',
       justifyContent: 'center',
       flexShrink: 0,
-      gap: 5,
-      minWidth: 64,
+      gap: 12,
+      minWidth: 68,
       maxWidth: 120,
     },
     sealBoxWrap: {
       position: 'relative',
       alignItems: 'center',
       justifyContent: 'center',
+      padding: 6,
     },
     sealLandingRing: {
       position: 'absolute',
-      top: -4,
-      right: -4,
-      bottom: -4,
-      left: -4,
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
       borderWidth: 2,
       borderRadius: MIDS_RADIUS.seal,
     },
@@ -1064,8 +1107,8 @@ function buildPostcardStyles(mode: MidsThemeMode) {
       paddingVertical: MIDS_SPACING.hair,
     },
     optionChip: {
-      minWidth: MIDS_SPACING.touchMin,
-      minHeight: MIDS_SPACING.touchMin,
+      minWidth: MIDS_SPACING.touchMin + 4,
+      minHeight: MIDS_SPACING.touchMin + 4,
       paddingHorizontal: MIDS_SPACING.sm,
       alignItems: 'center',
       justifyContent: 'center',
@@ -1075,10 +1118,11 @@ function buildPostcardStyles(mode: MidsThemeMode) {
       borderColor: c.border.default.hex,
     },
     whisperChip: {
-      minWidth: MIDS_SPACING.touchMin,
-      minHeight: MIDS_SPACING.touchMin,
-      maxWidth: 240,
+      minWidth: MIDS_SPACING.touchMin + 4,
+      minHeight: MIDS_SPACING.touchMin + 4,
+      maxWidth: 224,
       paddingHorizontal: MIDS_SPACING.sm,
+      paddingVertical: 6,
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: c.surface.ribbonSolid.hex,

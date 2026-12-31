@@ -2,7 +2,7 @@
 // - Node/Vitest 환경에서도 안전하게 임포트되도록 require()는 지연 함수 내부에만 둔다.
 // - 모든 텍스트 조합은 WCAG AA 4.5:1 이상(기본 먹색 15.4:1 · 보조 먹색 8.8:1 · 주홍 낙관 6.0:1).
 // - 외출 귀환 엽서 3종은 Gate 0 통일 수채·과슈 19.5:9 정본(postcard-gyeongju/andong/jeju.jpg)만 직접 참조한다.
-import type { ImageSourcePropType } from 'react-native';
+import { Image, type ImageSourcePropType } from 'react-native';
 import type { GrowthBranchId, OutingDestinationId } from '../../raising';
 
 export type Phase1SceneAssetId = 'maru_friends' | 'maru_bojagi' | 'mungsil_frieze';
@@ -53,5 +53,35 @@ export function getOutingPostcardImage(destinationId: OutingDestinationId): Imag
       return require('../../../assets/phase1/postcard-andong.jpg') as ImageSourcePropType;
     case 'jeju':
       return require('../../../assets/phase1/postcard-jeju.jpg') as ImageSourcePropType;
+  }
+}
+
+let prefetchedOnce = false;
+
+/** LOW-1: Non-blocking local asset prefetch so high-res postcards & night scenes decode instantly on entry */
+export function prefetchPhaseArtworks(): void {
+  if (prefetchedOnce) return;
+  prefetchedOnce = true;
+  try {
+    if (typeof Image?.resolveAssetSource !== 'function' || typeof Image?.prefetch !== 'function') {
+      return;
+    }
+    const sources: ImageSourcePropType[] = [
+      getPhase1SceneSource('mungsil_frieze'),
+      getPhase1SceneSource('maru_bojagi'),
+      getOutingPostcardImage('gyeongju'),
+      getOutingPostcardImage('andong'),
+      getOutingPostcardImage('jeju'),
+      require('../../../assets/phase2/night-inkstone-ritual.jpg') as ImageSourcePropType,
+      require('../../../assets/phase2/night-hanji-slumber.jpg') as ImageSourcePropType,
+    ];
+    for (const src of sources) {
+      const resolved = Image.resolveAssetSource(src);
+      if (resolved?.uri) {
+        void Promise.resolve(Image.prefetch(resolved.uri)).catch(() => undefined);
+      }
+    }
+  } catch {
+    // Non-fatal in headless / Node test environments
   }
 }

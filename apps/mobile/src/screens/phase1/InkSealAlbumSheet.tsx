@@ -5,12 +5,13 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  getMidsStateStyle,
   getMidsTheme,
   resolveMidsMotionSpec,
   type MidsThemeBundle,
   type MidsThemeMode,
 } from '../../design-system';
-import { getLocale, t, type Locale } from '../../i18n';
+import { getLocale, t, tIn, type Locale } from '../../i18n';
 import {
   INK_SEALS_CATALOG,
   INK_SEALS_LIST,
@@ -74,6 +75,14 @@ export function InkSealAlbumSheet({
   const styles = SEAL_ALBUM_STYLES_BY_THEME[midsTheme.mode];
   const depthStyles = getHanjiDepthStyles(midsTheme.mode);
   const motionSpec = resolveMidsMotionSpec('sealStamp', { reduceMotion, quietMode: quiet });
+  const pressedStyle = getMidsStateStyle('pressed', midsTheme.mode);
+  const pressedMotionStyle = (pressed: boolean) =>
+    pressed
+      ? {
+          opacity: pressedStyle.opacity,
+          transform: !reduceMotion ? [{ scale: pressedStyle.scale }] : undefined,
+        }
+      : undefined;
   const effectiveHaptics = hapticsEnabled && motionSpec.hapticsAllowed;
   const topOffset = Math.max(insets.top + 10, 58);
   const bottomOffset = Math.max(insets.bottom + 14, 38);
@@ -111,7 +120,8 @@ export function InkSealAlbumSheet({
                 });
                 onBackToMaru();
               }}
-              style={styles.backBtn}
+              style={({ pressed }) => [styles.backBtn, pressedMotionStyle(pressed)]}
+              hitSlop={4}
               accessibilityRole="button"
               accessibilityLabel={t('phase1.common.backMaru')}
               testID="phase4-seals-back-btn"
@@ -138,17 +148,31 @@ export function InkSealAlbumSheet({
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
-        {INK_SEAL_CATEGORIES.map((category) => {
+        {INK_SEAL_CATEGORIES.map((category, catIdx) => {
           const categorySeals = INK_SEALS_LIST.filter((s) => s.category === category);
+          const categoryUnlockedCount = categorySeals.filter(
+            (s) => inkSeals.unlockedAtById[s.id] !== undefined,
+          ).length;
           return (
             <View
               key={category}
-              style={styles.categorySection}
+              style={[styles.categorySection, catIdx === 0 && styles.categorySectionFirst]}
               testID={`phase4-seal-category-${category}`}
             >
-              <KText style={styles.categoryHeading} serif="title">
-                {getInkSealCategoryLabel(category, activeLocale)}
-              </KText>
+              <View style={styles.categoryHeaderRow}>
+                <KText style={styles.categoryHeading} serif="title">
+                  {getInkSealCategoryLabel(category, activeLocale)}
+                </KText>
+                <KText
+                  style={styles.categoryCount}
+                  testID={`phase4-seal-cat-count-${category}`}
+                >
+                  {tIn(activeLocale, 'phase4.seals.categoryCount', {
+                    count: categoryUnlockedCount,
+                    total: categorySeals.length,
+                  })}
+                </KText>
+              </View>
 
               <View style={styles.gridRow}>
                 {categorySeals.map((spec, idx) => {
@@ -174,7 +198,11 @@ export function InkSealAlbumSheet({
                             setStampPulseKey((k) => k + 1);
                           }
                         }}
-                        style={[styles.sealCell, active && styles.sealCellSelected]}
+                        style={({ pressed }) => [
+                          styles.sealCell,
+                          active && styles.sealCellSelected,
+                          pressedMotionStyle(pressed),
+                        ]}
                         accessibilityRole="button"
                         accessibilityState={{ selected: active }}
                         accessibilityLabel={t('phase4.seals.cellA11y', {
@@ -226,9 +254,11 @@ export function InkSealAlbumSheet({
                             style={styles.sealEmpty}
                             testID={`phase4-seal-emblem-locked-${spec.id}`}
                           >
-                            <KText style={styles.sealEmptyText} numberOfLines={1}>
-                              {t('phase4.seals.emptySlot')}
-                            </KText>
+                            <View style={styles.sealEmptyInner}>
+                              <KText style={styles.sealEmptyGlyph} serif="title" numberOfLines={1}>
+                                {spec.glyph}
+                              </KText>
+                            </View>
                           </View>
                         )}
                         <KText
@@ -291,6 +321,7 @@ function createSealAlbumStyles(mode: MidsThemeMode) {
       backgroundColor: colors.surface.paper.hex,
     },
     headerOuter: {
+      backgroundColor: colors.surface.ribbonSolid.hex,
       borderTopWidth: 1,
       borderBottomWidth: 1,
       borderColor: colors.border.rule.hex,
@@ -348,21 +379,35 @@ function createSealAlbumStyles(mode: MidsThemeMode) {
       paddingHorizontal: 14,
       paddingTop: 4,
       paddingBottom: 14,
-      gap: 10,
+      gap: 4,
     },
     categorySection: {
-      borderTopWidth: 1,
-      borderBottomWidth: 1,
+      borderBottomWidth: StyleSheet.hairlineWidth,
       borderColor: colors.border.rule.hex,
-      paddingVertical: 6,
+      paddingVertical: 8,
       gap: 6,
+    },
+    categorySectionFirst: {
+      borderTopWidth: 1,
+    },
+    categoryHeaderRow: {
+      flexDirection: 'row',
+      alignItems: 'baseline',
+      justifyContent: 'space-between',
+      paddingHorizontal: 2,
+      gap: 8,
     },
     categoryHeading: {
       fontFamily: SERIF,
       fontSize: 13,
       color: colors.ink.primary.hex,
       letterSpacing: track.serif(13),
-      paddingHorizontal: 2,
+    },
+    categoryCount: {
+      fontFamily: SANS,
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.ink.secondary.hex,
     },
     gridRow: {
       flexDirection: 'row',
@@ -421,19 +466,28 @@ function createSealAlbumStyles(mode: MidsThemeMode) {
       width: 44,
       height: 44,
       borderRadius: 3,
+      padding: 3,
       borderWidth: 1,
-      borderStyle: 'dashed',
-      borderColor: colors.border.default.hex,
+      borderColor: colors.border.hairline.hex,
       backgroundColor: colors.surface.inkwell.hex,
       alignItems: 'center',
       justifyContent: 'center',
-      paddingHorizontal: 2,
     },
-    sealEmptyText: {
-      fontFamily: SANS,
-      fontSize: 10,
-      fontWeight: '600',
-      color: colors.ink.secondary.hex,
+    sealEmptyInner: {
+      flex: 1,
+      width: '100%',
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.border.rule.hex,
+      borderRadius: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    sealEmptyGlyph: {
+      fontFamily: SERIF,
+      fontSize: 13,
+      color: colors.ink.muted.hex,
+      opacity: 0.24,
+      letterSpacing: 1,
     },
     sealTitle: {
       fontFamily: SANS,

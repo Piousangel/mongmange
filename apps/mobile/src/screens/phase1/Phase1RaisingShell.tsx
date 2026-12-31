@@ -5,8 +5,8 @@
 // - [M-3] quiet(K3 위기/애도 가드)를 전 하위 뷰(Maru · Sheet · Outing · Growth)에 일관 전파한다.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { getMidsTheme, type MidsThemeMode } from '../../design-system';
-import { getLocale, t, type Locale } from '../../i18n';
+import { MIDS_DURATIONS, getMidsTheme, type MidsThemeMode } from '../../design-system';
+import { getLocale, t, tIn, type Locale } from '../../i18n';
 import {
   INK_STONE_CATALOG,
   OUTING_DESTINATIONS,
@@ -19,6 +19,7 @@ import {
   replaceNightRitualEntriesSync,
   resolveAppliedPostcardSeal,
   resolveDefaultStorage,
+  resolveSeasonalMicroMoment,
   restoreHanjiArchiveBackup,
   saveNightRitualEntrySync,
   toLocalDateKey,
@@ -54,17 +55,20 @@ import {
 import { FirstMeetingScrollOverlay } from '../../raising/FirstMeetingScrollOverlay';
 import { HanjiDreamPostcardSheet } from '../../raising/HanjiDreamPostcardSheet';
 import { HanjiMemoryArchiveSheet } from '../../raising/HanjiMemoryArchiveSheet';
+import { getSafeBackHandler, getSafePlatformOS } from '../../ui/rnRuntimeSafe';
 import { syncWidgetValue } from '../../widget/sync';
 import {
   HanjiCrossfadeStage,
   NightHanjiSlumberView,
   NightInkstoneRitualView,
 } from '../phase2';
+import { phase2Sensory } from '../phase2/phase2Sensory';
 import { BojagiOutingView, OutingReturnPostcardView } from './BojagiOutingView';
 import { GrowthBranchesView } from './GrowthBranchesView';
 import { InkSealAlbumSheet } from './InkSealAlbumSheet';
 import { MaruHomeView, getReturnWelcomeKey } from './MaruHomeView';
 import { RefreshmentCareSheet } from './RefreshmentCareSheet';
+import { prefetchPhaseArtworks } from './phase1Assets';
 import {
   localizeActionReaction,
   localizeCastName,
@@ -183,6 +187,36 @@ export function resolveFirstMeetingSessionState(input: {
   };
 }
 
+/** [Wave 2A R2 M-1] 첫 만남 두루마리 노출 중에는 낙관 해금 알림 자동 소멸 타이머를 보류한다 */
+export function shouldArmSealUnlockDismissTimer(input: {
+  readonly effectiveQuiet: boolean;
+  readonly view: Phase1ViewMode;
+  readonly showOnboardingOverlay: boolean;
+  readonly latestUnlockedSealId: InkSealId | null;
+}): boolean {
+  return (
+    !input.effectiveQuiet &&
+    input.view === 'maru' &&
+    !input.showOnboardingOverlay &&
+    input.latestUnlockedSealId !== null
+  );
+}
+
+export type Phase1HardwareBackAction =
+  | 'close_replay_onboarding'
+  | 'return_to_maru'
+  | 'passthrough';
+
+/** [Wave 2A R2 M-3] Android 하드웨어 뒤로가기 동작 판정: 리플레이 닫기 -> 하위 뷰에서 마루 복귀 -> 마루에서 OS 전달 */
+export function resolvePhase1HardwareBackAction(input: {
+  readonly view: Phase1ViewMode;
+  readonly replayOnboardingOpen: boolean;
+}): Phase1HardwareBackAction {
+  if (input.replayOnboardingOpen) return 'close_replay_onboarding';
+  if (input.view !== 'maru') return 'return_to_maru';
+  return 'passthrough';
+}
+
 export interface Phase1RaisingShellProps {
   readonly store?: Phase1RaisingStore;
   readonly nightStorage?: KeyValueStore;
@@ -272,6 +306,11 @@ export function Phase1RaisingShell({
   const [dismissedWelcomeKey, setDismissedWelcomeKey] = useState<string | null>(null);
   const [refreshmentPulseKey, setRefreshmentPulseKey] = useState<number>(0);
   const [carePulseKey, setCarePulseKey] = useState<number>(0);
+  const [directPetCount, setDirectPetCount] = useState<number>(0);
+  const [replayOnboardingSession, setReplayOnboardingSession] = useState<{
+    readonly key: number;
+    readonly storage: KeyValueStore;
+  } | null>(null);
 
   const reduceMotionRef = useRef(reduceMotion);
   reduceMotionRef.current = reduceMotion;
@@ -309,8 +348,55 @@ export function Phase1RaisingShell({
     return () => undefined;
   }, [effectiveQuiet, view]);
 
+  // [Wave 2A R2 H-3] Clear replay onboarding session immediately when quiet/K3 activates (no zombie re-appearance)
+  useEffect(() => {
+    if (effectiveQuiet && replayOnboardingSession !== null) {
+      setReplayOnboardingSession(null);
+    }
+    return () => undefined;
+  }, [effectiveQuiet, replayOnboardingSession]);
+
+  // [Wave 2A R2 M-3] Android hardware BackHandler: close replay or return from subviews to maru without exiting app
+  const backStateRef = useRef<{
+    readonly view: Phase1ViewMode;
+    readonly replayOpen: boolean;
+  }>({ view, replayOpen: replayOnboardingSession !== null });
+  backStateRef.current = { view, replayOpen: replayOnboardingSession !== null };
+
+  useEffect(() => {
+    if (getSafePlatformOS() !== 'android') {
+      return () => undefined;
+    }
+    const bh = getSafeBackHandler();
+    if (!bh) {
+      return () => undefined;
+    }
+    const sub = bh.addEventListener('hardwareBackPress', () => {
+      const action = resolvePhase1HardwareBackAction({
+        view: backStateRef.current.view,
+        replayOnboardingOpen: backStateRef.current.replayOpen,
+      });
+      if (action === 'close_replay_onboarding') {
+        setReplayOnboardingSession(null);
+        return true;
+      }
+      if (action === 'return_to_maru') {
+        if (backStateRef.current.view === 'postcard') {
+          setLastReceipt(null);
+        }
+        setView('maru');
+        return true;
+      }
+      return false;
+    });
+    return () => {
+      sub.remove();
+    };
+  }, []);
+
   useEffect(
     () => () => {
+      phase2Sensory.disposeAllOneshots();
       if (ownedChoreographerRef.current) {
         ownedChoreographerRef.current.dispose();
         ownedChoreographerRef.current = null;
@@ -320,6 +406,16 @@ export function Phase1RaisingShell({
     },
     [injectedChoreographer],
   );
+
+  // LOW-1: Non-blocking local artwork pre-warm after shell settles so postcards & night scenes open instantly
+  useEffect(() => {
+    const id = setTimeout(() => {
+      prefetchPhaseArtworks();
+    }, 120);
+    return () => {
+      clearTimeout(id);
+    };
+  }, []);
   const resolvedNightStorage = useMemo(
     () => nightStorage ?? resolveDefaultStorage(),
     [nightStorage],
@@ -388,7 +484,8 @@ export function Phase1RaisingShell({
     }
   };
 
-  const { enterMaru, recordNightSlumber } = raising;
+  const { enterMaru, recordNightSlumber, dismissSealNotice } = raising;
+  const latestUnlockedSealId = raising.latestUnlockedSeal?.id ?? null;
   const liveNowMsRef = useRef(liveNowMs);
   liveNowMsRef.current = liveNowMs;
   const lastMaruEvalKeyRef = useRef<string | null>(null);
@@ -436,9 +533,10 @@ export function Phase1RaisingShell({
   }, [view, recordNightSlumber, effectiveQuiet]);
 
   const handleSelectWeatherMood = (mood: ManualWeatherMood) => {
+    const nowTs = actionNow();
     setLocalWeather(mood);
     onSelectWeatherMood?.(mood);
-    const tr = raising.recordWeatherMood(mood, actionNow());
+    const tr = raising.recordWeatherMood(mood, nowTs);
     if (
       !effectiveQuiet &&
       tr.effect.type === 'inkSealsEvaluated' &&
@@ -446,6 +544,55 @@ export function Phase1RaisingShell({
     ) {
       onInkSealUnlockedRef.current?.(tr.effect.newlyUnlockedIds);
     }
+    if (!effectiveQuiet) {
+      const nextMoment = resolveSeasonalMicroMoment({
+        nowMs: nowTs,
+        tzOffsetMin: resolvedTzOffsetMin,
+        weather: mood,
+        locale: activeLocale,
+        reduceMotion,
+        quietMode: false,
+      });
+      setReactionLine(nextMoment.poeticLine);
+    }
+  };
+
+  const PET_REACTION_KEYS = [
+    'phase1.maru.petReaction.1',
+    'phase1.maru.petReaction.2',
+    'phase1.maru.petReaction.3',
+    'phase1.maru.petReaction.4',
+    'phase1.maru.petReaction.5',
+    'phase1.maru.petReaction.6',
+  ] as const;
+
+  const handleDirectPetMongmangi = () => {
+    if (effectiveQuiet) return;
+    const prevSeals = raising.inkSeals;
+    const tr = raising.gentleCare('pat_head', actionNow());
+    notifyNewlyUnlocked(prevSeals, tr.state.inkSeals);
+    const nextIdx = directPetCount % PET_REACTION_KEYS.length;
+    setDirectPetCount((c) => c + 1);
+    setReactionLine(tIn(activeLocale, PET_REACTION_KEYS[nextIdx]!));
+  };
+
+  const handleReplayFirstMeeting = () => {
+    if (effectiveQuiet) return;
+    const mem = new Map<string, string>();
+    const replayStorage: KeyValueStore = {
+      getString: (k) => mem.get(k),
+      set: (k, v) => {
+        mem.set(k, v);
+      },
+      remove: (k) => {
+        mem.delete(k);
+      },
+    };
+    setReplayOnboardingSession((prev) => ({
+      key: (prev?.key ?? 0) + 1,
+      storage: replayStorage,
+    }));
+    setView('maru');
   };
 
   const currentWelcomeKey = getReturnWelcomeKey(raising.returnWelcome);
@@ -508,7 +655,30 @@ export function Phase1RaisingShell({
     }
   }, [onboardingDecision.nextLatched, onboardingSessionLatched]);
 
-  const showOnboardingOverlay = onboardingDecision.showOverlay;
+  const showOnboardingOverlay =
+    onboardingDecision.showOverlay ||
+    (!effectiveQuiet && view === 'maru' && replayOnboardingSession !== null);
+
+  // [Wave 2A R2 M-1] Auto-settle hanji ink seal unlock ribbon after calm viewing window (4.6s),
+  // paused while FirstMeetingScrollOverlay is open so the first seal notice never evaporates behind the scroll.
+  useEffect(() => {
+    if (
+      !shouldArmSealUnlockDismissTimer({
+        effectiveQuiet,
+        view,
+        showOnboardingOverlay,
+        latestUnlockedSealId,
+      })
+    ) {
+      return () => undefined;
+    }
+    const id = setTimeout(() => {
+      dismissSealNotice();
+    }, MIDS_DURATIONS.webGreetingHold);
+    return () => {
+      clearTimeout(id);
+    };
+  }, [effectiveQuiet, view, showOnboardingOverlay, latestUnlockedSealId, dismissSealNotice]);
 
   const firstMeetingClockNow = (): number =>
     initialNowMs !== undefined
@@ -535,6 +705,19 @@ export function Phase1RaisingShell({
     if (tr.effect.type === 'actionApplied' && tr.effect.ok && tr.effect.result) {
       setReactionLine(localizeActionReaction(id, activeLocale));
     }
+  };
+
+  // [Wave 2A R2 H-3] Pure replay-mode callbacks: preserve visual & dialogue delight without mutating store
+  const handleReplayFirstMeetingPet = () => {
+    if (effectiveQuiet) return;
+    setCarePulseKey((k) => k + 1);
+    setReactionLine(localizeActionReaction('pat_head', activeLocale));
+  };
+
+  const handleReplayFirstMeetingTea = (id: RefreshmentId) => {
+    if (effectiveQuiet) return;
+    setRefreshmentPulseKey((k) => k + 1);
+    setReactionLine(localizeActionReaction(id, activeLocale));
   };
 
   // [M-1] toRaisingWidgetSnapshot -> syncWidgetValue 실제 위젯 동기화(clock.tzOffsetMin · locale · quiet · 밤 먹빛 유지)
@@ -633,6 +816,18 @@ export function Phase1RaisingShell({
   const handleClaimOuting = () => {
     const prevSeals = raising.inkSeals;
     const tr = raising.claimOuting(actionNow());
+    notifyNewlyUnlocked(prevSeals, tr.state.inkSeals);
+    if (tr.effect.type === 'outingClaimed' && tr.effect.result.ok) {
+      setLastReceipt(tr.effect.result.receipt);
+      setPostcardDest(tr.effect.result.receipt.destinationId);
+      setView('postcard');
+    }
+  };
+
+  const handleWelcomeOutingNow = () => {
+    if (effectiveQuiet) return;
+    const prevSeals = raising.inkSeals;
+    const tr = raising.welcomeOutingHome(actionNow());
     notifyNewlyUnlocked(prevSeals, tr.state.inkSeals);
     if (tr.effect.type === 'outingClaimed' && tr.effect.result.ok) {
       setLastReceipt(tr.effect.result.receipt);
@@ -868,6 +1063,7 @@ export function Phase1RaisingShell({
               onOpenArchive={() => setView('archive')}
               onOpenDreamPostcard={effectiveQuiet ? undefined : () => setView('dream_postcard')}
               onGreetVisitor={handleGreetVisitor}
+              onPetMongmangi={handleDirectPetMongmangi}
               onCycleDialogue={handleCycleDialogue}
               onDismissReturnWelcome={handleDismissReturnWelcome}
               onSelectWeatherMood={handleSelectWeatherMood}
@@ -875,7 +1071,8 @@ export function Phase1RaisingShell({
             />
             {showOnboardingOverlay && (
               <FirstMeetingScrollOverlay
-                storage={resolvedOnboardingStorage}
+                key={replayOnboardingSession ? `replay-${replayOnboardingSession.key}` : 'initial-onboarding'}
+                storage={replayOnboardingSession ? replayOnboardingSession.storage : resolvedOnboardingStorage}
                 choreographer={activeChoreographer}
                 locale={activeLocale}
                 reduceMotion={reduceMotion}
@@ -884,11 +1081,19 @@ export function Phase1RaisingShell({
                 hapticsEnabled={hapticsEnabled}
                 themeMode={resolvedDayThemeMode}
                 now={firstMeetingClockNow}
-                onApplyFirstPet={handleFirstMeetingPet}
-                onApplyFirstTea={handleFirstMeetingTea}
+                onApplyFirstPet={
+                  replayOnboardingSession ? handleReplayFirstMeetingPet : handleFirstMeetingPet
+                }
+                onApplyFirstTea={
+                  replayOnboardingSession ? handleReplayFirstMeetingTea : handleFirstMeetingTea
+                }
                 onComplete={() => {
-                  setOnboardingSessionOpen(false);
-                  setOnboardingSessionLatched(false);
+                  if (replayOnboardingSession) {
+                    setReplayOnboardingSession(null);
+                  } else {
+                    setOnboardingSessionOpen(false);
+                    setOnboardingSessionLatched(false);
+                  }
                 }}
               />
             )}
@@ -928,6 +1133,7 @@ export function Phase1RaisingShell({
             locale={activeLocale}
             onDepartOuting={handleDepartOuting}
             onClaimOuting={handleClaimOuting}
+            onWelcomeOutingNow={handleWelcomeOutingNow}
             onOpenPostcard={handleOpenPostcard}
             onBackToMaru={() => setView('maru')}
           />
@@ -981,6 +1187,9 @@ export function Phase1RaisingShell({
             onRestoreBackup={handleRestoreArchiveBackup}
             onCrisisTriggered={triggerNightCrisisGuard}
             onOpenDreamPostcard={effectiveQuiet ? undefined : () => setView('dream_postcard')}
+            onOpenNightRitual={() => setView('night_ritual')}
+            onOpenBojagi={() => setView('outing')}
+            onReplayFirstMeeting={effectiveQuiet ? undefined : handleReplayFirstMeeting}
             onBackToMaru={() => setView('maru')}
           />
         )}

@@ -9,6 +9,7 @@ import {
   MIDS_RADIUS,
   MIDS_SPACING,
   MIDS_STONE_INKS,
+  getMidsStateStyle,
   getMidsTheme,
   resolveMidsMotionSpec,
   type MidsThemeMode,
@@ -79,6 +80,7 @@ export interface MaruHomeViewProps {
   readonly onOpenArchive?: () => void;
   readonly onOpenDreamPostcard?: () => void;
   readonly onGreetVisitor: (friendId: MungsilVisitorId) => void;
+  readonly onPetMongmangi?: () => void;
   readonly onCycleDialogue?: () => void;
   readonly onDismissReturnWelcome?: () => void;
   readonly onSelectWeatherMood?: (mood: ManualWeatherMood) => void;
@@ -153,12 +155,14 @@ export function MaruHomeView({
   onOpenArchive,
   onOpenDreamPostcard,
   onGreetVisitor,
+  onPetMongmangi,
   onCycleDialogue,
   onDismissReturnWelcome,
   onSelectWeatherMood,
   onBackToClassic,
 }: MaruHomeViewProps) {
   const [dismissedWelcomeKey, setDismissedWelcomeKey] = useState<string | null>(null);
+  const [petThrottleBox] = useState<{ lastAt: number }>(() => ({ lastAt: 0 }));
   const insets = useSafeAreaInsets();
   const dims = useWindowDimensions();
   const viewportW = dims.width > 0 ? dims.width : 390;
@@ -167,6 +171,14 @@ export function MaruHomeView({
   const midsTheme = getMidsTheme(themeMode);
   const styles = MARU_STYLES_BY_THEME[midsTheme.mode];
   const depthStyles = getHanjiDepthStyles(midsTheme.mode);
+  const pressedSpec = getMidsStateStyle('pressed', midsTheme.mode);
+  const pressedMotionStyle = (pressed: boolean) =>
+    pressed
+      ? {
+          opacity: pressedSpec.opacity,
+          transform: reduceMotion ? undefined : [{ scale: pressedSpec.scale }],
+        }
+      : undefined;
   const maruMotionSpec = resolveMidsMotionSpec('petSquash', {
     reduceMotion,
     quietMode: quiet,
@@ -241,9 +253,15 @@ export function MaruHomeView({
         ? localizeVisitorGreeting(primaryVisitor.friendId, primaryVisitor.greetingLine, activeLocale)
         : t('phase1.maru.quietLine'));
 
+  // LOW-2: On bright daytime Maru with clear weather, avoid paradoxical "동지 · 밤" label at late-night clock hours
+  const resolvedMomentTitle =
+    seasonalMoment && weatherMood === 'clear' && seasonalMoment.timeSlot === 'night'
+      ? `${activeLocale === 'en' ? seasonalMoment.solarTerm.enName : seasonalMoment.solarTerm.koName} · ${tIn(activeLocale, 'phase1.maru.dayClearLabel')}`
+      : seasonalMoment?.title;
+
   const dayMetaLine =
-    !quiet && seasonalMoment
-      ? `${t('phase1.maru.dayMeta', { stage: stageLabel, days: displayDays })} · ${seasonalMoment.title}`
+    !quiet && resolvedMomentTitle
+      ? `${t('phase1.maru.dayMeta', { stage: stageLabel, days: displayDays })} · ${resolvedMomentTitle}`
       : t('phase1.maru.dayMeta', { stage: stageLabel, days: displayDays });
 
   const ambientTintHex = seasonalMoment?.ambient.tintHex ?? midsTheme.colors.surface.paper.hex;
@@ -254,6 +272,27 @@ export function MaruHomeView({
       : Number(Math.max(0.06, Math.min(0.24, (1 - rawLight) * 0.35 + 0.06)).toFixed(2));
 
   const hasReadyOuting = !quiet && outingStatus.phase === 'ready_to_claim';
+
+  const handleDirectMaruPet = (lx: number, ly: number) => {
+    livingMotion.triggerPet(petZoneBounds.x + lx, petZoneBounds.y + ly, petZoneBounds, true);
+    if (!onPetMongmangi) return;
+    const nowTs = Date.now();
+    if (nowTs - petThrottleBox.lastAt < 420) return;
+    petThrottleBox.lastAt = nowTs;
+    onPetMongmangi();
+  };
+
+  const handleCycleCourtyardWeather = () => {
+    if (quiet || !onSelectWeatherMood) return;
+    phase2Sensory.triggerSensory('gentle_touch', {
+      quiet,
+      audioEnabled,
+      hapticsEnabled: effectiveHaptics,
+    });
+    const idx = MANUAL_WEATHER_MOODS.indexOf(weatherMood);
+    const nextMood = MANUAL_WEATHER_MOODS[(idx + 1) % MANUAL_WEATHER_MOODS.length]!;
+    onSelectWeatherMood(nextMood);
+  };
 
   return (
     <View style={styles.root} testID="phase1-maru-home">
@@ -278,11 +317,12 @@ export function MaruHomeView({
         reduceMotion={reduceMotion}
       />
 
-      {/* 낮 마루 화로 효과: 소반 찻잔 찻김 2가닥(4.4s) + 창호지 마당 햇살 꽃잎 티끌 2개(0px 가림) */}
+      {/* 낮 마루 화로 효과: 소반 찻잔 찻김 2가닥(4.4s) + 창호지 마당 5날씨 자연 결(0px 가림 · reduceMotion 정적 보존) */}
       <MaruAmbientCraftLayer
         viewportW={viewportW}
         viewportH={viewportH}
-        quiet={quiet || reduceMotion}
+        weatherMood={weatherMood}
+        quiet={quiet}
         reduceMotionOverride={reduceMotion}
         themeMode={midsTheme.mode}
       />
@@ -294,7 +334,7 @@ export function MaruHomeView({
           onResponderMove={(evt) => {
             const lx = evt?.nativeEvent?.locationX ?? petZoneBounds.width * 0.5;
             const ly = evt?.nativeEvent?.locationY ?? petZoneBounds.height * 0.5;
-            livingMotion.triggerPet(petZoneBounds.x + lx, petZoneBounds.y + ly, petZoneBounds, true);
+            handleDirectMaruPet(lx, ly);
           }}
           style={[
             styles.maruPetZone,
@@ -311,7 +351,7 @@ export function MaruHomeView({
             onPress={(evt) => {
               const lx = evt?.nativeEvent?.locationX ?? petZoneBounds.width * 0.5;
               const ly = evt?.nativeEvent?.locationY ?? petZoneBounds.height * 0.5;
-              livingMotion.triggerPet(petZoneBounds.x + lx, petZoneBounds.y + ly, petZoneBounds, true);
+              handleDirectMaruPet(lx, ly);
             }}
             style={styles.maruPetTouchFill}
             accessibilityRole="button"
@@ -333,7 +373,8 @@ export function MaruHomeView({
         themeMode={midsTheme.mode}
       />
 
-      {/* 상단 비-폼 한지 리본 (top >= 58px) */}
+      {/* 상단 비-폼 한지 리본 + 유틸리티 칩 행 (top >= 58px · overlayOpen 시 비노출 · 하단 폭솜 시야 100% 확보) */}
+      {!overlayOpen && (
       <View style={[styles.topRibbonWrap, { top: topOffset }]} testID="phase1-top-hud">
         <View style={[styles.topRibbonOuter, depthStyles.ribbonOuter]}>
           <View style={[styles.topRibbonInner, depthStyles.innerHighlight]}>
@@ -348,7 +389,7 @@ export function MaruHomeView({
                     });
                     onBackToClassic();
                   }}
-                  style={styles.backStudyBtn}
+                  style={({ pressed }) => [styles.backStudyBtn, pressedMotionStyle(pressed)]}
                   accessibilityRole="button"
                   accessibilityLabel={t('phase1.common.backStudy')}
                   testID="phase1-back-classic-btn"
@@ -356,14 +397,33 @@ export function MaruHomeView({
                   <KText style={styles.backStudyText}>{t('phase1.common.backStudy')}</KText>
                 </Pressable>
               )}
-              <View style={styles.roleBlock}>
-                <KText style={styles.dayMetaText} numberOfLines={1} testID="phase3-seasonal-meta">
-                  {dayMetaLine}
-                </KText>
-                <KText style={styles.roleTitleText} serif="title" numberOfLines={1} testID="phase1-role-title">
-                  {roleTitle}
-                </KText>
-              </View>
+              {!quiet && onSelectWeatherMood ? (
+                <Pressable
+                  onPress={handleCycleCourtyardWeather}
+                  style={({ pressed }) => [styles.roleBlock, pressedMotionStyle(pressed)]}
+                  accessibilityRole="button"
+                  accessibilityLabel={tIn(activeLocale, 'phase1.maru.seasonalCycleA11y', {
+                    meta: dayMetaLine,
+                  })}
+                  testID="phase3-seasonal-meta-btn"
+                >
+                  <KText style={styles.dayMetaText} numberOfLines={1} testID="phase3-seasonal-meta">
+                    {dayMetaLine}
+                  </KText>
+                  <KText style={styles.roleTitleText} serif="title" numberOfLines={1} testID="phase1-role-title">
+                    {roleTitle}
+                  </KText>
+                </Pressable>
+              ) : (
+                <View style={styles.roleBlock}>
+                  <KText style={styles.dayMetaText} numberOfLines={1} testID="phase3-seasonal-meta">
+                    {dayMetaLine}
+                  </KText>
+                  <KText style={styles.roleTitleText} serif="title" numberOfLines={1} testID="phase1-role-title">
+                    {roleTitle}
+                  </KText>
+                </View>
+              )}
             </View>
 
             {/* 우측 찻향(찻잔 3칸) · 마음 온기(매화 3칸) 비-폼 기호 */}
@@ -416,125 +476,135 @@ export function MaruHomeView({
             </View>
           </View>
         </View>
-      </View>
 
-      {/* 하단 낙관 띠 + 수동 날씨 띠 + 대사 띠 + 우측 48x48 주홍 낙관 + 1열 이중 먹선 한지 도크 (bottom >= 38px) */}
-      {!overlayOpen && (
-        <View style={[styles.bottomBand, { bottom: bottomOffset }]} testID="phase1-maru-bottom">
-          {(onOpenSeals || onOpenArchive || (!quiet && onOpenDreamPostcard) || (!quiet && latestUnlockedSeal)) && (
-            <View style={styles.sealBarRow}>
-              {!quiet && latestUnlockedSeal ? (
-                <Pressable
-                  onPress={() => {
-                    phase2Sensory.triggerSensory('gentle_touch', {
-                      quiet: quiet || reduceMotion,
-                      audioEnabled,
-                      hapticsEnabled: effectiveHaptics,
-                    });
-                    onDismissSealNotice?.();
-                  }}
-                  style={styles.sealUnlockRibbon}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('phase4.seals.unlockNoticeA11y', {
+        {(onOpenSeals || onOpenArchive || (!quiet && onOpenDreamPostcard) || (!quiet && latestUnlockedSeal)) && (
+          <View style={styles.sealBarRow} testID="phase4-seal-bar-row">
+            {!quiet && latestUnlockedSeal ? (
+              <Pressable
+                onPress={() => {
+                  phase2Sensory.triggerSensory('gentle_touch', {
+                    quiet: quiet || reduceMotion,
+                    audioEnabled,
+                    hapticsEnabled: effectiveHaptics,
+                  });
+                  onDismissSealNotice?.();
+                }}
+                style={({ pressed }) => [styles.sealUnlockRibbon, pressedMotionStyle(pressed)]}
+                accessibilityRole="button"
+                accessibilityLabel={t('phase4.seals.unlockNoticeA11y', {
+                  title: getInkSealTitle(latestUnlockedSeal, activeLocale),
+                })}
+                testID="phase4-seal-unlock-ribbon"
+              >
+                <View style={styles.sealUnlockDot} />
+                <KText style={styles.sealUnlockText} numberOfLines={1}>
+                  {t('phase4.seals.unlockNotice', {
+                    glyph: latestUnlockedSeal.glyph,
                     title: getInkSealTitle(latestUnlockedSeal, activeLocale),
                   })}
-                  testID="phase4-seal-unlock-ribbon"
-                >
-                  <View style={styles.sealUnlockDot} />
-                  <KText style={styles.sealUnlockText} numberOfLines={1}>
-                    {t('phase4.seals.unlockNotice', {
-                      glyph: latestUnlockedSeal.glyph,
-                      title: getInkSealTitle(latestUnlockedSeal, activeLocale),
-                    })}
-                  </KText>
-                </Pressable>
-              ) : (
-                <View style={styles.sealBarSpacer} />
-              )}
+                </KText>
+              </Pressable>
+            ) : (
+              <View style={styles.sealBarSpacer} />
+            )}
 
-              {!quiet && onOpenDreamPostcard && (
-                <Pressable
-                  onPress={() => {
-                    phase2Sensory.triggerSensory('gentle_touch', {
-                      quiet: quiet || reduceMotion,
-                      audioEnabled,
-                      hapticsEnabled: effectiveHaptics,
-                    });
-                    onOpenDreamPostcard();
-                  }}
-                  style={styles.sealAlbumBtn}
-                  accessibilityRole="button"
-                  accessibilityLabel={tIn(activeLocale, 'phase9.postcard.openBtnA11y')}
-                  testID="phase9-maru-open-postcard-btn"
+            {!quiet && !latestUnlockedSeal && onOpenDreamPostcard && (
+              <Pressable
+                onPress={() => {
+                  phase2Sensory.triggerSensory('gentle_touch', {
+                    quiet: quiet || reduceMotion,
+                    audioEnabled,
+                    hapticsEnabled: effectiveHaptics,
+                  });
+                  onOpenDreamPostcard();
+                }}
+                style={({ pressed }) => [styles.sealAlbumBtn, pressedMotionStyle(pressed)]}
+                hitSlop={4}
+                accessibilityRole="button"
+                accessibilityLabel={tIn(activeLocale, 'phase9.postcard.openBtnA11y')}
+                testID="phase9-maru-open-postcard-btn"
+              >
+                <KText
+                  style={styles.sealAlbumBtnText}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.85}
                 >
-                  <KText
-                    style={styles.sealAlbumBtnText}
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.85}
-                  >
-                    {tIn(activeLocale, 'phase9.postcard.openBtn')}
-                  </KText>
-                </Pressable>
-              )}
+                  {tIn(activeLocale, 'phase9.postcard.openBtn')}
+                </KText>
+              </Pressable>
+            )}
 
-              {onOpenArchive && (
-                <Pressable
-                  onPress={() => {
-                    phase2Sensory.triggerSensory('gentle_touch', {
-                      quiet: quiet || reduceMotion,
-                      audioEnabled,
-                      hapticsEnabled: effectiveHaptics,
-                    });
-                    onOpenArchive();
-                  }}
-                  style={styles.sealAlbumBtn}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('phase6.archive.openBtnA11y', {
-                    count: archiveRecordCount,
-                  })}
-                  testID="phase6-open-archive-btn"
+            {(quiet || !latestUnlockedSeal) && onOpenArchive && (
+              <Pressable
+                onPress={() => {
+                  phase2Sensory.triggerSensory('gentle_touch', {
+                    quiet: quiet || reduceMotion,
+                    audioEnabled,
+                    hapticsEnabled: effectiveHaptics,
+                  });
+                  onOpenArchive();
+                }}
+                style={({ pressed }) => [styles.sealAlbumBtn, pressedMotionStyle(pressed)]}
+                hitSlop={4}
+                accessibilityRole="button"
+                accessibilityLabel={t('phase6.archive.openBtnA11y', {
+                  count: archiveRecordCount,
+                })}
+                testID="phase6-open-archive-btn"
+              >
+                <KText
+                  style={styles.sealAlbumBtnText}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.85}
                 >
-                  <KText
-                    style={styles.sealAlbumBtnText}
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.85}
-                  >
-                    {t('phase6.archive.openBtn', { count: archiveRecordCount })}
-                  </KText>
-                </Pressable>
-              )}
+                  {t('phase6.archive.openBtn', { count: archiveRecordCount })}
+                </KText>
+              </Pressable>
+            )}
 
-              {onOpenSeals && (
-                <Pressable
-                  onPress={() => {
-                    phase2Sensory.triggerSensory('seal_stamp', {
-                      quiet: quiet || reduceMotion,
-                      audioEnabled,
-                      hapticsEnabled: effectiveHaptics,
-                    });
-                    onOpenSeals();
-                  }}
-                  style={styles.sealAlbumBtn}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('phase4.seals.openBtnA11y', {
+            {onOpenSeals && (
+              <Pressable
+                onPress={() => {
+                  phase2Sensory.triggerSensory('seal_stamp', {
+                    quiet: quiet || reduceMotion,
+                    audioEnabled,
+                    hapticsEnabled: effectiveHaptics,
+                  });
+                  onOpenSeals();
+                }}
+                style={({ pressed }) => [styles.sealAlbumBtn, pressedMotionStyle(pressed)]}
+                hitSlop={4}
+                accessibilityRole="button"
+                accessibilityLabel={t('phase4.seals.openBtnA11y', {
+                  count: unlockedSealCount,
+                  total: totalSealCount,
+                })}
+                testID="phase4-open-seals-btn"
+              >
+                <View style={styles.sealAlbumMark} />
+                <KText
+                  style={styles.sealAlbumBtnText}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.85}
+                >
+                  {t('phase4.seals.openBtn', {
                     count: unlockedSealCount,
                     total: totalSealCount,
                   })}
-                  testID="phase4-open-seals-btn"
-                >
-                  <View style={styles.sealAlbumMark} />
-                  <KText style={styles.sealAlbumBtnText} numberOfLines={1}>
-                    {t('phase4.seals.openBtn', {
-                      count: unlockedSealCount,
-                      total: totalSealCount,
-                    })}
-                  </KText>
-                </Pressable>
-              )}
-            </View>
-          )}
+                </KText>
+              </Pressable>
+            )}
+          </View>
+        )}
+      </View>
+      )}
+
+      {/* 하단 슬림 날씨 띠 + 대사 띠 + 우측 48x48 주홍 도감 낙관 + 1열 이중 먹선 한지 도크 (bottom >= 38px) */}
+      {!overlayOpen && (
+        <View style={[styles.bottomBand, { bottom: bottomOffset }]} testID="phase1-maru-bottom">
           {!quiet && onSelectWeatherMood && (
             <View style={styles.weatherStrip} testID="phase3-weather-strip">
               {MANUAL_WEATHER_MOODS.map((mood) => {
@@ -551,7 +621,11 @@ export function MaruHomeView({
                       });
                       onSelectWeatherMood(mood);
                     }}
-                    style={[styles.weatherChip, active && styles.weatherChipActive]}
+                    style={({ pressed }) => [
+                      styles.weatherChip,
+                      active && styles.weatherChipActive,
+                      pressedMotionStyle(pressed),
+                    ]}
                     accessibilityRole="button"
                     accessibilityState={{ selected: active }}
                     accessibilityLabel={t('phase3.weather.a11y', { mood: moodLabel })}
@@ -586,7 +660,11 @@ export function MaruHomeView({
                 }
                 onCycleDialogue?.();
               }}
-              style={[styles.speechRibbon, depthStyles.speechElevation]}
+              style={({ pressed }) => [
+                styles.speechRibbon,
+                depthStyles.speechElevation,
+                pressedMotionStyle(pressed),
+              ]}
               accessibilityRole="button"
               accessibilityLabel={t('phase1.a11y.speech', { speaker: speakerTag, line: dialogueLine })}
               testID="phase1-maru-speech-ribbon"
@@ -603,7 +681,7 @@ export function MaruHomeView({
             </Pressable>
 
             <VermilionSealButton
-              label={t('phase1.common.sealMong')}
+              label={tIn(activeLocale, 'phase1.maru.sealGrowthLabel')}
               accessibilityLabel={t('phase1.maru.sealGrowthA11y')}
               onPress={onOpenGrowth}
               size={48}
@@ -628,12 +706,17 @@ export function MaruHomeView({
                   });
                   onOpenRefreshment();
                 }}
-                style={styles.dockItem}
+                style={({ pressed }) => [styles.dockItem, pressedMotionStyle(pressed)]}
                 accessibilityRole="button"
                 accessibilityLabel={t('phase1.maru.dock.refreshment')}
                 testID="phase1-dock-refreshment"
               >
-                <KText style={styles.dockItemText} numberOfLines={1}>
+                <KText
+                  style={styles.dockItemText}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.85}
+                >
                   {t('phase1.maru.dock.refreshment')}
                 </KText>
               </Pressable>
@@ -649,13 +732,18 @@ export function MaruHomeView({
                   });
                   onOpenOuting();
                 }}
-                style={styles.dockItem}
+                style={({ pressed }) => [styles.dockItem, pressedMotionStyle(pressed)]}
                 accessibilityRole="button"
                 accessibilityLabel={t('phase1.maru.dock.bojagi')}
                 testID="phase1-dock-bojagi"
               >
                 <View style={styles.dockLabelWrap}>
-                  <KText style={styles.dockItemText} numberOfLines={1}>
+                  <KText
+                    style={styles.dockItemText}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.85}
+                  >
                     {t('phase1.maru.dock.bojagi')}
                   </KText>
                   {hasReadyOuting && <View style={styles.readySealDot} />}
@@ -673,12 +761,17 @@ export function MaruHomeView({
                   });
                   onOpenCare();
                 }}
-                style={styles.dockItem}
+                style={({ pressed }) => [styles.dockItem, pressedMotionStyle(pressed)]}
                 accessibilityRole="button"
                 accessibilityLabel={t('phase1.maru.dock.care')}
                 testID="phase1-dock-care"
               >
-                <KText style={styles.dockItemText} numberOfLines={1}>
+                <KText
+                  style={styles.dockItemText}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.85}
+                >
                   {t('phase1.maru.dock.care')}
                 </KText>
               </Pressable>
@@ -696,12 +789,17 @@ export function MaruHomeView({
                       });
                       onOpenNightRitual();
                     }}
-                    style={styles.dockItem}
+                    style={({ pressed }) => [styles.dockItem, pressedMotionStyle(pressed)]}
                     accessibilityRole="button"
                     accessibilityLabel={t('phase1.maru.dock.nightRitual')}
                     testID="phase1-dock-night-ritual"
                   >
-                    <KText style={[styles.dockItemText, styles.dockNightText]} numberOfLines={1}>
+                    <KText
+                      style={[styles.dockItemText, styles.dockNightText]}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.85}
+                    >
                       {t('phase1.maru.dock.nightRitual')}
                     </KText>
                   </Pressable>
@@ -744,7 +842,7 @@ function buildMaruStyles(mode: MidsThemeMode) {
     },
     sealBarRow: {
       flexDirection: 'row',
-      flexWrap: 'wrap',
+      flexWrap: 'nowrap',
       alignItems: 'center',
       justifyContent: 'flex-end',
       gap: MIDS_SPACING.xs,
@@ -755,11 +853,12 @@ function buildMaruStyles(mode: MidsThemeMode) {
     sealUnlockRibbon: {
       flex: 1,
       minWidth: 160,
+      flexShrink: 1,
       minHeight: MIDS_SPACING.touchMin,
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 7,
-      paddingHorizontal: 10,
+      gap: 6,
+      paddingHorizontal: 8,
       backgroundColor: c.surface.ribbonSolid.hex,
       borderTopWidth: 1,
       borderBottomWidth: 1,
@@ -782,12 +881,12 @@ function buildMaruStyles(mode: MidsThemeMode) {
     sealAlbumBtn: {
       minWidth: MIDS_SPACING.touchMin,
       minHeight: MIDS_SPACING.touchMin,
-      flexShrink: 0,
+      flexShrink: 1,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 5,
-      paddingHorizontal: 9,
+      gap: 4,
+      paddingHorizontal: 8,
       backgroundColor: c.surface.ribbonSolid.hex,
       borderTopWidth: 1,
       borderBottomWidth: 1,
@@ -819,7 +918,7 @@ function buildMaruStyles(mode: MidsThemeMode) {
     },
     weatherChip: {
       flex: 1,
-      minWidth: MIDS_SPACING.touchMin,
+      minWidth: 44,
       minHeight: MIDS_SPACING.touchMin,
       alignItems: 'center',
       justifyContent: 'center',
@@ -844,7 +943,8 @@ function buildMaruStyles(mode: MidsThemeMode) {
       position: 'absolute',
       left: MIDS_SPACING.ribbonInsetX,
       right: MIDS_SPACING.ribbonInsetX,
-      zIndex: 4,
+      zIndex: 5,
+      gap: MIDS_SPACING.xs,
     },
     topRibbonOuter: {
       backgroundColor: c.surface.ribbon.hex,
@@ -1020,7 +1120,7 @@ function buildMaruStyles(mode: MidsThemeMode) {
     },
     dockItem: {
       flex: 1,
-      minHeight: 46,
+      minHeight: 48,
       justifyContent: 'center',
       alignItems: 'center',
       paddingHorizontal: MIDS_SPACING.xxs,

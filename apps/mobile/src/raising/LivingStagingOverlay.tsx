@@ -72,6 +72,37 @@ export function MaruPetLivingOverlay({
     Array.from({ length: MAX_PET_PARTICLES }, () => makeAnimVal(0)),
   );
   const warmthHaloProg = useRef<Animated.Value | null>(makeAnimVal(0));
+  const idleBreathProg = useRef<Animated.Value | null>(makeAnimVal(0));
+
+  // Continuous gentle idle breath around Mongmangi before any touch (100% useNativeDriver: true, halts in quiet/reduceMotion)
+  useEffect(() => {
+    const ib = idleBreathProg.current;
+    if (quiet || reduceMotion || !ib || typeof Animated?.loop !== 'function') {
+      ib?.setValue(0.35);
+      return () => undefined;
+    }
+    const easeInOut = resolveEasingFn('sinInOut');
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(ib, {
+          toValue: 1,
+          duration: MIDS_DURATIONS.inkTideHalf,
+          easing: easeInOut,
+          useNativeDriver: true,
+        }),
+        Animated.timing(ib, {
+          toValue: 0,
+          duration: MIDS_DURATIONS.inkTideHalf,
+          easing: easeInOut,
+          useNativeDriver: true,
+        }),
+      ]),
+    );
+    loop.start();
+    return () => {
+      loop.stop();
+    };
+  }, [quiet, reduceMotion]);
 
   useEffect(() => {
     const sq = squashProg.current;
@@ -338,12 +369,44 @@ export function MaruPetLivingOverlay({
         }
       : { opacity: 0 };
 
+  const idleBreathStyle =
+    !quiet && idleBreathProg.current
+      ? reduceMotion
+        ? { opacity: 0.12 }
+        : {
+            opacity: idleBreathProg.current.interpolate({
+              inputRange: [0, 1],
+              outputRange: [0.08, 0.2],
+            }),
+            transform: [
+              {
+                scale: idleBreathProg.current.interpolate({
+                  inputRange: [0, 1],
+                  outputRange: [0.96, 1.04],
+                }),
+              },
+            ],
+          }
+      : { opacity: 0 };
+
   return (
     <View
       pointerEvents="none"
       style={StyleSheet.absoluteFill}
       testID="phase7-maru-pet-living-overlay"
     >
+      {/* Continuous organic idle veranda breath halo (halted on quiet/K3) */}
+      {!quiet && (
+        <AnimView
+          style={[
+            styles.idleBreathHalo,
+            { left: Math.round(anchorX - 66), top: Math.round(anchorY - 66) },
+            idleBreathStyle,
+          ]}
+          testID="phase7-maru-idle-breath"
+        />
+      )}
+
       {/* Flicker-free squash-stretch & gaze-reactive hanji warmth aura */}
       <AnimView
         style={[
@@ -1215,19 +1278,27 @@ export function DiurnalAtmosphereBreathLayer({
 
   const glowMinOp = Math.max(0.02, atm.glowOpacity * 0.55);
   const glowMaxOp = Math.min(0.24, atm.glowOpacity + atm.breathAmplitude * 0.6);
-  const glowStyle =
+  const glowContainerOpacityStyle =
     !effectiveReduced && breath.current
       ? {
-          backgroundColor: atm.glowHex,
           opacity: breath.current.interpolate({
             inputRange: [0, 1],
             outputRange: [glowMinOp, glowMaxOp],
           }),
         }
       : {
-          backgroundColor: atm.glowHex,
           opacity: Math.min(0.12, atm.glowOpacity),
         };
+
+  // [Wave 3A R2-M1] 6-tier entire-canvas soft feathered atmospheric glow (zero 38% hard horizontal banding seam)
+  const glowFeatherTiers = [
+    { height: '14%', opacity: 0.24 },
+    { height: '28%', opacity: 0.2 },
+    { height: '44%', opacity: 0.17 },
+    { height: '62%', opacity: 0.15 },
+    { height: '80%', opacity: 0.13 },
+    { height: '100%', opacity: 0.11 },
+  ] as const;
 
   return (
     <View
@@ -1255,11 +1326,26 @@ export function DiurnalAtmosphereBreathLayer({
         testID="phase7-diurnal-active-veil"
       />
 
-      {/* Organic horizon glow layer driven by atm.glowHex & atm.glowOpacity */}
+      {/* Seamless 6-tier feathered horizon glow driven by atm.glowHex & atm.glowOpacity (0px horizontal seam) */}
       <AnimView
-        style={[styles.diurnalGlowBand, glowStyle]}
+        style={[styles.diurnalGlowHost, glowContainerOpacityStyle]}
         testID="phase7-diurnal-glow-layer"
-      />
+      >
+        {glowFeatherTiers.map((tier, idx) => (
+          <View
+            key={idx}
+            style={[
+              styles.diurnalGlowTier,
+              {
+                height: tier.height,
+                backgroundColor: atm.glowHex,
+                opacity: tier.opacity,
+              },
+            ]}
+            testID={`phase7-diurnal-glow-feather-${idx}`}
+          />
+        ))}
+      </AnimView>
     </View>
   );
 }
@@ -1267,6 +1353,13 @@ export function DiurnalAtmosphereBreathLayer({
 function buildLivingOverlayStyles(mode: MidsThemeMode) {
   const c = MIDS_COLORS[mode];
   return StyleSheet.create({
+    idleBreathHalo: {
+      position: 'absolute',
+      width: 132,
+      height: 132,
+      borderRadius: 66,
+      backgroundColor: c.ambient.petWarmthFill.hex,
+    },
     petWarmthAura: {
       position: 'absolute',
       width: 116,
@@ -1368,12 +1461,18 @@ function buildLivingOverlayStyles(mode: MidsThemeMode) {
       left: 0,
       zIndex: 1,
     },
-    diurnalGlowBand: {
+    diurnalGlowHost: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+    },
+    diurnalGlowTier: {
       position: 'absolute',
       top: 0,
       left: 0,
       right: 0,
-      height: '38%',
     },
   });
 }

@@ -124,6 +124,8 @@
     { "id": "mm_12", "characterId": "mongmang", "weather": "mist", "ko": "안개 낀 날엔 붓끝도 느리게 움직여요.", "en": "On misty days even the brush moves unhurried." },
     { "id": "mm_13", "characterId": "mongmang", "intimacyTier": "deep", "ko": "당신 발소리만 들어도 마루가 밝아요.", "en": "Just your footsteps brighten the quiet veranda." },
     { "id": "mm_14", "characterId": "mongmang", "returnContext": "return_long", "ko": "장지문은 늘 열어 두었어요, 천천히 쉬어요.", "en": "The sliding door stayed open, rest unhurried." },
+    { "id": "mm_15", "characterId": "mongmang", "weather": "clear", "ko": "문살 너머 맑은 볕이 붓끝에 내려앉아요.", "en": "Clear sunlight rests gently on the tip of the brush." },
+    { "id": "mm_16", "characterId": "mongmang", "weather": "breeze", "ko": "마루 바람에 한지 끝이 살며시 들려요.", "en": "A soft veranda breeze lifts the edge of the hanji." },
 
     { "id": "pk_01", "characterId": "poksom", "season": "spring", "ko": "보자기 안에 봄 매화 향을 쌌어요.", "en": "Wrapped a hint of spring plum in the bojagi." },
     { "id": "pk_02", "characterId": "poksom", "season": "summer", "ko": "시원한 유자청 한 스푼을 띄웠어요.", "en": "Stirred a bright spoon of yuja into cool tea." },
@@ -139,6 +141,8 @@
     { "id": "pk_12", "characterId": "poksom", "intimacyTier": "warm", "ko": "밀랍 봉투에 작은 안부를 접어 뒀어요.", "en": "Folded a small note inside a wax-sealed pouch." },
     { "id": "pk_13", "characterId": "poksom", "intimacyTier": "deep", "ko": "마루 끝 찻자리는 언제나 당신 몫이에요.", "en": "This sunlit teacup seat is always kept for you." },
     { "id": "pk_14", "characterId": "poksom", "returnContext": "return_short", "ko": "주전자 물이 마침 알맞게 끓었어요.", "en": "The tea kettle came to a gentle boil just now." },
+    { "id": "pk_15", "characterId": "poksom", "weather": "clear", "ko": "볕 좋은 날 말린 유자 껍질이 고와요.", "en": "Sun-dried yuja peel glows warmly in the bright yard." },
+    { "id": "pk_16", "characterId": "poksom", "weather": "snow", "ko": "눈 오는 마루엔 뜨거운 찻잔이 어울려요.", "en": "A steaming teacup suits the snow-dusted veranda." },
 
     { "id": "jg_01", "characterId": "jolgu", "season": "spring", "ko": "꽃그늘 아래 방석이 유난히 폭신해요.", "en": "The cushion beneath blossom shade feels soft." },
     { "id": "jg_02", "characterId": "jolgu", "season": "summer", "ko": "대자리 위에 배를 깔고 구름을 세어요.", "en": "Counting slow clouds from the cool bamboo mat." },
@@ -154,6 +158,8 @@
     { "id": "jg_12", "characterId": "jolgu", "intimacyTier": "warm", "ko": "옆자리는 늘 비워 뒀으니 편히 기대요.", "en": "Kept the sunlit spot beside me clear for you." },
     { "id": "jg_13", "characterId": "jolgu", "intimacyTier": "deep", "ko": "아무것도 하지 않는 오후가 제일 좋아요.", "en": "Doing nothing together makes the best noon." },
     { "id": "jg_14", "characterId": "jolgu", "returnContext": "return_long", "ko": "마루 자리는 그대로예요, 잠시 누워 가요.", "en": "Your spot stayed warm, rest here awhile." },
+    { "id": "jg_15", "characterId": "jolgu", "weather": "breeze", "ko": "선선한 마루 바람에 눈꺼풀이 스르르 감겨요.", "en": "Cool veranda breeze makes my eyelids drift shut." },
+    { "id": "jg_16", "characterId": "jolgu", "weather": "snow", "ko": "하얀 눈빛 덕분에 방석 구석이 더 포근해요.", "en": "White snow outside makes this cushion extra cozy." },
 
     { "id": "pg_01", "characterId": "ppogwin", "season": "spring", "ko": "남쪽 돌담에 동백이 피었다는 소식이에요.", "en": "Word arrived that camellias bloom by stone walls." },
     { "id": "pg_02", "characterId": "ppogwin", "season": "summer", "ko": "강물 바람이 한지 봉투에 스몄어요.", "en": "Cool river wind lingered on the paper pouch." },
@@ -169,6 +175,8 @@
     { "id": "pg_12", "characterId": "ppogwin", "intimacyTier": "warm", "ko": "다음 보자기 길도 제가 앞장설게요.", "en": "I will guide the way on your next bojagi walk." },
     { "id": "pg_13", "characterId": "ppogwin", "intimacyTier": "deep", "ko": "멀리 다녀와도 이 마루가 제일 반가워요.", "en": "After far roads, this veranda feels finest." },
     { "id": "pg_14", "characterId": "ppogwin", "returnContext": "return_short", "ko": "그동안 모은 먼 길 소식을 꺼내 둘게요.", "en": "Saved quiet road stories here for your return." },
+    { "id": "pg_15", "characterId": "ppogwin", "weather": "clear", "ko": "맑은 하늘 아래 보자기 매듭이 산뜻해요.", "en": "Under a clear sky the bojagi knot looks crisp." },
+    { "id": "pg_16", "characterId": "ppogwin", "weather": "rain", "ko": "비 온 뒤 강가 돌길이 한결 맑아졌어요.", "en": "After rain the riverside stone path shines clean." },
 
     { "id": "dt_01", "characterId": "dotolryeong", "season": "spring", "ko": "고목 가지 끝에 새 물이 천천히 올라요.", "en": "Fresh sap rises quietly inside the old tree." },
     { "id": "dt_02", "characterId": "dotolryeong", "season": "summer", "ko": "오래된 숲 그늘은 한낮에도 서늘해요.", "en": "Old forest shade stays cool even at high noon." },
@@ -183,7 +191,9 @@
     { "id": "dt_11", "characterId": "dotolryeong", "weather": "mist", "ko": "숲안개는 서두르지 않는 이에게 열려요.", "en": "Forest mist opens gently to unhurried steps." },
     { "id": "dt_12", "characterId": "dotolryeong", "intimacyTier": "warm", "ko": "작은 소품마다 지난 계절 이야기가 깃들어요.", "en": "Every small keepsake holds a past season tale." },
     { "id": "dt_13", "characterId": "dotolryeong", "intimacyTier": "deep", "ko": "함께 쌓은 계절이 한지처럼 단단해졌어요.", "en": "Shared seasons have grown sturdy as old hanji." },
-    { "id": "dt_14", "characterId": "dotolryeong", "returnContext": "return_long", "ko": "세월은 기다림을 알아요, 다시 반가워요.", "en": "Time knows how to wait, glad to see you again." }
+    { "id": "dt_14", "characterId": "dotolryeong", "returnContext": "return_long", "ko": "세월은 기다림을 알아요, 다시 반가워요.", "en": "Time knows how to wait, glad to see you again." },
+    { "id": "dt_15", "characterId": "dotolryeong", "weather": "breeze", "ko": "대숲 바람 소리가 오래된 시구처럼 들려요.", "en": "Bamboo wind sounds like a quiet verse from long ago." },
+    { "id": "dt_16", "characterId": "dotolryeong", "weather": "snow", "ko": "눈 쌓인 소나무 가지에 겨울 빛이 걸렸어요.", "en": "Winter light rests softly on snow-dusted pine boughs." }
   ],
   "quietDialogue": {
     "ko": "마루 볕이 조용히 머물러요.",

@@ -12,6 +12,7 @@ function optional<T>(load: () => T): T | null {
 const Audio = optional<ExpoAudio>(() => require('expo-audio'));
 const Haptics = optional<ExpoHaptics>(() => require('expo-haptics'));
 import { Platform } from 'react-native';
+import { disposeExpoAudioPlayer, type ReleasableExpoAudioPlayer } from './expoAudioCleanup';
 import { androidHapticOf } from './haptics';
 import type { Backend, Voice } from './engine';
 import { SOUND_FILES, type Haptic, type SoundId } from './soundMap';
@@ -58,10 +59,10 @@ export const backend: Backend = {
           try {
             p.volume = 0;
             p.pause();
-            p.remove();
           } catch {
             /* 이미 해제 */
           }
+          disposeExpoAudioPlayer(p as unknown as ReleasableExpoAudioPlayer);
         },
         onEnd: (cb) => {
           ended = cb;

@@ -9,6 +9,7 @@ import {
   MIDS_COMPONENT_STATES,
   MIDS_RADIUS,
   MIDS_SPACING,
+  getMidsStateStyle,
   getMidsStoneInk,
   getMidsTheme,
   resolveMidsMotionSpec,
@@ -103,6 +104,14 @@ export function NightHanjiSlumberView({
   const midsTheme = getMidsTheme(themeMode);
   const styles = SLUMBER_STYLES_BY_THEME[midsTheme.mode];
   const depthStyles = getHanjiDepthStyles(midsTheme.mode);
+  const pressedSpec = getMidsStateStyle('pressed', midsTheme.mode);
+  const pressedStyle = (pressed: boolean) =>
+    pressed
+      ? {
+          opacity: pressedSpec.opacity,
+          transform: reduceMotion ? undefined : [{ scale: pressedSpec.scale }],
+        }
+      : undefined;
   const slumberMotionSpec = resolveMidsMotionSpec('emberSettle', {
     reduceMotion,
     quietMode: quiet,
@@ -164,6 +173,56 @@ export function NightHanjiSlumberView({
         accessibilityIgnoresInvertColors
       />
 
+      {/* Night Ink 다크모드 야간 감광 베일 & 상단 흰색 상태바 아이콘 대비 보호 4단 소프트 페더 스크림 (AAA >= 15:1 · 0px 경계선) */}
+      {midsTheme.mode === 'dark' && (
+        <>
+          <View
+            pointerEvents="none"
+            style={[
+              styles.nightAtmosphereVeil,
+              { backgroundColor: midsTheme.colors.surface.nightScrim.hex },
+            ]}
+            testID="phase2-slumber-atmosphere-veil"
+          />
+          <View
+            pointerEvents="none"
+            style={styles.nightStatusBarScrim}
+            testID="phase2-slumber-status-scrim"
+          >
+            <View
+              style={{
+                height: topOffset,
+                backgroundColor: midsTheme.colors.surface.nightStatusBarScrim.hex,
+              }}
+            />
+            <View
+              style={{
+                height: 12,
+                backgroundColor: midsTheme.colors.surface.nightStatusBarScrim.hex,
+                opacity: 0.56,
+              }}
+              testID="phase2-slumber-status-feather-1"
+            />
+            <View
+              style={{
+                height: 14,
+                backgroundColor: midsTheme.colors.surface.nightStatusBarScrim.hex,
+                opacity: 0.28,
+              }}
+              testID="phase2-slumber-status-feather-2"
+            />
+            <View
+              style={{
+                height: 16,
+                backgroundColor: midsTheme.colors.surface.nightStatusBarScrim.hex,
+                opacity: 0.11,
+              }}
+              testID="phase2-slumber-status-feather-3"
+            />
+          </View>
+        </>
+      )}
+
       {/* Phase 7 달빛 한옥 유기적 호흡·빛 전환 레이어 (배경 위 · HUD 아래 단일 배치) */}
       <DiurnalAtmosphereBreathLayer
         hourOrPhase="night_slumber"
@@ -204,7 +263,8 @@ export function NightHanjiSlumberView({
                 });
                 onBackToMaru();
               }}
-              style={styles.backBtn}
+              style={({ pressed }) => [styles.backBtn, pressedStyle(pressed)]}
+              hitSlop={4}
               accessibilityRole="button"
               accessibilityLabel={tIn(activeLocale, 'phase1.common.backMaru')}
               testID="phase2-slumber-back-maru"
@@ -288,7 +348,12 @@ export function NightHanjiSlumberView({
                         }
                         onSelectAmbient(ambientId);
                       }}
-                      style={[styles.ambientBtn, lockedByQuiet && styles.ambientBtnDisabled]}
+                      style={({ pressed }) => [
+                        styles.ambientBtn,
+                        lockedByQuiet && styles.ambientBtnDisabled,
+                        !lockedByQuiet && pressedStyle(pressed),
+                      ]}
+                      hitSlop={4}
                       accessibilityRole="button"
                       accessibilityState={{ selected, disabled: lockedByQuiet }}
                       accessibilityLabel={tIn(activeLocale, 'phase5.ambience.chipA11y', {
@@ -296,7 +361,12 @@ export function NightHanjiSlumberView({
                       })}
                       testID={`phase2-ambient-${ambientId}`}
                     >
-                      <KText style={[styles.ambientText, selected && styles.ambientTextActive]} numberOfLines={1}>
+                      <KText
+                        style={[styles.ambientText, selected && styles.ambientTextActive]}
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.85}
+                      >
                         {ambientLabel}
                       </KText>
                       {selected && <View style={styles.ambientUnderline} />}
@@ -334,13 +404,23 @@ export function NightHanjiSlumberView({
                           });
                           onSelectSleepTimer(option);
                         }}
-                        style={[styles.timerChip, selected && styles.timerChipActive]}
+                        style={({ pressed }) => [
+                          styles.timerChip,
+                          selected && styles.timerChipActive,
+                          pressedStyle(pressed),
+                        ]}
+                        hitSlop={4}
                         accessibilityRole="button"
                         accessibilityState={{ selected }}
                         accessibilityLabel={tIn(activeLocale, 'phase5.timer.chipA11y', { label })}
                         testID={`phase5-timer-${option}`}
                       >
-                        <KText style={[styles.timerChipText, selected && styles.timerChipTextActive]} numberOfLines={1}>
+                        <KText
+                          style={[styles.timerChipText, selected && styles.timerChipTextActive]}
+                          numberOfLines={1}
+                          adjustsFontSizeToFit
+                          minimumFontScale={0.85}
+                        >
                           {label}
                         </KText>
                       </Pressable>
@@ -374,6 +454,21 @@ function buildSlumberStyles(mode: MidsThemeMode) {
       left: 0,
       width: '100%',
       height: '100%',
+    },
+    nightAtmosphereVeil: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+      zIndex: 1,
+    },
+    nightStatusBarScrim: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      zIndex: 5,
     },
     topRibbonWrap: {
       position: 'absolute',
@@ -527,6 +622,7 @@ function buildSlumberStyles(mode: MidsThemeMode) {
     },
     timerRow: {
       flexDirection: 'row',
+      flexWrap: 'wrap',
       alignItems: 'center',
       justifyContent: 'space-between',
       borderTopWidth: StyleSheet.hairlineWidth,

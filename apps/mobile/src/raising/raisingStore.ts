@@ -449,6 +449,7 @@ export type Phase1RaisingAction =
       readonly destinationOverride?: OutingDestinationId;
     }
   | { readonly type: 'claimOuting'; readonly nowMs: number; readonly tzOffsetMin?: number }
+  | { readonly type: 'welcomeOutingHome'; readonly nowMs: number; readonly tzOffsetMin?: number }
   | { readonly type: 'greetVisitor'; readonly friendId: MungsilVisitorId; readonly nowMs: number; readonly tzOffsetMin?: number }
   | { readonly type: 'recordNightWarmth'; readonly nowMs: number; readonly tzOffsetMin?: number }
   | { readonly type: 'enterMaru'; readonly nowMs: number; readonly tzOffsetMin?: number; readonly weather?: ManualWeatherMood }
@@ -701,6 +702,51 @@ export function reducePhase1Raising(
         lastInteractionAtMs: nextMonotonicInteractionMs(state.lastInteractionAtMs, action.nowMs),
       };
       const synced = syncInkSealsWithState(baseNextState, action.nowMs, { absenceDays });
+      return { state: synced.state, effect: { type: 'outingClaimed', result } };
+    }
+
+    case 'welcomeOutingHome': {
+      if (!state.activeOuting || !isValidEpochMs(action.nowMs)) {
+        return {
+          state,
+          effect: {
+            type: 'outingClaimed',
+            result: {
+              ok: false,
+              reason: state.activeOuting ? 'still_traveling' : 'no_outing',
+              nextOuting: state.activeOuting,
+              nextArchive: state.outingArchive,
+            },
+          },
+        };
+      }
+      const safeNow = Math.floor(action.nowMs);
+      const arrivedOuting: ActiveOuting =
+        state.activeOuting.claimed || safeNow >= state.activeOuting.returnAtMs
+          ? state.activeOuting
+          : {
+              ...state.activeOuting,
+              departedAtMs: Math.max(1, safeNow - OUTING_DURATION_MS),
+              returnAtMs: safeNow,
+            };
+      const result = claimOutingReturn({
+        outing: arrivedOuting,
+        archive: state.outingArchive,
+        nowMs: safeNow,
+        outingSequence: state.outingSequence,
+      });
+      if (!result.ok) {
+        return { state, effect: { type: 'outingClaimed', result } };
+      }
+      const absenceDays = computeAbsenceDays(state.lastActiveDayKey, safeNow, action.tzOffsetMin);
+      const baseNextState: Phase1RaisingState = {
+        ...state,
+        activeOuting: result.nextOuting,
+        outingArchive: result.nextArchive,
+        lastActiveDayKey: nextMonotonicDayKey(state.lastActiveDayKey, safeNow, action.tzOffsetMin),
+        lastInteractionAtMs: nextMonotonicInteractionMs(state.lastInteractionAtMs, safeNow),
+      };
+      const synced = syncInkSealsWithState(baseNextState, safeNow, { absenceDays });
       return { state: synced.state, effect: { type: 'outingClaimed', result } };
     }
 
@@ -1119,6 +1165,7 @@ export interface UsePhase1RaisingValue {
     destinationOverride?: OutingDestinationId,
   ) => Phase1RaisingTransition;
   readonly claimOuting: (nowMs?: number) => Phase1RaisingTransition;
+  readonly welcomeOutingHome: (nowMs?: number) => Phase1RaisingTransition;
   readonly greetVisitor: (friendId: MungsilVisitorId, nowMs?: number) => Phase1RaisingTransition;
   readonly recordNightWarmth: (nowMs?: number) => Phase1RaisingTransition;
   readonly enterMaru: (nowMs?: number, weather?: ManualWeatherMood) => Phase1RaisingTransition;
@@ -1283,6 +1330,11 @@ export function usePhase1Raising(options?: {
     [store, tzOffsetMin],
   );
 
+  const welcomeOutingHome = useCallback(
+    (nowMs?: number) => store.dispatch({ type: 'welcomeOutingHome', nowMs: nowMs ?? Date.now(), tzOffsetMin }),
+    [store, tzOffsetMin],
+  );
+
   const greetVisitor = useCallback(
     (friendId: MungsilVisitorId, nowMs?: number) =>
       store.dispatch({ type: 'greetVisitor', friendId, nowMs: nowMs ?? Date.now(), tzOffsetMin }),
@@ -1404,6 +1456,7 @@ export function usePhase1Raising(options?: {
     switchSeasonalBranch,
     departOuting,
     claimOuting,
+    welcomeOutingHome,
     greetVisitor,
     recordNightWarmth,
     enterMaru,

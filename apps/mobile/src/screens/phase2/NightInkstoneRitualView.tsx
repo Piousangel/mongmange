@@ -11,6 +11,7 @@ import {
   Easing,
   Image,
   Linking,
+  Platform,
   Pressable,
   StyleSheet,
   TextInput,
@@ -52,6 +53,8 @@ import {
   InkGrindLivingTrailLayer,
 } from '../../raising/LivingStagingOverlay';
 import { useLivingMotion } from '../../raising/useLivingMotion';
+import { trackKeyboardLift } from '../../ui/BottomSheet/keyboardLift';
+import { getSafeKeyboard } from '../../ui/rnRuntimeSafe';
 import { KText, SANS, SERIF, track } from '../../ui/type';
 import {
   InkstoneWatercolorBloomLayer,
@@ -155,7 +158,39 @@ export function NightInkstoneRitualView({
   const [whisperDraft, setWhisperDraft] = useState<string>(initialShowK3 ? '' : initialWhisperText);
   const [showK3Overlay, setShowK3Overlay] = useState<boolean>(initialShowK3);
   const [inkwellPressed, setInkwellPressed] = useState<boolean>(false);
+  const [keyboardLiftPx, setKeyboardLiftPx] = useState<number>(0);
+  const kbdTrackerRef = useRef<ReturnType<typeof trackKeyboardLift> | null>(null);
+  const viewportDimsRef = useRef<{ readonly w: number; readonly h: number }>({
+    w: viewportW,
+    h: viewportH,
+  });
+  viewportDimsRef.current = { w: viewportW, h: viewportH };
   const lastRubAtRef = useRef<number>(0);
+
+  // Android 15+/edge-to-edge & iOS IME keyboard lift so whisper input + vermilion seal stay unobstructed.
+  // Keep [] deps so Android window resize never recreates the tracker or strands keyboardLiftPx > 0.
+  useEffect(() => {
+    const kb = getSafeKeyboard();
+    if (!kb) {
+      return () => undefined;
+    }
+    const tracker = trackKeyboardLift({
+      os: Platform.OS,
+      keyboard: kb,
+      onLift: setKeyboardLiftPx,
+    });
+    kbdTrackerRef.current = tracker;
+    tracker.setContainer(viewportDimsRef.current.w, viewportDimsRef.current.h);
+    return () => {
+      tracker.dispose();
+      kbdTrackerRef.current = null;
+      setKeyboardLiftPx(0);
+    };
+  }, []);
+
+  useEffect(() => {
+    kbdTrackerRef.current?.setContainer(viewportW, viewportH);
+  }, [viewportW, viewportH]);
 
   // MIDS v1.0 3-Stage Inkstone Staging Animated Values (useNativeDriver: true only: scaleX, scaleY, opacity)
   const inkwellScaleX = useRef<Animated.Value | null>(makeAnimValue(1));
@@ -498,6 +533,12 @@ export function NightInkstoneRitualView({
   return (
     <View
       style={[styles.root, { backgroundColor: theme.colors.surface.paper.hex }]}
+      onLayout={(e) => {
+        kbdTrackerRef.current?.setContainer(
+          e.nativeEvent.layout.width,
+          e.nativeEvent.layout.height,
+        );
+      }}
       testID="phase2-night-ritual-view"
     >
       <Image
@@ -506,6 +547,56 @@ export function NightInkstoneRitualView({
         resizeMode="cover"
         accessibilityIgnoresInvertColors
       />
+
+      {/* Night Ink 다크모드 야간 감광 베일 & 상단 흰색 상태바 아이콘 대비 보호 4단 소프트 페더 스크림 (AAA >= 15:1 · 0px 경계선) */}
+      {theme.mode === 'dark' && (
+        <>
+          <View
+            pointerEvents="none"
+            style={[
+              styles.nightAtmosphereVeil,
+              { backgroundColor: theme.colors.surface.nightScrim.hex },
+            ]}
+            testID="phase2-night-atmosphere-veil"
+          />
+          <View
+            pointerEvents="none"
+            style={styles.nightStatusBarScrim}
+            testID="phase2-night-status-scrim"
+          >
+            <View
+              style={{
+                height: topOffset,
+                backgroundColor: theme.colors.surface.nightStatusBarScrim.hex,
+              }}
+            />
+            <View
+              style={{
+                height: 12,
+                backgroundColor: theme.colors.surface.nightStatusBarScrim.hex,
+                opacity: 0.56,
+              }}
+              testID="phase2-night-status-feather-1"
+            />
+            <View
+              style={{
+                height: 14,
+                backgroundColor: theme.colors.surface.nightStatusBarScrim.hex,
+                opacity: 0.28,
+              }}
+              testID="phase2-night-status-feather-2"
+            />
+            <View
+              style={{
+                height: 16,
+                backgroundColor: theme.colors.surface.nightStatusBarScrim.hex,
+                opacity: 0.11,
+              }}
+              testID="phase2-night-status-feather-3"
+            />
+          </View>
+        </>
+      )}
 
       {/* Phase 7 밤 벼루 유기적 달빛 호흡 레이어 (배경 위 · HUD 아래 zIndex: 1 · K3 시 0ms 정지) */}
       <DiurnalAtmosphereBreathLayer
@@ -709,27 +800,35 @@ export function NightInkstoneRitualView({
               style={[
                 styles.stoneLabelAnchor,
                 {
-                  left: Math.round(pt.x - 27),
+                  left: Math.round(pt.x - 29),
                   top: Math.round(pt.y + 24),
                 },
               ]}
             >
-              <KText
+              <View
                 style={[
-                  styles.stoneLabelText,
-                  { color: theme.colors.ink.secondary.hex },
-                  isSelected && [styles.stoneLabelTextActive, { color: theme.colors.ink.primary.hex }],
+                  styles.stoneLabelPlate,
+                  { backgroundColor: theme.colors.surface.nightLabelPlate.hex },
                 ]}
-                numberOfLines={1}
+                testID={`phase2-stone-label-plate-${stoneId}`}
               >
-                {stoneName}
-              </KText>
-              {isSelected && (
-                <View
-                  style={[styles.stoneUnderline, { backgroundColor: theme.colors.accent.vermilion.hex }]}
-                  testID={`phase2-stone-underline-${stoneId}`}
-                />
-              )}
+                <KText
+                  style={[
+                    styles.stoneLabelText,
+                    { color: theme.colors.ink.secondary.hex },
+                    isSelected && [styles.stoneLabelTextActive, { color: theme.colors.ink.primary.hex }],
+                  ]}
+                  numberOfLines={1}
+                >
+                  {stoneName}
+                </KText>
+                {isSelected && (
+                  <View
+                    style={[styles.stoneUnderline, { backgroundColor: theme.colors.accent.vermilion.hex }]}
+                    testID={`phase2-stone-underline-${stoneId}`}
+                  />
+                )}
+              </View>
             </View>
           </View>
         );
@@ -742,29 +841,53 @@ export function NightInkstoneRitualView({
           style={[styles.diegeticCueWrap, { top: diegeticCueTop }]}
           testID="phase2-diegetic-cue-wrap"
         >
-          {showFirstTouchHint ? (
-            <KText
-              style={[styles.diegeticHintText, { color: theme.colors.ink.secondary.hex }]}
-              numberOfLines={1}
-              testID="phase2-diegetic-hint"
-            >
-              {tIn(activeLocale, 'phase2.ritual.firstTouchHint')}
-            </KText>
-          ) : (
-            <KText
-              style={[styles.diegeticInkText, { color: activeStoneInkHex }]}
-              numberOfLines={1}
-              testID="phase2-diegetic-ink-line"
-            >
-              {tIn(activeLocale, 'phase2.ritual.inkBloomLine', { mood: activeStoneMoodLabel })}
-            </KText>
-          )}
+          <View
+            style={[
+              styles.diegeticCuePlate,
+              { backgroundColor: theme.colors.surface.nightLabelPlate.hex },
+            ]}
+            testID="phase2-diegetic-cue-plate"
+          >
+            {showFirstTouchHint ? (
+              <KText
+                style={[styles.diegeticHintText, { color: theme.colors.ink.secondary.hex }]}
+                numberOfLines={1}
+                testID="phase2-diegetic-hint"
+              >
+                {tIn(activeLocale, 'phase2.ritual.firstTouchHint')}
+              </KText>
+            ) : (
+              <KText
+                style={[styles.diegeticInkText, { color: activeStoneInkHex }]}
+                numberOfLines={1}
+                testID="phase2-diegetic-ink-line"
+              >
+                {grindStrokes >= NIGHT_GRIND_MAX_STROKES
+                  ? tIn(activeLocale, 'phase2.ritual.inkReadyLine', { mood: activeStoneMoodLabel })
+                  : tIn(activeLocale, 'phase2.ritual.inkBloomLine', { mood: activeStoneMoodLabel })}
+              </KText>
+            )}
+          </View>
         </View>
       )}
 
-      {/* 하단 0-폼 한지 한 줄 기록 띠 + 우측 주홍 낙관 '남기기' (bottom >= 38px · 5원석/벼루/몽망이 0px 가림) */}
+      {/* 하단 0-폼 한지 한 줄 기록 띠 + 우측 주홍 낙관 '남기기' (bottom >= 38px · Android IME 키보드 여유 회피) */}
       {!showK3Overlay && (
-        <View style={[styles.bottomStripWrap, { bottom: bottomOffset }]} testID="phase2-ritual-bottom">
+        <View
+          style={[
+            styles.bottomStripWrap,
+            {
+              bottom:
+                keyboardLiftPx > 0
+                  ? Math.max(
+                      bottomOffset,
+                      keyboardLiftPx + Math.max(MIDS_SPACING.lg, insets.bottom + MIDS_SPACING.sm),
+                    )
+                  : bottomOffset,
+            },
+          ]}
+          testID="phase2-ritual-bottom"
+        >
           <View style={styles.bottomStripRow}>
             <View
               style={[
@@ -929,6 +1052,21 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
   },
+  nightAtmosphereVeil: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    zIndex: 1,
+  },
+  nightStatusBarScrim: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 5,
+  },
   topRibbonWrap: {
     position: 'absolute',
     left: MIDS_SPACING.ribbonInsetX,
@@ -953,8 +1091,8 @@ const styles = StyleSheet.create({
     gap: MIDS_SPACING.xs + 2,
   },
   backBtn: {
-    minWidth: MIDS_TOUCH_MIN,
-    minHeight: MIDS_TOUCH_MIN,
+    minWidth: MIDS_TOUCH_MIN + 4,
+    minHeight: MIDS_TOUCH_MIN + 4,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: MIDS_SPACING.xxs + 2,
@@ -1020,6 +1158,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     zIndex: 5,
   },
+  diegeticCuePlate: {
+    paddingHorizontal: MIDS_SPACING.sm,
+    paddingVertical: MIDS_SPACING.xxs,
+    borderRadius: MIDS_RADIUS.hair,
+  },
   diegeticHintText: {
     fontFamily: SERIF,
     fontSize: MIDS_TYPOGRAPHY.microStrong.fontSize,
@@ -1040,9 +1183,15 @@ const styles = StyleSheet.create({
   },
   stoneLabelAnchor: {
     position: 'absolute',
-    width: 54,
+    width: 58,
     alignItems: 'center',
     zIndex: 5,
+  },
+  stoneLabelPlate: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: MIDS_RADIUS.hair,
+    alignItems: 'center',
     gap: MIDS_SPACING.hair,
   },
   stoneLabelText: {
@@ -1175,7 +1324,7 @@ const styles = StyleSheet.create({
     color: DEFAULT_LIGHT_COLORS.ink.primary.hex,
   },
   k3ReturnBtn: {
-    minHeight: MIDS_TOUCH_MIN,
+    minHeight: MIDS_TOUCH_MIN + 4,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: MIDS_SPACING.xs + 2,

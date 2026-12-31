@@ -28,7 +28,7 @@ import {
   toMidsAnimatedSpringConfig,
   type MidsThemeMode,
 } from '../../design-system';
-import type { NightAmbientId } from '../../raising';
+import type { ManualWeatherMood, NightAmbientId } from '../../raising';
 import { DiurnalAtmosphereBreathLayer } from '../../raising/LivingStagingOverlay';
 import { useReduceMotion } from '../../render/reduceMotion';
 import { KText, SERIF, track } from '../../ui/type';
@@ -46,6 +46,60 @@ export const MARU_STEAM_ART_POINTS: readonly ArtPointPx[] = [
 export const MARU_SUNLIGHT_MOTE_ART_POINTS: readonly ArtPointPx[] = [
   { cxPx: 542, cyPx: 486 },
   { cxPx: 604, cyPx: 534 },
+];
+
+// [Wave 3A R2-L1] Open shoji courtyard window aperture only (x: 332..678 = 42.5%..87% of 780px; 0 streaks on indoor left wall/beam)
+export const MARU_WEATHER_RAIN_ART_POINTS: readonly ArtPointPx[] = [
+  { cxPx: 336, cyPx: 256 },
+  { cxPx: 368, cyPx: 344 },
+  { cxPx: 394, cyPx: 274 },
+  { cxPx: 418, cyPx: 418 },
+  { cxPx: 442, cyPx: 298 },
+  { cxPx: 468, cyPx: 472 },
+  { cxPx: 492, cyPx: 268 },
+  { cxPx: 514, cyPx: 454 },
+  { cxPx: 538, cyPx: 348 },
+  { cxPx: 558, cyPx: 522 },
+  { cxPx: 582, cyPx: 294 },
+  { cxPx: 604, cyPx: 468 },
+  { cxPx: 626, cyPx: 364 },
+  { cxPx: 648, cyPx: 538 },
+  { cxPx: 668, cyPx: 312 },
+  { cxPx: 486, cyPx: 564 },
+];
+
+export const MARU_WEATHER_SNOW_ART_POINTS: readonly ArtPointPx[] = [
+  { cxPx: 338, cyPx: 270 },
+  { cxPx: 374, cyPx: 356 },
+  { cxPx: 406, cyPx: 294 },
+  { cxPx: 432, cyPx: 422 },
+  { cxPx: 458, cyPx: 318 },
+  { cxPx: 486, cyPx: 458 },
+  { cxPx: 512, cyPx: 342 },
+  { cxPx: 548, cyPx: 516 },
+  { cxPx: 576, cyPx: 298 },
+  { cxPx: 608, cyPx: 474 },
+  { cxPx: 634, cyPx: 388 },
+  { cxPx: 658, cyPx: 498 },
+  { cxPx: 466, cyPx: 560 },
+  { cxPx: 676, cyPx: 542 },
+];
+
+export const MARU_WEATHER_MIST_ART_POINTS: readonly ArtPointPx[] = [
+  { cxPx: 186, cyPx: 344 },
+  { cxPx: 392, cyPx: 416 },
+  { cxPx: 516, cyPx: 512 },
+  { cxPx: 614, cyPx: 378 },
+  { cxPx: 642, cyPx: 558 },
+];
+
+export const MARU_WEATHER_WIND_ART_POINTS: readonly ArtPointPx[] = [
+  { cxPx: 176, cyPx: 318 },
+  { cxPx: 334, cyPx: 392 },
+  { cxPx: 504, cyPx: 486 },
+  { cxPx: 582, cyPx: 354 },
+  { cxPx: 606, cyPx: 544 },
+  { cxPx: 678, cyPx: 432 },
 ];
 
 export const NIGHT_LANTERN_ART_POINTS: Readonly<Record<'ritual' | 'slumber', ArtPointPx>> = {
@@ -122,6 +176,7 @@ function createAnimatedVal(initial: number): Animated.Value | null {
 export interface MaruAmbientCraftLayerProps {
   readonly viewportW: number;
   readonly viewportH: number;
+  readonly weatherMood?: ManualWeatherMood;
   readonly quiet?: boolean;
   readonly reduceMotionOverride?: boolean;
   readonly themeMode?: MidsThemeMode;
@@ -130,6 +185,7 @@ export interface MaruAmbientCraftLayerProps {
 export function MaruAmbientCraftLayer({
   viewportW,
   viewportH,
+  weatherMood = 'clear',
   quiet = false,
   reduceMotionOverride,
   themeMode = 'light',
@@ -146,7 +202,7 @@ export function MaruAmbientCraftLayer({
     const b = steamB.current;
     const ma = moteA.current;
     const mb = moteB.current;
-    if (reduced || !a || !b || !ma || !mb || typeof Animated?.loop !== 'function') {
+    if (reduced || quiet || !a || !b || !ma || !mb || typeof Animated?.loop !== 'function') {
       a?.setValue(0.35);
       b?.setValue(0.2);
       ma?.setValue(0.4);
@@ -184,7 +240,7 @@ export function MaruAmbientCraftLayer({
     return () => {
       for (const anim of anims) anim.stop();
     };
-  }, [reduced]);
+  }, [reduced, quiet]);
 
   const steam1Pt = mapArtPointToCoverViewport(MARU_STEAM_ART_POINTS[0]!, viewportW, viewportH);
   const steam2Pt = mapArtPointToCoverViewport(MARU_STEAM_ART_POINTS[1]!, viewportW, viewportH);
@@ -194,7 +250,7 @@ export function MaruAmbientCraftLayer({
   const AnimView = Animated?.View ?? View;
 
   const steam1Style =
-    !reduced && steamA.current
+    !reduced && !quiet && steamA.current
       ? {
           opacity: steamA.current.interpolate({ inputRange: [0, 1], outputRange: [0.1, 0.32] }),
           transform: [
@@ -206,7 +262,7 @@ export function MaruAmbientCraftLayer({
       : { opacity: 0.16 };
 
   const steam2Style =
-    !reduced && steamB.current
+    !reduced && !quiet && steamB.current
       ? {
           opacity: steamB.current.interpolate({ inputRange: [0, 1], outputRange: [0.1, 0.28] }),
           transform: [
@@ -218,7 +274,7 @@ export function MaruAmbientCraftLayer({
       : { opacity: 0.14 };
 
   const mote1Style =
-    !reduced && moteA.current
+    !reduced && !quiet && moteA.current
       ? {
           opacity: moteA.current.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.14, 0.52, 0.18] }),
           transform: [
@@ -229,7 +285,7 @@ export function MaruAmbientCraftLayer({
       : { opacity: 0.22 };
 
   const mote2Style =
-    !reduced && moteB.current
+    !reduced && !quiet && moteB.current
       ? {
           opacity: moteB.current.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.12, 0.44, 0.14] }),
           transform: [
@@ -267,8 +323,8 @@ export function MaruAmbientCraftLayer({
         testID="phase2-maru-tea-steam-2"
       />
 
-      {/* 열린 창호지 마당 상단 미세 햇살 꽃잎 티끌 2개 (quiet 시 비표시, 캐릭터 0px 가림) */}
-      {!quiet && (
+      {/* 열린 창호지 마당 상단 날씨 연동 미세 자연 결 (quiet 시 비표시, 캐릭터 0px 가림) */}
+      {!quiet && weatherMood === 'clear' && (
         <>
           <AnimView
             style={[
@@ -295,6 +351,193 @@ export function MaruAmbientCraftLayer({
             testID="phase2-maru-sun-mote-2"
           />
         </>
+      )}
+
+      {!quiet && weatherMood === 'rain' && (
+        <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="phase2-maru-weather-rain">
+          {/* Seamless edge-to-edge 4-tier feathered rain mist veil (0px status-bar vertical seam, 0px bottom edge) */}
+          <View
+            pointerEvents="none"
+            style={styles.rainVeilStrip}
+            testID="phase2-maru-rain-veil"
+          >
+            <View
+              style={[
+                styles.rainVeilTier,
+                { height: 160, backgroundColor: ambientColors.rainVeil.hex, opacity: 0.34 },
+              ]}
+              testID="phase2-maru-rain-veil-tier-0"
+            />
+            <View
+              style={[
+                styles.rainVeilTier,
+                { height: 260, backgroundColor: ambientColors.rainVeil.hex, opacity: 0.26 },
+              ]}
+              testID="phase2-maru-rain-veil-tier-1"
+            />
+            <View
+              style={[
+                styles.rainVeilTier,
+                { height: 380, backgroundColor: ambientColors.rainVeil.hex, opacity: 0.2 },
+              ]}
+              testID="phase2-maru-rain-veil-tier-2"
+            />
+            <View
+              style={[
+                styles.rainVeilTier,
+                { height: 520, backgroundColor: ambientColors.rainVeil.hex, opacity: 0.14 },
+              ]}
+              testID="phase2-maru-rain-veil-tier-3"
+            />
+          </View>
+          {MARU_WEATHER_RAIN_ART_POINTS.map((artPt, idx) => {
+            const pt = mapArtPointToCoverViewport(artPt, viewportW, viewportH);
+            const driver = idx % 2 === 0 ? moteA.current : moteB.current;
+            const rainAnimStyle =
+              !reduced && driver
+                ? {
+                    opacity: driver.interpolate({
+                      inputRange: [0, 0.35, 0.85, 1],
+                      outputRange: [0.36, 0.76, 0.56, 0.28],
+                    }),
+                    transform: [
+                      { translateY: driver.interpolate({ inputRange: [0, 1], outputRange: [-14, 34] }) },
+                      { translateX: driver.interpolate({ inputRange: [0, 1], outputRange: [4, -8] }) },
+                      { rotate: '10deg' },
+                    ],
+                  }
+                : { opacity: 0.56, transform: [{ rotate: '10deg' }] };
+            return (
+              <AnimView
+                key={idx}
+                style={[
+                  styles.rainStreakRich,
+                  {
+                    left: Math.round(pt.x),
+                    top: Math.round(pt.y),
+                    height: idx % 3 === 0 ? 38 : idx % 2 === 0 ? 30 : 24,
+                    backgroundColor: ambientColors.rainStreakRich.hex,
+                  },
+                  rainAnimStyle,
+                ]}
+              />
+            );
+          })}
+        </View>
+      )}
+
+      {!quiet && weatherMood === 'snow' && (
+        <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="phase2-maru-weather-snow">
+          {MARU_WEATHER_SNOW_ART_POINTS.map((artPt, idx) => {
+            const pt = mapArtPointToCoverViewport(artPt, viewportW, viewportH);
+            const driver = idx % 2 === 0 ? moteA.current : moteB.current;
+            const snowAnimStyle =
+              !reduced && driver
+                ? {
+                    opacity: driver.interpolate({
+                      inputRange: [0, 0.4, 0.85, 1],
+                      outputRange: [0.34, 0.84, 0.62, 0.28],
+                    }),
+                    transform: [
+                      { translateY: driver.interpolate({ inputRange: [0, 1], outputRange: [-10, 28] }) },
+                      {
+                        translateX: driver.interpolate({
+                          inputRange: [0, 0.5, 1],
+                          outputRange: [idx % 2 === 0 ? -7 : 7, idx % 2 === 0 ? 8 : -8, idx % 2 === 0 ? -4 : 4],
+                        }),
+                      },
+                    ],
+                  }
+                : { opacity: 0.58 };
+            return (
+              <AnimView
+                key={idx}
+                style={[
+                  idx % 2 === 0 ? styles.sunlightMote : styles.sunlightMoteSmall,
+                  {
+                    left: Math.round(pt.x),
+                    top: Math.round(pt.y),
+                    backgroundColor: ambientColors.teaSteam.hex,
+                  },
+                  snowAnimStyle,
+                ]}
+              />
+            );
+          })}
+        </View>
+      )}
+
+      {!quiet && weatherMood === 'mist' && (
+        <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="phase2-maru-weather-mist">
+          {MARU_WEATHER_MIST_ART_POINTS.map((artPt, idx) => {
+            const pt = mapArtPointToCoverViewport(artPt, viewportW, viewportH);
+            const driver = idx % 2 === 0 ? moteA.current : moteB.current;
+            const mistAnimStyle =
+              !reduced && driver
+                ? {
+                    opacity: driver.interpolate({
+                      inputRange: [0, 0.5, 1],
+                      outputRange: [0.2, 0.44, 0.22],
+                    }),
+                    transform: [
+                      { translateX: driver.interpolate({ inputRange: [0, 1], outputRange: [-16, 18] }) },
+                    ],
+                  }
+                : { opacity: 0.32 };
+            return (
+              <AnimView
+                key={idx}
+                style={[
+                  styles.mistRibbon,
+                  {
+                    left: Math.round(pt.x - 62),
+                    top: Math.round(pt.y),
+                    width: idx % 2 === 0 ? 136 : 108,
+                    backgroundColor: ambientColors.teaSteamSoft.hex,
+                  },
+                  mistAnimStyle,
+                ]}
+              />
+            );
+          })}
+        </View>
+      )}
+
+      {!quiet && weatherMood === 'breeze' && (
+        <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="phase2-maru-weather-breeze">
+          {MARU_WEATHER_WIND_ART_POINTS.map((artPt, idx) => {
+            const pt = mapArtPointToCoverViewport(artPt, viewportW, viewportH);
+            const driver = idx === 0 ? moteA.current : moteB.current;
+            const breezeAnimStyle =
+              !reduced && driver
+                ? {
+                    opacity: driver.interpolate({
+                      inputRange: [0, 0.45, 1],
+                      outputRange: [0.08, 0.34, 0.08],
+                    }),
+                    transform: [
+                      { translateX: driver.interpolate({ inputRange: [0, 1], outputRange: [-16, 18] }) },
+                      { translateY: driver.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, -4, 2] }) },
+                    ],
+                  }
+                : { opacity: 0.2 };
+            return (
+              <AnimView
+                key={idx}
+                style={[
+                  styles.windRibbon,
+                  {
+                    left: Math.round(pt.x - 28),
+                    top: Math.round(pt.y),
+                    width: idx === 0 ? 60 : 48,
+                    backgroundColor: ambientColors.windRibbon.hex,
+                  },
+                  breezeAnimStyle,
+                ]}
+              />
+            );
+          })}
+        </View>
       )}
     </View>
   );
@@ -856,7 +1099,7 @@ export function VermilionSealButton({
           {
             width: safeSize,
             height: safeSize,
-            backgroundColor: sealTheme.colors.accent.vermilion.hex,
+            backgroundColor: sealTheme.colors.surface.sealStamp.hex,
             ...sealTheme.elevation.seal,
           },
           disabled ? styles.sealBtnDisabled : null,
@@ -866,14 +1109,14 @@ export function VermilionSealButton({
         accessibilityLabel={accessibilityLabel}
         testID={testID}
       >
-        <View style={[styles.sealInnerBorder, { borderColor: sealTheme.colors.border.sealInner.hex }]}>
+        <View style={[styles.sealInnerBorder, { borderColor: LIGHT_COLORS.border.sealInner.hex }]}>
           <KText
             style={[
               styles.sealText,
               {
                 fontSize,
                 letterSpacing: track.serif(fontSize),
-                color: sealTheme.colors.ink.onAccent.hex,
+                color: sealTheme.colors.ink.onSealStamp.hex,
               },
             ]}
             serif="title"
@@ -968,11 +1211,36 @@ const styles = StyleSheet.create({
     borderRadius: MIDS_RADIUS.hair,
     backgroundColor: LIGHT_COLORS.ambient.rainStreak.hex,
   },
+  rainStreakRich: {
+    position: 'absolute',
+    width: 2,
+    borderRadius: MIDS_RADIUS.hair,
+    backgroundColor: LIGHT_COLORS.ambient.rainStreakRich.hex,
+  },
+  rainVeilStrip: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  rainVeilTier: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+  },
   windRibbon: {
     position: 'absolute',
-    height: 2.5,
+    height: 3,
     borderRadius: MIDS_RADIUS.sealInner,
     backgroundColor: LIGHT_COLORS.ambient.windRibbon.hex,
+  },
+  mistRibbon: {
+    position: 'absolute',
+    height: 16,
+    borderRadius: MIDS_RADIUS.chip,
+    backgroundColor: LIGHT_COLORS.ambient.teaSteamSoft.hex,
   },
   sealAnimWrap: {
     flexShrink: 0,
