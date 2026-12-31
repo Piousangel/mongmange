@@ -37,7 +37,8 @@ const BARE_NUM_EXPR_RE = /^\(*\s*[+-]?\s*\d+(?:\.\d+)?(?:\s*\/\s*\d+(?:\.\d+)?)?
 const TERNARY_LEFT_NUM_RE = /\?\s*\(*\s*[+-]?\s*\d+(?:\.\d+)?(?:\s*\/\s*\d+(?:\.\d+)?)?\s*\)*\s*:/;
 const TERNARY_RIGHT_NUM_RE =
   /\?[\s\S]*?:\s*\(*\s*[+-]?\s*\d+(?:\.\d+)?(?:\s*\/\s*\d+(?:\.\d+)?)?\s*\)*(?=\s*(?:$|[),};]))/;
-const DELAY_ARITH_NUM_RE = /[+-]\s*\(*\s*\d+(?:\.\d+)?\s*\)*(?=\s*(?:$|[)+-]))/;
+const ARITH_TRAILING_NUM_RE = /[+-]\s*\(*\s*\d+(?:\.\d+)?\s*\)*(?=\s*(?:$|[),};+-]))/;
+const ARITH_LEADING_NUM_RE = /(?:^|[(?:,\s])\s*\d+(?:\.\d+)?\s*\)*\s*[+-]/;
 const RAW_BEZIER_RE = /\bEasing\s*\.\s*bezier\s*\(/g;
 
 const DIRECTIONAL_BORDER_RE = /\bborder(?:Top|Bottom|Left|Right)Width\s*:/;
@@ -358,7 +359,9 @@ function scanMagicDurationAndDelay(file: string, code: string, violations: MidsD
     if (
       BARE_NUM_EXPR_RE.test(expr) ||
       TERNARY_LEFT_NUM_RE.test(expr) ||
-      TERNARY_RIGHT_NUM_RE.test(expr)
+      TERNARY_RIGHT_NUM_RE.test(expr) ||
+      ARITH_TRAILING_NUM_RE.test(expr) ||
+      ARITH_LEADING_NUM_RE.test(expr)
     ) {
       violations.push({
         rule: 'MAGIC_DURATION_EASING',
@@ -382,7 +385,8 @@ function scanMagicDurationAndDelay(file: string, code: string, violations: MidsD
       BARE_NUM_EXPR_RE.test(argExpr) ||
       TERNARY_LEFT_NUM_RE.test(argExpr) ||
       TERNARY_RIGHT_NUM_RE.test(argExpr) ||
-      DELAY_ARITH_NUM_RE.test(argExpr)
+      ARITH_TRAILING_NUM_RE.test(argExpr) ||
+      ARITH_LEADING_NUM_RE.test(argExpr)
     ) {
       violations.push({
         rule: 'MAGIC_DURATION_EASING',

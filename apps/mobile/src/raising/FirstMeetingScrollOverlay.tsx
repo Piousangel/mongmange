@@ -11,6 +11,7 @@ import {
   MIDS_DURATIONS,
   getMidsTheme,
   resolveMidsEasingFn,
+  resolveMidsMotionSpec,
   type MidsThemeMode,
 } from '../design-system';
 import { getLocale, tIn, type Locale } from '../i18n';
@@ -111,6 +112,8 @@ export function FirstMeetingScrollOverlay({
   const midsTheme = getMidsTheme(themeMode);
   const activePalette = FIRST_MEETING_PALETTES_BY_THEME[midsTheme.mode];
   const styles = FIRST_MEETING_STYLES_BY_THEME[midsTheme.mode];
+  const motionSpec = resolveMidsMotionSpec('scrollUnfold', { reduceMotion, quietMode: quiet });
+  const effectiveHaptics = hapticsEnabled && motionSpec.hapticsAllowed;
   const safeTop = Math.max(insets.top + 12, 16);
   const safeBottom = Math.max(insets.bottom + 12, 16);
   const activeLocale: Locale = locale ?? getLocale();
@@ -460,7 +463,7 @@ export function FirstMeetingScrollOverlay({
       reduceMotion,
       quietMode: quiet,
       audioEnabled,
-      hapticsEnabled,
+      hapticsEnabled: effectiveHaptics,
     });
   };
 
@@ -469,7 +472,7 @@ export function FirstMeetingScrollOverlay({
       reduceMotion,
       quietMode: quiet,
       audioEnabled,
-      hapticsEnabled,
+      hapticsEnabled: effectiveHaptics,
     });
     if (res.accepted && res.physics) {
       setPetPhysics(res.physics);
@@ -483,7 +486,7 @@ export function FirstMeetingScrollOverlay({
         reduceMotion,
         quietMode: quiet,
         audioEnabled,
-        hapticsEnabled,
+        hapticsEnabled: effectiveHaptics,
       });
       if (greetRes.accepted) {
         scrollUnfold.current?.setValue(1);
@@ -499,7 +502,7 @@ export function FirstMeetingScrollOverlay({
       reduceMotion,
       quietMode: quiet,
       audioEnabled,
-      hapticsEnabled,
+      hapticsEnabled: effectiveHaptics,
     });
     if (teaRes.accepted) {
       setTeaPulseKey((k) => k + 1);

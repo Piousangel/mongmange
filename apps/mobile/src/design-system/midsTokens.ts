@@ -219,7 +219,7 @@ export const MIDS_COLORS: Readonly<Record<MidsThemeMode, MidsColorPalette>> = {
       windRibbon: { hex: 'rgba(196, 224, 216, 0.66)', oklch: 'oklch(0.8839 0.0316 176.49 / 0.66)', l: 0.8839, c: 0.0316, h: 176.49, alpha: 0.66 },
       petWarmthFill: { hex: 'rgba(227, 191, 133, 0.36)', oklch: 'oklch(0.8227 0.0854 79.05 / 0.36)', l: 0.8227, c: 0.0854, h: 79.05, alpha: 0.36 },
       petWarmthBorder: { hex: 'rgba(227, 191, 133, 0.32)', oklch: 'oklch(0.8227 0.0854 79.05 / 0.32)', l: 0.8227, c: 0.0854, h: 79.05, alpha: 0.32 },
-      teaWarmthHalo: { hex: 'rgba(243, 237, 224, 0.28)', oklch: 'oklch(0.9473 0.0184 86.15 / 0.28)', l: 0.9473, c: 0.0184, h: 86.15, alpha: 0.28 },
+      teaWarmthHalo: { hex: 'rgba(243, 237, 224, 0.10)', oklch: 'oklch(0.9473 0.0184 86.15 / 0.10)', l: 0.9473, c: 0.0184, h: 86.15, alpha: 0.1 },
       recoilInkWisp: { hex: 'rgba(243, 237, 224, 0.26)', oklch: 'oklch(0.9473 0.0184 86.15 / 0.26)', l: 0.9473, c: 0.0184, h: 86.15, alpha: 0.26 },
       recoilInkWispSoft: { hex: 'rgba(243, 237, 224, 0.22)', oklch: 'oklch(0.9473 0.0184 86.15 / 0.22)', l: 0.9473, c: 0.0184, h: 86.15, alpha: 0.22 },
       bojagiClothFill: { hex: 'rgba(227, 191, 133, 0.28)', oklch: 'oklch(0.8227 0.0854 79.05 / 0.28)', l: 0.8227, c: 0.0854, h: 79.05, alpha: 0.28 },

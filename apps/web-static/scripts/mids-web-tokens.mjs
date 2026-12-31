@@ -90,13 +90,17 @@ export const MIDS_WEB_DARK_ROOT_DECLS =
 export function scanWebMidsDrift({ pages = [], heroStagingJs = '', headersText = '' } = {}) {
   const violations = [];
   const legacyRe = new RegExp(LEGACY_WEB_HEXES.join('|'), 'gi');
+  const legacyShadowRe = /rgba\(\s*27\s*,\s*26\s*,\s*24\s*,/gi;
 
   for (const { file, html, expectDark = false, isHero = false, isRecruit = false } of pages) {
     const css = /<style>([\s\S]*?)<\/style>/.exec(html)?.[1] ?? '';
 
-    // 1) Legacy pre-MIDS palette hex drift
+    // 1) Legacy pre-MIDS palette hex & shadow RGB drift
     for (const m of css.matchAll(legacyRe)) {
       violations.push({ rule: 'WEB_LEGACY_HEX_DRIFT', file, detail: m[0] });
+    }
+    for (const m of css.matchAll(legacyShadowRe)) {
+      violations.push({ rule: 'WEB_LEGACY_SHADOW_DRIFT', file, detail: m[0] });
     }
 
     // 2) Light theme-color & Light :root sRGB + OKLCH tokens
@@ -110,6 +114,7 @@ export function scanWebMidsDrift({ pages = [], heroStagingJs = '', headersText =
       ['card', L.card],
       ['ink', L.ink],
       ['soft', L.soft],
+      ['muted', L.muted],
       ['ui-border', L.uiBorder],
       ['seal', L.seal],
       ['focus', L.focus],
@@ -135,6 +140,7 @@ export function scanWebMidsDrift({ pages = [], heroStagingJs = '', headersText =
         ['card', D.card],
         ['ink', D.ink],
         ['soft', D.soft],
+        ['muted', D.muted],
         ['ui-border', D.uiBorder],
         ['seal', D.seal],
         ['focus', D.focus],

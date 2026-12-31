@@ -84,7 +84,7 @@ describe('1. MIDS v1.2 Web SSOT <-> Mobile SSOT (midsTokens.ts / midsMotion.ts) 
 
 describe('2. Fail-Before-Fix Synthetic Negative Controls (RED) -> Live Web Output (0 Violations GREEN)', () => {
   it('Negative Control: flags legacy pre-MIDS web hexes, missing OKLCH, drifted JS timers, inline scripts, and missing frame-ancestors', () => {
-    const driftedHtml = `<!doctype html><html><head><meta name="theme-color" content="#EFE8DA"><style>:root{--paper:#EFE8DA;--card:#F7F3EA;--ink:#1B1A18;--seal:#7A2013}@media (prefers-color-scheme: dark){:root{--paper:#161513;--card:#201E1B;--ink:#F3EDE2;--seal:#F09483}}</style><script>window.__bad=1;</script></head><body></body></html>`;
+    const driftedHtml = `<!doctype html><html><head><meta name="theme-color" content="#EFE8DA"><style>:root{--paper:#EFE8DA;--card:#F7F3EA;--ink:#1B1A18;--seal:#7A2013}.box{box-shadow:0 10px 28px rgba(27,26,24,.045)}@media (prefers-color-scheme: dark){:root{--paper:#161513;--card:#201E1B;--ink:#F3EDE2;--seal:#F09483}}</style><script>window.__bad=1;</script></head><body></body></html>`;
     const driftedJs = 'var CD = 420; setTimeout(fn, 90); setTimeout(fn, 180); setTimeout(fn, 560);';
     const hits = scanWebMidsDrift({
       pages: [{ file: 'synthetic.html', html: driftedHtml, expectDark: true, isHero: true, isRecruit: true }],
@@ -93,6 +93,7 @@ describe('2. Fail-Before-Fix Synthetic Negative Controls (RED) -> Live Web Outpu
     });
     const rules = new Set(hits.map((h) => h.rule));
     expect(rules.has('WEB_LEGACY_HEX_DRIFT')).toBe(true);
+    expect(rules.has('WEB_LEGACY_SHADOW_DRIFT')).toBe(true);
     expect(rules.has('WEB_THEME_COLOR_DRIFT')).toBe(true);
     expect(rules.has('WEB_LIGHT_TOKEN_DRIFT')).toBe(true);
     expect(rules.has('WEB_DARK_TOKEN_DRIFT')).toBe(true);

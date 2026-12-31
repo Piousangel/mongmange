@@ -36,19 +36,19 @@ export const RECRUIT_META = {
 };
 
 export const RECRUIT_CSS = [
-  '.recruit-inapp{background:var(--card);border:1.5px solid var(--seal);border-radius:1rem;padding:1.125rem 1.25rem;margin:0 0 1rem;box-shadow:0 10px 28px rgba(27,26,24,.045)}',
+  '.recruit-inapp{background:var(--card);border:1.5px solid var(--seal);border-radius:1rem;padding:1.125rem 1.25rem;margin:0 0 1rem;box-shadow:0 10px 28px rgba(43,34,25,.045)}',
   '.recruit-inapp[hidden]{display:none}',
   '.recruit-inapp strong{display:block;color:var(--ink);font-size:1rem;margin:0 0 .375rem}',
   '.recruit-inapp p{margin:0 0 .875rem;font-size:.9375rem;color:var(--soft)}',
   '.recruit-timeline{list-style:none;padding:0;margin:.75rem 0 1rem;display:grid;grid-template-columns:minmax(0,1fr);gap:.75rem}',
-  '.recruit-timeline li{background:var(--card);border:0;border-radius:.875rem;padding:.875rem 1rem;font-size:.9375rem;color:var(--ink);box-shadow:0 1px 0 rgba(27,26,24,.04),0 8px 22px rgba(27,26,24,.035)}',
+  '.recruit-timeline li{background:var(--card);border:0;border-radius:.875rem;padding:.875rem 1rem;font-size:.9375rem;color:var(--ink);box-shadow:0 1px 0 rgba(43,34,25,.04),0 8px 22px rgba(43,34,25,.035)}',
   '.recruit-timeline .step-num{display:inline-block;font-size:.8125rem;font-weight:700;letter-spacing:.08em;color:var(--seal);margin-right:.5rem}',
   '.recruit-world{padding-top:1.75rem;margin-top:2.25rem;border-top:1px solid var(--line)}',
   '.recruit-world .sec-kicker{font-size:.8125rem;font-weight:700;letter-spacing:.08em;color:var(--seal);margin:0 0 .375rem}',
   '.recruit-world h2{margin:0 0 .625rem}',
   '.recruit-world .sec-lead{margin:0 0 1.25rem;color:var(--soft)}',
   '.recruit-world .cast-strip{list-style:none;padding:0;margin:0 0 1.25rem;display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr));gap:.75rem}',
-  '.recruit-world .cast-strip li{background:var(--card);border:0;border-radius:.875rem;padding:.875rem 1rem;box-shadow:0 1px 0 rgba(27,26,24,.04),0 8px 22px rgba(27,26,24,.035)}',
+  '.recruit-world .cast-strip li{background:var(--card);border:0;border-radius:.875rem;padding:.875rem 1rem;box-shadow:0 1px 0 rgba(43,34,25,.04),0 8px 22px rgba(43,34,25,.035)}',
   '.recruit-world .cast-strip strong{display:block;font-size:1rem;color:var(--ink);margin-bottom:.25rem}',
   '.recruit-world .cast-strip span{display:block;font-size:.875rem;line-height:1.5;color:var(--soft)}',
   '.world-links{list-style:none;padding:0;margin:0;display:flex;flex-wrap:wrap;gap:.75rem}',

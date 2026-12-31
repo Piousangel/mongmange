@@ -160,7 +160,7 @@ export function BojagiOutingView({
     reduceMotion,
     quiet,
     audioEnabled,
-    hapticsEnabled,
+    hapticsEnabled: effectiveHaptics,
     choreographer: choreographer ?? ritualChoreographer,
   });
 
@@ -233,7 +233,7 @@ export function BojagiOutingView({
       quietMode: quiet,
       reduceMotion,
       audioEnabled,
-      hapticsEnabled,
+      hapticsEnabled: effectiveHaptics,
     });
     onDepartOuting(snackId, propId, selectedDest);
   };

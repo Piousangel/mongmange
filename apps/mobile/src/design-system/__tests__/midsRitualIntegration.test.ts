@@ -12,6 +12,8 @@ const { renderToStaticMarkup } = createRequire(import.meta.url)('react-dom/serve
   renderToStaticMarkup: (element: React.ReactElement) => string;
 };
 
+const capturedPressHandlers = new Map<string, () => void>();
+
 vi.mock('react-native', () => {
   const flatten = (style: unknown): Record<string, unknown> => {
     if (!style) return {};
@@ -21,6 +23,9 @@ vi.mock('react-native', () => {
   const renderEl =
     (tag: string) =>
     ({ children, testID, style, accessibilityState, ...rest }: Record<string, unknown>) => {
+      if (typeof testID === 'string' && typeof rest.onPress === 'function') {
+        capturedPressHandlers.set(testID, rest.onPress as () => void);
+      }
       const resolvedStyle = typeof style === 'function' ? style({ pressed: false }) : style;
       const flat = flatten(resolvedStyle);
       const a11yState = (accessibilityState ?? {}) as Record<string, unknown>;
@@ -129,7 +134,9 @@ vi.mock('../../screens/phase2/phase2Assets', async (importOriginal) => {
 
 import { setLanguagePref } from '../../i18n';
 import {
+  FIRST_MEETING_STORAGE_KEY,
   createInitialPhase1RaisingState,
+  createRitualChoreographer,
   evaluateGrowthState,
   getOutingStatus,
   scheduleDayFriendVisits,
@@ -156,6 +163,7 @@ const HANGUL_RE = /[\uAC00-\uD7A3]/;
 
 afterEach(() => {
   setLanguagePref('system');
+  capturedPressHandlers.clear();
 });
 
 describe('MIDS v1.0 NightInkstoneRitualView Integration', () => {
@@ -617,5 +625,118 @@ describe('MIDS v1.2 Remaining 5 Auxiliary Sheets + Sprint 2 Low (L-2 / L-3) Pari
     const shellSrc = readFileSync(path.join(MOBILE_SRC, 'screens/phase1/Phase1RaisingShell.tsx'), 'utf8');
     const dayThemeMatches = shellSrc.match(/themeMode=\{resolvedDayThemeMode\}/g) ?? [];
     expect(dayThemeMatches.length).toBeGreaterThanOrEqual(9);
+  });
+
+  it('Round 2 QA Regression (M-1): suppresses all choreographer haptics (0 calls) when reduceMotion=true on FirstMeetingScrollOverlay (brush_pet & tea_pour) and BojagiOutingView (bojagi_tie & packing)', () => {
+    const nowMs = Date.UTC(2026, 11, 31, 14, 0, 0);
+    let clockMs = nowMs;
+    const hapticCalls: unknown[] = [];
+    const spyChoreographer = createRitualChoreographer({
+      platform: () => 'ios',
+      now: () => clockMs,
+      isReduceMotion: () => true,
+      dispatchHaptic: (pulse) => {
+        hapticCalls.push(pulse);
+        return true;
+      },
+      playOneshotAudio: () => null,
+    });
+
+    // 1) FirstMeetingScrollOverlay Step 2 (first_pet -> brush_pet) with reduceMotion=true, hapticsEnabled=true
+    const petStore = new Map<string, string>([
+      [
+        FIRST_MEETING_STORAGE_KEY,
+        JSON.stringify({ v: 1, stepIndex: 1, completed: false, skipped: false, completedAtMs: null }),
+      ],
+    ]);
+    capturedPressHandlers.clear();
+    renderToStaticMarkup(
+      React.createElement(FirstMeetingScrollOverlay, {
+        storage: {
+          getString: (k: string) => petStore.get(k),
+          set: (k: string, v: string) => {
+            petStore.set(k, v);
+          },
+          remove: (k: string) => {
+            petStore.delete(k);
+          },
+        },
+        choreographer: spyChoreographer,
+        reduceMotion: true,
+        quiet: false,
+        audioEnabled: true,
+        hapticsEnabled: true,
+        locale: 'en',
+        now: () => clockMs,
+      }),
+    );
+    const petBtn = capturedPressHandlers.get('phase8-step-primary-btn');
+    expect(petBtn).toBeTypeOf('function');
+    petBtn?.();
+    expect(hapticCalls, 'FirstMeetingScrollOverlay Step 2 brush_pet must fire 0 haptics when reduceMotion=true').toEqual([]);
+
+    // 2) FirstMeetingScrollOverlay Step 3 (first_tea_to_maru -> tea_pour) with reduceMotion=true, hapticsEnabled=true
+    clockMs += 1000;
+    const teaStore = new Map<string, string>([
+      [
+        FIRST_MEETING_STORAGE_KEY,
+        JSON.stringify({ v: 1, stepIndex: 2, completed: false, skipped: false, completedAtMs: null }),
+      ],
+    ]);
+    capturedPressHandlers.clear();
+    renderToStaticMarkup(
+      React.createElement(FirstMeetingScrollOverlay, {
+        storage: {
+          getString: (k: string) => teaStore.get(k),
+          set: (k: string, v: string) => {
+            teaStore.set(k, v);
+          },
+          remove: (k: string) => {
+            teaStore.delete(k);
+          },
+        },
+        choreographer: spyChoreographer,
+        reduceMotion: true,
+        quiet: false,
+        audioEnabled: true,
+        hapticsEnabled: true,
+        locale: 'en',
+        now: () => clockMs,
+      }),
+    );
+    const teaBtn = capturedPressHandlers.get('phase8-step-primary-btn');
+    expect(teaBtn).toBeTypeOf('function');
+    teaBtn?.();
+    expect(hapticCalls, 'FirstMeetingScrollOverlay Step 3 tea_pour must fire 0 haptics when reduceMotion=true').toEqual([]);
+
+    // 3) BojagiOutingView destination select (packing) & depart seal (bojagi_tie) with reduceMotion=true, hapticsEnabled=true
+    clockMs += 1000;
+    const state = createInitialPhase1RaisingState();
+    const outingStatus = getOutingStatus(state.activeOuting, clockMs);
+    capturedPressHandlers.clear();
+    renderToStaticMarkup(
+      React.createElement(BojagiOutingView, {
+        outingStatus,
+        outingArchive: state.outingArchive,
+        choreographer: spyChoreographer,
+        reduceMotion: true,
+        quiet: false,
+        audioEnabled: true,
+        hapticsEnabled: true,
+        locale: 'en',
+        onDepartOuting: () => undefined,
+        onClaimOuting: () => undefined,
+        onOpenPostcard: () => undefined,
+        onBackToMaru: () => undefined,
+      }),
+    );
+    const destBtn = capturedPressHandlers.get('phase1-dest-andong');
+    const departSealBtn = capturedPressHandlers.get('phase1-outing-depart-seal');
+    expect(destBtn).toBeTypeOf('function');
+    expect(departSealBtn).toBeTypeOf('function');
+    destBtn?.();
+    clockMs += 500;
+    departSealBtn?.();
+    expect(hapticCalls, 'BojagiOutingView packing & bojagi_tie must fire 0 haptics when reduceMotion=true').toEqual([]);
   });
 });

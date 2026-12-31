@@ -250,6 +250,17 @@ describe('1. MIDS v1.0 Drift Scanner Negative Controls (4 Rules Fail-Before-Fix 
     expect(magicHits.length).toBe(5);
   });
 
+  it('Rule 2 (v1.2 R2 L-1): flags leading-number Animated.delay(80 + base) and non-ternary duration arithmetic offsets', () => {
+    const sample = [
+      'Animated.delay(80 + baseDelay);',
+      'Animated.timing(a, { toValue: 1, duration: base + 120, useNativeDriver: true });',
+      'Animated.timing(b, { toValue: 1, duration: 120 + base, useNativeDriver: true });',
+    ].join('\n');
+    const hits = scanMidsDriftSource('SyntheticArithOffset.tsx', sample);
+    const magicHits = hits.filter((h) => h.rule === 'MAGIC_DURATION_EASING');
+    expect(magicHits.length).toBe(3);
+  });
+
   it('Positive Control: ignores comments and passes clean MIDS token/motion consumer code with 0 violations', () => {
     const clean = [
       '// Comment with #FF00FF, rgba(0,0,0,0.5), and duration: 999 must be ignored.',
@@ -348,6 +359,32 @@ describe('2. MIDS v1.2 Foundation Tokens & Contrast SSOT', () => {
         expect(palette.ambient[k].oklch.startsWith('oklch(')).toBe(true);
       }
     }
+
+    // Round 2 QA L-2: Dark 3-layer transient alpha peak (overlay over #2E384D + teaWarmthHalo peak 0.28 + innerHighlight 6%) clears AAA >= 7.0:1
+    const blendRgb = (
+      fg: readonly [number, number, number],
+      alpha: number,
+      bg: readonly [number, number, number],
+    ): readonly [number, number, number] => [
+      fg[0] * alpha + bg[0] * (1 - alpha),
+      fg[1] * alpha + bg[1] * (1 - alpha),
+      fg[2] * alpha + bg[2] * (1 - alpha),
+    ];
+    const relLumRgb = (rgb: readonly [number, number, number]) =>
+      0.2126 * srgbToLinear(rgb[0]) +
+      0.7152 * srgbToLinear(rgb[1]) +
+      0.0722 * srgbToLinear(rgb[2]);
+    const contrastRgb = (a: readonly [number, number, number], b: readonly [number, number, number]) => {
+      const l1 = relLumRgb(a);
+      const l2 = relLumRgb(b);
+      return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    };
+    const darkOverlayOverWorst = blendRgb([22, 29, 46], 0.98, hexToRgb('#2E384D'));
+    const darkHaloAlpha = MIDS_COLORS.dark.ambient.teaWarmthHalo.alpha ?? 0;
+    const afterGlowPeak = blendRgb([243, 237, 224], darkHaloAlpha * 0.28, darkOverlayOverWorst);
+    const afterInnerHl = blendRgb([243, 237, 224], 0.06, afterGlowPeak);
+    expect(contrastRgb(hexToRgb(MIDS_COLORS.dark.accent.vermilion.hex), afterInnerHl)).toBeGreaterThanOrEqual(7.0);
+    expect(contrastRgb(hexToRgb(MIDS_COLORS.dark.accent.pine.hex), afterInnerHl)).toBeGreaterThanOrEqual(7.0);
 
     // MIDS v1.1 + v1.2 duration tokens exist and are finite positive numbers
     expect(MIDS_DURATIONS.auraSettleTail).toBe(80);
