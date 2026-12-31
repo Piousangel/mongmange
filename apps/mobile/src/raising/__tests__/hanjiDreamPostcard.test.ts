@@ -997,4 +997,68 @@ describe('Phase 9 Round 2 QA REVISE Regressions (H-1, H-2, M-1~M-4, L-1~L-2)', (
       expect(scrubbed.text, `benign text ${benign}`).toBe(benign);
     }
   });
+
+  it('[Wave 3.7A #5] renders warm brand-poetic footerCaption and sheet privacy subtitle without defensive developer jargon in KO & EN', () => {
+    const EXPECTED_KO_FOOTER =
+      '\uC624\uB298\uC758 \uACC4\uC808\uACFC \uB099\uAD00\uC744 \uC870\uC6A9\uD788 \uB2F4\uC544 \uC804\uD574\uC694';
+    const EXPECTED_KO_SUBTITLE =
+      '\uC624\uB298\uC758 \uACC4\uC808\uACFC \uBAA8\uC778 \uB099\uAD00\uB9CC \uD55C\uC9C0\uC5D0 \uACE0\uC694\uD788 \uB2F4\uC544 \uB098\uB204\uC5B4\uC694.';
+    const DEFENSIVE_KO_RE = /\uACE0\uBBFC \uC6D0\uBB38|\uAC1C\uC778\uC815\uBCF4 \uC5C6\uC774/;
+    const DEFENSIVE_EN_RE = /zero private notes|personal details/i;
+
+    const koBuilt = buildHanjiDreamPostcard({
+      nowMs: KST_SPRING_MS,
+      inkSeals: makeUnlockedSeals(['seal_season_first_breeze']),
+      locale: 'ko',
+    });
+    expect(koBuilt.ok).toBe(true);
+    if (!koBuilt.ok) return;
+    expect(koBuilt.card.footerCaption).toBe(EXPECTED_KO_FOOTER);
+    expect(koBuilt.card.footerCaption).not.toMatch(DEFENSIVE_KO_RE);
+    expect(koBuilt.card.footerCaption).not.toMatch(QA3_FORBIDDEN_RE);
+    expect(validateHanjiDreamPostcard(koBuilt.card)).toEqual([]);
+
+    const enBuilt = buildHanjiDreamPostcard({
+      nowMs: KST_SPRING_MS,
+      inkSeals: makeUnlockedSeals(['seal_season_first_breeze']),
+      locale: 'en',
+    });
+    expect(enBuilt.ok).toBe(true);
+    if (!enBuilt.ok) return;
+    expect(enBuilt.card.footerCaption.trim().length).toBeGreaterThan(0);
+    expect(enBuilt.card.footerCaption).not.toMatch(HANGUL_RE);
+    expect(enBuilt.card.footerCaption).not.toMatch(DEFENSIVE_EN_RE);
+    expect(enBuilt.card.footerCaption).not.toMatch(QA3_FORBIDDEN_RE);
+    expect(validateHanjiDreamPostcard(enBuilt.card)).toEqual([]);
+
+    const state = makeRaisingState(true);
+    const koSheetHtml = renderToStaticMarkup(
+      React.createElement(HanjiDreamPostcardSheet, {
+        raisingState: state,
+        nowMs: KST_SPRING_MS,
+        tzOffsetMin: 540,
+        locale: 'ko',
+        onBackToMaru: () => undefined,
+      }),
+    );
+    expect(koSheetHtml).toContain(`data-testid="phase9-footer-caption"`);
+    expect(koSheetHtml).toContain(EXPECTED_KO_FOOTER);
+    expect(koSheetHtml).toContain(EXPECTED_KO_SUBTITLE);
+    expect(koSheetHtml).not.toMatch(DEFENSIVE_KO_RE);
+
+    const enSheetHtml = renderToStaticMarkup(
+      React.createElement(HanjiDreamPostcardSheet, {
+        raisingState: state,
+        nowMs: KST_SPRING_MS,
+        tzOffsetMin: 540,
+        locale: 'en',
+        onBackToMaru: () => undefined,
+      }),
+    );
+    const enTextOnly = enSheetHtml.replace(/<[^>]+>/g, ' ');
+    expect(enSheetHtml).toContain(`data-testid="phase9-footer-caption"`);
+    expect(enTextOnly).not.toMatch(HANGUL_RE);
+    expect(enTextOnly).not.toMatch(DEFENSIVE_EN_RE);
+    expect(enTextOnly).not.toMatch(QA3_FORBIDDEN_RE);
+  });
 });

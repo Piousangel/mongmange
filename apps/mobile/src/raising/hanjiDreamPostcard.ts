@@ -985,12 +985,14 @@ export function validateHanjiDreamPostcard(card: HanjiDreamPostcardModel): reado
   if (containsForbiddenPiiInPayload(card.whisperLine)) errors.push('pii_in_whisper');
   if (containsForbiddenPiiInPayload(card.sharePayloadText)) errors.push('pii_in_share_payload');
   if (QA3_COACHING_OR_GUILT_RE.test(card.whisperLine)) errors.push('qa3_coaching_in_whisper');
+  if (QA3_COACHING_OR_GUILT_RE.test(card.footerCaption)) errors.push('qa3_coaching_in_footer');
   if (QA3_COACHING_OR_GUILT_RE.test(card.sharePayloadText)) errors.push('qa3_coaching_in_payload');
   if (card.locale === 'en') {
     if (
       HANGUL_RE.test(card.whisperLine) ||
       HANGUL_RE.test(card.seasonTheme.badgeText) ||
       HANGUL_RE.test(card.sealEmblem.title) ||
+      HANGUL_RE.test(card.footerCaption) ||
       HANGUL_RE.test(card.sharePayloadText) ||
       HANGUL_RE.test(card.altText)
     ) {

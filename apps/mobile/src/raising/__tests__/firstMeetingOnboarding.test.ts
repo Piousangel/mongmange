@@ -1140,4 +1140,51 @@ describe('Phase 8 Round 2 QA Regression Suite (2H / 4M / 3L)', () => {
     expect(overlaySrc).toContain('unfoldVal?.setValue(1)');
     expect(overlaySrc).toContain('scrollUnfold.current?.setValue(1)');
   });
+
+  it('[Wave 3.7A #6] renders Step 3 celadon tea medallion cleanly without floating yellow vertical bars (||) in Light & Dark modes', () => {
+    for (const themeMode of ['light', 'dark'] as const) {
+      for (const reduceMotion of [false, true] as const) {
+        const step3Kv = createMemKV({
+          [FIRST_MEETING_STORAGE_KEY]: JSON.stringify({
+            v: 1,
+            stepIndex: 2,
+            completed: false,
+            skipped: false,
+            completedAtMs: null,
+          }),
+        });
+        const html = renderToStaticMarkup(
+          React.createElement(FirstMeetingScrollOverlay, {
+            storage: step3Kv,
+            locale: 'ko',
+            themeMode,
+            reduceMotion,
+            quiet: false,
+          }),
+        );
+        expect(html).toContain('data-testid="phase8-step-first_tea_to_maru"');
+        expect(html).toContain('data-testid="phase8-colophon-seal"');
+        expect(html).toContain('data-testid="phase8-tea-cup-visual"');
+        expect(html).toContain('\u8336');
+        // Celadon tea medallion renders cleanly with zero floating empty bar divs (||) above it
+        expect(html).toContain(
+          '<div data-testid="phase8-tea-cup-visual"><div><div><span>\u8336</span></div></div></div>',
+        );
+        expect(html).not.toContain('rgba(248, 198, 118');
+        expect(html).not.toContain('rgba(227, 191, 133');
+      }
+    }
+
+    const overlaySrc = readFileSync(
+      path.join(MOBILE_ROOT, 'src/raising/FirstMeetingScrollOverlay.tsx'),
+      'utf8',
+    );
+    expect(overlaySrc).not.toContain('teaSteamRow');
+    expect(overlaySrc).not.toContain('teaSteamWisp');
+    expect(overlaySrc).not.toContain('teaSteamWispTall');
+    expect(overlaySrc).not.toContain('teaGlow');
+    expect(overlaySrc).toContain('teaSealMedallion');
+    expect(overlaySrc).toContain('useNativeDriver: true');
+    expect(overlaySrc).not.toContain('useNativeDriver: false');
+  });
 });

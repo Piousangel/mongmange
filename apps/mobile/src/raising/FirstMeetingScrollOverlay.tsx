@@ -55,7 +55,6 @@ function buildFirstMeetingPalette(mode: MidsThemeMode) {
     inkRipple: colors.accent.ember.hex,
     inkRippleWash: colors.ambient.scrollRippleWash.hex,
     stageWarmGlow: colors.ambient.scrollStageAura.hex,
-    teaGlow: colors.ambient.lanternHaloOuter.hex,
     tailWisp: colors.ambient.recoilInkWisp.hex,
   } as const;
 }
@@ -890,10 +889,6 @@ export function FirstMeetingScrollOverlay({
             {/* Step 3 refined celadon hanji tea medallion emblem placed cleanly outside portrait (0px overlap) */}
             {currentState.stepId === 'first_tea_to_maru' && (
               <View style={styles.teaCupCluster} pointerEvents="none" testID="phase8-tea-cup-visual">
-                <View style={styles.teaSteamRow}>
-                  <View style={styles.teaSteamWisp} />
-                  <View style={styles.teaSteamWispTall} />
-                </View>
                 <View style={styles.teaSealMedallion}>
                   <View style={styles.teaSealInner}>
                     <KText style={styles.teaSealGlyph} serif="title">
@@ -1228,25 +1223,6 @@ function createFirstMeetingStyles(mode: MidsThemeMode) {
       right: 10,
       alignItems: 'center',
       zIndex: 4,
-    },
-    teaSteamRow: {
-      flexDirection: 'row',
-      gap: 4,
-      marginBottom: 3,
-    },
-    teaSteamWisp: {
-      width: 2.5,
-      height: 7,
-      borderRadius: 2,
-      backgroundColor: palette.teaGlow,
-      opacity: 0.72,
-    },
-    teaSteamWispTall: {
-      width: 2.5,
-      height: 10,
-      borderRadius: 2,
-      backgroundColor: palette.teaGlow,
-      opacity: 0.56,
     },
     teaSealMedallion: {
       width: 42,

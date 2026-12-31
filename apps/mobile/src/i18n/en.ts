@@ -1339,7 +1339,7 @@ export const en: Messages = {
   'phase9.postcard.openBtn': 'Postcard',
   'phase9.postcard.openBtnA11y': 'Open Hanji Dream Postcard share card',
   'phase9.postcard.title': 'Hanji Dream Postcard',
-  'phase9.postcard.privacyBadge': 'Shares seasons and seals only, with zero private notes or personal details.',
+  'phase9.postcard.privacyBadge': "Quietly shares only today's season and gathered seals on hanji.",
   'phase9.postcard.surfaceSection': 'Hanji Paper Tone',
   'phase9.postcard.surfaceLight': 'Daylight Paper',
   'phase9.postcard.surfaceDark': 'Moonlit Ink',

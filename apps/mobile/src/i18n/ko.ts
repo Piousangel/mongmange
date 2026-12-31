@@ -1339,7 +1339,7 @@ export const ko = {
   'phase9.postcard.openBtn': '꿈 엽서',
   'phase9.postcard.openBtnA11y': '한지 꿈 엽서 공유 카드 열기',
   'phase9.postcard.title': '한지 꿈 엽서',
-  'phase9.postcard.privacyBadge': '고민 원문과 개인정보 없이 계절과 낙관만 담아 나누어요.',
+  'phase9.postcard.privacyBadge': '오늘의 계절과 모인 낙관만 한지에 고요히 담아 나누어요.',
   'phase9.postcard.surfaceSection': '한지 종이 결',
   'phase9.postcard.surfaceLight': '낮 한지',
   'phase9.postcard.surfaceDark': '달빛 먹지',
