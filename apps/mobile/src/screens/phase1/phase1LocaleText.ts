@@ -48,21 +48,33 @@ const EN_VISITOR_LINES: Readonly<Record<MungsilVisitorId, readonly string[]>> = 
     'Brought a warm cup of yuja tea.',
     'Tied a fresh knot on the bojagi.',
     'Soft sunlight rests at the veranda edge.',
+    'Set a warm teacup down for you first.',
+    'Sweet yuja peel scent drifts across the floor.',
+    'Folded each corner of the cloth with care.',
   ],
   jolgu: [
     'The sunlit cushion feels so warm.',
     'Resting with closed eyes for a spell.',
     'A gentle breeze drifts past the eaves.',
+    'Afternoon daylight lingers on the cushion.',
+    'Unhurried breaths drift softly along the wood.',
+    'Counting slow cloud shadows across the yard.',
   ],
   ppogwin: [
     'Brought quiet news from the far river.',
     'The crisp air feels clear today.',
     'Stopped by the veranda again today.',
+    'Folded distant sea breeze inside this pouch.',
+    'Saved one quiet note from the pine grove.',
+    'Sunlight along the stone wall still feels warm.',
   ],
   dotolryeong: [
     'Morning dew rests on the acorn cap.',
     'Slowly steeped tea turns clearer.',
     'Eaves shadows grow softly longer.',
+    'Seasonal light filters through the paper lattice.',
+    'A hint of pine needle rests in the warm cup.',
+    'Brought quiet stillness from the old forest.',
   ],
 };
 

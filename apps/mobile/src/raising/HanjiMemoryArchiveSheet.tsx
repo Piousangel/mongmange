@@ -3,14 +3,24 @@
 //   zero 1px stacked form boxes, zero streaks/guilt, 44pt+ touch targets, reduceMotion & quietMode respected.
 // - Round 2 QA fixes: M-3 strict activeLocale via tIn(), L-1 Share.share try/catch + selectable fallback,
 //   L-2 horizontal ScrollView filter bar for 360dp / large fontScale, Phase 5 audioEnabled/hapticsEnabled parity.
-import { useMemo, useState } from 'react';
-import { Linking, Pressable, ScrollView, Share, StyleSheet, TextInput, View } from 'react-native';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Linking,
+  Platform,
+  Pressable,
+  ScrollView,
+  Share,
+  StyleSheet,
+  TextInput,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   MIDS_COLORS,
   MIDS_DURATIONS,
   MIDS_RADIUS,
   MIDS_SPACING,
+  getMidsStateStyle,
   getMidsTheme,
   resolveMidsMotionSpec,
   type MidsThemeBundle,
@@ -19,6 +29,7 @@ import {
 import { getLocale, tIn, type Locale } from '../i18n';
 import { getHanjiDepthStyles } from '../screens/phase2/AmbientCraftLayers';
 import { phase2Sensory } from '../screens/phase2/phase2Sensory';
+import { trackKeyboardLift, type KeyboardLike } from '../ui/BottomSheet/keyboardLift';
 import { KText, SANS, SERIF, track } from '../ui/type';
 import {
   exportHanjiArchiveBackup,
@@ -124,6 +135,14 @@ export function HanjiMemoryArchiveSheet({
   const midsTheme = getMidsTheme(themeMode);
   const styles = ARCHIVE_STYLES_BY_THEME[midsTheme.mode];
   const depthStyles = getHanjiDepthStyles(midsTheme.mode);
+  const pressedSpec = getMidsStateStyle('pressed', midsTheme.mode);
+  const pressedStyle = (pressed: boolean) =>
+    pressed
+      ? {
+          opacity: pressedSpec.opacity,
+          transform: reduceMotion ? undefined : [{ scale: pressedSpec.scale }],
+        }
+      : undefined;
   const archiveMotionSpec = resolveMidsMotionSpec('scrollUnfold', {
     reduceMotion,
     quietMode: quiet,
@@ -147,6 +166,33 @@ export function HanjiMemoryArchiveSheet({
   const [exportedFallbackJson, setExportedFallbackJson] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<HanjiBackupErrorCode | null>(null);
   const [crisisBlocked, setCrisisBlocked] = useState<boolean>(false);
+  const [keyboardLiftPx, setKeyboardLiftPx] = useState<number>(0);
+  const kbdTrackerRef = useRef<ReturnType<typeof trackKeyboardLift> | null>(null);
+
+  useEffect(() => {
+    let kb: KeyboardLike | undefined;
+    try {
+      const rn = require('react-native') as { readonly Keyboard?: KeyboardLike };
+      if (rn?.Keyboard && typeof rn.Keyboard.addListener === 'function') {
+        kb = rn.Keyboard;
+      }
+    } catch {
+      kb = undefined;
+    }
+    if (!kb) {
+      return () => undefined;
+    }
+    const tracker = trackKeyboardLift({
+      os: Platform.OS,
+      keyboard: kb,
+      onLift: setKeyboardLiftPx,
+    });
+    kbdTrackerRef.current = tracker;
+    return () => {
+      tracker.dispose();
+      kbdTrackerRef.current = null;
+    };
+  }, []);
 
   const archive = useMemo(
     () =>
@@ -292,7 +338,16 @@ export function HanjiMemoryArchiveSheet({
   };
 
   return (
-    <View style={styles.root} testID="phase6-hanji-archive-sheet">
+    <View
+      style={styles.root}
+      onLayout={(e) => {
+        kbdTrackerRef.current?.setContainer(
+          e.nativeEvent.layout.width,
+          e.nativeEvent.layout.height,
+        );
+      }}
+      testID="phase6-hanji-archive-sheet"
+    >
       {/* Top double-ink-rule hanji header */}
       <View style={[styles.topHeaderWrap, { paddingTop: topOffset }]} testID="phase6-archive-top-hud">
         <View style={[styles.headerOuter, depthStyles.ribbonOuter]}>
@@ -302,7 +357,7 @@ export function HanjiMemoryArchiveSheet({
                 phase2Sensory.triggerSensory('gentle_touch', sensoryOpts);
                 onBackToMaru();
               }}
-              style={styles.backBtn}
+              style={({ pressed }) => [styles.backBtn, pressedStyle(pressed)]}
               hitSlop={4}
               accessibilityRole="button"
               accessibilityLabel={tIn(activeLocale, 'phase1.common.backMaru')}
@@ -326,7 +381,7 @@ export function HanjiMemoryArchiveSheet({
                   phase2Sensory.triggerSensory('gentle_touch', sensoryOpts);
                   onReplayFirstMeeting();
                 }}
-                style={styles.postcardBtn}
+                style={({ pressed }) => [styles.postcardBtn, pressedStyle(pressed)]}
                 hitSlop={4}
                 accessibilityRole="button"
                 accessibilityLabel={tIn(activeLocale, 'phase6.archive.replayFirstMeetingA11y')}
@@ -344,7 +399,7 @@ export function HanjiMemoryArchiveSheet({
                   phase2Sensory.triggerSensory('gentle_touch', sensoryOpts);
                   onOpenDreamPostcard();
                 }}
-                style={styles.postcardBtn}
+                style={({ pressed }) => [styles.postcardBtn, pressedStyle(pressed)]}
                 hitSlop={4}
                 accessibilityRole="button"
                 accessibilityLabel={tIn(activeLocale, 'phase9.postcard.openBtnA11y')}
@@ -396,7 +451,11 @@ export function HanjiMemoryArchiveSheet({
         </ScrollView>
       </View>
 
-      {/* Retrospective timeline + 100% offline backup/restore section (Phase 7 Hanji page unfold) */}
+      {/* Retrospective timeline + 100% offline backup/restore section (Phase 7 Hanji page unfold + IME-safe scroll) */}
+      <View
+        style={styles.scroll}
+        testID="phase6-archive-kbd-avoid"
+      >
       <HanjiPageUnfoldStage
         unfoldKey={`archive-${category}`}
         reduceMotion={reduceMotion}
@@ -404,7 +463,11 @@ export function HanjiMemoryArchiveSheet({
       >
         <ScrollView
           style={styles.scroll}
-          contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomOffset }]}
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingBottom: bottomOffset + keyboardLiftPx },
+          ]}
+          keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
         {!quiet && (
@@ -437,7 +500,7 @@ export function HanjiMemoryArchiveSheet({
                     onBackToMaru();
                   }
                 }}
-                style={styles.emptyActionBtn}
+                style={({ pressed }) => [styles.emptyActionBtn, pressedStyle(pressed)]}
                 accessibilityRole="button"
                 accessibilityLabel={
                   category === 'dream' && onOpenNightRitual
@@ -542,7 +605,7 @@ export function HanjiMemoryArchiveSheet({
             <View style={styles.backupBtnRow}>
               <Pressable
                 onPress={handleExport}
-                style={styles.backupPrimaryBtn}
+                style={({ pressed }) => [styles.backupPrimaryBtn, pressedStyle(pressed)]}
                 accessibilityRole="button"
                 accessibilityLabel={tIn(activeLocale, 'phase6.backup.exportBtnA11y')}
                 testID="phase6-backup-export-btn"
@@ -559,7 +622,7 @@ export function HanjiMemoryArchiveSheet({
                   setErrorCode(null);
                   setPreviewResult(null);
                 }}
-                style={styles.backupSecondaryBtn}
+                style={({ pressed }) => [styles.backupSecondaryBtn, pressedStyle(pressed)]}
                 accessibilityRole="button"
                 accessibilityLabel={
                   restoreOpen
@@ -737,6 +800,7 @@ export function HanjiMemoryArchiveSheet({
         </View>
       </ScrollView>
       </HanjiPageUnfoldStage>
+      </View>
     </View>
   );
 }

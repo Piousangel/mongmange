@@ -9,6 +9,7 @@ import {
   MIDS_RADIUS,
   MIDS_SPACING,
   MIDS_STONE_INKS,
+  getMidsStateStyle,
   getMidsTheme,
   resolveMidsMotionSpec,
   type MidsThemeMode,
@@ -170,6 +171,14 @@ export function MaruHomeView({
   const midsTheme = getMidsTheme(themeMode);
   const styles = MARU_STYLES_BY_THEME[midsTheme.mode];
   const depthStyles = getHanjiDepthStyles(midsTheme.mode);
+  const pressedSpec = getMidsStateStyle('pressed', midsTheme.mode);
+  const pressedMotionStyle = (pressed: boolean) =>
+    pressed
+      ? {
+          opacity: pressedSpec.opacity,
+          transform: reduceMotion ? undefined : [{ scale: pressedSpec.scale }],
+        }
+      : undefined;
   const maruMotionSpec = resolveMidsMotionSpec('petSquash', {
     reduceMotion,
     quietMode: quiet,
@@ -373,7 +382,7 @@ export function MaruHomeView({
                     });
                     onBackToClassic();
                   }}
-                  style={styles.backStudyBtn}
+                  style={({ pressed }) => [styles.backStudyBtn, pressedMotionStyle(pressed)]}
                   accessibilityRole="button"
                   accessibilityLabel={t('phase1.common.backStudy')}
                   testID="phase1-back-classic-btn"
@@ -384,7 +393,7 @@ export function MaruHomeView({
               {!quiet && onSelectWeatherMood ? (
                 <Pressable
                   onPress={handleCycleCourtyardWeather}
-                  style={styles.roleBlock}
+                  style={({ pressed }) => [styles.roleBlock, pressedMotionStyle(pressed)]}
                   accessibilityRole="button"
                   accessibilityLabel={tIn(activeLocale, 'phase1.maru.seasonalCycleA11y', {
                     meta: dayMetaLine,
@@ -477,7 +486,7 @@ export function MaruHomeView({
                     });
                     onDismissSealNotice?.();
                   }}
-                  style={styles.sealUnlockRibbon}
+                  style={({ pressed }) => [styles.sealUnlockRibbon, pressedMotionStyle(pressed)]}
                   accessibilityRole="button"
                   accessibilityLabel={t('phase4.seals.unlockNoticeA11y', {
                     title: getInkSealTitle(latestUnlockedSeal, activeLocale),
@@ -506,7 +515,7 @@ export function MaruHomeView({
                     });
                     onOpenDreamPostcard();
                   }}
-                  style={styles.sealAlbumBtn}
+                  style={({ pressed }) => [styles.sealAlbumBtn, pressedMotionStyle(pressed)]}
                   hitSlop={4}
                   accessibilityRole="button"
                   accessibilityLabel={tIn(activeLocale, 'phase9.postcard.openBtnA11y')}
@@ -533,7 +542,7 @@ export function MaruHomeView({
                     });
                     onOpenArchive();
                   }}
-                  style={styles.sealAlbumBtn}
+                  style={({ pressed }) => [styles.sealAlbumBtn, pressedMotionStyle(pressed)]}
                   hitSlop={4}
                   accessibilityRole="button"
                   accessibilityLabel={t('phase6.archive.openBtnA11y', {
@@ -562,7 +571,7 @@ export function MaruHomeView({
                     });
                     onOpenSeals();
                   }}
-                  style={styles.sealAlbumBtn}
+                  style={({ pressed }) => [styles.sealAlbumBtn, pressedMotionStyle(pressed)]}
                   hitSlop={4}
                   accessibilityRole="button"
                   accessibilityLabel={t('phase4.seals.openBtnA11y', {
@@ -572,7 +581,12 @@ export function MaruHomeView({
                   testID="phase4-open-seals-btn"
                 >
                   <View style={styles.sealAlbumMark} />
-                  <KText style={styles.sealAlbumBtnText} numberOfLines={1}>
+                  <KText
+                    style={styles.sealAlbumBtnText}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.85}
+                  >
                     {t('phase4.seals.openBtn', {
                       count: unlockedSealCount,
                       total: totalSealCount,
@@ -598,7 +612,11 @@ export function MaruHomeView({
                       });
                       onSelectWeatherMood(mood);
                     }}
-                    style={[styles.weatherChip, active && styles.weatherChipActive]}
+                    style={({ pressed }) => [
+                      styles.weatherChip,
+                      active && styles.weatherChipActive,
+                      pressedMotionStyle(pressed),
+                    ]}
                     accessibilityRole="button"
                     accessibilityState={{ selected: active }}
                     accessibilityLabel={t('phase3.weather.a11y', { mood: moodLabel })}
@@ -633,7 +651,11 @@ export function MaruHomeView({
                 }
                 onCycleDialogue?.();
               }}
-              style={[styles.speechRibbon, depthStyles.speechElevation]}
+              style={({ pressed }) => [
+                styles.speechRibbon,
+                depthStyles.speechElevation,
+                pressedMotionStyle(pressed),
+              ]}
               accessibilityRole="button"
               accessibilityLabel={t('phase1.a11y.speech', { speaker: speakerTag, line: dialogueLine })}
               testID="phase1-maru-speech-ribbon"
@@ -675,12 +697,17 @@ export function MaruHomeView({
                   });
                   onOpenRefreshment();
                 }}
-                style={styles.dockItem}
+                style={({ pressed }) => [styles.dockItem, pressedMotionStyle(pressed)]}
                 accessibilityRole="button"
                 accessibilityLabel={t('phase1.maru.dock.refreshment')}
                 testID="phase1-dock-refreshment"
               >
-                <KText style={styles.dockItemText} numberOfLines={1}>
+                <KText
+                  style={styles.dockItemText}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.85}
+                >
                   {t('phase1.maru.dock.refreshment')}
                 </KText>
               </Pressable>
@@ -696,13 +723,18 @@ export function MaruHomeView({
                   });
                   onOpenOuting();
                 }}
-                style={styles.dockItem}
+                style={({ pressed }) => [styles.dockItem, pressedMotionStyle(pressed)]}
                 accessibilityRole="button"
                 accessibilityLabel={t('phase1.maru.dock.bojagi')}
                 testID="phase1-dock-bojagi"
               >
                 <View style={styles.dockLabelWrap}>
-                  <KText style={styles.dockItemText} numberOfLines={1}>
+                  <KText
+                    style={styles.dockItemText}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.85}
+                  >
                     {t('phase1.maru.dock.bojagi')}
                   </KText>
                   {hasReadyOuting && <View style={styles.readySealDot} />}
@@ -720,12 +752,17 @@ export function MaruHomeView({
                   });
                   onOpenCare();
                 }}
-                style={styles.dockItem}
+                style={({ pressed }) => [styles.dockItem, pressedMotionStyle(pressed)]}
                 accessibilityRole="button"
                 accessibilityLabel={t('phase1.maru.dock.care')}
                 testID="phase1-dock-care"
               >
-                <KText style={styles.dockItemText} numberOfLines={1}>
+                <KText
+                  style={styles.dockItemText}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.85}
+                >
                   {t('phase1.maru.dock.care')}
                 </KText>
               </Pressable>
@@ -743,12 +780,17 @@ export function MaruHomeView({
                       });
                       onOpenNightRitual();
                     }}
-                    style={styles.dockItem}
+                    style={({ pressed }) => [styles.dockItem, pressedMotionStyle(pressed)]}
                     accessibilityRole="button"
                     accessibilityLabel={t('phase1.maru.dock.nightRitual')}
                     testID="phase1-dock-night-ritual"
                   >
-                    <KText style={[styles.dockItemText, styles.dockNightText]} numberOfLines={1}>
+                    <KText
+                      style={[styles.dockItemText, styles.dockNightText]}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.85}
+                    >
                       {t('phase1.maru.dock.nightRitual')}
                     </KText>
                   </Pressable>

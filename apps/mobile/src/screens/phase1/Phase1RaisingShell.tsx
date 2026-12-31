@@ -5,7 +5,7 @@
 // - [M-3] quiet(K3 위기/애도 가드)를 전 하위 뷰(Maru · Sheet · Outing · Growth)에 일관 전파한다.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { getMidsTheme, type MidsThemeMode } from '../../design-system';
+import { MIDS_DURATIONS, getMidsTheme, type MidsThemeMode } from '../../design-system';
 import { getLocale, t, tIn, type Locale } from '../../i18n';
 import {
   INK_STONE_CATALOG,
@@ -394,7 +394,21 @@ export function Phase1RaisingShell({
     }
   };
 
-  const { enterMaru, recordNightSlumber } = raising;
+  const { enterMaru, recordNightSlumber, dismissSealNotice } = raising;
+  const latestUnlockedSealId = raising.latestUnlockedSeal?.id ?? null;
+
+  // Auto-settle hanji ink seal unlock ribbon after calm viewing window (4.6s) without blocking 1-tap dismiss
+  useEffect(() => {
+    if (effectiveQuiet || view !== 'maru' || !latestUnlockedSealId) {
+      return () => undefined;
+    }
+    const id = setTimeout(() => {
+      dismissSealNotice();
+    }, MIDS_DURATIONS.webGreetingHold);
+    return () => {
+      clearTimeout(id);
+    };
+  }, [effectiveQuiet, view, latestUnlockedSealId, dismissSealNotice]);
   const liveNowMsRef = useRef(liveNowMs);
   liveNowMsRef.current = liveNowMs;
   const lastMaruEvalKeyRef = useRef<string | null>(null);
@@ -471,6 +485,8 @@ export function Phase1RaisingShell({
     'phase1.maru.petReaction.2',
     'phase1.maru.petReaction.3',
     'phase1.maru.petReaction.4',
+    'phase1.maru.petReaction.5',
+    'phase1.maru.petReaction.6',
   ] as const;
 
   const handleDirectPetMongmangi = () => {

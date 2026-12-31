@@ -11,6 +11,7 @@ import {
   Easing,
   Image,
   Linking,
+  Platform,
   Pressable,
   StyleSheet,
   TextInput,
@@ -52,6 +53,7 @@ import {
   InkGrindLivingTrailLayer,
 } from '../../raising/LivingStagingOverlay';
 import { useLivingMotion } from '../../raising/useLivingMotion';
+import { trackKeyboardLift, type KeyboardLike } from '../../ui/BottomSheet/keyboardLift';
 import { KText, SANS, SERIF, track } from '../../ui/type';
 import {
   InkstoneWatercolorBloomLayer,
@@ -155,7 +157,36 @@ export function NightInkstoneRitualView({
   const [whisperDraft, setWhisperDraft] = useState<string>(initialShowK3 ? '' : initialWhisperText);
   const [showK3Overlay, setShowK3Overlay] = useState<boolean>(initialShowK3);
   const [inkwellPressed, setInkwellPressed] = useState<boolean>(false);
+  const [keyboardLiftPx, setKeyboardLiftPx] = useState<number>(0);
+  const kbdTrackerRef = useRef<ReturnType<typeof trackKeyboardLift> | null>(null);
   const lastRubAtRef = useRef<number>(0);
+
+  // Android 15+/edge-to-edge & iOS IME keyboard lift so whisper input + vermilion seal stay unobstructed
+  useEffect(() => {
+    let kb: KeyboardLike | undefined;
+    try {
+      const rn = require('react-native') as { readonly Keyboard?: KeyboardLike };
+      if (rn?.Keyboard && typeof rn.Keyboard.addListener === 'function') {
+        kb = rn.Keyboard;
+      }
+    } catch {
+      kb = undefined;
+    }
+    if (!kb) {
+      return () => undefined;
+    }
+    const tracker = trackKeyboardLift({
+      os: Platform.OS,
+      keyboard: kb,
+      onLift: setKeyboardLiftPx,
+    });
+    kbdTrackerRef.current = tracker;
+    tracker.setContainer(viewportW, viewportH);
+    return () => {
+      tracker.dispose();
+      kbdTrackerRef.current = null;
+    };
+  }, [viewportW, viewportH]);
 
   // MIDS v1.0 3-Stage Inkstone Staging Animated Values (useNativeDriver: true only: scaleX, scaleY, opacity)
   const inkwellScaleX = useRef<Animated.Value | null>(makeAnimValue(1));
@@ -498,6 +529,12 @@ export function NightInkstoneRitualView({
   return (
     <View
       style={[styles.root, { backgroundColor: theme.colors.surface.paper.hex }]}
+      onLayout={(e) => {
+        kbdTrackerRef.current?.setContainer(
+          e.nativeEvent.layout.width,
+          e.nativeEvent.layout.height,
+        );
+      }}
       testID="phase2-night-ritual-view"
     >
       <Image
@@ -764,9 +801,20 @@ export function NightInkstoneRitualView({
         </View>
       )}
 
-      {/* 하단 0-폼 한지 한 줄 기록 띠 + 우측 주홍 낙관 '남기기' (bottom >= 38px · 5원석/벼루/몽망이 0px 가림) */}
+      {/* 하단 0-폼 한지 한 줄 기록 띠 + 우측 주홍 낙관 '남기기' (bottom >= 38px · Android IME 키보드 자동 회피) */}
       {!showK3Overlay && (
-        <View style={[styles.bottomStripWrap, { bottom: bottomOffset }]} testID="phase2-ritual-bottom">
+        <View
+          style={[
+            styles.bottomStripWrap,
+            {
+              bottom:
+                keyboardLiftPx > 0
+                  ? Math.max(bottomOffset, keyboardLiftPx + MIDS_SPACING.sm)
+                  : bottomOffset,
+            },
+          ]}
+          testID="phase2-ritual-bottom"
+        >
           <View style={styles.bottomStripRow}>
             <View
               style={[

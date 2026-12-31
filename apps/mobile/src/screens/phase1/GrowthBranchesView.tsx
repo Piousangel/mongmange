@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  getMidsStateStyle,
   getMidsTheme,
   resolveMidsMotionSpec,
   type MidsThemeBundle,
@@ -107,6 +108,14 @@ export function GrowthBranchesView({
   const midsTheme = getMidsTheme(themeMode);
   const styles = GROWTH_STYLES_BY_THEME[midsTheme.mode];
   const depthStyles = getHanjiDepthStyles(midsTheme.mode);
+  const pressedSpec = getMidsStateStyle('pressed', midsTheme.mode);
+  const pressedStyle = (pressed: boolean) =>
+    pressed
+      ? {
+          opacity: pressedSpec.opacity,
+          transform: reduceMotion ? undefined : [{ scale: pressedSpec.scale }],
+        }
+      : undefined;
   const motionSpec = resolveMidsMotionSpec('sealStamp', { reduceMotion, quietMode: quiet });
   const effectiveHaptics = hapticsEnabled && motionSpec.hapticsAllowed;
   const topOffset = Math.max(insets.top + 10, 58);
@@ -127,7 +136,7 @@ export function GrowthBranchesView({
                 phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled: effectiveHaptics });
                 onBackToMaru();
               }}
-              style={styles.backBtn}
+              style={({ pressed }) => [styles.backBtn, pressedStyle(pressed)]}
               accessibilityRole="button"
               accessibilityLabel={t('phase1.common.backMaru')}
               testID="phase1-growth-back-btn"
@@ -198,7 +207,7 @@ export function GrowthBranchesView({
                       {t('phase1.growth.knotPrefix', { knot: knotLabel })}
                     </KText>
                   </View>
-                  <KText style={styles.branchDecos} numberOfLines={1}>
+                  <KText style={styles.branchDecos} numberOfLines={2}>
                     {decos.join(' · ')}
                   </KText>
                 </View>
@@ -213,7 +222,7 @@ export function GrowthBranchesView({
                       phase2Sensory.triggerSensory('seal_stamp', { quiet, audioEnabled, hapticsEnabled: effectiveHaptics });
                       onSwitchSeasonalBranch(branch.id);
                     }}
-                    style={styles.switchBtn}
+                    style={({ pressed }) => [styles.switchBtn, pressedStyle(pressed)]}
                     accessibilityRole="button"
                     accessibilityLabel={t('phase1.a11y.switchBranch', {
                       branch: t(BRANCH_SHORT_KEY[branch.id]),
@@ -318,7 +327,7 @@ export function GrowthBranchesView({
                       }));
                       onGreetVisitor(vid);
                     }}
-                    style={styles.greetBtn}
+                    style={({ pressed }) => [styles.greetBtn, pressedStyle(pressed)]}
                     accessibilityRole="button"
                     accessibilityLabel={t('phase1.a11y.sayHello', {
                       name: friendName,
@@ -473,6 +482,7 @@ function createGrowthStyles(mode: MidsThemeMode) {
     },
     branchTitleRow: {
       flexDirection: 'row',
+      flexWrap: 'wrap',
       alignItems: 'baseline',
       gap: 7,
     },
@@ -491,6 +501,7 @@ function createGrowthStyles(mode: MidsThemeMode) {
     branchDecos: {
       fontFamily: SANS,
       fontSize: 11,
+      lineHeight: 17,
       color: colors.ink.secondary.hex,
     },
     currentSealTag: {

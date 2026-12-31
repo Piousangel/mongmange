@@ -9,6 +9,7 @@ import {
   MIDS_COMPONENT_STATES,
   MIDS_RADIUS,
   MIDS_SPACING,
+  getMidsStateStyle,
   getMidsStoneInk,
   getMidsTheme,
   resolveMidsMotionSpec,
@@ -103,6 +104,14 @@ export function NightHanjiSlumberView({
   const midsTheme = getMidsTheme(themeMode);
   const styles = SLUMBER_STYLES_BY_THEME[midsTheme.mode];
   const depthStyles = getHanjiDepthStyles(midsTheme.mode);
+  const pressedSpec = getMidsStateStyle('pressed', midsTheme.mode);
+  const pressedStyle = (pressed: boolean) =>
+    pressed
+      ? {
+          opacity: pressedSpec.opacity,
+          transform: reduceMotion ? undefined : [{ scale: pressedSpec.scale }],
+        }
+      : undefined;
   const slumberMotionSpec = resolveMidsMotionSpec('emberSettle', {
     reduceMotion,
     quietMode: quiet,
@@ -204,7 +213,7 @@ export function NightHanjiSlumberView({
                 });
                 onBackToMaru();
               }}
-              style={styles.backBtn}
+              style={({ pressed }) => [styles.backBtn, pressedStyle(pressed)]}
               hitSlop={4}
               accessibilityRole="button"
               accessibilityLabel={tIn(activeLocale, 'phase1.common.backMaru')}
@@ -289,7 +298,11 @@ export function NightHanjiSlumberView({
                         }
                         onSelectAmbient(ambientId);
                       }}
-                      style={[styles.ambientBtn, lockedByQuiet && styles.ambientBtnDisabled]}
+                      style={({ pressed }) => [
+                        styles.ambientBtn,
+                        lockedByQuiet && styles.ambientBtnDisabled,
+                        !lockedByQuiet && pressedStyle(pressed),
+                      ]}
                       hitSlop={4}
                       accessibilityRole="button"
                       accessibilityState={{ selected, disabled: lockedByQuiet }}
@@ -298,7 +311,12 @@ export function NightHanjiSlumberView({
                       })}
                       testID={`phase2-ambient-${ambientId}`}
                     >
-                      <KText style={[styles.ambientText, selected && styles.ambientTextActive]} numberOfLines={1}>
+                      <KText
+                        style={[styles.ambientText, selected && styles.ambientTextActive]}
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.85}
+                      >
                         {ambientLabel}
                       </KText>
                       {selected && <View style={styles.ambientUnderline} />}
@@ -336,14 +354,23 @@ export function NightHanjiSlumberView({
                           });
                           onSelectSleepTimer(option);
                         }}
-                        style={[styles.timerChip, selected && styles.timerChipActive]}
+                        style={({ pressed }) => [
+                          styles.timerChip,
+                          selected && styles.timerChipActive,
+                          pressedStyle(pressed),
+                        ]}
                         hitSlop={4}
                         accessibilityRole="button"
                         accessibilityState={{ selected }}
                         accessibilityLabel={tIn(activeLocale, 'phase5.timer.chipA11y', { label })}
                         testID={`phase5-timer-${option}`}
                       >
-                        <KText style={[styles.timerChipText, selected && styles.timerChipTextActive]} numberOfLines={1}>
+                        <KText
+                          style={[styles.timerChipText, selected && styles.timerChipTextActive]}
+                          numberOfLines={1}
+                          adjustsFontSizeToFit
+                          minimumFontScale={0.85}
+                        >
                           {label}
                         </KText>
                       </Pressable>
@@ -530,6 +557,7 @@ function buildSlumberStyles(mode: MidsThemeMode) {
     },
     timerRow: {
       flexDirection: 'row',
+      flexWrap: 'wrap',
       alignItems: 'center',
       justifyContent: 'space-between',
       borderTopWidth: StyleSheet.hairlineWidth,

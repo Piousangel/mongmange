@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  getMidsStateStyle,
   getMidsTheme,
   resolveMidsMotionSpec,
   type MidsThemeMode,
@@ -145,6 +146,14 @@ export function BojagiOutingView({
   const midsTheme = getMidsTheme(themeMode);
   const styles = BOJAGI_STYLES_BY_THEME[midsTheme.mode];
   const depthStyles = getHanjiDepthStyles(midsTheme.mode);
+  const pressedSpec = getMidsStateStyle('pressed', midsTheme.mode);
+  const pressedStyle = (pressed: boolean) =>
+    pressed
+      ? {
+          opacity: pressedSpec.opacity,
+          transform: reduceMotion ? undefined : [{ scale: pressedSpec.scale }],
+        }
+      : undefined;
   const motionSpec = resolveMidsMotionSpec('sealStamp', { reduceMotion, quietMode: quiet });
   const effectiveHaptics = hapticsEnabled && motionSpec.hapticsAllowed;
   const topOffset = Math.max(insets.top + 10, 58);
@@ -291,7 +300,7 @@ export function BojagiOutingView({
                 phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled: effectiveHaptics });
                 onBackToMaru();
               }}
-              style={styles.backBtn}
+              style={({ pressed }) => [styles.backBtn, pressedStyle(pressed)]}
               accessibilityRole="button"
               accessibilityLabel={t('phase1.common.backMaru')}
               testID="phase1-outing-back-btn"
@@ -323,7 +332,7 @@ export function BojagiOutingView({
                   {idx > 0 && <View style={styles.destVertRule} />}
                   <Pressable
                     onPress={() => handleSelectDest(destId)}
-                    style={styles.destBtn}
+                    style={({ pressed }) => [styles.destBtn, pressedStyle(pressed)]}
                     accessibilityRole="button"
                     accessibilityState={{ selected: active }}
                     accessibilityLabel={t(DEST_LABEL_KEYS[destId])}
@@ -331,7 +340,12 @@ export function BojagiOutingView({
                   >
                     <View style={styles.destLabelRow}>
                       {active && <View style={styles.vermilionDot} />}
-                      <KText style={[styles.destText, active && styles.destTextActive]} numberOfLines={1}>
+                      <KText
+                        style={[styles.destText, active && styles.destTextActive]}
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.85}
+                      >
                         {t(DEST_LABEL_KEYS[destId])}
                       </KText>
                     </View>
@@ -358,7 +372,7 @@ export function BojagiOutingView({
         <View style={styles.packRow}>
           <Pressable
             onPress={handleCycleSnack}
-            style={styles.packItem}
+            style={({ pressed }) => [styles.packItem, pressedStyle(pressed)]}
             accessibilityRole="button"
             accessibilityLabel={t('phase1.a11y.packItem', {
               label: t('phase1.outing.snackLabel'),
@@ -367,14 +381,14 @@ export function BojagiOutingView({
             testID="phase1-pack-snack-btn"
           >
             <KText style={styles.packKey}>{t('phase1.outing.snackLabel')}</KText>
-            <KText style={styles.packVal} numberOfLines={1}>
+            <KText style={styles.packVal} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
               {snackName}
             </KText>
           </Pressable>
           <View style={styles.packDivider} />
           <Pressable
             onPress={handleCycleProp}
-            style={styles.packItem}
+            style={({ pressed }) => [styles.packItem, pressedStyle(pressed)]}
             accessibilityRole="button"
             accessibilityLabel={t('phase1.a11y.packItem', {
               label: t('phase1.outing.propLabel'),
@@ -383,7 +397,7 @@ export function BojagiOutingView({
             testID="phase1-pack-prop-btn"
           >
             <KText style={styles.packKey}>{t('phase1.outing.propLabel')}</KText>
-            <KText style={styles.packVal} numberOfLines={1}>
+            <KText style={styles.packVal} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.85}>
               {propName}
             </KText>
           </Pressable>
@@ -407,7 +421,7 @@ export function BojagiOutingView({
                     });
                     onWelcomeOutingNow();
                   }}
-                  style={styles.postcardLinkBtn}
+                  style={({ pressed }) => [styles.postcardLinkBtn, pressedStyle(pressed)]}
                   hitSlop={4}
                   accessibilityRole="button"
                   accessibilityLabel={tIn(activeLocale, 'phase1.outing.welcomeNowA11y')}
@@ -540,6 +554,14 @@ export function OutingReturnPostcardView({
   const midsTheme = getMidsTheme(themeMode);
   const styles = BOJAGI_STYLES_BY_THEME[midsTheme.mode];
   const depthStyles = getHanjiDepthStyles(midsTheme.mode);
+  const pressedSpec = getMidsStateStyle('pressed', midsTheme.mode);
+  const pressedStyle = (pressed: boolean) =>
+    pressed
+      ? {
+          opacity: pressedSpec.opacity,
+          transform: reduceMotion ? undefined : [{ scale: pressedSpec.scale }],
+        }
+      : undefined;
   const motionSpec = resolveMidsMotionSpec('sealStamp', { reduceMotion, quietMode: quiet });
   const effectiveHaptics = hapticsEnabled && motionSpec.hapticsAllowed;
   const topOffset = Math.max(insets.top + 10, 58);
@@ -756,7 +778,7 @@ export function OutingReturnPostcardView({
                           phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled: effectiveHaptics });
                           setStampPickerOpen((prev) => !prev);
                         }}
-                        style={styles.postcardLinkBtn}
+                        style={({ pressed }) => [styles.postcardLinkBtn, pressedStyle(pressed)]}
                         hitSlop={4}
                         accessibilityRole="button"
                         accessibilityLabel={t('phase4.postcard.stampBtnA11y')}
@@ -775,7 +797,7 @@ export function OutingReturnPostcardView({
                           phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled: effectiveHaptics });
                           onSharePostcard();
                         }}
-                        style={styles.postcardLinkBtn}
+                        style={({ pressed }) => [styles.postcardLinkBtn, pressedStyle(pressed)]}
                         accessibilityRole="button"
                         accessibilityLabel={t('phase3.postcard.shareA11y')}
                         testID="phase3-postcard-share-btn"
@@ -991,6 +1013,7 @@ function createBojagiStyles(mode: MidsThemeMode) {
       fontFamily: SERIF,
       fontSize: 12,
       color: colors.ink.primary.hex,
+      flexShrink: 1,
     },
     actionRow: {
       flexDirection: 'row',

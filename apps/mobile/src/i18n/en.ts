@@ -1113,6 +1113,8 @@ export const en: Messages = {
   'phase1.maru.petReaction.2': 'Soft warmth reaches the tips of round ears.',
   'phase1.maru.petReaction.3': 'The brush tail sways softly like hanji grain.',
   'phase1.maru.petReaction.4': 'Veranda daylight grows warmer beneath your hand.',
+  'phase1.maru.petReaction.5': 'Faint pine ink scent lingers with each steady breath.',
+  'phase1.maru.petReaction.6': 'Unhurried afternoon warmth settles along the wood grain.',
   'phase1.maru.seasonalCycleA11y': 'Change courtyard season and weather sky, current {meta}',
   'phase1.maru.dock.refreshment': 'Tea & Treats',
   'phase1.maru.dock.bojagi': 'Bojagi Outing',

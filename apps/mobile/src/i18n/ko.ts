@@ -1113,6 +1113,8 @@ export const ko = {
   'phase1.maru.petReaction.2': '둥근 귀 끝까지 따뜻한 온기가 번져요.',
   'phase1.maru.petReaction.3': '붓꼬리가 한지 결처럼 살랑이며 화답해요.',
   'phase1.maru.petReaction.4': '손끝 온기에 마루 볕이 한결 포근해져요.',
+  'phase1.maru.petReaction.5': '은은한 묵향과 함께 작은 숨결이 고르게 이어져요.',
+  'phase1.maru.petReaction.6': '마루 나무결 위로 느긋한 오후의 온기가 번져요.',
   'phase1.maru.seasonalCycleA11y': '창밖 절기와 날씨 분위기 바꾸기, 현재 {meta}',
   'phase1.maru.dock.refreshment': '다과 나누기',
   'phase1.maru.dock.bojagi': '보자기 싸기',
