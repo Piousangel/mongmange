@@ -756,7 +756,9 @@ export function NightInkstoneRitualView({
               numberOfLines={1}
               testID="phase2-diegetic-ink-line"
             >
-              {tIn(activeLocale, 'phase2.ritual.inkBloomLine', { mood: activeStoneMoodLabel })}
+              {grindStrokes >= NIGHT_GRIND_MAX_STROKES
+                ? tIn(activeLocale, 'phase2.ritual.inkReadyLine', { mood: activeStoneMoodLabel })
+                : tIn(activeLocale, 'phase2.ritual.inkBloomLine', { mood: activeStoneMoodLabel })}
             </KText>
           )}
         </View>
@@ -953,8 +955,8 @@ const styles = StyleSheet.create({
     gap: MIDS_SPACING.xs + 2,
   },
   backBtn: {
-    minWidth: MIDS_TOUCH_MIN,
-    minHeight: MIDS_TOUCH_MIN,
+    minWidth: MIDS_TOUCH_MIN + 4,
+    minHeight: MIDS_TOUCH_MIN + 4,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: MIDS_SPACING.xxs + 2,
@@ -1175,7 +1177,7 @@ const styles = StyleSheet.create({
     color: DEFAULT_LIGHT_COLORS.ink.primary.hex,
   },
   k3ReturnBtn: {
-    minHeight: MIDS_TOUCH_MIN,
+    minHeight: MIDS_TOUCH_MIN + 4,
     justifyContent: 'center',
     alignItems: 'center',
     paddingHorizontal: MIDS_SPACING.xs + 2,

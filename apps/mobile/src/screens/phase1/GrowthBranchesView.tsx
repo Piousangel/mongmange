@@ -1,6 +1,7 @@
 // Phase 1 4분기 장식·역할 성장 도감 & 뭉실단 4친구 친밀도 한지 화면.
 // - QA-3 불변식: 체형 변화 0%(bodyScaleDelta === 0), 오직 장식·역할·보자기 매듭만 분기한다.
 // - 비-폼 한지 장부 형식: 네모 카드 스택 0건, 선형 진척 바 0건, 검은 풀폭 CTA 0건.
+import { useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -9,7 +10,7 @@ import {
   type MidsThemeBundle,
   type MidsThemeMode,
 } from '../../design-system';
-import { getLocale, t, type Locale } from '../../i18n';
+import { getLocale, t, tIn, type Locale } from '../../i18n';
 import {
   GROWTH_BRANCH_LIST,
   MUNGSIL_VISITORS,
@@ -29,6 +30,7 @@ import {
   localizeCastName,
   localizeGrowthTitle,
   localizeVisitorRole,
+  localizeVisitorSignatureLine,
 } from './phase1LocaleText';
 
 function resolveGrowthBranchHex(branchId: GrowthBranchId, theme: MidsThemeBundle): string {
@@ -97,6 +99,10 @@ export function GrowthBranchesView({
   onBackToMaru,
 }: GrowthBranchesViewProps) {
   const insets = useSafeAreaInsets();
+  const [greetedEcho, setGreetedEcho] = useState<{
+    readonly friendId: MungsilVisitorId;
+    readonly count: number;
+  } | null>(null);
   const activeLocale = locale ?? getLocale();
   const midsTheme = getMidsTheme(themeMode);
   const styles = GROWTH_STYLES_BY_THEME[midsTheme.mode];
@@ -229,12 +235,32 @@ export function GrowthBranchesView({
             {t('phase1.growth.friendsHeading')}
           </KText>
 
+          {!quiet && greetedEcho && (
+            <View style={styles.friendEchoRibbon} testID="phase1-growth-friend-echo">
+              <View style={styles.friendEchoAccent} />
+              <KText style={styles.friendEchoText} numberOfLines={2}>
+                {tIn(activeLocale, 'phase1.growth.friendEcho', {
+                  name: localizeCastName(greetedEcho.friendId, activeLocale),
+                  line: localizeVisitorSignatureLine(
+                    greetedEcho.friendId,
+                    greetedEcho.count,
+                    activeLocale,
+                  ),
+                })}
+              </KText>
+            </View>
+          )}
+
           {MUNGSIL_VISITORS.map((friend, idx) => {
             const vid = friend.id as MungsilVisitorId;
             const friendName = localizeCastName(vid, activeLocale);
             const friendRole = localizeVisitorRole(vid, activeLocale);
             const intimacy = friendVisits.intimacyByFriend[vid] ?? 0;
             const meetCount = outingArchive.companionMeetCounts[vid] ?? 0;
+            const giftPrefix = vid === 'dotolryeong' ? 'gift_dotol_' : `gift_${vid}_`;
+            const giftCount = friendVisits.collectedGiftIds.filter((gid) =>
+              gid.startsWith(giftPrefix),
+            ).length;
             return (
               <View
                 key={friend.id}
@@ -274,6 +300,11 @@ export function GrowthBranchesView({
                     <KText style={styles.meetCountText}>
                       {t('phase1.growth.meetCount', { count: meetCount })}
                     </KText>
+                    {giftCount > 0 && (
+                      <KText style={styles.giftCountText}>
+                        {tIn(activeLocale, 'phase1.growth.giftCount', { count: giftCount })}
+                      </KText>
+                    )}
                   </View>
                 </View>
 
@@ -281,6 +312,10 @@ export function GrowthBranchesView({
                   <Pressable
                     onPress={() => {
                       phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled: effectiveHaptics });
+                      setGreetedEcho((prev) => ({
+                        friendId: vid,
+                        count: prev && prev.friendId === vid ? prev.count + 1 : 0,
+                      }));
                       onGreetVisitor(vid);
                     }}
                     style={styles.greetBtn}
@@ -332,8 +367,8 @@ function createGrowthStyles(mode: MidsThemeMode) {
       gap: 8,
     },
     backBtn: {
-      minWidth: 44,
-      minHeight: 44,
+      minWidth: 48,
+      minHeight: 48,
       justifyContent: 'center',
       alignItems: 'center',
       paddingHorizontal: 6,
@@ -474,8 +509,8 @@ function createGrowthStyles(mode: MidsThemeMode) {
       color: colors.ink.onAccent.hex,
     },
     switchBtn: {
-      minWidth: 44,
-      minHeight: 44,
+      minWidth: 48,
+      minHeight: 48,
       justifyContent: 'center',
       alignItems: 'center',
       paddingHorizontal: 8,
@@ -541,6 +576,37 @@ function createGrowthStyles(mode: MidsThemeMode) {
       backgroundColor: 'transparent',
       borderColor: colors.border.default.hex,
     },
+    friendEchoRibbon: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: colors.surface.ribbonSolid.hex,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.border.rule.hex,
+      paddingVertical: 7,
+      paddingRight: 10,
+      marginBottom: 4,
+      gap: 8,
+    },
+    friendEchoAccent: {
+      width: 3,
+      alignSelf: 'stretch',
+      backgroundColor: colors.accent.pine.hex,
+    },
+    friendEchoText: {
+      flex: 1,
+      fontFamily: SERIF,
+      fontSize: 12,
+      lineHeight: 18,
+      color: colors.ink.primary.hex,
+      letterSpacing: track.serif(12),
+    },
+    giftCountText: {
+      fontFamily: SANS,
+      fontSize: 11,
+      fontWeight: '600',
+      color: colors.accent.vermilion.hex,
+    },
     meetCountText: {
       fontFamily: SANS,
       fontSize: 11,
@@ -548,8 +614,8 @@ function createGrowthStyles(mode: MidsThemeMode) {
       color: colors.accent.pine.hex,
     },
     greetBtn: {
-      minWidth: 44,
-      minHeight: 44,
+      minWidth: 48,
+      minHeight: 48,
       justifyContent: 'center',
       alignItems: 'center',
       paddingHorizontal: 10,

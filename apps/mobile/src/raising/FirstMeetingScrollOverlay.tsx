@@ -168,6 +168,8 @@ export function FirstMeetingScrollOverlay({
   const petSquashProg = useRef<Animated.Value | null>(makeAnimVal(0));
   const inkRippleProg = useRef<Animated.Value | null>(makeAnimVal(0));
   const teaBounceProg = useRef<Animated.Value | null>(makeAnimVal(0));
+  const tailSwayProg = useRef<Animated.Value | null>(makeAnimVal(0));
+  const sealSettleProg = useRef<Animated.Value | null>(makeAnimVal(0));
   const particleProgs = useRef<readonly (Animated.Value | null)[]>(
     Array.from({ length: MAX_PET_PARTICLES }, () => makeAnimVal(0)),
   );
@@ -202,6 +204,7 @@ export function FirstMeetingScrollOverlay({
     const unfoldVal = scrollUnfold.current;
     const stretchVal = stretchProg.current;
     const earVal = earPerkProg.current;
+    const tailVal = tailSwayProg.current;
     if (quiet) {
       return () => undefined;
     }
@@ -211,7 +214,7 @@ export function FirstMeetingScrollOverlay({
       stretchVal?.setValue(0);
       return () => undefined;
     }
-    if (!unfoldVal || !stretchVal || !earVal || typeof Animated?.sequence !== 'function') {
+    if (!unfoldVal || !stretchVal || !earVal || !tailVal || typeof Animated?.sequence !== 'function') {
       unfoldVal?.setValue(1);
       return () => undefined;
     }
@@ -223,9 +226,11 @@ export function FirstMeetingScrollOverlay({
     unfoldVal.setValue(0);
     stretchVal.setValue(0);
     earVal.setValue(0);
+    tailVal.setValue(0);
 
     const stretchStartDelayMs = unfoldPhys.arc.anticipation.durationMs + MIDS_DURATIONS.scrollStretchDelay;
     const earStartDelayMs = stretchStartDelayMs + stretchPhys.earDelayMs;
+    const tailStartDelayMs = earStartDelayMs + MIDS_DURATIONS.anticipationSoft;
 
     const anim = reduceMotion
       ? Animated.timing(unfoldVal, {
@@ -280,6 +285,21 @@ export function FirstMeetingScrollOverlay({
             Animated.timing(earVal, {
               toValue: 0.35,
               duration: MIDS_DURATIONS.scrollEarPerkSettle,
+              easing: easeOut,
+              useNativeDriver: true,
+            }),
+          ]),
+          Animated.sequence([
+            Animated.delay(tailStartDelayMs),
+            Animated.timing(tailVal, {
+              toValue: 1,
+              duration: MIDS_DURATIONS.tailRecoilSettle,
+              easing: easeOut,
+              useNativeDriver: true,
+            }),
+            Animated.timing(tailVal, {
+              toValue: 0.25,
+              duration: MIDS_DURATIONS.settleSoft,
               easing: easeOut,
               useNativeDriver: true,
             }),
@@ -372,6 +392,29 @@ export function FirstMeetingScrollOverlay({
       anim.stop();
     };
   }, [ctrlBox, petPhysics, petPulseKey, quiet, reduceMotion]);
+
+  // Step 3 seal settle animation when arriving at first_tea_to_maru
+  useEffect(() => {
+    const sv = sealSettleProg.current;
+    if (quiet || currentState.stepId !== 'first_tea_to_maru' || !sv || typeof Animated?.timing !== 'function') {
+      sv?.setValue(0);
+      return () => undefined;
+    }
+    sv.setValue(0);
+    const easeOut = resolveMidsEasingFn('sealPress', Easing);
+    const anim = Animated.timing(sv, {
+      toValue: 1,
+      duration: reduceMotion ? MIDS_DURATIONS.reducedFade : MIDS_DURATIONS.settleSeal,
+      easing: easeOut,
+      useNativeDriver: true,
+    });
+    const unregister = ctrlBox.controller.registerStopHandle(() => anim.stop());
+    anim.start();
+    return () => {
+      unregister();
+      anim.stop();
+    };
+  }, [ctrlBox, currentState.stepId, quiet, reduceMotion]);
 
   // Step 3: Warm tea elastic bounce + smooth Hanji scroll exit fade onto Maru (zero 0ms cut jump)
   useEffect(() => {
@@ -618,6 +661,45 @@ export function FirstMeetingScrollOverlay({
         }
       : undefined;
 
+  const tailAnimStyle =
+    !reduceMotion && tailSwayProg.current
+      ? {
+          transform: [
+            {
+              rotate: tailSwayProg.current.interpolate({
+                inputRange: [0, 1],
+                outputRange: ['-10deg', '16deg'],
+              }),
+            },
+          ],
+        }
+      : undefined;
+
+  const colophonSealAnimStyle = sealSettleProg.current
+    ? reduceMotion
+      ? {
+          opacity: sealSettleProg.current.interpolate({
+            inputRange: [0, 1],
+            outputRange: [0.4, 0.92],
+          }),
+        }
+      : {
+          opacity: sealSettleProg.current.interpolate({
+            inputRange: [0, 0.4, 1],
+            outputRange: [0, 0.9, 0.94],
+          }),
+          transform: [
+            {
+              scale: sealSettleProg.current.interpolate({
+                inputRange: [0, 0.7, 1],
+                outputRange: [1.22, 0.94, 1],
+              }),
+            },
+            { rotate: '-5deg' },
+          ],
+        }
+    : undefined;
+
   const rippleAnimStyle = inkRippleProg.current
     ? {
         opacity: inkRippleProg.current.interpolate({
@@ -814,21 +896,32 @@ export function FirstMeetingScrollOverlay({
               {/* Soft Hanji sunlit aura */}
               <View style={styles.stageWarmGlow} pointerEvents="none" />
 
-              {/* Mongmangi ink-wash figure (stretch + ear perk + squash-stretch) */}
+              {/* Mongmangi ink-wash figure (stretch + ear perk + brush-tail sway + happy eyes) */}
               <AnimView
                 style={[styles.mongFigure, { transform: mongBodyTransform }]}
                 pointerEvents="none"
                 testID="phase8-mong-figure"
               >
+                <AnimView
+                  style={[styles.mongTail, tailAnimStyle]}
+                  testID="phase8-mong-tail"
+                />
                 <View style={styles.earRow}>
                   <AnimView style={[styles.mongEar, styles.mongEarLeft, leftEarAnimStyle]} />
                   <AnimView style={[styles.mongEar, styles.mongEarRight, rightEarAnimStyle]} />
                 </View>
                 <View style={styles.mongHeadBody}>
-                  <View style={styles.eyeRow}>
-                    <View style={styles.mongEye} />
-                    <View style={styles.mongEye} />
-                  </View>
+                  {showReaction ? (
+                    <View style={styles.eyeRow} testID="phase8-mong-smile-eyes">
+                      <View style={styles.mongEyeSmile} />
+                      <View style={styles.mongEyeSmile} />
+                    </View>
+                  ) : (
+                    <View style={styles.eyeRow}>
+                      <View style={styles.mongEye} />
+                      <View style={styles.mongEye} />
+                    </View>
+                  )}
                   <View style={styles.cheekRow}>
                     <View style={styles.mongCheek} />
                     <View style={styles.mongCheek} />
@@ -836,6 +929,21 @@ export function FirstMeetingScrollOverlay({
                   <View style={styles.mongBellyPatch} />
                 </View>
               </AnimView>
+
+              {/* Step 3 vermilion colophon seal impression settling softly on the scroll */}
+              {currentState.stepId === 'first_tea_to_maru' && (
+                <AnimView
+                  style={[styles.colophonSealWrap, colophonSealAnimStyle]}
+                  pointerEvents="none"
+                  testID="phase8-colophon-seal"
+                >
+                  <View style={styles.colophonSealInner}>
+                    <KText style={styles.colophonSealText} serif="title">
+                      {tIn(activeLocale, 'phase8.onboarding.sealColophon')}
+                    </KText>
+                  </View>
+                </AnimView>
+              )}
 
               {/* Step 3 warm celadon yuja teacup visual */}
               {currentState.stepId === 'first_tea_to_maru' && (
@@ -1040,6 +1148,17 @@ function createFirstMeetingStyles(mode: MidsThemeMode) {
     mongFigure: {
       alignItems: 'center',
       justifyContent: 'center',
+      position: 'relative',
+    },
+    mongTail: {
+      position: 'absolute',
+      right: -18,
+      bottom: 8,
+      width: 16,
+      height: 34,
+      borderRadius: 8,
+      backgroundColor: palette.mongBody,
+      opacity: 0.92,
     },
     earRow: {
       flexDirection: 'row',
@@ -1077,6 +1196,41 @@ function createFirstMeetingStyles(mode: MidsThemeMode) {
       height: 7,
       borderRadius: 4,
       backgroundColor: palette.hanjiPaper,
+    },
+    mongEyeSmile: {
+      width: 10,
+      height: 6,
+      borderTopWidth: 2,
+      borderTopColor: palette.hanjiPaper,
+      borderTopLeftRadius: 6,
+      borderTopRightRadius: 6,
+    },
+    colophonSealWrap: {
+      position: 'absolute',
+      top: 14,
+      left: 14,
+      width: 34,
+      height: 34,
+      borderRadius: 3,
+      padding: 2,
+      backgroundColor: palette.sealCta,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    colophonSealInner: {
+      width: '100%',
+      height: '100%',
+      borderWidth: 1,
+      borderColor: palette.ctaText,
+      borderRadius: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    colophonSealText: {
+      fontFamily: SERIF,
+      fontSize: 10,
+      fontWeight: '700',
+      color: palette.ctaText,
     },
     cheekRow: {
       flexDirection: 'row',

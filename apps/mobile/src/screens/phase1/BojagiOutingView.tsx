@@ -10,7 +10,7 @@ import {
   resolveMidsMotionSpec,
   type MidsThemeMode,
 } from '../../design-system';
-import { getLocale, t, type Locale } from '../../i18n';
+import { getLocale, t, tIn, type Locale } from '../../i18n';
 import {
   BOJAGI_PROP_IDS,
   OUTING_DESTINATIONS,
@@ -47,6 +47,7 @@ import { phase2Sensory } from '../phase2/phase2Sensory';
 import { getOutingPostcardImage, getPhase1SceneSource } from './phase1Assets';
 import {
   localizeCastName,
+  localizeDestinationCompanions,
   localizeDestinationMeta,
   localizeOutingQuietMessage,
   localizePostcard,
@@ -116,6 +117,7 @@ export interface BojagiOutingViewProps {
     destinationId: OutingDestinationId,
   ) => void;
   readonly onClaimOuting: () => void;
+  readonly onWelcomeOutingNow?: () => void;
   readonly onOpenPostcard: (destinationId: OutingDestinationId) => void;
   readonly onBackToMaru: () => void;
 }
@@ -134,6 +136,7 @@ export function BojagiOutingView({
   locale,
   onDepartOuting,
   onClaimOuting,
+  onWelcomeOutingNow,
   onOpenPostcard,
   onBackToMaru,
 }: BojagiOutingViewProps) {
@@ -251,6 +254,8 @@ export function BojagiOutingView({
 
   const snackName = localizeRefreshmentName(snackId, activeLocale);
   const propName = localizePropName(propId, activeLocale);
+  const selectedDestMeta = localizeDestinationMeta(selectedDest, activeLocale);
+  const selectedDestCompanions = localizeDestinationCompanions(selectedDest, activeLocale);
 
   return (
     <View style={styles.root} testID="phase1-bojagi-outing-view">
@@ -338,7 +343,18 @@ export function BojagiOutingView({
           </View>
         </View>
 
-        {/* 보자기 다과·소품 1줄 요약 (탭으로 순환 가능, >= 44px 터치 타깃) */}
+        {/* 보자기 다과·소품 1줄 요약 (탭으로 순환 가능, >= 48px 터치 타깃) */}
+        {!quiet && !isTraveling && !isReady && (
+          <View style={styles.destMetaBar} testID="phase1-outing-dest-meta">
+            <KText style={styles.destMetaText} numberOfLines={1}>
+              {tIn(activeLocale, 'phase1.outing.destMetaLine', {
+                region: selectedDestMeta.region,
+                companions: selectedDestCompanions,
+              })}
+            </KText>
+          </View>
+        )}
+
         <View style={styles.packRow}>
           <Pressable
             onPress={handleCycleSnack}
@@ -381,6 +397,27 @@ export function BojagiOutingView({
               <KText style={styles.dialogueText} numberOfLines={1} testID="phase1-outing-dialogue">
                 {dialogueText}
               </KText>
+              {isTraveling && !quiet && onWelcomeOutingNow && (
+                <Pressable
+                  onPress={() => {
+                    phase2Sensory.triggerSensory('seal_stamp', {
+                      quiet,
+                      audioEnabled,
+                      hapticsEnabled: effectiveHaptics,
+                    });
+                    onWelcomeOutingNow();
+                  }}
+                  style={styles.postcardLinkBtn}
+                  hitSlop={4}
+                  accessibilityRole="button"
+                  accessibilityLabel={tIn(activeLocale, 'phase1.outing.welcomeNowA11y')}
+                  testID="phase1-outing-welcome-now-btn"
+                >
+                  <KText style={styles.postcardLinkText}>
+                    {tIn(activeLocale, 'phase1.outing.welcomeNow')}
+                  </KText>
+                </Pressable>
+              )}
               {showPostcardLink && (
                 <Pressable
                   onPress={() => {
@@ -720,6 +757,7 @@ export function OutingReturnPostcardView({
                           setStampPickerOpen((prev) => !prev);
                         }}
                         style={styles.postcardLinkBtn}
+                        hitSlop={4}
                         accessibilityRole="button"
                         accessibilityLabel={t('phase4.postcard.stampBtnA11y')}
                         testID="phase4-postcard-stamp-toggle-btn"
@@ -812,8 +850,8 @@ function createBojagiStyles(mode: MidsThemeMode) {
       gap: 8,
     },
     backBtn: {
-      minWidth: 44,
-      minHeight: 44,
+      minWidth: 48,
+      minHeight: 48,
       justifyContent: 'center',
       alignItems: 'center',
       paddingHorizontal: 6,
@@ -870,11 +908,26 @@ function createBojagiStyles(mode: MidsThemeMode) {
     },
     destBtn: {
       flex: 1,
-      minHeight: 44,
+      minHeight: 48,
       justifyContent: 'center',
       alignItems: 'center',
       paddingHorizontal: 4,
       gap: 4,
+    },
+    destMetaBar: {
+      backgroundColor: colors.surface.ribbon.hex,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.border.hairline.hex,
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      alignItems: 'center',
+    },
+    destMetaText: {
+      fontFamily: SANS,
+      fontSize: 11,
+      fontWeight: '600',
+      color: colors.ink.secondary.hex,
     },
     destActiveRule: {
       width: 28,
@@ -916,7 +969,7 @@ function createBojagiStyles(mode: MidsThemeMode) {
     },
     packItem: {
       flex: 1,
-      minHeight: 44,
+      minHeight: 48,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',

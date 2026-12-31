@@ -79,6 +79,7 @@ export interface MaruHomeViewProps {
   readonly onOpenArchive?: () => void;
   readonly onOpenDreamPostcard?: () => void;
   readonly onGreetVisitor: (friendId: MungsilVisitorId) => void;
+  readonly onPetMongmangi?: () => void;
   readonly onCycleDialogue?: () => void;
   readonly onDismissReturnWelcome?: () => void;
   readonly onSelectWeatherMood?: (mood: ManualWeatherMood) => void;
@@ -153,12 +154,14 @@ export function MaruHomeView({
   onOpenArchive,
   onOpenDreamPostcard,
   onGreetVisitor,
+  onPetMongmangi,
   onCycleDialogue,
   onDismissReturnWelcome,
   onSelectWeatherMood,
   onBackToClassic,
 }: MaruHomeViewProps) {
   const [dismissedWelcomeKey, setDismissedWelcomeKey] = useState<string | null>(null);
+  const [petThrottleBox] = useState<{ lastAt: number }>(() => ({ lastAt: 0 }));
   const insets = useSafeAreaInsets();
   const dims = useWindowDimensions();
   const viewportW = dims.width > 0 ? dims.width : 390;
@@ -255,6 +258,27 @@ export function MaruHomeView({
 
   const hasReadyOuting = !quiet && outingStatus.phase === 'ready_to_claim';
 
+  const handleDirectMaruPet = (lx: number, ly: number) => {
+    livingMotion.triggerPet(petZoneBounds.x + lx, petZoneBounds.y + ly, petZoneBounds, true);
+    if (!onPetMongmangi) return;
+    const nowTs = Date.now();
+    if (nowTs - petThrottleBox.lastAt < 420) return;
+    petThrottleBox.lastAt = nowTs;
+    onPetMongmangi();
+  };
+
+  const handleCycleCourtyardWeather = () => {
+    if (quiet || !onSelectWeatherMood) return;
+    phase2Sensory.triggerSensory('gentle_touch', {
+      quiet,
+      audioEnabled,
+      hapticsEnabled: effectiveHaptics,
+    });
+    const idx = MANUAL_WEATHER_MOODS.indexOf(weatherMood);
+    const nextMood = MANUAL_WEATHER_MOODS[(idx + 1) % MANUAL_WEATHER_MOODS.length]!;
+    onSelectWeatherMood(nextMood);
+  };
+
   return (
     <View style={styles.root} testID="phase1-maru-home">
       <Image
@@ -278,10 +302,11 @@ export function MaruHomeView({
         reduceMotion={reduceMotion}
       />
 
-      {/* 낮 마루 화로 효과: 소반 찻잔 찻김 2가닥(4.4s) + 창호지 마당 햇살 꽃잎 티끌 2개(0px 가림) */}
+      {/* 낮 마루 화로 효과: 소반 찻잔 찻김 2가닥(4.4s) + 창호지 마당 5날씨 자연 결(0px 가림) */}
       <MaruAmbientCraftLayer
         viewportW={viewportW}
         viewportH={viewportH}
+        weatherMood={weatherMood}
         quiet={quiet || reduceMotion}
         reduceMotionOverride={reduceMotion}
         themeMode={midsTheme.mode}
@@ -294,7 +319,7 @@ export function MaruHomeView({
           onResponderMove={(evt) => {
             const lx = evt?.nativeEvent?.locationX ?? petZoneBounds.width * 0.5;
             const ly = evt?.nativeEvent?.locationY ?? petZoneBounds.height * 0.5;
-            livingMotion.triggerPet(petZoneBounds.x + lx, petZoneBounds.y + ly, petZoneBounds, true);
+            handleDirectMaruPet(lx, ly);
           }}
           style={[
             styles.maruPetZone,
@@ -311,7 +336,7 @@ export function MaruHomeView({
             onPress={(evt) => {
               const lx = evt?.nativeEvent?.locationX ?? petZoneBounds.width * 0.5;
               const ly = evt?.nativeEvent?.locationY ?? petZoneBounds.height * 0.5;
-              livingMotion.triggerPet(petZoneBounds.x + lx, petZoneBounds.y + ly, petZoneBounds, true);
+              handleDirectMaruPet(lx, ly);
             }}
             style={styles.maruPetTouchFill}
             accessibilityRole="button"
@@ -356,14 +381,33 @@ export function MaruHomeView({
                   <KText style={styles.backStudyText}>{t('phase1.common.backStudy')}</KText>
                 </Pressable>
               )}
-              <View style={styles.roleBlock}>
-                <KText style={styles.dayMetaText} numberOfLines={1} testID="phase3-seasonal-meta">
-                  {dayMetaLine}
-                </KText>
-                <KText style={styles.roleTitleText} serif="title" numberOfLines={1} testID="phase1-role-title">
-                  {roleTitle}
-                </KText>
-              </View>
+              {!quiet && onSelectWeatherMood ? (
+                <Pressable
+                  onPress={handleCycleCourtyardWeather}
+                  style={styles.roleBlock}
+                  accessibilityRole="button"
+                  accessibilityLabel={tIn(activeLocale, 'phase1.maru.seasonalCycleA11y', {
+                    meta: dayMetaLine,
+                  })}
+                  testID="phase3-seasonal-meta-btn"
+                >
+                  <KText style={styles.dayMetaText} numberOfLines={1} testID="phase3-seasonal-meta">
+                    {dayMetaLine}
+                  </KText>
+                  <KText style={styles.roleTitleText} serif="title" numberOfLines={1} testID="phase1-role-title">
+                    {roleTitle}
+                  </KText>
+                </Pressable>
+              ) : (
+                <View style={styles.roleBlock}>
+                  <KText style={styles.dayMetaText} numberOfLines={1} testID="phase3-seasonal-meta">
+                    {dayMetaLine}
+                  </KText>
+                  <KText style={styles.roleTitleText} serif="title" numberOfLines={1} testID="phase1-role-title">
+                    {roleTitle}
+                  </KText>
+                </View>
+              )}
             </View>
 
             {/* 우측 찻향(찻잔 3칸) · 마음 온기(매화 3칸) 비-폼 기호 */}
@@ -463,6 +507,7 @@ export function MaruHomeView({
                     onOpenDreamPostcard();
                   }}
                   style={styles.sealAlbumBtn}
+                  hitSlop={4}
                   accessibilityRole="button"
                   accessibilityLabel={tIn(activeLocale, 'phase9.postcard.openBtnA11y')}
                   testID="phase9-maru-open-postcard-btn"
@@ -489,6 +534,7 @@ export function MaruHomeView({
                     onOpenArchive();
                   }}
                   style={styles.sealAlbumBtn}
+                  hitSlop={4}
                   accessibilityRole="button"
                   accessibilityLabel={t('phase6.archive.openBtnA11y', {
                     count: archiveRecordCount,
@@ -517,6 +563,7 @@ export function MaruHomeView({
                     onOpenSeals();
                   }}
                   style={styles.sealAlbumBtn}
+                  hitSlop={4}
                   accessibilityRole="button"
                   accessibilityLabel={t('phase4.seals.openBtnA11y', {
                     count: unlockedSealCount,
@@ -787,7 +834,7 @@ function buildMaruStyles(mode: MidsThemeMode) {
       alignItems: 'center',
       justifyContent: 'center',
       gap: 5,
-      paddingHorizontal: 9,
+      paddingHorizontal: 10,
       backgroundColor: c.surface.ribbonSolid.hex,
       borderTopWidth: 1,
       borderBottomWidth: 1,
@@ -819,8 +866,8 @@ function buildMaruStyles(mode: MidsThemeMode) {
     },
     weatherChip: {
       flex: 1,
-      minWidth: MIDS_SPACING.touchMin,
-      minHeight: MIDS_SPACING.touchMin,
+      minWidth: 48,
+      minHeight: 48,
       alignItems: 'center',
       justifyContent: 'center',
       paddingHorizontal: MIDS_SPACING.xxs,
@@ -1020,7 +1067,7 @@ function buildMaruStyles(mode: MidsThemeMode) {
     },
     dockItem: {
       flex: 1,
-      minHeight: 46,
+      minHeight: 48,
       justifyContent: 'center',
       alignItems: 'center',
       paddingHorizontal: MIDS_SPACING.xxs,

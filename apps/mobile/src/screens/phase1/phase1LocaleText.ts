@@ -274,6 +274,26 @@ export function localizeVisitorGreeting(id: MungsilVisitorId, koLine: string, lo
   return enLines[idx >= 0 ? idx : 0] ?? enLines[0]!;
 }
 
+export function localizeVisitorSignatureLine(
+  id: MungsilVisitorId,
+  index: number,
+  locale: Locale,
+): string {
+  const koLines = MUNGSIL_CAST[id].signatureLines;
+  const safeIdx = Math.abs(Math.floor(index)) % koLines.length;
+  if (locale !== 'en') return koLines[safeIdx] ?? koLines[0]!;
+  const enLines = EN_VISITOR_LINES[id];
+  return enLines[safeIdx] ?? enLines[0]!;
+}
+
+export function localizeDestinationCompanions(
+  destId: OutingDestinationId,
+  locale: Locale,
+): string {
+  const pool = OUTING_DESTINATIONS[destId].companionPool;
+  return pool.map((cid) => localizeCastName(cid, locale)).join(' · ');
+}
+
 export function localizeVisitorReaction(
   id: MungsilVisitorId,
   refreshmentId: RefreshmentId,

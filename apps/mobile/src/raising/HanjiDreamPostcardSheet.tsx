@@ -878,8 +878,8 @@ function buildPostcardStyles(mode: MidsThemeMode) {
       gap: MIDS_SPACING.xs,
     },
     backBtn: {
-      minWidth: MIDS_SPACING.touchMin,
-      minHeight: MIDS_SPACING.touchMin,
+      minWidth: MIDS_SPACING.touchMin + 4,
+      minHeight: MIDS_SPACING.touchMin + 4,
       justifyContent: 'center',
       alignItems: 'center',
       paddingHorizontal: MIDS_SPACING.xs,
@@ -1064,8 +1064,8 @@ function buildPostcardStyles(mode: MidsThemeMode) {
       paddingVertical: MIDS_SPACING.hair,
     },
     optionChip: {
-      minWidth: MIDS_SPACING.touchMin,
-      minHeight: MIDS_SPACING.touchMin,
+      minWidth: MIDS_SPACING.touchMin + 4,
+      minHeight: MIDS_SPACING.touchMin + 4,
       paddingHorizontal: MIDS_SPACING.sm,
       alignItems: 'center',
       justifyContent: 'center',
@@ -1075,8 +1075,8 @@ function buildPostcardStyles(mode: MidsThemeMode) {
       borderColor: c.border.default.hex,
     },
     whisperChip: {
-      minWidth: MIDS_SPACING.touchMin,
-      minHeight: MIDS_SPACING.touchMin,
+      minWidth: MIDS_SPACING.touchMin + 4,
+      minHeight: MIDS_SPACING.touchMin + 4,
       maxWidth: 240,
       paddingHorizontal: MIDS_SPACING.sm,
       alignItems: 'center',

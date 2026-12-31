@@ -60,6 +60,7 @@ import { computeSealStampPhysics } from './livingMotion';
 import { HanjiPageUnfoldStage, HanjiStaggerItem } from './LivingStagingOverlay';
 import type { NightRitualEntry } from './nightRitualBridge';
 import type { Phase1RaisingState } from './raisingStore';
+import { resolveSolarTerm } from './seasonalMoments';
 
 export interface HanjiMemoryArchiveSheetProps {
   readonly raisingState: Phase1RaisingState;
@@ -79,6 +80,9 @@ export interface HanjiMemoryArchiveSheetProps {
   ) => RestoreHanjiBackupResult;
   readonly onCrisisTriggered?: () => void;
   readonly onOpenDreamPostcard?: () => void;
+  readonly onOpenNightRitual?: () => void;
+  readonly onOpenBojagi?: () => void;
+  readonly onReplayFirstMeeting?: () => void;
   readonly onBackToMaru: () => void;
 }
 
@@ -110,6 +114,9 @@ export function HanjiMemoryArchiveSheet({
   onRestoreBackup,
   onCrisisTriggered,
   onOpenDreamPostcard,
+  onOpenNightRitual,
+  onOpenBojagi,
+  onReplayFirstMeeting,
   onBackToMaru,
 }: HanjiMemoryArchiveSheetProps) {
   const insets = useSafeAreaInsets();
@@ -161,6 +168,13 @@ export function HanjiMemoryArchiveSheet({
     () => computeSealStampPhysics('archive_page', reduceMotion || quiet, archive.items.length).hanjiPage.itemSpecs,
     [reduceMotion, quiet, archive.items.length],
   );
+
+  const todayTerm = useMemo(
+    () => resolveSolarTerm(nowMs ?? Date.now(), tzOffsetMin),
+    [nowMs, tzOffsetMin],
+  );
+  const todayTermName = activeLocale === 'en' ? todayTerm.enName : todayTerm.koName;
+  const todayTermLine = activeLocale === 'en' ? todayTerm.enLine : todayTerm.koLine;
 
   const handleSelectCategory = (nextCat: HanjiArchiveCategory) => {
     phase2Sensory.triggerSensory('gentle_touch', sensoryOpts);
@@ -289,6 +303,7 @@ export function HanjiMemoryArchiveSheet({
                 onBackToMaru();
               }}
               style={styles.backBtn}
+              hitSlop={4}
               accessibilityRole="button"
               accessibilityLabel={tIn(activeLocale, 'phase1.common.backMaru')}
               testID="phase6-archive-back-btn"
@@ -305,6 +320,24 @@ export function HanjiMemoryArchiveSheet({
               </KText>
             </View>
 
+            {!quiet && onReplayFirstMeeting && (
+              <Pressable
+                onPress={() => {
+                  phase2Sensory.triggerSensory('gentle_touch', sensoryOpts);
+                  onReplayFirstMeeting();
+                }}
+                style={styles.postcardBtn}
+                hitSlop={4}
+                accessibilityRole="button"
+                accessibilityLabel={tIn(activeLocale, 'phase6.archive.replayFirstMeetingA11y')}
+                testID="phase6-archive-replay-scroll-btn"
+              >
+                <KText style={styles.backText} numberOfLines={1}>
+                  {tIn(activeLocale, 'phase6.archive.replayFirstMeeting')}
+                </KText>
+              </Pressable>
+            )}
+
             {!quiet && onOpenDreamPostcard && (
               <Pressable
                 onPress={() => {
@@ -312,6 +345,7 @@ export function HanjiMemoryArchiveSheet({
                   onOpenDreamPostcard();
                 }}
                 style={styles.postcardBtn}
+                hitSlop={4}
                 accessibilityRole="button"
                 accessibilityLabel={tIn(activeLocale, 'phase9.postcard.openBtnA11y')}
                 testID="phase9-archive-open-postcard-btn"
@@ -341,6 +375,7 @@ export function HanjiMemoryArchiveSheet({
                 key={cat}
                 onPress={() => handleSelectCategory(cat)}
                 style={[styles.filterChip, active && styles.filterChipActive]}
+                hitSlop={4}
                 accessibilityRole="button"
                 accessibilityState={{ selected: active }}
                 accessibilityLabel={tIn(activeLocale, 'phase6.archive.filterA11y', {
@@ -372,12 +407,56 @@ export function HanjiMemoryArchiveSheet({
           contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomOffset }]}
           showsVerticalScrollIndicator={false}
         >
+        {!quiet && (
+          <View style={[styles.todaySeasonMat, depthStyles.ribbonOuter]} testID="phase6-archive-today-season">
+            <View style={styles.todaySeasonAccent} />
+            <View style={styles.itemBodyCol}>
+              <KText style={styles.itemCatTag} numberOfLines={1}>
+                {tIn(activeLocale, 'phase6.archive.todaySeasonTag', { term: todayTermName })}
+              </KText>
+              <KText style={styles.itemBody}>{todayTermLine}</KText>
+            </View>
+          </View>
+        )}
+
         {archive.items.length === 0 ? (
           <View style={styles.emptyShelf} testID="phase6-archive-empty">
             <KText style={styles.emptyTitle} serif="title">
               {archive.emptyState.title}
             </KText>
             <KText style={styles.emptyBody}>{archive.emptyState.body}</KText>
+            {!quiet && (
+              <Pressable
+                onPress={() => {
+                  phase2Sensory.triggerSensory('gentle_touch', sensoryOpts);
+                  if (category === 'dream' && onOpenNightRitual) {
+                    onOpenNightRitual();
+                  } else if (category === 'postcard' && onOpenBojagi) {
+                    onOpenBojagi();
+                  } else {
+                    onBackToMaru();
+                  }
+                }}
+                style={styles.emptyActionBtn}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  category === 'dream' && onOpenNightRitual
+                    ? tIn(activeLocale, 'phase6.archive.goNightRitual')
+                    : category === 'postcard' && onOpenBojagi
+                      ? tIn(activeLocale, 'phase6.archive.goBojagi')
+                      : tIn(activeLocale, 'phase6.archive.goMaru')
+                }
+                testID="phase6-archive-empty-cta"
+              >
+                <KText style={styles.emptyActionText}>
+                  {category === 'dream' && onOpenNightRitual
+                    ? tIn(activeLocale, 'phase6.archive.goNightRitual')
+                    : category === 'postcard' && onOpenBojagi
+                      ? tIn(activeLocale, 'phase6.archive.goBojagi')
+                      : tIn(activeLocale, 'phase6.archive.goMaru')}
+                </KText>
+              </Pressable>
+            )}
           </View>
         ) : (
           <View style={styles.timelineList} testID="phase6-archive-timeline">
@@ -777,14 +856,48 @@ function buildArchiveStyles(mode: MidsThemeMode) {
       paddingTop: 6,
       gap: MIDS_SPACING.sm,
     },
+    todaySeasonMat: {
+      flexDirection: 'row',
+      alignItems: 'stretch',
+      backgroundColor: c.surface.ribbonSolid.hex,
+      borderTopWidth: 1,
+      borderBottomWidth: 1,
+      borderColor: c.border.rule.hex,
+      paddingVertical: 10,
+      paddingRight: MIDS_SPACING.sm,
+      gap: 10,
+    },
+    todaySeasonAccent: {
+      width: 3,
+      alignSelf: 'stretch',
+      backgroundColor: c.accent.pine.hex,
+    },
     emptyShelf: {
-      paddingVertical: 28,
+      paddingVertical: 24,
       paddingHorizontal: MIDS_SPACING.md,
       borderTopWidth: 1,
       borderBottomWidth: 1,
       borderColor: c.border.hairline.hex,
       backgroundColor: c.surface.ribbonSolid.hex,
-      gap: MIDS_SPACING.xs,
+      gap: MIDS_SPACING.sm,
+    },
+    emptyActionBtn: {
+      alignSelf: 'flex-start',
+      minWidth: MIDS_SPACING.touchMin + 4,
+      minHeight: MIDS_SPACING.touchMin + 4,
+      paddingHorizontal: MIDS_SPACING.md,
+      justifyContent: 'center',
+      alignItems: 'center',
+      borderTopWidth: 1,
+      borderBottomWidth: 1,
+      borderColor: c.accent.vermilion.hex,
+      backgroundColor: c.surface.paper.hex,
+    },
+    emptyActionText: {
+      fontFamily: SANS,
+      fontSize: 12,
+      fontWeight: '700',
+      color: c.accent.vermilion.hex,
     },
     emptyTitle: {
       fontFamily: SERIF,

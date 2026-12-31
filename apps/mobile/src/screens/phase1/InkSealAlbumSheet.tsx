@@ -10,7 +10,7 @@ import {
   type MidsThemeBundle,
   type MidsThemeMode,
 } from '../../design-system';
-import { getLocale, t, type Locale } from '../../i18n';
+import { getLocale, t, tIn, type Locale } from '../../i18n';
 import {
   INK_SEALS_CATALOG,
   INK_SEALS_LIST,
@@ -112,6 +112,7 @@ export function InkSealAlbumSheet({
                 onBackToMaru();
               }}
               style={styles.backBtn}
+              hitSlop={4}
               accessibilityRole="button"
               accessibilityLabel={t('phase1.common.backMaru')}
               testID="phase4-seals-back-btn"
@@ -140,15 +141,29 @@ export function InkSealAlbumSheet({
         >
         {INK_SEAL_CATEGORIES.map((category) => {
           const categorySeals = INK_SEALS_LIST.filter((s) => s.category === category);
+          const categoryUnlockedCount = categorySeals.filter(
+            (s) => inkSeals.unlockedAtById[s.id] !== undefined,
+          ).length;
           return (
             <View
               key={category}
               style={styles.categorySection}
               testID={`phase4-seal-category-${category}`}
             >
-              <KText style={styles.categoryHeading} serif="title">
-                {getInkSealCategoryLabel(category, activeLocale)}
-              </KText>
+              <View style={styles.categoryHeaderRow}>
+                <KText style={styles.categoryHeading} serif="title">
+                  {getInkSealCategoryLabel(category, activeLocale)}
+                </KText>
+                <KText
+                  style={styles.categoryCount}
+                  testID={`phase4-seal-cat-count-${category}`}
+                >
+                  {tIn(activeLocale, 'phase4.seals.categoryCount', {
+                    count: categoryUnlockedCount,
+                    total: categorySeals.length,
+                  })}
+                </KText>
+              </View>
 
               <View style={styles.gridRow}>
                 {categorySeals.map((spec, idx) => {
@@ -357,12 +372,24 @@ function createSealAlbumStyles(mode: MidsThemeMode) {
       paddingVertical: 6,
       gap: 6,
     },
+    categoryHeaderRow: {
+      flexDirection: 'row',
+      alignItems: 'baseline',
+      justifyContent: 'space-between',
+      paddingHorizontal: 2,
+      gap: 8,
+    },
     categoryHeading: {
       fontFamily: SERIF,
       fontSize: 13,
       color: colors.ink.primary.hex,
       letterSpacing: track.serif(13),
-      paddingHorizontal: 2,
+    },
+    categoryCount: {
+      fontFamily: SANS,
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.ink.secondary.hex,
     },
     gridRow: {
       flexDirection: 'row',

@@ -205,6 +205,7 @@ export function NightHanjiSlumberView({
                 onBackToMaru();
               }}
               style={styles.backBtn}
+              hitSlop={4}
               accessibilityRole="button"
               accessibilityLabel={tIn(activeLocale, 'phase1.common.backMaru')}
               testID="phase2-slumber-back-maru"
@@ -289,6 +290,7 @@ export function NightHanjiSlumberView({
                         onSelectAmbient(ambientId);
                       }}
                       style={[styles.ambientBtn, lockedByQuiet && styles.ambientBtnDisabled]}
+                      hitSlop={4}
                       accessibilityRole="button"
                       accessibilityState={{ selected, disabled: lockedByQuiet }}
                       accessibilityLabel={tIn(activeLocale, 'phase5.ambience.chipA11y', {
@@ -335,6 +337,7 @@ export function NightHanjiSlumberView({
                           onSelectSleepTimer(option);
                         }}
                         style={[styles.timerChip, selected && styles.timerChipActive]}
+                        hitSlop={4}
                         accessibilityRole="button"
                         accessibilityState={{ selected }}
                         accessibilityLabel={tIn(activeLocale, 'phase5.timer.chipA11y', { label })}

@@ -282,7 +282,13 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
   const [moodSheetOpen, setMoodSheetOpen] = useState(false);
   const [walkSheetOpen, setWalkSheetOpen] = useState(false);
   const [stageAOpen, setStageAOpen] = useState(false);
-  const [phase1Open, setPhase1Open] = useState(false);
+  const [phase1Open, setPhase1Open] = useState(() => {
+    if (__DEV__ && Platform.OS === 'web' && typeof window !== 'undefined') {
+      const demo = new URLSearchParams(window.location.search).get('demo');
+      if (demo) return false;
+    }
+    return true;
+  });
   const [phase1InitialView, setPhase1InitialView] = useState<Phase1ViewMode>('maru');
   const [phase1ActiveView, setPhase1ActiveView] = useState<Phase1ViewMode>('maru');
   const supporterFlagOn = useSupporterStoreEnabled();
@@ -1852,13 +1858,13 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
             )}
           </View>
         )}
-      {phase1Open && state && (
+      {phase1Open && !snap.futureSave && (
         <View style={styles.stageAHost} testID="gameapp-phase1-host">
           <Phase1RaisingShell
             initialView={phase1InitialView}
             enableOnboarding
             quiet={mournNow || crisisNow}
-            mongName={state.name?.text ?? undefined}
+            mongName={state?.name?.text ?? undefined}
             tzOffsetMin={tzOffsetNow()}
             locale={locale}
             weatherMood={phase3WeatherMood}
@@ -1866,6 +1872,7 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
             reduceMotion={reduceMotionEnabled}
             audioEnabled={meta.sound.soundEnabled}
             hapticsEnabled={meta.sound.hapticsEnabled}
+            nightThemeMode="dark"
             choreographer={ritualChoreographer}
             onSharePostcard={handlePhase3SharePostcard}
             onShareDreamPostcard={handlePhase9ShareDreamPostcard}
@@ -1876,21 +1883,25 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
             onActiveViewChange={setPhase1ActiveView}
             onCrisisTriggered={() => {
               ritualChoreographer.onCrisisGuardTriggered();
-              const nextCrisis = markCrisisDay(crisisSessionRef.current, state.dayIndex);
-              if (nextCrisis !== crisisSessionRef.current) {
-                crisisSessionRef.current = nextCrisis;
-                setCrisisSession(nextCrisis);
+              if (state) {
+                const nextCrisis = markCrisisDay(crisisSessionRef.current, state.dayIndex);
+                if (nextCrisis !== crisisSessionRef.current) {
+                  crisisSessionRef.current = nextCrisis;
+                  setCrisisSession(nextCrisis);
+                }
               }
             }}
             onBackToClassic={() => {
               setPhase1Open(false);
-              syncWidgetValue(state, {
-                nowMs: nowT,
-                mourn: mournNow,
-                crisis: isCrisisDay(crisisSessionRef.current, state.dayIndex),
-                locale,
-                inkMoodId: getStageAState().activeMood,
-              });
+              if (state) {
+                syncWidgetValue(state, {
+                  nowMs: nowT,
+                  mourn: mournNow,
+                  crisis: isCrisisDay(crisisSessionRef.current, state.dayIndex),
+                  locale,
+                  inkMoodId: getStageAState().activeMood,
+                });
+              }
             }}
           />
         </View>

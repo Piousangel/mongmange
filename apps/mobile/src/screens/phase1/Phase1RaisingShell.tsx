@@ -6,7 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { getMidsTheme, type MidsThemeMode } from '../../design-system';
-import { getLocale, t, type Locale } from '../../i18n';
+import { getLocale, t, tIn, type Locale } from '../../i18n';
 import {
   INK_STONE_CATALOG,
   OUTING_DESTINATIONS,
@@ -19,6 +19,7 @@ import {
   replaceNightRitualEntriesSync,
   resolveAppliedPostcardSeal,
   resolveDefaultStorage,
+  resolveSeasonalMicroMoment,
   restoreHanjiArchiveBackup,
   saveNightRitualEntrySync,
   toLocalDateKey,
@@ -272,6 +273,11 @@ export function Phase1RaisingShell({
   const [dismissedWelcomeKey, setDismissedWelcomeKey] = useState<string | null>(null);
   const [refreshmentPulseKey, setRefreshmentPulseKey] = useState<number>(0);
   const [carePulseKey, setCarePulseKey] = useState<number>(0);
+  const [directPetCount, setDirectPetCount] = useState<number>(0);
+  const [replayOnboardingSession, setReplayOnboardingSession] = useState<{
+    readonly key: number;
+    readonly storage: KeyValueStore;
+  } | null>(null);
 
   const reduceMotionRef = useRef(reduceMotion);
   reduceMotionRef.current = reduceMotion;
@@ -436,9 +442,10 @@ export function Phase1RaisingShell({
   }, [view, recordNightSlumber, effectiveQuiet]);
 
   const handleSelectWeatherMood = (mood: ManualWeatherMood) => {
+    const nowTs = actionNow();
     setLocalWeather(mood);
     onSelectWeatherMood?.(mood);
-    const tr = raising.recordWeatherMood(mood, actionNow());
+    const tr = raising.recordWeatherMood(mood, nowTs);
     if (
       !effectiveQuiet &&
       tr.effect.type === 'inkSealsEvaluated' &&
@@ -446,6 +453,53 @@ export function Phase1RaisingShell({
     ) {
       onInkSealUnlockedRef.current?.(tr.effect.newlyUnlockedIds);
     }
+    if (!effectiveQuiet) {
+      const nextMoment = resolveSeasonalMicroMoment({
+        nowMs: nowTs,
+        tzOffsetMin: resolvedTzOffsetMin,
+        weather: mood,
+        locale: activeLocale,
+        reduceMotion,
+        quietMode: false,
+      });
+      setReactionLine(nextMoment.poeticLine);
+    }
+  };
+
+  const PET_REACTION_KEYS = [
+    'phase1.maru.petReaction.1',
+    'phase1.maru.petReaction.2',
+    'phase1.maru.petReaction.3',
+    'phase1.maru.petReaction.4',
+  ] as const;
+
+  const handleDirectPetMongmangi = () => {
+    if (effectiveQuiet) return;
+    const prevSeals = raising.inkSeals;
+    const tr = raising.gentleCare('pat_head', actionNow());
+    notifyNewlyUnlocked(prevSeals, tr.state.inkSeals);
+    const nextIdx = directPetCount % PET_REACTION_KEYS.length;
+    setDirectPetCount((c) => c + 1);
+    setReactionLine(tIn(activeLocale, PET_REACTION_KEYS[nextIdx]!));
+  };
+
+  const handleReplayFirstMeeting = () => {
+    if (effectiveQuiet) return;
+    const mem = new Map<string, string>();
+    const replayStorage: KeyValueStore = {
+      getString: (k) => mem.get(k),
+      set: (k, v) => {
+        mem.set(k, v);
+      },
+      remove: (k) => {
+        mem.delete(k);
+      },
+    };
+    setReplayOnboardingSession((prev) => ({
+      key: (prev?.key ?? 0) + 1,
+      storage: replayStorage,
+    }));
+    setView('maru');
   };
 
   const currentWelcomeKey = getReturnWelcomeKey(raising.returnWelcome);
@@ -508,7 +562,9 @@ export function Phase1RaisingShell({
     }
   }, [onboardingDecision.nextLatched, onboardingSessionLatched]);
 
-  const showOnboardingOverlay = onboardingDecision.showOverlay;
+  const showOnboardingOverlay =
+    onboardingDecision.showOverlay ||
+    (!effectiveQuiet && view === 'maru' && replayOnboardingSession !== null);
 
   const firstMeetingClockNow = (): number =>
     initialNowMs !== undefined
@@ -633,6 +689,18 @@ export function Phase1RaisingShell({
   const handleClaimOuting = () => {
     const prevSeals = raising.inkSeals;
     const tr = raising.claimOuting(actionNow());
+    notifyNewlyUnlocked(prevSeals, tr.state.inkSeals);
+    if (tr.effect.type === 'outingClaimed' && tr.effect.result.ok) {
+      setLastReceipt(tr.effect.result.receipt);
+      setPostcardDest(tr.effect.result.receipt.destinationId);
+      setView('postcard');
+    }
+  };
+
+  const handleWelcomeOutingNow = () => {
+    if (effectiveQuiet) return;
+    const prevSeals = raising.inkSeals;
+    const tr = raising.welcomeOutingHome(actionNow());
     notifyNewlyUnlocked(prevSeals, tr.state.inkSeals);
     if (tr.effect.type === 'outingClaimed' && tr.effect.result.ok) {
       setLastReceipt(tr.effect.result.receipt);
@@ -868,6 +936,7 @@ export function Phase1RaisingShell({
               onOpenArchive={() => setView('archive')}
               onOpenDreamPostcard={effectiveQuiet ? undefined : () => setView('dream_postcard')}
               onGreetVisitor={handleGreetVisitor}
+              onPetMongmangi={handleDirectPetMongmangi}
               onCycleDialogue={handleCycleDialogue}
               onDismissReturnWelcome={handleDismissReturnWelcome}
               onSelectWeatherMood={handleSelectWeatherMood}
@@ -875,7 +944,8 @@ export function Phase1RaisingShell({
             />
             {showOnboardingOverlay && (
               <FirstMeetingScrollOverlay
-                storage={resolvedOnboardingStorage}
+                key={replayOnboardingSession ? `replay-${replayOnboardingSession.key}` : 'initial-onboarding'}
+                storage={replayOnboardingSession ? replayOnboardingSession.storage : resolvedOnboardingStorage}
                 choreographer={activeChoreographer}
                 locale={activeLocale}
                 reduceMotion={reduceMotion}
@@ -887,8 +957,12 @@ export function Phase1RaisingShell({
                 onApplyFirstPet={handleFirstMeetingPet}
                 onApplyFirstTea={handleFirstMeetingTea}
                 onComplete={() => {
-                  setOnboardingSessionOpen(false);
-                  setOnboardingSessionLatched(false);
+                  if (replayOnboardingSession) {
+                    setReplayOnboardingSession(null);
+                  } else {
+                    setOnboardingSessionOpen(false);
+                    setOnboardingSessionLatched(false);
+                  }
                 }}
               />
             )}
@@ -928,6 +1002,7 @@ export function Phase1RaisingShell({
             locale={activeLocale}
             onDepartOuting={handleDepartOuting}
             onClaimOuting={handleClaimOuting}
+            onWelcomeOutingNow={handleWelcomeOutingNow}
             onOpenPostcard={handleOpenPostcard}
             onBackToMaru={() => setView('maru')}
           />
@@ -981,6 +1056,9 @@ export function Phase1RaisingShell({
             onRestoreBackup={handleRestoreArchiveBackup}
             onCrisisTriggered={triggerNightCrisisGuard}
             onOpenDreamPostcard={effectiveQuiet ? undefined : () => setView('dream_postcard')}
+            onOpenNightRitual={() => setView('night_ritual')}
+            onOpenBojagi={() => setView('outing')}
+            onReplayFirstMeeting={effectiveQuiet ? undefined : handleReplayFirstMeeting}
             onBackToMaru={() => setView('maru')}
           />
         )}
