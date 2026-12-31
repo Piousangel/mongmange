@@ -1,12 +1,15 @@
 // Phase 4 비-폼 한지 먹빛 낙관 도감 뷰(12종 전각 인장 격자 · 4범주 x 3종).
 // - 1px 폼박스 적층 0건: 이중 먹선 한지 장부 격자 + 해금 인장 주홍/먹빛 전각 + 미해금 빈 한지 자리.
 // - 모든 터치 버튼 minHeight >= 44, WCAG AA/AAA 대비, reduceMotion 및 quiet 모드 존중.
-import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  MIDS_DURATIONS,
+  MIDS_RADIUS,
   getMidsStateStyle,
   getMidsTheme,
+  resolveMidsEasingFn,
   resolveMidsMotionSpec,
   type MidsThemeBundle,
   type MidsThemeMode,
@@ -46,6 +49,11 @@ function resolveSealPigmentHex(token: InkSealPaletteToken, theme: MidsThemeBundl
     case 'amber':
       return theme.stones.ochre.hex;
   }
+}
+
+function makeAnimVal(initial: number): Animated.Value | null {
+  if (typeof Animated?.Value !== 'function') return null;
+  return new Animated.Value(initial);
 }
 
 export interface InkSealAlbumSheetProps {
@@ -95,6 +103,81 @@ export function InkSealAlbumSheet({
     inkSeals.lastUnlockedSealId ?? unlockedList[0]?.id ?? INK_SEALS_LIST[0]!.id;
   const [selectedId, setSelectedId] = useState<InkSealId>(initialSelected);
   const [stampPulseKey, setStampPulseKey] = useState<number>(0);
+  const detailOpacity = useRef<Animated.Value | null>(makeAnimVal(1));
+  const detailLift = useRef<Animated.Value | null>(makeAnimVal(0));
+  const prevSelectedRef = useRef<InkSealId>(initialSelected);
+  const detailAnimRef = useRef<Animated.CompositeAnimation | null>(null);
+
+  useEffect(() => {
+    const oVal = detailOpacity.current;
+    const lVal = detailLift.current;
+    detailAnimRef.current?.stop();
+    detailAnimRef.current = null;
+    if (quiet || !oVal || !lVal || typeof Animated?.timing !== 'function') {
+      prevSelectedRef.current = selectedId;
+      oVal?.setValue(1);
+      lVal?.setValue(0);
+      return () => undefined;
+    }
+    if (prevSelectedRef.current === selectedId) {
+      if (reduceMotion) {
+        oVal.setValue(1);
+        lVal.setValue(0);
+      }
+      return () => undefined;
+    }
+    prevSelectedRef.current = selectedId;
+    const easeOut = resolveMidsEasingFn('hanjiOut', Easing);
+    if (reduceMotion || typeof Animated?.parallel !== 'function') {
+      lVal.setValue(0);
+      oVal.setValue(0.72);
+      const fade = Animated.timing(oVal, {
+        toValue: 1,
+        duration: MIDS_DURATIONS.reducedFade,
+        easing: easeOut,
+        useNativeDriver: true,
+      });
+      detailAnimRef.current = fade;
+      fade.start();
+      return () => {
+        fade.stop();
+        if (detailAnimRef.current === fade) detailAnimRef.current = null;
+      };
+    }
+    oVal.setValue(0.62);
+    lVal.setValue(4);
+    const anim = Animated.parallel([
+      Animated.timing(oVal, {
+        toValue: 1,
+        duration: MIDS_DURATIONS.impactScroll,
+        easing: easeOut,
+        useNativeDriver: true,
+      }),
+      Animated.timing(lVal, {
+        toValue: 0,
+        duration: MIDS_DURATIONS.impactScroll,
+        easing: easeOut,
+        useNativeDriver: true,
+      }),
+    ]);
+    detailAnimRef.current = anim;
+    anim.start();
+    return () => {
+      anim.stop();
+      if (detailAnimRef.current === anim) detailAnimRef.current = null;
+    };
+  }, [selectedId, quiet, reduceMotion]);
+
+  const AnimView = Animated?.View ?? View;
+  const detailAnimStyle =
+    detailOpacity.current && detailLift.current
+      ? reduceMotion
+        ? { opacity: detailOpacity.current }
+        : {
+            opacity: detailOpacity.current,
+            transform: [{ translateY: detailLift.current }],
+          }
+      : undefined;
 
   const selectedSpec = INK_SEALS_CATALOG[selectedId];
   const selectedUnlocked = inkSeals.unlockedAtById[selectedId] !== undefined;
@@ -251,11 +334,18 @@ export function InkSealAlbumSheet({
                           )
                         ) : (
                           <View
-                            style={styles.sealEmpty}
+                            style={[styles.sealEmpty, active && styles.sealEmptySelected]}
                             testID={`phase4-seal-emblem-locked-${spec.id}`}
                           >
                             <View style={styles.sealEmptyInner}>
-                              <KText style={styles.sealEmptyGlyph} serif="title" numberOfLines={1}>
+                              <KText
+                                style={[
+                                  styles.sealEmptyGlyph,
+                                  active && styles.sealEmptyGlyphSelected,
+                                ]}
+                                serif="title"
+                                numberOfLines={1}
+                              >
                                 {spec.glyph}
                               </KText>
                             </View>
@@ -284,24 +374,70 @@ export function InkSealAlbumSheet({
         testID="phase4-seal-detail-ribbon"
       >
         <View style={[styles.detailOuter, depthStyles.dockOuter]}>
-          <View style={[styles.detailInner, depthStyles.innerHighlight]}>
-            <View style={styles.detailTopRow}>
-              <KText style={styles.detailTitle} serif="title" numberOfLines={1}>
-                {selectedUnlocked ? `${selectedSpec.glyph} · ${selectedTitle}` : selectedTitle}
-              </KText>
-              <KText
-                style={[styles.detailStatus, selectedUnlocked && styles.detailStatusUnlocked]}
-                numberOfLines={1}
+          <AnimView
+            style={[styles.detailInner, depthStyles.innerHighlight, detailAnimStyle]}
+            testID="phase4-seal-detail-inner"
+          >
+            <View
+              style={[
+                styles.detailEmblem,
+                selectedUnlocked
+                  ? {
+                      backgroundColor: resolveSealPigmentHex(selectedSpec.paletteToken, midsTheme),
+                      borderColor: resolveSealPigmentHex(selectedSpec.paletteToken, midsTheme),
+                    }
+                  : styles.detailEmblemLocked,
+              ]}
+              testID="phase4-seal-detail-emblem"
+            >
+              <View
+                style={[
+                  styles.detailEmblemInner,
+                  selectedUnlocked
+                    ? styles.detailEmblemInnerUnlocked
+                    : styles.detailEmblemInnerLocked,
+                ]}
               >
-                {selectedUnlocked
-                  ? t('phase4.seals.unlockedStatus')
-                  : t('phase4.seals.lockedStatus')}
+                <KText
+                  style={[
+                    styles.detailEmblemGlyph,
+                    selectedUnlocked
+                      ? styles.detailEmblemGlyphUnlocked
+                      : styles.detailEmblemGlyphLocked,
+                  ]}
+                  serif="title"
+                  numberOfLines={1}
+                >
+                  {selectedSpec.glyph}
+                </KText>
+              </View>
+            </View>
+            <View style={styles.detailTextCol}>
+              <View style={styles.detailTopRow}>
+                <KText style={styles.detailTitle} serif="title" numberOfLines={1}>
+                  {selectedUnlocked ? `${selectedSpec.glyph} · ${selectedTitle}` : selectedTitle}
+                </KText>
+                <KText
+                  style={[
+                    styles.detailStatus,
+                    selectedUnlocked ? styles.detailStatusUnlocked : styles.detailStatusLocked,
+                  ]}
+                  numberOfLines={1}
+                >
+                  {selectedUnlocked
+                    ? t('phase4.seals.unlockedStatus')
+                    : t('phase4.seals.lockedStatus')}
+                </KText>
+              </View>
+              <KText
+                style={[styles.detailLine, selectedUnlocked && styles.detailLineUnlocked]}
+                serif={selectedUnlocked ? 'title' : undefined}
+                testID="phase4-seal-detail-line"
+              >
+                {selectedLine}
               </KText>
             </View>
-            <KText style={styles.detailLine} testID="phase4-seal-detail-line">
-              {selectedLine}
-            </KText>
-          </View>
+          </AnimView>
         </View>
       </View>
     </View>
@@ -437,6 +573,7 @@ function createSealAlbumStyles(mode: MidsThemeMode) {
       borderBottomColor: 'transparent',
     },
     sealCellSelected: {
+      backgroundColor: colors.surface.hanjiCard.hex,
       borderBottomColor: colors.accent.vermilion.hex,
     },
     sealStamp: {
@@ -465,7 +602,7 @@ function createSealAlbumStyles(mode: MidsThemeMode) {
     sealEmpty: {
       width: 44,
       height: 44,
-      borderRadius: 3,
+      borderRadius: MIDS_RADIUS.action,
       padding: 3,
       borderWidth: 1,
       borderColor: colors.border.hairline.hex,
@@ -473,12 +610,16 @@ function createSealAlbumStyles(mode: MidsThemeMode) {
       alignItems: 'center',
       justifyContent: 'center',
     },
+    sealEmptySelected: {
+      borderColor: colors.border.strong.hex,
+      backgroundColor: colors.surface.ribbonSolid.hex,
+    },
     sealEmptyInner: {
       flex: 1,
       width: '100%',
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: colors.border.rule.hex,
-      borderRadius: 1,
+      borderRadius: MIDS_RADIUS.hair,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -488,6 +629,9 @@ function createSealAlbumStyles(mode: MidsThemeMode) {
       color: colors.ink.muted.hex,
       opacity: 0.24,
       letterSpacing: 1,
+    },
+    sealEmptyGlyphSelected: {
+      opacity: 0.44,
     },
     sealTitle: {
       fontFamily: SANS,
@@ -513,11 +657,59 @@ function createSealAlbumStyles(mode: MidsThemeMode) {
       paddingVertical: 2,
     },
     detailInner: {
+      flexDirection: 'row',
+      alignItems: 'center',
       borderTopWidth: StyleSheet.hairlineWidth,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderColor: colors.border.hairline.hex,
       paddingHorizontal: 12,
       paddingVertical: 10,
+      gap: 10,
+    },
+    detailEmblem: {
+      width: 40,
+      height: 40,
+      borderRadius: MIDS_RADIUS.action,
+      padding: 2,
+      borderWidth: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexShrink: 0,
+    },
+    detailEmblemLocked: {
+      backgroundColor: colors.surface.inkwell.hex,
+      borderColor: colors.border.default.hex,
+    },
+    detailEmblemInner: {
+      flex: 1,
+      width: '100%',
+      borderRadius: MIDS_RADIUS.hair,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    detailEmblemInnerUnlocked: {
+      borderWidth: 1,
+      borderColor: colors.border.sealInner.hex,
+    },
+    detailEmblemInnerLocked: {
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.border.rule.hex,
+    },
+    detailEmblemGlyph: {
+      fontFamily: SERIF,
+      fontSize: 13,
+      letterSpacing: 0.8,
+    },
+    detailEmblemGlyphUnlocked: {
+      color: colors.ink.onAccent.hex,
+    },
+    detailEmblemGlyphLocked: {
+      color: colors.ink.muted.hex,
+      opacity: 0.44,
+    },
+    detailTextCol: {
+      flex: 1,
+      minWidth: 0,
       gap: 4,
     },
     detailTopRow: {
@@ -543,11 +735,20 @@ function createSealAlbumStyles(mode: MidsThemeMode) {
       color: colors.accent.vermilion.hex,
       fontWeight: '700',
     },
+    detailStatusLocked: {
+      color: colors.accent.ember.hex,
+      fontWeight: '700',
+    },
     detailLine: {
       fontFamily: SANS,
       fontSize: 12,
       lineHeight: 18,
+      color: colors.ink.secondary.hex,
+    },
+    detailLineUnlocked: {
+      fontFamily: SERIF,
       color: colors.ink.primary.hex,
+      letterSpacing: track.serif(12),
     },
   });
 }

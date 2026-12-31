@@ -84,12 +84,21 @@ export interface MidsColorPalette {
     readonly teaSteamSoft: MidsColorToken;
     readonly sunlightMote: MidsColorToken;
     readonly sunlightMoteSoft: MidsColorToken;
+    readonly sunlightVeil: MidsColorToken;
     readonly lanternHaloOuter: MidsColorToken;
     readonly lanternHaloCore: MidsColorToken;
     readonly rainStreak: MidsColorToken;
     readonly rainStreakRich: MidsColorToken;
     readonly rainVeil: MidsColorToken;
+    readonly snowVeil: MidsColorToken;
+    readonly snowFlake: MidsColorToken;
+    readonly snowFlakeSoft: MidsColorToken;
+    readonly mistVeil: MidsColorToken;
+    readonly mistBand: MidsColorToken;
+    readonly breezeVeil: MidsColorToken;
     readonly windRibbon: MidsColorToken;
+    readonly windStreakRich: MidsColorToken;
+    readonly bambooLeaf: MidsColorToken;
     readonly petWarmthFill: MidsColorToken;
     readonly petWarmthBorder: MidsColorToken;
     readonly teaWarmthHalo: MidsColorToken;
@@ -159,12 +168,21 @@ export const MIDS_COLORS: Readonly<Record<MidsThemeMode, MidsColorPalette>> = {
       teaSteamSoft: { hex: 'rgba(255, 252, 244, 0.80)', oklch: 'oklch(0.9912 0.0110 89.72 / 0.80)', l: 0.9912, c: 0.011, h: 89.72, alpha: 0.8 },
       sunlightMote: { hex: 'rgba(250, 218, 202, 0.82)', oklch: 'oklch(0.9108 0.0418 48.24 / 0.82)', l: 0.9108, c: 0.0418, h: 48.24, alpha: 0.82 },
       sunlightMoteSoft: { hex: 'rgba(255, 244, 218, 0.85)', oklch: 'oklch(0.9690 0.0360 87.79 / 0.85)', l: 0.969, c: 0.036, h: 87.79, alpha: 0.85 },
+      sunlightVeil: { hex: 'rgba(246, 214, 152, 0.20)', oklch: 'oklch(0.8888 0.0866 83.50 / 0.20)', l: 0.8888, c: 0.0866, h: 83.5, alpha: 0.2 },
       lanternHaloOuter: { hex: 'rgba(248, 198, 118, 0.78)', oklch: 'oklch(0.8543 0.1135 78.08 / 0.78)', l: 0.8543, c: 0.1135, h: 78.08, alpha: 0.78 },
       lanternHaloCore: { hex: 'rgba(255, 232, 168, 0.72)', oklch: 'oklch(0.9349 0.0849 90.59 / 0.72)', l: 0.9349, c: 0.0849, h: 90.59, alpha: 0.72 },
       rainStreak: { hex: 'rgba(220, 232, 242, 0.82)', oklch: 'oklch(0.9249 0.0187 242.98 / 0.82)', l: 0.9249, c: 0.0187, h: 242.98, alpha: 0.82 },
       rainStreakRich: { hex: 'rgba(72, 102, 128, 0.78)', oklch: 'oklch(0.4975 0.0546 245.36 / 0.78)', l: 0.4975, c: 0.0546, h: 245.36, alpha: 0.78 },
       rainVeil: { hex: 'rgba(52, 74, 96, 0.14)', oklch: 'oklch(0.4005 0.0463 249.05 / 0.14)', l: 0.4005, c: 0.0463, h: 249.05, alpha: 0.14 },
+      snowVeil: { hex: 'rgba(236, 232, 224, 0.24)', oklch: 'oklch(0.9319 0.0115 84.58 / 0.24)', l: 0.9319, c: 0.0115, h: 84.58, alpha: 0.24 },
+      snowFlake: { hex: 'rgba(255, 253, 248, 0.92)', oklch: 'oklch(0.9942 0.0069 88.64 / 0.92)', l: 0.9942, c: 0.0069, h: 88.64, alpha: 0.92 },
+      snowFlakeSoft: { hex: 'rgba(247, 243, 234, 0.84)', oklch: 'oklch(0.9648 0.0127 86.83 / 0.84)', l: 0.9648, c: 0.0127, h: 86.83, alpha: 0.84 },
+      mistVeil: { hex: 'rgba(238, 234, 226, 0.28)', oklch: 'oklch(0.9379 0.0115 84.58 / 0.28)', l: 0.9379, c: 0.0115, h: 84.58, alpha: 0.28 },
+      mistBand: { hex: 'rgba(250, 246, 238, 0.62)', oklch: 'oklch(0.9740 0.0114 84.58 / 0.62)', l: 0.974, c: 0.0114, h: 84.58, alpha: 0.62 },
+      breezeVeil: { hex: 'rgba(218, 230, 222, 0.16)', oklch: 'oklch(0.9136 0.0167 156.89 / 0.16)', l: 0.9136, c: 0.0167, h: 156.89, alpha: 0.16 },
       windRibbon: { hex: 'rgba(224, 236, 232, 0.72)', oklch: 'oklch(0.9329 0.0138 174.15 / 0.72)', l: 0.9329, c: 0.0138, h: 174.15, alpha: 0.72 },
+      windStreakRich: { hex: 'rgba(76, 108, 96, 0.56)', oklch: 'oklch(0.5027 0.0418 169.39 / 0.56)', l: 0.5027, c: 0.0418, h: 169.39, alpha: 0.56 },
+      bambooLeaf: { hex: 'rgba(62, 102, 84, 0.74)', oklch: 'oklch(0.4748 0.0542 164.10 / 0.74)', l: 0.4748, c: 0.0542, h: 164.1, alpha: 0.74 },
       petWarmthFill: { hex: 'rgba(244, 214, 166, 0.52)', oklch: 'oklch(0.8896 0.0707 79.29 / 0.52)', l: 0.8896, c: 0.0707, h: 79.29, alpha: 0.52 },
       petWarmthBorder: { hex: 'rgba(232, 185, 120, 0.45)', oklch: 'oklch(0.8137 0.0987 74.66 / 0.45)', l: 0.8137, c: 0.0987, h: 74.66, alpha: 0.45 },
       teaWarmthHalo: { hex: 'rgba(240, 216, 178, 0.44)', oklch: 'oklch(0.8925 0.0566 79.23 / 0.44)', l: 0.8925, c: 0.0566, h: 79.23, alpha: 0.44 },
@@ -232,12 +250,21 @@ export const MIDS_COLORS: Readonly<Record<MidsThemeMode, MidsColorPalette>> = {
       teaSteamSoft: { hex: 'rgba(243, 237, 224, 0.34)', oklch: 'oklch(0.9473 0.0184 86.15 / 0.34)', l: 0.9473, c: 0.0184, h: 86.15, alpha: 0.34 },
       sunlightMote: { hex: 'rgba(227, 191, 133, 0.56)', oklch: 'oklch(0.8227 0.0854 79.05 / 0.56)', l: 0.8227, c: 0.0854, h: 79.05, alpha: 0.56 },
       sunlightMoteSoft: { hex: 'rgba(243, 237, 224, 0.50)', oklch: 'oklch(0.9473 0.0184 86.15 / 0.50)', l: 0.9473, c: 0.0184, h: 86.15, alpha: 0.5 },
+      sunlightVeil: { hex: 'rgba(227, 191, 133, 0.14)', oklch: 'oklch(0.8227 0.0854 79.05 / 0.14)', l: 0.8227, c: 0.0854, h: 79.05, alpha: 0.14 },
       lanternHaloOuter: { hex: 'rgba(227, 191, 133, 0.72)', oklch: 'oklch(0.8227 0.0854 79.05 / 0.72)', l: 0.8227, c: 0.0854, h: 79.05, alpha: 0.72 },
       lanternHaloCore: { hex: 'rgba(245, 222, 165, 0.68)', oklch: 'oklch(0.9060 0.0774 88.59 / 0.68)', l: 0.906, c: 0.0774, h: 88.59, alpha: 0.68 },
       rainStreak: { hex: 'rgba(202, 218, 234, 0.74)', oklch: 'oklch(0.8812 0.0281 248.15 / 0.74)', l: 0.8812, c: 0.0281, h: 248.15, alpha: 0.74 },
       rainStreakRich: { hex: 'rgba(188, 210, 232, 0.72)', oklch: 'oklch(0.8543 0.0388 248.28 / 0.72)', l: 0.8543, c: 0.0388, h: 248.28, alpha: 0.72 },
       rainVeil: { hex: 'rgba(18, 28, 44, 0.24)', oklch: 'oklch(0.2254 0.0346 259.53 / 0.24)', l: 0.2254, c: 0.0346, h: 259.53, alpha: 0.24 },
+      snowVeil: { hex: 'rgba(184, 202, 226, 0.18)', oklch: 'oklch(0.8330 0.0390 255.63 / 0.18)', l: 0.833, c: 0.039, h: 255.63, alpha: 0.18 },
+      snowFlake: { hex: 'rgba(243, 240, 232, 0.86)', oklch: 'oklch(0.9553 0.0111 89.72 / 0.86)', l: 0.9553, c: 0.0111, h: 89.72, alpha: 0.86 },
+      snowFlakeSoft: { hex: 'rgba(218, 226, 238, 0.76)', oklch: 'oklch(0.9103 0.0185 258.35 / 0.76)', l: 0.9103, c: 0.0185, h: 258.35, alpha: 0.76 },
+      mistVeil: { hex: 'rgba(176, 190, 212, 0.20)', oklch: 'oklch(0.7978 0.0348 259.41 / 0.20)', l: 0.7978, c: 0.0348, h: 259.41, alpha: 0.2 },
+      mistBand: { hex: 'rgba(214, 222, 234, 0.36)', oklch: 'oklch(0.8981 0.0186 258.36 / 0.36)', l: 0.8981, c: 0.0186, h: 258.36, alpha: 0.36 },
+      breezeVeil: { hex: 'rgba(148, 192, 178, 0.14)', oklch: 'oklch(0.7722 0.0508 173.43 / 0.14)', l: 0.7722, c: 0.0508, h: 173.43, alpha: 0.14 },
       windRibbon: { hex: 'rgba(196, 224, 216, 0.66)', oklch: 'oklch(0.8839 0.0316 176.49 / 0.66)', l: 0.8839, c: 0.0316, h: 176.49, alpha: 0.66 },
+      windStreakRich: { hex: 'rgba(176, 212, 198, 0.58)', oklch: 'oklch(0.8399 0.0428 169.71 / 0.58)', l: 0.8399, c: 0.0428, h: 169.71, alpha: 0.58 },
+      bambooLeaf: { hex: 'rgba(146, 204, 182, 0.74)', oklch: 'oklch(0.7991 0.0676 169.08 / 0.74)', l: 0.7991, c: 0.0676, h: 169.08, alpha: 0.74 },
       petWarmthFill: { hex: 'rgba(227, 191, 133, 0.36)', oklch: 'oklch(0.8227 0.0854 79.05 / 0.36)', l: 0.8227, c: 0.0854, h: 79.05, alpha: 0.36 },
       petWarmthBorder: { hex: 'rgba(227, 191, 133, 0.32)', oklch: 'oklch(0.8227 0.0854 79.05 / 0.32)', l: 0.8227, c: 0.0854, h: 79.05, alpha: 0.32 },
       teaWarmthHalo: { hex: 'rgba(243, 237, 224, 0.10)', oklch: 'oklch(0.9473 0.0184 86.15 / 0.10)', l: 0.9473, c: 0.0184, h: 86.15, alpha: 0.1 },

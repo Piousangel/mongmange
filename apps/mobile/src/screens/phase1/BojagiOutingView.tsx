@@ -2,13 +2,17 @@
 // - 외출 준비: maru-bojagi-outing.jpg(19.5:9) 무볼터치 뽀귄 + 홍매화, 비-폼 행선지 띠(주홍 점 표식) + 주홍 출발 낙관.
 // - [H-2] 외출 중(traveling) 조기 엽서 스포일러 차단 + 현재 선택 명소의 실제 방문 여부(visitedDestinations)만 판정.
 // - 귀환 엽서(OutingReturnPostcardView): Gate 0 통일 수채 엽서 3종 + 동행 친구 + 기념품 + 2줄 시구 + 주홍 간직 낙관.
-import { useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  MIDS_DURATIONS,
+  MIDS_RADIUS,
   getMidsStateStyle,
   getMidsTheme,
+  resolveMidsEasingFn,
   resolveMidsMotionSpec,
+  type MidsThemeBundle,
   type MidsThemeMode,
 } from '../../design-system';
 import { getLocale, t, tIn, type Locale } from '../../i18n';
@@ -92,6 +96,44 @@ const DEST_LABEL_KEYS: Readonly<
   jeju: 'phase1.outing.dest.jeju',
 };
 
+const DEST_GLYPH_KEYS: Readonly<
+  Record<
+    OutingDestinationId,
+    'phase1.outing.destGlyph.gyeongju' | 'phase1.outing.destGlyph.andong' | 'phase1.outing.destGlyph.jeju'
+  >
+> = {
+  gyeongju: 'phase1.outing.destGlyph.gyeongju',
+  andong: 'phase1.outing.destGlyph.andong',
+  jeju: 'phase1.outing.destGlyph.jeju',
+};
+
+const DEST_PREVIEW_KEYS: Readonly<
+  Record<
+    OutingDestinationId,
+    'phase1.outing.destPreview.gyeongju' | 'phase1.outing.destPreview.andong' | 'phase1.outing.destPreview.jeju'
+  >
+> = {
+  gyeongju: 'phase1.outing.destPreview.gyeongju',
+  andong: 'phase1.outing.destPreview.andong',
+  jeju: 'phase1.outing.destPreview.jeju',
+};
+
+function resolveDestinationPigmentHex(destId: OutingDestinationId, theme: MidsThemeBundle): string {
+  switch (destId) {
+    case 'gyeongju':
+      return theme.stones.indigo.hex;
+    case 'andong':
+      return theme.stones.celadon.hex;
+    case 'jeju':
+      return theme.colors.accent.vermilion.hex;
+  }
+}
+
+function makeAnimVal(initial: number): Animated.Value | null {
+  if (typeof Animated?.Value !== 'function') return null;
+  return new Animated.Value(initial);
+}
+
 const DEFAULT_PAIR_BY_DEST: Readonly<
   Record<OutingDestinationId, { readonly snack: RefreshmentId; readonly prop: BojagiPropId }>
 > = {
@@ -168,6 +210,81 @@ export function BojagiOutingView({
   );
   const [snackId, setSnackId] = useState<RefreshmentId>(DEFAULT_PAIR_BY_DEST[selectedDest].snack);
   const [propId, setPropId] = useState<BojagiPropId>(DEFAULT_PAIR_BY_DEST[selectedDest].prop);
+  const previewOpacity = useRef<Animated.Value | null>(makeAnimVal(1));
+  const previewLift = useRef<Animated.Value | null>(makeAnimVal(0));
+  const prevDestRef = useRef<OutingDestinationId>(selectedDest);
+  const previewAnimRef = useRef<Animated.CompositeAnimation | null>(null);
+
+  useEffect(() => {
+    const oVal = previewOpacity.current;
+    const lVal = previewLift.current;
+    previewAnimRef.current?.stop();
+    previewAnimRef.current = null;
+    if (quiet || !oVal || !lVal || typeof Animated?.timing !== 'function') {
+      prevDestRef.current = selectedDest;
+      oVal?.setValue(1);
+      lVal?.setValue(0);
+      return () => undefined;
+    }
+    if (prevDestRef.current === selectedDest) {
+      if (reduceMotion) {
+        oVal.setValue(1);
+        lVal.setValue(0);
+      }
+      return () => undefined;
+    }
+    prevDestRef.current = selectedDest;
+    const easeOut = resolveMidsEasingFn('hanjiOut', Easing);
+    if (reduceMotion || typeof Animated?.parallel !== 'function') {
+      lVal.setValue(0);
+      oVal.setValue(0.72);
+      const fade = Animated.timing(oVal, {
+        toValue: 1,
+        duration: MIDS_DURATIONS.reducedFade,
+        easing: easeOut,
+        useNativeDriver: true,
+      });
+      previewAnimRef.current = fade;
+      fade.start();
+      return () => {
+        fade.stop();
+        if (previewAnimRef.current === fade) previewAnimRef.current = null;
+      };
+    }
+    oVal.setValue(0.62);
+    lVal.setValue(4);
+    const anim = Animated.parallel([
+      Animated.timing(oVal, {
+        toValue: 1,
+        duration: MIDS_DURATIONS.impactScroll,
+        easing: easeOut,
+        useNativeDriver: true,
+      }),
+      Animated.timing(lVal, {
+        toValue: 0,
+        duration: MIDS_DURATIONS.impactScroll,
+        easing: easeOut,
+        useNativeDriver: true,
+      }),
+    ]);
+    previewAnimRef.current = anim;
+    anim.start();
+    return () => {
+      anim.stop();
+      if (previewAnimRef.current === anim) previewAnimRef.current = null;
+    };
+  }, [selectedDest, quiet, reduceMotion]);
+
+  const AnimView = Animated?.View ?? View;
+  const previewAnimStyle =
+    previewOpacity.current && previewLift.current
+      ? reduceMotion
+        ? { opacity: previewOpacity.current }
+        : {
+            opacity: previewOpacity.current,
+            transform: [{ translateY: previewLift.current }],
+          }
+      : undefined;
   const livingMotion = useLivingMotion({
     reduceMotion,
     quiet,
@@ -265,6 +382,8 @@ export function BojagiOutingView({
   const propName = localizePropName(propId, activeLocale);
   const selectedDestMeta = localizeDestinationMeta(selectedDest, activeLocale);
   const selectedDestCompanions = localizeDestinationCompanions(selectedDest, activeLocale);
+  const selectedDestPigment = resolveDestinationPigmentHex(selectedDest, midsTheme);
+  const selectedDestVisited = outingArchive.visitedDestinations.includes(selectedDest);
 
   return (
     <View style={styles.root} testID="phase1-bojagi-outing-view">
@@ -332,7 +451,11 @@ export function BojagiOutingView({
                   {idx > 0 && <View style={styles.destVertRule} />}
                   <Pressable
                     onPress={() => handleSelectDest(destId)}
-                    style={({ pressed }) => [styles.destBtn, pressedStyle(pressed)]}
+                    style={({ pressed }) => [
+                      styles.destBtn,
+                      active && styles.destBtnActive,
+                      pressedStyle(pressed),
+                    ]}
                     accessibilityRole="button"
                     accessibilityState={{ selected: active }}
                     accessibilityLabel={t(DEST_LABEL_KEYS[destId])}
@@ -357,16 +480,50 @@ export function BojagiOutingView({
           </View>
         </View>
 
-        {/* 보자기 다과·소품 1줄 요약 (탭으로 순환 가능, >= 48px 터치 타깃) */}
+        {/* 선택한 명소 감성 프리뷰 띠 (경주·안동·제주 고유 전각 + 1줄 시구 프리뷰) */}
         {!quiet && !isTraveling && !isReady && (
-          <View style={styles.destMetaBar} testID="phase1-outing-dest-meta">
-            <KText style={styles.destMetaText} numberOfLines={1}>
-              {tIn(activeLocale, 'phase1.outing.destMetaLine', {
-                region: selectedDestMeta.region,
-                companions: selectedDestCompanions,
-              })}
-            </KText>
-          </View>
+          <AnimView
+            style={[styles.destMetaBar, previewAnimStyle]}
+            testID="phase1-outing-dest-meta"
+          >
+            <View
+              style={[styles.destGlyphBadge, { borderColor: selectedDestPigment }]}
+              testID={`phase1-outing-dest-glyph-${selectedDest}`}
+            >
+              <View style={[styles.destGlyphBadgeInner, { borderColor: selectedDestPigment }]}>
+                <KText
+                  style={[styles.destGlyphText, { color: selectedDestPigment }]}
+                  serif="title"
+                  numberOfLines={1}
+                >
+                  {tIn(activeLocale, DEST_GLYPH_KEYS[selectedDest])}
+                </KText>
+              </View>
+            </View>
+            <View style={styles.destMetaTextCol}>
+              <View style={styles.destMetaTopRow}>
+                <KText style={styles.destMetaText} numberOfLines={1}>
+                  {tIn(activeLocale, 'phase1.outing.destMetaLine', {
+                    region: selectedDestMeta.region,
+                    companions: selectedDestCompanions,
+                  })}
+                </KText>
+                {selectedDestVisited && (
+                  <KText style={styles.destVisitedTag} numberOfLines={1}>
+                    {tIn(activeLocale, 'phase1.outing.destVisitedTag')}
+                  </KText>
+                )}
+              </View>
+              <KText
+                style={styles.destPreviewLine}
+                serif="title"
+                numberOfLines={2}
+                testID="phase1-outing-dest-preview"
+              >
+                {tIn(activeLocale, DEST_PREVIEW_KEYS[selectedDest])}
+              </KText>
+            </View>
+          </AnimView>
         )}
 
         <View style={styles.packRow}>
@@ -778,7 +935,11 @@ export function OutingReturnPostcardView({
                           phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled: effectiveHaptics });
                           setStampPickerOpen((prev) => !prev);
                         }}
-                        style={({ pressed }) => [styles.postcardLinkBtn, pressedStyle(pressed)]}
+                        style={({ pressed }) => [
+                          styles.postcardLinkBtn,
+                          stampPickerOpen && styles.postcardLinkBtnActive,
+                          pressedStyle(pressed),
+                        ]}
                         hitSlop={4}
                         accessibilityRole="button"
                         accessibilityLabel={t('phase4.postcard.stampBtnA11y')}
@@ -936,24 +1097,78 @@ function createBojagiStyles(mode: MidsThemeMode) {
       paddingHorizontal: 4,
       gap: 4,
     },
+    destBtnActive: {
+      backgroundColor: colors.surface.hanjiCard.hex,
+    },
     destMetaBar: {
-      backgroundColor: colors.surface.ribbon.hex,
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: colors.surface.ribbonSolid.hex,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderBottomWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.border.hairline.hex,
+      borderColor: colors.border.rule.hex,
       paddingHorizontal: 10,
-      paddingVertical: 5,
+      paddingVertical: 7,
+      gap: 9,
+    },
+    destGlyphBadge: {
+      width: 34,
+      height: 34,
+      borderRadius: MIDS_RADIUS.action,
+      borderWidth: 1,
+      padding: 2,
+      backgroundColor: colors.surface.hanjiCard.hex,
       alignItems: 'center',
+      justifyContent: 'center',
+      flexShrink: 0,
+    },
+    destGlyphBadgeInner: {
+      flex: 1,
+      width: '100%',
+      borderWidth: StyleSheet.hairlineWidth,
+      borderRadius: MIDS_RADIUS.hair,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    destGlyphText: {
+      fontFamily: SERIF,
+      fontSize: 11,
+      letterSpacing: 0.6,
+    },
+    destMetaTextCol: {
+      flex: 1,
+      minWidth: 0,
+      gap: 2,
+    },
+    destMetaTopRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 6,
     },
     destMetaText: {
+      flex: 1,
       fontFamily: SANS,
       fontSize: 11,
       fontWeight: '600',
       color: colors.ink.secondary.hex,
     },
+    destVisitedTag: {
+      fontFamily: SANS,
+      fontSize: 10,
+      fontWeight: '700',
+      color: colors.accent.pine.hex,
+    },
+    destPreviewLine: {
+      fontFamily: SERIF,
+      fontSize: 12,
+      lineHeight: 17,
+      color: colors.ink.primary.hex,
+      letterSpacing: track.serif(12),
+    },
     destActiveRule: {
-      width: 28,
-      height: 1.5,
+      width: 36,
+      height: 2,
       backgroundColor: 'transparent',
     },
     destActiveRuleOn: {
@@ -1060,6 +1275,10 @@ function createBojagiStyles(mode: MidsThemeMode) {
       borderColor: colors.border.rule.hex,
       backgroundColor: colors.surface.paper.hex,
       borderRadius: 3,
+    },
+    postcardLinkBtnActive: {
+      borderColor: colors.accent.vermilion.hex,
+      backgroundColor: colors.surface.hanjiCard.hex,
     },
     postcardLinkText: {
       fontFamily: SANS,

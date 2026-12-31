@@ -1,13 +1,17 @@
 // Phase 1 4분기 장식·역할 성장 도감 & 뭉실단 4친구 친밀도 한지 화면.
 // - QA-3 불변식: 체형 변화 0%(bodyScaleDelta === 0), 오직 장식·역할·보자기 매듭만 분기한다.
 // - 비-폼 한지 장부 형식: 네모 카드 스택 0건, 선형 진척 바 0건, 검은 풀폭 CTA 0건.
-import { useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  MIDS_DURATIONS,
+  MIDS_RADIUS,
   getMidsStateStyle,
   getMidsTheme,
+  resolveMidsEasingFn,
   resolveMidsMotionSpec,
+  toMidsAnimatedSpringConfig,
   type MidsThemeBundle,
   type MidsThemeMode,
 } from '../../design-system';
@@ -47,10 +51,59 @@ function resolveGrowthBranchHex(branchId: GrowthBranchId, theme: MidsThemeBundle
   }
 }
 
+function resolveVisitorPigmentHex(friendId: MungsilVisitorId, theme: MidsThemeBundle): string {
+  switch (friendId) {
+    case 'poksom':
+      return theme.stones.ochre.hex;
+    case 'jolgu':
+      return theme.colors.accent.ember.hex;
+    case 'ppogwin':
+      return theme.stones.indigo.hex;
+    case 'dotolryeong':
+      return theme.stones.celadon.hex;
+  }
+}
+
+function makeAnimVal(initial: number): Animated.Value | null {
+  if (typeof Animated?.Value !== 'function') return null;
+  return new Animated.Value(initial);
+}
+
+const FRIEND_GLYPH_KEY: Readonly<
+  Record<
+    MungsilVisitorId,
+    | 'phase1.growth.friendGlyph.poksom'
+    | 'phase1.growth.friendGlyph.jolgu'
+    | 'phase1.growth.friendGlyph.ppogwin'
+    | 'phase1.growth.friendGlyph.dotolryeong'
+  >
+> = {
+  poksom: 'phase1.growth.friendGlyph.poksom',
+  jolgu: 'phase1.growth.friendGlyph.jolgu',
+  ppogwin: 'phase1.growth.friendGlyph.ppogwin',
+  dotolryeong: 'phase1.growth.friendGlyph.dotolryeong',
+};
+
+const FRIEND_ESSAY_KEY: Readonly<
+  Record<
+    MungsilVisitorId,
+    | 'phase1.growth.friendEssay.poksom'
+    | 'phase1.growth.friendEssay.jolgu'
+    | 'phase1.growth.friendEssay.ppogwin'
+    | 'phase1.growth.friendEssay.dotolryeong'
+  >
+> = {
+  poksom: 'phase1.growth.friendEssay.poksom',
+  jolgu: 'phase1.growth.friendEssay.jolgu',
+  ppogwin: 'phase1.growth.friendEssay.ppogwin',
+  dotolryeong: 'phase1.growth.friendEssay.dotolryeong',
+};
+
 export interface GrowthBranchesViewProps {
   readonly growth: ResolvedGrowthState;
   readonly friendVisits: FriendVisitLedger;
   readonly outingArchive: OutingArchive;
+  readonly initialGreetedFriendId?: MungsilVisitorId | null;
   readonly quiet?: boolean;
   readonly reduceMotion?: boolean;
   readonly audioEnabled?: boolean;
@@ -89,6 +142,7 @@ export function GrowthBranchesView({
   growth,
   friendVisits,
   outingArchive,
+  initialGreetedFriendId = null,
   quiet = false,
   reduceMotion = false,
   audioEnabled = true,
@@ -103,7 +157,84 @@ export function GrowthBranchesView({
   const [greetedEcho, setGreetedEcho] = useState<{
     readonly friendId: MungsilVisitorId;
     readonly count: number;
-  } | null>(null);
+  } | null>(() =>
+    initialGreetedFriendId ? { friendId: initialGreetedFriendId, count: 0 } : null,
+  );
+  const echoOpacity = useRef<Animated.Value | null>(makeAnimVal(1));
+  const echoLift = useRef<Animated.Value | null>(makeAnimVal(0));
+  const echoScale = useRef<Animated.Value | null>(makeAnimVal(1));
+  const activeEchoAnimRef = useRef<Animated.CompositeAnimation | null>(null);
+
+  useEffect(() => {
+    const oVal = echoOpacity.current;
+    const lVal = echoLift.current;
+    const sVal = echoScale.current;
+    activeEchoAnimRef.current?.stop();
+    activeEchoAnimRef.current = null;
+
+    if (!greetedEcho || quiet || !oVal || !lVal || !sVal) {
+      oVal?.setValue(1);
+      lVal?.setValue(0);
+      sVal?.setValue(1);
+      return () => undefined;
+    }
+
+    if (reduceMotion || typeof Animated?.parallel !== 'function') {
+      lVal.setValue(0);
+      sVal.setValue(1);
+      if (typeof Animated?.timing === 'function') {
+        oVal.setValue(0.72);
+        const fade = Animated.timing(oVal, {
+          toValue: 1,
+          duration: MIDS_DURATIONS.reducedFade,
+          easing: resolveMidsEasingFn('hanjiOut', Easing),
+          useNativeDriver: true,
+        });
+        activeEchoAnimRef.current = fade;
+        fade.start();
+        return () => {
+          fade.stop();
+          if (activeEchoAnimRef.current === fade) activeEchoAnimRef.current = null;
+        };
+      }
+      oVal.setValue(1);
+      return () => undefined;
+    }
+
+    oVal.setValue(0.55);
+    lVal.setValue(8);
+    sVal.setValue(0.97);
+    const anim = Animated.parallel([
+      Animated.timing(oVal, {
+        toValue: 1,
+        duration: MIDS_DURATIONS.impactScroll,
+        easing: resolveMidsEasingFn('hanjiOut', Easing),
+        useNativeDriver: true,
+      }),
+      Animated.spring(lVal, toMidsAnimatedSpringConfig('scrollUnfold', 0)),
+      Animated.spring(sVal, toMidsAnimatedSpringConfig('sealStamp', 1)),
+    ]);
+    activeEchoAnimRef.current = anim;
+    anim.start();
+    return () => {
+      anim.stop();
+      if (activeEchoAnimRef.current === anim) activeEchoAnimRef.current = null;
+    };
+  }, [greetedEcho, quiet, reduceMotion]);
+
+  const AnimView = Animated?.View ?? View;
+  const echoAnimStyle =
+    echoOpacity.current && echoLift.current && echoScale.current
+      ? reduceMotion
+        ? { opacity: echoOpacity.current }
+        : {
+            opacity: echoOpacity.current,
+            transform: [
+              { translateY: echoLift.current },
+              { scale: echoScale.current },
+            ],
+          }
+      : undefined;
   const activeLocale = locale ?? getLocale();
   const midsTheme = getMidsTheme(themeMode);
   const styles = GROWTH_STYLES_BY_THEME[midsTheme.mode];
@@ -253,26 +384,64 @@ export function GrowthBranchesView({
             {t('phase1.growth.friendsHeading')}
           </KText>
 
-          {!quiet && greetedEcho && (
-            <View style={styles.friendEchoRibbon} testID="phase1-growth-friend-echo">
-              <View style={styles.friendEchoAccent} />
-              <KText style={styles.friendEchoText} numberOfLines={2}>
-                {tIn(activeLocale, 'phase1.growth.friendEcho', {
-                  name: localizeCastName(greetedEcho.friendId, activeLocale),
-                  line: localizeVisitorSignatureLine(
-                    greetedEcho.friendId,
-                    greetedEcho.count,
-                    activeLocale,
-                  ),
-                })}
-              </KText>
-            </View>
-          )}
+          {!quiet && greetedEcho && (() => {
+            const echoPigment = resolveVisitorPigmentHex(greetedEcho.friendId, midsTheme);
+            const echoFriendName = localizeCastName(greetedEcho.friendId, activeLocale);
+            const echoFriendRole = localizeVisitorRole(greetedEcho.friendId, activeLocale);
+            const echoGlyph = tIn(activeLocale, FRIEND_GLYPH_KEY[greetedEcho.friendId]);
+            const echoQuote = localizeVisitorSignatureLine(
+              greetedEcho.friendId,
+              greetedEcho.count,
+              activeLocale,
+            );
+            const echoEssay = tIn(activeLocale, FRIEND_ESSAY_KEY[greetedEcho.friendId]);
+            return (
+              <AnimView
+                style={[styles.friendEchoRibbon, depthStyles.ribbonOuter, echoAnimStyle]}
+                testID="phase1-growth-friend-echo"
+              >
+                <View style={[styles.friendEchoAccent, { backgroundColor: echoPigment }]} />
+                <View
+                  style={[styles.friendEchoSeal, { borderColor: echoPigment }]}
+                  testID={`phase1-growth-friend-seal-${greetedEcho.friendId}`}
+                >
+                  <View style={[styles.friendEchoSealInner, { borderColor: echoPigment }]}>
+                    <KText
+                      style={[styles.friendEchoSealGlyph, { color: echoPigment }]}
+                      serif="title"
+                      numberOfLines={1}
+                    >
+                      {echoGlyph}
+                    </KText>
+                  </View>
+                </View>
+                <View style={styles.friendEchoBody}>
+                  <KText style={styles.friendEchoMeta} numberOfLines={1}>
+                    {tIn(activeLocale, 'phase1.growth.friendEcho', {
+                      name: echoFriendName,
+                      line: echoFriendRole,
+                    })}
+                  </KText>
+                  <KText style={styles.friendEchoText} serif="title" numberOfLines={1}>
+                    {echoQuote}
+                  </KText>
+                  <KText
+                    style={styles.friendEchoEssay}
+                    numberOfLines={3}
+                    testID="phase1-growth-friend-essay"
+                  >
+                    {echoEssay}
+                  </KText>
+                </View>
+              </AnimView>
+            );
+          })()}
 
           {MUNGSIL_VISITORS.map((friend, idx) => {
             const vid = friend.id as MungsilVisitorId;
             const friendName = localizeCastName(vid, activeLocale);
             const friendRole = localizeVisitorRole(vid, activeLocale);
+            const isGreeted = !quiet && greetedEcho?.friendId === vid;
             const intimacy = friendVisits.intimacyByFriend[vid] ?? 0;
             const meetCount = outingArchive.companionMeetCounts[vid] ?? 0;
             const giftPrefix = vid === 'dotolryeong' ? 'gift_dotol_' : `gift_${vid}_`;
@@ -282,7 +451,11 @@ export function GrowthBranchesView({
             return (
               <View
                 key={friend.id}
-                style={[styles.friendRow, idx > 0 && styles.ledgerDivider]}
+                style={[
+                  styles.friendRow,
+                  idx > 0 && styles.ledgerDivider,
+                  isGreeted && styles.friendRowActive,
+                ]}
                 testID={`phase1-friend-row-${friend.id}`}
               >
                 <View style={styles.friendTextCol}>
@@ -561,7 +734,11 @@ function createGrowthStyles(mode: MidsThemeMode) {
       flexDirection: 'row',
       alignItems: 'center',
       paddingVertical: 1,
+      paddingLeft: 4,
       gap: 8,
+    },
+    friendRowActive: {
+      backgroundColor: colors.surface.hanjiCard.hex,
     },
     friendTextCol: {
       flex: 1,
@@ -613,27 +790,68 @@ function createGrowthStyles(mode: MidsThemeMode) {
     friendEchoRibbon: {
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: colors.surface.ribbonSolid.hex,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderBottomWidth: StyleSheet.hairlineWidth,
+      backgroundColor: colors.surface.hanjiCard.hex,
+      borderTopWidth: 1,
+      borderBottomWidth: 1,
       borderColor: colors.border.rule.hex,
-      paddingVertical: 7,
-      paddingRight: 10,
-      marginBottom: 4,
-      gap: 8,
+      paddingVertical: 10,
+      paddingRight: 12,
+      marginTop: 2,
+      marginBottom: 6,
+      gap: 10,
     },
     friendEchoAccent: {
       width: 3,
       alignSelf: 'stretch',
       backgroundColor: colors.accent.pine.hex,
     },
-    friendEchoText: {
+    friendEchoSeal: {
+      width: 40,
+      height: 40,
+      borderRadius: MIDS_RADIUS.action,
+      borderWidth: 1,
+      padding: 2,
+      backgroundColor: colors.surface.ribbonSolid.hex,
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexShrink: 0,
+    },
+    friendEchoSealInner: {
       flex: 1,
+      width: '100%',
+      borderWidth: StyleSheet.hairlineWidth,
+      borderRadius: MIDS_RADIUS.hair,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    friendEchoSealGlyph: {
       fontFamily: SERIF,
       fontSize: 12,
-      lineHeight: 18,
+      letterSpacing: 0.8,
+    },
+    friendEchoBody: {
+      flex: 1,
+      minWidth: 0,
+      gap: 3,
+    },
+    friendEchoMeta: {
+      fontFamily: SANS,
+      fontSize: 10,
+      fontWeight: '700',
+      color: colors.ink.secondary.hex,
+    },
+    friendEchoText: {
+      fontFamily: SERIF,
+      fontSize: 13,
+      lineHeight: 19,
       color: colors.ink.primary.hex,
-      letterSpacing: track.serif(12),
+      letterSpacing: track.serif(13),
+    },
+    friendEchoEssay: {
+      fontFamily: SANS,
+      fontSize: 11,
+      lineHeight: 17,
+      color: colors.ink.secondary.hex,
     },
     giftCountText: {
       fontFamily: SANS,

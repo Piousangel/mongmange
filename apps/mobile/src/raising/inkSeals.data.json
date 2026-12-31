@@ -34,8 +34,8 @@
       "enTitle": "First Season Breeze",
       "koNote": "마루에 처음 발을 들인 날, 창호지 너머로 계절의 바람이 스쳤어요.",
       "enNote": "On the first visit to the veranda, a seasonal breeze brushed past the paper screen.",
-      "koHint": "한옥 마루에 처음 들르면 자연스레 남아요.",
-      "enHint": "Left softly upon your first visit to the hanok veranda."
+      "koHint": "한옥 마루 문을 열고 처음 발을 들이면, 계절의 첫 바람과 함께 조용히 찍혀요.",
+      "enHint": "Step onto the hanok veranda for the first time, and it settles softly with the season’s first breeze."
     },
     {
       "id": "seal_season_rain_eaves",
@@ -48,8 +48,8 @@
       "enTitle": "Weather by the Eaves",
       "koNote": "창밖 날씨를 손수 바꾸어 처마 끝 풍경이 달라졌어요.",
       "enNote": "Turning the window sky by hand brought a new scene along the eaves.",
-      "koHint": "마루에서 맑음 외의 날씨를 한 번 골라 두면 남아요.",
-      "enHint": "Pick a veranda sky beyond clear daylight to gather this seal."
+      "koHint": "마루 창밖을 비나 눈, 안개나 바람으로 한 번 바꾸어 바라보면 처마 끝 빛깔이 스며요.",
+      "enHint": "Turn the veranda sky to rain, snow, mist, or breeze, and its quiet eaves color settles here."
     },
     {
       "id": "seal_season_three_skies",
@@ -62,8 +62,8 @@
       "enTitle": "Three Hanok Skies",
       "koNote": "서로 다른 세 하늘빛이 마루 나무결에 조용히 스몄어요.",
       "enNote": "Three different skies settled softly across the timber floor.",
-      "koHint": "마루에서 서로 다른 날씨 세 가지를 만나면 남아요.",
-      "enHint": "Experience three distinct veranda skies at your own pace."
+      "koHint": "서두르지 않고 마루의 서로 다른 세 하늘빛을 천천히 만나면 고요히 맺혀요.",
+      "enHint": "Meet three different veranda skies at your own pace, and this seal gathers softly."
     },
     {
       "id": "seal_tea_first_cup",
@@ -76,8 +76,8 @@
       "enTitle": "Warmth of First Tea",
       "koNote": "소반 위에 올린 첫 다과에서 은은한 김이 피어올랐어요.",
       "enNote": "Soft steam rose from the first shared tea on the low wooden tray.",
-      "koHint": "마루에서 몽망이와 첫 다과를 나누면 남아요.",
-      "enHint": "Share your first tea or pastry with Mongmangi on the veranda."
+      "koHint": "소반 위에 따뜻한 유자차나 약과 한 점을 처음 올려 나누면 은은한 온기가 찍혀요.",
+      "enHint": "Set your first warm cup of tea or pastry on the wooden tray to gather its gentle warmth."
     },
     {
       "id": "seal_tea_mungsil_circle",
@@ -90,8 +90,8 @@
       "enTitle": "Mungsil Companions",
       "koNote": "툇마루를 찾아온 이웃들과 다정한 인사를 나누었어요.",
       "enNote": "Shared gentle hellos with visiting neighbors on the veranda.",
-      "koHint": "마루를 찾은 뭉실단 친구 두 명과 인사를 나누면 남아요.",
-      "enHint": "Greet two different Mungsil friends during their veranda visits."
+      "koHint": "마루를 찾아온 뭉실단 이웃 두 친구와 다정히 인사를 나누면 벗들의 온기가 어려요.",
+      "enHint": "Exchange gentle hellos with two visiting Mungsil neighbors on the veranda."
     },
     {
       "id": "seal_tea_warm_hearth",
@@ -104,8 +104,8 @@
       "enTitle": "Warm Tea Hearth",
       "koNote": "쉬어 간 날이 있어도 차곡차곡 쌓인 일곱 잔의 온기가 화로에 남았어요.",
       "enNote": "Seven gathered cups left a steady warmth beside the hearth, at any pace.",
-      "koHint": "언제든 천천히, 다과 나누기 일곱 번이 쌓이면 남아요.",
-      "enHint": "Gather seven tea moments in total whenever you stop by."
+      "koHint": "며칠 쉬어 가며 천천히 다과를 일곱 번 나누는 날, 화로의 은근한 온기가 한지에 머물러요.",
+      "enHint": "Gather seven unhurried tea moments whenever you visit, and hearth warmth lingers here."
     },
     {
       "id": "seal_outing_gyeongju",
@@ -118,8 +118,8 @@
       "enTitle": "Gyeongju Pond Seal",
       "koNote": "첨성대 별빛과 솔바람을 접어 온 경주 엽서에 먹빛이 맺혔어요.",
       "enNote": "Starlight and pine breeze from Gyeongju lingered on the returned postcard.",
-      "koHint": "경주 보자기 외출 엽서를 한 장 간직하면 남아요.",
-      "enHint": "Keep a postcard returned from a Gyeongju bojagi outing."
+      "koHint": "보자기 매듭을 묶어 경주 첨성대 별빛길 엽서를 한 장 간직하면 고운 먹빛이 맺혀요.",
+      "enHint": "Tie a bojagi for Gyeongju and keep a starlight postcard from Cheomseongdae."
     },
     {
       "id": "seal_outing_andong",
@@ -132,8 +132,8 @@
       "enTitle": "Andong Pine Seal",
       "koNote": "하회 강안개와 부용대 솔향기가 한지 모서리에 머물러요.",
       "enNote": "River mist and pine scent from Hahoe rest along the paper edge.",
-      "koHint": "안동 보자기 외출 엽서를 한 장 간직하면 남아요.",
-      "enHint": "Keep a postcard returned from an Andong bojagi outing."
+      "koHint": "안동 하회 강물길로 보자기 외출을 다녀와 엽서를 간직하면 강안개 자취가 번져요.",
+      "enHint": "Return from an Andong Hahoe bojagi walk and keep its misty river postcard."
     },
     {
       "id": "seal_outing_jeju",
@@ -146,8 +146,8 @@
       "enTitle": "Jeju Camellia Seal",
       "koNote": "돌담 곁 붉은 동백 빛깔이 바닷바람 끝에 선명히 찍혔어요.",
       "enNote": "Crimson camellia hue beside dark basalt stone settled on the card.",
-      "koHint": "제주 보자기 외출 엽서를 한 장 간직하면 남아요.",
-      "enHint": "Keep a postcard returned from a Jeju bojagi outing."
+      "koHint": "제주 동백 돌담길에서 돌아온 엽서를 한지함에 간직하면 붉은 꽃빛이 조용히 찍혀요.",
+      "enHint": "Keep a postcard returned from the Jeju camellia stone-wall path."
     },
     {
       "id": "seal_night_first_ink",
@@ -160,8 +160,8 @@
       "enTitle": "First Night Ink",
       "koNote": "호롱불 아래 벼루에서 갈아 낸 첫 먹빛이 한지에 고요히 스몄어요.",
       "enNote": "The first night ink ground by lantern light soaked quietly into hanji.",
-      "koHint": "밤 벼루에서 첫 먹빛을 남기면 자연스레 찍혀요.",
-      "enHint": "Complete your first night inkstone moment by the lantern."
+      "koHint": "호롱불 아래 밤 벼루에서 먹을 갈아 첫 밤빛을 남기면 조용한 먹인장이 열려요.",
+      "enHint": "Grind ink beside the night lantern and leave your first quiet evening shade."
     },
     {
       "id": "seal_night_quiet_slumber",
@@ -174,8 +174,8 @@
       "enTitle": "Moonlit Rest Seal",
       "koNote": "말을 비워 둔 밤 한지 위로 달빛이 잔잔히 내려앉았어요.",
       "enNote": "Soft moonlight settled over the quiet hanji during night rest.",
-      "koHint": "밤 한지 휴식 화면에서 잠시 머물면 남아요.",
-      "enHint": "Spend a quiet moment in the night hanji rest screen."
+      "koHint": "말을 비워 둔 채 달빛 한지 휴식 화면에 잠시 머물면 잔잔한 달빛이 내려앉아요.",
+      "enHint": "Rest briefly on the moonlit hanji screen in quiet stillness without a single word."
     },
     {
       "id": "seal_return_unhurried",
@@ -188,8 +188,8 @@
       "enTitle": "Unhurried Return",
       "koNote": "며칠 쉬었다 돌아와도 마루는 같은 온기로 반겨 주어요.",
       "enNote": "After days away, the veranda greets your return with the same warmth.",
-      "koHint": "하루 이상 쉬었다가 마루에 다시 들르면 조용히 찍혀요.",
-      "enHint": "Return to the veranda after a day or more away."
+      "koHint": "하루쯤 쉬었다가 마음 내킬 때 마루에 다시 들르면, 반가운 온기가 조용히 찍혀요.",
+      "enHint": "Step away for a day or more and return whenever you wish for a warm welcome seal."
     }
   ]
 }
