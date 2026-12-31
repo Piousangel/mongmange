@@ -183,6 +183,7 @@ import {
 import { FirstMeetingScrollOverlay } from '../src/raising/FirstMeetingScrollOverlay';
 import { HanjiDreamPostcardSheet } from '../src/raising/HanjiDreamPostcardSheet';
 import { HanjiMemoryArchiveSheet } from '../src/raising/HanjiMemoryArchiveSheet';
+import { DiurnalAtmosphereBreathLayer } from '../src/raising/LivingStagingOverlay';
 import { GrowthBranchesView } from '../src/screens/phase1/GrowthBranchesView';
 import { InkSealAlbumSheet } from '../src/screens/phase1/InkSealAlbumSheet';
 import { MaruHomeView } from '../src/screens/phase1/MaruHomeView';
@@ -575,5 +576,96 @@ describe('Wave 3A-3 Pixel & Runtime Surgical Fixes — Fail-Before-Fix TDD Suite
     const gameAppSrc = readFileSync(path.join(APP_DIR, 'src/game/GameApp.tsx'), 'utf8');
     expect(gameAppSrc).toContain('phase1CrisisTriggeredRef');
     expect(gameAppSrc).toContain('phase2Sensory.disposeAllOneshots()');
+  });
+
+  it('[R2-M1] DiurnalAtmosphereBreathLayer & nightStatusBarScrim eliminate 38% banding seam with multi-step feathered layers', () => {
+    // 1) DiurnalAtmosphereBreathLayer must NOT use a hard 38% cutoff rectangle
+    const livingSrc = readFileSync(path.join(APP_DIR, 'src/raising/LivingStagingOverlay.tsx'), 'utf8');
+    expect(livingSrc).not.toContain("height: '38%'");
+
+    const diurnalHtml = renderToStaticMarkup(
+      React.createElement(DiurnalAtmosphereBreathLayer, {
+        hourOrPhase: 'night_ritual',
+        quiet: false,
+        reduceMotion: false,
+      }),
+    );
+    expect(diurnalHtml).toContain('data-testid="phase7-diurnal-glow-layer"');
+    expect(diurnalHtml).toContain('data-testid="phase7-diurnal-glow-feather-0"');
+    expect(diurnalHtml).toContain('data-testid="phase7-diurnal-glow-feather-5"');
+
+    // 2) NightInkstoneRitualView & NightHanjiSlumberView status bar scrims feather smoothly
+    const nowMs = kstMs(2027, 1, 1, 22, 0);
+    const store = createPhase1RaisingStore({ storage: createMemKV(), now: () => nowMs });
+    const ritualHtml = renderToStaticMarkup(
+      React.createElement(NightInkstoneRitualView, {
+        raisingState: store.getState(),
+        selectedStone: 'vermilion',
+        themeMode: 'dark',
+        locale: 'ko',
+        onSelectStone: () => undefined,
+        onCompleteRitual: () => undefined,
+        onBackToMaru: () => undefined,
+      }),
+    );
+    expect(ritualHtml).toContain('data-testid="phase2-night-status-feather-1"');
+    expect(ritualHtml).toContain('data-testid="phase2-night-status-feather-3"');
+
+    const slumberHtml = renderToStaticMarkup(
+      React.createElement(NightHanjiSlumberView, {
+        raisingState: store.getState(),
+        entry: {
+          dateKey: '2027-01-01',
+          stoneId: 'vermilion',
+          grindStrokes: 2,
+          whisperText: '오늘 하루도 고생했어요',
+          ambientId: 'quiet',
+          linkedFriendId: null,
+          linkedDestinationId: null,
+          createdAtMs: nowMs,
+        },
+        themeMode: 'dark',
+        locale: 'ko',
+        onSelectAmbient: () => undefined,
+        onBackToMaru: () => undefined,
+      }),
+    );
+    expect(slumberHtml).toContain('data-testid="phase2-slumber-status-feather-1"');
+    expect(slumberHtml).toContain('data-testid="phase2-slumber-status-feather-3"');
+  });
+
+  it('[R2-M2] NightInkstoneRitualView IME lift adds generous bottom clearance above Gboard toolbar (no bottom border clip)', () => {
+    const ritualSrc = readFileSync(
+      path.join(APP_DIR, 'src/screens/phase2/NightInkstoneRitualView.tsx'),
+      'utf8',
+    );
+    expect(ritualSrc).toContain('Math.max(MIDS_SPACING.lg, insets.bottom + MIDS_SPACING.sm)');
+  });
+
+  it('[R2-L1 & R2-L2 & R2-L3] Rain streaks stay inside open shoji courtyard (cxPx >= 320), Bojagi postcard action row has breathing margin, and Step-3 teacup uses refined celadon seal emblem', () => {
+    // R2-L1: All Maru rain & snow points stay within the open Hanok courtyard window (x >= 320 / 41%..87% of 780px)
+    for (const pt of MARU_WEATHER_RAIN_ART_POINTS) {
+      expect(pt.cxPx).toBeGreaterThanOrEqual(320);
+      expect(pt.cxPx).toBeLessThanOrEqual(690);
+    }
+    for (const pt of MARU_WEATHER_SNOW_ART_POINTS) {
+      expect(pt.cxPx).toBeGreaterThanOrEqual(320);
+      expect(pt.cxPx).toBeLessThanOrEqual(690);
+    }
+
+    // R2-L2: BojagiOutingView postcardActionRow has marginTop >= 6px
+    const bojagiSrc = readFileSync(
+      path.join(APP_DIR, 'src/screens/phase1/BojagiOutingView.tsx'),
+      'utf8',
+    );
+    expect(bojagiSrc).toMatch(/postcardActionRow:\s*\{[\s\S]*?marginTop:\s*[6-9]|marginTop:\s*1\d/);
+
+    // R2-L3: FirstMeetingScrollOverlay Step 3 uses calligraphic celadon hanji seal emblem ("茶") instead of raw CSS cup rectangles
+    const fmSrc = readFileSync(
+      path.join(APP_DIR, 'src/raising/FirstMeetingScrollOverlay.tsx'),
+      'utf8',
+    );
+    expect(fmSrc).not.toContain('teaCupVessel');
+    expect(fmSrc).toContain('teaSealMedallion');
   });
 });

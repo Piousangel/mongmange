@@ -1320,6 +1320,7 @@ export const en: Messages = {
   'phase8.onboarding.skipA11y': 'Skip first meeting and enter the veranda now',
   'phase8.onboarding.mongVisualA11y': `${M} stretching softly with perked ears`,
   'phase8.onboarding.sealColophon': 'First',
+  'phase8.onboarding.teaGlyph': '茶',
   'phase9.postcard.openBtn': 'Postcard',
   'phase9.postcard.openBtnA11y': 'Open Hanji Dream Postcard share card',
   'phase9.postcard.title': 'Hanji Dream Postcard',

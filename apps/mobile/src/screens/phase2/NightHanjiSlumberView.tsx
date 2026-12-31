@@ -173,7 +173,7 @@ export function NightHanjiSlumberView({
         accessibilityIgnoresInvertColors
       />
 
-      {/* Night Ink 다크모드 야간 감광 베일 & 상단 흰색 상태바 아이콘 대비 보호 스크림 (AAA >= 16:1) */}
+      {/* Night Ink 다크모드 야간 감광 베일 & 상단 흰색 상태바 아이콘 대비 보호 4단 소프트 페더 스크림 (AAA >= 15:1 · 0px 경계선) */}
       {midsTheme.mode === 'dark' && (
         <>
           <View
@@ -186,15 +186,40 @@ export function NightHanjiSlumberView({
           />
           <View
             pointerEvents="none"
-            style={[
-              styles.nightStatusBarScrim,
-              {
-                height: topOffset + 10,
-                backgroundColor: midsTheme.colors.surface.nightStatusBarScrim.hex,
-              },
-            ]}
+            style={styles.nightStatusBarScrim}
             testID="phase2-slumber-status-scrim"
-          />
+          >
+            <View
+              style={{
+                height: topOffset,
+                backgroundColor: midsTheme.colors.surface.nightStatusBarScrim.hex,
+              }}
+            />
+            <View
+              style={{
+                height: 12,
+                backgroundColor: midsTheme.colors.surface.nightStatusBarScrim.hex,
+                opacity: 0.56,
+              }}
+              testID="phase2-slumber-status-feather-1"
+            />
+            <View
+              style={{
+                height: 14,
+                backgroundColor: midsTheme.colors.surface.nightStatusBarScrim.hex,
+                opacity: 0.28,
+              }}
+              testID="phase2-slumber-status-feather-2"
+            />
+            <View
+              style={{
+                height: 16,
+                backgroundColor: midsTheme.colors.surface.nightStatusBarScrim.hex,
+                opacity: 0.11,
+              }}
+              testID="phase2-slumber-status-feather-3"
+            />
+          </View>
         </>
       )}
 

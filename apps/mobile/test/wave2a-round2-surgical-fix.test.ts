@@ -442,11 +442,11 @@ describe('Wave 2A Round 2 Surgical Fix — 8-Finding Fail-Before-Fix TDD Suite',
     const baseBottomPx = Number(flattenStyle(bottomBefore?.props.style).bottom);
     expect(baseBottomPx).toBeGreaterThanOrEqual(38);
 
-    // 2) IME opens (300px) BEFORE window resize -> bottom lifts to keyboardLiftPx + MIDS_SPACING.sm (312)
+    // 2) IME opens (300px) BEFORE window resize -> bottom lifts to keyboardLiftPx + max(lg=24, insets.bottom+sm=36) = 336
     keyboardListeners.get('keyboardDidShow')?.({ endCoordinates: { height: 300 } });
     tree = renderHooked(NightInkstoneRitualView, baseProps);
     const bottomLifted = findElement(tree, (el) => el.props.testID === 'phase2-ritual-bottom');
-    expect(Number(flattenStyle(bottomLifted?.props.style).bottom)).toBe(312);
+    expect(Number(flattenStyle(bottomLifted?.props.style).bottom)).toBe(336);
 
     // 3) Android shrinks window viewportH by 300px (850 -> 550) while IME is open -> must NOT double-lift or recreate tracker
     mockViewport = { width: 392, height: 550, scale: 2.75, fontScale: 1 };

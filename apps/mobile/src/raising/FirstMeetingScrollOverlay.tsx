@@ -887,15 +887,20 @@ export function FirstMeetingScrollOverlay({
               </AnimView>
             )}
 
-            {/* Step 3 warm celadon yuja teacup placed cleanly outside medallion (0px tail/steam overlap) */}
+            {/* Step 3 refined celadon hanji tea medallion emblem placed cleanly outside portrait (0px overlap) */}
             {currentState.stepId === 'first_tea_to_maru' && (
               <View style={styles.teaCupCluster} pointerEvents="none" testID="phase8-tea-cup-visual">
                 <View style={styles.teaSteamRow}>
                   <View style={styles.teaSteamWisp} />
                   <View style={styles.teaSteamWispTall} />
                 </View>
-                <View style={styles.teaCupVessel} />
-                <View style={styles.teaCupSaucer} />
+                <View style={styles.teaSealMedallion}>
+                  <View style={styles.teaSealInner}>
+                    <KText style={styles.teaSealGlyph} serif="title">
+                      {tIn(activeLocale, 'phase8.onboarding.teaGlyph')}
+                    </KText>
+                  </View>
+                </View>
               </View>
             )}
 
@@ -1227,37 +1232,45 @@ function createFirstMeetingStyles(mode: MidsThemeMode) {
     teaSteamRow: {
       flexDirection: 'row',
       gap: 4,
-      marginBottom: 2,
+      marginBottom: 3,
     },
     teaSteamWisp: {
-      width: 3,
-      height: 8,
+      width: 2.5,
+      height: 7,
       borderRadius: 2,
       backgroundColor: palette.teaGlow,
-      opacity: 0.65,
+      opacity: 0.72,
     },
     teaSteamWispTall: {
-      width: 3,
-      height: 11,
+      width: 2.5,
+      height: 10,
       borderRadius: 2,
       backgroundColor: palette.teaGlow,
-      opacity: 0.5,
+      opacity: 0.56,
     },
-    teaCupVessel: {
-      width: 28,
-      height: 18,
-      borderBottomLeftRadius: 12,
-      borderBottomRightRadius: 12,
-      borderTopLeftRadius: 3,
-      borderTopRightRadius: 3,
+    teaSealMedallion: {
+      width: 42,
+      height: 42,
+      borderRadius: 21,
+      padding: 3,
       backgroundColor: palette.teaCta,
+      justifyContent: 'center',
+      alignItems: 'center',
     },
-    teaCupSaucer: {
-      width: 36,
-      height: 4,
-      borderRadius: 2,
-      marginTop: 2,
-      backgroundColor: palette.rollerWood,
+    teaSealInner: {
+      width: '100%',
+      height: '100%',
+      borderRadius: 18,
+      borderWidth: 1,
+      borderColor: palette.ctaText,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    teaSealGlyph: {
+      fontFamily: SERIF,
+      fontSize: 15,
+      fontWeight: '700',
+      color: palette.ctaText,
     },
     copyBlock: {
       alignItems: 'center',

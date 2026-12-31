@@ -1320,6 +1320,7 @@ export const ko = {
   'phase8.onboarding.skipA11y': '첫 만남 건너뛰고 바로 마루로 들어가기',
   'phase8.onboarding.mongVisualA11y': '기지개를 켜고 귀를 쫑긋 세운 몽망이',
   'phase8.onboarding.sealColophon': '초면',
+  'phase8.onboarding.teaGlyph': '茶',
   'phase9.postcard.openBtn': '꿈 엽서',
   'phase9.postcard.openBtnA11y': '한지 꿈 엽서 공유 카드 열기',
   'phase9.postcard.title': '한지 꿈 엽서',

@@ -1278,19 +1278,27 @@ export function DiurnalAtmosphereBreathLayer({
 
   const glowMinOp = Math.max(0.02, atm.glowOpacity * 0.55);
   const glowMaxOp = Math.min(0.24, atm.glowOpacity + atm.breathAmplitude * 0.6);
-  const glowStyle =
+  const glowContainerOpacityStyle =
     !effectiveReduced && breath.current
       ? {
-          backgroundColor: atm.glowHex,
           opacity: breath.current.interpolate({
             inputRange: [0, 1],
             outputRange: [glowMinOp, glowMaxOp],
           }),
         }
       : {
-          backgroundColor: atm.glowHex,
           opacity: Math.min(0.12, atm.glowOpacity),
         };
+
+  // [Wave 3A R2-M1] 6-tier entire-canvas soft feathered atmospheric glow (zero 38% hard horizontal banding seam)
+  const glowFeatherTiers = [
+    { height: '14%', opacity: 0.24 },
+    { height: '28%', opacity: 0.2 },
+    { height: '44%', opacity: 0.17 },
+    { height: '62%', opacity: 0.15 },
+    { height: '80%', opacity: 0.13 },
+    { height: '100%', opacity: 0.11 },
+  ] as const;
 
   return (
     <View
@@ -1318,11 +1326,26 @@ export function DiurnalAtmosphereBreathLayer({
         testID="phase7-diurnal-active-veil"
       />
 
-      {/* Organic horizon glow layer driven by atm.glowHex & atm.glowOpacity */}
+      {/* Seamless 6-tier feathered horizon glow driven by atm.glowHex & atm.glowOpacity (0px horizontal seam) */}
       <AnimView
-        style={[styles.diurnalGlowBand, glowStyle]}
+        style={[styles.diurnalGlowHost, glowContainerOpacityStyle]}
         testID="phase7-diurnal-glow-layer"
-      />
+      >
+        {glowFeatherTiers.map((tier, idx) => (
+          <View
+            key={idx}
+            style={[
+              styles.diurnalGlowTier,
+              {
+                height: tier.height,
+                backgroundColor: atm.glowHex,
+                opacity: tier.opacity,
+              },
+            ]}
+            testID={`phase7-diurnal-glow-feather-${idx}`}
+          />
+        ))}
+      </AnimView>
     </View>
   );
 }
@@ -1438,12 +1461,18 @@ function buildLivingOverlayStyles(mode: MidsThemeMode) {
       left: 0,
       zIndex: 1,
     },
-    diurnalGlowBand: {
+    diurnalGlowHost: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+    },
+    diurnalGlowTier: {
       position: 'absolute',
       top: 0,
       left: 0,
       right: 0,
-      height: '38%',
     },
   });
 }
