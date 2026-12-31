@@ -446,17 +446,19 @@ function createRefreshmentStyles(mode: MidsThemeMode) {
       color: colors.ink.secondary.hex,
     },
     serveBtn: {
-      minWidth: MIDS_SPACING.touchMin,
+      minWidth: 72,
       minHeight: MIDS_SPACING.touchMin,
+      paddingHorizontal: MIDS_SPACING.md,
+      borderRadius: MIDS_RADIUS.pill,
+      backgroundColor: colors.accent.apricot.hex,
       justifyContent: 'center',
-      alignItems: 'flex-end',
-      paddingLeft: MIDS_SPACING.xs,
+      alignItems: 'center',
     },
     serveText: {
       fontFamily: SANS,
       fontSize: 13,
       fontWeight: '700',
-      color: colors.accent.vermilion.hex,
+      color: colors.ink.onAccent.hex,
     },
     reducedWarmGlow: {
       position: 'absolute',

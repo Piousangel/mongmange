@@ -18,7 +18,7 @@ import { getLocale, tIn, type Locale } from '../../i18n';
 import {
   NIGHT_AMBIENT_IDS,
   SLEEP_TIMER_OPTIONS,
-  buildEveningShortSummaryFromPhase1,
+  buildSlumberHeaderSummaryFromPhase1,
   ritualChoreographer,
   toRitualAmbienceMode,
   type NightAmbientId,
@@ -144,11 +144,7 @@ export function NightHanjiSlumberView({
     nightSoundscape.setAmbient(entry.ambientId, { quiet, audioEnabled });
   }, [entry.ambientId, quiet, audioEnabled]);
 
-  const daySummary = quiet
-    ? tIn(activeLocale, 'phase2.slumber.quietSummary')
-    : tIn(activeLocale, 'phase2.slumber.dayPrefix', {
-        summary: buildEveningShortSummaryFromPhase1(raisingState, activeLocale, false),
-      });
+  const daySummary = buildSlumberHeaderSummaryFromPhase1(raisingState, activeLocale, quiet);
 
   const displayWhisper =
     quiet || !entry.whisperText.trim()

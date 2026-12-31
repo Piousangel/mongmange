@@ -283,10 +283,10 @@ describe('MIDS v1.0 NightInkstoneRitualView Integration', () => {
         onBackToMaru: () => undefined,
       }),
     );
-    // [H-1] Dark mode renders dark AAA stone ink & dark sealStamp token without light innerHighlight leak
+    // [H-1 + Round 2 B-H3] Dark mode renders dark AAA stone ink & high-contrast dark apricot CTA without light innerHighlight leak
     expect(darkActiveHtml).not.toContain(MIDS_COLORS.light.surface.innerHighlight.hex);
     expect(darkActiveHtml).toContain(MIDS_STONE_INKS.dark.indigo.hex);
-    expect(darkActiveHtml).toContain(MIDS_COLORS.dark.surface.sealStamp.hex);
+    expect(darkActiveHtml).toContain(MIDS_COLORS.dark.accent.apricot.hex);
 
     const ritualSrc = readFileSync(path.join(MOBILE_SRC, 'screens/phase2/NightInkstoneRitualView.tsx'), 'utf8');
     const ambientSrc = readFileSync(path.join(MOBILE_SRC, 'screens/phase2/AmbientCraftLayers.tsx'), 'utf8');
@@ -394,7 +394,7 @@ describe('MIDS v1.1 Phase 1/8/9 5-Screen Migration & Theme Parity', () => {
       }),
     );
     expect(postcardDarkHtml).toContain(`data-bg="${MIDS_COLORS.dark.surface.paper.hex}"`);
-    expect(postcardDarkHtml).toContain(`data-bg="${MIDS_COLORS.dark.accent.vermilion.hex}"`);
+    expect(postcardDarkHtml).toContain(`data-bg="${MIDS_COLORS.dark.accent.apricot.hex}"`);
     expect(postcardDarkHtml).not.toContain(MIDS_COLORS.light.surface.innerHighlight.hex);
     expect(postcardDarkHtml).not.toMatch(HANGUL_RE);
 
@@ -504,7 +504,8 @@ describe('MIDS v1.2 Remaining 5 Auxiliary Sheets + Sprint 2 Low (L-2 / L-3) Pari
       }),
     );
     expect(postcardDarkHtml).toContain(`data-bg="${MIDS_COLORS.dark.surface.paper.hex}"`);
-    expect(postcardDarkHtml).toContain(MIDS_COLORS.dark.surface.innerHighlight.hex);
+    expect(postcardDarkHtml).toContain(MIDS_COLORS.dark.surface.floatingScrim.hex);
+    expect(postcardDarkHtml).toContain(`data-bg="${MIDS_COLORS.dark.accent.apricot.hex}"`);
     expect(postcardDarkHtml).not.toContain(MIDS_COLORS.light.surface.innerHighlight.hex);
     expect(postcardDarkHtml).not.toMatch(HANGUL_RE);
 

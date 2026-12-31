@@ -878,7 +878,10 @@ export function NightInkstoneRitualView({
               style={({ pressed }) => [
                 styles.inlineSubmitPill,
                 {
-                  backgroundColor: theme.colors.surface.sealStamp.hex,
+                  backgroundColor:
+                    theme.mode === 'dark'
+                      ? theme.colors.accent.apricot.hex
+                      : theme.colors.accent.sealWax.hex,
                   opacity:
                     isSubmitting || showK3Overlay
                       ? theme.states.disabled.opacity
@@ -893,7 +896,7 @@ export function NightInkstoneRitualView({
               accessibilityLabel={tIn(activeLocale, 'phase2.ritual.sealSubmitA11y')}
               testID="phase2-seal-submit"
             >
-              <KText style={[styles.inlineSubmitText, { color: theme.colors.ink.onSealStamp.hex }]}>
+              <KText style={[styles.inlineSubmitText, { color: theme.colors.ink.onAccent.hex }]}>
                 {tIn(activeLocale, 'phase2.ritual.sealSubmit')}
               </KText>
             </Pressable>

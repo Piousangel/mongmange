@@ -606,7 +606,7 @@ export function HanjiMemoryArchiveSheet({
             </KText>
           </Pressable>
 
-          {!quiet && onReplayFirstMeeting && (
+          {!embedded && !quiet && onReplayFirstMeeting && (
             <Pressable
               onPress={() => {
                 phase2Sensory.triggerSensory('gentle_touch', sensoryOpts);

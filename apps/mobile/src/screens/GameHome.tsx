@@ -738,7 +738,7 @@ export function GameHome({
                     styles.v2NightTopScrim,
                     {
                       backgroundImage:
-                        'linear-gradient(to bottom, rgba(14, 19, 32, 0.72) 0%, rgba(14, 19, 32, 0.44) 58%, rgba(14, 19, 32, 0) 100%)',
+                        'linear-gradient(to bottom, rgba(24, 19, 16, 0.72) 0%, rgba(24, 19, 16, 0.44) 58%, rgba(24, 19, 16, 0) 100%)',
                     } as ViewStyle,
                   ]}
                 />
@@ -749,7 +749,7 @@ export function GameHome({
                       <LinearGradient
                         start={vec(0, 0)}
                         end={vec(0, 196)}
-                        colors={['rgba(14, 19, 32, 0.72)', 'rgba(14, 19, 32, 0.36)', 'rgba(14, 19, 32, 0)']}
+                        colors={['rgba(24, 19, 16, 0.72)', 'rgba(24, 19, 16, 0.36)', 'rgba(24, 19, 16, 0)']}
                       />
                     </Rect>
                   </Canvas>
@@ -764,7 +764,7 @@ export function GameHome({
                     styles.v2NightFeather,
                     {
                       height: nightFeatherH,
-                      backgroundImage: 'linear-gradient(to bottom, rgba(18, 24, 38, 0) 0%, #121826 95%)',
+                      backgroundImage: `linear-gradient(to bottom, rgba(24, 19, 16, 0) 0%, ${MONG_COLORS.nightSurface} 95%)`,
                     } as ViewStyle,
                   ]}
                 />
@@ -775,7 +775,7 @@ export function GameHome({
                       <LinearGradient
                         start={vec(0, 0)}
                         end={vec(0, nightFeatherH)}
-                        colors={['rgba(18, 24, 38, 0)', MONG_COLORS.nightSurface]}
+                        colors={['rgba(24, 19, 16, 0)', MONG_COLORS.nightSurface]}
                       />
                     </Rect>
                   </Canvas>

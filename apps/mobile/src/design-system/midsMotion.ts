@@ -155,9 +155,9 @@ export interface MidsSpringSpec {
 export const MIDS_SPRINGS: Readonly<Record<MidsSpringId, MidsSpringSpec>> = {
   petSquash: {
     id: 'petSquash',
-    stiffness: 220,
-    damping: 16,
-    mass: 1.0,
+    stiffness: 240,
+    damping: 14,
+    mass: 0.85,
     overshootClamping: false,
     livingPresetId: 'petSquash',
   },

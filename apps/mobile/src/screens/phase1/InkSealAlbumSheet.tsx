@@ -382,33 +382,23 @@ export function InkSealAlbumSheet({
                 selectedUnlocked
                   ? {
                       backgroundColor: resolveSealPigmentHex(selectedSpec.paletteToken, midsTheme),
-                      borderColor: resolveSealPigmentHex(selectedSpec.paletteToken, midsTheme),
                     }
                   : styles.detailEmblemLocked,
               ]}
               testID="phase4-seal-detail-emblem"
             >
-              <View
+              <KText
                 style={[
-                  styles.detailEmblemInner,
+                  styles.detailEmblemGlyph,
                   selectedUnlocked
-                    ? styles.detailEmblemInnerUnlocked
-                    : styles.detailEmblemInnerLocked,
+                    ? styles.detailEmblemGlyphUnlocked
+                    : styles.detailEmblemGlyphLocked,
                 ]}
+                serif="title"
+                numberOfLines={1}
               >
-                <KText
-                  style={[
-                    styles.detailEmblemGlyph,
-                    selectedUnlocked
-                      ? styles.detailEmblemGlyphUnlocked
-                      : styles.detailEmblemGlyphLocked,
-                  ]}
-                  serif="title"
-                  numberOfLines={1}
-                >
-                  {selectedSpec.glyph}
-                </KText>
-              </View>
+                {selectedSpec.glyph}
+              </KText>
             </View>
             <View style={styles.detailTextCol}>
               <View style={styles.detailTopRow}>
@@ -630,33 +620,15 @@ function createSealAlbumStyles(mode: MidsThemeMode) {
       gap: 12,
     },
     detailEmblem: {
-      width: 40,
-      height: 40,
-      borderRadius: MIDS_RADIUS.action,
-      padding: 2,
-      borderWidth: 1,
+      width: 44,
+      height: 44,
+      borderRadius: MIDS_RADIUS.seal,
       alignItems: 'center',
       justifyContent: 'center',
       flexShrink: 0,
     },
     detailEmblemLocked: {
       backgroundColor: colors.surface.inkwell.hex,
-      borderColor: colors.border.default.hex,
-    },
-    detailEmblemInner: {
-      flex: 1,
-      width: '100%',
-      borderRadius: MIDS_RADIUS.hair,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    detailEmblemInnerUnlocked: {
-      borderWidth: 1,
-      borderColor: colors.border.sealInner.hex,
-    },
-    detailEmblemInnerLocked: {
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.border.rule.hex,
     },
     detailEmblemGlyph: {
       fontFamily: SERIF,

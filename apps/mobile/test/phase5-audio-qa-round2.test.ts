@@ -697,7 +697,7 @@ describe('Round 2 적대적 QA 결함 10건 실동작·생명주기 회귀 검�
     expect(maruSrc).toContain('reduceMotionOverride={reduceMotion}');
     expect(ritualSrc).toContain('reduceMotionOverride={reduceMotion}');
     expect(slumberSrc).toContain('reduceMotionOverride={reduceMotion}');
-    expect(shellSrc).toContain('reduceMotionOverride={reduceMotion}');
+    expect(shellSrc).toContain('reduceMotionOverride={effectiveReduceMotion}');
   });
 
   it('[L-2] 취침 타이머 칩 선택 시 setSleepTimer는 1회만 호출되고, 자연 만료 시 UI(off/quiet)가 자동 동기화된다', () => {

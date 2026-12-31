@@ -147,7 +147,7 @@ describe('1. 뭉실단 5인 정본 메타 & Art Lock 불변 규칙', () => {
     expect(MUNGSIL_CAST.poksom.artLock.leftEarFoldedFromFront).toBe(true);
     expect(resolveSafeHorizontalScale('poksom', -1)).toBe(1);
     expect(resolveSafeHorizontalScale('poksom', -1.5)).toBe(1.5);
-    expect(resolveSafeHorizontalScale('jolgu', -1)).toBe(-1);
+    expect(resolveSafeHorizontalScale('jolgu', -1)).toBe(1);
 
     expect(MUNGSIL_CAST.ppogwin.artLock.hasBlush).toBe(false);
 

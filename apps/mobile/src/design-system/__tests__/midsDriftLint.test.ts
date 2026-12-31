@@ -344,6 +344,13 @@ describe('2. MIDS v1.2 Foundation Tokens & Contrast SSOT', () => {
       expect(contrastRatio(palette.ink.onAccent.hex, palette.accent.vermilion.hex)).toBeGreaterThanOrEqual(7.0);
       expect(contrastRatio(palette.ink.onAccent.hex, palette.state.crisis109.hex)).toBeGreaterThanOrEqual(7.0);
 
+      // [Round 2 B-H3] MSDS CTA accents (apricot & sealWax) clear WCAG AA (>= 4.5:1) with onAccent,
+      // and Dark CTA apricot/sealWax clear SC 1.4.11 (>= 3.0:1) against dark hanjiCard & paper
+      expect(contrastRatio(palette.ink.onAccent.hex, palette.accent.apricot.hex)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(palette.ink.onAccent.hex, palette.accent.sealWax.hex)).toBeGreaterThanOrEqual(4.5);
+      expect(contrastRatio(palette.accent.apricot.hex, card)).toBeGreaterThanOrEqual(3.0);
+      expect(contrastRatio(palette.accent.sealWax.hex, card)).toBeGreaterThanOrEqual(3.0);
+
       // MIDS v1.1 living-motion ambient tokens carry valid OKLCH metadata in both themes
       const v11AmbientKeys = [
         'petWarmthFill',

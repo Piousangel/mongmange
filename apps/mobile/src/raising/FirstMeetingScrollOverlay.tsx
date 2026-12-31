@@ -1290,13 +1290,6 @@ function createFirstMeetingStyles(mode: MidsThemeMode) {
       fontWeight: '700',
       color: palette.ctaText,
     },
-    calmFooterText: {
-      fontFamily: SANS,
-      fontSize: 12,
-      lineHeight: 18,
-      color: palette.inkSub,
-      textAlign: 'center',
-    },
   });
 }
 

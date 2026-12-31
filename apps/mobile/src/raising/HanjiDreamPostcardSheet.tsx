@@ -1129,7 +1129,7 @@ function buildPostcardStyles(mode: MidsThemeMode) {
       borderRadius: MIDS_RADIUS.pill,
       paddingHorizontal: 20,
       paddingVertical: MIDS_SPACING.sm,
-      backgroundColor: c.accent.vermilion.hex,
+      backgroundColor: mode === 'dark' ? c.accent.apricot.hex : c.accent.sealWax.hex,
       alignItems: 'center',
       justifyContent: 'center',
     },

@@ -108,9 +108,9 @@ const styles = StyleSheet.create({
     borderColor: MONG_COLORS.hanjiHairline,
   },
   bubbleNight: {
-    backgroundColor: 'rgba(18, 24, 38, 0.88)',
+    backgroundColor: 'rgba(24, 19, 16, 0.88)',
     borderColor: MONG_COLORS.nightGlassBorder,
-    shadowColor: '#050812',
+    shadowColor: '#0D0907',
     shadowOpacity: 0.24,
   },
   bubbleText: {
@@ -139,7 +139,7 @@ const styles = StyleSheet.create({
     borderBottomColor: MONG_COLORS.hanjiHairline,
   },
   tailNight: {
-    backgroundColor: 'rgba(18, 24, 38, 0.88)',
+    backgroundColor: 'rgba(24, 19, 16, 0.88)',
     borderRightColor: MONG_COLORS.nightGlassBorder,
     borderBottomColor: MONG_COLORS.nightGlassBorder,
   },

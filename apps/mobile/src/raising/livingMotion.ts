@@ -107,19 +107,19 @@ function volumePreservingScale(scaleX: number): { readonly scaleX: number; reado
 export const LIVING_SPRING_PRESETS: Readonly<Record<LivingSpringPresetId, LivingSpringPresetSpec>> = {
   petSquash: {
     id: 'petSquash',
-    tension: 210,
-    friction: 15,
-    mass: 1,
-    durationMs: 420,
+    tension: 240,
+    friction: 14,
+    mass: 0.85,
+    durationMs: 460,
     overshootCap: 0.08,
     scaleDelta: 0.09,
     translateDelta: 4,
     opacityDurationMs: 200,
     isReducedMotionFallback: false,
     arc: {
-      anticipation: { durationMs: 65, scaleX: 0.96, scaleY: 1.0417, translateX: 0, translateY: -2, rotateDeg: 0, opacity: 0.82 },
-      impact: { durationMs: 165, scaleX: 1.08, scaleY: 0.9259, translateX: 0, translateY: 3, rotateDeg: 0, opacity: 1 },
-      settle: { durationMs: 190, scaleX: 1, scaleY: 1, translateX: 0, translateY: 0, rotateDeg: 0, opacity: 0.92 },
+      anticipation: { durationMs: 70, scaleX: 0.96, scaleY: 1.0417, translateX: 0, translateY: -2, rotateDeg: 0, opacity: 0.82 },
+      impact: { durationMs: 190, scaleX: 1.08, scaleY: 0.9259, translateX: 0, translateY: 3, rotateDeg: 0, opacity: 1 },
+      settle: { durationMs: 200, scaleX: 1, scaleY: 1, translateX: 0, translateY: 0, rotateDeg: 0, opacity: 0.92 },
     },
   },
   earTailRecoil: {

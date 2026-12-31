@@ -146,18 +146,23 @@ import {
   MIDS_COLORS,
   MIDS_PLUSH_FOUR_STAGE_IMPULSE,
   MIDS_RADIUS,
+  MIDS_SPRINGS,
   MSDS_CHAR_PALETTE,
   scanMidsDriftSource,
 } from '../../../design-system';
 import { setLanguagePref } from '../../../i18n';
 import {
   DREAM_POSTCARD_SEASON_THEMES,
+  LIVING_SPRING_PRESETS,
   MANUAL_WEATHER_MOODS,
   MUNGSIL_CAST,
+  MUNGSIL_CAST_IDS,
   PLUSH_FOUR_STAGE_DURATION_MS,
   assertArtLockScaleXPositive,
+  buildSlumberHeaderSummaryFromPhase1,
   createPhase1RaisingStore,
   loadFirstMeetingStateSync,
+  resolveSafeHorizontalScale,
   validateArtLockIntegrity,
   type KeyValueStore,
   type ManualWeatherMood,
@@ -290,14 +295,14 @@ describe('Track v3-A — Simple Surface, Organic Depth & Elegant UI/UX', () => {
     expect(maruHtml).toContain('data-testid="phase3-seasonal-meta-btn"');
     expect(maruHtml).toContain('data-testid="v3-maru-seosil-btn"');
 
-    // Direct courtyard sky tap zone + top capsule both cycle 5 weathers
+    // Direct courtyard sky tap zone cycles 5 weathers 1-tap; top capsule ONLY toggles L1 ribbon (Round 2 A-H1)
     const skyTap = capturedHandlers.get('v3-maru-sky-weather-zone');
     const capsuleTap = capturedHandlers.get('phase3-seasonal-meta-btn');
     expect(skyTap).toBeDefined();
     expect(capsuleTap).toBeDefined();
     skyTap?.();
     capsuleTap?.();
-    expect(chosenWeather).toEqual(['rain', 'rain']);
+    expect(chosenWeather).toEqual(['rain']);
 
     // Cycling 3 distinct weathers via raising engine unlocks Three Skies seal organically
     for (const mood of MANUAL_WEATHER_MOODS.slice(0, 3)) {
@@ -658,5 +663,164 @@ describe('Track v3-A — Simple Surface, Organic Depth & Elegant UI/UX', () => {
       const src = readFileSync(path.join(MOBILE_SRC, rel), 'utf8');
       expect(src).not.toMatch(/scaleX:\s*-/);
     }
+  });
+
+  it('8) Round 2 Independent Review Surgical Fixes (Lane A + Lane B 11 Bundles)', () => {
+    setLanguagePref('ko');
+    const nowMs = kstMs(2027, 1, 1, 10, 0);
+    const store = createPhase1RaisingStore({ storage: createMemKV(), now: () => nowMs });
+    store.dispatch({ type: 'enterMaru', nowMs, weather: 'clear' });
+
+    // [1] A-H1 / B-L4: Weather capsule ONLY toggles L1 ribbon (0 forced weather mutation), sky zone cycles 1-tap
+    capturedHandlers.clear();
+    const onWeatherSpy = vi.fn();
+    renderToStaticMarkup(
+      React.createElement(MaruHomeView, {
+        growth: store.getGrowth(),
+        teaAroma: 0,
+        heartWarmth: 0,
+        dayVisits: store.getDayVisits(nowMs),
+        outingStatus: store.getOutingStatus(nowMs),
+        activeReactionLine: null,
+        weatherMood: 'clear',
+        locale: 'ko',
+        onOpenRefreshment: () => undefined,
+        onOpenCare: () => undefined,
+        onOpenOuting: () => undefined,
+        onOpenGrowth: () => undefined,
+        onOpenNightRitual: () => undefined,
+        onOpenSeosil: () => undefined,
+        onGreetVisitor: () => undefined,
+        onSelectWeatherMood: onWeatherSpy,
+      }),
+    );
+    capturedHandlers.get('phase3-seasonal-meta-btn')?.();
+    expect(onWeatherSpy).not.toHaveBeenCalled();
+    capturedHandlers.get('v3-maru-sky-weather-zone')?.();
+    expect(onWeatherSpy).toHaveBeenCalledWith('rain');
+
+    // [2] B-H1 / A-L1: MaruHomeView replaces single-box topFadeScrim/bottomFadeScrim with multi-step feather scrims
+    const maruSrc = readFileSync(path.join(MOBILE_SRC, 'screens/phase1/MaruHomeView.tsx'), 'utf8');
+    expect(maruSrc).not.toContain('height: 168');
+    expect(maruSrc).toContain('v3-maru-top-feather');
+    expect(maruSrc).toContain('v3-maru-bottom-feather');
+
+    // [3] A-H2 / B-M1: Slumber header contextual grammar (0 malformed "quiet study after trip" / "yuja tea after trip")
+    expect(buildSlumberHeaderSummaryFromPhase1(store.getState(), 'ko', false)).toBe(
+      '\uACE0\uC694\uD55C \uBC24\uC758 \uC11C\uC2E4',
+    );
+    const teaStore = createPhase1RaisingStore({ storage: createMemKV(), now: () => nowMs });
+    teaStore.dispatch({ type: 'serveRefreshment', refreshmentId: 'yuja_tea', nowMs });
+    const teaHeader = buildSlumberHeaderSummaryFromPhase1(teaStore.getState(), 'ko', false);
+    expect(teaHeader).toContain('\uBA38\uBB38 \uBC24');
+    expect(teaHeader).not.toContain('\uB2E4\uB140\uC628 \uBC24');
+    const freshSlumberHtml = renderToStaticMarkup(
+      React.createElement(NightHanjiSlumberView, {
+        raisingState: store.getState(),
+        entry: {
+          dateKey: '2027-01-01',
+          stoneId: 'celadon',
+          grindStrokes: 1,
+          whisperText: '',
+          ambientId: 'quiet',
+          linkedFriendId: null,
+          linkedDestinationId: null,
+          createdAtMs: nowMs,
+        },
+        themeMode: 'dark',
+        locale: 'ko',
+        onSelectAmbient: () => undefined,
+        onBackToMaru: () => undefined,
+      }),
+    );
+    expect(freshSlumberHtml).not.toContain('\uB2E4\uB140\uC628 \uBC24');
+
+    // [4] B-H2: Zero cold slate #121826 / rgba(18, 24, 38) / rgba(14, 19, 32) / #050812 in HanjiCard, GameHome, DayStudyHero
+    for (const rel of ['ui/v2/HanjiCard.tsx', 'screens/GameHome.tsx', 'screens/day/DayStudyHero.tsx']) {
+      const src = readFileSync(path.join(MOBILE_SRC, rel), 'utf8');
+      expect(src, `${rel} must have 0 #121826`).not.toContain('#121826');
+      expect(src, `${rel} must have 0 rgba(18, 24, 38`).not.toContain('rgba(18, 24, 38');
+      expect(src, `${rel} must have 0 rgba(14, 19, 32`).not.toContain('rgba(14, 19, 32');
+      expect(src, `${rel} must have 0 #050812`).not.toContain('#050812');
+    }
+
+    // [5] B-H3 / A-H3: Dark CTA uses high-contrast apricot (#F39B56) + inkSeals.data.json carries soft seal metadata
+    const ritualSrc = readFileSync(path.join(MOBILE_SRC, 'screens/phase2/NightInkstoneRitualView.tsx'), 'utf8');
+    expect(ritualSrc).toContain('accent.apricot');
+    const sealsDataSrc = readFileSync(path.join(MOBILE_SRC, 'raising/inkSeals.data.json'), 'utf8');
+    expect(sealsDataSrc).toContain('"koShortLabel"');
+    expect(sealsDataSrc).toContain('"enShortLabel"');
+    expect(sealsDataSrc).toContain('"waxToken"');
+
+    // [6] B-H4 / A-M3 / A-L2: Bojagi 0 dialogueAccent, 0 cornerStampInner, InkSeal 0 detailEmblemInner
+    const bojagiSrc = readFileSync(path.join(MOBILE_SRC, 'screens/phase1/BojagiOutingView.tsx'), 'utf8');
+    expect(bojagiSrc).not.toContain('dialogueAccent');
+    expect(bojagiSrc).not.toContain('cornerStampInner');
+    expect(bojagiSrc).toContain('v3-postcard-back-maru-btn');
+    const sealAlbumSrc = readFileSync(path.join(MOBILE_SRC, 'screens/phase1/InkSealAlbumSheet.tsx'), 'utf8');
+    expect(sealAlbumSrc).not.toContain('detailEmblemInner');
+
+    // [7] A-M1: Phase1RaisingShell propagates effectiveReduceMotion/Audio/Haptics to all 8 subviews
+    const shellSrc = readFileSync(path.join(MOBILE_SRC, 'screens/phase1/Phase1RaisingShell.tsx'), 'utf8');
+    expect(shellSrc).not.toContain('reduceMotion={reduceMotion}');
+    expect(shellSrc).not.toContain('audioEnabled={audioEnabled}');
+    expect(shellSrc).not.toContain('hapticsEnabled={hapticsEnabled}');
+
+    // [8] A-M2 / B-L3: SeosilDrawerSheet memory tab shows only 1 replay button (no duplicate)
+    const seosilHtml = renderToStaticMarkup(
+      React.createElement(Phase1RaisingShell, {
+        store,
+        initialView: 'seosil',
+        initialNowMs: nowMs,
+        tzOffsetMin: 540,
+        locale: 'ko',
+      }),
+    );
+    const replayMatches =
+      (seosilHtml.match(/data-testid="(phase6-archive-replay-scroll-btn|v3-seosil-replay-btn)"/g) ?? []).length;
+    expect(replayMatches).toBe(1);
+
+    // [9] A-M3: Organic 7-step loop — previous night stoneId echoes softly into next-day Maru whisper
+    const echoMaruHtml = renderToStaticMarkup(
+      React.createElement(MaruHomeView, {
+        growth: store.getGrowth(),
+        teaAroma: 1,
+        heartWarmth: 1,
+        dayVisits: store.getDayVisits(nowMs),
+        outingStatus: store.getOutingStatus(nowMs),
+        activeReactionLine: null,
+        lastNightStoneId: 'celadon',
+        weatherMood: 'clear',
+        locale: 'ko',
+        onOpenRefreshment: () => undefined,
+        onOpenCare: () => undefined,
+        onOpenOuting: () => undefined,
+        onOpenGrowth: () => undefined,
+        onOpenNightRitual: () => undefined,
+        onOpenSeosil: () => undefined,
+        onGreetVisitor: () => undefined,
+      }),
+    );
+    expect(echoMaruHtml).toContain('\uCCAD\uC790');
+
+    // [10] B-M2 / B-M3: All 5 friends enforce scaleX > 0 + petSquash 460ms (240/14/0.85) & Stage 0 in GrowthBranchesView
+    for (const cid of MUNGSIL_CAST_IDS) {
+      expect(resolveSafeHorizontalScale(cid, -1)).toBeGreaterThan(0);
+    }
+    expect(MIDS_SPRINGS.petSquash.stiffness).toBe(240);
+    expect(MIDS_SPRINGS.petSquash.damping).toBe(14);
+    expect(MIDS_SPRINGS.petSquash.mass).toBe(0.85);
+    expect(LIVING_SPRING_PRESETS.petSquash.durationMs).toBe(460);
+    const growthSrc = readFileSync(path.join(MOBILE_SRC, 'screens/phase1/GrowthBranchesView.tsx'), 'utf8');
+    expect(growthSrc).toContain('stages[0].durationMs');
+
+    // [11] B-M5 / B-L1 / B-L2: web delete page MSDS palette, 0 dead defensive string, ko stage2UnlockHint concise
+    const deleteHtml = readFileSync(path.resolve(MOBILE_SRC, '../../web-static/src/delete/index.html'), 'utf8');
+    expect(deleteHtml).not.toContain('#F6F0E4');
+    expect(deleteHtml).toContain('#FBF4EA');
+    const onboardingJson = readFileSync(path.join(MOBILE_SRC, 'raising/firstMeetingOnboarding.data.json'), 'utf8');
+    expect(onboardingJson).not.toContain('\uB85C\uADF8\uC778\uC774\uB098 \uC54C\uB9BC \uC5C6\uC774');
+    const scrollOverlaySrc = readFileSync(path.join(MOBILE_SRC, 'raising/FirstMeetingScrollOverlay.tsx'), 'utf8');
+    expect(scrollOverlaySrc).not.toContain('calmFooterText');
   });
 });

@@ -205,8 +205,8 @@ export function GrowthBranchesView({
     }
 
     oVal.setValue(0.62);
-    lVal.setValue(MIDS_PLUSH_FOUR_STAGE_IMPULSE.stages[0].translateY);
-    sVal.setValue(MIDS_PLUSH_FOUR_STAGE_IMPULSE.stages[0].scaleX);
+    lVal.setValue(0);
+    sVal.setValue(1);
     const easeOut = resolveMidsEasingFn('hanjiOut', Easing);
     const anim = Animated.parallel([
       Animated.timing(oVal, {
@@ -217,6 +217,12 @@ export function GrowthBranchesView({
       }),
       Animated.sequence([
         Animated.timing(lVal, {
+          toValue: MIDS_PLUSH_FOUR_STAGE_IMPULSE.stages[0].translateY,
+          duration: MIDS_PLUSH_FOUR_STAGE_IMPULSE.stages[0].durationMs,
+          easing: easeOut,
+          useNativeDriver: true,
+        }),
+        Animated.timing(lVal, {
           toValue: MIDS_PLUSH_FOUR_STAGE_IMPULSE.stages[1].translateY,
           duration: MIDS_PLUSH_FOUR_STAGE_IMPULSE.stages[1].durationMs,
           easing: easeOut,
@@ -225,6 +231,12 @@ export function GrowthBranchesView({
         Animated.spring(lVal, toMidsAnimatedSpringConfig('scrollUnfold', 0)),
       ]),
       Animated.sequence([
+        Animated.timing(sVal, {
+          toValue: MIDS_PLUSH_FOUR_STAGE_IMPULSE.stages[0].scaleX,
+          duration: MIDS_PLUSH_FOUR_STAGE_IMPULSE.stages[0].durationMs,
+          easing: easeOut,
+          useNativeDriver: true,
+        }),
         Animated.timing(sVal, {
           toValue: MIDS_PLUSH_FOUR_STAGE_IMPULSE.stages[1].scaleX,
           duration: MIDS_PLUSH_FOUR_STAGE_IMPULSE.stages[1].durationMs,

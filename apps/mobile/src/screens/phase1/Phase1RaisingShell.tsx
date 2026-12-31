@@ -1056,7 +1056,7 @@ export function Phase1RaisingShell({
 
   return (
     <View style={[styles.root, { backgroundColor: shellBgHex }]} testID="phase1-raising-shell">
-      <HanjiCrossfadeStage stageKey={stageKey} reduceMotionOverride={reduceMotion}>
+      <HanjiCrossfadeStage stageKey={stageKey} reduceMotionOverride={effectiveReduceMotion}>
         {(view === 'maru' || view === 'sheet') && (
           <View style={styles.fill}>
             <MaruHomeView
@@ -1069,6 +1069,7 @@ export function Phase1RaisingShell({
               seasonalMoment={raising.seasonalMoment}
               featuredDialogue={raising.featuredDialogue}
               returnWelcome={effectiveReturnWelcome}
+              lastNightStoneId={nightEntry?.stoneId ?? null}
               weatherMood={activeWeather}
               isFirstVisit={isFirstVisitOnMaru}
               reduceMotion={effectiveReduceMotion}
@@ -1217,9 +1218,9 @@ export function Phase1RaisingShell({
             outingArchive={raising.state.outingArchive}
             initialDestination={postcardDest}
             quiet={effectiveQuiet}
-            reduceMotion={reduceMotion}
-            audioEnabled={audioEnabled}
-            hapticsEnabled={hapticsEnabled}
+            reduceMotion={effectiveReduceMotion}
+            audioEnabled={effectiveAudioEnabled}
+            hapticsEnabled={effectiveHapticsEnabled}
             themeMode={resolvedDayThemeMode}
             choreographer={activeChoreographer}
             diurnalHourOrPhase={localHour}
@@ -1237,9 +1238,9 @@ export function Phase1RaisingShell({
             receipt={lastReceipt}
             fallbackDestinationId={postcardDest}
             quiet={effectiveQuiet}
-            reduceMotion={reduceMotion}
-            audioEnabled={audioEnabled}
-            hapticsEnabled={hapticsEnabled}
+            reduceMotion={effectiveReduceMotion}
+            audioEnabled={effectiveAudioEnabled}
+            hapticsEnabled={effectiveHapticsEnabled}
             themeMode={resolvedDayThemeMode}
             locale={activeLocale}
             appliedSeal={currentAppliedSeal}
@@ -1247,6 +1248,15 @@ export function Phase1RaisingShell({
             onStampPostcard={handleStampCurrentPostcard}
             onClearPostcardStamp={handleClearCurrentPostcardStamp}
             onSharePostcard={handleShareCurrentPostcard}
+            onOpenDreamPostcard={
+              effectiveQuiet
+                ? undefined
+                : () => {
+                    setSeosilInitialTab('postcard');
+                    setView('seosil');
+                  }
+            }
+            onBackToMaru={() => setView('maru')}
             onKeepPostcard={handleKeepPostcard}
           />
         )}
@@ -1255,10 +1265,10 @@ export function Phase1RaisingShell({
           <InkSealAlbumSheet
             inkSeals={raising.inkSeals}
             locale={activeLocale}
-            reduceMotion={reduceMotion}
+            reduceMotion={effectiveReduceMotion}
             quiet={effectiveQuiet}
-            audioEnabled={audioEnabled}
-            hapticsEnabled={hapticsEnabled}
+            audioEnabled={effectiveAudioEnabled}
+            hapticsEnabled={effectiveHapticsEnabled}
             themeMode={resolvedDayThemeMode}
             onBackToMaru={() => setView('maru')}
           />
@@ -1271,10 +1281,10 @@ export function Phase1RaisingShell({
             nowMs={liveNowMs}
             tzOffsetMin={resolvedTzOffsetMin}
             locale={activeLocale}
-            reduceMotion={reduceMotion}
+            reduceMotion={effectiveReduceMotion}
             quiet={effectiveQuiet}
-            audioEnabled={audioEnabled}
-            hapticsEnabled={hapticsEnabled}
+            audioEnabled={effectiveAudioEnabled}
+            hapticsEnabled={effectiveHapticsEnabled}
             themeMode={resolvedDayThemeMode}
             onExportBackup={onExportArchiveBackup}
             onRestoreBackup={handleRestoreArchiveBackup}
@@ -1295,10 +1305,10 @@ export function Phase1RaisingShell({
             weatherMood={activeWeather}
             featuredDialogue={raising.featuredDialogue}
             locale={activeLocale}
-            reduceMotion={reduceMotion}
+            reduceMotion={effectiveReduceMotion}
             quiet={effectiveQuiet}
-            audioEnabled={audioEnabled}
-            hapticsEnabled={hapticsEnabled}
+            audioEnabled={effectiveAudioEnabled}
+            hapticsEnabled={effectiveHapticsEnabled}
             themeMode={resolvedDayThemeMode}
             onSharePostcard={onShareDreamPostcard}
             onCrisisTriggered={triggerNightCrisisGuard}
@@ -1312,9 +1322,9 @@ export function Phase1RaisingShell({
             friendVisits={raising.state.friendVisits}
             outingArchive={raising.state.outingArchive}
             quiet={effectiveQuiet}
-            reduceMotion={reduceMotion}
-            audioEnabled={audioEnabled}
-            hapticsEnabled={hapticsEnabled}
+            reduceMotion={effectiveReduceMotion}
+            audioEnabled={effectiveAudioEnabled}
+            hapticsEnabled={effectiveHapticsEnabled}
             themeMode={resolvedDayThemeMode}
             locale={activeLocale}
             onSwitchSeasonalBranch={handleSwitchBranch}
@@ -1330,9 +1340,9 @@ export function Phase1RaisingShell({
             initialWhisperText={initialNightWhisper}
             initialShowK3={initialShowK3}
             quiet={effectiveQuiet}
-            reduceMotion={reduceMotion}
-            audioEnabled={audioEnabled}
-            hapticsEnabled={hapticsEnabled}
+            reduceMotion={effectiveReduceMotion}
+            audioEnabled={effectiveAudioEnabled}
+            hapticsEnabled={effectiveHapticsEnabled}
             themeMode={nightThemeMode}
             isSubmitting={isSubmittingNightRitual}
             ritualError={nightRitualError}
@@ -1361,9 +1371,9 @@ export function Phase1RaisingShell({
               }
             }
             quiet={effectiveQuiet}
-            reduceMotion={reduceMotion}
-            audioEnabled={audioEnabled}
-            hapticsEnabled={hapticsEnabled}
+            reduceMotion={effectiveReduceMotion}
+            audioEnabled={effectiveAudioEnabled}
+            hapticsEnabled={effectiveHapticsEnabled}
             themeMode={nightThemeMode}
             choreographer={activeChoreographer}
             sleepTimer={nightSleepTimer}

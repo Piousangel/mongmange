@@ -1,5 +1,5 @@
-// Phase 1 뭉실단 5인 정본 메타데이터 & Art Lock 계약.
-// - 오너 확정 정본 5인(몽망이 + 폭솜·졸구·뽀귄·도톨령)만 포함한다(낮 방문 풀에서 콩숯 제외).
+// Phase 1 뭉실단 5인 정본 메타데이터 & Art Lock 계약 (Canon 1안 통합 세계관: 다락방 본명 콩숯 · 마루 애칭 몽망이).
+// - 오너 확정 정본 5인(몽망이/콩숯 + 폭솜·졸구·뽀귄·도톨령) 및 MSDS v1.0 전원 scaleX > 0 Art Lock을 고정한다.
 // - HANDOFF.md 및 STYLE-GUIDE.md 불변 외형 규칙을 타입·데이터 계약으로 고정한다.
 import rawContent from './raisingContent.data.json';
 
@@ -179,10 +179,11 @@ export function isMungsilVisitorId(id: string): id is MungsilVisitorId {
   return (MUNGSIL_VISITOR_IDS as readonly string[]).includes(id);
 }
 
-/** 폭솜은 정면 기준 왼쪽 귀 접힘 고정이므로 음수 가로 스케일(좌우반전)을 차단한다 */
+/** MSDS v1.0 Art-Lock: 5인 전원 좌우반전(음수 scaleX)을 차단해 항상 scaleX > 0을 유지한다 */
 export function resolveSafeHorizontalScale(id: MungsilCastId, requestedScaleX = 1): number {
   const safe = Number.isFinite(requestedScaleX) && requestedScaleX !== 0 ? requestedScaleX : 1;
-  if (!MUNGSIL_CAST[id].artLock.allowHorizontalFlip) {
+  const lock = MUNGSIL_CAST[id].artLock;
+  if (lock.artLockScaleXPositive || !lock.allowHorizontalFlip) {
     return Math.abs(safe);
   }
   return safe;

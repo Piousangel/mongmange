@@ -57,6 +57,7 @@ export interface MaruHomeViewProps {
   readonly seasonalMoment?: SeasonalMicroMoment;
   readonly featuredDialogue?: SelectedMungsilDialogue;
   readonly returnWelcome?: ReturnWelcomeMessage | null;
+  readonly lastNightStoneId?: 'ochre' | 'celadon' | 'vermilion' | 'indigo' | 'silver' | null;
   readonly weatherMood?: ManualWeatherMood;
   readonly isFirstVisit?: boolean;
   readonly reduceMotion?: boolean;
@@ -110,6 +111,23 @@ const WEATHER_LABEL_KEY: Readonly<
   breeze: 'phase3.weather.breeze',
 };
 
+const NIGHT_STONE_ECHO_KEY: Readonly<
+  Record<
+    'ochre' | 'celadon' | 'vermilion' | 'indigo' | 'silver',
+    | 'phase1.maru.nightStoneEcho.ochre'
+    | 'phase1.maru.nightStoneEcho.celadon'
+    | 'phase1.maru.nightStoneEcho.vermilion'
+    | 'phase1.maru.nightStoneEcho.indigo'
+    | 'phase1.maru.nightStoneEcho.silver'
+  >
+> = {
+  ochre: 'phase1.maru.nightStoneEcho.ochre',
+  celadon: 'phase1.maru.nightStoneEcho.celadon',
+  vermilion: 'phase1.maru.nightStoneEcho.vermilion',
+  indigo: 'phase1.maru.nightStoneEcho.indigo',
+  silver: 'phase1.maru.nightStoneEcho.silver',
+};
+
 const WARMTH_SLOTS = Array.from({ length: HEART_WARMTH_MAX }, (_, idx) => idx);
 
 /** returnWelcome identification key for synchronizing tap-dismiss across visitor/non-visitor states */
@@ -126,6 +144,7 @@ export function MaruHomeView({
   seasonalMoment,
   featuredDialogue,
   returnWelcome = null,
+  lastNightStoneId = null,
   weatherMood = 'clear',
   isFirstVisit = false,
   reduceMotion = false,
@@ -246,12 +265,18 @@ export function MaruHomeView({
               })
           : tIn(activeLocale, 'phase1.maru.quietTag');
 
+  const nightStoneEchoLine =
+    !quiet && !isFirstVisit && !activeReactionLine && !activeReturnWelcome && lastNightStoneId
+      ? tIn(activeLocale, NIGHT_STONE_ECHO_KEY[lastNightStoneId])
+      : null;
+
   const dialogueLine = quiet
     ? tIn(activeLocale, 'phase1.maru.quietLine')
     : isFirstVisit && !activeReactionLine
       ? tIn(activeLocale, 'phase1.maru.firstVisitWhisper')
       : activeReactionLine ??
         activeReturnWelcome?.message ??
+        nightStoneEchoLine ??
         featuredDialogue?.text ??
         (primaryVisitor
           ? localizeVisitorGreeting(primaryVisitor.friendId, primaryVisitor.greetingLine, activeLocale)
@@ -314,14 +339,7 @@ export function MaruHomeView({
       audioEnabled,
       hapticsEnabled: effectiveHaptics,
     });
-    if (weatherRibbonOpen) {
-      setWeatherRibbonOpen(false);
-    } else {
-      setWeatherRibbonOpen(true);
-    }
-    const idx = MANUAL_WEATHER_MOODS.indexOf(weatherMood);
-    const nextMood = MANUAL_WEATHER_MOODS[(idx + 1) % MANUAL_WEATHER_MOODS.length]!;
-    onSelectWeatherMood(nextMood);
+    setWeatherRibbonOpen((prev) => !prev);
   };
 
   const handleSelectRibbonWeather = (mood: ManualWeatherMood) => {
@@ -378,9 +396,23 @@ export function MaruHomeView({
         themeMode={midsTheme.mode}
       />
 
-      {/* Soft top & bottom edge fade scrims for borderless editorial typography legibility */}
-      <View pointerEvents="none" style={styles.topFadeScrim} />
-      <View pointerEvents="none" style={styles.bottomFadeScrim} />
+      {/* Multi-step feathered edge scrims (0px horizontal cutoff seam, bottom <= 132pt for 77%+ breathing) */}
+      <View pointerEvents="none" style={styles.topFeatherHost} testID="v3-maru-top-feather">
+        <View style={[styles.topFeatherBand, { opacity: 0.22 }]} />
+        <View style={[styles.topFeatherBand, { opacity: 0.16 }]} />
+        <View style={[styles.topFeatherBand, { opacity: 0.11 }]} />
+        <View style={[styles.topFeatherBand, { opacity: 0.07 }]} />
+        <View style={[styles.topFeatherBand, { opacity: 0.04 }]} />
+        <View style={[styles.topFeatherBand, { opacity: 0.015 }]} />
+      </View>
+      <View pointerEvents="none" style={styles.bottomFeatherHost} testID="v3-maru-bottom-feather">
+        <View style={[styles.bottomFeatherBand, { opacity: 0.04 }]} />
+        <View style={[styles.bottomFeatherBand, { opacity: 0.08 }]} />
+        <View style={[styles.bottomFeatherBand, { opacity: 0.14 }]} />
+        <View style={[styles.bottomFeatherBand, { opacity: 0.22 }]} />
+        <View style={[styles.bottomFeatherBand, { opacity: 0.34 }]} />
+        <View style={[styles.bottomFeatherBand, { opacity: 0.48 }]} />
+      </View>
 
       {/* Direct courtyard sky tap zone: cycles 5 weathers without permanent chip clutter */}
       {!overlayOpen && !quiet && onSelectWeatherMood && (
@@ -765,25 +797,29 @@ function buildMaruStyles(mode: MidsThemeMode) {
       left: 0,
       zIndex: 1,
     },
-    topFadeScrim: {
+    topFeatherHost: {
       position: 'absolute',
       top: 0,
       left: 0,
       right: 0,
-      height: 104,
-      backgroundColor: c.surface.paper.hex,
-      opacity: 0.22,
+      height: 96,
       zIndex: 2,
     },
-    bottomFadeScrim: {
+    topFeatherBand: {
+      flex: 1,
+      backgroundColor: c.surface.paper.hex,
+    },
+    bottomFeatherHost: {
       position: 'absolute',
       left: 0,
       right: 0,
       bottom: 0,
-      height: 168,
-      backgroundColor: c.surface.paper.hex,
-      opacity: 0.62,
+      height: 132,
       zIndex: 2,
+    },
+    bottomFeatherBand: {
+      flex: 1,
+      backgroundColor: c.surface.paper.hex,
     },
     courtyardSkyZone: {
       position: 'absolute',
