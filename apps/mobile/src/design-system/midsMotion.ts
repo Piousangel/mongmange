@@ -472,6 +472,10 @@ export function isMidsSensoryEventId(v: unknown): v is MidsSensoryEventId {
   return typeof v === 'string' && hasOwn(MIDS_SENSORY_SYNC_MAP, v);
 }
 
+export function isMidsEasingId(v: unknown): v is MidsEasingId {
+  return typeof v === 'string' && hasOwn(MIDS_EASINGS, v);
+}
+
 function toSafeBool(v: unknown): boolean {
   if (typeof v === 'boolean') return v;
   if (typeof v === 'number') return Number.isFinite(v) && v !== 0;
@@ -649,13 +653,14 @@ export interface RnEasingLike {
   readonly inOut?: (fn: (t: number) => number) => (t: number) => number;
 }
 
-/** Resolves a MIDS easing token to a React Native Easing function safely in native, web, and Vitest mocks. */
+/** Resolves a MIDS easing token to a React Native Easing function safely against adversarial inputs. */
 export function resolveMidsEasingFn(
-  easingId: MidsEasingId,
+  easingId: unknown,
   easingMod?: RnEasingLike | null,
 ): ((t: number) => number) | undefined {
-  if (!easingMod) return undefined;
-  const spec = MIDS_EASINGS[easingId];
+  if (!easingMod || typeof easingMod !== 'object') return undefined;
+  const safeId: MidsEasingId = isMidsEasingId(easingId) ? easingId : 'hanjiOut';
+  const spec = MIDS_EASINGS[safeId];
   if (spec.kind === 'linear') return easingMod.linear;
   if (spec.kind === 'sinInOut' && easingMod.inOut && easingMod.sin) {
     return easingMod.inOut(easingMod.sin);

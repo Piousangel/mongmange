@@ -26,6 +26,7 @@ import {
   MIDS_TOUCH_MIN,
   MIDS_TYPOGRAPHY,
   getMidsStateStyle,
+  getMidsStoneInk,
   getMidsTheme,
   resolveMidsEasingFn,
   resolveMidsMotionSpec,
@@ -53,10 +54,10 @@ import {
 import { useLivingMotion } from '../../raising/useLivingMotion';
 import { KText, SANS, SERIF, track } from '../../ui/type';
 import {
-  HANJI_DEPTH_STYLES,
   InkstoneWatercolorBloomLayer,
   NightLanternBreathLayer,
   VermilionSealButton,
+  getHanjiDepthStyles,
 } from './AmbientCraftLayers';
 import {
   NIGHT_INKWELL_ART_RECT,
@@ -165,7 +166,9 @@ export function NightInkstoneRitualView({
   const effectiveQuiet = quiet || showK3Overlay;
   const eveningPrompt = buildEveningPromptFromPhase1(raisingState, activeLocale, effectiveQuiet);
   const activeStoneSpec = INK_STONE_CATALOG[selectedStone];
+  const activeStoneInkHex = getMidsStoneInk(selectedStone, theme.mode).hex;
   const activeStoneMoodLabel = tIn(activeLocale, STONE_MOOD_KEY[selectedStone]);
+  const depthStyles = getHanjiDepthStyles(theme.mode);
 
   const inkwellPos = mapArtPointToCoverViewport(NIGHT_INKWELL_ART_RECT, viewportW, viewportH);
   const inkwellW = Math.max(108, Math.round(NIGHT_INKWELL_ART_RECT.widthPx * inkwellPos.scale));
@@ -177,11 +180,16 @@ export function NightInkstoneRitualView({
   );
 
   const activeChoreographer = choreographer ?? ritualChoreographer;
+  const preMotionSpec = resolveMidsMotionSpec('inkRipple', {
+    reduceMotion,
+    quietMode: effectiveQuiet,
+    crisisActive: showK3Overlay,
+  });
   const livingMotion = useLivingMotion({
     reduceMotion,
     quiet: effectiveQuiet,
     audioEnabled,
-    hapticsEnabled,
+    hapticsEnabled: hapticsEnabled && preMotionSpec.hapticsAllowed,
     choreographer: activeChoreographer,
   });
 
@@ -191,6 +199,8 @@ export function NightInkstoneRitualView({
     quietMode: effectiveQuiet,
     crisisActive: isCrisisHalted,
   });
+  // [M-2] MIDS-v1.md §2.5 · midsMotion.ts · 실배선 3자 1:1 정합(reduceMotion/quiet/K3 시 햅틱 일관 차단)
+  const effectiveHaptics = hapticsEnabled && inkMotionSpec.hapticsAllowed;
 
   // Resolve 5-state MIDS matrix for input ribbon & inkwell surface
   const inputControlState: MidsComponentState = isCrisisHalted
@@ -349,6 +359,10 @@ export function NightInkstoneRitualView({
     const sy = inkwellScaleY.current;
     const op = inkwellOpacity.current;
     if (!sx || !sy || !op) return;
+
+    activeInkAnimRef.current?.stop();
+    activeInkAnimRef.current = null;
+
     if (inkMotionSpec.isReducedMotionFallback && typeof Animated?.timing === 'function') {
       const anim = Animated.timing(op, {
         toValue: 1,
@@ -358,6 +372,20 @@ export function NightInkstoneRitualView({
       });
       activeInkAnimRef.current = anim;
       anim.start();
+      return;
+    }
+
+    // [M-1] 일반 모션에서 press-cancel(드래그 이탈 / responder terminate) 시 scale 0.96 고착 방지 -> 1.0 스프링 복원
+    if (typeof Animated?.parallel === 'function' && typeof Animated?.spring === 'function') {
+      const restoreAnim = Animated.parallel([
+        Animated.spring(sx, toMidsAnimatedSpringConfig('inkRipple', 1)),
+        Animated.spring(sy, toMidsAnimatedSpringConfig('inkRipple', 1)),
+      ]);
+      activeInkAnimRef.current = restoreAnim;
+      restoreAnim.start();
+    } else {
+      sx.setValue(1);
+      sy.setValue(1);
     }
   };
 
@@ -378,7 +406,7 @@ export function NightInkstoneRitualView({
       quietMode: effectiveQuiet,
       reduceMotion,
       audioEnabled,
-      hapticsEnabled,
+      hapticsEnabled: effectiveHaptics,
     });
     livingMotion.triggerInkGrind(velocityPxPerSec, nextStrokes, false);
     runInkwellImpactAndSettle();
@@ -402,7 +430,7 @@ export function NightInkstoneRitualView({
     phase2Sensory.triggerSensory('stone_select', {
       quiet: effectiveQuiet,
       audioEnabled,
-      hapticsEnabled,
+      hapticsEnabled: effectiveHaptics,
     });
     livingMotion.triggerInkGrind(280, Math.max(1, grindStrokes), false);
     runInkwellImpactAndSettle();
@@ -434,7 +462,7 @@ export function NightInkstoneRitualView({
       quietMode: effectiveQuiet,
       reduceMotion,
       audioEnabled,
-      hapticsEnabled,
+      hapticsEnabled: effectiveHaptics,
     });
     onCompleteRitual({
       stoneId: selectedStone,
@@ -495,6 +523,7 @@ export function NightInkstoneRitualView({
         quiet={effectiveQuiet}
         crisisHalted={livingMotion.crisisHalted || showK3Overlay}
         reduceMotionOverride={reduceMotion}
+        themeMode={theme.mode}
       />
 
       {/* 상단 최소 이중 먹선 한지 리본 (top >= 58px) */}
@@ -502,7 +531,7 @@ export function NightInkstoneRitualView({
         <View
           style={[
             styles.topRibbonOuter,
-            HANJI_DEPTH_STYLES.ribbonOuter,
+            depthStyles.ribbonOuter,
             {
               backgroundColor: theme.colors.surface.ribbon.hex,
               borderColor: theme.colors.border.rule.hex,
@@ -512,7 +541,7 @@ export function NightInkstoneRitualView({
           <View
             style={[
               styles.topRibbonInner,
-              HANJI_DEPTH_STYLES.innerHighlight,
+              depthStyles.innerHighlight,
               { borderColor: theme.colors.border.hairline.hex },
             ]}
           >
@@ -522,7 +551,7 @@ export function NightInkstoneRitualView({
                 phase2Sensory.triggerSensory('gentle_touch', {
                   quiet: effectiveQuiet,
                   audioEnabled,
-                  hapticsEnabled,
+                  hapticsEnabled: effectiveHaptics,
                 });
                 onBackToMaru();
               }}
@@ -562,7 +591,7 @@ export function NightInkstoneRitualView({
               </KText>
               <View style={styles.stoneStatusRow}>
                 <KText
-                  style={[styles.stoneMoodText, { color: activeStoneSpec.inkHex }]}
+                  style={[styles.stoneMoodText, { color: activeStoneInkHex }]}
                   numberOfLines={1}
                   testID="phase2-selected-stone-label"
                 >
@@ -578,7 +607,7 @@ export function NightInkstoneRitualView({
                         style={[
                           styles.inkDropGlyph,
                           filled
-                            ? { backgroundColor: activeStoneSpec.inkHex, borderColor: activeStoneSpec.inkHex }
+                            ? { backgroundColor: activeStoneInkHex, borderColor: activeStoneInkHex }
                             : [styles.inkDropEmpty, { borderColor: theme.colors.border.rule.hex }],
                         ]}
                       />
@@ -609,6 +638,7 @@ export function NightInkstoneRitualView({
           disabled={isCrisisHalted || isSubmitting}
           onPressIn={runInkwellAnticipation}
           onPressOut={releaseInkwellPress}
+          onResponderTerminate={releaseInkwellPress}
           onPress={() => handleGrindInk(420)}
           onResponderMove={handleInkwellRub}
           style={[
@@ -722,7 +752,7 @@ export function NightInkstoneRitualView({
             </KText>
           ) : (
             <KText
-              style={[styles.diegeticInkText, { color: activeStoneSpec.inkHex }]}
+              style={[styles.diegeticInkText, { color: activeStoneInkHex }]}
               numberOfLines={1}
               testID="phase2-diegetic-ink-line"
             >
@@ -739,7 +769,7 @@ export function NightInkstoneRitualView({
             <View
               style={[
                 styles.inputRibbonOuter,
-                HANJI_DEPTH_STYLES.dockOuter,
+                depthStyles.dockOuter,
                 {
                   backgroundColor: inputStateSpec.surfaceHex,
                   borderColor: inputStateSpec.borderHex,
@@ -751,7 +781,7 @@ export function NightInkstoneRitualView({
               <View
                 style={[
                   styles.inputRibbonInner,
-                  HANJI_DEPTH_STYLES.innerHighlight,
+                  depthStyles.innerHighlight,
                   { borderColor: theme.colors.border.hairline.hex },
                 ]}
               >
@@ -780,8 +810,9 @@ export function NightInkstoneRitualView({
               fontSize={MIDS_TYPOGRAPHY.microStrong.fontSize}
               quiet={effectiveQuiet}
               audioEnabled={audioEnabled}
-              hapticsEnabled={hapticsEnabled}
+              hapticsEnabled={effectiveHaptics}
               reduceMotionOverride={reduceMotion}
+              themeMode={theme.mode}
               skipSensory
               testID="phase2-seal-submit"
             />
@@ -799,7 +830,8 @@ export function NightInkstoneRitualView({
           <View
             style={[
               styles.k3CardOuter,
-              HANJI_DEPTH_STYLES.dockOuter,
+              depthStyles.dockOuter,
+              theme.elevation.overlay,
               {
                 backgroundColor: theme.colors.surface.overlay.hex,
                 borderColor: theme.colors.border.rule.hex,
@@ -809,7 +841,7 @@ export function NightInkstoneRitualView({
             <View
               style={[
                 styles.k3CardInner,
-                HANJI_DEPTH_STYLES.innerHighlight,
+                depthStyles.innerHighlight,
                 { borderColor: theme.colors.border.hairline.hex },
               ]}
             >

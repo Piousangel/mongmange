@@ -16,13 +16,17 @@ import {
 } from 'react-native';
 import {
   MIDS_COLORS,
+  MIDS_COMPONENT_STATES,
   MIDS_DURATIONS,
   MIDS_ELEVATION,
+  MIDS_ELEVATION_BY_THEME,
   MIDS_RADIUS,
   MIDS_SPACING,
   formatMidsRgba,
+  getMidsTheme,
   resolveMidsEasingFn,
   toMidsAnimatedSpringConfig,
+  type MidsThemeMode,
 } from '../../design-system';
 import type { NightAmbientId } from '../../raising';
 import { DiurnalAtmosphereBreathLayer } from '../../raising/LivingStagingOverlay';
@@ -62,22 +66,46 @@ export const SLUMBER_SHOJI_WIND_ART_POINTS: readonly ArtPointPx[] = [
   { cxPx: 626, cyPx: 618 },
 ];
 
-/** 아날로그 한지 깊이감 공통 스타일 토큰(MIDS_ELEVATION · 이중 먹선 + 안쪽 따뜻한 하이라이트 + 미세 종이 그림자) */
-export const HANJI_DEPTH_STYLES = StyleSheet.create({
-  ribbonOuter: {
-    ...MIDS_ELEVATION.paper,
-  },
-  dockOuter: {
-    ...MIDS_ELEVATION.dock,
-  },
-  innerHighlight: {
-    borderTopColor: LIGHT_COLORS.border.innerHighlightTop.hex,
-    backgroundColor: LIGHT_COLORS.surface.innerHighlight.hex,
-  },
-  speechElevation: {
-    ...MIDS_ELEVATION.speech,
-  },
-});
+/** 아날로그 한지 깊이감 테마별 스타일 토큰(Light Hanji / Dark Night Ink 양방향 정합 · 글래스모피즘 0%) */
+const HANJI_DEPTH_STYLES_BY_THEME = {
+  light: StyleSheet.create({
+    ribbonOuter: {
+      ...MIDS_ELEVATION_BY_THEME.light.paper,
+    },
+    dockOuter: {
+      ...MIDS_ELEVATION_BY_THEME.light.dock,
+    },
+    innerHighlight: {
+      borderTopColor: MIDS_COLORS.light.border.innerHighlightTop.hex,
+      backgroundColor: MIDS_COLORS.light.surface.innerHighlight.hex,
+    },
+    speechElevation: {
+      ...MIDS_ELEVATION_BY_THEME.light.speech,
+    },
+  }),
+  dark: StyleSheet.create({
+    ribbonOuter: {
+      ...MIDS_ELEVATION_BY_THEME.dark.paper,
+    },
+    dockOuter: {
+      ...MIDS_ELEVATION_BY_THEME.dark.dock,
+    },
+    innerHighlight: {
+      borderTopColor: MIDS_COLORS.dark.border.innerHighlightTop.hex,
+      backgroundColor: MIDS_COLORS.dark.surface.innerHighlight.hex,
+    },
+    speechElevation: {
+      ...MIDS_ELEVATION_BY_THEME.dark.speech,
+    },
+  }),
+} as const;
+
+export function getHanjiDepthStyles(mode: MidsThemeMode = 'light') {
+  return mode === 'dark' ? HANJI_DEPTH_STYLES_BY_THEME.dark : HANJI_DEPTH_STYLES_BY_THEME.light;
+}
+
+/** 하위 호환 기본 Light Hanji 깊이감 스타일 */
+export const HANJI_DEPTH_STYLES = HANJI_DEPTH_STYLES_BY_THEME.light;
 
 /** 앱 전역 reduceMotion 브릿지(render/reduceMotion.ts) 실시간 동기 훅 */
 export function useCraftReduceMotion(override?: boolean): boolean {
@@ -261,6 +289,7 @@ export interface NightLanternBreathLayerProps {
   readonly quiet?: boolean;
   readonly crisisHalted?: boolean;
   readonly reduceMotionOverride?: boolean;
+  readonly themeMode?: MidsThemeMode;
 }
 
 export function NightLanternBreathLayer({
@@ -270,8 +299,10 @@ export function NightLanternBreathLayer({
   quiet = false,
   crisisHalted = false,
   reduceMotionOverride,
+  themeMode = 'light',
 }: NightLanternBreathLayerProps) {
   const reduced = useCraftReduceMotion(reduceMotionOverride);
+  const lanternColors = getMidsTheme(themeMode).colors.ambient;
   const pulse = useRef<Animated.Value | null>(createAnimatedVal(0));
 
   useEffect(() => {
@@ -341,6 +372,7 @@ export function NightLanternBreathLayer({
             width: haloSize,
             height: haloSize,
             borderRadius: haloSize / 2,
+            backgroundColor: lanternColors.lanternHaloOuter.hex,
           },
           haloStyle,
         ]}
@@ -354,6 +386,7 @@ export function NightLanternBreathLayer({
             width: coreSize,
             height: coreSize,
             borderRadius: coreSize / 2,
+            backgroundColor: lanternColors.lanternHaloCore.hex,
           },
           coreStyle,
         ]}
@@ -718,6 +751,7 @@ export interface VermilionSealButtonProps {
   readonly hapticsEnabled?: boolean;
   readonly skipSensory?: boolean;
   readonly reduceMotionOverride?: boolean;
+  readonly themeMode?: MidsThemeMode;
   readonly style?: StyleProp<ViewStyle>;
 }
 
@@ -734,19 +768,39 @@ export function VermilionSealButton({
   hapticsEnabled = true,
   skipSensory = false,
   reduceMotionOverride,
+  themeMode = 'light',
   style,
 }: VermilionSealButtonProps) {
   const reduced = useCraftReduceMotion(reduceMotionOverride);
+  const sealTheme = getMidsTheme(themeMode);
   const scale = useRef<Animated.Value | null>(createAnimatedVal(1));
+  const activeSpringRef = useRef<Animated.CompositeAnimation | null>(null);
   const safeSize = Math.max(48, Math.round(size));
+
+  // [M-1] 언마운트(K3 109 발동 포함) · disabled · reduceMotion 전환 시 진행 중 스프링 즉시 정지
+  useEffect(() => {
+    if (disabled || reduced) {
+      activeSpringRef.current?.stop();
+      activeSpringRef.current = null;
+      scale.current?.setValue(1);
+    }
+    return () => {
+      activeSpringRef.current?.stop();
+      activeSpringRef.current = null;
+    };
+  }, [disabled, reduced]);
 
   const animateTo = (target: number) => {
     const s = scale.current;
+    activeSpringRef.current?.stop();
+    activeSpringRef.current = null;
     if (reduced || disabled || !s || typeof Animated?.spring !== 'function') {
       s?.setValue(1);
       return;
     }
-    Animated.spring(s, toMidsAnimatedSpringConfig('sealStamp', target)).start();
+    const springAnim = Animated.spring(s, toMidsAnimatedSpringConfig('sealStamp', target));
+    activeSpringRef.current = springAnim;
+    springAnim.start();
   };
 
   const handlePress = () => {
@@ -772,9 +826,15 @@ export function VermilionSealButton({
         onPress={handlePress}
         onPressIn={() => animateTo(0.94)}
         onPressOut={() => animateTo(1)}
+        onResponderTerminate={() => animateTo(1)}
         style={[
           styles.sealBtn,
-          { width: safeSize, height: safeSize },
+          {
+            width: safeSize,
+            height: safeSize,
+            backgroundColor: sealTheme.colors.accent.vermilion.hex,
+            ...sealTheme.elevation.seal,
+          },
           disabled ? styles.sealBtnDisabled : null,
         ]}
         accessibilityRole="button"
@@ -782,9 +842,16 @@ export function VermilionSealButton({
         accessibilityLabel={accessibilityLabel}
         testID={testID}
       >
-        <View style={styles.sealInnerBorder}>
+        <View style={[styles.sealInnerBorder, { borderColor: sealTheme.colors.border.sealInner.hex }]}>
           <KText
-            style={[styles.sealText, { fontSize, letterSpacing: track.serif(fontSize) }]}
+            style={[
+              styles.sealText,
+              {
+                fontSize,
+                letterSpacing: track.serif(fontSize),
+                color: sealTheme.colors.ink.onAccent.hex,
+              },
+            ]}
             serif="title"
           >
             {label}
@@ -895,7 +962,7 @@ const styles = StyleSheet.create({
     ...MIDS_ELEVATION.seal,
   },
   sealBtnDisabled: {
-    opacity: 0.56,
+    opacity: MIDS_COMPONENT_STATES.light.disabled.opacity,
   },
   sealInnerBorder: {
     width: '100%',

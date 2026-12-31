@@ -1,12 +1,12 @@
-// MIDS v1.0 Static Design Drift Scanner.
+// MIDS v1.0 Static Design Drift Scanner (Hardened Round 2 — Depth-Aware + Helper/Alias Tracking).
 // Automatically detects 4 core design/motion drift rules across MIDS-adopted consumer files:
-//   1) RAW_COLOR_LITERAL / LEGACY_PALETTE_DRIFT: hardcoded #RGB/#RRGGBB/rgba(...) or legacy palette refs
-//      outside midsTokens.ts.
-//   2) MAGIC_DURATION_EASING: raw numeric `duration: <N>` literals or raw `Easing.bezier(...)` outside midsMotion.ts.
+//   1) RAW_COLOR_LITERAL / LEGACY_PALETTE_DRIFT: hardcoded #RGB/#RRGGBB/rgb/rgba/hsl/hsla/oklch/oklab
+//      or legacy palette refs outside midsTokens.ts.
+//   2) MAGIC_DURATION_EASING: raw numeric `duration: <N>` (including parens/unary sign) or raw `Easing.bezier(...)`.
 //   3) ILLEGAL_RN_BORDER_MIX: combining `borderWidth` + directional border width (`borderBottomWidth`/Top/Left/Right)
-//      + `borderRadius` in the same React Native style object.
-//   4) UNSAFE_NATIVE_DRIVER_PROP: pairing `useNativeDriver: true` with non-native layout/paint properties
-//      (`backgroundColor`, `borderWidth`, `width`, `height`, `padding`, etc.).
+//      + `borderRadius` in the same React Native style object, even when nested objects (`shadowOffset`, `transform`) coexist.
+//   4) UNSAFE_NATIVE_DRIVER_PROP: pairing `useNativeDriver: true` (direct, nested `toValue: { x, y }`,
+//      `toMidsAnimatedSpringConfig(...)`, or aliased `.interpolate(...)`) with non-native layout/paint properties.
 
 export type MidsDriftRuleId =
   | 'RAW_COLOR_LITERAL'
@@ -29,9 +29,9 @@ export interface ScanMidsDriftOptions {
 }
 
 const RAW_HEX_RE = /['"`]\s*#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\s*['"`]/g;
-const RAW_RGBA_RE = /['"`][^'"`]*\brgba?\s*\(/g;
+const RAW_COLOR_FN_RE = /['"`][^'"`]*\b(?:rgba?|hsla?|oklch|oklab|lab|lch)\s*\(/g;
 const LEGACY_PALETTE_RE = /\b(?:PHASE2_PALETTE|MONG_COLORS)\b/g;
-const MAGIC_DURATION_RE = /\bduration\s*:\s*\d+(?:\.\d+)?(?:\s*\/\s*\d+(?:\.\d+)?)?\b/g;
+const MAGIC_DURATION_RE = /\bduration\s*:\s*\(*\s*[+-]?\s*\d+(?:\.\d+)?(?:\s*\/\s*\d+(?:\.\d+)?)?\s*\)*\b/g;
 const RAW_BEZIER_RE = /\bEasing\s*\.\s*bezier\s*\(/g;
 
 const DIRECTIONAL_BORDER_RE = /\bborder(?:Top|Bottom|Left|Right)Width\s*:/;
@@ -120,15 +120,56 @@ function lineOfIndex(src: string, index: number): number {
   return line;
 }
 
-interface LeafObjectBlock {
+interface ObjectOwnBlock {
   readonly start: number;
   readonly end: number;
-  readonly body: string;
+  readonly ownBody: string;
 }
 
-/** Extracts leaf-level brace blocks (`{ ... }` containing no nested `{}`) for style object checks. */
-function extractLeafObjectBlocks(code: string): readonly LeafObjectBlock[] {
-  const blocks: LeafObjectBlock[] = [];
+/**
+ * Masks nested `{ ... }` and `[ ... ]` sub-expressions inside an object literal body
+ * so only direct (depth-0) properties of that object are examined (defeats shadowOffset/transform bypass).
+ */
+function maskNestedStructures(body: string): string {
+  let out = '';
+  let depth = 0;
+  let quote: string | null = null;
+
+  for (let i = 0; i < body.length; i += 1) {
+    const ch = body[i]!;
+    if (quote) {
+      out += depth === 0 ? ch : ' ';
+      if (ch === '\\') {
+        i += 1;
+        out += depth === 0 ? (body[i] ?? '') : ' ';
+        continue;
+      }
+      if (ch === quote || (ch === '\n' && quote !== '`')) quote = null;
+      continue;
+    }
+    if (ch === "'" || ch === '"' || ch === '`') {
+      quote = ch;
+      out += depth === 0 ? ch : ' ';
+      continue;
+    }
+    if (ch === '{' || ch === '[') {
+      depth += 1;
+      out += ' ';
+      continue;
+    }
+    if (ch === '}' || ch === ']') {
+      depth = Math.max(0, depth - 1);
+      out += ' ';
+      continue;
+    }
+    out += depth === 0 ? ch : ch === '\n' ? '\n' : ' ';
+  }
+  return out;
+}
+
+/** Extracts EVERY `{ ... }` brace block with its direct-property `ownBody` (nested blocks masked). */
+function extractObjectOwnBlocks(code: string): readonly ObjectOwnBlock[] {
+  const blocks: ObjectOwnBlock[] = [];
   const stack: number[] = [];
   let quote: string | null = null;
 
@@ -150,27 +191,121 @@ function extractLeafObjectBlocks(code: string): readonly LeafObjectBlock[] {
       stack.push(i);
     } else if (ch === '}' && stack.length > 0) {
       const start = stack.pop()!;
-      const body = code.slice(start + 1, i);
-      if (!body.includes('{')) {
-        blocks.push({ start, end: i, body });
-      }
+      const rawBody = code.slice(start + 1, i);
+      blocks.push({ start, end: i, ownBody: maskNestedStructures(rawBody) });
     }
   }
   return blocks;
 }
 
-function extractNativeDrivenAnimatedVars(code: string): ReadonlySet<string> {
-  const vars = new Set<string>();
-  const callRe = /Animated\.(?:timing|spring|decay)\s*\(\s*([A-Za-z_$][\w$.]*)\s*,\s*\{([^}]*)\}/g;
-  for (const m of code.matchAll(callRe)) {
-    const targetExpr = m[1]!;
-    const cfgBody = m[2]!;
-    if (/\buseNativeDriver\s*:\s*true\b/.test(cfgBody)) {
-      vars.add(targetExpr);
-      const baseIdent = targetExpr.split('.')[0];
-      if (baseIdent) vars.add(baseIdent);
+/** Finds matching closing delimiter `closeCh` from `openIdx` respecting strings and nesting. */
+function findBalancedEnd(code: string, openIdx: number, openCh: string, closeCh: string): number {
+  let depth = 0;
+  let quote: string | null = null;
+  for (let i = openIdx; i < code.length; i += 1) {
+    const ch = code[i]!;
+    if (quote) {
+      if (ch === '\\') {
+        i += 1;
+        continue;
+      }
+      if (ch === quote || (ch === '\n' && quote !== '`')) quote = null;
+      continue;
+    }
+    if (ch === "'" || ch === '"' || ch === '`') {
+      quote = ch;
+      continue;
+    }
+    if (ch === openCh) depth += 1;
+    else if (ch === closeCh) {
+      depth -= 1;
+      if (depth === 0) return i;
     }
   }
+  return -1;
+}
+
+function addVarWithBase(vars: Set<string>, expr: string): void {
+  const trimmed = expr.trim();
+  if (!trimmed) return;
+  vars.add(trimmed);
+  const baseIdent = trimmed.split('.')[0];
+  if (baseIdent) vars.add(baseIdent);
+}
+
+function extractNativeDrivenAnimatedVars(code: string): ReadonlySet<string> {
+  const vars = new Set<string>();
+
+  // 1) Collect config variables created via toMidsAnimatedSpringConfig(...) (always pins useNativeDriver: true)
+  const nativeConfigVars = new Set<string>();
+  const cfgVarRe = /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*toMidsAnimatedSpringConfig\s*\(/g;
+  for (const m of code.matchAll(cfgVarRe)) {
+    if (m[1]) nativeConfigVars.add(m[1]);
+  }
+
+  // 2) Scan every Animated.(timing|spring|decay)(target, secondArg) with balanced parentheses
+  const callHeadRe = /Animated\.(?:timing|spring|decay)\s*\(/g;
+  for (const m of code.matchAll(callHeadRe)) {
+    const openParen = (m.index ?? 0) + m[0].length - 1;
+    const closeParen = findBalancedEnd(code, openParen, '(', ')');
+    if (closeParen < 0) continue;
+    const argsStr = code.slice(openParen + 1, closeParen);
+
+    // Split top-level first comma between target and config
+    let commaIdx = -1;
+    let d = 0;
+    let q: string | null = null;
+    for (let i = 0; i < argsStr.length; i += 1) {
+      const ch = argsStr[i]!;
+      if (q) {
+        if (ch === '\\') {
+          i += 1;
+          continue;
+        }
+        if (ch === q || (ch === '\n' && q !== '`')) q = null;
+        continue;
+      }
+      if (ch === "'" || ch === '"' || ch === '`') {
+        q = ch;
+        continue;
+      }
+      if (ch === '(' || ch === '{' || ch === '[') d += 1;
+      else if (ch === ')' || ch === '}' || ch === ']') d = Math.max(0, d - 1);
+      else if (ch === ',' && d === 0) {
+        commaIdx = i;
+        break;
+      }
+    }
+    if (commaIdx < 0) continue;
+
+    const targetExpr = argsStr.slice(0, commaIdx).trim();
+    const configExpr = argsStr.slice(commaIdx + 1).trim();
+
+    const usesNativeDriverLiteral = /\buseNativeDriver\s*:\s*true\b/.test(configExpr);
+    const usesMidsSpringHelper = /\btoMidsAnimatedSpringConfig\s*\(/.test(configExpr);
+    const usesNativeConfigVar = nativeConfigVars.has(configExpr.split(/[,\s)]/)[0] ?? '');
+
+    if (usesNativeDriverLiteral || usesMidsSpringHelper || usesNativeConfigVar) {
+      addVarWithBase(vars, targetExpr);
+    }
+  }
+
+  // 3) Propagate aliases & .interpolate(...) bindings (up to 3 hops)
+  const aliasRe = /\b(?:const|let|var)\s+([A-Za-z_$][\w$]*)\s*=\s*([A-Za-z_$][\w$.]*)(?:\s*\.\s*interpolate\s*\(|(?=\s*[;,\n]))/g;
+  for (let pass = 0; pass < 3; pass += 1) {
+    let added = false;
+    for (const m of code.matchAll(aliasRe)) {
+      const aliasName = m[1]!;
+      const sourceExpr = m[2]!;
+      const sourceRoot = sourceExpr.split('.')[0] ?? '';
+      if ((vars.has(sourceExpr) || vars.has(sourceRoot)) && !vars.has(aliasName)) {
+        vars.add(aliasName);
+        added = true;
+      }
+    }
+    if (!added) break;
+  }
+
   return vars;
 }
 
@@ -186,7 +321,7 @@ export function scanMidsDriftSource(
   const allowMotionTokens = Boolean(options.allowMotionTokensFile);
   const checkLegacyPalette = options.checkLegacyPalette !== false;
 
-  // Rule 1: Raw hex / rgba color literals & legacy non-MIDS palette drift
+  // Rule 1: Raw hex / rgb(a) / hsl(a) / oklch / oklab color literals & legacy non-MIDS palette drift
   if (!allowColorTokens) {
     for (const m of code.matchAll(RAW_HEX_RE)) {
       violations.push({
@@ -196,7 +331,7 @@ export function scanMidsDriftSource(
         snippet: m[0].trim(),
       });
     }
-    for (const m of code.matchAll(RAW_RGBA_RE)) {
+    for (const m of code.matchAll(RAW_COLOR_FN_RE)) {
       violations.push({
         rule: 'RAW_COLOR_LITERAL',
         file,
@@ -236,19 +371,19 @@ export function scanMidsDriftSource(
     }
   }
 
-  // Rule 3: Illegal React Native mixed borderWidth + directional border width + borderRadius
-  const leafBlocks = extractLeafObjectBlocks(code);
-  for (const block of leafBlocks) {
+  // Rule 3: Illegal React Native mixed borderWidth + directional border width + borderRadius (depth-aware)
+  const objectBlocks = extractObjectOwnBlocks(code);
+  for (const block of objectBlocks) {
     if (
-      BORDER_WIDTH_RE.test(block.body) &&
-      DIRECTIONAL_BORDER_RE.test(block.body) &&
-      BORDER_RADIUS_RE.test(block.body)
+      BORDER_WIDTH_RE.test(block.ownBody) &&
+      DIRECTIONAL_BORDER_RE.test(block.ownBody) &&
+      BORDER_RADIUS_RE.test(block.ownBody)
     ) {
       violations.push({
         rule: 'ILLEGAL_RN_BORDER_MIX',
         file,
         line: lineOfIndex(code, block.start),
-        snippet: block.body.replace(/\s+/g, ' ').trim().slice(0, 96),
+        snippet: block.ownBody.replace(/\s+/g, ' ').trim().slice(0, 96),
       });
     }
   }
@@ -277,10 +412,10 @@ export function scanMidsDriftSource(
   }
 
   // Also catch inline objects combining useNativeDriver: true and explicit non-native property keys
-  for (const block of leafBlocks) {
-    if (!/\buseNativeDriver\s*:\s*true\b/.test(block.body)) continue;
+  for (const block of objectBlocks) {
+    if (!/\buseNativeDriver\s*:\s*true\b/.test(block.ownBody)) continue;
     const inlineUnsafeRe = new RegExp(`\\b(${NON_NATIVE_PROP_PATTERN})\\s*:`);
-    const hit = inlineUnsafeRe.exec(block.body);
+    const hit = inlineUnsafeRe.exec(block.ownBody);
     if (hit) {
       violations.push({
         rule: 'UNSAFE_NATIVE_DRIVER_PROP',

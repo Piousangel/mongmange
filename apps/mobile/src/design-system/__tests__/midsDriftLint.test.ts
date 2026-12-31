@@ -17,13 +17,17 @@ import {
   MIDS_SPRINGS,
   MIDS_SPRING_IDS,
   MIDS_STAGING_ARCS,
+  MIDS_STONE_IDS,
+  MIDS_STONE_INKS,
   MIDS_THEME_MODES,
   MIDS_TOUCH_MIN,
   MIDS_TYPOGRAPHY,
   MIDS_VERSION,
   formatMidsRgba,
   getMidsStateStyle,
+  getMidsStoneInk,
   getMidsTheme,
+  resolveMidsEasingFn,
   resolveMidsMotionSpec,
   scanMidsDriftSource,
   toMidsAnimatedSpringConfig,
@@ -123,6 +127,75 @@ describe('1. MIDS v1.0 Drift Scanner Negative Controls (4 Rules Fail-Before-Fix 
     expect(driverHits.some((h) => h.snippet.includes('padding'))).toBe(true);
   });
 
+  it('Rule 1 (L-1): flags raw hsla(...) and oklch(...) color literals outside midsTokens.ts', () => {
+    const sample = [
+      'const styles = StyleSheet.create({',
+      "  a: { backgroundColor: 'hsla(24, 30%, 50%, 0.4)' },",
+      "  b: { color: 'oklch(0.45 0.12 31.2)' },",
+      '});',
+    ].join('\n');
+    const hits = scanMidsDriftSource('SyntheticModernColor.tsx', sample);
+    expect(hits.filter((h) => h.rule === 'RAW_COLOR_LITERAL').length).toBe(2);
+  });
+
+  it('Rule 2 (L-1): flags parenthesized or unary-plus magic duration literals', () => {
+    const sample = [
+      'Animated.timing(a, { toValue: 1, duration: (300), useNativeDriver: true });',
+      'Animated.timing(b, { toValue: 1, duration: +250, useNativeDriver: true });',
+    ].join('\n');
+    const hits = scanMidsDriftSource('SyntheticDurationBypass.tsx', sample);
+    expect(hits.filter((h) => h.rule === 'MAGIC_DURATION_EASING').length).toBe(2);
+  });
+
+  it('Rule 3 (H-3): flags illegal RN mixed borders even when shadowOffset or transform nested blocks coexist', () => {
+    const sampleShadow = [
+      'const styles = StyleSheet.create({',
+      '  box: {',
+      '    borderWidth: 1,',
+      '    borderBottomWidth: 1,',
+      '    borderRadius: 8,',
+      '    shadowOffset: { width: 0, height: 2 },',
+      '  },',
+      '});',
+    ].join('\n');
+    const sampleTransform = [
+      'const styles = StyleSheet.create({',
+      '  box: {',
+      '    borderWidth: 1,',
+      '    borderTopWidth: 1,',
+      '    borderRadius: 12,',
+      '    transform: [{ scale: 1 }],',
+      '  },',
+      '});',
+    ].join('\n');
+    expect(scanMidsDriftSource('NestedShadow.tsx', sampleShadow).filter((h) => h.rule === 'ILLEGAL_RN_BORDER_MIX').length).toBe(1);
+    expect(scanMidsDriftSource('NestedTransform.tsx', sampleTransform).filter((h) => h.rule === 'ILLEGAL_RN_BORDER_MIX').length).toBe(1);
+  });
+
+  it('Rule 4 (H-3): flags toMidsAnimatedSpringConfig, aliased interpolation, and nested ValueXY toValue bypasses', () => {
+    const sampleHelper = [
+      "Animated.spring(x, toMidsAnimatedSpringConfig('inkRipple', 1)).start();",
+      'const st = { width: x, height: x, borderWidth: x, backgroundColor: x.interpolate({ inputRange: [0, 1], outputRange: [a, b] }) };',
+    ].join('\n');
+    const helperHits = scanMidsDriftSource('HelperBypass.tsx', sampleHelper).filter((h) => h.rule === 'UNSAFE_NATIVE_DRIVER_PROP');
+    expect(helperHits.length).toBeGreaterThanOrEqual(4);
+
+    const sampleAlias = [
+      'Animated.timing(y, { toValue: 1, duration: MIDS_DURATIONS.crossfade, useNativeDriver: true }).start();',
+      'const bg = y.interpolate({ inputRange: [0, 1], outputRange: [a, b] });',
+      'const st = { backgroundColor: bg };',
+    ].join('\n');
+    const aliasHits = scanMidsDriftSource('AliasBypass.tsx', sampleAlias).filter((h) => h.rule === 'UNSAFE_NATIVE_DRIVER_PROP');
+    expect(aliasHits.length).toBeGreaterThanOrEqual(1);
+
+    const sampleXY = [
+      'Animated.timing(xy, { toValue: { x: 1, y: 2 }, duration: MIDS_DURATIONS.crossfade, useNativeDriver: true }).start();',
+      'const st = { width: xy.x };',
+    ].join('\n');
+    const xyHits = scanMidsDriftSource('XYBypass.tsx', sampleXY).filter((h) => h.rule === 'UNSAFE_NATIVE_DRIVER_PROP');
+    expect(xyHits.length).toBeGreaterThanOrEqual(1);
+  });
+
   it('Positive Control: ignores comments and passes clean MIDS token/motion consumer code with 0 violations', () => {
     const clean = [
       '// Comment with #FF00FF, rgba(0,0,0,0.5), and duration: 999 must be ignored.',
@@ -173,6 +246,15 @@ describe('2. MIDS v1.0 Foundation Tokens & Contrast SSOT', () => {
         expect(tok.oklch.startsWith('oklch(')).toBe(true);
         expect(contrastRatio(tok.hex, paper)).toBeGreaterThanOrEqual(7.0);
         expect(contrastRatio(tok.hex, card)).toBeGreaterThanOrEqual(7.0);
+        expect(contrastRatio(tok.hex, palette.surface.inkwell.hex)).toBeGreaterThanOrEqual(7.0);
+      }
+
+      // [H-1] Theme-aware 5 pigment stone inks clear AAA (>= 7.0:1) on paper, hanjiCard, and inkwell
+      for (const stoneId of MIDS_STONE_IDS) {
+        const stoneTok = MIDS_STONE_INKS[mode][stoneId];
+        expect(contrastRatio(stoneTok.hex, paper)).toBeGreaterThanOrEqual(7.0);
+        expect(contrastRatio(stoneTok.hex, card)).toBeGreaterThanOrEqual(7.0);
+        expect(contrastRatio(stoneTok.hex, palette.surface.inkwell.hex)).toBeGreaterThanOrEqual(7.0);
       }
 
       // Interactive borders meet SC 1.4.11 (>= 3.0:1)
@@ -209,6 +291,8 @@ describe('2. MIDS v1.0 Foundation Tokens & Contrast SSOT', () => {
     expect(getMidsTheme('__proto__').mode).toBe('light');
     expect(getMidsTheme(null).mode).toBe('light');
     expect(getMidsStateStyle('constructor', 'dark').state).toBe('default');
+    expect(getMidsStoneInk('__proto__', 'dark')).toEqual(MIDS_STONE_INKS.dark.celadon);
+    expect(getMidsStoneInk(null, null)).toEqual(MIDS_STONE_INKS.light.celadon);
     expect(formatMidsRgba([999, -10, Number.NaN], Number.POSITIVE_INFINITY)).toBe('rgba(255, 0, 0, 0)');
     expect(formatMidsRgba([62, 118, 102], 0.38)).toBe('rgba(62, 118, 102, 0.38)');
   });
@@ -295,6 +379,35 @@ describe('3. MIDS v1.0 Motion & Staging Grammar SSOT', () => {
     const badTarget = toMidsAnimatedSpringConfig('constructor', Number.NaN);
     expect(badTarget.toValue).toBe(1);
     expect(badTarget.useNativeDriver).toBe(true);
+
+    // [H-2] Adversarial inputs for resolveMidsEasingFn and formatMidsRgba must never throw TypeError
+    const mockEasing = {
+      linear: (t: number) => t,
+      cubic: (t: number) => t * t * t,
+      out: (fn: (t: number) => number) => fn,
+    };
+    const adversarialInputs: readonly unknown[] = [
+      null,
+      undefined,
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      Number.NEGATIVE_INFINITY,
+      -1,
+      1e9,
+      '',
+      {},
+      [],
+      '__proto__',
+      'constructor',
+    ];
+    for (const bad of adversarialInputs) {
+      expect(() => resolveMidsEasingFn(bad as any, mockEasing)).not.toThrow();
+      expect(typeof resolveMidsEasingFn(bad as any, mockEasing)).toBe('function');
+    }
+    expect(() => formatMidsRgba(null as any, null as any)).not.toThrow();
+    expect(formatMidsRgba(null as any, null as any)).toBe('rgba(0, 0, 0, 0)');
+    expect(() => formatMidsRgba(undefined as any, undefined as any)).not.toThrow();
+    expect(formatMidsRgba(undefined as any, undefined as any)).toBe('rgba(0, 0, 0, 0)');
   });
 });
 

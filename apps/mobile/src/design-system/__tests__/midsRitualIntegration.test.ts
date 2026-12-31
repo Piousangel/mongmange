@@ -1,8 +1,12 @@
 // MIDS v1.0 NightInkstoneRitualView Integration & Safety Regression Tests.
 // Note: Lives under apps/mobile/src/ so zero raw Hangul string literals are used (i18n-static compliant).
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import path from 'node:path';
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const MOBILE_SRC = path.resolve(__dirname, '../..');
 
 const { renderToStaticMarkup } = createRequire(import.meta.url)('react-dom/server') as {
   renderToStaticMarkup: (element: React.ReactElement) => string;
@@ -115,7 +119,7 @@ vi.mock('../../screens/phase2/phase2Assets', async (importOriginal) => {
 import { setLanguagePref } from '../../i18n';
 import { createInitialPhase1RaisingState } from '../../raising';
 import { NightInkstoneRitualView } from '../../screens/phase2/NightInkstoneRitualView';
-import { MIDS_COLORS, MIDS_COMPONENT_STATES } from '../index';
+import { MIDS_COLORS, MIDS_COMPONENT_STATES, MIDS_STONE_INKS } from '../index';
 
 const HANGUL_RE = /[\uAC00-\uD7A3]/;
 
@@ -208,5 +212,64 @@ describe('MIDS v1.0 NightInkstoneRitualView Integration', () => {
     expect(k3Html).toContain('data-disabled="true"');
     expect(k3Html).not.toContain('data-testid="phase2-ritual-bottom"');
     expect(k3Html).not.toMatch(HANGUL_RE);
+  });
+
+  it('Round 2 QA Regression (H-1, M-1, M-2, L-2, L-3): dark mode tokens, press-cancel restore, seal cleanup, reduceMotion haptics, and shell wiring', () => {
+    const state = createInitialPhase1RaisingState();
+    const darkHtml = renderToStaticMarkup(
+      React.createElement(NightInkstoneRitualView, {
+        raisingState: state,
+        selectedStone: 'indigo',
+        themeMode: 'dark',
+        initialShowK3: true,
+        locale: 'en',
+        onSelectStone: () => undefined,
+        onCompleteRitual: () => undefined,
+        onBackToMaru: () => undefined,
+      }),
+    );
+    // [H-1] Dark mode must NOT composite light 0.22 white innerHighlight over dark surfaces
+    expect(darkHtml).not.toContain(MIDS_COLORS.light.surface.innerHighlight.hex);
+    expect(darkHtml).toContain(MIDS_COLORS.dark.surface.innerHighlight.hex);
+
+    const darkActiveHtml = renderToStaticMarkup(
+      React.createElement(NightInkstoneRitualView, {
+        raisingState: state,
+        selectedStone: 'indigo',
+        initialGrindStrokes: 2,
+        themeMode: 'dark',
+        locale: 'en',
+        onSelectStone: () => undefined,
+        onCompleteRitual: () => undefined,
+        onBackToMaru: () => undefined,
+      }),
+    );
+    // [H-1] Dark mode renders dark AAA stone ink & dark VermilionSealButton token
+    expect(darkActiveHtml).not.toContain(MIDS_COLORS.light.surface.innerHighlight.hex);
+    expect(darkActiveHtml).toContain(MIDS_COLORS.dark.surface.innerHighlight.hex);
+    expect(darkActiveHtml).toContain(MIDS_STONE_INKS.dark.indigo.hex);
+    expect(darkActiveHtml).toContain(MIDS_COLORS.dark.accent.vermilion.hex);
+
+    const ritualSrc = readFileSync(path.join(MOBILE_SRC, 'screens/phase2/NightInkstoneRitualView.tsx'), 'utf8');
+    const ambientSrc = readFileSync(path.join(MOBILE_SRC, 'screens/phase2/AmbientCraftLayers.tsx'), 'utf8');
+    const shellSrc = readFileSync(path.join(MOBILE_SRC, 'screens/phase1/Phase1RaisingShell.tsx'), 'utf8');
+
+    // [H-1] Theme-aware stone ink & depth styles
+    expect(ritualSrc).toContain('getHanjiDepthStyles');
+    expect(ritualSrc).toContain('getMidsStoneInk');
+    expect(ambientSrc).toContain('getHanjiDepthStyles');
+
+    // [M-1] Press-cancel normal-motion scale restore & VermilionSealButton unmount/disabled stop()
+    expect(ritualSrc).toContain('onResponderTerminate');
+    expect(ambientSrc).toContain('activeSpringRef');
+
+    // [M-2] reduceMotion haptic contract synced via inkMotionSpec.hapticsAllowed
+    expect(ritualSrc).toContain('inkMotionSpec.hapticsAllowed');
+
+    // [L-2] Phase1RaisingShell forwards MIDS ritual props
+    expect(shellSrc).toContain('themeMode={');
+
+    // [L-3] AmbientCraftLayers disabled opacity uses MIDS_COMPONENT_STATES token
+    expect(ambientSrc).toContain('MIDS_COMPONENT_STATES.light.disabled.opacity');
   });
 });
