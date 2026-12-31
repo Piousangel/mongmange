@@ -220,15 +220,20 @@ export function BojagiOutingView({
     const lVal = previewLift.current;
     previewAnimRef.current?.stop();
     previewAnimRef.current = null;
-    if (prevDestRef.current === selectedDest) {
-      return () => undefined;
-    }
-    prevDestRef.current = selectedDest;
     if (quiet || !oVal || !lVal || typeof Animated?.timing !== 'function') {
+      prevDestRef.current = selectedDest;
       oVal?.setValue(1);
       lVal?.setValue(0);
       return () => undefined;
     }
+    if (prevDestRef.current === selectedDest) {
+      if (reduceMotion) {
+        oVal.setValue(1);
+        lVal.setValue(0);
+      }
+      return () => undefined;
+    }
+    prevDestRef.current = selectedDest;
     const easeOut = resolveMidsEasingFn('hanjiOut', Easing);
     if (reduceMotion || typeof Animated?.parallel !== 'function') {
       lVal.setValue(0);
@@ -512,7 +517,7 @@ export function BojagiOutingView({
               <KText
                 style={styles.destPreviewLine}
                 serif="title"
-                numberOfLines={1}
+                numberOfLines={2}
                 testID="phase1-outing-dest-preview"
               >
                 {tIn(activeLocale, DEST_PREVIEW_KEYS[selectedDest])}
@@ -953,11 +958,7 @@ export function OutingReturnPostcardView({
                           phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled: effectiveHaptics });
                           onSharePostcard();
                         }}
-                        style={({ pressed }) => [
-                          styles.postcardLinkBtn,
-                          stampPickerOpen && styles.postcardLinkBtnActive,
-                          pressedStyle(pressed),
-                        ]}
+                        style={({ pressed }) => [styles.postcardLinkBtn, pressedStyle(pressed)]}
                         accessibilityRole="button"
                         accessibilityLabel={t('phase3.postcard.shareA11y')}
                         testID="phase3-postcard-share-btn"

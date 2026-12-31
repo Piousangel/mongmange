@@ -427,7 +427,7 @@ export function GrowthBranchesView({
                   </KText>
                   <KText
                     style={styles.friendEchoEssay}
-                    numberOfLines={2}
+                    numberOfLines={3}
                     testID="phase1-growth-friend-essay"
                   >
                     {echoEssay}

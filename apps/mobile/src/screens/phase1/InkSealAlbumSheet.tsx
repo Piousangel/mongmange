@@ -113,15 +113,20 @@ export function InkSealAlbumSheet({
     const lVal = detailLift.current;
     detailAnimRef.current?.stop();
     detailAnimRef.current = null;
-    if (prevSelectedRef.current === selectedId) {
-      return () => undefined;
-    }
-    prevSelectedRef.current = selectedId;
     if (quiet || !oVal || !lVal || typeof Animated?.timing !== 'function') {
+      prevSelectedRef.current = selectedId;
       oVal?.setValue(1);
       lVal?.setValue(0);
       return () => undefined;
     }
+    if (prevSelectedRef.current === selectedId) {
+      if (reduceMotion) {
+        oVal.setValue(1);
+        lVal.setValue(0);
+      }
+      return () => undefined;
+    }
+    prevSelectedRef.current = selectedId;
     const easeOut = resolveMidsEasingFn('hanjiOut', Easing);
     if (reduceMotion || typeof Animated?.parallel !== 'function') {
       lVal.setValue(0);
@@ -369,7 +374,10 @@ export function InkSealAlbumSheet({
         testID="phase4-seal-detail-ribbon"
       >
         <View style={[styles.detailOuter, depthStyles.dockOuter]}>
-          <AnimView style={[styles.detailInner, depthStyles.innerHighlight, detailAnimStyle]}>
+          <AnimView
+            style={[styles.detailInner, depthStyles.innerHighlight, detailAnimStyle]}
+            testID="phase4-seal-detail-inner"
+          >
             <View
               style={[
                 styles.detailEmblem,
