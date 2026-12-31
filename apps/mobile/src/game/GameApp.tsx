@@ -291,6 +291,7 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
   });
   const [phase1InitialView, setPhase1InitialView] = useState<Phase1ViewMode>('maru');
   const [phase1ActiveView, setPhase1ActiveView] = useState<Phase1ViewMode>('maru');
+  const [phase1CrisisTriggered, setPhase1CrisisTriggered] = useState(false);
   const supporterFlagOn = useSupporterStoreEnabled();
   const [supporterSheet, setSupporterSheet] = useState<{ open: boolean; source: SupporterPromptSource }>({
     open: false,
@@ -364,7 +365,7 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
   // V48: 애도 날(홈 애도 = 마지막 꿈 카드 차림이 애도, v3Flow homeMournOf)은 햅틱 0. 소리는 그대로.
   // AppState·onEffects 구독보다 먼저 동기화해 초기 마운트·재개 효과에서 햅틱이 누수되지 않게 한다.
   const mournNow = homeMournOf(state?.cards ?? [], cardScenes);
-  const crisisNow = state ? isCrisisDay(crisisSession, state.dayIndex) : false;
+  const crisisNow = phase1CrisisTriggered || (state ? isCrisisDay(crisisSession, state.dayIndex) : false);
 
   useSoundSettings(meta.sound);
   useEffect(() => {
@@ -960,6 +961,11 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
   // ── 환경음: 낮 = 종이 공기, 밤·아침 물 = 밤 물소리(조수가 다 찬 2400ms 뒤). 엔진이 원하는 환경음을 기억한다 ──
   const prevKind = useRef<Kind>('intro');
   useEffect(() => {
+    if (phase1Open) {
+      sound.stop('paperAir');
+      sound.stop('nightAmbience');
+      return;
+    }
     const wet = kind === 'night' || (kind === 'morning' && !developed);
     let t: ReturnType<typeof setTimeout> | null = null;
     if (wet) {
@@ -978,7 +984,7 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
     return () => {
       if (t) clearTimeout(t);
     };
-  }, [kind, developed]);
+  }, [kind, developed, phase1Open]);
 
   // 낮 홈을 벗어나면(밤·아침·긋기 전환) 누르고 있던 문지르기·갈기 루프 소리가 남지 않게 멈춘다
   useEffect(() => {
@@ -1122,7 +1128,7 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
     if (week === null) return undefined;
     return { week, sketch: v3.ireSketchLayout(week, v3.ireWeekObjects(full, week)) };
   }, [developed, state, snap.v3]); // eslint-disable-line react-hooks/exhaustive-deps -- full은 state·snap.v3에서 만든다
-  const shareRestricted = state ? isCrisisDay(crisisSession, state.dayIndex) : false;
+  const shareRestricted = phase1CrisisTriggered || (state ? isCrisisDay(crisisSession, state.dayIndex) : false);
   // H1: 다음 날 아침 pendingCard/developed.card의 K3 위기 off-by-one 및 애도 아침(pendingCard)까지 위젯 중립 가드로 포함
   const activeMorningCard = developed?.card ?? state?.pendingCard ?? null;
   const widgetCrisis = state ? isCrisisRestrictedCard(crisisSession, state.dayIndex, activeMorningCard) : false;
@@ -1134,10 +1140,10 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
       nowMs: nowT,
       sleepy: !!state && state.phase === 'awake' && sim.canPutToSleep(state, nowT),
       mourn: widgetMourn,
-      crisis: widgetCrisis,
+      crisis: widgetCrisis || phase1CrisisTriggered,
       locale,
     });
-  }, [state, nowT, widgetMourn, widgetCrisis, locale]);
+  }, [state, nowT, widgetMourn, widgetCrisis, phase1CrisisTriggered, locale]);
   const quietActive = !textAllowed(nowT, quietUntil);
   const gentleVariation = useMemo(() => {
     if (!state || kind !== 'day' || reveal !== 'all' || mournNow || shareRestricted || lightReturn.current) return null;
@@ -1284,7 +1290,7 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
     [supporterGuardFor],
   );
 
-  let body: ReactNode;
+  let body: ReactNode = null;
   if (snap.futureSave) {
     // 옛 빌드로 내려감: 인트로(첫 탭 = 설치)로 가면 본 세이브를 덮어쓴다 → 안내만(리뷰 M-5)
     return (
@@ -1296,6 +1302,7 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
       </View>
     );
   }
+  if (!phase1Open) {
   if (kind === 'intro') {
     body = (
       <IntroScreen
@@ -1529,10 +1536,11 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
       />
     );
   }
+  }
 
   return (
     <View style={[styles.fill, { backgroundColor: PALETTE.day.bg }]}>
-      {body}
+      {!phase1Open && body}
       {release && <WaterRelease key={release.key} strokeId={release.strokeId} motion={release.motion} />}
       {full && (
         <>
@@ -1883,6 +1891,8 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
             onActiveViewChange={setPhase1ActiveView}
             onCrisisTriggered={() => {
               ritualChoreographer.onCrisisGuardTriggered();
+              setPhase1CrisisTriggered(true);
+              recordCrisisOrMournAt(now());
               if (state) {
                 const nextCrisis = markCrisisDay(crisisSessionRef.current, state.dayIndex);
                 if (nextCrisis !== crisisSessionRef.current) {
@@ -1897,7 +1907,7 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
                 syncWidgetValue(state, {
                   nowMs: nowT,
                   mourn: mournNow,
-                  crisis: isCrisisDay(crisisSessionRef.current, state.dayIndex),
+                  crisis: phase1CrisisTriggered || isCrisisDay(crisisSessionRef.current, state.dayIndex),
                   locale,
                   inkMoodId: getStageAState().activeMood,
                 });

@@ -311,12 +311,12 @@ export function MaruHomeView({
         reduceMotion={reduceMotion}
       />
 
-      {/* 낮 마루 화로 효과: 소반 찻잔 찻김 2가닥(4.4s) + 창호지 마당 5날씨 자연 결(0px 가림) */}
+      {/* 낮 마루 화로 효과: 소반 찻잔 찻김 2가닥(4.4s) + 창호지 마당 5날씨 자연 결(0px 가림 · reduceMotion 정적 보존) */}
       <MaruAmbientCraftLayer
         viewportW={viewportW}
         viewportH={viewportH}
         weatherMood={weatherMood}
-        quiet={quiet || reduceMotion}
+        quiet={quiet}
         reduceMotionOverride={reduceMotion}
         themeMode={midsTheme.mode}
       />
@@ -475,7 +475,7 @@ export function MaruHomeView({
       {!overlayOpen && (
         <View style={[styles.bottomBand, { bottom: bottomOffset }]} testID="phase1-maru-bottom">
           {(onOpenSeals || onOpenArchive || (!quiet && onOpenDreamPostcard) || (!quiet && latestUnlockedSeal)) && (
-            <View style={styles.sealBarRow}>
+            <View style={styles.sealBarRow} testID="phase4-seal-bar-row">
               {!quiet && latestUnlockedSeal ? (
                 <Pressable
                   onPress={() => {
@@ -505,7 +505,7 @@ export function MaruHomeView({
                 <View style={styles.sealBarSpacer} />
               )}
 
-              {!quiet && onOpenDreamPostcard && (
+              {!quiet && !latestUnlockedSeal && onOpenDreamPostcard && (
                 <Pressable
                   onPress={() => {
                     phase2Sensory.triggerSensory('gentle_touch', {
@@ -532,7 +532,7 @@ export function MaruHomeView({
                 </Pressable>
               )}
 
-              {onOpenArchive && (
+              {(quiet || !latestUnlockedSeal) && onOpenArchive && (
                 <Pressable
                   onPress={() => {
                     phase2Sensory.triggerSensory('gentle_touch', {
@@ -833,7 +833,7 @@ function buildMaruStyles(mode: MidsThemeMode) {
     },
     sealBarRow: {
       flexDirection: 'row',
-      flexWrap: 'wrap',
+      flexWrap: 'nowrap',
       alignItems: 'center',
       justifyContent: 'flex-end',
       gap: MIDS_SPACING.xs,
@@ -844,11 +844,12 @@ function buildMaruStyles(mode: MidsThemeMode) {
     sealUnlockRibbon: {
       flex: 1,
       minWidth: 160,
+      flexShrink: 1,
       minHeight: MIDS_SPACING.touchMin,
       flexDirection: 'row',
       alignItems: 'center',
-      gap: 7,
-      paddingHorizontal: 10,
+      gap: 6,
+      paddingHorizontal: 8,
       backgroundColor: c.surface.ribbonSolid.hex,
       borderTopWidth: 1,
       borderBottomWidth: 1,
@@ -871,12 +872,12 @@ function buildMaruStyles(mode: MidsThemeMode) {
     sealAlbumBtn: {
       minWidth: MIDS_SPACING.touchMin,
       minHeight: MIDS_SPACING.touchMin,
-      flexShrink: 0,
+      flexShrink: 1,
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'center',
-      gap: 5,
-      paddingHorizontal: 10,
+      gap: 4,
+      paddingHorizontal: 8,
       backgroundColor: c.surface.ribbonSolid.hex,
       borderTopWidth: 1,
       borderBottomWidth: 1,

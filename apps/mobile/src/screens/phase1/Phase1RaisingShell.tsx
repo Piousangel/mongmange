@@ -55,6 +55,7 @@ import {
 import { FirstMeetingScrollOverlay } from '../../raising/FirstMeetingScrollOverlay';
 import { HanjiDreamPostcardSheet } from '../../raising/HanjiDreamPostcardSheet';
 import { HanjiMemoryArchiveSheet } from '../../raising/HanjiMemoryArchiveSheet';
+import { getSafeBackHandler, getSafePlatformOS } from '../../ui/rnRuntimeSafe';
 import { syncWidgetValue } from '../../widget/sync';
 import {
   HanjiCrossfadeStage,
@@ -182,6 +183,36 @@ export function resolveFirstMeetingSessionState(input: {
     showOverlay: canOpenNow,
     nextLatched: input.latched || canOpenNow,
   };
+}
+
+/** [Wave 2A R2 M-1] 첫 만남 두루마리 노출 중에는 낙관 해금 알림 자동 소멸 타이머를 보류한다 */
+export function shouldArmSealUnlockDismissTimer(input: {
+  readonly effectiveQuiet: boolean;
+  readonly view: Phase1ViewMode;
+  readonly showOnboardingOverlay: boolean;
+  readonly latestUnlockedSealId: InkSealId | null;
+}): boolean {
+  return (
+    !input.effectiveQuiet &&
+    input.view === 'maru' &&
+    !input.showOnboardingOverlay &&
+    input.latestUnlockedSealId !== null
+  );
+}
+
+export type Phase1HardwareBackAction =
+  | 'close_replay_onboarding'
+  | 'return_to_maru'
+  | 'passthrough';
+
+/** [Wave 2A R2 M-3] Android 하드웨어 뒤로가기 동작 판정: 리플레이 닫기 -> 하위 뷰에서 마루 복귀 -> 마루에서 OS 전달 */
+export function resolvePhase1HardwareBackAction(input: {
+  readonly view: Phase1ViewMode;
+  readonly replayOnboardingOpen: boolean;
+}): Phase1HardwareBackAction {
+  if (input.replayOnboardingOpen) return 'close_replay_onboarding';
+  if (input.view !== 'maru') return 'return_to_maru';
+  return 'passthrough';
 }
 
 export interface Phase1RaisingShellProps {
@@ -315,6 +346,52 @@ export function Phase1RaisingShell({
     return () => undefined;
   }, [effectiveQuiet, view]);
 
+  // [Wave 2A R2 H-3] Clear replay onboarding session immediately when quiet/K3 activates (no zombie re-appearance)
+  useEffect(() => {
+    if (effectiveQuiet && replayOnboardingSession !== null) {
+      setReplayOnboardingSession(null);
+    }
+    return () => undefined;
+  }, [effectiveQuiet, replayOnboardingSession]);
+
+  // [Wave 2A R2 M-3] Android hardware BackHandler: close replay or return from subviews to maru without exiting app
+  const backStateRef = useRef<{
+    readonly view: Phase1ViewMode;
+    readonly replayOpen: boolean;
+  }>({ view, replayOpen: replayOnboardingSession !== null });
+  backStateRef.current = { view, replayOpen: replayOnboardingSession !== null };
+
+  useEffect(() => {
+    if (getSafePlatformOS() !== 'android') {
+      return () => undefined;
+    }
+    const bh = getSafeBackHandler();
+    if (!bh) {
+      return () => undefined;
+    }
+    const sub = bh.addEventListener('hardwareBackPress', () => {
+      const action = resolvePhase1HardwareBackAction({
+        view: backStateRef.current.view,
+        replayOnboardingOpen: backStateRef.current.replayOpen,
+      });
+      if (action === 'close_replay_onboarding') {
+        setReplayOnboardingSession(null);
+        return true;
+      }
+      if (action === 'return_to_maru') {
+        if (backStateRef.current.view === 'postcard') {
+          setLastReceipt(null);
+        }
+        setView('maru');
+        return true;
+      }
+      return false;
+    });
+    return () => {
+      sub.remove();
+    };
+  }, []);
+
   useEffect(
     () => () => {
       if (ownedChoreographerRef.current) {
@@ -396,19 +473,6 @@ export function Phase1RaisingShell({
 
   const { enterMaru, recordNightSlumber, dismissSealNotice } = raising;
   const latestUnlockedSealId = raising.latestUnlockedSeal?.id ?? null;
-
-  // Auto-settle hanji ink seal unlock ribbon after calm viewing window (4.6s) without blocking 1-tap dismiss
-  useEffect(() => {
-    if (effectiveQuiet || view !== 'maru' || !latestUnlockedSealId) {
-      return () => undefined;
-    }
-    const id = setTimeout(() => {
-      dismissSealNotice();
-    }, MIDS_DURATIONS.webGreetingHold);
-    return () => {
-      clearTimeout(id);
-    };
-  }, [effectiveQuiet, view, latestUnlockedSealId, dismissSealNotice]);
   const liveNowMsRef = useRef(liveNowMs);
   liveNowMsRef.current = liveNowMs;
   const lastMaruEvalKeyRef = useRef<string | null>(null);
@@ -582,6 +646,27 @@ export function Phase1RaisingShell({
     onboardingDecision.showOverlay ||
     (!effectiveQuiet && view === 'maru' && replayOnboardingSession !== null);
 
+  // [Wave 2A R2 M-1] Auto-settle hanji ink seal unlock ribbon after calm viewing window (4.6s),
+  // paused while FirstMeetingScrollOverlay is open so the first seal notice never evaporates behind the scroll.
+  useEffect(() => {
+    if (
+      !shouldArmSealUnlockDismissTimer({
+        effectiveQuiet,
+        view,
+        showOnboardingOverlay,
+        latestUnlockedSealId,
+      })
+    ) {
+      return () => undefined;
+    }
+    const id = setTimeout(() => {
+      dismissSealNotice();
+    }, MIDS_DURATIONS.webGreetingHold);
+    return () => {
+      clearTimeout(id);
+    };
+  }, [effectiveQuiet, view, showOnboardingOverlay, latestUnlockedSealId, dismissSealNotice]);
+
   const firstMeetingClockNow = (): number =>
     initialNowMs !== undefined
       ? initialNowMs + Math.max(0, Date.now() - mountedWallMsRef.current)
@@ -607,6 +692,19 @@ export function Phase1RaisingShell({
     if (tr.effect.type === 'actionApplied' && tr.effect.ok && tr.effect.result) {
       setReactionLine(localizeActionReaction(id, activeLocale));
     }
+  };
+
+  // [Wave 2A R2 H-3] Pure replay-mode callbacks: preserve visual & dialogue delight without mutating store
+  const handleReplayFirstMeetingPet = () => {
+    if (effectiveQuiet) return;
+    setCarePulseKey((k) => k + 1);
+    setReactionLine(localizeActionReaction('pat_head', activeLocale));
+  };
+
+  const handleReplayFirstMeetingTea = (id: RefreshmentId) => {
+    if (effectiveQuiet) return;
+    setRefreshmentPulseKey((k) => k + 1);
+    setReactionLine(localizeActionReaction(id, activeLocale));
   };
 
   // [M-1] toRaisingWidgetSnapshot -> syncWidgetValue 실제 위젯 동기화(clock.tzOffsetMin · locale · quiet · 밤 먹빛 유지)
@@ -970,8 +1068,12 @@ export function Phase1RaisingShell({
                 hapticsEnabled={hapticsEnabled}
                 themeMode={resolvedDayThemeMode}
                 now={firstMeetingClockNow}
-                onApplyFirstPet={handleFirstMeetingPet}
-                onApplyFirstTea={handleFirstMeetingTea}
+                onApplyFirstPet={
+                  replayOnboardingSession ? handleReplayFirstMeetingPet : handleFirstMeetingPet
+                }
+                onApplyFirstTea={
+                  replayOnboardingSession ? handleReplayFirstMeetingTea : handleFirstMeetingTea
+                }
                 onComplete={() => {
                   if (replayOnboardingSession) {
                     setReplayOnboardingSession(null);

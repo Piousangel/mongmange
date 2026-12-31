@@ -12,6 +12,7 @@ import {
   MIDS_COLORS,
   MIDS_RADIUS,
   MIDS_SPACING,
+  getMidsStateStyle,
   getMidsTheme,
   resolveMidsEasingFn,
   resolveMidsMotionSpec,
@@ -449,6 +450,15 @@ export function HanjiDreamPostcardSheet({
     setFallbackPayload(null);
   };
 
+  const pressedStyle = getMidsStateStyle('pressed', midsTheme.mode);
+  const pressedMotionStyle = (pressed: boolean) =>
+    pressed
+      ? {
+          opacity: pressedStyle.opacity,
+          transform: !reduceMotion ? [{ scale: pressedStyle.scale }] : undefined,
+        }
+      : undefined;
+
   const handleShare = () => {
     if (shareInFlightRef.current || quietRef.current) return;
     shareInFlightRef.current = true;
@@ -487,7 +497,7 @@ export function HanjiDreamPostcardSheet({
                 phase2Sensory.triggerSensory('gentle_touch', sensoryOpts);
                 onBackToMaru();
               }}
-              style={styles.backBtn}
+              style={({ pressed }) => [styles.backBtn, pressedMotionStyle(pressed)]}
               accessibilityRole="button"
               accessibilityLabel={tIn(activeLocale, 'phase1.common.backMaru')}
               testID="phase9-postcard-back-btn"
@@ -649,7 +659,11 @@ export function HanjiDreamPostcardSheet({
                 clearShareFeedback();
                 setSurfaceMode('light');
               }}
-              style={[styles.optionChip, surfaceMode === 'light' && styles.optionChipActive]}
+              style={({ pressed }) => [
+                styles.optionChip,
+                surfaceMode === 'light' && styles.optionChipActive,
+                pressedMotionStyle(pressed),
+              ]}
               accessibilityRole="button"
               accessibilityState={{ selected: surfaceMode === 'light' }}
               accessibilityLabel={tIn(activeLocale, 'phase9.postcard.surfaceLight')}
@@ -671,7 +685,11 @@ export function HanjiDreamPostcardSheet({
                 clearShareFeedback();
                 setSurfaceMode('dark');
               }}
-              style={[styles.optionChip, surfaceMode === 'dark' && styles.optionChipActive]}
+              style={({ pressed }) => [
+                styles.optionChip,
+                surfaceMode === 'dark' && styles.optionChipActive,
+                pressedMotionStyle(pressed),
+              ]}
               accessibilityRole="button"
               accessibilityState={{ selected: surfaceMode === 'dark' }}
               accessibilityLabel={tIn(activeLocale, 'phase9.postcard.surfaceDark')}
@@ -692,7 +710,7 @@ export function HanjiDreamPostcardSheet({
                 phase2Sensory.triggerSensory('gentle_touch', sensoryOpts);
                 setReplayKey((k) => k + 1);
               }}
-              style={styles.optionChip}
+              style={({ pressed }) => [styles.optionChip, pressedMotionStyle(pressed)]}
               accessibilityRole="button"
               accessibilityLabel={tIn(activeLocale, 'phase9.postcard.replayEnvelopeA11y')}
               testID="phase9-replay-envelope-btn"
@@ -722,7 +740,11 @@ export function HanjiDreamPostcardSheet({
                 setUseDefaultMark(true);
                 setSelectedSealId(null);
               }}
-              style={[styles.optionChip, useDefaultMark && styles.optionChipActive]}
+              style={({ pressed }) => [
+                styles.optionChip,
+                useDefaultMark && styles.optionChipActive,
+                pressedMotionStyle(pressed),
+              ]}
               accessibilityRole="button"
               accessibilityState={{ selected: useDefaultMark }}
               accessibilityLabel={tIn(activeLocale, 'phase9.postcard.defaultMarkChip', {
@@ -752,7 +774,11 @@ export function HanjiDreamPostcardSheet({
                     setUseDefaultMark(false);
                     setSelectedSealId(spec.id);
                   }}
-                  style={[styles.optionChip, selected && styles.optionChipActive]}
+                  style={({ pressed }) => [
+                    styles.optionChip,
+                    selected && styles.optionChipActive,
+                    pressedMotionStyle(pressed),
+                  ]}
                   accessibilityRole="button"
                   accessibilityState={{ selected }}
                   accessibilityLabel={label}
@@ -792,7 +818,11 @@ export function HanjiDreamPostcardSheet({
                     clearShareFeedback();
                     setWhisperPresetId(preset.id);
                   }}
-                  style={[styles.whisperChip, active && styles.optionChipActive]}
+                  style={({ pressed }) => [
+                    styles.whisperChip,
+                    active && styles.optionChipActive,
+                    pressedMotionStyle(pressed),
+                  ]}
                   accessibilityRole="button"
                   accessibilityState={{ selected: active }}
                   accessibilityLabel={line}
@@ -814,7 +844,7 @@ export function HanjiDreamPostcardSheet({
         <View style={styles.actionSection}>
           <Pressable
             onPress={handleShare}
-            style={styles.sharePrimaryBtn}
+            style={({ pressed }) => [styles.sharePrimaryBtn, pressedMotionStyle(pressed)]}
             accessibilityRole="button"
             accessibilityLabel={tIn(activeLocale, 'phase9.postcard.shareBtnA11y')}
             testID="phase9-postcard-share-btn"

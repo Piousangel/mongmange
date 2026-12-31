@@ -172,7 +172,7 @@ export function MaruAmbientCraftLayer({
     const b = steamB.current;
     const ma = moteA.current;
     const mb = moteB.current;
-    if (reduced || !a || !b || !ma || !mb || typeof Animated?.loop !== 'function') {
+    if (reduced || quiet || !a || !b || !ma || !mb || typeof Animated?.loop !== 'function') {
       a?.setValue(0.35);
       b?.setValue(0.2);
       ma?.setValue(0.4);
@@ -210,7 +210,7 @@ export function MaruAmbientCraftLayer({
     return () => {
       for (const anim of anims) anim.stop();
     };
-  }, [reduced]);
+  }, [reduced, quiet]);
 
   const steam1Pt = mapArtPointToCoverViewport(MARU_STEAM_ART_POINTS[0]!, viewportW, viewportH);
   const steam2Pt = mapArtPointToCoverViewport(MARU_STEAM_ART_POINTS[1]!, viewportW, viewportH);
@@ -220,7 +220,7 @@ export function MaruAmbientCraftLayer({
   const AnimView = Animated?.View ?? View;
 
   const steam1Style =
-    !reduced && steamA.current
+    !reduced && !quiet && steamA.current
       ? {
           opacity: steamA.current.interpolate({ inputRange: [0, 1], outputRange: [0.1, 0.32] }),
           transform: [
@@ -232,7 +232,7 @@ export function MaruAmbientCraftLayer({
       : { opacity: 0.16 };
 
   const steam2Style =
-    !reduced && steamB.current
+    !reduced && !quiet && steamB.current
       ? {
           opacity: steamB.current.interpolate({ inputRange: [0, 1], outputRange: [0.1, 0.28] }),
           transform: [
@@ -244,7 +244,7 @@ export function MaruAmbientCraftLayer({
       : { opacity: 0.14 };
 
   const mote1Style =
-    !reduced && moteA.current
+    !reduced && !quiet && moteA.current
       ? {
           opacity: moteA.current.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.14, 0.52, 0.18] }),
           transform: [
@@ -255,7 +255,7 @@ export function MaruAmbientCraftLayer({
       : { opacity: 0.22 };
 
   const mote2Style =
-    !reduced && moteB.current
+    !reduced && !quiet && moteB.current
       ? {
           opacity: moteB.current.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0.12, 0.44, 0.14] }),
           transform: [

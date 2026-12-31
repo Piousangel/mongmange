@@ -29,7 +29,8 @@ import {
 import { getLocale, tIn, type Locale } from '../i18n';
 import { getHanjiDepthStyles } from '../screens/phase2/AmbientCraftLayers';
 import { phase2Sensory } from '../screens/phase2/phase2Sensory';
-import { trackKeyboardLift, type KeyboardLike } from '../ui/BottomSheet/keyboardLift';
+import { trackKeyboardLift } from '../ui/BottomSheet/keyboardLift';
+import { getSafeKeyboard, getSafeWindowDimensions } from '../ui/rnRuntimeSafe';
 import { KText, SANS, SERIF, track } from '../ui/type';
 import {
   exportHanjiArchiveBackup,
@@ -170,15 +171,7 @@ export function HanjiMemoryArchiveSheet({
   const kbdTrackerRef = useRef<ReturnType<typeof trackKeyboardLift> | null>(null);
 
   useEffect(() => {
-    let kb: KeyboardLike | undefined;
-    try {
-      const rn = require('react-native') as { readonly Keyboard?: KeyboardLike };
-      if (rn?.Keyboard && typeof rn.Keyboard.addListener === 'function') {
-        kb = rn.Keyboard;
-      }
-    } catch {
-      kb = undefined;
-    }
+    const kb = getSafeKeyboard();
     if (!kb) {
       return () => undefined;
     }
@@ -188,9 +181,14 @@ export function HanjiMemoryArchiveSheet({
       onLift: setKeyboardLiftPx,
     });
     kbdTrackerRef.current = tracker;
+    const win = getSafeWindowDimensions();
+    if (win) {
+      tracker.setContainer(win.width, win.height);
+    }
     return () => {
       tracker.dispose();
       kbdTrackerRef.current = null;
+      setKeyboardLiftPx(0);
     };
   }, []);
 

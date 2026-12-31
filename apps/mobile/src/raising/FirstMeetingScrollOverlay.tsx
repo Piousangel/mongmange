@@ -9,6 +9,7 @@ import { Animated, Easing, Pressable, ScrollView, StyleSheet, View } from 'react
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   MIDS_DURATIONS,
+  getMidsStateStyle,
   getMidsTheme,
   resolveMidsEasingFn,
   resolveMidsMotionSpec,
@@ -113,6 +114,14 @@ export function FirstMeetingScrollOverlay({
   const activePalette = FIRST_MEETING_PALETTES_BY_THEME[midsTheme.mode];
   const styles = FIRST_MEETING_STYLES_BY_THEME[midsTheme.mode];
   const motionSpec = resolveMidsMotionSpec('scrollUnfold', { reduceMotion, quietMode: quiet });
+  const pressedStyle = getMidsStateStyle('pressed', midsTheme.mode);
+  const pressedMotionStyle = (pressed: boolean) =>
+    pressed
+      ? {
+          opacity: pressedStyle.opacity,
+          transform: !reduceMotion ? [{ scale: pressedStyle.scale }] : undefined,
+        }
+      : undefined;
   const effectiveHaptics = hapticsEnabled && motionSpec.hapticsAllowed;
   const safeTop = Math.max(insets.top + 12, 16);
   const safeBottom = Math.max(insets.bottom + 12, 16);
@@ -800,7 +809,7 @@ export function FirstMeetingScrollOverlay({
               <Pressable
                 onPress={handleSkip}
                 disabled={currentState.phase === 'exiting'}
-                style={styles.skipBtn}
+                style={({ pressed }) => [styles.skipBtn, pressedMotionStyle(pressed)]}
                 accessibilityRole="button"
                 accessibilityLabel={tIn(activeLocale, 'phase8.onboarding.skipA11y')}
                 testID="phase3-onboarding-skip-btn"
@@ -884,7 +893,7 @@ export function FirstMeetingScrollOverlay({
                   handlePrimaryAction();
                 }
               }}
-              style={styles.petTouchCircle}
+              style={({ pressed }) => [styles.petTouchCircle, pressedMotionStyle(pressed)]}
               accessibilityRole="button"
               accessibilityLabel={
                 currentState.stepId === 'first_pet'
@@ -981,7 +990,11 @@ export function FirstMeetingScrollOverlay({
                 (currentState.stepId === 'first_pet' && currentState.petCompleted) ||
                 (currentState.stepId === 'first_tea_to_maru' && currentState.teaOffered)
               }
-              style={[styles.primaryBtn, { backgroundColor: primaryBtnBg }]}
+              style={({ pressed }) => [
+                styles.primaryBtn,
+                { backgroundColor: primaryBtnBg },
+                pressedMotionStyle(pressed),
+              ]}
               accessibilityRole="button"
               accessibilityLabel={primaryA11yLabel}
               testID="phase8-step-primary-btn"

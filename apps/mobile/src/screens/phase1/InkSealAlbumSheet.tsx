@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  getMidsStateStyle,
   getMidsTheme,
   resolveMidsMotionSpec,
   type MidsThemeBundle,
@@ -74,6 +75,14 @@ export function InkSealAlbumSheet({
   const styles = SEAL_ALBUM_STYLES_BY_THEME[midsTheme.mode];
   const depthStyles = getHanjiDepthStyles(midsTheme.mode);
   const motionSpec = resolveMidsMotionSpec('sealStamp', { reduceMotion, quietMode: quiet });
+  const pressedStyle = getMidsStateStyle('pressed', midsTheme.mode);
+  const pressedMotionStyle = (pressed: boolean) =>
+    pressed
+      ? {
+          opacity: pressedStyle.opacity,
+          transform: !reduceMotion ? [{ scale: pressedStyle.scale }] : undefined,
+        }
+      : undefined;
   const effectiveHaptics = hapticsEnabled && motionSpec.hapticsAllowed;
   const topOffset = Math.max(insets.top + 10, 58);
   const bottomOffset = Math.max(insets.bottom + 14, 38);
@@ -111,7 +120,7 @@ export function InkSealAlbumSheet({
                 });
                 onBackToMaru();
               }}
-              style={styles.backBtn}
+              style={({ pressed }) => [styles.backBtn, pressedMotionStyle(pressed)]}
               hitSlop={4}
               accessibilityRole="button"
               accessibilityLabel={t('phase1.common.backMaru')}
@@ -189,7 +198,11 @@ export function InkSealAlbumSheet({
                             setStampPulseKey((k) => k + 1);
                           }
                         }}
-                        style={[styles.sealCell, active && styles.sealCellSelected]}
+                        style={({ pressed }) => [
+                          styles.sealCell,
+                          active && styles.sealCellSelected,
+                          pressedMotionStyle(pressed),
+                        ]}
                         accessibilityRole="button"
                         accessibilityState={{ selected: active }}
                         accessibilityLabel={t('phase4.seals.cellA11y', {

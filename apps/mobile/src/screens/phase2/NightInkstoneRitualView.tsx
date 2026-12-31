@@ -53,7 +53,8 @@ import {
   InkGrindLivingTrailLayer,
 } from '../../raising/LivingStagingOverlay';
 import { useLivingMotion } from '../../raising/useLivingMotion';
-import { trackKeyboardLift, type KeyboardLike } from '../../ui/BottomSheet/keyboardLift';
+import { trackKeyboardLift } from '../../ui/BottomSheet/keyboardLift';
+import { getSafeKeyboard } from '../../ui/rnRuntimeSafe';
 import { KText, SANS, SERIF, track } from '../../ui/type';
 import {
   InkstoneWatercolorBloomLayer,
@@ -159,19 +160,17 @@ export function NightInkstoneRitualView({
   const [inkwellPressed, setInkwellPressed] = useState<boolean>(false);
   const [keyboardLiftPx, setKeyboardLiftPx] = useState<number>(0);
   const kbdTrackerRef = useRef<ReturnType<typeof trackKeyboardLift> | null>(null);
+  const viewportDimsRef = useRef<{ readonly w: number; readonly h: number }>({
+    w: viewportW,
+    h: viewportH,
+  });
+  viewportDimsRef.current = { w: viewportW, h: viewportH };
   const lastRubAtRef = useRef<number>(0);
 
-  // Android 15+/edge-to-edge & iOS IME keyboard lift so whisper input + vermilion seal stay unobstructed
+  // Android 15+/edge-to-edge & iOS IME keyboard lift so whisper input + vermilion seal stay unobstructed.
+  // Keep [] deps so Android window resize never recreates the tracker or strands keyboardLiftPx > 0.
   useEffect(() => {
-    let kb: KeyboardLike | undefined;
-    try {
-      const rn = require('react-native') as { readonly Keyboard?: KeyboardLike };
-      if (rn?.Keyboard && typeof rn.Keyboard.addListener === 'function') {
-        kb = rn.Keyboard;
-      }
-    } catch {
-      kb = undefined;
-    }
+    const kb = getSafeKeyboard();
     if (!kb) {
       return () => undefined;
     }
@@ -181,11 +180,16 @@ export function NightInkstoneRitualView({
       onLift: setKeyboardLiftPx,
     });
     kbdTrackerRef.current = tracker;
-    tracker.setContainer(viewportW, viewportH);
+    tracker.setContainer(viewportDimsRef.current.w, viewportDimsRef.current.h);
     return () => {
       tracker.dispose();
       kbdTrackerRef.current = null;
+      setKeyboardLiftPx(0);
     };
+  }, []);
+
+  useEffect(() => {
+    kbdTrackerRef.current?.setContainer(viewportW, viewportH);
   }, [viewportW, viewportH]);
 
   // MIDS v1.0 3-Stage Inkstone Staging Animated Values (useNativeDriver: true only: scaleX, scaleY, opacity)
