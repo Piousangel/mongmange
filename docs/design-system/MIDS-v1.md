@@ -1,9 +1,9 @@
-# MIDS v1.1 — Mongmange Hanji Ink Living Design & Motion System
+# MIDS v1.2 — Mongmange Hanji Ink Living Design & Motion System
 
-> **버전**: `1.1.0` (`MIDS_VERSION = '1.1.0'`)  
-> **정본 SSOT 코드**: [`apps/mobile/src/design-system/midsTokens.ts`](../../apps/mobile/src/design-system/midsTokens.ts) · [`apps/mobile/src/design-system/midsMotion.ts`](../../apps/mobile/src/design-system/midsMotion.ts) · [`apps/mobile/src/design-system/midsDriftScanner.ts`](../../apps/mobile/src/design-system/midsDriftScanner.ts)  
-> **실배선 완료 화면 (v1.0 + v1.1 전 7화면/레이어)**: [`NightInkstoneRitualView.tsx`](../../apps/mobile/src/screens/phase2/NightInkstoneRitualView.tsx) · [`AmbientCraftLayers.tsx`](../../apps/mobile/src/screens/phase2/AmbientCraftLayers.tsx) · [`MaruHomeView.tsx`](../../apps/mobile/src/screens/phase1/MaruHomeView.tsx) · [`NightHanjiSlumberView.tsx`](../../apps/mobile/src/screens/phase2/NightHanjiSlumberView.tsx) · [`HanjiDreamPostcardSheet.tsx`](../../apps/mobile/src/raising/HanjiDreamPostcardSheet.tsx) · [`HanjiMemoryArchiveSheet.tsx`](../../apps/mobile/src/raising/HanjiMemoryArchiveSheet.tsx) · [`LivingStagingOverlay.tsx`](../../apps/mobile/src/raising/LivingStagingOverlay.tsx)  
-> **철학**: 금융 유틸리티형 시스템(TDS)의 정밀한 토큰·물리 규율을 기반으로, **한지(Hanji)·먹물(Sumi Ink)·돌벼루(Inkstone)·인주(Vermilion Seal)**의 촉각적 물성과 3단계 서사 연출 아크(Anticipation → Impact → Settle)를 단일 진실원천(SSOT)으로 규격화한다.
+> **버전**: `1.2.0` (`MIDS_VERSION = '1.2.0'`)  
+> **정본 SSOT 코드**: [`apps/mobile/src/design-system/midsTokens.ts`](../../apps/mobile/src/design-system/midsTokens.ts) · [`apps/mobile/src/design-system/midsMotion.ts`](../../apps/mobile/src/design-system/midsMotion.ts) · [`apps/mobile/src/design-system/midsDriftScanner.ts`](../../apps/mobile/src/design-system/midsDriftScanner.ts) · [`apps/web-static/scripts/mids-web-tokens.mjs`](../../apps/web-static/scripts/mids-web-tokens.mjs)  
+> **실배선 완료 화면 (v1.0 + v1.1 + v1.2 모바일 전 12화면/레이어 + `mongmang.ink` 웹)**: [`NightInkstoneRitualView.tsx`](../../apps/mobile/src/screens/phase2/NightInkstoneRitualView.tsx) · [`AmbientCraftLayers.tsx`](../../apps/mobile/src/screens/phase2/AmbientCraftLayers.tsx) · [`MaruHomeView.tsx`](../../apps/mobile/src/screens/phase1/MaruHomeView.tsx) · [`NightHanjiSlumberView.tsx`](../../apps/mobile/src/screens/phase2/NightHanjiSlumberView.tsx) · [`HanjiDreamPostcardSheet.tsx`](../../apps/mobile/src/raising/HanjiDreamPostcardSheet.tsx) · [`HanjiMemoryArchiveSheet.tsx`](../../apps/mobile/src/raising/HanjiMemoryArchiveSheet.tsx) · [`LivingStagingOverlay.tsx`](../../apps/mobile/src/raising/LivingStagingOverlay.tsx) · [`BojagiOutingView.tsx`](../../apps/mobile/src/screens/phase1/BojagiOutingView.tsx) · [`InkSealAlbumSheet.tsx`](../../apps/mobile/src/screens/phase1/InkSealAlbumSheet.tsx) · [`RefreshmentCareSheet.tsx`](../../apps/mobile/src/screens/phase1/RefreshmentCareSheet.tsx) · [`GrowthBranchesView.tsx`](../../apps/mobile/src/screens/phase1/GrowthBranchesView.tsx) · [`FirstMeetingScrollOverlay.tsx`](../../apps/mobile/src/raising/FirstMeetingScrollOverlay.tsx) · [`apps/web-static`](../../apps/web-static)  
+> **철학**: 금융 유틸리티형 시스템(TDS)의 정밀한 토큰·물리 규율을 기반으로, **한지(Hanji)·먹물(Sumi Ink)·돌벼루(Inkstone)·인주(Vermilion Seal)**의 촉각적 물성과 3단계 서사 연출 아크(Anticipation → Impact → Settle)를 모바일과 웹(`mongmang.ink`) 단일 진실원천(SSOT)으로 규격화한다.
 
 ---
 
@@ -276,3 +276,70 @@ MIDS v1.0의 Blind Spot으로 남겨두었던 Phase 1/2/6/7/9 핵심 5개 화면
 | `raising/HanjiMemoryArchiveSheet.tsx` | **58건** | **0건** | `PHASE1_PALETTE`·`STAMP_VERMILION_HEX` 전수 제거, K3 `109` 버튼 `state.crisis109`+`ink.onAccent`(`15.86:1` Light / `15.20:1` Dark AAA), `MIDS_DURATIONS.staggerReducedCap` 및 양테마 지원 |
 | `raising/LivingStagingOverlay.tsx` | **19건** | **0건** | 원시 `rgba` 11건·`STAMP_VERMILION_HEX` 2건·매직 duration 6건 전수 제거, `MIDS_COLORS[mode].ambient.*`·`formatMidsRgba`·`MIDS_DURATIONS.*`·`resolveMidsEasingFn` 완전 이관 |
 | **합계 (5화면)** | **167건 RED** | **0건 GREEN** | **OKLCH 100/100 PASS · 2중 알파 WCAG 2.1 248/248 PASS (`0 FAIL`)** |
+
+---
+
+## 5. MIDS v1.2 이관 부록 (`MIDS_VERSION = '1.2.0'` — 잔여 5개 보조 시트 + Sprint 2 Low 3건 + `mongmang.ink` 웹 정합)
+
+MIDS v1.1 이후 남아있던 5개 보조 시트·서브화면(`BojagiOutingView.tsx`, `InkSealAlbumSheet.tsx`, `RefreshmentCareSheet.tsx`, `GrowthBranchesView.tsx`, `FirstMeetingScrollOverlay.tsx`)을 MIDS v1.2 SSOT로 전면 이관하여 모바일 Phase 1~9 전 13개 라이브 감사 파일 드리프트 **0건**을 완결하고, Sprint 2 QA 경미 관찰 3건(`L-1` 멀티라인 삼항·`Animated.delay` 스캐너 보강, `L-2` `MaruAmbientCraftLayer`/`SlumberAtmosphereLayer` `themeMode` 연동, `L-3` `Phase1RaisingShell` 전역 `themeMode` 전파 및 `HanjiMemoryArchiveSheet` 3px 장식 바 테마 동기화)을 일괄 해소했다. 동시에 공식 웹 `mongmang.ink`(`apps/web-static`)의 Light Hanji / Dark Night Ink OKLCH 컬러와 모션 타이밍·이징을 MIDS v1.2 SSOT와 1:1 정합시켰다.
+
+### 5.1 MIDS v1.2 신규 두루마리 공예 앰비언트 토큰 10종 (`MIDS_COLORS[mode].ambient.*` · 총 100 → 110종)
+
+| 토큰 키 (`ambient.*`) | Light Hanji Hex / RGBA | Light OKLCH | Dark Night Ink Hex / RGBA | Dark OKLCH | 용도 |
+|---|---|---|---|---|---|
+| `scrollRollerWood` | `#6B4A2E` | `oklch(0.4387 0.0613 60.52)` | `#82603E` | `oklch(0.5160 0.0658 65.49)` | 첫 만남 한지 두루마리 목재 축 |
+| `scrollRollerCap` | `#9E7340` | `oklch(0.5880 0.0868 69.45)` | `#B88E56` | `oklch(0.6744 0.0893 73.29)` | 두루마리 축 양끝 금빛 마개 |
+| `mongCheekBlush` | `#C96D57` | `oklch(0.6348 0.1217 34.48)` | `#E08974` | `oklch(0.7165 0.1116 34.37)` | 첫 만남 몽망이 미세 온기 홍조 |
+| `scrollRippleWash` | `rgba(214, 154, 74, 0.14)` | `oklch(0.7290 0.1201 71.69 / 0.14)` | `rgba(227, 191, 133, 0.18)` | `oklch(0.8227 0.0854 79.05 / 0.18)` | 첫 쓰다듬기 먹물 파동 링 내부 워시 |
+| `scrollStageAura` | `rgba(232, 185, 120, 0.18)` | `oklch(0.8137 0.0987 74.66 / 0.18)` | `rgba(227, 191, 133, 0.16)` | `oklch(0.8227 0.0854 79.05 / 0.16)` | 첫 만남 원형 한지 무대 햇살 아우라 |
+
+### 5.2 MIDS v1.2 신규 지속시간 토큰 15종 (`MIDS_DURATIONS` 총 42종 → 57종)
+
+| 지속시간 토큰 (`MIDS_DURATIONS.*`) | 값 (ms) | 사용처 (모바일 보조 시트 / `mongmang.ink` 웹) |
+|---|---:|---|
+| `webCopyRetrigger` | `20` | `mongmang.ink` `/recruit/` 초대 복사 연타 시 SVG 스트로크 재트리거 틱 |
+| `scrollExitDelayReduced` | `30` | `FirstMeetingScrollOverlay` 감속 모드 퇴장 페이드 지연 |
+| `scrollStretchDelay` | `80` | `FirstMeetingScrollOverlay` 1단계 기지개 시작 오프셋 |
+| `scrollExitDelayNormal` | `120` | `FirstMeetingScrollOverlay` 일반 모드 퇴장 페이드 지연 |
+| `scrollExitFadeMin` | `120` | `FirstMeetingScrollOverlay` 퇴장 페이드 최소 시간 하한 |
+| `refreshmentOfferSettle` | `210` | `RefreshmentCareSheet` 다과 제공 스프링 이후 안착 |
+| `scrollEarPerkRise` | `210` | `FirstMeetingScrollOverlay` 1단계 귀 쫑긋 상승 |
+| `scrollTeaBounceRise` | `210` | `FirstMeetingScrollOverlay` 3단계 유자차 탄성 상승 |
+| `scrollEarPerkSettle` | `240` | `FirstMeetingScrollOverlay` 1단계 귀 안착 |
+| `scrollTeaBounceSettle` | `260` | `FirstMeetingScrollOverlay` 3단계 유자차 탄성 안착 |
+| `webCopyCheckDraw` | `340` | `mongmang.ink` `/recruit/` 체크마크 SVG `stroke-dashoffset` 드로우 |
+| `webHeroCooldown` | `420` | `mongmang.ink` 히어로 `petSquash` 3단계 합(`65+165+190ms`) 쿨다운 |
+| `webRevealFade` | `520` | `mongmang.ink` 한지 카드 IntersectionObserver 스크롤 리빌 |
+| `webToastReset` | `2800` | `mongmang.ink` `/recruit/` 복사 완료 토스트 유지 시간 |
+| `webGreetingHold` | `4600` | `mongmang.ink` 히어로 몽망이 5종 인사 말풍선 유지 시간 |
+
+### 5.3 잔여 5개 보조 시트 전면 이관 요약 표
+
+| 대상 화면 (`apps/mobile/src/`) | Fail-Before-Fix RED | MIDS v1.2 GREEN | 핵심 이관 내역 |
+|---|---:|---:|---|
+| `screens/phase1/BojagiOutingView.tsx` | **52건** | **0건** | `BojagiOutingView` + `OutingReturnPostcardView` 양테마 지원, `PHASE1_PALETTE`·`STAMP_VERMILION_HEX` 제거, `getHanjiDepthStyles(mode)`·`border.default`(SC 1.4.11)·`effectiveHaptics` 정합 |
+| `screens/phase1/InkSealAlbumSheet.tsx` | **29건** | **0건** | `spec.inkHex` → `paletteToken` 기반 양테마 AAA 먹빛(`8.52:1~15.86:1`), 원시 `rgba` 제거, 빈 자리 `surface.inkwell`+`border.default` 전환 |
+| `screens/phase1/RefreshmentCareSheet.tsx` | **18건** | **0건** | 매직 `duration: 210` → `MIDS_DURATIONS.refreshmentOfferSettle`, 원시 `rgba` → `ambient.teaWarmthHalo`, 양테마 `surface.overlay` 정합 |
+| `screens/phase1/GrowthBranchesView.tsx` | **33건** | **0건** | `PHASE1_BRANCH_COLORS`·`PHASE1_PALETTE` 제거 → `MIDS_STONE_INKS[mode]`/`accent.vermilion` 양테마 매핑, 친밀도 도트·전환 버튼 `border.default`(SC 1.4.11) |
+| `raising/FirstMeetingScrollOverlay.tsx` | **28건** | **0건** | `FIRST_MEETING_PALETTE`를 `MIDS_COLORS` SSOT 파생 구조로 전환(하위호환 export 유지), 매직 duration·`Animated.delay` 8건 → `MIDS_DURATIONS.*`, `resolveMidsEasingFn('hanjiOut')`, StrictMode·R2-M1·`locale='en'` 100% 무회귀 |
+| **합계 (잔여 5시트 / 전 13파일)** | **160건 RED** | **0건 GREEN** | **OKLCH 110/110 PASS · 2중 알파 WCAG 2.1 전수 PASS (`0 FAIL`)** |
+
+### 5.4 `mongmang.ink` (`apps/web-static`) MIDS v1.2 OKLCH & 모션 1:1 정합표
+
+[`apps/web-static/scripts/mids-web-tokens.mjs`](../../apps/web-static/scripts/mids-web-tokens.mjs)와 [`apps/web-static/__tests__/mids-web-parity.test.mjs`](../../apps/web-static/__tests__/mids-web-parity.test.mjs)가 `midsTokens.ts`·`midsMotion.ts`와 웹 산출물 간 1:1 정합을 CI에서 자동 강제한다(이관 전 **342건 RED** → 이관 후 **0건 GREEN**).
+
+| CSS 커스텀 프로퍼티 / JS 상수 | MIDS SSOT 키 | Light Hanji 값 (sRGB · OKLCH) | Dark Night Ink 값 (sRGB · OKLCH) |
+|---|---|---|---|
+| `--paper` / `--paper-oklch` / `theme-color` | `surface.paper` | `#F6F0E4` · `oklch(0.9565 0.0172 84.59)` | `#121826` · `oklch(0.2103 0.0294 266.12)` |
+| `--paper-deep` / `--paper-deep-oklch` | `surface.inkwell` | `#EFE7D9` · `oklch(0.9305 0.0206 81.78)` | `#0C101B` · `oklch(0.1748 0.0238 268.54)` |
+| `--card` / `--card-oklch` | `surface.hanjiCard` | `#FCF9F2` · `oklch(0.9825 0.0098 87.47)` | `#1A2236` · `oklch(0.2546 0.0397 266.94)` |
+| `--ink` / `--ink-oklch` | `ink.primary` | `#1F1B18` · `oklch(0.2256 0.0085 59.21)` | `#F3EDE0` · `oklch(0.9473 0.0184 86.15)` |
+| `--soft` / `--soft-oklch` | `ink.secondary` | `#433A31` · `oklch(0.3550 0.0197 67.12)` | `#D6CEBE` · `oklch(0.8535 0.0235 84.59)` |
+| `--muted` / `--muted-oklch` | `ink.muted` | `#51463C` · `oklch(0.4022 0.0221 64.42)` | `#CAC1B0` · `oklch(0.8136 0.0254 83.41)` |
+| `--line` | `border.rule` | `rgba(43,36,30,.28)` | `rgba(243,237,224,.22)` |
+| `--ui-border` / `--ui-border-oklch` | `border.default` | `#7A6D5E` · `oklch(0.5425 0.0279 71.17)` | `#8A93A6` · `oklch(0.6623 0.0301 265.35)` |
+| `--seal` / `--seal-oklch` | `accent.vermilion` | `#852618` · `oklch(0.4160 0.1321 31.34)` | `#FAA99A` · `oklch(0.8098 0.0988 30.90)` |
+| `--focus` / `--focus-oklch` | `accent.ember` | `#663F0E` · `oklch(0.4049 0.0814 66.72)` | `#E3BF85` · `oklch(0.8227 0.0854 79.05)` |
+| `--pine` / `--pine-oklch` | `accent.pine` | `#234D41` · `oklch(0.3860 0.0518 172.55)` | `#8CD1BA` · `oklch(0.8082 0.0772 171.38)` |
+| `--ease-hanji` / `--ease-ink` / `--ease-seal` | `MIDS_EASINGS` | `cubic-bezier(.22,1,.36,1)` / `(.16,.84,.44,1)` / `(.34,1.32,.64,1)` | 동일 |
+| `hero-staging.js` `T.{a,i,s,cd,r,h,t,re}` | `MIDS_DURATIONS` | `65 / 165 / 190 / 420 / 640 / 4600 / 2800 / 20 ms` | 동일 (`<= 12,288B`) |

@@ -1,11 +1,11 @@
-// MIDS v1.1 (Mongmange Ink & Hanji Living Design System) — Single Source of Truth Tokens.
+// MIDS v1.2 (Mongmange Ink & Hanji Living Design System) — Single Source of Truth Tokens.
 // - 100% pure TypeScript (zero react-native static import, zero network/tracking, zero raw Hangul UI text).
 // - Every color token encodes exact Python sRGB->OKLCH perceptual coordinates + sRGB Hex, verified by
 //   WCAG 2.1 contrast audit: AAA (>= 7.0:1) for all text/accent/state/stone pairings across paper, hanjiCard,
 //   inkwell, and alpha-composited ribbon/input/overlay + innerHighlight, plus SC 1.4.11 (>= 3.0:1) for borders.
 // - Strict anti-AI-slop discipline: warm hanji & sumi ink palette only, zero neon/purple gradients.
 
-export const MIDS_VERSION = '1.1.0' as const;
+export const MIDS_VERSION = '1.2.0' as const;
 export const MIDS_TOUCH_MIN = 44 as const;
 
 export const MIDS_THEME_MODES = ['light', 'dark'] as const;
@@ -91,6 +91,11 @@ export interface MidsColorPalette {
     readonly bojagiClothFill: MidsColorToken;
     readonly bojagiClothBorder: MidsColorToken;
     readonly sealBleedWash: MidsColorToken;
+    readonly scrollRollerWood: MidsColorToken;
+    readonly scrollRollerCap: MidsColorToken;
+    readonly mongCheekBlush: MidsColorToken;
+    readonly scrollRippleWash: MidsColorToken;
+    readonly scrollStageAura: MidsColorToken;
   };
 }
 
@@ -154,6 +159,11 @@ export const MIDS_COLORS: Readonly<Record<MidsThemeMode, MidsColorPalette>> = {
       bojagiClothFill: { hex: 'rgba(182, 134, 96, 0.34)', oklch: 'oklch(0.6581 0.0790 59.20 / 0.34)', l: 0.6581, c: 0.079, h: 59.2, alpha: 0.34 },
       bojagiClothBorder: { hex: 'rgba(133, 38, 24, 0.28)', oklch: 'oklch(0.4160 0.1321 31.34 / 0.28)', l: 0.416, c: 0.1321, h: 31.34, alpha: 0.28 },
       sealBleedWash: { hex: 'rgba(133, 38, 24, 0.14)', oklch: 'oklch(0.4160 0.1321 31.34 / 0.14)', l: 0.416, c: 0.1321, h: 31.34, alpha: 0.14 },
+      scrollRollerWood: { hex: '#6B4A2E', oklch: 'oklch(0.4387 0.0613 60.52)', l: 0.4387, c: 0.0613, h: 60.52 },
+      scrollRollerCap: { hex: '#9E7340', oklch: 'oklch(0.5880 0.0868 69.45)', l: 0.588, c: 0.0868, h: 69.45 },
+      mongCheekBlush: { hex: '#C96D57', oklch: 'oklch(0.6348 0.1217 34.48)', l: 0.6348, c: 0.1217, h: 34.48 },
+      scrollRippleWash: { hex: 'rgba(214, 154, 74, 0.14)', oklch: 'oklch(0.7290 0.1201 71.69 / 0.14)', l: 0.729, c: 0.1201, h: 71.69, alpha: 0.14 },
+      scrollStageAura: { hex: 'rgba(232, 185, 120, 0.18)', oklch: 'oklch(0.8137 0.0987 74.66 / 0.18)', l: 0.8137, c: 0.0987, h: 74.66, alpha: 0.18 },
     },
   },
   dark: {
@@ -215,6 +225,11 @@ export const MIDS_COLORS: Readonly<Record<MidsThemeMode, MidsColorPalette>> = {
       bojagiClothFill: { hex: 'rgba(227, 191, 133, 0.28)', oklch: 'oklch(0.8227 0.0854 79.05 / 0.28)', l: 0.8227, c: 0.0854, h: 79.05, alpha: 0.28 },
       bojagiClothBorder: { hex: 'rgba(250, 169, 154, 0.30)', oklch: 'oklch(0.8098 0.0988 30.90 / 0.30)', l: 0.8098, c: 0.0988, h: 30.9, alpha: 0.3 },
       sealBleedWash: { hex: 'rgba(250, 169, 154, 0.16)', oklch: 'oklch(0.8098 0.0988 30.90 / 0.16)', l: 0.8098, c: 0.0988, h: 30.9, alpha: 0.16 },
+      scrollRollerWood: { hex: '#82603E', oklch: 'oklch(0.5160 0.0658 65.49)', l: 0.516, c: 0.0658, h: 65.49 },
+      scrollRollerCap: { hex: '#B88E56', oklch: 'oklch(0.6744 0.0893 73.29)', l: 0.6744, c: 0.0893, h: 73.29 },
+      mongCheekBlush: { hex: '#E08974', oklch: 'oklch(0.7165 0.1116 34.37)', l: 0.7165, c: 0.1116, h: 34.37 },
+      scrollRippleWash: { hex: 'rgba(227, 191, 133, 0.18)', oklch: 'oklch(0.8227 0.0854 79.05 / 0.18)', l: 0.8227, c: 0.0854, h: 79.05, alpha: 0.18 },
+      scrollStageAura: { hex: 'rgba(227, 191, 133, 0.16)', oklch: 'oklch(0.8227 0.0854 79.05 / 0.16)', l: 0.8227, c: 0.0854, h: 79.05, alpha: 0.16 },
     },
   },
 };

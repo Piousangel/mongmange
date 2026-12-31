@@ -5,6 +5,11 @@
 import { useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  getMidsTheme,
+  resolveMidsMotionSpec,
+  type MidsThemeMode,
+} from '../../design-system';
 import { getLocale, t, type Locale } from '../../i18n';
 import {
   BOJAGI_PROP_IDS,
@@ -12,7 +17,6 @@ import {
   OUTING_DESTINATION_IDS,
   REFRESHMENT_IDS,
   SEAL_CORNER_POSITIONS,
-  STAMP_VERMILION_HEX,
   getInkSealTitle,
   getSealCornerLabel,
   ritualChoreographer,
@@ -38,9 +42,9 @@ import {
 } from '../../raising/LivingStagingOverlay';
 import { useLivingMotion } from '../../raising/useLivingMotion';
 import { KText, SANS, SERIF, track } from '../../ui/type';
-import { HANJI_DEPTH_STYLES, VermilionSealButton } from '../phase2/AmbientCraftLayers';
+import { VermilionSealButton, getHanjiDepthStyles } from '../phase2/AmbientCraftLayers';
 import { phase2Sensory } from '../phase2/phase2Sensory';
-import { PHASE1_PALETTE, getOutingPostcardImage, getPhase1SceneSource } from './phase1Assets';
+import { getOutingPostcardImage, getPhase1SceneSource } from './phase1Assets';
 import {
   localizeCastName,
   localizeDestinationMeta,
@@ -104,6 +108,7 @@ export interface BojagiOutingViewProps {
   readonly hapticsEnabled?: boolean;
   readonly choreographer?: RitualChoreographer;
   readonly diurnalHourOrPhase?: number | string;
+  readonly themeMode?: MidsThemeMode;
   readonly locale?: Locale;
   readonly onDepartOuting: (
     snackId: RefreshmentId,
@@ -125,6 +130,7 @@ export function BojagiOutingView({
   hapticsEnabled = true,
   choreographer,
   diurnalHourOrPhase = 'day',
+  themeMode = 'light',
   locale,
   onDepartOuting,
   onClaimOuting,
@@ -133,6 +139,11 @@ export function BojagiOutingView({
 }: BojagiOutingViewProps) {
   const insets = useSafeAreaInsets();
   const activeLocale = locale ?? getLocale();
+  const midsTheme = getMidsTheme(themeMode);
+  const styles = BOJAGI_STYLES_BY_THEME[midsTheme.mode];
+  const depthStyles = getHanjiDepthStyles(midsTheme.mode);
+  const motionSpec = resolveMidsMotionSpec('sealStamp', { reduceMotion, quietMode: quiet });
+  const effectiveHaptics = hapticsEnabled && motionSpec.hapticsAllowed;
   const topOffset = Math.max(insets.top + 10, 58);
   const bottomOffset = Math.max(insets.bottom + 14, 38);
 
@@ -154,7 +165,7 @@ export function BojagiOutingView({
   });
 
   const handleSelectDest = (dest: OutingDestinationId) => {
-    phase2Sensory.triggerSensory('stone_select', { quiet, audioEnabled, hapticsEnabled });
+    phase2Sensory.triggerSensory('stone_select', { quiet, audioEnabled, hapticsEnabled: effectiveHaptics });
     livingMotion.triggerBojagiPhase('packing', 2, false);
     setSelectedDest(dest);
     setSnackId(DEFAULT_PAIR_BY_DEST[dest].snack);
@@ -162,14 +173,14 @@ export function BojagiOutingView({
   };
 
   const handleCycleSnack = () => {
-    phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled });
+    phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled: effectiveHaptics });
     livingMotion.triggerBojagiPhase('packing', 2, false);
     const idx = REFRESHMENT_IDS.indexOf(snackId);
     setSnackId(REFRESHMENT_IDS[(idx + 1) % REFRESHMENT_IDS.length]!);
   };
 
   const handleCycleProp = () => {
-    phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled });
+    phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled: effectiveHaptics });
     livingMotion.triggerBojagiPhase('packing', 2, false);
     const idx = BOJAGI_PROP_IDS.indexOf(propId);
     setPropId(BOJAGI_PROP_IDS[(idx + 1) % BOJAGI_PROP_IDS.length]!);
@@ -263,15 +274,16 @@ export function BojagiOutingView({
         pulseKey={livingMotion.bojagiPulseKey}
         quiet={quiet}
         reduceMotion={reduceMotion}
+        themeMode={midsTheme.mode}
       />
 
       {/* 상단 비-폼 한지 리본 (top >= 58px) */}
       <View style={[styles.topRibbonWrap, { top: topOffset }]} testID="phase1-outing-top-hud">
-        <View style={[styles.ribbonOuter, HANJI_DEPTH_STYLES.ribbonOuter]}>
-          <View style={[styles.topRibbonInner, HANJI_DEPTH_STYLES.innerHighlight]}>
+        <View style={[styles.ribbonOuter, depthStyles.ribbonOuter]}>
+          <View style={[styles.topRibbonInner, depthStyles.innerHighlight]}>
             <Pressable
               onPress={() => {
-                phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled });
+                phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled: effectiveHaptics });
                 onBackToMaru();
               }}
               style={styles.backBtn}
@@ -297,8 +309,8 @@ export function BojagiOutingView({
       {/* 하단 비-폼 행선지 선택 띠 + 보자기 꾸림 요약 + 대사 띠 + 주홍 출발 낙관 (bottom >= 38px) */}
       <View style={[styles.bottomArea, { bottom: bottomOffset }]} testID="phase1-outing-bottom">
         {/* 행선지 선택 띠 (단색 원 라디오 0건 · 주홍 점 표식) */}
-        <View style={[styles.ribbonOuter, HANJI_DEPTH_STYLES.dockOuter]}>
-          <View style={[styles.destRow, HANJI_DEPTH_STYLES.innerHighlight]} testID="phase1-outing-dest-strip">
+        <View style={[styles.ribbonOuter, depthStyles.dockOuter]}>
+          <View style={[styles.destRow, depthStyles.innerHighlight]} testID="phase1-outing-dest-strip">
             {OUTING_DESTINATION_IDS.map((destId, idx) => {
               const active = selectedDest === destId;
               return (
@@ -363,7 +375,7 @@ export function BojagiOutingView({
 
         {/* 대사 띠 + 우측 48x48 주홍 출발/수령 낙관 */}
         <View style={styles.actionRow}>
-          <View style={[styles.dialogueBox, HANJI_DEPTH_STYLES.speechElevation]}>
+          <View style={[styles.dialogueBox, depthStyles.speechElevation]}>
             <View style={styles.dialogueAccent} />
             <View style={styles.dialogueCol}>
               <KText style={styles.dialogueText} numberOfLines={1} testID="phase1-outing-dialogue">
@@ -372,7 +384,7 @@ export function BojagiOutingView({
               {showPostcardLink && (
                 <Pressable
                   onPress={() => {
-                    phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled });
+                    phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled: effectiveHaptics });
                     if (isReady) onClaimOuting();
                     else onOpenPostcard(selectedDest);
                   }}
@@ -395,8 +407,9 @@ export function BojagiOutingView({
             fontSize={13}
             quiet={quiet}
             audioEnabled={audioEnabled}
-            hapticsEnabled={hapticsEnabled}
+            hapticsEnabled={effectiveHaptics}
             reduceMotionOverride={reduceMotion}
+            themeMode={midsTheme.mode}
             skipSensory={sealAction === 'depart'}
             testID="phase1-outing-depart-seal"
           />
@@ -413,6 +426,7 @@ export interface OutingReturnPostcardViewProps {
   readonly reduceMotion?: boolean;
   readonly audioEnabled?: boolean;
   readonly hapticsEnabled?: boolean;
+  readonly themeMode?: MidsThemeMode;
   readonly locale?: Locale;
   readonly initialStampPickerOpen?: boolean;
   readonly appliedSeal?: AppliedPostcardSeal | null;
@@ -468,6 +482,7 @@ export function OutingReturnPostcardView({
   reduceMotion = false,
   audioEnabled = true,
   hapticsEnabled = true,
+  themeMode = 'light',
   locale,
   initialStampPickerOpen = false,
   appliedSeal = null,
@@ -485,6 +500,11 @@ export function OutingReturnPostcardView({
   const [stampPulseKey, setStampPulseKey] = useState<number>(appliedSeal ? 1 : 0);
   const insets = useSafeAreaInsets();
   const activeLocale = locale ?? getLocale();
+  const midsTheme = getMidsTheme(themeMode);
+  const styles = BOJAGI_STYLES_BY_THEME[midsTheme.mode];
+  const depthStyles = getHanjiDepthStyles(midsTheme.mode);
+  const motionSpec = resolveMidsMotionSpec('sealStamp', { reduceMotion, quietMode: quiet });
+  const effectiveHaptics = hapticsEnabled && motionSpec.hapticsAllowed;
   const topOffset = Math.max(insets.top + 10, 58);
   const bottomOffset = Math.max(insets.bottom + 14, 38);
 
@@ -535,6 +555,7 @@ export function OutingReturnPostcardView({
             pulseKey={stampPulseKey}
             quiet={quiet}
             reduceMotion={reduceMotion}
+            themeMode={midsTheme.mode}
           >
             <View style={styles.cornerStampWrap}>
               <View style={styles.cornerStampInner}>
@@ -549,8 +570,8 @@ export function OutingReturnPostcardView({
 
       {/* 상단 엽서 한지 리본 (top >= 58px) */}
       <View style={[styles.topRibbonWrap, { top: topOffset }]} testID="phase1-postcard-top-hud">
-        <View style={[styles.ribbonOuter, HANJI_DEPTH_STYLES.ribbonOuter]}>
-          <View style={[styles.postcardTopInner, HANJI_DEPTH_STYLES.innerHighlight]}>
+        <View style={[styles.ribbonOuter, depthStyles.ribbonOuter]}>
+          <View style={[styles.postcardTopInner, depthStyles.innerHighlight]}>
             <KText style={styles.postcardRegionText} numberOfLines={1}>
               {`${destMeta.region} · ${destMeta.name}`}
             </KText>
@@ -575,8 +596,8 @@ export function OutingReturnPostcardView({
         }}
         testID="phase1-postcard-bottom"
       >
-        <View style={[styles.ribbonOuter, HANJI_DEPTH_STYLES.dockOuter]}>
-          <View style={[styles.postcardPanelInner, HANJI_DEPTH_STYLES.innerHighlight]}>
+        <View style={[styles.ribbonOuter, depthStyles.dockOuter]}>
+          <View style={[styles.postcardPanelInner, depthStyles.innerHighlight]}>
             <KText style={styles.postcardTitle} serif="title" numberOfLines={1} testID="phase1-postcard-title">
               {postcard.title}
             </KText>
@@ -599,7 +620,7 @@ export function OutingReturnPostcardView({
                       <Pressable
                         key={corner}
                         onPress={() => {
-                          phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled });
+                          phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled: effectiveHaptics });
                           setSelectedCorner(corner);
                           if (appliedSeal && onStampPostcard) {
                             setStampPulseKey((k) => k + 1);
@@ -641,7 +662,7 @@ export function OutingReturnPostcardView({
                       <Pressable
                         key={seal.id}
                         onPress={() => {
-                          phase2Sensory.triggerSensory('seal_stamp', { quiet, audioEnabled, hapticsEnabled });
+                          phase2Sensory.triggerSensory('seal_stamp', { quiet, audioEnabled, hapticsEnabled: effectiveHaptics });
                           setStampPulseKey((k) => k + 1);
                           onStampPostcard?.(seal.id, selectedCorner);
                         }}
@@ -665,7 +686,7 @@ export function OutingReturnPostcardView({
                   {appliedSeal && onClearPostcardStamp && (
                     <Pressable
                       onPress={() => {
-                        phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled });
+                        phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled: effectiveHaptics });
                         onClearPostcardStamp();
                       }}
                       style={styles.stampClearBtn}
@@ -695,7 +716,7 @@ export function OutingReturnPostcardView({
                     {canStamp && (
                       <Pressable
                         onPress={() => {
-                          phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled });
+                          phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled: effectiveHaptics });
                           setStampPickerOpen((prev) => !prev);
                         }}
                         style={styles.postcardLinkBtn}
@@ -713,7 +734,7 @@ export function OutingReturnPostcardView({
                     {!quiet && onSharePostcard && (
                       <Pressable
                         onPress={() => {
-                          phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled });
+                          phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled: effectiveHaptics });
                           onSharePostcard();
                         }}
                         style={styles.postcardLinkBtn}
@@ -736,8 +757,9 @@ export function OutingReturnPostcardView({
                 fontSize={13}
                 quiet={quiet}
                 audioEnabled={audioEnabled}
-                hapticsEnabled={hapticsEnabled}
+                hapticsEnabled={effectiveHaptics}
                 reduceMotionOverride={reduceMotion}
+                themeMode={midsTheme.mode}
                 testID="phase1-postcard-keep-seal"
               />
             </View>
@@ -748,406 +770,414 @@ export function OutingReturnPostcardView({
   );
 }
 
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: PHASE1_PALETTE.hanji,
-    position: 'relative',
-    overflow: 'hidden',
-  },
-  sceneBg: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    width: '100%',
-    height: '100%',
-  },
-  topRibbonWrap: {
-    position: 'absolute',
-    left: 14,
-    right: 14,
-    zIndex: 5,
-  },
-  ribbonOuter: {
-    backgroundColor: PHASE1_PALETTE.hanjiSolid,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: PHASE1_PALETTE.inkRule,
-    paddingVertical: 2,
-  },
-  topRibbonInner: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: PHASE1_PALETTE.inkRuleSoft,
-    paddingHorizontal: 8,
-    paddingVertical: 5,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  backBtn: {
-    minWidth: 44,
-    minHeight: 44,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 6,
-    borderRightWidth: StyleSheet.hairlineWidth,
-    borderRightColor: PHASE1_PALETTE.inkRule,
-  },
-  backBtnText: {
-    fontFamily: SANS,
-    fontSize: 12,
-    fontWeight: '700',
-    color: PHASE1_PALETTE.ink,
-  },
-  headerCenter: {
-    flex: 1,
-    minWidth: 0,
-    gap: 2,
-  },
-  headerTitle: {
-    fontFamily: SERIF,
-    fontSize: 14,
-    color: PHASE1_PALETTE.ink,
-    letterSpacing: track.serif(14),
-  },
-  headerSub: {
-    fontFamily: SANS,
-    fontSize: 11,
-    fontWeight: '600',
-    color: PHASE1_PALETTE.inkSub,
-  },
-  bottomArea: {
-    position: 'absolute',
-    left: 14,
-    right: 14,
-    zIndex: 6,
-    gap: 7,
-  },
-  destRow: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: PHASE1_PALETTE.inkRuleSoft,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  destSlotWrap: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    minWidth: 0,
-  },
-  destVertRule: {
-    width: 1,
-    height: 18,
-    backgroundColor: PHASE1_PALETTE.inkRule,
-  },
-  destBtn: {
-    flex: 1,
-    minHeight: 44,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 4,
-    gap: 4,
-  },
-  destActiveRule: {
-    width: 28,
-    height: 1.5,
-    backgroundColor: 'transparent',
-  },
-  destActiveRuleOn: {
-    backgroundColor: PHASE1_PALETTE.seal,
-  },
-  destLabelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  vermilionDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 1,
-    backgroundColor: PHASE1_PALETTE.seal,
-    transform: [{ rotate: '45deg' }],
-  },
-  destText: {
-    fontFamily: SANS,
-    fontSize: 12,
-    fontWeight: '600',
-    color: PHASE1_PALETTE.inkSub,
-  },
-  destTextActive: {
-    fontWeight: '700',
-    color: PHASE1_PALETTE.ink,
-  },
-  packRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: PHASE1_PALETTE.hanjiRibbon,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: PHASE1_PALETTE.inkRule,
-  },
-  packItem: {
-    flex: 1,
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingHorizontal: 8,
-  },
-  packDivider: {
-    width: 1,
-    height: 16,
-    backgroundColor: PHASE1_PALETTE.inkRule,
-  },
-  packKey: {
-    fontFamily: SANS,
-    fontSize: 11,
-    fontWeight: '700',
-    color: PHASE1_PALETTE.celadon,
-  },
-  packVal: {
-    fontFamily: SERIF,
-    fontSize: 12,
-    color: PHASE1_PALETTE.ink,
-  },
-  actionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  dialogueBox: {
-    flex: 1,
-    minHeight: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: PHASE1_PALETTE.hanjiSolid,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: PHASE1_PALETTE.inkRule,
-    paddingRight: 10,
-    gap: 9,
-  },
-  dialogueAccent: {
-    width: 3,
-    alignSelf: 'stretch',
-    backgroundColor: PHASE1_PALETTE.indigo,
-  },
-  dialogueCol: {
-    flex: 1,
-    minWidth: 0,
-    paddingVertical: 6,
-    gap: 2,
-  },
-  dialogueText: {
-    fontFamily: SERIF,
-    fontSize: 13,
-    color: PHASE1_PALETTE.ink,
-    letterSpacing: track.serif(13),
-  },
-  postcardLinkBtn: {
-    minWidth: 44,
-    minHeight: 44,
-    justifyContent: 'center',
-    alignSelf: 'flex-start',
-    paddingRight: 10,
-  },
-  postcardLinkText: {
-    fontFamily: SANS,
-    fontSize: 12,
-    fontWeight: '700',
-    color: PHASE1_PALETTE.seal,
-  },
-  postcardActionRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  cornerStampHost: {
-    position: 'absolute',
-    zIndex: 7,
-  },
-  cornerStampWrap: {
-    width: 46,
-    height: 46,
-    borderRadius: 3,
-    padding: 3,
-    backgroundColor: STAMP_VERMILION_HEX,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cornerStampInner: {
-    flex: 1,
-    width: '100%',
-    borderWidth: 1,
-    borderColor: PHASE1_PALETTE.sealBorder,
-    borderRadius: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  cornerStampGlyph: {
-    fontFamily: SERIF,
-    fontSize: 14,
-    color: PHASE1_PALETTE.sealText,
-    letterSpacing: 1,
-  },
-  stampPickerBlock: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: PHASE1_PALETTE.inkRuleSoft,
-    paddingTop: 6,
-    gap: 6,
-  },
-  stampCornerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  stampCornerLabel: {
-    fontFamily: SANS,
-    fontSize: 11,
-    fontWeight: '700',
-    color: PHASE1_PALETTE.inkSub,
-  },
-  stampCornerChip: {
-    flex: 1,
-    minHeight: 44,
-    justifyContent: 'center',
-    alignItems: 'center',
-    borderBottomWidth: 1,
-    borderBottomColor: 'transparent',
-    paddingHorizontal: 4,
-  },
-  stampCornerChipActive: {
-    borderBottomColor: STAMP_VERMILION_HEX,
-  },
-  stampCornerChipText: {
-    fontFamily: SANS,
-    fontSize: 11,
-    fontWeight: '600',
-    color: PHASE1_PALETTE.inkSub,
-  },
-  stampCornerChipTextActive: {
-    color: PHASE1_PALETTE.ink,
-    fontWeight: '700',
-  },
-  stampSealRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingVertical: 2,
-  },
-  stampClearBtn: {
-    minWidth: 44,
-    minHeight: 44,
-    paddingHorizontal: 10,
-    borderWidth: 1,
-    borderColor: PHASE1_PALETTE.inkRule,
-    borderRadius: 3,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: PHASE1_PALETTE.hanjiSolid,
-  },
-  stampClearText: {
-    fontFamily: SANS,
-    fontSize: 11,
-    fontWeight: '700',
-    color: PHASE1_PALETTE.inkSub,
-  },
-  stampSealBtn: {
-    minWidth: 44,
-    minHeight: 44,
-    paddingHorizontal: 8,
-    borderWidth: 1,
-    borderColor: PHASE1_PALETTE.inkRule,
-    borderRadius: 3,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: PHASE1_PALETTE.hanji,
-  },
-  stampSealBtnActive: {
-    backgroundColor: STAMP_VERMILION_HEX,
-    borderColor: STAMP_VERMILION_HEX,
-  },
-  stampSealGlyph: {
-    fontFamily: SERIF,
-    fontSize: 13,
-    color: PHASE1_PALETTE.ink,
-  },
-  stampSealGlyphActive: {
-    color: PHASE1_PALETTE.sealText,
-  },
-  postcardTopInner: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: PHASE1_PALETTE.inkRuleSoft,
-    paddingHorizontal: 14,
-    paddingVertical: 9,
-    gap: 3,
-  },
-  postcardRegionText: {
-    fontFamily: SANS,
-    fontSize: 11,
-    fontWeight: '700',
-    color: PHASE1_PALETTE.celadon,
-  },
-  postcardCompanionText: {
-    fontFamily: SERIF,
-    fontSize: 16,
-    color: PHASE1_PALETTE.ink,
-    letterSpacing: track.serif(16),
-  },
-  postcardPanelInner: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: PHASE1_PALETTE.inkRuleSoft,
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    gap: 8,
-  },
-  postcardTitle: {
-    fontFamily: SERIF,
-    fontSize: 17,
-    color: PHASE1_PALETTE.ink,
-    letterSpacing: track.serif(17),
-  },
-  poemBlock: {
-    gap: 3,
-  },
-  poemLine: {
-    fontFamily: SERIF,
-    fontSize: 14,
-    lineHeight: 21,
-    color: PHASE1_PALETTE.ink,
-    letterSpacing: track.serif(14),
-  },
-  postcardRule: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: PHASE1_PALETTE.inkRule,
-  },
-  souvenirRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 10,
-  },
-  souvenirTextCol: {
-    flex: 1,
-    minWidth: 0,
-    gap: 2,
-  },
-  souvenirName: {
-    fontFamily: SANS,
-    fontSize: 12,
-    fontWeight: '700',
-    color: PHASE1_PALETTE.celadon,
-  },
-  souvenirLore: {
-    fontFamily: SANS,
-    fontSize: 12,
-    color: PHASE1_PALETTE.inkSub,
-  },
-});
+function createBojagiStyles(mode: MidsThemeMode) {
+  const { colors, stones } = getMidsTheme(mode);
+  return StyleSheet.create({
+    root: {
+      flex: 1,
+      backgroundColor: colors.surface.paper.hex,
+      position: 'relative',
+      overflow: 'hidden',
+    },
+    sceneBg: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+      width: '100%',
+      height: '100%',
+    },
+    topRibbonWrap: {
+      position: 'absolute',
+      left: 14,
+      right: 14,
+      zIndex: 5,
+    },
+    ribbonOuter: {
+      backgroundColor: colors.surface.ribbonSolid.hex,
+      borderTopWidth: 1,
+      borderBottomWidth: 1,
+      borderColor: colors.border.rule.hex,
+      paddingVertical: 2,
+    },
+    topRibbonInner: {
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.border.hairline.hex,
+      paddingHorizontal: 8,
+      paddingVertical: 5,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+    },
+    backBtn: {
+      minWidth: 44,
+      minHeight: 44,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingHorizontal: 6,
+      borderRightWidth: StyleSheet.hairlineWidth,
+      borderRightColor: colors.border.rule.hex,
+    },
+    backBtnText: {
+      fontFamily: SANS,
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.ink.primary.hex,
+    },
+    headerCenter: {
+      flex: 1,
+      minWidth: 0,
+      gap: 2,
+    },
+    headerTitle: {
+      fontFamily: SERIF,
+      fontSize: 14,
+      color: colors.ink.primary.hex,
+      letterSpacing: track.serif(14),
+    },
+    headerSub: {
+      fontFamily: SANS,
+      fontSize: 11,
+      fontWeight: '600',
+      color: colors.ink.secondary.hex,
+    },
+    bottomArea: {
+      position: 'absolute',
+      left: 14,
+      right: 14,
+      zIndex: 6,
+      gap: 7,
+    },
+    destRow: {
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.border.hairline.hex,
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    destSlotWrap: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      minWidth: 0,
+    },
+    destVertRule: {
+      width: 1,
+      height: 18,
+      backgroundColor: colors.border.rule.hex,
+    },
+    destBtn: {
+      flex: 1,
+      minHeight: 44,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingHorizontal: 4,
+      gap: 4,
+    },
+    destActiveRule: {
+      width: 28,
+      height: 1.5,
+      backgroundColor: 'transparent',
+    },
+    destActiveRuleOn: {
+      backgroundColor: colors.accent.vermilion.hex,
+    },
+    destLabelRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+    },
+    vermilionDot: {
+      width: 6,
+      height: 6,
+      borderRadius: 1,
+      backgroundColor: colors.accent.vermilion.hex,
+      transform: [{ rotate: '45deg' }],
+    },
+    destText: {
+      fontFamily: SANS,
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.ink.secondary.hex,
+    },
+    destTextActive: {
+      fontWeight: '700',
+      color: colors.ink.primary.hex,
+    },
+    packRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: colors.surface.ribbon.hex,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.border.rule.hex,
+    },
+    packItem: {
+      flex: 1,
+      minHeight: 44,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+      paddingHorizontal: 8,
+    },
+    packDivider: {
+      width: 1,
+      height: 16,
+      backgroundColor: colors.border.rule.hex,
+    },
+    packKey: {
+      fontFamily: SANS,
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.accent.pine.hex,
+    },
+    packVal: {
+      fontFamily: SERIF,
+      fontSize: 12,
+      color: colors.ink.primary.hex,
+    },
+    actionRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+    },
+    dialogueBox: {
+      flex: 1,
+      minHeight: 48,
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: colors.surface.ribbonSolid.hex,
+      borderTopWidth: 1,
+      borderBottomWidth: 1,
+      borderColor: colors.border.rule.hex,
+      paddingRight: 10,
+      gap: 9,
+    },
+    dialogueAccent: {
+      width: 3,
+      alignSelf: 'stretch',
+      backgroundColor: stones.indigo.hex,
+    },
+    dialogueCol: {
+      flex: 1,
+      minWidth: 0,
+      paddingVertical: 6,
+      gap: 2,
+    },
+    dialogueText: {
+      fontFamily: SERIF,
+      fontSize: 13,
+      color: colors.ink.primary.hex,
+      letterSpacing: track.serif(13),
+    },
+    postcardLinkBtn: {
+      minWidth: 44,
+      minHeight: 44,
+      justifyContent: 'center',
+      alignSelf: 'flex-start',
+      paddingRight: 10,
+    },
+    postcardLinkText: {
+      fontFamily: SANS,
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.accent.vermilion.hex,
+    },
+    postcardActionRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+    },
+    cornerStampHost: {
+      position: 'absolute',
+      zIndex: 7,
+    },
+    cornerStampWrap: {
+      width: 46,
+      height: 46,
+      borderRadius: 3,
+      padding: 3,
+      backgroundColor: colors.accent.vermilion.hex,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    cornerStampInner: {
+      flex: 1,
+      width: '100%',
+      borderWidth: 1,
+      borderColor: colors.border.sealInner.hex,
+      borderRadius: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    cornerStampGlyph: {
+      fontFamily: SERIF,
+      fontSize: 14,
+      color: colors.ink.onAccent.hex,
+      letterSpacing: 1,
+    },
+    stampPickerBlock: {
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: colors.border.hairline.hex,
+      paddingTop: 6,
+      gap: 6,
+    },
+    stampCornerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    stampCornerLabel: {
+      fontFamily: SANS,
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.ink.secondary.hex,
+    },
+    stampCornerChip: {
+      flex: 1,
+      minHeight: 44,
+      justifyContent: 'center',
+      alignItems: 'center',
+      borderBottomWidth: 1,
+      borderBottomColor: 'transparent',
+      paddingHorizontal: 4,
+    },
+    stampCornerChipActive: {
+      borderBottomColor: colors.accent.vermilion.hex,
+    },
+    stampCornerChipText: {
+      fontFamily: SANS,
+      fontSize: 11,
+      fontWeight: '600',
+      color: colors.ink.secondary.hex,
+    },
+    stampCornerChipTextActive: {
+      color: colors.ink.primary.hex,
+      fontWeight: '700',
+    },
+    stampSealRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 8,
+      paddingVertical: 2,
+    },
+    stampClearBtn: {
+      minWidth: 44,
+      minHeight: 44,
+      paddingHorizontal: 10,
+      borderWidth: 1,
+      borderColor: colors.border.default.hex,
+      borderRadius: 3,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: colors.surface.ribbonSolid.hex,
+    },
+    stampClearText: {
+      fontFamily: SANS,
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.ink.secondary.hex,
+    },
+    stampSealBtn: {
+      minWidth: 44,
+      minHeight: 44,
+      paddingHorizontal: 8,
+      borderWidth: 1,
+      borderColor: colors.border.default.hex,
+      borderRadius: 3,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: colors.surface.paper.hex,
+    },
+    stampSealBtnActive: {
+      backgroundColor: colors.accent.vermilion.hex,
+      borderColor: colors.accent.vermilion.hex,
+    },
+    stampSealGlyph: {
+      fontFamily: SERIF,
+      fontSize: 13,
+      color: colors.ink.primary.hex,
+    },
+    stampSealGlyphActive: {
+      color: colors.ink.onAccent.hex,
+    },
+    postcardTopInner: {
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.border.hairline.hex,
+      paddingHorizontal: 14,
+      paddingVertical: 9,
+      gap: 3,
+    },
+    postcardRegionText: {
+      fontFamily: SANS,
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.accent.pine.hex,
+    },
+    postcardCompanionText: {
+      fontFamily: SERIF,
+      fontSize: 16,
+      color: colors.ink.primary.hex,
+      letterSpacing: track.serif(16),
+    },
+    postcardPanelInner: {
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.border.hairline.hex,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      gap: 8,
+    },
+    postcardTitle: {
+      fontFamily: SERIF,
+      fontSize: 17,
+      color: colors.ink.primary.hex,
+      letterSpacing: track.serif(17),
+    },
+    poemBlock: {
+      gap: 3,
+    },
+    poemLine: {
+      fontFamily: SERIF,
+      fontSize: 14,
+      lineHeight: 21,
+      color: colors.ink.primary.hex,
+      letterSpacing: track.serif(14),
+    },
+    postcardRule: {
+      height: StyleSheet.hairlineWidth,
+      backgroundColor: colors.border.rule.hex,
+    },
+    souvenirRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 10,
+    },
+    souvenirTextCol: {
+      flex: 1,
+      minWidth: 0,
+      gap: 2,
+    },
+    souvenirName: {
+      fontFamily: SANS,
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.accent.pine.hex,
+    },
+    souvenirLore: {
+      fontFamily: SANS,
+      fontSize: 12,
+      color: colors.ink.secondary.hex,
+    },
+  });
+}
+
+const BOJAGI_STYLES_BY_THEME: Readonly<Record<MidsThemeMode, ReturnType<typeof createBojagiStyles>>> = {
+  light: createBojagiStyles('light'),
+  dark: createBojagiStyles('dark'),
+};

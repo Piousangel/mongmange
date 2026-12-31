@@ -134,6 +134,7 @@ import {
   getOutingStatus,
   scheduleDayFriendVisits,
 } from '../../raising';
+import { FirstMeetingScrollOverlay } from '../../raising/FirstMeetingScrollOverlay';
 import { HanjiDreamPostcardSheet } from '../../raising/HanjiDreamPostcardSheet';
 import { HanjiMemoryArchiveSheet } from '../../raising/HanjiMemoryArchiveSheet';
 import {
@@ -141,7 +142,12 @@ import {
   MaruPetLivingOverlay,
   SealStampLivingOverlay,
 } from '../../raising/LivingStagingOverlay';
+import { BojagiOutingView, OutingReturnPostcardView } from '../../screens/phase1/BojagiOutingView';
+import { GrowthBranchesView } from '../../screens/phase1/GrowthBranchesView';
+import { InkSealAlbumSheet } from '../../screens/phase1/InkSealAlbumSheet';
 import { MaruHomeView } from '../../screens/phase1/MaruHomeView';
+import { RefreshmentCareSheet } from '../../screens/phase1/RefreshmentCareSheet';
+import { MaruAmbientCraftLayer, SlumberAtmosphereLayer } from '../../screens/phase2/AmbientCraftLayers';
 import { NightHanjiSlumberView } from '../../screens/phase2/NightHanjiSlumberView';
 import { NightInkstoneRitualView } from '../../screens/phase2/NightInkstoneRitualView';
 import { MIDS_COLORS, MIDS_COMPONENT_STATES, MIDS_STONE_INKS } from '../index';
@@ -441,5 +447,175 @@ describe('MIDS v1.1 Phase 1/8/9 5-Screen Migration & Theme Parity', () => {
     const shellSrc = readFileSync(path.join(MOBILE_SRC, 'screens/phase1/Phase1RaisingShell.tsx'), 'utf8');
     const themeModeMatches = shellSrc.match(/themeMode=\{nightThemeMode\}/g) ?? [];
     expect(themeModeMatches.length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe('MIDS v1.2 Remaining 5 Auxiliary Sheets + Sprint 2 Low (L-2 / L-3) Parity', () => {
+  it('renders BojagiOutingView, OutingReturnPostcardView, InkSealAlbumSheet, RefreshmentCareSheet, GrowthBranchesView, and FirstMeetingScrollOverlay in Light & Dark modes with 0 Hangul in locale=en', () => {
+    setLanguagePref('en');
+    const state = createInitialPhase1RaisingState();
+    const nowMs = Date.UTC(2026, 11, 31, 12, 0, 0);
+    const growth = evaluateGrowthState({
+      cumulativeDays: 5,
+      affinity: state.care.affinity,
+      previousStage: state.growthStage,
+      lockedBranch: state.lockedBranch,
+      seasonalBranchOverride: state.seasonalBranchOverride,
+    });
+    const dayVisits = scheduleDayFriendVisits({
+      ledger: state.friendVisits,
+      recentRefreshmentId: null,
+      companionMeetCounts: state.outingArchive.companionMeetCounts,
+      nowMs,
+      tzOffsetMin: 540,
+      quiet: false,
+    });
+    const outingStatus = getOutingStatus(state.activeOuting, nowMs);
+
+    // 1) BojagiOutingView & OutingReturnPostcardView Dark mode
+    const bojagiDarkHtml = renderToStaticMarkup(
+      React.createElement(BojagiOutingView, {
+        outingStatus,
+        outingArchive: state.outingArchive,
+        themeMode: 'dark',
+        locale: 'en',
+        onDepartOuting: () => undefined,
+        onClaimOuting: () => undefined,
+        onOpenPostcard: () => undefined,
+        onBackToMaru: () => undefined,
+      }),
+    );
+    expect(bojagiDarkHtml).toContain(`data-bg="${MIDS_COLORS.dark.surface.paper.hex}"`);
+    expect(bojagiDarkHtml).toContain(MIDS_COLORS.dark.surface.innerHighlight.hex);
+    expect(bojagiDarkHtml).not.toContain(MIDS_COLORS.light.surface.innerHighlight.hex);
+    expect(bojagiDarkHtml).not.toMatch(HANGUL_RE);
+
+    const postcardDarkHtml = renderToStaticMarkup(
+      React.createElement(OutingReturnPostcardView, {
+        receipt: null,
+        fallbackDestinationId: 'gyeongju',
+        themeMode: 'dark',
+        locale: 'en',
+        onKeepPostcard: () => undefined,
+      }),
+    );
+    expect(postcardDarkHtml).toContain(`data-bg="${MIDS_COLORS.dark.surface.paper.hex}"`);
+    expect(postcardDarkHtml).toContain(MIDS_COLORS.dark.surface.innerHighlight.hex);
+    expect(postcardDarkHtml).not.toContain(MIDS_COLORS.light.surface.innerHighlight.hex);
+    expect(postcardDarkHtml).not.toMatch(HANGUL_RE);
+
+    // 2) InkSealAlbumSheet Dark mode
+    const sealsDarkHtml = renderToStaticMarkup(
+      React.createElement(InkSealAlbumSheet, {
+        inkSeals: {
+          ...state.inkSeals,
+          unlockedAtById: { seal_season_first_breeze: nowMs },
+        },
+        themeMode: 'dark',
+        locale: 'en',
+        onBackToMaru: () => undefined,
+      }),
+    );
+    expect(sealsDarkHtml).toContain(`data-bg="${MIDS_COLORS.dark.surface.paper.hex}"`);
+    expect(sealsDarkHtml).toContain(MIDS_COLORS.dark.surface.innerHighlight.hex);
+    expect(sealsDarkHtml).not.toContain(MIDS_COLORS.light.surface.innerHighlight.hex);
+    expect(sealsDarkHtml).not.toMatch(HANGUL_RE);
+
+    // 3) RefreshmentCareSheet Dark mode (including reduceMotion glow token)
+    const sheetDarkHtml = renderToStaticMarkup(
+      React.createElement(RefreshmentCareSheet, {
+        teaAroma: 2,
+        heartWarmth: 2,
+        recentRefreshmentId: 'yuja_tea',
+        dayVisits,
+        reactionLine: null,
+        reduceMotion: true,
+        themeMode: 'dark',
+        locale: 'en',
+        onServeRefreshment: () => undefined,
+        onGentleCare: () => undefined,
+        onClose: () => undefined,
+      }),
+    );
+    expect(sheetDarkHtml).toContain(`data-bg="${MIDS_COLORS.dark.surface.overlay.hex}"`);
+    expect(sheetDarkHtml).toContain(MIDS_COLORS.dark.ambient.teaWarmthHalo.hex);
+    expect(sheetDarkHtml).not.toContain(MIDS_COLORS.light.surface.innerHighlight.hex);
+    expect(sheetDarkHtml).not.toMatch(HANGUL_RE);
+
+    // 4) GrowthBranchesView Dark mode
+    const growthDarkHtml = renderToStaticMarkup(
+      React.createElement(GrowthBranchesView, {
+        growth,
+        friendVisits: state.friendVisits,
+        outingArchive: state.outingArchive,
+        themeMode: 'dark',
+        locale: 'en',
+        onSwitchSeasonalBranch: () => undefined,
+        onGreetVisitor: () => undefined,
+        onBackToMaru: () => undefined,
+      }),
+    );
+    expect(growthDarkHtml).toContain(`data-bg="${MIDS_COLORS.dark.surface.paper.hex}"`);
+    expect(growthDarkHtml).toContain(`data-bg="${MIDS_STONE_INKS.dark.ochre.hex}"`);
+    expect(growthDarkHtml).not.toContain(MIDS_COLORS.light.surface.innerHighlight.hex);
+    expect(growthDarkHtml).not.toMatch(HANGUL_RE);
+
+    // 5) FirstMeetingScrollOverlay Dark mode
+    const memStore = new Map<string, string>();
+    const kv = {
+      getString: (k: string) => memStore.get(k),
+      set: (k: string, v: string) => {
+        memStore.set(k, v);
+      },
+      remove: (k: string) => {
+        memStore.delete(k);
+      },
+    };
+    const scrollDarkHtml = renderToStaticMarkup(
+      React.createElement(FirstMeetingScrollOverlay, {
+        storage: kv,
+        themeMode: 'dark',
+        locale: 'en',
+      }),
+    );
+    expect(scrollDarkHtml).toContain(`data-bg="${MIDS_COLORS.dark.surface.ribbonSolid.hex}"`);
+    expect(scrollDarkHtml).toContain(`data-bg="${MIDS_COLORS.dark.surface.inkwell.hex}"`);
+    expect(scrollDarkHtml).not.toMatch(HANGUL_RE);
+
+    // L-2: MaruAmbientCraftLayer & SlumberAtmosphereLayer propagate dark ambient tokens
+    const maruAmbDarkHtml = renderToStaticMarkup(
+      React.createElement(MaruAmbientCraftLayer, {
+        viewportW: 390,
+        viewportH: 844,
+        themeMode: 'dark',
+      }),
+    );
+    expect(maruAmbDarkHtml).toContain(MIDS_COLORS.dark.ambient.teaSteam.hex);
+    expect(maruAmbDarkHtml).toContain(MIDS_COLORS.dark.ambient.sunlightMote.hex);
+
+    const slumberRainDarkHtml = renderToStaticMarkup(
+      React.createElement(SlumberAtmosphereLayer, {
+        ambientId: 'eaves_rain',
+        viewportW: 390,
+        viewportH: 844,
+        themeMode: 'dark',
+      }),
+    );
+    expect(slumberRainDarkHtml).toContain(MIDS_COLORS.dark.ambient.rainStreak.hex);
+
+    const slumberWindDarkHtml = renderToStaticMarkup(
+      React.createElement(SlumberAtmosphereLayer, {
+        ambientId: 'bamboo_wind',
+        viewportW: 390,
+        viewportH: 844,
+        themeMode: 'dark',
+      }),
+    );
+    expect(slumberWindDarkHtml).toContain(MIDS_COLORS.dark.ambient.windRibbon.hex);
+
+    // L-3: Phase1RaisingShell forwards resolvedDayThemeMode to all day/auxiliary views & nightThemeMode to night views
+    const shellSrc = readFileSync(path.join(MOBILE_SRC, 'screens/phase1/Phase1RaisingShell.tsx'), 'utf8');
+    const dayThemeMatches = shellSrc.match(/themeMode=\{resolvedDayThemeMode\}/g) ?? [];
+    expect(dayThemeMatches.length).toBeGreaterThanOrEqual(9);
   });
 });

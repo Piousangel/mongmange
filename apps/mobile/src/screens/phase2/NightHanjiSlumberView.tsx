@@ -188,6 +188,7 @@ export function NightHanjiSlumberView({
         viewportH={viewportH}
         quiet={quiet}
         reduceMotionOverride={reduceMotion}
+        themeMode={midsTheme.mode}
       />
 
       {/* 상단 한지 리본 (top >= 58px) */}

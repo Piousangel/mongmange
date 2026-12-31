@@ -10,6 +10,12 @@
 // 두 모드 모두 내부 메모·기입 칸([ … ])이 렌더 HTML에 남으면 빌드 실패(build.mjs ⑦, W7·K32).
 import { readFileSync } from 'node:fs';
 import { markdownToHtml, stripInternal } from './markdown.mjs';
+import {
+  MIDS_WEB_COLORS,
+  MIDS_WEB_DARK_ROOT_DECLS,
+  MIDS_WEB_LIGHT_ROOT_CSS,
+  MIDS_WEB_MOTION,
+} from './mids-web-tokens.mjs';
 import { RECRUIT_CSS, RECRUIT_META, renderRecruitBody } from './recruit.mjs';
 import { renderTryBody, TRY_CSS, TRY_META } from './try-preview.mjs';
 
@@ -241,11 +247,11 @@ const UI = {
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 const CSS = [
-  ':root{color-scheme:light;--paper:#EFE8DA;--paper-deep:#E5DCCB;--card:#F7F3EA;--ink:#1B1A18;--soft:#433E37;--line:#CFC6B4;--ui-border:#6D6456;--seal:#7A2013;--focus:#523B16}',
+  MIDS_WEB_LIGHT_ROOT_CSS,
   '*{box-sizing:border-box}',
   'html{-webkit-text-size-adjust:100%}',
   'html,body{margin:0;background:var(--paper);color:var(--ink)}',
-  'body{font:1.0625rem/1.75 "Nanum Myeongjo","Noto Serif KR","Noto Serif CJK KR","Source Han Serif K","AppleMyungjo","Batang","Iowan Old Style",Georgia,serif;background:radial-gradient(120% 70% at 50% 0%,#F5EFE3 0%,var(--paper) 62%,var(--paper-deep) 100%);overflow-wrap:break-word;word-break:keep-all}',
+  'body{font:1.0625rem/1.75 "Nanum Myeongjo","Noto Serif KR","Noto Serif CJK KR","Source Han Serif K","AppleMyungjo","Batang","Iowan Old Style",Georgia,serif;background:radial-gradient(120% 70% at 50% 0%,var(--card) 0%,var(--paper) 62%,var(--paper-deep) 100%);overflow-wrap:break-word;word-break:keep-all}',
   '.skip{position:absolute;left:-9999px}',
   '.skip:focus{left:1rem;top:1rem;display:inline-flex;align-items:center;min-height:3rem;background:var(--ink);color:var(--paper);padding:.5rem 1rem;border-radius:.375rem;z-index:100;text-decoration:none}',
   'header,main,footer{max-width:42rem;margin:0 auto;padding:0 min(1.25rem,4vw)}',
@@ -296,7 +302,7 @@ const CSS = [
   '.recruit-hero p{margin:0 0 .625rem}',
   '.ios-alt{font-size:.9375rem;margin:.25rem 0 0}',
   '.btn{display:inline-flex;align-items:center;justify-content:center;min-height:3rem;padding:.625rem min(1.75rem,5vw);background:var(--ink);color:var(--paper);border-radius:3rem;font-weight:700;text-decoration:none;max-width:100%;text-align:center;overflow-wrap:anywhere}',
-  '.btn:hover{background:#302E2A}',
+  `.btn:hover{background:${MIDS_WEB_COLORS.light.warmInkShadow.hex}}`,
   '.btn:focus-visible,.btn-sub:focus-visible{outline:3px solid var(--focus);outline-offset:3px}',
   '.btn-sub{display:inline-flex;align-items:center;justify-content:center;min-height:3rem;padding:.625rem min(1.375rem,5vw);background:var(--card);color:var(--ink);border:1.5px solid var(--ink);border-radius:3rem;font-weight:700;text-decoration:none;max-width:100%;text-align:center;overflow-wrap:anywhere}',
   '.btn-sub:hover{background:var(--paper-deep)}',
@@ -311,7 +317,7 @@ const CSS = [
   '.links{list-style:none;padding:0;margin:1.5rem 0 0;display:flex;flex-wrap:wrap;gap:.5rem 1.25rem}',
   '.links a{display:inline-flex;align-items:center;min-height:3rem;padding:.25rem 0}',
   'main section p a,main > p a{display:inline-flex;align-items:center;min-height:3rem;padding:.25rem 0;overflow-wrap:anywhere}',
-  '@media (prefers-reduced-motion: no-preference) {.btn,.btn-sub{transition:background-color .18s ease,transform .18s ease}.btn:active,.btn-sub:active{transform:translateY(1px)}}',
+  '@media (prefers-reduced-motion: no-preference) {.btn,.btn-sub{transition:background-color var(--dur-reduced) ease,transform var(--dur-reduced) ease}.btn:active,.btn-sub:active{transform:translateY(1px)}}',
   '@media (prefers-reduced-motion: reduce) {*{animation:none!important;transition:none!important;scroll-behavior:auto!important}}',
   'footer{padding-bottom:3rem;border-top:1px solid var(--line);padding-top:1.5rem;font-size:.9375rem;color:var(--soft)}',
   'footer ul{list-style:none;padding:0;margin:.5rem 0 0;display:flex;flex-wrap:wrap;gap:.25rem .75rem}',
@@ -377,8 +383,8 @@ const HOME_CSS = [
   '@media(max-width:39.99rem){header{flex-wrap:nowrap;gap:.75rem;padding-top:.25rem;padding-bottom:.25rem}header .home{flex:0 0 auto;min-height:3rem;min-width:3rem;white-space:nowrap}header nav{flex:1 1 auto;min-width:0;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 88%,transparent);mask-image:linear-gradient(90deg,#000 88%,transparent);padding-block:.25rem}header nav::-webkit-scrollbar{display:none}header nav ul{flex-wrap:nowrap;gap:.75rem;font-size:.875rem;width:max-content;padding-right:2rem}header nav a{min-height:3rem;min-width:3rem;padding:.25rem .45rem;white-space:nowrap}main{padding-top:.75rem}.hero-home{gap:1rem;padding:.25rem 0 2.25rem}.hero-stage{max-width:16.5rem;max-height:11rem}.hero-copy h1{margin:0 0 .45rem}.hero-copy .tagline{margin:0 0 .5rem}.hero-lead{margin:0 0 .75rem}.ios-alt,.try-alt{margin:.125rem 0 0}}',
   '@media(max-width:30rem){.hero-actions .btn,.hero-actions .btn-sub,.actions .btn,.actions .btn-sub,.world-cards .card-link{width:100%}}',
   '@media(min-width:52rem){.hero-home{grid-template-columns:minmax(0,1.06fr) minmax(0,.94fr);gap:3.25rem;padding:3rem 0 4.75rem}.hero-stage{max-width:none}.home-sec{padding:4.5rem 0}.steps-cards,.trust-grid,.world-cards{grid-template-columns:repeat(3,minmax(0,1fr));gap:1.25rem}.not-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.ire-frame{padding:2.25rem}.join-panel{padding:3rem 3rem 2.5rem;margin-top:2.5rem}}',
-  '@media (prefers-color-scheme: dark){:root{color-scheme:dark;--paper:#161513;--paper-deep:#100F0D;--card:#201E1B;--ink:#F3EDE2;--soft:#CFC6B8;--line:#3E3932;--ui-border:#968D7E;--seal:#F09483;--focus:#E2C285}body{background:radial-gradient(120% 70% at 50% 0%,#1E1C19 0%,var(--paper) 62%,var(--paper-deep) 100%)}.hero-stage{background:#EFE8DA;box-shadow:0 12px 36px rgba(0,0,0,.38)}.hero-ink-ripple{border-color:#7A2013}.btn:hover{background:#DED6C8}.btn-sub:hover{background:#2A2723}}',
-  '@media (prefers-reduced-motion: no-preference) {.world-cards .card-link{transition:background-color .18s ease,color .18s ease}.hero-stage{transition:transform .16s cubic-bezier(.22,1,.36,1)}.hero-stage[data-stage-phase="rest"]{transform:none}.hero-stage[data-stage-phase="anticipation"]{transform:scale(1.035,.962) translateY(2px)}.hero-stage[data-stage-phase="impact"]{transform:scale(.955,1.052) translateY(-3px)}.hero-stage[data-stage-phase="settle"]{transform:scale(1.014,.988)}.hero-ink-ripple[data-ripple="active"]{animation:inkRipple .56s cubic-bezier(.22,1,.36,1) forwards}.hero-greeting{transition:opacity .28s ease,transform .28s cubic-bezier(.22,1,.36,1)}html.js-reveal-ready [data-reveal="pending"]{opacity:0;transform:translateY(14px)}html.js-reveal-ready [data-reveal="visible"]{opacity:1;transform:none;transition:opacity .52s cubic-bezier(.22,1,.36,1),transform .52s cubic-bezier(.22,1,.36,1)}}',
+  `@media (prefers-color-scheme: dark){:root{${MIDS_WEB_DARK_ROOT_DECLS}}body{background:radial-gradient(120% 70% at 50% 0%,var(--card) 0%,var(--paper) 62%,var(--paper-deep) 100%)}.hero-stage{background:${MIDS_WEB_COLORS.light.paper.hex};box-shadow:0 12px 36px rgba(7,10,18,.42)}.hero-ink-ripple{border-color:${MIDS_WEB_COLORS.light.seal.hex}}.btn:hover{background:${MIDS_WEB_COLORS.dark.soft.hex}}.btn-sub:hover{background:${MIDS_WEB_COLORS.dark.ribbonSolid.hex}}}`,
+  `@media (prefers-reduced-motion: no-preference) {.world-cards .card-link{transition:background-color var(--dur-reduced) ease,color var(--dur-reduced) ease}.hero-stage{transition:transform var(--dur-impact) ${MIDS_WEB_MOTION.easeHanji}}.hero-stage[data-stage-phase="rest"]{transform:none}.hero-stage[data-stage-phase="anticipation"]{transform:scale(1.035,.962) translateY(2px)}.hero-stage[data-stage-phase="impact"]{transform:scale(.955,1.052) translateY(-3px)}.hero-stage[data-stage-phase="settle"]{transform:scale(1.014,.988)}.hero-ink-ripple[data-ripple="active"]{animation:inkRipple var(--dur-ripple) ${MIDS_WEB_MOTION.easeInk} forwards}.hero-greeting{transition:opacity var(--dur-crossfade) ease,transform var(--dur-crossfade) ${MIDS_WEB_MOTION.easeHanji}}html.js-reveal-ready [data-reveal="pending"]{opacity:0;transform:translateY(14px)}html.js-reveal-ready [data-reveal="visible"]{opacity:1;transform:none;transition:opacity var(--dur-reveal) ${MIDS_WEB_MOTION.easeHanji},transform var(--dur-reveal) ${MIDS_WEB_MOTION.easeHanji}}}`,
   '@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference){.hero-stage[data-stage-phase="rest"][data-stage-hover="1"]{transform:translateY(-2px) scale(1.012)}}',
   '@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: reduce){.hero-stage[data-stage-hover="1"]{box-shadow:0 0 0 2px var(--ui-border)}}',
   '@media (prefers-reduced-motion: reduce) {.world-cards .card-link,.hero-stage,.hero-greeting,html.js-reveal-ready [data-reveal]{transition:none;animation:none;transform:none}.hero-ink-ripple{display:none}.hero-greeting[data-visible="1"],html.js-reveal-ready [data-reveal="pending"]{opacity:1;transform:none}}',
@@ -470,7 +476,7 @@ function layout({ page, title, description, body, ld, origin, scope = 'full', sc
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="${origin}${imgSrc('og', page.lang)}">
 <meta name="twitter:image:alt" content="${esc(IMAGES.og[page.lang])}">
-<meta name="theme-color" content="#EFE8DA">${darkTheme ? '\n<meta name="theme-color" content="#161513" media="(prefers-color-scheme: dark)">' : ''}
+<meta name="theme-color" content="${MIDS_WEB_COLORS.light.paper.hex}">${darkTheme ? `\n<meta name="theme-color" content="${MIDS_WEB_COLORS.dark.paper.hex}" media="(prefers-color-scheme: dark)">` : ''}
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/icon.png" type="image/png" sizes="48x48">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
