@@ -1,4 +1,4 @@
-// MIDS v1.0 Static Design Drift Scanner (Hardened Round 2 — Depth-Aware + Helper/Alias Tracking).
+// MIDS v1.1 Static Design Drift Scanner (Hardened — Depth-Aware + Helper/Alias Tracking + Legacy Phase 1/Seal Guards).
 // Automatically detects 4 core design/motion drift rules across MIDS-adopted consumer files:
 //   1) RAW_COLOR_LITERAL / LEGACY_PALETTE_DRIFT: hardcoded #RGB/#RRGGBB/rgb/rgba/hsl/hsla/oklch/oklab
 //      or legacy palette refs outside midsTokens.ts.
@@ -30,8 +30,10 @@ export interface ScanMidsDriftOptions {
 
 const RAW_HEX_RE = /['"`]\s*#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})\s*['"`]/g;
 const RAW_COLOR_FN_RE = /['"`][^'"`]*\b(?:rgba?|hsla?|oklch|oklab|lab|lch)\s*\(/g;
-const LEGACY_PALETTE_RE = /\b(?:PHASE2_PALETTE|MONG_COLORS)\b/g;
+const LEGACY_PALETTE_RE = /\b(?:PHASE1_PALETTE|PHASE2_PALETTE|MONG_COLORS|STAMP_VERMILION_HEX)\b/g;
 const MAGIC_DURATION_RE = /\bduration\s*:\s*\(*\s*[+-]?\s*\d+(?:\.\d+)?(?:\s*\/\s*\d+(?:\.\d+)?)?\s*\)*\b/g;
+const TERNARY_MAGIC_DURATION_RIGHT_RE = /\bduration\s*:[^,\n}]+?\?[^,\n}]+?:\s*\(*\s*[+-]?\s*\d+(?:\.\d+)?\s*\)*\b/g;
+const TERNARY_MAGIC_DURATION_LEFT_RE = /\bduration\s*:[^,\n}]+?\?\s*\(*\s*[+-]?\s*\d+(?:\.\d+)?\s*\)*\s*:/g;
 const RAW_BEZIER_RE = /\bEasing\s*\.\s*bezier\s*\(/g;
 
 const DIRECTIONAL_BORDER_RE = /\bborder(?:Top|Bottom|Left|Right)Width\s*:/;
@@ -351,8 +353,24 @@ export function scanMidsDriftSource(
     }
   }
 
-  // Rule 2: Magic numeric duration literals & raw Easing.bezier outside MIDS SSOT
+  // Rule 2: Magic numeric duration literals (direct & ternary branches) & raw Easing.bezier outside MIDS SSOT
   for (const m of code.matchAll(MAGIC_DURATION_RE)) {
+    violations.push({
+      rule: 'MAGIC_DURATION_EASING',
+      file,
+      line: lineOfIndex(code, m.index ?? 0),
+      snippet: m[0].trim(),
+    });
+  }
+  for (const m of code.matchAll(TERNARY_MAGIC_DURATION_RIGHT_RE)) {
+    violations.push({
+      rule: 'MAGIC_DURATION_EASING',
+      file,
+      line: lineOfIndex(code, m.index ?? 0),
+      snippet: m[0].trim(),
+    });
+  }
+  for (const m of code.matchAll(TERNARY_MAGIC_DURATION_LEFT_RE)) {
     violations.push({
       rule: 'MAGIC_DURATION_EASING',
       file,

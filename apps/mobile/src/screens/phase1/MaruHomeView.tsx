@@ -4,11 +4,19 @@
 import { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  MIDS_COLORS,
+  MIDS_RADIUS,
+  MIDS_SPACING,
+  MIDS_STONE_INKS,
+  getMidsTheme,
+  resolveMidsMotionSpec,
+  type MidsThemeMode,
+} from '../../design-system';
 import { getLocale, t, tIn, type Locale } from '../../i18n';
 import {
   HEART_WARMTH_MAX,
   MANUAL_WEATHER_MOODS,
-  STAMP_VERMILION_HEX,
   TEA_AROMA_MAX,
   getInkSealTitle,
   ritualChoreographer,
@@ -27,12 +35,12 @@ import { DiurnalAtmosphereBreathLayer, MaruPetLivingOverlay } from '../../raisin
 import { useLivingMotion } from '../../raising/useLivingMotion';
 import { KText, SANS, SERIF, track } from '../../ui/type';
 import {
-  HANJI_DEPTH_STYLES,
   MaruAmbientCraftLayer,
   VermilionSealButton,
+  getHanjiDepthStyles,
 } from '../phase2/AmbientCraftLayers';
 import { phase2Sensory } from '../phase2/phase2Sensory';
-import { PHASE1_PALETTE, getPhase1SceneSource } from './phase1Assets';
+import { getPhase1SceneSource } from './phase1Assets';
 import { localizeCastName, localizeGrowthTitle, localizeVisitorGreeting } from './phase1LocaleText';
 
 export interface MaruHomeViewProps {
@@ -50,6 +58,7 @@ export interface MaruHomeViewProps {
   readonly quiet?: boolean;
   readonly audioEnabled?: boolean;
   readonly hapticsEnabled?: boolean;
+  readonly themeMode?: MidsThemeMode;
   readonly choreographer?: RitualChoreographer;
   readonly diurnalHourOrPhase?: number | string;
   readonly refreshmentPulseKey?: number;
@@ -123,6 +132,7 @@ export function MaruHomeView({
   quiet = false,
   audioEnabled = true,
   hapticsEnabled = true,
+  themeMode = 'light',
   choreographer,
   diurnalHourOrPhase = 'day',
   refreshmentPulseKey = 0,
@@ -154,15 +164,23 @@ export function MaruHomeView({
   const viewportW = dims.width > 0 ? dims.width : 390;
   const viewportH = dims.height > 0 ? dims.height : 844;
   const activeLocale = locale ?? getLocale();
-  const topOffset = Math.max(insets.top + 10, 58);
-  const bottomOffset = Math.max(insets.bottom + 14, 38);
+  const midsTheme = getMidsTheme(themeMode);
+  const styles = MARU_STYLES_BY_THEME[midsTheme.mode];
+  const depthStyles = getHanjiDepthStyles(midsTheme.mode);
+  const maruMotionSpec = resolveMidsMotionSpec('petSquash', {
+    reduceMotion,
+    quietMode: quiet,
+  });
+  const effectiveHaptics = hapticsEnabled && maruMotionSpec.hapticsAllowed;
+  const topOffset = Math.max(insets.top + 10, MIDS_SPACING.ribbonTopMin);
+  const bottomOffset = Math.max(insets.bottom + 14, MIDS_SPACING.ribbonBottomMin);
 
   const activeChoreographer = choreographer ?? ritualChoreographer;
   const livingMotion = useLivingMotion({
     reduceMotion,
     quiet,
     audioEnabled,
-    hapticsEnabled,
+    hapticsEnabled: effectiveHaptics,
     choreographer: activeChoreographer,
   });
   const petZoneBounds = {
@@ -228,7 +246,7 @@ export function MaruHomeView({
       ? `${t('phase1.maru.dayMeta', { stage: stageLabel, days: displayDays })} · ${seasonalMoment.title}`
       : t('phase1.maru.dayMeta', { stage: stageLabel, days: displayDays });
 
-  const ambientTintHex = seasonalMoment?.ambient.tintHex ?? PHASE1_PALETTE.hanji;
+  const ambientTintHex = seasonalMoment?.ambient.tintHex ?? midsTheme.colors.surface.paper.hex;
   const rawLight = seasonalMoment?.ambient.lightLevel ?? 0.85;
   const ambientTintOpacity =
     quiet || reduceMotion
@@ -311,17 +329,22 @@ export function MaruHomeView({
         quiet={quiet}
         reduceMotion={reduceMotion}
         refreshmentPulseKey={refreshmentPulseKey}
+        themeMode={midsTheme.mode}
       />
 
       {/* 상단 비-폼 한지 리본 (top >= 58px) */}
       <View style={[styles.topRibbonWrap, { top: topOffset }]} testID="phase1-top-hud">
-        <View style={[styles.topRibbonOuter, HANJI_DEPTH_STYLES.ribbonOuter]}>
-          <View style={[styles.topRibbonInner, HANJI_DEPTH_STYLES.innerHighlight]}>
+        <View style={[styles.topRibbonOuter, depthStyles.ribbonOuter]}>
+          <View style={[styles.topRibbonInner, depthStyles.innerHighlight]}>
             <View style={styles.topLeft}>
               {onBackToClassic && (
                 <Pressable
                   onPress={() => {
-                    phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled });
+                    phase2Sensory.triggerSensory('gentle_touch', {
+                      quiet,
+                      audioEnabled,
+                      hapticsEnabled: effectiveHaptics,
+                    });
                     onBackToClassic();
                   }}
                   style={styles.backStudyBtn}
@@ -405,7 +428,7 @@ export function MaruHomeView({
                     phase2Sensory.triggerSensory('gentle_touch', {
                       quiet: quiet || reduceMotion,
                       audioEnabled,
-                      hapticsEnabled,
+                      hapticsEnabled: effectiveHaptics,
                     });
                     onDismissSealNotice?.();
                   }}
@@ -434,7 +457,7 @@ export function MaruHomeView({
                     phase2Sensory.triggerSensory('gentle_touch', {
                       quiet: quiet || reduceMotion,
                       audioEnabled,
-                      hapticsEnabled,
+                      hapticsEnabled: effectiveHaptics,
                     });
                     onOpenDreamPostcard();
                   }}
@@ -460,7 +483,7 @@ export function MaruHomeView({
                     phase2Sensory.triggerSensory('gentle_touch', {
                       quiet: quiet || reduceMotion,
                       audioEnabled,
-                      hapticsEnabled,
+                      hapticsEnabled: effectiveHaptics,
                     });
                     onOpenArchive();
                   }}
@@ -488,7 +511,7 @@ export function MaruHomeView({
                     phase2Sensory.triggerSensory('seal_stamp', {
                       quiet: quiet || reduceMotion,
                       audioEnabled,
-                      hapticsEnabled,
+                      hapticsEnabled: effectiveHaptics,
                     });
                     onOpenSeals();
                   }}
@@ -523,7 +546,7 @@ export function MaruHomeView({
                       phase2Sensory.triggerSensory('gentle_touch', {
                         quiet,
                         audioEnabled,
-                        hapticsEnabled,
+                        hapticsEnabled: effectiveHaptics,
                       });
                       onSelectWeatherMood(mood);
                     }}
@@ -547,7 +570,7 @@ export function MaruHomeView({
                 phase2Sensory.triggerSensory('gentle_touch', {
                   quiet,
                   audioEnabled,
-                  hapticsEnabled,
+                  hapticsEnabled: effectiveHaptics,
                 });
                 if (showingReturnWelcome && welcomeKey) {
                   setDismissedWelcomeKey(welcomeKey);
@@ -562,7 +585,7 @@ export function MaruHomeView({
                 }
                 onCycleDialogue?.();
               }}
-              style={[styles.speechRibbon, HANJI_DEPTH_STYLES.speechElevation]}
+              style={[styles.speechRibbon, depthStyles.speechElevation]}
               accessibilityRole="button"
               accessibilityLabel={t('phase1.a11y.speech', { speaker: speakerTag, line: dialogueLine })}
               testID="phase1-maru-speech-ribbon"
@@ -586,17 +609,22 @@ export function MaruHomeView({
               fontSize={13}
               quiet={quiet}
               audioEnabled={audioEnabled}
-              hapticsEnabled={hapticsEnabled}
+              hapticsEnabled={effectiveHaptics}
               reduceMotionOverride={reduceMotion}
+              themeMode={midsTheme.mode}
               testID="phase1-growth-seal"
             />
           </View>
 
-          <View style={[styles.dockOuter, HANJI_DEPTH_STYLES.dockOuter]} testID="phase1-maru-dock">
-            <View style={[styles.dockInner, HANJI_DEPTH_STYLES.innerHighlight]}>
+          <View style={[styles.dockOuter, depthStyles.dockOuter]} testID="phase1-maru-dock">
+            <View style={[styles.dockInner, depthStyles.innerHighlight]}>
               <Pressable
                 onPress={() => {
-                  phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled });
+                  phase2Sensory.triggerSensory('gentle_touch', {
+                    quiet,
+                    audioEnabled,
+                    hapticsEnabled: effectiveHaptics,
+                  });
                   onOpenRefreshment();
                 }}
                 style={styles.dockItem}
@@ -613,7 +641,11 @@ export function MaruHomeView({
 
               <Pressable
                 onPress={() => {
-                  phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled });
+                  phase2Sensory.triggerSensory('gentle_touch', {
+                    quiet,
+                    audioEnabled,
+                    hapticsEnabled: effectiveHaptics,
+                  });
                   onOpenOuting();
                 }}
                 style={styles.dockItem}
@@ -633,7 +665,11 @@ export function MaruHomeView({
 
               <Pressable
                 onPress={() => {
-                  phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled });
+                  phase2Sensory.triggerSensory('gentle_touch', {
+                    quiet,
+                    audioEnabled,
+                    hapticsEnabled: effectiveHaptics,
+                  });
                   onOpenCare();
                 }}
                 style={styles.dockItem}
@@ -655,7 +691,7 @@ export function MaruHomeView({
                       phase2Sensory.triggerSensory('gentle_touch', {
                         quiet,
                         audioEnabled,
-                        hapticsEnabled,
+                        hapticsEnabled: effectiveHaptics,
                       });
                       onOpenNightRitual();
                     }}
@@ -678,344 +714,353 @@ export function MaruHomeView({
   );
 }
 
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: PHASE1_PALETTE.hanji,
-    position: 'relative',
-    overflow: 'hidden',
-  },
-  sceneBg: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    width: '100%',
-    height: '100%',
-  },
-  ambientTintVeil: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    zIndex: 1,
-  },
-  sealBarRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    gap: 8,
-  },
-  sealBarSpacer: {
-    flex: 1,
-  },
-  sealUnlockRibbon: {
-    flex: 1,
-    minWidth: 160,
-    minHeight: 44,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 7,
-    paddingHorizontal: 10,
-    backgroundColor: PHASE1_PALETTE.hanjiSolid,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: PHASE1_PALETTE.inkRule,
-  },
-  sealUnlockDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 1,
-    backgroundColor: STAMP_VERMILION_HEX,
-    transform: [{ rotate: '45deg' }],
-  },
-  sealUnlockText: {
-    flex: 1,
-    fontFamily: SERIF,
-    fontSize: 12,
-    color: PHASE1_PALETTE.ink,
-    letterSpacing: track.serif(12),
-  },
-  sealAlbumBtn: {
-    minWidth: 44,
-    minHeight: 44,
-    flexShrink: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 5,
-    paddingHorizontal: 9,
-    backgroundColor: PHASE1_PALETTE.hanjiSolid,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: PHASE1_PALETTE.inkRule,
-  },
-  sealAlbumMark: {
-    width: 8,
-    height: 8,
-    borderRadius: 1,
-    backgroundColor: STAMP_VERMILION_HEX,
-  },
-  sealAlbumBtnText: {
-    fontFamily: SANS,
-    fontSize: 11,
-    fontWeight: '700',
-    color: PHASE1_PALETTE.ink,
-  },
-  weatherStrip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: PHASE1_PALETTE.hanjiRibbon,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: PHASE1_PALETTE.inkRuleSoft,
-    paddingHorizontal: 6,
-    paddingVertical: 0,
-    gap: 4,
-  },
-  weatherChip: {
-    flex: 1,
-    minWidth: 44,
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 4,
-    borderBottomWidth: 1,
-    borderBottomColor: 'transparent',
-  },
-  weatherChipActive: {
-    borderBottomColor: PHASE1_PALETTE.seal,
-  },
-  weatherChipText: {
-    fontFamily: SANS,
-    fontSize: 11,
-    fontWeight: '600',
-    color: PHASE1_PALETTE.inkSub,
-  },
-  weatherChipTextActive: {
-    color: PHASE1_PALETTE.ink,
-    fontWeight: '700',
-  },
-  topRibbonWrap: {
-    position: 'absolute',
-    left: 14,
-    right: 14,
-    zIndex: 4,
-  },
-  topRibbonOuter: {
-    backgroundColor: PHASE1_PALETTE.hanjiRibbon,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: PHASE1_PALETTE.inkRule,
-    paddingVertical: 3,
-  },
-  topRibbonInner: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: PHASE1_PALETTE.inkRuleSoft,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  topLeft: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    minWidth: 0,
-  },
-  backStudyBtn: {
-    minWidth: 44,
-    minHeight: 44,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 6,
-    borderRightWidth: StyleSheet.hairlineWidth,
-    borderRightColor: PHASE1_PALETTE.inkRule,
-  },
-  backStudyText: {
-    fontFamily: SANS,
-    fontSize: 12,
-    fontWeight: '600',
-    color: PHASE1_PALETTE.inkSub,
-  },
-  roleBlock: {
-    flex: 1,
-    minWidth: 0,
-    gap: 2,
-  },
-  dayMetaText: {
-    fontFamily: SANS,
-    fontSize: 11,
-    fontWeight: '600',
-    color: PHASE1_PALETTE.inkSub,
-  },
-  roleTitleText: {
-    fontFamily: SERIF,
-    fontSize: 15,
-    color: PHASE1_PALETTE.ink,
-    letterSpacing: track.serif(15),
-  },
-  meterCol: {
-    alignItems: 'flex-end',
-    gap: 5,
-    flexShrink: 0,
-  },
-  meterRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  meterLabel: {
-    fontFamily: SANS,
-    fontSize: 11,
-    fontWeight: '600',
-    color: PHASE1_PALETTE.inkSub,
-  },
-  glyphGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  teaCupGlyph: {
-    width: 10,
-    height: 8,
-    borderTopLeftRadius: 1,
-    borderTopRightRadius: 1,
-    borderBottomLeftRadius: 5,
-    borderBottomRightRadius: 5,
-    borderWidth: 1.2,
-  },
-  teaCupFilled: {
-    backgroundColor: PHASE1_PALETTE.celadon,
-    borderColor: PHASE1_PALETTE.celadon,
-  },
-  teaCupEmpty: {
-    backgroundColor: 'transparent',
-    borderColor: PHASE1_PALETTE.inkRule,
-  },
-  plumGlyph: {
-    width: 8,
-    height: 8,
-    borderRadius: 2,
-    borderWidth: 1.2,
-    transform: [{ rotate: '45deg' }],
-  },
-  plumFilled: {
-    backgroundColor: PHASE1_PALETTE.seal,
-    borderColor: PHASE1_PALETTE.seal,
-  },
-  plumEmpty: {
-    backgroundColor: 'transparent',
-    borderColor: PHASE1_PALETTE.inkRule,
-  },
-  bottomBand: {
-    position: 'absolute',
-    left: 14,
-    right: 14,
-    zIndex: 5,
-    gap: 8,
-  },
-  dialogueRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  speechRibbon: {
-    flex: 1,
-    minHeight: 48,
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: PHASE1_PALETTE.hanjiSolid,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: PHASE1_PALETTE.inkRule,
-    paddingVertical: 7,
-    paddingRight: 12,
-    paddingLeft: 0,
-    gap: 10,
-  },
-  speechAccentBar: {
-    width: 3,
-    alignSelf: 'stretch',
-    backgroundColor: PHASE1_PALETTE.celadon,
-  },
-  speechTextCol: {
-    flex: 1,
-    minWidth: 0,
-    gap: 2,
-  },
-  speakerLabel: {
-    fontFamily: SANS,
-    fontSize: 11,
-    fontWeight: '700',
-    color: PHASE1_PALETTE.celadon,
-  },
-  speechLine: {
-    fontFamily: SERIF,
-    fontSize: 14,
-    color: PHASE1_PALETTE.ink,
-    letterSpacing: track.serif(14),
-  },
-  dockOuter: {
-    backgroundColor: PHASE1_PALETTE.hanjiSolid,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: PHASE1_PALETTE.inkRule,
-    paddingVertical: 2,
-  },
-  dockInner: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: PHASE1_PALETTE.inkRuleSoft,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  dockItem: {
-    flex: 1,
-    minHeight: 46,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 4,
-  },
-  dockLabelWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  dockItemText: {
-    fontFamily: SANS,
-    fontSize: 12,
-    fontWeight: '700',
-    color: PHASE1_PALETTE.ink,
-  },
-  dockNightText: {
-    color: PHASE1_PALETTE.indigo,
-  },
-  dockDivider: {
-    width: 1,
-    height: 20,
-    backgroundColor: PHASE1_PALETTE.inkRule,
-  },
-  readySealDot: {
-    width: 6,
-    height: 6,
-    borderRadius: 1,
-    backgroundColor: PHASE1_PALETTE.seal,
-    transform: [{ rotate: '45deg' }],
-  },
-  maruPetZone: {
-    position: 'absolute',
-    zIndex: 2,
-  },
-  maruPetTouchFill: {
-    flex: 1,
-  },
-});
+function buildMaruStyles(mode: MidsThemeMode) {
+  const c = MIDS_COLORS[mode];
+  const stones = MIDS_STONE_INKS[mode];
+  return StyleSheet.create({
+    root: {
+      flex: 1,
+      backgroundColor: c.surface.paper.hex,
+      position: 'relative',
+      overflow: 'hidden',
+    },
+    sceneBg: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+      width: '100%',
+      height: '100%',
+    },
+    ambientTintVeil: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+      zIndex: 1,
+    },
+    sealBarRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      justifyContent: 'flex-end',
+      gap: MIDS_SPACING.xs,
+    },
+    sealBarSpacer: {
+      flex: 1,
+    },
+    sealUnlockRibbon: {
+      flex: 1,
+      minWidth: 160,
+      minHeight: MIDS_SPACING.touchMin,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 7,
+      paddingHorizontal: 10,
+      backgroundColor: c.surface.ribbonSolid.hex,
+      borderTopWidth: 1,
+      borderBottomWidth: 1,
+      borderColor: c.border.rule.hex,
+    },
+    sealUnlockDot: {
+      width: 7,
+      height: 7,
+      borderRadius: MIDS_RADIUS.hair,
+      backgroundColor: c.accent.vermilion.hex,
+      transform: [{ rotate: '45deg' }],
+    },
+    sealUnlockText: {
+      flex: 1,
+      fontFamily: SERIF,
+      fontSize: 12,
+      color: c.ink.primary.hex,
+      letterSpacing: track.serif(12),
+    },
+    sealAlbumBtn: {
+      minWidth: MIDS_SPACING.touchMin,
+      minHeight: MIDS_SPACING.touchMin,
+      flexShrink: 0,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 5,
+      paddingHorizontal: 9,
+      backgroundColor: c.surface.ribbonSolid.hex,
+      borderTopWidth: 1,
+      borderBottomWidth: 1,
+      borderColor: c.border.rule.hex,
+    },
+    sealAlbumMark: {
+      width: 8,
+      height: 8,
+      borderRadius: MIDS_RADIUS.hair,
+      backgroundColor: c.accent.vermilion.hex,
+    },
+    sealAlbumBtnText: {
+      fontFamily: SANS,
+      fontSize: 11,
+      fontWeight: '700',
+      color: c.ink.primary.hex,
+    },
+    weatherStrip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      backgroundColor: c.surface.ribbon.hex,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderColor: c.border.hairline.hex,
+      paddingHorizontal: 6,
+      paddingVertical: 0,
+      gap: MIDS_SPACING.xxs,
+    },
+    weatherChip: {
+      flex: 1,
+      minWidth: MIDS_SPACING.touchMin,
+      minHeight: MIDS_SPACING.touchMin,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: MIDS_SPACING.xxs,
+      borderBottomWidth: 1,
+      borderBottomColor: 'transparent',
+    },
+    weatherChipActive: {
+      borderBottomColor: c.accent.vermilion.hex,
+    },
+    weatherChipText: {
+      fontFamily: SANS,
+      fontSize: 11,
+      fontWeight: '600',
+      color: c.ink.secondary.hex,
+    },
+    weatherChipTextActive: {
+      color: c.ink.primary.hex,
+      fontWeight: '700',
+    },
+    topRibbonWrap: {
+      position: 'absolute',
+      left: MIDS_SPACING.ribbonInsetX,
+      right: MIDS_SPACING.ribbonInsetX,
+      zIndex: 4,
+    },
+    topRibbonOuter: {
+      backgroundColor: c.surface.ribbon.hex,
+      borderTopWidth: 1,
+      borderBottomWidth: 1,
+      borderColor: c.border.rule.hex,
+      paddingVertical: 3,
+    },
+    topRibbonInner: {
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderColor: c.border.hairline.hex,
+      paddingHorizontal: MIDS_SPACING.sm,
+      paddingVertical: 7,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: MIDS_SPACING.xs,
+    },
+    topLeft: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: MIDS_SPACING.xs,
+      minWidth: 0,
+    },
+    backStudyBtn: {
+      minWidth: MIDS_SPACING.touchMin,
+      minHeight: MIDS_SPACING.touchMin,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingHorizontal: 6,
+      borderRightWidth: StyleSheet.hairlineWidth,
+      borderRightColor: c.border.rule.hex,
+    },
+    backStudyText: {
+      fontFamily: SANS,
+      fontSize: 12,
+      fontWeight: '600',
+      color: c.ink.secondary.hex,
+    },
+    roleBlock: {
+      flex: 1,
+      minWidth: 0,
+      gap: MIDS_SPACING.hair,
+    },
+    dayMetaText: {
+      fontFamily: SANS,
+      fontSize: 11,
+      fontWeight: '600',
+      color: c.ink.secondary.hex,
+    },
+    roleTitleText: {
+      fontFamily: SERIF,
+      fontSize: 15,
+      color: c.ink.primary.hex,
+      letterSpacing: track.serif(15),
+    },
+    meterCol: {
+      alignItems: 'flex-end',
+      gap: 5,
+      flexShrink: 0,
+    },
+    meterRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    meterLabel: {
+      fontFamily: SANS,
+      fontSize: 11,
+      fontWeight: '600',
+      color: c.ink.secondary.hex,
+    },
+    glyphGroup: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: MIDS_SPACING.xxs,
+    },
+    teaCupGlyph: {
+      width: 10,
+      height: 8,
+      borderTopLeftRadius: MIDS_RADIUS.hair,
+      borderTopRightRadius: MIDS_RADIUS.hair,
+      borderBottomLeftRadius: 5,
+      borderBottomRightRadius: 5,
+      borderWidth: 1.2,
+    },
+    teaCupFilled: {
+      backgroundColor: c.accent.pine.hex,
+      borderColor: c.accent.pine.hex,
+    },
+    teaCupEmpty: {
+      backgroundColor: 'transparent',
+      borderColor: c.border.default.hex,
+    },
+    plumGlyph: {
+      width: 8,
+      height: 8,
+      borderRadius: MIDS_RADIUS.sealInner,
+      borderWidth: 1.2,
+      transform: [{ rotate: '45deg' }],
+    },
+    plumFilled: {
+      backgroundColor: c.accent.vermilion.hex,
+      borderColor: c.accent.vermilion.hex,
+    },
+    plumEmpty: {
+      backgroundColor: 'transparent',
+      borderColor: c.border.default.hex,
+    },
+    bottomBand: {
+      position: 'absolute',
+      left: MIDS_SPACING.ribbonInsetX,
+      right: MIDS_SPACING.ribbonInsetX,
+      zIndex: 5,
+      gap: MIDS_SPACING.xs,
+    },
+    dialogueRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+    },
+    speechRibbon: {
+      flex: 1,
+      minHeight: 48,
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: c.surface.ribbonSolid.hex,
+      borderTopWidth: 1,
+      borderBottomWidth: 1,
+      borderColor: c.border.rule.hex,
+      paddingVertical: 7,
+      paddingRight: MIDS_SPACING.sm,
+      paddingLeft: 0,
+      gap: 10,
+    },
+    speechAccentBar: {
+      width: 3,
+      alignSelf: 'stretch',
+      backgroundColor: c.accent.pine.hex,
+    },
+    speechTextCol: {
+      flex: 1,
+      minWidth: 0,
+      gap: MIDS_SPACING.hair,
+    },
+    speakerLabel: {
+      fontFamily: SANS,
+      fontSize: 11,
+      fontWeight: '700',
+      color: c.accent.pine.hex,
+    },
+    speechLine: {
+      fontFamily: SERIF,
+      fontSize: 14,
+      color: c.ink.primary.hex,
+      letterSpacing: track.serif(14),
+    },
+    dockOuter: {
+      backgroundColor: c.surface.ribbonSolid.hex,
+      borderTopWidth: 1,
+      borderBottomWidth: 1,
+      borderColor: c.border.rule.hex,
+      paddingVertical: MIDS_SPACING.hair,
+    },
+    dockInner: {
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderColor: c.border.hairline.hex,
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    dockItem: {
+      flex: 1,
+      minHeight: 46,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingHorizontal: MIDS_SPACING.xxs,
+    },
+    dockLabelWrap: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: MIDS_SPACING.xxs,
+    },
+    dockItemText: {
+      fontFamily: SANS,
+      fontSize: 12,
+      fontWeight: '700',
+      color: c.ink.primary.hex,
+    },
+    dockNightText: {
+      color: stones.indigo.hex,
+    },
+    dockDivider: {
+      width: 1,
+      height: 20,
+      backgroundColor: c.border.rule.hex,
+    },
+    readySealDot: {
+      width: 6,
+      height: 6,
+      borderRadius: MIDS_RADIUS.hair,
+      backgroundColor: c.accent.vermilion.hex,
+      transform: [{ rotate: '45deg' }],
+    },
+    maruPetZone: {
+      position: 'absolute',
+      zIndex: 2,
+    },
+    maruPetTouchFill: {
+      flex: 1,
+    },
+  });
+}
+
+const MARU_STYLES_BY_THEME: Readonly<Record<MidsThemeMode, ReturnType<typeof buildMaruStyles>>> = {
+  light: buildMaruStyles('light'),
+  dark: buildMaruStyles('dark'),
+};

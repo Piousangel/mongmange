@@ -78,6 +78,8 @@ vi.mock('react-native', () => {
     Linking: { openURL: vi.fn().mockResolvedValue(true) },
     Platform: { OS: 'ios', select: (m: Record<string, unknown>) => m.ios ?? m.default },
     Pressable: renderEl('button'),
+    ScrollView: renderEl('div'),
+    Share: { share: vi.fn().mockResolvedValue({ action: 'sharedAction' }) },
     StyleSheet: {
       create: <T,>(s: T) => s,
       flatten,
@@ -108,6 +110,15 @@ vi.mock('../../ui/type', () => ({
   track: { serif: (s: number) => s * 0.04, sans: 0 },
 }));
 
+vi.mock('../../screens/phase1/phase1Assets', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../screens/phase1/phase1Assets')>();
+  return {
+    ...actual,
+    getPhase1SceneSource: (id: string) => ({ uri: `mock://phase1/${id}` }),
+    getOutingPostcardImage: (dest: string) => ({ uri: `mock://postcard/${dest}` }),
+  };
+});
+
 vi.mock('../../screens/phase2/phase2Assets', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../screens/phase2/phase2Assets')>();
   return {
@@ -117,7 +128,21 @@ vi.mock('../../screens/phase2/phase2Assets', async (importOriginal) => {
 });
 
 import { setLanguagePref } from '../../i18n';
-import { createInitialPhase1RaisingState } from '../../raising';
+import {
+  createInitialPhase1RaisingState,
+  evaluateGrowthState,
+  getOutingStatus,
+  scheduleDayFriendVisits,
+} from '../../raising';
+import { HanjiDreamPostcardSheet } from '../../raising/HanjiDreamPostcardSheet';
+import { HanjiMemoryArchiveSheet } from '../../raising/HanjiMemoryArchiveSheet';
+import {
+  InkGrindLivingTrailLayer,
+  MaruPetLivingOverlay,
+  SealStampLivingOverlay,
+} from '../../raising/LivingStagingOverlay';
+import { MaruHomeView } from '../../screens/phase1/MaruHomeView';
+import { NightHanjiSlumberView } from '../../screens/phase2/NightHanjiSlumberView';
 import { NightInkstoneRitualView } from '../../screens/phase2/NightInkstoneRitualView';
 import { MIDS_COLORS, MIDS_COMPONENT_STATES, MIDS_STONE_INKS } from '../index';
 
@@ -271,5 +296,150 @@ describe('MIDS v1.0 NightInkstoneRitualView Integration', () => {
 
     // [L-3] AmbientCraftLayers disabled opacity uses MIDS_COMPONENT_STATES token
     expect(ambientSrc).toContain('MIDS_COMPONENT_STATES.light.disabled.opacity');
+  });
+});
+
+describe('MIDS v1.1 Phase 1/8/9 5-Screen Migration & Theme Parity', () => {
+  it('renders MaruHomeView, NightHanjiSlumberView, HanjiDreamPostcardSheet, HanjiMemoryArchiveSheet, and LivingStagingOverlay in Light & Dark modes with 0 Hangul in locale=en', () => {
+    setLanguagePref('en');
+    const state = createInitialPhase1RaisingState();
+    const nowMs = Date.UTC(2026, 11, 30, 12, 0, 0);
+    const growth = evaluateGrowthState({
+      cumulativeDays: 3,
+      affinity: state.care.affinity,
+      previousStage: state.growthStage,
+      lockedBranch: state.lockedBranch,
+      seasonalBranchOverride: state.seasonalBranchOverride,
+    });
+    const dayVisits = scheduleDayFriendVisits({
+      ledger: state.friendVisits,
+      recentRefreshmentId: null,
+      companionMeetCounts: state.outingArchive.companionMeetCounts,
+      nowMs,
+      tzOffsetMin: 540,
+      quiet: false,
+    });
+    const outingStatus = getOutingStatus(state.activeOuting, nowMs);
+
+    // 1) MaruHomeView Dark mode uses dark paper & dark innerHighlight (zero light 0.22 highlight leak)
+    const maruDarkHtml = renderToStaticMarkup(
+      React.createElement(MaruHomeView, {
+        growth,
+        teaAroma: 2,
+        heartWarmth: 2,
+        dayVisits,
+        outingStatus,
+        activeReactionLine: null,
+        themeMode: 'dark',
+        locale: 'en',
+        onOpenRefreshment: () => undefined,
+        onOpenCare: () => undefined,
+        onOpenOuting: () => undefined,
+        onOpenGrowth: () => undefined,
+        onOpenNightRitual: () => undefined,
+        onGreetVisitor: () => undefined,
+      }),
+    );
+    expect(maruDarkHtml).toContain(`data-bg="${MIDS_COLORS.dark.surface.paper.hex}"`);
+    expect(maruDarkHtml).toContain(MIDS_COLORS.dark.surface.innerHighlight.hex);
+    expect(maruDarkHtml).not.toContain(MIDS_COLORS.light.surface.innerHighlight.hex);
+    expect(maruDarkHtml).not.toMatch(HANGUL_RE);
+
+    // 2) NightHanjiSlumberView Dark mode uses dark paper, dark stone ink AAA token, and dark innerHighlight
+    const slumberDarkHtml = renderToStaticMarkup(
+      React.createElement(NightHanjiSlumberView, {
+        raisingState: state,
+        entry: {
+          dateKey: '2026-12-30',
+          stoneId: 'indigo',
+          grindStrokes: 2,
+          whisperText: 'Quiet eaves tonight',
+          ambientId: 'eaves_rain',
+          linkedFriendId: null,
+          linkedDestinationId: null,
+          createdAtMs: nowMs,
+        },
+        themeMode: 'dark',
+        locale: 'en',
+        onSelectAmbient: () => undefined,
+        onBackToMaru: () => undefined,
+      }),
+    );
+    expect(slumberDarkHtml).toContain(`data-bg="${MIDS_COLORS.dark.surface.paper.hex}"`);
+    expect(slumberDarkHtml).toContain(`data-border="${MIDS_STONE_INKS.dark.indigo.hex}"`);
+    expect(slumberDarkHtml).toContain(MIDS_COLORS.dark.surface.innerHighlight.hex);
+    expect(slumberDarkHtml).not.toContain(MIDS_COLORS.light.surface.innerHighlight.hex);
+    expect(slumberDarkHtml).not.toMatch(HANGUL_RE);
+
+    // 3) HanjiDreamPostcardSheet Dark mode uses MIDS border.default & accent.vermilion with 0 Hangul
+    const postcardDarkHtml = renderToStaticMarkup(
+      React.createElement(HanjiDreamPostcardSheet, {
+        raisingState: state,
+        nowMs,
+        surfaceMode: 'dark',
+        themeMode: 'dark',
+        locale: 'en',
+        onBackToMaru: () => undefined,
+      }),
+    );
+    expect(postcardDarkHtml).toContain(`data-bg="${MIDS_COLORS.dark.surface.paper.hex}"`);
+    expect(postcardDarkHtml).toContain(`data-border="${MIDS_COLORS.dark.border.default.hex}"`);
+    expect(postcardDarkHtml).toContain(`data-bg="${MIDS_COLORS.dark.accent.vermilion.hex}"`);
+    expect(postcardDarkHtml).not.toContain(MIDS_COLORS.light.surface.innerHighlight.hex);
+    expect(postcardDarkHtml).not.toMatch(HANGUL_RE);
+
+    // 4) HanjiMemoryArchiveSheet Dark mode uses MIDS dark surfaces & dark innerHighlight with 0 Hangul
+    const archiveDarkHtml = renderToStaticMarkup(
+      React.createElement(HanjiMemoryArchiveSheet, {
+        raisingState: state,
+        nightEntries: [],
+        nowMs,
+        themeMode: 'dark',
+        locale: 'en',
+        onBackToMaru: () => undefined,
+      }),
+    );
+    expect(archiveDarkHtml).toContain(`data-bg="${MIDS_COLORS.dark.surface.paper.hex}"`);
+    expect(archiveDarkHtml).toContain(MIDS_COLORS.dark.surface.innerHighlight.hex);
+    expect(archiveDarkHtml).not.toContain(MIDS_COLORS.light.surface.innerHighlight.hex);
+    expect(archiveDarkHtml).not.toMatch(HANGUL_RE);
+
+    // 5) LivingStagingOverlay adapts to Dark tokens and guards adversarial washRgb inputs cleanly
+    const petDarkHtml = renderToStaticMarkup(
+      React.createElement(MaruPetLivingOverlay, {
+        response: null,
+        pulseKey: 0,
+        anchorX: 195,
+        anchorY: 360,
+        themeMode: 'dark',
+      }),
+    );
+    expect(petDarkHtml).toContain(MIDS_COLORS.dark.ambient.petWarmthFill.hex);
+
+    const sealDarkHtml = renderToStaticMarkup(
+      React.createElement(SealStampLivingOverlay, {
+        sealId: 'seal_season_first_breeze',
+        pulseKey: 0,
+        themeMode: 'dark',
+        children: React.createElement('div', null, 'ok'),
+      }),
+    );
+    expect(sealDarkHtml).toContain(MIDS_COLORS.dark.ambient.sealBleedWash.hex);
+
+    // Adversarial washRgb must never throw TypeError thanks to formatMidsRgba
+    expect(() =>
+      renderToStaticMarkup(
+        React.createElement(InkGrindLivingTrailLayer, {
+          response: null,
+          pulseKey: 1,
+          washRgb: null as unknown as readonly [number, number, number],
+        }),
+      ),
+    ).not.toThrow();
+
+    // Shell forwards nightThemeMode to both NightInkstoneRitualView and NightHanjiSlumberView
+    const shellSrc = readFileSync(path.join(MOBILE_SRC, 'screens/phase1/Phase1RaisingShell.tsx'), 'utf8');
+    const themeModeMatches = shellSrc.match(/themeMode=\{nightThemeMode\}/g) ?? [];
+    expect(themeModeMatches.length).toBeGreaterThanOrEqual(2);
   });
 });

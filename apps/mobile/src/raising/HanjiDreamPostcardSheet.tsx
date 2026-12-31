@@ -8,9 +8,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  MIDS_COLORS,
+  MIDS_RADIUS,
+  MIDS_SPACING,
+  getMidsTheme,
+  resolveMidsEasingFn,
+  resolveMidsMotionSpec,
+  type MidsThemeMode,
+} from '../design-system';
 import { getLocale, tIn, type Locale } from '../i18n';
-import { PHASE1_PALETTE } from '../screens/phase1/phase1Assets';
-import { HANJI_DEPTH_STYLES } from '../screens/phase2/AmbientCraftLayers';
+import { getHanjiDepthStyles } from '../screens/phase2/AmbientCraftLayers';
 import { phase2Sensory } from '../screens/phase2/phase2Sensory';
 import { KText, SANS, SERIF, track } from '../ui/type';
 import {
@@ -40,6 +48,7 @@ export interface HanjiDreamPostcardSheetProps {
   readonly featuredDialogue?: SelectedMungsilDialogue | null;
   readonly locale?: Locale;
   readonly surfaceMode?: HanjiPostcardSurfaceMode;
+  readonly themeMode?: MidsThemeMode;
   readonly reduceMotion?: boolean;
   readonly quiet?: boolean;
   readonly audioEnabled?: boolean;
@@ -54,13 +63,6 @@ function makeAnimVal(initial: number): Animated.Value | null {
   return new Animated.Value(initial);
 }
 
-function getEaseOut(): ((v: number) => number) | undefined {
-  if (typeof Easing?.out === 'function' && typeof Easing?.cubic === 'function') {
-    return Easing.out(Easing.cubic);
-  }
-  return undefined;
-}
-
 export function HanjiDreamPostcardSheet({
   raisingState,
   nowMs,
@@ -69,6 +71,7 @@ export function HanjiDreamPostcardSheet({
   featuredDialogue = null,
   locale,
   surfaceMode: initialSurfaceMode = 'light',
+  themeMode = 'light',
   reduceMotion = false,
   quiet = false,
   audioEnabled = true,
@@ -79,12 +82,21 @@ export function HanjiDreamPostcardSheet({
 }: HanjiDreamPostcardSheetProps) {
   const insets = useSafeAreaInsets();
   const activeLocale: Locale = locale ?? getLocale();
-  const topOffset = Math.max(insets.top + 10, 58);
-  const bottomOffset = Math.max(insets.bottom + 14, 38);
+  const midsTheme = getMidsTheme(themeMode);
+  const styles = POSTCARD_STYLES_BY_THEME[midsTheme.mode];
+  const depthStyles = getHanjiDepthStyles(midsTheme.mode);
+  const postcardMotionSpec = resolveMidsMotionSpec('scrollUnfold', {
+    reduceMotion,
+    quietMode: quiet,
+    crisisActive: quiet,
+  });
+  const effectiveHaptics = hapticsEnabled && postcardMotionSpec.hapticsAllowed;
+  const topOffset = Math.max(insets.top + 10, MIDS_SPACING.ribbonTopMin);
+  const bottomOffset = Math.max(insets.bottom + 14, MIDS_SPACING.ribbonBottomMin);
   const sensoryOpts = {
     quiet: quiet || reduceMotion,
     audioEnabled,
-    hapticsEnabled,
+    hapticsEnabled: effectiveHaptics,
   };
 
   const unlockedSeals = useMemo(
@@ -246,7 +258,7 @@ export function HanjiDreamPostcardSheet({
     cVal.setValue(0);
     sVal.setValue(0);
 
-    const easeOut = getEaseOut();
+    const easeOut = resolveMidsEasingFn('hanjiOut', Easing);
     const anim = staging.isReducedMotionFallback
       ? Animated.parallel([
           Animated.timing(cVal, {
@@ -468,8 +480,8 @@ export function HanjiDreamPostcardSheet({
     <View style={styles.root} testID="phase9-dream-postcard-sheet">
       {/* Top double-ink-rule hanji header */}
       <View style={[styles.topHeaderWrap, { paddingTop: topOffset }]} testID="phase9-postcard-header">
-        <View style={[styles.headerOuter, HANJI_DEPTH_STYLES.ribbonOuter]}>
-          <View style={[styles.headerInner, HANJI_DEPTH_STYLES.innerHighlight]}>
+        <View style={[styles.headerOuter, depthStyles.ribbonOuter]}>
+          <View style={[styles.headerInner, depthStyles.innerHighlight]}>
             <Pressable
               onPress={() => {
                 phase2Sensory.triggerSensory('gentle_touch', sensoryOpts);
@@ -837,291 +849,301 @@ export function HanjiDreamPostcardSheet({
   );
 }
 
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: PHASE1_PALETTE.hanji,
-  },
-  topHeaderWrap: {
-    paddingHorizontal: 14,
-    paddingBottom: 6,
-    backgroundColor: PHASE1_PALETTE.hanji,
-  },
-  headerOuter: {
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: PHASE1_PALETTE.inkRule,
-    paddingVertical: 2,
-  },
-  headerInner: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: PHASE1_PALETTE.inkRuleSoft,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 4,
-    paddingRight: 10,
-    gap: 8,
-  },
-  backBtn: {
-    minWidth: 44,
-    minHeight: 44,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 8,
-    borderRightWidth: StyleSheet.hairlineWidth,
-    borderRightColor: PHASE1_PALETTE.inkRule,
-  },
-  backText: {
-    fontFamily: SANS,
-    fontSize: 12,
-    fontWeight: '700',
-    color: PHASE1_PALETTE.ink,
-  },
-  headerTitleCol: {
-    flex: 1,
-    minWidth: 0,
-    gap: 2,
-  },
-  headerTitle: {
-    fontFamily: SERIF,
-    fontSize: 15,
-    color: PHASE1_PALETTE.ink,
-    letterSpacing: track.serif(15),
-  },
-  headerPrivacy: {
-    fontFamily: SANS,
-    fontSize: 11,
-    fontWeight: '600',
-    color: PHASE1_PALETTE.inkSub,
-  },
-  scroll: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingHorizontal: 14,
-    paddingTop: 10,
-    gap: 14,
-  },
-  envelopeOuter: {
-    borderWidth: 1,
-    paddingHorizontal: 12,
-    paddingTop: 22,
-    paddingBottom: 14,
-    position: 'relative',
-  },
-  envelopeFlap: {
-    height: 18,
-    marginHorizontal: 12,
-    marginBottom: -8,
-    borderTopWidth: 1,
-    borderLeftWidth: 1,
-    borderRightWidth: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  envelopeFlapNotch: {
-    width: 36,
-    height: 1,
-    borderTopWidth: 1,
-  },
-  postcardCard: {
-    borderWidth: 1,
-    padding: 5,
-  },
-  postcardInnerRule: {
-    borderWidth: 1,
-    paddingHorizontal: 16,
-    paddingVertical: 18,
-    gap: 18,
-  },
-  cardTopMeta: {
-    gap: 8,
-  },
-  seasonBadgeText: {
-    fontFamily: SANS,
-    fontSize: 12,
-    fontWeight: '700',
-  },
-  cardAccentLine: {
-    width: 32,
-    height: 1,
-  },
-  whisperBlock: {
-    gap: 10,
-    paddingVertical: 6,
-  },
-  whisperMainText: {
-    fontFamily: SERIF,
-    fontSize: 17,
-    lineHeight: 27,
-    letterSpacing: track.serif(17),
-  },
-  whisperSubText: {
-    fontFamily: SANS,
-    fontSize: 12,
-    lineHeight: 19,
-  },
-  cardFooter: {
-    borderTopWidth: 1,
-    paddingTop: 12,
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  imprintCol: {
-    flex: 1,
-    minWidth: 140,
-    gap: 4,
-  },
-  imprintText: {
-    fontFamily: SERIF,
-    fontSize: 12,
-    letterSpacing: track.serif(12),
-  },
-  footerCaption: {
-    fontFamily: SANS,
-    fontSize: 11,
-    lineHeight: 16,
-  },
-  sealWrap: {
-    alignItems: 'center',
-    justifyContent: 'center',
-    flexShrink: 0,
-    gap: 5,
-    minWidth: 64,
-    maxWidth: 120,
-  },
-  sealBoxWrap: {
-    position: 'relative',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sealLandingRing: {
-    position: 'absolute',
-    top: -4,
-    right: -4,
-    bottom: -4,
-    left: -4,
-    borderWidth: 2,
-    borderRadius: 4,
-  },
-  sealStampBox: {
-    minWidth: 44,
-    minHeight: 44,
-    paddingHorizontal: 6,
-    paddingVertical: 6,
-    borderWidth: 1,
-    borderRadius: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sealGlyphText: {
-    fontFamily: SERIF,
-    fontSize: 14,
-  },
-  sealTitleText: {
-    fontFamily: SANS,
-    fontSize: 10,
-    fontWeight: '600',
-    maxWidth: 112,
-    textAlign: 'center',
-  },
-  controlSection: {
-    gap: 6,
-  },
-  sectionLabel: {
-    fontFamily: SANS,
-    fontSize: 11,
-    fontWeight: '700',
-    color: PHASE1_PALETTE.inkSub,
-  },
-  toneRow: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-  },
-  horizontalChipRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    paddingVertical: 2,
-  },
-  optionChip: {
-    minWidth: 44,
-    minHeight: 44,
-    paddingHorizontal: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: PHASE1_PALETTE.hanjiSolid,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: '#6B5B4B',
-  },
-  whisperChip: {
-    minWidth: 44,
-    minHeight: 44,
-    maxWidth: 240,
-    paddingHorizontal: 12,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: PHASE1_PALETTE.hanjiSolid,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: '#6B5B4B',
-  },
-  optionChipActive: {
-    borderTopColor: '#8E2A1C',
-    borderBottomColor: '#8E2A1C',
-  },
-  optionChipText: {
-    fontFamily: SANS,
-    fontSize: 12,
-    fontWeight: '600',
-    color: PHASE1_PALETTE.inkSub,
-  },
-  optionChipTextActive: {
-    color: PHASE1_PALETTE.ink,
-    fontWeight: '700',
-  },
-  actionSection: {
-    gap: 10,
-    paddingTop: 4,
-  },
-  sharePrimaryBtn: {
-    minWidth: 44,
-    minHeight: 48,
-    paddingHorizontal: 18,
-    paddingVertical: 12,
-    backgroundColor: '#8E2A1C',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sharePrimaryText: {
-    fontFamily: SANS,
-    fontSize: 14,
-    fontWeight: '700',
-    color: '#FAF6EE',
-  },
-  statusText: {
-    fontFamily: SANS,
-    fontSize: 12,
-    lineHeight: 18,
-    color: PHASE1_PALETTE.inkSub,
-  },
-  fallbackInput: {
-    minHeight: 88,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    backgroundColor: PHASE1_PALETTE.hanjiSolid,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: '#6B5B4B',
-    fontFamily: SANS,
-    fontSize: 12,
-    lineHeight: 18,
-    color: PHASE1_PALETTE.ink,
-  },
-});
+function buildPostcardStyles(mode: MidsThemeMode) {
+  const c = MIDS_COLORS[mode];
+  return StyleSheet.create({
+    root: {
+      flex: 1,
+      backgroundColor: c.surface.paper.hex,
+    },
+    topHeaderWrap: {
+      paddingHorizontal: MIDS_SPACING.ribbonInsetX,
+      paddingBottom: 6,
+      backgroundColor: c.surface.paper.hex,
+    },
+    headerOuter: {
+      borderTopWidth: 1,
+      borderBottomWidth: 1,
+      borderColor: c.border.rule.hex,
+      paddingVertical: MIDS_SPACING.hair,
+    },
+    headerInner: {
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderColor: c.border.hairline.hex,
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingVertical: MIDS_SPACING.xxs,
+      paddingRight: 10,
+      gap: MIDS_SPACING.xs,
+    },
+    backBtn: {
+      minWidth: MIDS_SPACING.touchMin,
+      minHeight: MIDS_SPACING.touchMin,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingHorizontal: MIDS_SPACING.xs,
+      borderRightWidth: StyleSheet.hairlineWidth,
+      borderRightColor: c.border.rule.hex,
+    },
+    backText: {
+      fontFamily: SANS,
+      fontSize: 12,
+      fontWeight: '700',
+      color: c.ink.primary.hex,
+    },
+    headerTitleCol: {
+      flex: 1,
+      minWidth: 0,
+      gap: MIDS_SPACING.hair,
+    },
+    headerTitle: {
+      fontFamily: SERIF,
+      fontSize: 15,
+      color: c.ink.primary.hex,
+      letterSpacing: track.serif(15),
+    },
+    headerPrivacy: {
+      fontFamily: SANS,
+      fontSize: 11,
+      fontWeight: '600',
+      color: c.ink.secondary.hex,
+    },
+    scroll: {
+      flex: 1,
+    },
+    scrollContent: {
+      paddingHorizontal: MIDS_SPACING.ribbonInsetX,
+      paddingTop: 10,
+      gap: MIDS_SPACING.ribbonInsetX,
+    },
+    envelopeOuter: {
+      borderWidth: 1,
+      paddingHorizontal: MIDS_SPACING.sm,
+      paddingTop: 22,
+      paddingBottom: MIDS_SPACING.ribbonInsetX,
+      position: 'relative',
+    },
+    envelopeFlap: {
+      height: 18,
+      marginHorizontal: MIDS_SPACING.sm,
+      marginBottom: -8,
+      borderTopWidth: 1,
+      borderLeftWidth: 1,
+      borderRightWidth: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    envelopeFlapNotch: {
+      width: 36,
+      height: 1,
+      borderTopWidth: 1,
+    },
+    postcardCard: {
+      borderWidth: 1,
+      padding: 5,
+    },
+    postcardInnerRule: {
+      borderWidth: 1,
+      paddingHorizontal: MIDS_SPACING.md,
+      paddingVertical: 18,
+      gap: 18,
+    },
+    cardTopMeta: {
+      gap: MIDS_SPACING.xs,
+    },
+    seasonBadgeText: {
+      fontFamily: SANS,
+      fontSize: 12,
+      fontWeight: '700',
+    },
+    cardAccentLine: {
+      width: 32,
+      height: 1,
+    },
+    whisperBlock: {
+      gap: 10,
+      paddingVertical: 6,
+    },
+    whisperMainText: {
+      fontFamily: SERIF,
+      fontSize: 17,
+      lineHeight: 27,
+      letterSpacing: track.serif(17),
+    },
+    whisperSubText: {
+      fontFamily: SANS,
+      fontSize: 12,
+      lineHeight: 19,
+    },
+    cardFooter: {
+      borderTopWidth: 1,
+      paddingTop: MIDS_SPACING.sm,
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: MIDS_SPACING.sm,
+    },
+    imprintCol: {
+      flex: 1,
+      minWidth: 140,
+      gap: MIDS_SPACING.xxs,
+    },
+    imprintText: {
+      fontFamily: SERIF,
+      fontSize: 12,
+      letterSpacing: track.serif(12),
+    },
+    footerCaption: {
+      fontFamily: SANS,
+      fontSize: 11,
+      lineHeight: 16,
+    },
+    sealWrap: {
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexShrink: 0,
+      gap: 5,
+      minWidth: 64,
+      maxWidth: 120,
+    },
+    sealBoxWrap: {
+      position: 'relative',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    sealLandingRing: {
+      position: 'absolute',
+      top: -4,
+      right: -4,
+      bottom: -4,
+      left: -4,
+      borderWidth: 2,
+      borderRadius: MIDS_RADIUS.seal,
+    },
+    sealStampBox: {
+      minWidth: MIDS_SPACING.touchMin,
+      minHeight: MIDS_SPACING.touchMin,
+      paddingHorizontal: 6,
+      paddingVertical: 6,
+      borderWidth: 1,
+      borderRadius: MIDS_RADIUS.sealInner,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    sealGlyphText: {
+      fontFamily: SERIF,
+      fontSize: 14,
+    },
+    sealTitleText: {
+      fontFamily: SANS,
+      fontSize: 10,
+      fontWeight: '600',
+      maxWidth: 112,
+      textAlign: 'center',
+    },
+    controlSection: {
+      gap: 6,
+    },
+    sectionLabel: {
+      fontFamily: SANS,
+      fontSize: 11,
+      fontWeight: '700',
+      color: c.ink.secondary.hex,
+    },
+    toneRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: MIDS_SPACING.xs,
+    },
+    horizontalChipRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: MIDS_SPACING.xs,
+      paddingVertical: MIDS_SPACING.hair,
+    },
+    optionChip: {
+      minWidth: MIDS_SPACING.touchMin,
+      minHeight: MIDS_SPACING.touchMin,
+      paddingHorizontal: MIDS_SPACING.sm,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: c.surface.ribbonSolid.hex,
+      borderTopWidth: 1,
+      borderBottomWidth: 1,
+      borderColor: c.border.default.hex,
+    },
+    whisperChip: {
+      minWidth: MIDS_SPACING.touchMin,
+      minHeight: MIDS_SPACING.touchMin,
+      maxWidth: 240,
+      paddingHorizontal: MIDS_SPACING.sm,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: c.surface.ribbonSolid.hex,
+      borderTopWidth: 1,
+      borderBottomWidth: 1,
+      borderColor: c.border.default.hex,
+    },
+    optionChipActive: {
+      borderTopColor: c.accent.vermilion.hex,
+      borderBottomColor: c.accent.vermilion.hex,
+    },
+    optionChipText: {
+      fontFamily: SANS,
+      fontSize: 12,
+      fontWeight: '600',
+      color: c.ink.secondary.hex,
+    },
+    optionChipTextActive: {
+      color: c.ink.primary.hex,
+      fontWeight: '700',
+    },
+    actionSection: {
+      gap: 10,
+      paddingTop: MIDS_SPACING.xxs,
+    },
+    sharePrimaryBtn: {
+      minWidth: MIDS_SPACING.touchMin,
+      minHeight: 48,
+      paddingHorizontal: 18,
+      paddingVertical: MIDS_SPACING.sm,
+      backgroundColor: c.accent.vermilion.hex,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    sharePrimaryText: {
+      fontFamily: SANS,
+      fontSize: 14,
+      fontWeight: '700',
+      color: c.ink.onAccent.hex,
+    },
+    statusText: {
+      fontFamily: SANS,
+      fontSize: 12,
+      lineHeight: 18,
+      color: c.ink.secondary.hex,
+    },
+    fallbackInput: {
+      minHeight: 88,
+      paddingHorizontal: MIDS_SPACING.sm,
+      paddingVertical: 10,
+      backgroundColor: c.surface.ribbonSolid.hex,
+      borderTopWidth: 1,
+      borderBottomWidth: 1,
+      borderColor: c.border.default.hex,
+      fontFamily: SANS,
+      fontSize: 12,
+      lineHeight: 18,
+      color: c.ink.primary.hex,
+    },
+  });
+}
+
+const POSTCARD_STYLES_BY_THEME: Readonly<
+  Record<MidsThemeMode, ReturnType<typeof buildPostcardStyles>>
+> = {
+  light: buildPostcardStyles('light'),
+  dark: buildPostcardStyles('dark'),
+};

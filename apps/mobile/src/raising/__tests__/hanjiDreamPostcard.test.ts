@@ -140,6 +140,7 @@ vi.mock('../../screens/phase1/phase1Assets', async (importOriginal) => {
 });
 
 import { Share } from 'react-native';
+import { MIDS_COLORS } from '../../design-system';
 import { setLanguagePref } from '../../i18n';
 import {
   DREAM_POSTCARD_MAX_RAW_CHARS,
@@ -877,8 +878,14 @@ describe('Phase 9 Round 2 QA REVISE Regressions (H-1, H-2, M-1~M-4, L-1~L-2)', (
     // M-3: no rigid 42x42 box clipping on sealStampBox; fontScale capped cleanly on sealGlyphText
     expect(sheetSrc).not.toMatch(/sealStampBox:\s*\{\s*width:\s*42,\s*height:\s*42/);
     expect(sheetSrc).toContain('maxFontSizeMultiplier={1.2}');
-    // L-1: fallbackInput border uses high-contrast #6B5B4B (5.84:1 SC 1.4.11), not low-alpha inkRule
-    expect(sheetSrc).toMatch(/fallbackInput:\s*\{[\s\S]*borderColor:\s*'#6B5B4B'/);
+    // L-1: fallbackInput border uses high-contrast MIDS SC 1.4.11 border.default token, not low-alpha inkRule or raw hex
+    expect(sheetSrc).toMatch(/fallbackInput:\s*\{[\s\S]*borderColor:\s*c\.border\.default\.hex/);
+    expect(
+      contrastRatio(MIDS_COLORS.light.border.default.hex, MIDS_COLORS.light.surface.ribbonSolid.hex),
+    ).toBeGreaterThanOrEqual(3.0);
+    expect(
+      contrastRatio(MIDS_COLORS.dark.border.default.hex, MIDS_COLORS.dark.surface.ribbonSolid.hex),
+    ).toBeGreaterThanOrEqual(3.0);
 
     // L-2: MaruHomeView sealUnlockRibbon has minWidth to prevent 360dp squishing
     const maruSrc = readFileSync(path.resolve(__dirname, '../../screens/phase1/MaruHomeView.tsx'), 'utf8');

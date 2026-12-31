@@ -6,7 +6,15 @@
 //   M-2 (separate ear 48ms / tail 88ms / 6-particle stagger / 4-corner bojagi stagger + departing lift + flicker-free aura).
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
-import { STAMP_VERMILION_HEX } from './inkSeals';
+import {
+  MIDS_COLORS,
+  MIDS_DURATIONS,
+  MIDS_RADIUS,
+  formatMidsRgba,
+  getMidsTheme,
+  resolveMidsEasingFn,
+  type MidsThemeMode,
+} from '../design-system';
 import {
   MAX_PET_PARTICLES,
   computeBojagiFoldPhysics,
@@ -26,17 +34,8 @@ function makeAnimVal(initial: number): Animated.Value | null {
 }
 
 function resolveEasingFn(name: 'cubicOut' | 'backOut' | 'sinInOut'): ((t: number) => number) | undefined {
-  if (!Easing) return undefined;
-  if (name === 'backOut' && typeof Easing.out === 'function' && typeof Easing.back === 'function') {
-    return Easing.out(Easing.back(1.35));
-  }
-  if (name === 'sinInOut' && typeof Easing.inOut === 'function' && typeof Easing.sin === 'function') {
-    return Easing.inOut(Easing.sin);
-  }
-  if (typeof Easing.out === 'function' && typeof Easing.cubic === 'function') {
-    return Easing.out(Easing.cubic);
-  }
-  return undefined;
+  const id = name === 'backOut' ? 'sealPress' : name === 'sinInOut' ? 'breathInOut' : 'hanjiOut';
+  return resolveMidsEasingFn(id, Easing);
 }
 
 // ---------------------------------------------------------------------------
@@ -51,6 +50,7 @@ export interface MaruPetLivingOverlayProps {
   readonly quiet?: boolean;
   readonly reduceMotion?: boolean;
   readonly refreshmentPulseKey?: number;
+  readonly themeMode?: MidsThemeMode;
 }
 
 export function MaruPetLivingOverlay({
@@ -61,7 +61,9 @@ export function MaruPetLivingOverlay({
   quiet = false,
   reduceMotion = false,
   refreshmentPulseKey = 0,
+  themeMode = 'light',
 }: MaruPetLivingOverlayProps) {
+  const styles = LIVING_STYLES_BY_THEME[getMidsTheme(themeMode).mode];
   const squashProg = useRef<Animated.Value | null>(makeAnimVal(0));
   const auraOpacityProg = useRef<Animated.Value | null>(makeAnimVal(0));
   const earProg = useRef<Animated.Value | null>(makeAnimVal(0));
@@ -142,7 +144,7 @@ export function MaruPetLivingOverlay({
         }),
         Animated.timing(auraOp, {
           toValue: 0,
-          duration: response.arc.settle.durationMs + 80,
+          duration: response.arc.settle.durationMs + MIDS_DURATIONS.auraSettleTail,
           easing: easeOut,
           useNativeDriver: true,
         }),
@@ -179,7 +181,7 @@ export function MaruPetLivingOverlay({
         }),
         Animated.timing(ear, {
           toValue: 0,
-          duration: 210,
+          duration: MIDS_DURATIONS.earRecoilSettle,
           easing: easeOut,
           useNativeDriver: true,
         }),
@@ -195,7 +197,7 @@ export function MaruPetLivingOverlay({
         }),
         Animated.timing(tail, {
           toValue: 0,
-          duration: 250,
+          duration: MIDS_DURATIONS.tailRecoilSettle,
           easing: easeOut,
           useNativeDriver: true,
         }),
@@ -220,12 +222,16 @@ export function MaruPetLivingOverlay({
     const anim = Animated.sequence([
       Animated.timing(wh, {
         toValue: 1,
-        duration: offerSpec.isReducedMotionFallback ? Math.round(offerSpec.opacityDurationMs * 0.5) : 220,
+        duration: offerSpec.isReducedMotionFallback
+          ? Math.round(offerSpec.opacityDurationMs * 0.5)
+          : MIDS_DURATIONS.refreshmentHaloRise,
         useNativeDriver: true,
       }),
       Animated.timing(wh, {
         toValue: 0,
-        duration: offerSpec.isReducedMotionFallback ? Math.round(offerSpec.opacityDurationMs * 0.5) : 340,
+        duration: offerSpec.isReducedMotionFallback
+          ? Math.round(offerSpec.opacityDurationMs * 0.5)
+          : MIDS_DURATIONS.refreshmentHaloFade,
         useNativeDriver: true,
       }),
     ]);
@@ -480,7 +486,7 @@ export function InkGrindLivingTrailLayer({
     };
   }, [pulseKey, response, quiet, reduceMotion, crisisHalted]);
 
-  const [r, g, b] = washRgb;
+  const styles = LIVING_STYLES_BY_THEME.light;
   const AnimView = Animated?.View ?? View;
   const rippleSize = Math.max(48, Math.round((response?.rippleRadiusPx ?? 48) * 1.6));
 
@@ -524,8 +530,8 @@ export function InkGrindLivingTrailLayer({
               width: rippleSize,
               height: Math.round(rippleSize * 0.62),
               borderRadius: Math.round(rippleSize * 0.5),
-              borderColor: `rgba(${r}, ${g}, ${b}, 0.52)`,
-              backgroundColor: `rgba(${r}, ${g}, ${b}, 0.14)`,
+              borderColor: formatMidsRgba(washRgb, 0.52),
+              backgroundColor: formatMidsRgba(washRgb, 0.14),
             },
             ringStyle,
           ]}
@@ -546,7 +552,7 @@ export function InkGrindLivingTrailLayer({
               {
                 width: Math.round(trail.lengthPx),
                 opacity: Number((trail.opacity * ((idx + 1) / Math.max(1, response.brushTrails.length))).toFixed(3)),
-                backgroundColor: `rgba(${r}, ${g}, ${b}, 0.65)`,
+                backgroundColor: formatMidsRgba(washRgb, 0.65),
                 transform: [
                   { rotate: `${trail.angleDeg}deg` },
                   { scaleX: trail.spreadScale },
@@ -567,6 +573,7 @@ export interface BojagiFoldLivingLayerProps {
   readonly pulseKey: number;
   readonly quiet?: boolean;
   readonly reduceMotion?: boolean;
+  readonly themeMode?: MidsThemeMode;
 }
 
 export function BojagiFoldLivingLayer({
@@ -574,7 +581,9 @@ export function BojagiFoldLivingLayer({
   pulseKey,
   quiet = false,
   reduceMotion = false,
+  themeMode = 'light',
 }: BojagiFoldLivingLayerProps) {
+  const styles = LIVING_STYLES_BY_THEME[getMidsTheme(themeMode).mode];
   const cornerProgs = useRef<readonly (Animated.Value | null)[]>([
     makeAnimVal(0),
     makeAnimVal(0),
@@ -641,16 +650,16 @@ export function BojagiFoldLivingLayer({
     if (response.departureLiftY !== 0) {
       allAnims.push(
         Animated.sequence([
-          Animated.delay(110),
+          Animated.delay(MIDS_DURATIONS.bojagiDepartDelay),
           Animated.timing(lp, {
             toValue: 1,
-            duration: 280,
+            duration: MIDS_DURATIONS.bojagiDepartLift,
             easing: resolveEasingFn('cubicOut'),
             useNativeDriver: true,
           }),
           Animated.timing(lp, {
             toValue: 0,
-            duration: 260,
+            duration: MIDS_DURATIONS.bojagiDepartSettle,
             easing: resolveEasingFn('cubicOut'),
             useNativeDriver: true,
           }),
@@ -763,6 +772,7 @@ export interface SealStampLivingOverlayProps {
   readonly physics?: SealStampPhysics | null;
   readonly quiet?: boolean;
   readonly reduceMotion?: boolean;
+  readonly themeMode?: MidsThemeMode;
   readonly children: ReactNode;
 }
 
@@ -772,8 +782,10 @@ export function SealStampLivingOverlay({
   physics,
   quiet = false,
   reduceMotion = false,
+  themeMode = 'light',
   children,
 }: SealStampLivingOverlayProps) {
+  const styles = LIVING_STYLES_BY_THEME[getMidsTheme(themeMode).mode];
   const stampProg = useRef<Animated.Value | null>(makeAnimVal(1));
   const ringProg = useRef<Animated.Value | null>(makeAnimVal(0));
   const spec = useMemo(
@@ -960,6 +972,7 @@ export function HanjiPageUnfoldStage({
     };
   }, [unfoldKey, reduceMotion, quiet]);
 
+  const styles = LIVING_STYLES_BY_THEME.light;
   const AnimView = Animated?.View ?? View;
   const stageStyle =
     prog.current
@@ -1028,7 +1041,7 @@ export function HanjiStaggerItem({
     const effectiveReduced = reduceMotion || quiet;
     const timingAnim = Animated.timing(val, {
       toValue: 1,
-      duration: effectiveReduced ? Math.min(200, durationMs) : durationMs,
+      duration: effectiveReduced ? Math.min(MIDS_DURATIONS.staggerReducedCap, durationMs) : durationMs,
       easing: resolveEasingFn('cubicOut'),
       useNativeDriver: true,
     });
@@ -1147,7 +1160,7 @@ export function DiurnalAtmosphereBreathLayer({
       return () => undefined;
     }
     const easeInOut = resolveEasingFn('sinInOut');
-    const half = Math.max(800, Math.round(atm.breathCycleMs / 2));
+    const half = Math.max(MIDS_DURATIONS.diurnalBreathHalfMin, Math.round(atm.breathCycleMs / 2));
     const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(b, {
@@ -1174,6 +1187,7 @@ export function DiurnalAtmosphereBreathLayer({
     return null;
   }
 
+  const styles = LIVING_STYLES_BY_THEME.light;
   const AnimView = Animated?.View ?? View;
   const minOp = Math.max(0.02, atm.tintOpacity - atm.breathAmplitude * 0.5);
   const maxOp = Math.min(0.24, atm.tintOpacity + atm.breathAmplitude);
@@ -1250,113 +1264,123 @@ export function DiurnalAtmosphereBreathLayer({
   );
 }
 
-const styles = StyleSheet.create({
-  petWarmthAura: {
-    position: 'absolute',
-    width: 116,
-    height: 116,
-    borderRadius: 58,
-    backgroundColor: 'rgba(244, 214, 166, 0.52)',
-    borderWidth: 1,
-    borderColor: 'rgba(232, 185, 120, 0.45)',
-  },
-  teaWarmthHalo: {
-    position: 'absolute',
-    width: 144,
-    height: 144,
-    borderRadius: 72,
-    backgroundColor: 'rgba(240, 216, 178, 0.44)',
-  },
-  earRecoilWisp: {
-    position: 'absolute',
-    width: 18,
-    height: 9,
-    borderRadius: 5,
-    backgroundColor: 'rgba(43, 36, 30, 0.24)',
-  },
-  tailRecoilWisp: {
-    position: 'absolute',
-    width: 24,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: 'rgba(43, 36, 30, 0.22)',
-  },
-  warmParticle: {
-    position: 'absolute',
-  },
-  inkTrailHost: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  inkLivingRing: {
-    position: 'absolute',
-    borderWidth: 1.5,
-  },
-  inkBrushTrail: {
-    position: 'absolute',
-    height: 3,
-    borderRadius: 2,
-  },
-  bojagiCornerVeil: {
-    position: 'absolute',
-    width: 72,
-    height: 72,
-    borderRadius: 6,
-    backgroundColor: 'rgba(182, 134, 96, 0.34)',
-    borderWidth: 1,
-    borderColor: 'rgba(166, 52, 36, 0.28)',
-  },
-  bojagiCornerTL: {
-    top: '28%',
-    left: '16%',
-  },
-  bojagiCornerTR: {
-    top: '28%',
-    right: '16%',
-  },
-  bojagiCornerBL: {
-    bottom: '34%',
-    left: '16%',
-  },
-  bojagiCornerBR: {
-    bottom: '34%',
-    right: '16%',
-  },
-  sealBleedHost: {
-    position: 'relative',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sealBleedRing: {
-    position: 'absolute',
-    width: 56,
-    height: 56,
-    borderRadius: 6,
-    borderWidth: 1.5,
-    borderColor: STAMP_VERMILION_HEX,
-    backgroundColor: 'rgba(166, 52, 36, 0.14)',
-  },
-  unfoldStage: {
-    flex: 1,
-  },
-  diurnalHost: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    zIndex: 1,
-  },
-  diurnalGlowBand: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    height: '38%',
-  },
-});
+function buildLivingOverlayStyles(mode: MidsThemeMode) {
+  const c = MIDS_COLORS[mode];
+  return StyleSheet.create({
+    petWarmthAura: {
+      position: 'absolute',
+      width: 116,
+      height: 116,
+      borderRadius: 58,
+      backgroundColor: c.ambient.petWarmthFill.hex,
+      borderWidth: 1,
+      borderColor: c.ambient.petWarmthBorder.hex,
+    },
+    teaWarmthHalo: {
+      position: 'absolute',
+      width: 144,
+      height: 144,
+      borderRadius: 72,
+      backgroundColor: c.ambient.teaWarmthHalo.hex,
+    },
+    earRecoilWisp: {
+      position: 'absolute',
+      width: 18,
+      height: 9,
+      borderRadius: 5,
+      backgroundColor: c.ambient.recoilInkWisp.hex,
+    },
+    tailRecoilWisp: {
+      position: 'absolute',
+      width: 24,
+      height: 8,
+      borderRadius: MIDS_RADIUS.inkDrop,
+      backgroundColor: c.ambient.recoilInkWispSoft.hex,
+    },
+    warmParticle: {
+      position: 'absolute',
+    },
+    inkTrailHost: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    inkLivingRing: {
+      position: 'absolute',
+      borderWidth: 1.5,
+    },
+    inkBrushTrail: {
+      position: 'absolute',
+      height: 3,
+      borderRadius: MIDS_RADIUS.sealInner,
+    },
+    bojagiCornerVeil: {
+      position: 'absolute',
+      width: 72,
+      height: 72,
+      borderRadius: 6,
+      backgroundColor: c.ambient.bojagiClothFill.hex,
+      borderWidth: 1,
+      borderColor: c.ambient.bojagiClothBorder.hex,
+    },
+    bojagiCornerTL: {
+      top: '28%',
+      left: '16%',
+    },
+    bojagiCornerTR: {
+      top: '28%',
+      right: '16%',
+    },
+    bojagiCornerBL: {
+      bottom: '34%',
+      left: '16%',
+    },
+    bojagiCornerBR: {
+      bottom: '34%',
+      right: '16%',
+    },
+    sealBleedHost: {
+      position: 'relative',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    sealBleedRing: {
+      position: 'absolute',
+      width: 56,
+      height: 56,
+      borderRadius: 6,
+      borderWidth: 1.5,
+      borderColor: c.accent.vermilion.hex,
+      backgroundColor: c.ambient.sealBleedWash.hex,
+    },
+    unfoldStage: {
+      flex: 1,
+    },
+    diurnalHost: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+      zIndex: 1,
+    },
+    diurnalGlowBand: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      height: '38%',
+    },
+  });
+}
+
+const LIVING_STYLES_BY_THEME: Readonly<
+  Record<MidsThemeMode, ReturnType<typeof buildLivingOverlayStyles>>
+> = {
+  light: buildLivingOverlayStyles('light'),
+  dark: buildLivingOverlayStyles('dark'),
+};
