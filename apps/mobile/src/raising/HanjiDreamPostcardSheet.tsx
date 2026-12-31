@@ -612,7 +612,10 @@ export function HanjiDreamPostcardSheet({
                   <KText style={[styles.imprintText, { color: palette.inkSecondary }]}>
                     {card.imprintDomain}
                   </KText>
-                  <KText style={[styles.footerCaption, { color: palette.inkSecondary }]}>
+                  <KText
+                    style={[styles.footerCaption, { color: palette.inkSecondary }]}
+                    testID="phase9-footer-caption"
+                  >
                     {card.footerCaption}
                   </KText>
                 </View>
