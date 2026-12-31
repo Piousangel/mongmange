@@ -355,11 +355,41 @@ export function MaruAmbientCraftLayer({
 
       {!quiet && weatherMood === 'rain' && (
         <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="phase2-maru-weather-rain">
+          {/* Seamless edge-to-edge 4-tier feathered rain mist veil (0px status-bar vertical seam, 0px bottom edge) */}
           <View
             pointerEvents="none"
-            style={[styles.rainVeilStrip, { backgroundColor: ambientColors.rainVeil.hex }]}
+            style={styles.rainVeilStrip}
             testID="phase2-maru-rain-veil"
-          />
+          >
+            <View
+              style={[
+                styles.rainVeilTier,
+                { height: 160, backgroundColor: ambientColors.rainVeil.hex, opacity: 0.34 },
+              ]}
+              testID="phase2-maru-rain-veil-tier-0"
+            />
+            <View
+              style={[
+                styles.rainVeilTier,
+                { height: 260, backgroundColor: ambientColors.rainVeil.hex, opacity: 0.26 },
+              ]}
+              testID="phase2-maru-rain-veil-tier-1"
+            />
+            <View
+              style={[
+                styles.rainVeilTier,
+                { height: 380, backgroundColor: ambientColors.rainVeil.hex, opacity: 0.2 },
+              ]}
+              testID="phase2-maru-rain-veil-tier-2"
+            />
+            <View
+              style={[
+                styles.rainVeilTier,
+                { height: 520, backgroundColor: ambientColors.rainVeil.hex, opacity: 0.14 },
+              ]}
+              testID="phase2-maru-rain-veil-tier-3"
+            />
+          </View>
           {MARU_WEATHER_RAIN_ART_POINTS.map((artPt, idx) => {
             const pt = mapArtPointToCoverViewport(artPt, viewportW, viewportH);
             const driver = idx % 2 === 0 ? moteA.current : moteB.current;
@@ -1190,9 +1220,15 @@ const styles = StyleSheet.create({
   rainVeilStrip: {
     position: 'absolute',
     top: 0,
-    left: '36%',
-    right: '4%',
-    height: 360,
+    left: 0,
+    right: 0,
+    bottom: 0,
+  },
+  rainVeilTier: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
   },
   windRibbon: {
     position: 'absolute',

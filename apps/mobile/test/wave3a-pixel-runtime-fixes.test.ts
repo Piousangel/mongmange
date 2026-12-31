@@ -519,6 +519,16 @@ describe('Wave 3A-3 Pixel & Runtime Surgical Fixes — Fail-Before-Fix TDD Suite
       }),
     );
     expect(rainHtml).toContain('data-testid="phase2-maru-rain-veil"');
+    expect(rainHtml).toContain('data-testid="phase2-maru-rain-veil-tier-0"');
+    expect(rainHtml).toContain('data-testid="phase2-maru-rain-veil-tier-3"');
+
+    // Verify zero x=36% vertical box seam in top status bar / header
+    const ambientSrc = readFileSync(
+      path.join(APP_DIR, 'src/screens/phase2/AmbientCraftLayers.tsx'),
+      'utf8',
+    );
+    expect(ambientSrc).not.toContain("left: '36%'");
+    expect(ambientSrc).toMatch(/rainVeilStrip:\s*\{[\s\S]*?left:\s*0,[\s\S]*?right:\s*0/);
   });
 
   it('[MED-3 & MED-4 & MED-6] Opaque headerOuter eliminates Android elevation smudge, locked ink seals use debossed Hanji slots (0 dashed), and Stage-1 growth branches show unlock hint', () => {
