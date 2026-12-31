@@ -549,11 +549,12 @@ describe('H-1: GameApp.tsx ↔ Phase1RaisingShell.tsx 실앱 통합 배선 검�
         weatherMood: 'snow',
       }),
     );
-    expect(freshHtml).toContain('data-testid="phase3-onboarding-overlay"');
-    expect(freshHtml).toContain('data-testid="phase3-onboarding-skip-btn"');
+    expect(freshHtml).not.toContain('data-testid="phase3-onboarding-overlay"');
+    expect(freshHtml).toContain('data-testid="v3-first-visit-whisper"');
+    expect(freshHtml).toContain('data-testid="v3-first-visit-tea-ring"');
     expect(freshHtml).toContain('data-testid="phase3-ambient-tint-layer"');
 
-    // 2) 기존 활동 이력이 있는 유저 -> 온보딩 미노출, 수동 날씨 5종 선택 칩 + ambient 틴트 렌더
+    // 2) 기존 활동 이력이 있는 유저 -> 첫인사 링 미노출, 절기·날씨 캡슐 + 하늘 직접 탭 + ambient 틴트 렌더
     const returningStore = createPhase1RaisingStore({ storage: createMemKV(), now: () => nowMs });
     returningStore.dispatch({ type: 'serveRefreshment', refreshmentId: 'yuja_tea', nowMs: nowMs - DAY_MS });
     const maruHtml = renderToStaticMarkup(
@@ -568,8 +569,9 @@ describe('H-1: GameApp.tsx ↔ Phase1RaisingShell.tsx 실앱 통합 배선 검�
       }),
     );
     expect(maruHtml).not.toContain('data-testid="phase3-onboarding-overlay"');
-    expect(maruHtml).toContain('data-testid="phase3-weather-strip"');
-    expect(maruHtml).toContain('data-testid="phase3-weather-rain"');
+    expect(maruHtml).not.toContain('data-testid="phase3-weather-strip"');
+    expect(maruHtml).toContain('data-testid="phase3-seasonal-meta-btn"');
+    expect(maruHtml).toContain('data-testid="v3-maru-sky-weather-zone"');
     expect(maruHtml).toContain('data-testid="phase3-ambient-tint-layer"');
 
     // 3) Phase1RaisingShell 소스에 recentDialogueIds 및 dialogueSeed 연결 확인

@@ -573,7 +573,8 @@ describe('Phase 9 HanjiDreamPostcardSheet UI, Share Fallback, K3 Halt & App Wiri
     // Zero Hangul leak in locale=en even when global pref is ko
     const textOnly = enHtml.replace(/<[^>]+>/g, ' ');
     expect(textOnly).not.toMatch(HANGUL_RE);
-    expect(enHtml).toContain('mongmang.ink');
+    // [v3 M3-07] Visual postcard omits domain URL watermark to preserve intimate letter tone
+    expect(enHtml).not.toContain('mongmang.ink');
 
     // Touch targets >= 44pt
     const minHeightMatches = [...enHtml.matchAll(/data-min-height="(\d+)"/g)].map((m) => Number(m[1]));
@@ -692,11 +693,14 @@ describe('Phase 9 HanjiDreamPostcardSheet UI, Share Fallback, K3 Halt & App Wiri
         onOpenCare: () => undefined,
         onOpenOuting: () => undefined,
         onOpenGrowth: () => undefined,
+        onOpenSeosil: () => undefined,
         onOpenDreamPostcard: () => undefined,
         onGreetVisitor: () => undefined,
       }),
     );
-    expect(maruHtml).toContain('data-testid="phase9-maru-open-postcard-btn"');
+    // [v3 M3-01/M3-07] Dream Postcard entry moves into unified Seosil drawer (0 floating clutter on Maru)
+    expect(maruHtml).toContain('data-testid="v3-maru-seosil-btn"');
+    expect(maruHtml).not.toContain('data-testid="phase9-maru-open-postcard-btn"');
 
     // 3) Phase1RaisingShell renders HanjiDreamPostcardSheet when initialView='dream_postcard'
     const shellHtml = renderToStaticMarkup(
@@ -999,10 +1003,8 @@ describe('Phase 9 Round 2 QA REVISE Regressions (H-1, H-2, M-1~M-4, L-1~L-2)', (
   });
 
   it('[Wave 3.7A #5] renders warm brand-poetic footerCaption and sheet privacy subtitle without defensive developer jargon in KO & EN', () => {
-    const EXPECTED_KO_FOOTER =
-      '\uC624\uB298\uC758 \uACC4\uC808\uACFC \uB099\uAD00\uC744 \uC870\uC6A9\uD788 \uB2F4\uC544 \uC804\uD574\uC694';
-    const EXPECTED_KO_SUBTITLE =
-      '\uC624\uB298\uC758 \uACC4\uC808\uACFC \uBAA8\uC778 \uB099\uAD00\uB9CC \uD55C\uC9C0\uC5D0 \uACE0\uC694\uD788 \uB2F4\uC544 \uB098\uB204\uC5B4\uC694.';
+    const EXPECTED_KO_FOOTER = '\uC624\uB298\uC758 \uACC4\uC808\uACFC \uB099\uAD00\uC744 \uB2F4\uC544';
+    const EXPECTED_KO_SUBTITLE = '\uC624\uB298\uC758 \uACC4\uC808\uACFC \uB099\uAD00\uC744 \uB2F4\uC544';
     const DEFENSIVE_KO_RE = /\uACE0\uBBFC \uC6D0\uBB38|\uAC1C\uC778\uC815\uBCF4 \uC5C6\uC774/;
     const DEFENSIVE_EN_RE = /zero private notes|personal details/i;
 

@@ -241,16 +241,16 @@ describe('Wave 3.5A — 2nd 5x Visual & Emotional Craft Overhaul (Fail-Before-Fi
 
       const dark = DREAM_POSTCARD_SEASON_THEMES[season].dark;
       expect(dark.sealBg).toBe('#94281A');
-      expect(dark.sealText).toBe('#FAF6EE');
+      expect(dark.sealText).toBe('#FFFDF9');
       expect(contrastRatio(dark.inkPrimary, dark.paperBg)).toBeGreaterThanOrEqual(7.0);
       expect(contrastRatio(dark.inkSecondary, dark.paperBg)).toBeGreaterThanOrEqual(7.0);
       expect(contrastRatio(dark.accentInk, dark.paperBg)).toBeGreaterThanOrEqual(7.0);
       expect(contrastRatio(dark.borderRule, dark.envelopeBg)).toBeGreaterThanOrEqual(3.0);
     }
 
-    // Specifically winter light (Jan 1) matches MIDS warm hanji / somokji (#FCF9F2 / #EFE7D9)
-    expect(DREAM_POSTCARD_SEASON_THEMES.winter.light.paperBg).toBe('#FCF9F2');
-    expect(DREAM_POSTCARD_SEASON_THEMES.winter.light.envelopeBg).toBe('#EFE7D9');
+    // Specifically winter light (Jan 1) matches MSDS/MIDS warm cream wool & paper (#FFFDF9 / #FBF4EA)
+    expect(DREAM_POSTCARD_SEASON_THEMES.winter.light.paperBg).toBe('#FFFDF9');
+    expect(DREAM_POSTCARD_SEASON_THEMES.winter.light.envelopeBg).toBe('#FBF4EA');
 
     // Rendered whisper horizontal selector must snap cleanly with refined width
     const nowMs = kstMs(2027, 1, 1, 9, 0);

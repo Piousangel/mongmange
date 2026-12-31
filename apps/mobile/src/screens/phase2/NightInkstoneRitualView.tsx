@@ -59,8 +59,6 @@ import { KText, SANS, SERIF, track } from '../../ui/type';
 import {
   InkstoneWatercolorBloomLayer,
   NightLanternBreathLayer,
-  VermilionSealButton,
-  getHanjiDepthStyles,
 } from './AmbientCraftLayers';
 import {
   NIGHT_INKWELL_ART_RECT,
@@ -203,7 +201,6 @@ export function NightInkstoneRitualView({
   const activeStoneSpec = INK_STONE_CATALOG[selectedStone];
   const activeStoneInkHex = getMidsStoneInk(selectedStone, theme.mode).hex;
   const activeStoneMoodLabel = tIn(activeLocale, STONE_MOOD_KEY[selectedStone]);
-  const depthStyles = getHanjiDepthStyles(theme.mode);
 
   const inkwellPos = mapArtPointToCoverViewport(NIGHT_INKWELL_ART_RECT, viewportW, viewportH);
   const inkwellW = Math.max(108, Math.round(NIGHT_INKWELL_ART_RECT.widthPx * inkwellPos.scale));
@@ -513,7 +510,6 @@ export function NightInkstoneRitualView({
     onBackToMaru();
   };
 
-  const showFirstTouchHint = !effectiveQuiet && !showK3Overlay && !hasTouchedRitual && grindStrokes === 0;
   const showInkBloomLine = !effectiveQuiet && !showK3Overlay && (hasTouchedRitual || grindStrokes > 0);
   const AnimView = Animated?.View ?? View;
 
@@ -617,98 +613,70 @@ export function NightInkstoneRitualView({
         themeMode={theme.mode}
       />
 
-      {/* 상단 최소 이중 먹선 한지 리본 (top >= 58px) */}
+      {/* Transparent floating top header (M3-08: 0 bright slate card, left Back + right 3 subtle amber grind dots) */}
       <View style={[styles.topRibbonWrap, { top: topOffset }]} testID="phase2-ritual-top-hud">
-        <View
-          style={[
-            styles.topRibbonOuter,
-            depthStyles.ribbonOuter,
-            {
-              backgroundColor: theme.colors.surface.ribbon.hex,
-              borderColor: theme.colors.border.rule.hex,
-            },
-          ]}
-        >
-          <View
-            style={[
-              styles.topRibbonInner,
-              depthStyles.innerHighlight,
-              { borderColor: theme.colors.border.hairline.hex },
-            ]}
+        <View style={styles.topFloatingRow}>
+          <Pressable
+            disabled={isSubmitting}
+            onPress={() => {
+              phase2Sensory.triggerSensory('gentle_touch', {
+                quiet: effectiveQuiet,
+                audioEnabled,
+                hapticsEnabled: effectiveHaptics,
+              });
+              onBackToMaru();
+            }}
+            style={({ pressed }) => {
+              const st: MidsComponentState = isSubmitting
+                ? 'disabled'
+                : pressed
+                  ? 'pressed'
+                  : 'default';
+              const spec = getMidsStateStyle(st, theme.mode);
+              return [
+                styles.backBtn,
+                {
+                  opacity: spec.opacity,
+                  transform: !reduceMotion && pressed ? [{ scale: spec.scale }] : undefined,
+                },
+              ];
+            }}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: isSubmitting }}
+            accessibilityLabel={tIn(activeLocale, 'phase1.common.backMaru')}
+            testID="phase2-ritual-back-maru"
           >
-            <Pressable
-              disabled={isSubmitting}
-              onPress={() => {
-                phase2Sensory.triggerSensory('gentle_touch', {
-                  quiet: effectiveQuiet,
-                  audioEnabled,
-                  hapticsEnabled: effectiveHaptics,
-                });
-                onBackToMaru();
-              }}
-              style={({ pressed }) => {
-                const st: MidsComponentState = isSubmitting
-                  ? 'disabled'
-                  : pressed
-                    ? 'pressed'
-                    : 'default';
-                const spec = getMidsStateStyle(st, theme.mode);
-                return [
-                  styles.backBtn,
-                  {
-                    borderRightColor: theme.colors.border.rule.hex,
-                    opacity: spec.opacity,
-                    transform: !reduceMotion && pressed ? [{ scale: spec.scale }] : undefined,
-                  },
-                ];
-              }}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: isSubmitting }}
-              accessibilityLabel={tIn(activeLocale, 'phase1.common.backMaru')}
-              testID="phase2-ritual-back-maru"
-            >
-              <KText style={[styles.backBtnText, { color: theme.colors.ink.primary.hex }]}>
-                {tIn(activeLocale, 'phase1.common.backMaru')}
-              </KText>
-            </Pressable>
+            <KText style={[styles.backBtnText, { color: theme.colors.ink.primary.hex }]}>
+              {tIn(activeLocale, 'phase1.common.backMaru')}
+            </KText>
+          </Pressable>
 
-            <View style={styles.topCenterCol}>
-              <KText
-                style={[styles.eveningContextText, { color: theme.colors.ink.primary.hex }]}
-                numberOfLines={1}
-                testID="phase2-evening-context"
-              >
-                {eveningPrompt}
-              </KText>
-              <View style={styles.stoneStatusRow}>
-                <KText
-                  style={[styles.stoneMoodText, { color: activeStoneInkHex }]}
-                  numberOfLines={1}
-                  testID="phase2-selected-stone-label"
-                >
-                  {activeStoneMoodLabel}
-                </KText>
-                {/* 3단계 먹번짐 유기적 먹방울 표식 (선형 진척 바 0건) */}
-                <View style={styles.inkDropRow} testID="phase2-grind-drops">
-                  {[1, 2, 3].map((step) => {
-                    const filled = grindStrokes >= step;
-                    return (
-                      <View
-                        key={step}
-                        style={[
-                          styles.inkDropGlyph,
-                          filled
-                            ? { backgroundColor: activeStoneInkHex, borderColor: activeStoneInkHex }
-                            : [styles.inkDropEmpty, { borderColor: theme.colors.border.rule.hex }],
-                        ]}
-                      />
-                    );
-                  })}
-                </View>
-              </View>
-            </View>
+          {/* 3 subtle amber grind progress dots (replaces unexplained red dots) */}
+          <View style={styles.inkDropRow} testID="phase2-grind-drops">
+            {[1, 2, 3].map((step) => {
+              const filled = grindStrokes >= step;
+              return (
+                <View
+                  key={step}
+                  style={[
+                    styles.inkDropGlyph,
+                    filled
+                      ? { backgroundColor: theme.colors.accent.ember.hex }
+                      : { backgroundColor: theme.colors.border.rule.hex },
+                  ]}
+                />
+              );
+            })}
           </View>
         </View>
+
+        <KText
+          style={[styles.eveningContextText, { color: theme.colors.ink.secondary.hex }]}
+          numberOfLines={1}
+          testID="phase2-evening-context"
+        >
+          {eveningPrompt}
+        </KText>
       </View>
 
       {/* 중앙 벼루 먹물 직접 탭/문지르기 히트박스 + MIDS 3단계 아크(Anticipation->Impact->Settle) + Gris 수채 먹번짐 + Phase 7 파동·붓잔상 */}
@@ -805,26 +773,32 @@ export function NightInkstoneRitualView({
                 },
               ]}
             >
+              {/* Borderless stone pigment dot + clean label + selected amber underline (0 sticker boxes) */}
               <View
-                style={[
-                  styles.stoneLabelPlate,
-                  { backgroundColor: theme.colors.surface.nightLabelPlate.hex },
-                ]}
+                style={styles.stoneLabelPlate}
                 testID={`phase2-stone-label-plate-${stoneId}`}
               >
-                <KText
-                  style={[
-                    styles.stoneLabelText,
-                    { color: theme.colors.ink.secondary.hex },
-                    isSelected && [styles.stoneLabelTextActive, { color: theme.colors.ink.primary.hex }],
-                  ]}
-                  numberOfLines={1}
-                >
-                  {stoneName}
-                </KText>
+                <View style={styles.stoneLabelRow}>
+                  <View
+                    style={[
+                      styles.stonePigmentDot,
+                      { backgroundColor: getMidsStoneInk(stoneId, theme.mode).hex },
+                    ]}
+                  />
+                  <KText
+                    style={[
+                      styles.stoneLabelText,
+                      { color: theme.colors.ink.secondary.hex },
+                      isSelected && [styles.stoneLabelTextActive, { color: theme.colors.ink.primary.hex }],
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {stoneName}
+                  </KText>
+                </View>
                 {isSelected && (
                   <View
-                    style={[styles.stoneUnderline, { backgroundColor: theme.colors.accent.vermilion.hex }]}
+                    style={[styles.stoneUnderline, { backgroundColor: theme.colors.accent.ember.hex }]}
                     testID={`phase2-stone-underline-${stoneId}`}
                   />
                 )}
@@ -834,44 +808,28 @@ export function NightInkstoneRitualView({
         );
       })}
 
-      {/* 첫 60초 Diegetic 몰입 큐(모달·화살표·카드 0건 · 0회 진입 시 담백한 1줄 → 첫 터치 후 먹빛 문구 치환 · quiet 시 비표시) */}
-      {(showFirstTouchHint || showInkBloomLine) && (
+      {/* Borderless ink bloom line (only shown after user touches/grinds inkstone; 0 central instruction box) */}
+      {showInkBloomLine && (
         <View
           pointerEvents="none"
           style={[styles.diegeticCueWrap, { top: diegeticCueTop }]}
           testID="phase2-diegetic-cue-wrap"
         >
-          <View
-            style={[
-              styles.diegeticCuePlate,
-              { backgroundColor: theme.colors.surface.nightLabelPlate.hex },
-            ]}
-            testID="phase2-diegetic-cue-plate"
-          >
-            {showFirstTouchHint ? (
-              <KText
-                style={[styles.diegeticHintText, { color: theme.colors.ink.secondary.hex }]}
-                numberOfLines={1}
-                testID="phase2-diegetic-hint"
-              >
-                {tIn(activeLocale, 'phase2.ritual.firstTouchHint')}
-              </KText>
-            ) : (
-              <KText
-                style={[styles.diegeticInkText, { color: activeStoneInkHex }]}
-                numberOfLines={1}
-                testID="phase2-diegetic-ink-line"
-              >
-                {grindStrokes >= NIGHT_GRIND_MAX_STROKES
-                  ? tIn(activeLocale, 'phase2.ritual.inkReadyLine', { mood: activeStoneMoodLabel })
-                  : tIn(activeLocale, 'phase2.ritual.inkBloomLine', { mood: activeStoneMoodLabel })}
-              </KText>
-            )}
+          <View style={styles.diegeticCuePlate} testID="phase2-diegetic-cue-plate">
+            <KText
+              style={[styles.diegeticInkText, { color: activeStoneInkHex }]}
+              numberOfLines={1}
+              testID="phase2-diegetic-ink-line"
+            >
+              {grindStrokes >= NIGHT_GRIND_MAX_STROKES
+                ? tIn(activeLocale, 'phase2.ritual.inkReadyLine', { mood: activeStoneMoodLabel })
+                : tIn(activeLocale, 'phase2.ritual.inkBloomLine', { mood: activeStoneMoodLabel })}
+            </KText>
           </View>
         </View>
       )}
 
-      {/* 하단 0-폼 한지 한 줄 기록 띠 + 우측 주홍 낙관 '남기기' (bottom >= 38px · Android IME 키보드 여유 회피) */}
+      {/* Bottom borderless whisper pill + inline vermilion Submit pill (Gboard IME 0px clip preserved) */}
       {!showK3Overlay && (
         <View
           style={[
@@ -888,62 +846,62 @@ export function NightInkstoneRitualView({
           ]}
           testID="phase2-ritual-bottom"
         >
-          <View style={styles.bottomStripRow}>
-            <View
-              style={[
-                styles.inputRibbonOuter,
-                depthStyles.dockOuter,
+          <View
+            style={[
+              styles.bottomPillHost,
+              {
+                backgroundColor: theme.colors.surface.floatingScrim.hex,
+                borderColor: inputStateSpec.borderHex,
+                borderWidth: inputControlState === 'error' || inputControlState === 'loading' ? 1 : 0,
+                opacity: inputStateSpec.opacity,
+              },
+            ]}
+            testID="mids-input-ribbon-state"
+          >
+            <TextInput
+              editable={!isSubmitting && !showK3Overlay}
+              value={whisperDraft}
+              onChangeText={handleChangeWhisper}
+              placeholder={tIn(activeLocale, 'phase2.ritual.whisperPlaceholder')}
+              placeholderTextColor={theme.colors.ink.muted.hex}
+              maxLength={NIGHT_WHISPER_MAX_CHARS}
+              returnKeyType="done"
+              onSubmitEditing={handleSubmitSeal}
+              style={[styles.whisperInput, { color: inputStateSpec.inkHex }]}
+              accessibilityLabel={tIn(activeLocale, 'phase2.ritual.whisperA11y')}
+              testID="phase2-whisper-input"
+            />
+
+            <Pressable
+              disabled={isSubmitting || showK3Overlay}
+              onPress={handleSubmitSeal}
+              style={({ pressed }) => [
+                styles.inlineSubmitPill,
                 {
-                  backgroundColor: inputStateSpec.surfaceHex,
-                  borderColor: inputStateSpec.borderHex,
-                  opacity: inputStateSpec.opacity,
+                  backgroundColor: theme.colors.surface.sealStamp.hex,
+                  opacity:
+                    isSubmitting || showK3Overlay
+                      ? theme.states.disabled.opacity
+                      : pressed
+                        ? theme.states.pressed.opacity
+                        : 1,
+                  transform: !reduceMotion && pressed ? [{ scale: theme.states.pressed.scale }] : undefined,
                 },
               ]}
-              testID="mids-input-ribbon-state"
-            >
-              <View
-                style={[
-                  styles.inputRibbonInner,
-                  depthStyles.innerHighlight,
-                  { borderColor: theme.colors.border.hairline.hex },
-                ]}
-              >
-                <TextInput
-                  editable={!isSubmitting && !showK3Overlay}
-                  value={whisperDraft}
-                  onChangeText={handleChangeWhisper}
-                  placeholder={tIn(activeLocale, 'phase2.ritual.whisperPlaceholder')}
-                  placeholderTextColor={theme.colors.ink.muted.hex}
-                  maxLength={NIGHT_WHISPER_MAX_CHARS}
-                  returnKeyType="done"
-                  onSubmitEditing={handleSubmitSeal}
-                  style={[styles.whisperInput, { color: inputStateSpec.inkHex }]}
-                  accessibilityLabel={tIn(activeLocale, 'phase2.ritual.whisperA11y')}
-                  testID="phase2-whisper-input"
-                />
-              </View>
-            </View>
-
-            <VermilionSealButton
-              label={tIn(activeLocale, 'phase2.ritual.sealSubmit')}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: isSubmitting || showK3Overlay }}
               accessibilityLabel={tIn(activeLocale, 'phase2.ritual.sealSubmitA11y')}
-              onPress={handleSubmitSeal}
-              disabled={isSubmitting || showK3Overlay}
-              size={52}
-              fontSize={MIDS_TYPOGRAPHY.microStrong.fontSize}
-              quiet={effectiveQuiet}
-              audioEnabled={audioEnabled}
-              hapticsEnabled={effectiveHaptics}
-              reduceMotionOverride={reduceMotion}
-              themeMode={theme.mode}
-              skipSensory
               testID="phase2-seal-submit"
-            />
+            >
+              <KText style={[styles.inlineSubmitText, { color: theme.colors.ink.onSealStamp.hex }]}>
+                {tIn(activeLocale, 'phase2.ritual.sealSubmit')}
+              </KText>
+            </Pressable>
           </View>
         </View>
       )}
 
-      {/* K3 109 위기안전 fail-closed 한지 오버레이 (저장 0건 · 감탄부호/설교/밝은 캐릭터 대사 0건) */}
+      {/* K3 109 Safety Sheet (M3-S3 + MSDS Cozy Attic Night #221B17 rounded sheet radius 24, 0ms halt, 0 storage) */}
       {showK3Overlay && (
         <View
           style={[styles.k3Backdrop, { backgroundColor: theme.colors.surface.k3Backdrop.hex }]}
@@ -953,81 +911,68 @@ export function NightInkstoneRitualView({
           <View
             style={[
               styles.k3CardOuter,
-              depthStyles.dockOuter,
               theme.elevation.overlay,
-              {
-                backgroundColor: theme.colors.surface.overlay.hex,
-                borderColor: theme.colors.border.rule.hex,
-              },
+              { backgroundColor: theme.colors.surface.nightSheet.hex },
             ]}
           >
-            <View
-              style={[
-                styles.k3CardInner,
-                depthStyles.innerHighlight,
-                { borderColor: theme.colors.border.hairline.hex },
-              ]}
-            >
-              <KText style={[styles.k3Title, { color: theme.colors.ink.primary.hex }]} serif="title">
-                {tIn(activeLocale, 'phase2.k3.title')}
-              </KText>
-              <KText style={[styles.k3Body, { color: theme.colors.ink.secondary.hex }]}>
-                {tIn(activeLocale, 'phase2.k3.body')}
-              </KText>
+            <KText style={[styles.k3Title, { color: theme.colors.ink.primary.hex }]} serif="title">
+              {tIn(activeLocale, 'phase2.k3.title')}
+            </KText>
+            <KText style={[styles.k3Body, { color: theme.colors.ink.secondary.hex }]}>
+              {tIn(activeLocale, 'phase2.k3.body')}
+            </KText>
 
-              <View style={styles.k3Actions}>
-                <Pressable
-                  onPress={() => void Linking.openURL('tel:109')}
-                  style={({ pressed }) => [
-                    styles.k3PrimaryBtn,
-                    {
-                      backgroundColor: theme.colors.state.crisis109.hex,
-                      opacity: pressed ? theme.states.pressed.opacity : theme.states.default.opacity,
-                    },
-                  ]}
-                  accessibilityRole="button"
-                  accessibilityLabel={tIn(activeLocale, 'phase2.k3.call109', { num: '109' })}
-                  testID="phase2-k3-call-109"
-                >
-                  <KText style={[styles.k3PrimaryText, { color: theme.colors.ink.onAccent.hex }]}>
-                    {tIn(activeLocale, 'phase2.k3.call109', { num: '109' })}
-                  </KText>
-                </Pressable>
+            <View style={styles.k3Actions}>
+              <Pressable
+                onPress={() => void Linking.openURL('tel:109')}
+                style={({ pressed }) => [
+                  styles.k3PrimaryBtn,
+                  {
+                    backgroundColor: theme.colors.state.crisis109.hex,
+                    opacity: pressed ? theme.states.pressed.opacity : theme.states.default.opacity,
+                  },
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel={tIn(activeLocale, 'phase2.k3.call109', { num: '109' })}
+                testID="phase2-k3-call-109"
+              >
+                <KText style={[styles.k3PrimaryText, { color: theme.colors.ink.onAccent.hex }]}>
+                  {tIn(activeLocale, 'phase2.k3.call109', { num: '109' })}
+                </KText>
+              </Pressable>
 
-                <Pressable
-                  onPress={() => void Linking.openURL('tel:15770199')}
-                  style={({ pressed }) => [
-                    styles.k3SecondaryBtn,
-                    {
-                      backgroundColor: theme.colors.surface.k3Secondary.hex,
-                      borderColor: theme.colors.border.k3Secondary.hex,
-                      opacity: pressed ? theme.states.pressed.opacity : theme.states.default.opacity,
-                    },
-                  ]}
-                  accessibilityRole="button"
-                  accessibilityLabel={tIn(activeLocale, 'phase2.k3.call1577', { num: '1577-0199' })}
-                  testID="phase2-k3-call-1577"
-                >
-                  <KText style={[styles.k3SecondaryText, { color: theme.colors.ink.primary.hex }]}>
-                    {tIn(activeLocale, 'phase2.k3.call1577', { num: '1577-0199' })}
-                  </KText>
-                </Pressable>
+              <Pressable
+                onPress={() => void Linking.openURL('tel:15770199')}
+                style={({ pressed }) => [
+                  styles.k3SecondaryBtn,
+                  {
+                    backgroundColor: theme.colors.surface.k3Secondary.hex,
+                    opacity: pressed ? theme.states.pressed.opacity : theme.states.default.opacity,
+                  },
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel={tIn(activeLocale, 'phase2.k3.call1577', { num: '1577-0199' })}
+                testID="phase2-k3-call-1577"
+              >
+                <KText style={[styles.k3SecondaryText, { color: theme.colors.ink.primary.hex }]}>
+                  {tIn(activeLocale, 'phase2.k3.call1577', { num: '1577-0199' })}
+                </KText>
+              </Pressable>
 
-                <Pressable
-                  onPress={handleK3Return}
-                  style={({ pressed }) => [
-                    styles.k3ReturnBtn,
-                    { opacity: pressed ? theme.states.pressed.opacity : theme.states.default.opacity },
-                  ]}
-                  accessibilityRole="button"
-                  accessibilityLabel={tIn(activeLocale, 'phase2.k3.returnMaru')}
-                  testID="phase2-k3-return-maru"
-                >
-                  <KText style={[styles.k3ReturnText, { color: theme.colors.ink.secondary.hex }]}>
-                    {tIn(activeLocale, 'phase2.k3.returnMaru')}
-                  </KText>
-                </Pressable>
-              </View>
+              <Pressable
+                onPress={handleK3Return}
+                style={({ pressed }) => [
+                  styles.k3ReturnBtn,
+                  { opacity: pressed ? theme.states.pressed.opacity : theme.states.default.opacity },
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel={tIn(activeLocale, 'phase2.k3.returnMaru')}
+                testID="phase2-k3-return-maru"
+              >
+                <KText style={[styles.k3ReturnText, { color: theme.colors.ink.secondary.hex }]}>
+                  {tIn(activeLocale, 'phase2.k3.returnMaru')}
+                </KText>
+              </Pressable>
             </View>
           </View>
         </View>
@@ -1069,78 +1014,46 @@ const styles = StyleSheet.create({
   },
   topRibbonWrap: {
     position: 'absolute',
-    left: MIDS_SPACING.ribbonInsetX,
-    right: MIDS_SPACING.ribbonInsetX,
+    left: MIDS_SPACING.lg,
+    right: MIDS_SPACING.lg,
     zIndex: 6,
+    gap: MIDS_SPACING.xxs,
   },
-  topRibbonOuter: {
-    backgroundColor: DEFAULT_LIGHT_COLORS.surface.ribbon.hex,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: DEFAULT_LIGHT_COLORS.border.rule.hex,
-    paddingVertical: MIDS_SPACING.hair + 1,
-  },
-  topRibbonInner: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: DEFAULT_LIGHT_COLORS.border.hairline.hex,
-    paddingHorizontal: MIDS_SPACING.xs + 2,
-    paddingVertical: MIDS_SPACING.xxs + 2,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: MIDS_SPACING.xs + 2,
-  },
-  backBtn: {
-    minWidth: MIDS_TOUCH_MIN + 4,
-    minHeight: MIDS_TOUCH_MIN + 4,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: MIDS_SPACING.xxs + 2,
-    borderRightWidth: StyleSheet.hairlineWidth,
-    borderRightColor: DEFAULT_LIGHT_COLORS.border.rule.hex,
-  },
-  backBtnText: {
-    fontFamily: SANS,
-    fontSize: MIDS_TYPOGRAPHY.microStrong.fontSize,
-    fontWeight: MIDS_TYPOGRAPHY.microStrong.fontWeight,
-    color: DEFAULT_LIGHT_COLORS.ink.primary.hex,
-  },
-  topCenterCol: {
-    flex: 1,
-    minWidth: 0,
-    gap: MIDS_SPACING.hair + 1,
-  },
-  eveningContextText: {
-    fontFamily: SERIF,
-    fontSize: MIDS_TYPOGRAPHY.whisper.fontSize,
-    color: DEFAULT_LIGHT_COLORS.ink.primary.hex,
-    letterSpacing: track.serif(MIDS_TYPOGRAPHY.whisper.fontSize),
-  },
-  stoneStatusRow: {
+  topFloatingRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: MIDS_SPACING.xs,
   },
-  stoneMoodText: {
+  backBtn: {
+    minWidth: MIDS_TOUCH_MIN + 4,
+    minHeight: MIDS_TOUCH_MIN,
+    justifyContent: 'center',
+    alignItems: 'flex-start',
+    paddingRight: MIDS_SPACING.xs,
+  },
+  backBtnText: {
     fontFamily: SANS,
-    fontSize: MIDS_TYPOGRAPHY.micro.fontSize,
-    fontWeight: '700',
+    fontSize: 14,
+    fontWeight: '600',
+    color: DEFAULT_LIGHT_COLORS.ink.primary.hex,
+  },
+  eveningContextText: {
+    fontFamily: SERIF,
+    fontSize: 14,
+    lineHeight: 22,
+    color: DEFAULT_LIGHT_COLORS.ink.secondary.hex,
+    letterSpacing: track.serif(14),
   },
   inkDropRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: MIDS_SPACING.xxs + 1,
+    gap: 6,
   },
   inkDropGlyph: {
-    width: 7,
-    height: 7,
-    borderRadius: MIDS_RADIUS.inkDrop,
-    borderWidth: 1,
-  },
-  inkDropEmpty: {
-    backgroundColor: 'transparent',
-    borderColor: DEFAULT_LIGHT_COLORS.border.rule.hex,
+    width: 6,
+    height: 6,
+    borderRadius: MIDS_RADIUS.pill,
   },
   inkwellStageAnchor: {
     position: 'absolute',
@@ -1161,14 +1074,6 @@ const styles = StyleSheet.create({
   diegeticCuePlate: {
     paddingHorizontal: MIDS_SPACING.sm,
     paddingVertical: MIDS_SPACING.xxs,
-    borderRadius: MIDS_RADIUS.hair,
-  },
-  diegeticHintText: {
-    fontFamily: SERIF,
-    fontSize: MIDS_TYPOGRAPHY.microStrong.fontSize,
-    color: DEFAULT_LIGHT_COLORS.ink.secondary.hex,
-    letterSpacing: track.serif(MIDS_TYPOGRAPHY.microStrong.fontSize),
-    textAlign: 'center',
   },
   diegeticInkText: {
     fontFamily: SERIF,
@@ -1188,11 +1093,20 @@ const styles = StyleSheet.create({
     zIndex: 5,
   },
   stoneLabelPlate: {
-    paddingHorizontal: 6,
+    paddingHorizontal: 4,
     paddingVertical: 2,
-    borderRadius: MIDS_RADIUS.hair,
     alignItems: 'center',
-    gap: MIDS_SPACING.hair,
+    gap: 3,
+  },
+  stoneLabelRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  stonePigmentDot: {
+    width: 4,
+    height: 4,
+    borderRadius: MIDS_RADIUS.pill,
   },
   stoneLabelText: {
     fontFamily: SANS,
@@ -1206,46 +1120,46 @@ const styles = StyleSheet.create({
     color: DEFAULT_LIGHT_COLORS.ink.primary.hex,
   },
   stoneUnderline: {
-    width: MIDS_SPACING.xl,
+    width: 14,
     height: MIDS_SPACING.hair,
-    backgroundColor: DEFAULT_LIGHT_COLORS.accent.vermilion.hex,
     borderRadius: MIDS_RADIUS.hair,
   },
   bottomStripWrap: {
     position: 'absolute',
-    left: MIDS_SPACING.ribbonInsetX,
-    right: MIDS_SPACING.ribbonInsetX,
+    left: MIDS_SPACING.lg,
+    right: MIDS_SPACING.lg,
     zIndex: 6,
   },
-  bottomStripRow: {
+  bottomPillHost: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: MIDS_SPACING.xs + 2,
-  },
-  inputRibbonOuter: {
-    flex: 1,
     minHeight: 52,
-    backgroundColor: DEFAULT_LIGHT_COLORS.surface.ribbonSolid.hex,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: DEFAULT_LIGHT_COLORS.border.rule.hex,
-    paddingVertical: MIDS_SPACING.hair,
-    justifyContent: 'center',
-  },
-  inputRibbonInner: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: DEFAULT_LIGHT_COLORS.border.hairline.hex,
-    paddingHorizontal: MIDS_SPACING.sm,
-    minHeight: 46,
-    justifyContent: 'center',
+    borderRadius: 26,
+    paddingLeft: MIDS_SPACING.md,
+    paddingRight: 6,
+    paddingVertical: 4,
+    gap: MIDS_SPACING.xs,
   },
   whisperInput: {
+    flex: 1,
     fontFamily: SERIF,
-    fontSize: MIDS_TYPOGRAPHY.ritualBody.fontSize,
+    fontSize: 15,
     color: DEFAULT_LIGHT_COLORS.ink.primary.hex,
     paddingVertical: MIDS_SPACING.xs,
     minHeight: MIDS_TOUCH_MIN,
+  },
+  inlineSubmitPill: {
+    minWidth: 72,
+    minHeight: 40,
+    paddingHorizontal: 14,
+    borderRadius: 20,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  inlineSubmitText: {
+    fontFamily: SANS,
+    fontSize: 13,
+    fontWeight: '700',
   },
   k3Backdrop: {
     position: 'absolute',
@@ -1262,26 +1176,18 @@ const styles = StyleSheet.create({
   k3CardOuter: {
     width: '100%',
     maxWidth: 348,
-    backgroundColor: DEFAULT_LIGHT_COLORS.surface.overlay.hex,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: DEFAULT_LIGHT_COLORS.border.rule.hex,
-    paddingVertical: MIDS_SPACING.xxs,
-    ...MIDS_ELEVATION.overlay,
-  },
-  k3CardInner: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: DEFAULT_LIGHT_COLORS.border.hairline.hex,
-    paddingHorizontal: MIDS_SPACING.md + 2,
-    paddingVertical: MIDS_SPACING.lg,
+    borderRadius: 24,
+    padding: 28,
     gap: MIDS_SPACING.sm,
+    backgroundColor: DEFAULT_LIGHT_COLORS.surface.nightSheet.hex,
+    ...MIDS_ELEVATION.overlay,
   },
   k3Title: {
     fontFamily: SERIF,
-    fontSize: MIDS_TYPOGRAPHY.title.fontSize,
+    fontSize: 19,
+    lineHeight: 28,
     color: DEFAULT_LIGHT_COLORS.ink.primary.hex,
-    letterSpacing: track.serif(MIDS_TYPOGRAPHY.title.fontSize),
+    letterSpacing: track.serif(19),
   },
   k3Body: {
     fontFamily: SANS,
@@ -1290,16 +1196,16 @@ const styles = StyleSheet.create({
     color: DEFAULT_LIGHT_COLORS.ink.secondary.hex,
   },
   k3Actions: {
-    gap: MIDS_SPACING.xs,
-    marginTop: MIDS_SPACING.xxs,
+    gap: MIDS_SPACING.sm,
+    marginTop: MIDS_SPACING.xs,
   },
   k3PrimaryBtn: {
-    minHeight: 46,
+    minHeight: 56,
     backgroundColor: DEFAULT_LIGHT_COLORS.state.crisis109.hex,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: MIDS_SPACING.ribbonInsetX,
-    borderRadius: MIDS_RADIUS.action,
+    paddingHorizontal: MIDS_SPACING.md,
+    borderRadius: 16,
   },
   k3PrimaryText: {
     fontFamily: SANS,
@@ -1308,14 +1214,12 @@ const styles = StyleSheet.create({
     color: DEFAULT_LIGHT_COLORS.ink.onAccent.hex,
   },
   k3SecondaryBtn: {
-    minHeight: 46,
+    minHeight: 52,
     backgroundColor: DEFAULT_LIGHT_COLORS.surface.k3Secondary.hex,
-    borderWidth: 1,
-    borderColor: DEFAULT_LIGHT_COLORS.border.k3Secondary.hex,
     justifyContent: 'center',
     alignItems: 'center',
-    paddingHorizontal: MIDS_SPACING.ribbonInsetX,
-    borderRadius: MIDS_RADIUS.action,
+    paddingHorizontal: MIDS_SPACING.md,
+    borderRadius: 16,
   },
   k3SecondaryText: {
     fontFamily: SANS,
@@ -1334,6 +1238,5 @@ const styles = StyleSheet.create({
     fontSize: MIDS_TYPOGRAPHY.bodySans.fontSize,
     fontWeight: MIDS_TYPOGRAPHY.bodySans.fontWeight,
     color: DEFAULT_LIGHT_COLORS.ink.secondary.hex,
-    textDecorationLine: 'underline',
   },
 });

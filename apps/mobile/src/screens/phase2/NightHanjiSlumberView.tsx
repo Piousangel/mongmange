@@ -1,7 +1,7 @@
-// Phase 2 달빛 한옥 휴식 · 한지 기록 화면(NightHanjiSlumberView).
-// - 풀블리드 night-hanji-slumber.jpg(19.5:9) 위에 상단 한지 리본(top >= 58px) + 하단 반투명 한지 두루마리 패널(bottom >= 38px).
-// - 3종 밤 소리 0-폼 텍스트 토글(고요 · 처마 빗소리 · 대숲 바람, 각 >= 44px, 결제 배너 0건) + 우측 주홍 낙관 '마루'.
-import { useEffect } from 'react';
+// Track v3-A Moonlight Hanji Slumber View (M3-S4 — MIDS v2.0).
+// - Fixes "낮 마루 · 경주" -> "{summary} 다녀온 밤", removes top-right mood chip box.
+// - Compact borderless bottom controls (8 -> 4): 3 sound toggles (Quiet · Rain · Wind) + 1 timer popover.
+import { useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -10,7 +10,6 @@ import {
   MIDS_RADIUS,
   MIDS_SPACING,
   getMidsStateStyle,
-  getMidsStoneInk,
   getMidsTheme,
   resolveMidsMotionSpec,
   type MidsThemeMode,
@@ -22,7 +21,6 @@ import {
   buildEveningShortSummaryFromPhase1,
   ritualChoreographer,
   toRitualAmbienceMode,
-  type InkStoneId,
   type NightAmbientId,
   type NightRitualEntry,
   type Phase1RaisingState,
@@ -34,8 +32,6 @@ import { KText, SANS, SERIF, track } from '../../ui/type';
 import {
   NightLanternBreathLayer,
   SlumberAtmosphereLayer,
-  VermilionSealButton,
-  getHanjiDepthStyles,
 } from './AmbientCraftLayers';
 import { getPhase2SceneSource } from './phase2Assets';
 import {
@@ -47,6 +43,7 @@ import {
 export interface NightHanjiSlumberViewProps {
   readonly raisingState: Phase1RaisingState;
   readonly entry: NightRitualEntry;
+  readonly initialTimerPopoverOpen?: boolean;
   readonly quiet?: boolean;
   readonly reduceMotion?: boolean;
   readonly audioEnabled?: boolean;
@@ -59,14 +56,6 @@ export interface NightHanjiSlumberViewProps {
   readonly onSelectAmbient: (ambientId: NightAmbientId) => void;
   readonly onBackToMaru: () => void;
 }
-
-const STONE_MOOD_KEY: Readonly<Record<InkStoneId, `phase2.stoneMood.${InkStoneId}`>> = {
-  ochre: 'phase2.stoneMood.ochre',
-  celadon: 'phase2.stoneMood.celadon',
-  vermilion: 'phase2.stoneMood.vermilion',
-  indigo: 'phase2.stoneMood.indigo',
-  silver: 'phase2.stoneMood.silver',
-};
 
 const AMBIENT_KEY: Readonly<Record<NightAmbientId, `phase2.slumber.ambient.${NightAmbientId}`>> = {
   quiet: 'phase2.slumber.ambient.quiet',
@@ -84,6 +73,7 @@ const TIMER_KEY: Readonly<Record<SleepTimerOption, `phase5.timer.${SleepTimerOpt
 export function NightHanjiSlumberView({
   raisingState,
   entry,
+  initialTimerPopoverOpen = false,
   quiet = false,
   reduceMotion = false,
   audioEnabled = true,
@@ -96,6 +86,7 @@ export function NightHanjiSlumberView({
   onSelectAmbient,
   onBackToMaru,
 }: NightHanjiSlumberViewProps) {
+  const [timerPopoverOpen, setTimerPopoverOpen] = useState<boolean>(initialTimerPopoverOpen);
   const insets = useSafeAreaInsets();
   const dims = useWindowDimensions();
   const viewportW = dims.width > 0 ? dims.width : 390;
@@ -103,7 +94,6 @@ export function NightHanjiSlumberView({
   const activeLocale: Locale = locale ?? getLocale();
   const midsTheme = getMidsTheme(themeMode);
   const styles = SLUMBER_STYLES_BY_THEME[midsTheme.mode];
-  const depthStyles = getHanjiDepthStyles(midsTheme.mode);
   const pressedSpec = getMidsStateStyle('pressed', midsTheme.mode);
   const pressedStyle = (pressed: boolean) =>
     pressed
@@ -122,7 +112,11 @@ export function NightHanjiSlumberView({
   const bottomOffset = Math.max(insets.bottom + 14, MIDS_SPACING.ribbonBottomMin);
   const activeChoreographer = choreographer ?? ritualChoreographer;
 
-  // [H-1] 언마운트 시 정지 선행(배경음 + 취침 타이머) → 분리 후행 순서로 고정해 마루 복귀 누수 0건 보장
+  useEffect(() => {
+    if (quiet) setTimerPopoverOpen(false);
+  }, [quiet]);
+
+  // Unmount cleanup order: silence ambience + clear timer first, then detach choreographer
   useEffect(() => {
     attachNightSoundscapeChoreographer(activeChoreographer);
     return () => {
@@ -132,7 +126,6 @@ export function NightHanjiSlumberView({
     };
   }, [activeChoreographer]);
 
-  // [L-2] 취침 타이머 자연 만료 시 UI 선택 칩(off) 및 밤 배경음(quiet) 자동 동기화
   useEffect(() => {
     activeChoreographer.setOnSleepTimerExpired(() => {
       onSelectSleepTimer?.('off');
@@ -147,12 +140,10 @@ export function NightHanjiSlumberView({
     activeChoreographer.setSleepTimer(quiet ? 'off' : sleepTimer, { quietMode: quiet });
   }, [activeChoreographer, sleepTimer, quiet]);
 
-  // [H-2] 상태 동기화 effect에 audioEnabled 포함(무음 설정 우회 재생 0건) + 언마운트 정리와 분리 유지
   useEffect(() => {
     nightSoundscape.setAmbient(entry.ambientId, { quiet, audioEnabled });
   }, [entry.ambientId, quiet, audioEnabled]);
 
-  const stoneInkHex = getMidsStoneInk(entry.stoneId, midsTheme.mode).hex;
   const daySummary = quiet
     ? tIn(activeLocale, 'phase2.slumber.quietSummary')
     : tIn(activeLocale, 'phase2.slumber.dayPrefix', {
@@ -164,6 +155,8 @@ export function NightHanjiSlumberView({
       ? tIn(activeLocale, 'phase2.slumber.emptyWhisper')
       : entry.whisperText.trim();
 
+  const currentTimerLabel = tIn(activeLocale, TIMER_KEY[sleepTimer]);
+
   return (
     <View style={styles.root} testID="phase2-night-slumber-view">
       <Image
@@ -173,7 +166,7 @@ export function NightHanjiSlumberView({
         accessibilityIgnoresInvertColors
       />
 
-      {/* Night Ink 다크모드 야간 감광 베일 & 상단 흰색 상태바 아이콘 대비 보호 4단 소프트 페더 스크림 (AAA >= 15:1 · 0px 경계선) */}
+      {/* Seamless dark night atmosphere & status bar feather scrim */}
       {midsTheme.mode === 'dark' && (
         <>
           <View
@@ -223,7 +216,6 @@ export function NightHanjiSlumberView({
         </>
       )}
 
-      {/* Phase 7 달빛 한옥 유기적 호흡·빛 전환 레이어 (배경 위 · HUD 아래 단일 배치) */}
       <DiurnalAtmosphereBreathLayer
         hourOrPhase="night_slumber"
         quiet={quiet}
@@ -231,7 +223,6 @@ export function NightHanjiSlumberView({
         crisisHalted={quiet}
       />
 
-      {/* 좌측 호롱불 촛불 숨결 + 밤 소리 토글 연동 창호지 환경 리듬(z·z·z 0건 · 캐릭터/두루마리 0px 가림) */}
       <NightLanternBreathLayer
         variant="slumber"
         viewportW={viewportW}
@@ -250,10 +241,140 @@ export function NightHanjiSlumberView({
         themeMode={midsTheme.mode}
       />
 
-      {/* 상단 한지 리본 (top >= 58px) */}
+      {/* Transparent floating top bar (M3-S4: left Back + night summary, 0 mood chip box) */}
       <View style={[styles.topRibbonWrap, { top: topOffset }]} testID="phase2-slumber-top-hud">
-        <View style={[styles.topRibbonOuter, depthStyles.ribbonOuter]}>
-          <View style={[styles.topRibbonInner, depthStyles.innerHighlight]}>
+        <Pressable
+          onPress={() => {
+            phase2Sensory.triggerSensory('gentle_touch', {
+              quiet,
+              audioEnabled,
+              hapticsEnabled: effectiveHaptics,
+            });
+            onBackToMaru();
+          }}
+          style={({ pressed }) => [styles.backBtn, pressedStyle(pressed)]}
+          hitSlop={4}
+          accessibilityRole="button"
+          accessibilityLabel={tIn(activeLocale, 'phase2.slumber.sealMaruA11y')}
+          testID="phase2-slumber-back-maru"
+        >
+          <KText style={styles.backBtnText}>{tIn(activeLocale, 'phase1.common.backMaru')}</KText>
+        </Pressable>
+
+        <KText style={styles.daySummaryText} numberOfLines={1} testID="phase2-slumber-day-summary">
+          {daySummary}
+        </KText>
+      </View>
+
+      {/* Bottom borderless whisper + 4-control slim bar (3 sounds + 1 timer popover) */}
+      <View style={[styles.bottomWrap, { bottom: bottomOffset }]} testID="phase2-slumber-bottom">
+        {/* Optional sleep timer popover (opens cleanly on tap) */}
+        {!quiet && onSelectSleepTimer && timerPopoverOpen && (
+          <View
+            style={styles.timerPopover}
+            accessibilityLabel={tIn(activeLocale, 'phase5.timer.label')}
+            testID="phase5-sleep-timer-row"
+          >
+            {SLEEP_TIMER_OPTIONS.map((option) => {
+              const selected = sleepTimer === option;
+              const label = tIn(activeLocale, TIMER_KEY[option]);
+              return (
+                <Pressable
+                  key={option}
+                  onPress={() => {
+                    activeChoreographer.triggerRitual('night_ambience', {
+                      quietMode: quiet,
+                      reduceMotion,
+                      audioEnabled,
+                      hapticsEnabled: effectiveHaptics,
+                    });
+                    onSelectSleepTimer(option);
+                    setTimerPopoverOpen(false);
+                  }}
+                  style={({ pressed }) => [
+                    styles.timerChip,
+                    selected && styles.timerChipActive,
+                    pressedStyle(pressed),
+                  ]}
+                  hitSlop={4}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  accessibilityLabel={tIn(activeLocale, 'phase5.timer.chipA11y', { label })}
+                  testID={`phase5-timer-${option}`}
+                >
+                  <KText
+                    style={[styles.timerChipText, selected && styles.timerChipTextActive]}
+                    numberOfLines={1}
+                  >
+                    {label}
+                  </KText>
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
+
+        <KText
+          style={styles.whisperLine}
+          serif="title"
+          numberOfLines={2}
+          testID="phase2-slumber-whisper-text"
+        >
+          {displayWhisper}
+        </KText>
+
+        {/* Slim borderless 4-control dock (3 ambient sounds + 1 timer popover trigger) */}
+        <View style={styles.controlDock} testID="phase2-slumber-ambient-row">
+          {NIGHT_AMBIENT_IDS.map((ambientId) => {
+            const lockedByQuiet = quiet && ambientId !== 'quiet';
+            const selected = quiet ? ambientId === 'quiet' : entry.ambientId === ambientId;
+            const ambientLabel = tIn(activeLocale, AMBIENT_KEY[ambientId]);
+            return (
+              <Pressable
+                key={ambientId}
+                disabled={lockedByQuiet}
+                onPress={() => {
+                  if (lockedByQuiet) return;
+                  activeChoreographer.triggerRitual('night_ambience', {
+                    quietMode: quiet,
+                    reduceMotion,
+                    audioEnabled,
+                    hapticsEnabled: effectiveHaptics,
+                  });
+                  activeChoreographer.setNightAmbience(toRitualAmbienceMode(ambientId), {
+                    quietMode: quiet,
+                    audioEnabled,
+                  });
+                  if (ambientId === 'quiet' && sleepTimer !== 'off') {
+                    onSelectSleepTimer?.('off');
+                  }
+                  onSelectAmbient(ambientId);
+                }}
+                style={({ pressed }) => [
+                  styles.ambientBtn,
+                  lockedByQuiet && styles.ambientBtnDisabled,
+                  !lockedByQuiet && pressedStyle(pressed),
+                ]}
+                hitSlop={4}
+                accessibilityRole="button"
+                accessibilityState={{ selected, disabled: lockedByQuiet }}
+                accessibilityLabel={tIn(activeLocale, 'phase5.ambience.chipA11y', {
+                  label: ambientLabel,
+                })}
+                testID={`phase2-ambient-${ambientId}`}
+              >
+                <KText
+                  style={[styles.ambientText, selected && styles.ambientTextActive]}
+                  numberOfLines={1}
+                >
+                  {ambientLabel}
+                </KText>
+                <View style={[styles.ambientDot, selected && styles.ambientDotActive]} />
+              </Pressable>
+            );
+          })}
+
+          {!quiet && onSelectSleepTimer && (
             <Pressable
               onPress={() => {
                 phase2Sensory.triggerSensory('gentle_touch', {
@@ -261,176 +382,30 @@ export function NightHanjiSlumberView({
                   audioEnabled,
                   hapticsEnabled: effectiveHaptics,
                 });
-                onBackToMaru();
+                setTimerPopoverOpen((prev) => !prev);
               }}
-              style={({ pressed }) => [styles.backBtn, pressedStyle(pressed)]}
+              style={({ pressed }) => [styles.timerTriggerBtn, pressedStyle(pressed)]}
               hitSlop={4}
               accessibilityRole="button"
-              accessibilityLabel={tIn(activeLocale, 'phase1.common.backMaru')}
-              testID="phase2-slumber-back-maru"
-            >
-              <KText style={styles.backBtnText}>{tIn(activeLocale, 'phase1.common.backMaru')}</KText>
-            </Pressable>
-
-            <View style={styles.topCenterCol}>
-              <KText style={styles.daySummaryText} numberOfLines={1} testID="phase2-slumber-day-summary">
-                {daySummary}
-              </KText>
-            </View>
-
-            <View
-              style={[styles.stoneStamp, { borderColor: stoneInkHex }]}
-              testID="phase2-slumber-stone-stamp"
-            >
-              <KText style={[styles.stoneStampText, { color: stoneInkHex }]} numberOfLines={1}>
-                {tIn(activeLocale, STONE_MOOD_KEY[entry.stoneId])}
-              </KText>
-            </View>
-          </View>
-        </View>
-      </View>
-
-      {/* 하단 반투명 한지 두루마리 패널 (bottom >= 38px) */}
-      <View style={[styles.bottomWrap, { bottom: bottomOffset }]} testID="phase2-slumber-bottom">
-        <View style={[styles.scrollOuter, depthStyles.dockOuter]}>
-          <View style={[styles.scrollInner, depthStyles.innerHighlight]}>
-            <View style={styles.whisperRow}>
-              <View style={[styles.whisperAccent, { backgroundColor: stoneInkHex }]} />
-              <KText
-                style={styles.whisperLine}
-                serif="title"
-                numberOfLines={2}
-                testID="phase2-slumber-whisper-text"
-              >
-                {displayWhisper}
-              </KText>
-
-              <VermilionSealButton
-                label={tIn(activeLocale, 'phase1.common.backMaru')}
-                accessibilityLabel={tIn(activeLocale, 'phase2.slumber.sealMaruA11y')}
-                onPress={onBackToMaru}
-                size={48}
-                fontSize={13}
-                quiet={quiet}
-                audioEnabled={audioEnabled}
-                hapticsEnabled={effectiveHaptics}
-                reduceMotionOverride={reduceMotion}
-                themeMode={midsTheme.mode}
-                testID="phase2-slumber-seal-maru"
-              />
-            </View>
-
-            {/* 3종 밤 소리 0-폼 텍스트 토글 (각 >= 44px, quietMode 시 고요 고정, 결제 배너 0건) */}
-            <View style={styles.ambientRow} testID="phase2-slumber-ambient-row">
-              {NIGHT_AMBIENT_IDS.map((ambientId, idx) => {
-                const lockedByQuiet = quiet && ambientId !== 'quiet';
-                const selected = quiet ? ambientId === 'quiet' : entry.ambientId === ambientId;
-                const ambientLabel = tIn(activeLocale, AMBIENT_KEY[ambientId]);
-                return (
-                  <View key={ambientId} style={styles.ambientSlot}>
-                    {idx > 0 && <View style={styles.ambientDivider} />}
-                    <Pressable
-                      disabled={lockedByQuiet}
-                      onPress={() => {
-                        if (lockedByQuiet) return;
-                        activeChoreographer.triggerRitual('night_ambience', {
-                          quietMode: quiet,
-                          reduceMotion,
-                          audioEnabled,
-                          hapticsEnabled: effectiveHaptics,
-                        });
-                        activeChoreographer.setNightAmbience(toRitualAmbienceMode(ambientId), {
-                          quietMode: quiet,
-                          audioEnabled,
-                        });
-                        if (ambientId === 'quiet' && sleepTimer !== 'off') {
-                          onSelectSleepTimer?.('off');
-                        }
-                        onSelectAmbient(ambientId);
-                      }}
-                      style={({ pressed }) => [
-                        styles.ambientBtn,
-                        lockedByQuiet && styles.ambientBtnDisabled,
-                        !lockedByQuiet && pressedStyle(pressed),
-                      ]}
-                      hitSlop={4}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected, disabled: lockedByQuiet }}
-                      accessibilityLabel={tIn(activeLocale, 'phase5.ambience.chipA11y', {
-                        label: ambientLabel,
-                      })}
-                      testID={`phase2-ambient-${ambientId}`}
-                    >
-                      <KText
-                        style={[styles.ambientText, selected && styles.ambientTextActive]}
-                        numberOfLines={1}
-                        adjustsFontSizeToFit
-                        minimumFontScale={0.85}
-                      >
-                        {ambientLabel}
-                      </KText>
-                      {selected && <View style={styles.ambientUnderline} />}
-                    </Pressable>
-                  </View>
-                );
+              accessibilityState={{ expanded: timerPopoverOpen }}
+              accessibilityLabel={tIn(activeLocale, 'phase2.slumber.timerToggleA11y', {
+                label: currentTimerLabel,
               })}
-            </View>
-
-            {quiet && (
-              <KText style={styles.quietLockedNote} numberOfLines={1} testID="phase5-quiet-locked-note">
-                {tIn(activeLocale, 'phase5.ambience.quietLocked')}
+              testID="v3-slumber-timer-popover-btn"
+            >
+              <KText style={styles.timerTriggerText} numberOfLines={1}>
+                {currentTimerLabel}
               </KText>
-            )}
-
-            {/* 선택적 취침 타이머(끄기 · 10분 · 20분 · 30분 · 종료 전 60초 완만 감쇠 · quietMode 시 비표시) */}
-            {!quiet && onSelectSleepTimer && (
-              <View style={styles.timerRow} testID="phase5-sleep-timer-row">
-                <KText style={styles.timerLabel} numberOfLines={1}>
-                  {tIn(activeLocale, 'phase5.timer.label')}
-                </KText>
-                <View style={styles.timerChips}>
-                  {SLEEP_TIMER_OPTIONS.map((option) => {
-                    const selected = sleepTimer === option;
-                    const label = tIn(activeLocale, TIMER_KEY[option]);
-                    return (
-                      <Pressable
-                        key={option}
-                        onPress={() => {
-                          activeChoreographer.triggerRitual('night_ambience', {
-                            quietMode: quiet,
-                            reduceMotion,
-                            audioEnabled,
-                            hapticsEnabled: effectiveHaptics,
-                          });
-                          onSelectSleepTimer(option);
-                        }}
-                        style={({ pressed }) => [
-                          styles.timerChip,
-                          selected && styles.timerChipActive,
-                          pressedStyle(pressed),
-                        ]}
-                        hitSlop={4}
-                        accessibilityRole="button"
-                        accessibilityState={{ selected }}
-                        accessibilityLabel={tIn(activeLocale, 'phase5.timer.chipA11y', { label })}
-                        testID={`phase5-timer-${option}`}
-                      >
-                        <KText
-                          style={[styles.timerChipText, selected && styles.timerChipTextActive]}
-                          numberOfLines={1}
-                          adjustsFontSizeToFit
-                          minimumFontScale={0.85}
-                        >
-                          {label}
-                        </KText>
-                      </Pressable>
-                    );
-                  })}
-                </View>
-              </View>
-            )}
-          </View>
+              <View style={styles.timerChevron} />
+            </Pressable>
+          )}
         </View>
+
+        {quiet && (
+          <KText style={styles.quietLockedNote} numberOfLines={1} testID="phase5-quiet-locked-note">
+            {tIn(activeLocale, 'phase5.ambience.quietLocked')}
+          </KText>
+        )}
       </View>
     </View>
   );
@@ -472,127 +447,66 @@ function buildSlumberStyles(mode: MidsThemeMode) {
     },
     topRibbonWrap: {
       position: 'absolute',
-      left: MIDS_SPACING.ribbonInsetX,
-      right: MIDS_SPACING.ribbonInsetX,
+      left: MIDS_SPACING.lg,
+      right: MIDS_SPACING.lg,
       zIndex: 6,
-    },
-    topRibbonOuter: {
-      backgroundColor: c.surface.ribbon.hex,
-      borderTopWidth: 1,
-      borderBottomWidth: 1,
-      borderColor: c.border.rule.hex,
-      paddingVertical: 3,
-    },
-    topRibbonInner: {
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderColor: c.border.hairline.hex,
-      paddingHorizontal: 10,
-      paddingVertical: 6,
       flexDirection: 'row',
       alignItems: 'center',
-      gap: MIDS_SPACING.xs,
+      justifyContent: 'space-between',
+      gap: MIDS_SPACING.sm,
     },
     backBtn: {
       minWidth: MIDS_SPACING.touchMin,
       minHeight: MIDS_SPACING.touchMin,
       justifyContent: 'center',
-      alignItems: 'center',
-      paddingHorizontal: 6,
-      borderRightWidth: StyleSheet.hairlineWidth,
-      borderRightColor: c.border.rule.hex,
+      alignItems: 'flex-start',
+      paddingRight: MIDS_SPACING.xs,
     },
     backBtnText: {
       fontFamily: SANS,
-      fontSize: 12,
-      fontWeight: '700',
+      fontSize: 14,
+      fontWeight: '600',
       color: c.ink.primary.hex,
     },
-    topCenterCol: {
-      flex: 1,
-      minWidth: 0,
-    },
     daySummaryText: {
-      fontFamily: SANS,
-      fontSize: 12,
-      fontWeight: '600',
+      flex: 1,
+      textAlign: 'right',
+      fontFamily: SERIF,
+      fontSize: 14,
       color: c.ink.secondary.hex,
-    },
-    stoneStamp: {
-      borderWidth: 1,
-      paddingHorizontal: MIDS_SPACING.xs,
-      paddingVertical: MIDS_SPACING.xxs,
-      borderRadius: MIDS_RADIUS.sealInner,
-      flexShrink: 0,
-    },
-    stoneStampText: {
-      fontFamily: SANS,
-      fontSize: 11,
-      fontWeight: '700',
+      letterSpacing: track.serif(14),
     },
     bottomWrap: {
       position: 'absolute',
-      left: MIDS_SPACING.ribbonInsetX,
-      right: MIDS_SPACING.ribbonInsetX,
+      left: MIDS_SPACING.lg,
+      right: MIDS_SPACING.lg,
       zIndex: 6,
-    },
-    scrollOuter: {
-      backgroundColor: c.surface.ribbonSolid.hex,
-      borderTopWidth: 1,
-      borderBottomWidth: 1,
-      borderColor: c.border.rule.hex,
-      paddingVertical: 3,
-    },
-    scrollInner: {
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderColor: c.border.hairline.hex,
-      paddingHorizontal: MIDS_SPACING.sm,
-      paddingTop: 10,
-      paddingBottom: MIDS_SPACING.xxs,
-      gap: MIDS_SPACING.xs,
-    },
-    whisperRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 10,
-    },
-    whisperAccent: {
-      width: 3,
-      alignSelf: 'stretch',
-      borderRadius: MIDS_RADIUS.hair,
+      gap: MIDS_SPACING.sm,
     },
     whisperLine: {
-      flex: 1,
       fontFamily: SERIF,
-      fontSize: 15,
-      lineHeight: 22,
+      fontSize: 16,
+      lineHeight: 24,
       color: c.ink.primary.hex,
-      letterSpacing: track.serif(15),
+      textAlign: 'center',
+      letterSpacing: track.serif(16),
+      paddingHorizontal: MIDS_SPACING.sm,
     },
-    ambientRow: {
+    controlDock: {
       flexDirection: 'row',
       alignItems: 'center',
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: c.border.hairline.hex,
-    },
-    ambientSlot: {
-      flex: 1,
-      flexDirection: 'row',
-      alignItems: 'center',
-    },
-    ambientDivider: {
-      width: 1,
-      height: 18,
-      backgroundColor: c.border.rule.hex,
+      minHeight: 56,
+      borderRadius: MIDS_RADIUS.inkwell,
+      backgroundColor: c.surface.floatingScrim.hex,
+      paddingHorizontal: MIDS_SPACING.xs,
     },
     ambientBtn: {
       flex: 1,
       minHeight: MIDS_SPACING.touchMin,
       justifyContent: 'center',
       alignItems: 'center',
-      paddingHorizontal: 6,
-      gap: 3,
+      paddingHorizontal: 4,
+      gap: 4,
     },
     ambientBtnDisabled: {
       opacity: st.disabled.opacity,
@@ -607,63 +521,76 @@ function buildSlumberStyles(mode: MidsThemeMode) {
       fontWeight: '700',
       color: c.ink.primary.hex,
     },
-    ambientUnderline: {
-      width: 24,
-      height: 2,
-      backgroundColor: c.accent.vermilion.hex,
-      borderRadius: MIDS_RADIUS.hair,
+    ambientDot: {
+      width: 4,
+      height: 4,
+      borderRadius: MIDS_RADIUS.pill,
+      backgroundColor: 'transparent',
+    },
+    ambientDotActive: {
+      backgroundColor: c.accent.ember.hex,
+    },
+    timerTriggerBtn: {
+      minWidth: 64,
+      minHeight: MIDS_SPACING.touchMin,
+      flexDirection: 'row',
+      justifyContent: 'center',
+      alignItems: 'center',
+      gap: 5,
+      paddingHorizontal: 10,
+      borderRadius: MIDS_RADIUS.pill,
+      backgroundColor: c.surface.hanjiCard.hex,
+    },
+    timerChevron: {
+      width: 5,
+      height: 5,
+      borderRightWidth: 1,
+      borderBottomWidth: 1,
+      borderColor: c.ink.secondary.hex,
+      transform: [{ rotate: '45deg' }, { translateY: -1 }],
+    },
+    timerTriggerText: {
+      fontFamily: SANS,
+      fontSize: 12,
+      fontWeight: '700',
+      color: c.ink.primary.hex,
+    },
+    timerPopover: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      borderRadius: MIDS_RADIUS.sheet,
+      backgroundColor: c.surface.overlay.hex,
+      paddingHorizontal: MIDS_SPACING.xs,
+      paddingVertical: 4,
+      gap: MIDS_SPACING.xxs,
+    },
+    timerChip: {
+      flex: 1,
+      minWidth: MIDS_SPACING.touchMin,
+      minHeight: MIDS_SPACING.touchMin,
+      justifyContent: 'center',
+      alignItems: 'center',
+      borderRadius: MIDS_RADIUS.pill,
+    },
+    timerChipActive: {
+      backgroundColor: c.surface.hanjiCard.hex,
+    },
+    timerChipText: {
+      fontFamily: SANS,
+      fontSize: 12,
+      fontWeight: '600',
+      color: c.ink.secondary.hex,
+    },
+    timerChipTextActive: {
+      fontWeight: '700',
+      color: c.accent.ember.hex,
     },
     quietLockedNote: {
       fontFamily: SANS,
       fontSize: 11,
       color: c.ink.secondary.hex,
       textAlign: 'center',
-      paddingVertical: MIDS_SPACING.xxs,
-    },
-    timerRow: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      alignItems: 'center',
-      justifyContent: 'space-between',
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: c.border.hairline.hex,
-      gap: MIDS_SPACING.xs,
-    },
-    timerLabel: {
-      fontFamily: SANS,
-      fontSize: 11,
-      fontWeight: '600',
-      color: c.ink.secondary.hex,
-      flexShrink: 0,
-    },
-    timerChips: {
-      flex: 1,
-      flexDirection: 'row',
-      alignItems: 'center',
-      justifyContent: 'flex-end',
-      gap: MIDS_SPACING.xxs,
-    },
-    timerChip: {
-      minWidth: MIDS_SPACING.touchMin,
-      minHeight: MIDS_SPACING.touchMin,
-      justifyContent: 'center',
-      alignItems: 'center',
-      paddingHorizontal: 6,
-      borderBottomWidth: 1,
-      borderBottomColor: 'transparent',
-    },
-    timerChipActive: {
-      borderBottomColor: c.accent.vermilion.hex,
-    },
-    timerChipText: {
-      fontFamily: SANS,
-      fontSize: 11,
-      fontWeight: '600',
-      color: c.ink.secondary.hex,
-    },
-    timerChipTextActive: {
-      fontWeight: '700',
-      color: c.ink.primary.hex,
     },
   });
 }

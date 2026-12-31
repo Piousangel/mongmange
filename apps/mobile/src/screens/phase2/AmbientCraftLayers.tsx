@@ -275,20 +275,57 @@ export function MaruAmbientCraftLayer({
     tierOpacities: readonly [number, number, number, number],
   ) => (
     <View pointerEvents="none" style={styles.rainVeilStrip} testID={testIdPrefix}>
+      {/* [v3 M3-01/C-2] Seamless 8-step micro-feathered entire-viewport veil (0px shoji lintel horizontal seam) */}
       <View
-        style={[styles.rainVeilTier, { height: 160, backgroundColor: tintHex, opacity: tierOpacities[0] }]}
+        style={[
+          styles.rainVeilTier,
+          { height: '14%', backgroundColor: tintHex, opacity: Number((tierOpacities[0] * 0.36).toFixed(3)) },
+        ]}
         testID={`${testIdPrefix}-tier-0`}
       />
       <View
-        style={[styles.rainVeilTier, { height: 260, backgroundColor: tintHex, opacity: tierOpacities[1] }]}
+        style={[
+          styles.rainVeilTier,
+          { height: '26%', backgroundColor: tintHex, opacity: Number((tierOpacities[0] * 0.28).toFixed(3)) },
+        ]}
+      />
+      <View
+        style={[
+          styles.rainVeilTier,
+          { height: '39%', backgroundColor: tintHex, opacity: Number((tierOpacities[1] * 0.28).toFixed(3)) },
+        ]}
         testID={`${testIdPrefix}-tier-1`}
       />
       <View
-        style={[styles.rainVeilTier, { height: 380, backgroundColor: tintHex, opacity: tierOpacities[2] }]}
+        style={[
+          styles.rainVeilTier,
+          { height: '53%', backgroundColor: tintHex, opacity: Number((tierOpacities[1] * 0.24).toFixed(3)) },
+        ]}
+      />
+      <View
+        style={[
+          styles.rainVeilTier,
+          { height: '67%', backgroundColor: tintHex, opacity: Number((tierOpacities[2] * 0.24).toFixed(3)) },
+        ]}
         testID={`${testIdPrefix}-tier-2`}
       />
       <View
-        style={[styles.rainVeilTier, { height: 520, backgroundColor: tintHex, opacity: tierOpacities[3] }]}
+        style={[
+          styles.rainVeilTier,
+          { height: '81%', backgroundColor: tintHex, opacity: Number((tierOpacities[2] * 0.2).toFixed(3)) },
+        ]}
+      />
+      <View
+        style={[
+          styles.rainVeilTier,
+          { height: '92%', backgroundColor: tintHex, opacity: Number((tierOpacities[3] * 0.22).toFixed(3)) },
+        ]}
+      />
+      <View
+        style={[
+          styles.rainVeilTier,
+          { height: '100%', backgroundColor: tintHex, opacity: Number((tierOpacities[3] * 0.25).toFixed(3)) },
+        ]}
         testID={`${testIdPrefix}-tier-3`}
       />
     </View>

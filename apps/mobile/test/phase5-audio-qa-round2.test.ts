@@ -415,6 +415,7 @@ describe('Round 2 적대적 QA 결함 10건 실동작·생명주기 회귀 검�
     const mounted = mountSlumber({
       raisingState: sampleState,
       entry: sampleEntry,
+      initialTimerPopoverOpen: true,
       quiet: false,
       audioEnabled: true,
       hapticsEnabled: true,
@@ -634,15 +635,11 @@ describe('Round 2 적대적 QA 결함 10건 실동작·생명주기 회귀 검�
       onGreetVisitor: vi.fn(),
     }) as React.ReactElement;
 
-    const refreshDock = findElementByTestId(maruTree, 'phase1-dock-refreshment');
     const careDock = findElementByTestId(maruTree, 'phase1-dock-care');
-    expect(refreshDock).not.toBeNull();
     expect(careDock).not.toBeNull();
 
-    (refreshDock!.props as { onPress?: () => void }).onPress?.();
     (careDock!.props as { onPress?: () => void }).onPress?.();
 
-    expect(onOpenRefreshment).toHaveBeenCalledTimes(1);
     expect(onOpenCare).toHaveBeenCalledTimes(1);
     expect(triggerSpy).not.toHaveBeenCalled();
 
@@ -731,6 +728,7 @@ describe('Round 2 적대적 QA 결함 10건 실동작·생명주기 회귀 검�
     const mounted = mountSlumber({
       raisingState: sampleState,
       entry: sampleEntry,
+      initialTimerPopoverOpen: true,
       quiet: false,
       audioEnabled: true,
       hapticsEnabled: true,

@@ -75,6 +75,8 @@ import type { Phase1RaisingState } from './raisingStore';
 import { resolveSolarTerm } from './seasonalMoments';
 
 export interface HanjiMemoryArchiveSheetProps {
+  readonly embedded?: boolean;
+  readonly initialBackupOpen?: boolean;
   readonly raisingState: Phase1RaisingState;
   readonly nightEntries: readonly NightRitualEntry[];
   readonly nowMs?: number;
@@ -112,6 +114,8 @@ const HOTLINE_109 = '109';
 const HOTLINE_1577 = '1577-0199';
 
 export function HanjiMemoryArchiveSheet({
+  embedded = false,
+  initialBackupOpen = false,
   raisingState,
   nightEntries,
   nowMs,
@@ -160,6 +164,7 @@ export function HanjiMemoryArchiveSheet({
   const [category, setCategory] = useState<HanjiArchiveCategory>('all');
   const [visibleLimit, setVisibleLimit] = useState<number>(HANJI_ARCHIVE_DEFAULT_PAGE_SIZE);
   const [restoreOpen, setRestoreOpen] = useState<boolean>(false);
+  const [backupExpanded, setBackupExpanded] = useState<boolean>(initialBackupOpen);
   const [restoreInput, setRestoreInput] = useState<string>('');
   const [restoreMode, setRestoreMode] = useState<HanjiBackupRestoreMode>('merge');
   const [previewResult, setPreviewResult] = useState<ParseHanjiBackupResult | null>(null);
@@ -346,52 +351,57 @@ export function HanjiMemoryArchiveSheet({
       }}
       testID="phase6-hanji-archive-sheet"
     >
-      {/* Top double-ink-rule hanji header (clean 3-slot hierarchy: Back | Title | Dream Postcard) */}
-      <View style={[styles.topHeaderWrap, { paddingTop: topOffset }]} testID="phase6-archive-top-hud">
-        <View style={[styles.headerOuter, depthStyles.ribbonOuter]}>
-          <View style={[styles.headerInner, depthStyles.innerHighlight]}>
-            <Pressable
-              onPress={() => {
-                phase2Sensory.triggerSensory('gentle_touch', sensoryOpts);
-                onBackToMaru();
-              }}
-              style={({ pressed }) => [styles.backBtn, pressedStyle(pressed)]}
-              hitSlop={4}
-              accessibilityRole="button"
-              accessibilityLabel={tIn(activeLocale, 'phase1.common.backMaru')}
-              testID="phase6-archive-back-btn"
-            >
-              <KText style={styles.backText}>{tIn(activeLocale, 'phase1.common.backMaru')}</KText>
-            </Pressable>
-
-            <View style={styles.headerTitleCol}>
-              <KText style={styles.headerTitle} serif="title" numberOfLines={1}>
-                {tIn(activeLocale, 'phase6.archive.title')}
-              </KText>
-              <KText style={styles.headerSummary} numberOfLines={1} testID="phase6-archive-summary">
-                {archive.summaryText}
-              </KText>
-            </View>
-
-            {!quiet && onOpenDreamPostcard && (
+      {/* Top header (hidden when embedded inside unified Seosil 4-segment drawer) */}
+      <View
+        style={[styles.topHeaderWrap, !embedded && { paddingTop: topOffset }]}
+        testID="phase6-archive-top-hud"
+      >
+        {!embedded && (
+          <View style={[styles.headerOuter, depthStyles.ribbonOuter]}>
+            <View style={[styles.headerInner, depthStyles.innerHighlight]}>
               <Pressable
                 onPress={() => {
                   phase2Sensory.triggerSensory('gentle_touch', sensoryOpts);
-                  onOpenDreamPostcard();
+                  onBackToMaru();
                 }}
-                style={({ pressed }) => [styles.postcardBtn, pressedStyle(pressed)]}
+                style={({ pressed }) => [styles.backBtn, pressedStyle(pressed)]}
                 hitSlop={4}
                 accessibilityRole="button"
-                accessibilityLabel={tIn(activeLocale, 'phase9.postcard.openBtnA11y')}
-                testID="phase9-archive-open-postcard-btn"
+                accessibilityLabel={tIn(activeLocale, 'phase1.common.backMaru')}
+                testID="phase6-archive-back-btn"
               >
-                <KText style={styles.backText} numberOfLines={1}>
-                  {tIn(activeLocale, 'phase9.postcard.openBtn')}
-                </KText>
+                <KText style={styles.backText}>{tIn(activeLocale, 'phase1.common.backMaru')}</KText>
               </Pressable>
-            )}
+
+              <View style={styles.headerTitleCol}>
+                <KText style={styles.headerTitle} serif="title" numberOfLines={1}>
+                  {tIn(activeLocale, 'phase6.archive.title')}
+                </KText>
+                <KText style={styles.headerSummary} numberOfLines={1} testID="phase6-archive-summary">
+                  {archive.summaryText}
+                </KText>
+              </View>
+
+              {!quiet && onOpenDreamPostcard && (
+                <Pressable
+                  onPress={() => {
+                    phase2Sensory.triggerSensory('gentle_touch', sensoryOpts);
+                    onOpenDreamPostcard();
+                  }}
+                  style={({ pressed }) => [styles.postcardBtn, pressedStyle(pressed)]}
+                  hitSlop={4}
+                  accessibilityRole="button"
+                  accessibilityLabel={tIn(activeLocale, 'phase9.postcard.openBtnA11y')}
+                  testID="phase9-archive-open-postcard-btn"
+                >
+                  <KText style={styles.backText} numberOfLines={1}>
+                    {tIn(activeLocale, 'phase9.postcard.openBtn')}
+                  </KText>
+                </Pressable>
+              )}
+            </View>
           </View>
-        </View>
+        )}
 
         {/* [L-2] Horizontal scrollable category filter bar (44pt+ touch targets, safe at 360dp / large fontScale) */}
         <ScrollView
@@ -451,35 +461,20 @@ export function HanjiMemoryArchiveSheet({
           showsVerticalScrollIndicator={false}
         >
         {!quiet && (
-          <View style={[styles.todaySeasonMat, depthStyles.ribbonOuter]} testID="phase6-archive-today-season">
-            <View style={styles.todaySeasonAccent} />
+          <View style={styles.todaySeasonMat} testID="phase6-archive-today-season">
             <View style={styles.itemBodyCol}>
               <KText style={styles.itemCatTag} numberOfLines={1}>
                 {tIn(activeLocale, 'phase6.archive.todaySeasonTag', { term: todayTermName })}
               </KText>
-              <KText style={styles.itemBody}>
+              <KText style={styles.todaySeasonQuote} serif="title">
                 {archive.items.some((item) => item.body === todayTermLine)
                   ? tIn(activeLocale, 'phase6.archive.todaySeasonDesc')
                   : todayTermLine}
               </KText>
+              <KText style={styles.todaySeasonMeta} numberOfLines={1}>
+                {archive.summaryText}
+              </KText>
             </View>
-            {onReplayFirstMeeting && (
-              <Pressable
-                onPress={() => {
-                  phase2Sensory.triggerSensory('gentle_touch', sensoryOpts);
-                  onReplayFirstMeeting();
-                }}
-                style={({ pressed }) => [styles.replayInlineBtn, pressedStyle(pressed)]}
-                hitSlop={4}
-                accessibilityRole="button"
-                accessibilityLabel={tIn(activeLocale, 'phase6.archive.replayFirstMeetingA11y')}
-                testID="phase6-archive-replay-scroll-btn"
-              >
-                <KText style={styles.backText} numberOfLines={1}>
-                  {tIn(activeLocale, 'phase6.archive.replayFirstMeeting')}
-                </KText>
-              </Pressable>
-            )}
           </View>
         )}
 
@@ -539,18 +534,18 @@ export function HanjiMemoryArchiveSheet({
                   quiet={quiet}
                 >
                   <View
-                    style={[styles.timelineMat, depthStyles.ribbonOuter]}
+                    style={styles.timelineMat}
                     testID={`phase6-archive-item-${item.id}`}
                   >
-                    <View
-                      style={[
-                        styles.itemAccentBar,
-                        { backgroundColor: resolveArchiveItemAccentHex(item.subKind, midsTheme) },
-                      ]}
-                    />
                     <View style={styles.itemBodyCol}>
                       <View style={styles.itemMetaRow}>
-                        <KText style={styles.itemCatTag} numberOfLines={1}>
+                        <KText
+                          style={[
+                            styles.itemCatTag,
+                            { color: resolveArchiveItemAccentHex(item.subKind, midsTheme) },
+                          ]}
+                          numberOfLines={1}
+                        >
                           {tIn(activeLocale, FILTER_LABEL_KEY[item.category])}
                         </KText>
                         <KText style={styles.itemDate} numberOfLines={1}>
@@ -593,9 +588,46 @@ export function HanjiMemoryArchiveSheet({
           </View>
         )}
 
-        {/* 100% Offline Local JSON Backup & Restore section */}
-        <View style={[styles.backupOuter, depthStyles.dockOuter]} testID="phase6-backup-section">
-          <View style={[styles.backupInner, depthStyles.innerHighlight]}>
+        {/* Quiet bottom utility row (M3-04): Device Backup + First Meeting Replay (0 permanent 20% box) */}
+        <View style={styles.quietUtilRow} testID="v3-archive-quiet-footer">
+          <Pressable
+            onPress={() => {
+              phase2Sensory.triggerSensory('gentle_touch', sensoryOpts);
+              setBackupExpanded((prev) => !prev);
+            }}
+            style={({ pressed }) => [styles.quietUtilBtn, pressedStyle(pressed)]}
+            accessibilityRole="button"
+            accessibilityState={{ expanded: backupExpanded }}
+            accessibilityLabel={tIn(activeLocale, 'phase1.seosil.backupRowA11y')}
+            testID="v3-archive-backup-toggle-btn"
+          >
+            <KText style={styles.quietUtilText}>
+              {tIn(activeLocale, 'phase1.seosil.backupRow')}
+            </KText>
+          </Pressable>
+
+          {!quiet && onReplayFirstMeeting && (
+            <Pressable
+              onPress={() => {
+                phase2Sensory.triggerSensory('gentle_touch', sensoryOpts);
+                onReplayFirstMeeting();
+              }}
+              style={({ pressed }) => [styles.quietUtilBtn, pressedStyle(pressed)]}
+              accessibilityRole="button"
+              accessibilityLabel={tIn(activeLocale, 'phase6.archive.replayFirstMeetingA11y')}
+              testID="phase6-archive-replay-scroll-btn"
+            >
+              <KText style={styles.quietUtilText}>
+                {tIn(activeLocale, 'phase1.seosil.replayScrollShort')}
+              </KText>
+            </Pressable>
+          )}
+        </View>
+
+        {/* Expandable 100% Offline Local JSON Backup & Restore panel */}
+        {backupExpanded && (
+        <View style={styles.backupOuter} testID="phase6-backup-section">
+          <View style={styles.backupInner}>
             <KText style={styles.backupTitle} serif="title">
               {tIn(activeLocale, 'phase6.backup.sectionTitle')}
             </KText>
@@ -799,6 +831,7 @@ export function HanjiMemoryArchiveSheet({
             )}
           </View>
         </View>
+        )}
       </ScrollView>
       </HanjiPageUnfoldStage>
       </View>
@@ -889,34 +922,27 @@ function buildArchiveStyles(mode: MidsThemeMode) {
     },
     filterScroll: {
       flexGrow: 0,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderColor: c.border.hairline.hex,
-      backgroundColor: c.surface.ribbon.hex,
     },
     filterRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      flexGrow: 1,
-      justifyContent: 'space-between',
       paddingHorizontal: MIDS_SPACING.xxs,
-      gap: MIDS_SPACING.xxs,
+      gap: MIDS_SPACING.xs,
     },
     filterChip: {
-      minWidth: 64,
+      minWidth: 52,
       minHeight: MIDS_SPACING.touchMin,
       alignItems: 'center',
       justifyContent: 'center',
-      paddingHorizontal: 10,
-      borderBottomWidth: 1,
-      borderBottomColor: 'transparent',
+      paddingHorizontal: 14,
+      borderRadius: MIDS_RADIUS.pill,
     },
     filterChipActive: {
-      borderBottomColor: c.accent.vermilion.hex,
+      backgroundColor: c.surface.inkwell.hex,
     },
     filterChipText: {
       fontFamily: SANS,
-      fontSize: 11,
+      fontSize: 12,
       fontWeight: '600',
       color: c.ink.secondary.hex,
     },
@@ -928,33 +954,34 @@ function buildArchiveStyles(mode: MidsThemeMode) {
       flex: 1,
     },
     scrollContent: {
-      paddingHorizontal: MIDS_SPACING.ribbonInsetX,
-      paddingTop: 6,
+      paddingHorizontal: MIDS_SPACING.lg,
+      paddingTop: MIDS_SPACING.xs,
       gap: MIDS_SPACING.sm,
     },
     todaySeasonMat: {
-      flexDirection: 'row',
-      alignItems: 'stretch',
-      backgroundColor: c.surface.ribbonSolid.hex,
-      borderTopWidth: 1,
-      borderBottomWidth: 1,
-      borderColor: c.border.rule.hex,
-      paddingVertical: 10,
-      paddingRight: MIDS_SPACING.sm,
-      gap: 10,
+      borderRadius: MIDS_RADIUS.card,
+      backgroundColor: c.surface.hanjiCard.hex,
+      paddingHorizontal: MIDS_SPACING.lg,
+      paddingVertical: MIDS_SPACING.md,
+      gap: MIDS_SPACING.xs,
     },
-    todaySeasonAccent: {
-      width: 3,
-      alignSelf: 'stretch',
-      backgroundColor: c.accent.pine.hex,
+    todaySeasonQuote: {
+      fontFamily: SERIF,
+      fontSize: 17,
+      lineHeight: 26,
+      color: c.ink.primary.hex,
+      letterSpacing: track.serif(17),
+    },
+    todaySeasonMeta: {
+      fontFamily: SANS,
+      fontSize: 12,
+      color: c.ink.muted.hex,
     },
     emptyShelf: {
       paddingVertical: 24,
       paddingHorizontal: MIDS_SPACING.md,
-      borderTopWidth: 1,
-      borderBottomWidth: 1,
-      borderColor: c.border.hairline.hex,
-      backgroundColor: c.surface.ribbonSolid.hex,
+      borderRadius: MIDS_RADIUS.card,
+      backgroundColor: c.surface.hanjiCard.hex,
       gap: MIDS_SPACING.sm,
     },
     emptyActionBtn: {
@@ -962,12 +989,10 @@ function buildArchiveStyles(mode: MidsThemeMode) {
       minWidth: MIDS_SPACING.touchMin + 4,
       minHeight: MIDS_SPACING.touchMin + 4,
       paddingHorizontal: MIDS_SPACING.md,
+      borderRadius: MIDS_RADIUS.pill,
       justifyContent: 'center',
       alignItems: 'center',
-      borderTopWidth: 1,
-      borderBottomWidth: 1,
-      borderColor: c.accent.vermilion.hex,
-      backgroundColor: c.surface.paper.hex,
+      backgroundColor: c.surface.inkwell.hex,
     },
     emptyActionText: {
       fontFamily: SANS,
@@ -988,22 +1013,35 @@ function buildArchiveStyles(mode: MidsThemeMode) {
       color: c.ink.secondary.hex,
     },
     timelineList: {
-      gap: 10,
+      gap: 0,
     },
     timelineMat: {
       flexDirection: 'row',
-      alignItems: 'stretch',
-      backgroundColor: c.surface.ribbonSolid.hex,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderBottomWidth: 1,
-      borderColor: c.border.rule.hex,
-      paddingVertical: 10,
-      paddingRight: MIDS_SPACING.sm,
-      gap: 10,
+      alignItems: 'center',
+      backgroundColor: 'transparent',
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: c.border.hairline.hex,
+      paddingVertical: MIDS_SPACING.sm + 2,
+      gap: MIDS_SPACING.sm,
     },
-    itemAccentBar: {
-      width: 3,
-      alignSelf: 'stretch',
+    quietUtilRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: MIDS_SPACING.md,
+      paddingTop: MIDS_SPACING.sm,
+    },
+    quietUtilBtn: {
+      minHeight: MIDS_SPACING.touchMin,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingHorizontal: MIDS_SPACING.xs,
+    },
+    quietUtilText: {
+      fontFamily: SANS,
+      fontSize: 12,
+      fontWeight: '600',
+      color: c.ink.muted.hex,
     },
     itemBodyCol: {
       flex: 1,

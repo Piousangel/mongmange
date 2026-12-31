@@ -938,18 +938,36 @@ export function OutingReturnPostcardView({
                         style={({ pressed }) => [
                           styles.postcardLinkBtn,
                           stampPickerOpen && styles.postcardLinkBtnActive,
+                          Boolean(appliedSeal) && !stampPickerOpen && styles.postcardLinkBtnStamped,
                           pressedStyle(pressed),
                         ]}
                         hitSlop={4}
                         accessibilityRole="button"
-                        accessibilityLabel={t('phase4.postcard.stampBtnA11y')}
+                        accessibilityState={{ selected: Boolean(appliedSeal) }}
+                        accessibilityLabel={
+                          appliedSeal && !stampPickerOpen
+                            ? tIn(activeLocale, 'phase4.postcard.stampDoneA11y')
+                            : t('phase4.postcard.stampBtnA11y')
+                        }
                         testID="phase4-postcard-stamp-toggle-btn"
                       >
-                        <KText style={styles.postcardLinkText}>
-                          {stampPickerOpen
-                            ? t('phase4.postcard.stampClose')
-                            : t('phase4.postcard.stampBtn')}
-                        </KText>
+                        <View style={styles.stampStatusRow}>
+                          {Boolean(appliedSeal) && !stampPickerOpen && (
+                            <View style={styles.stampedCheckDot} testID="v3-postcard-stamped-dot" />
+                          )}
+                          <KText
+                            style={[
+                              styles.postcardLinkText,
+                              Boolean(appliedSeal) && !stampPickerOpen && styles.postcardLinkTextStamped,
+                            ]}
+                          >
+                            {stampPickerOpen
+                              ? t('phase4.postcard.stampClose')
+                              : appliedSeal
+                                ? tIn(activeLocale, 'phase4.postcard.stampDone')
+                                : t('phase4.postcard.stampBtn')}
+                          </KText>
+                        </View>
                       </Pressable>
                     )}
                     {!quiet && onSharePostcard && (
@@ -970,19 +988,24 @@ export function OutingReturnPostcardView({
                 )}
               </View>
 
-              <VermilionSealButton
-                label={t('phase1.postcard.sealKeep')}
+              <Pressable
+                onPress={() => {
+                  phase2Sensory.triggerSensory('seal_stamp', {
+                    quiet,
+                    audioEnabled,
+                    hapticsEnabled: effectiveHaptics,
+                  });
+                  onKeepPostcard();
+                }}
+                style={({ pressed }) => [styles.keepPillBtn, pressedStyle(pressed)]}
+                accessibilityRole="button"
                 accessibilityLabel={t('phase1.postcard.keepA11y')}
-                onPress={onKeepPostcard}
-                size={48}
-                fontSize={13}
-                quiet={quiet}
-                audioEnabled={audioEnabled}
-                hapticsEnabled={effectiveHaptics}
-                reduceMotionOverride={reduceMotion}
-                themeMode={midsTheme.mode}
                 testID="phase1-postcard-keep-seal"
-              />
+              >
+                <KText style={styles.keepPillText} numberOfLines={1}>
+                  {t('phase1.postcard.sealKeep')}
+                </KText>
+              </Pressable>
             </View>
           </View>
         </View>
@@ -1271,20 +1294,49 @@ function createBojagiStyles(mode: MidsThemeMode) {
       alignItems: 'center',
       alignSelf: 'flex-start',
       paddingHorizontal: 10,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.border.rule.hex,
-      backgroundColor: colors.surface.paper.hex,
-      borderRadius: 3,
+      backgroundColor: 'transparent',
+      borderRadius: MIDS_RADIUS.pill,
     },
     postcardLinkBtnActive: {
-      borderColor: colors.accent.vermilion.hex,
       backgroundColor: colors.surface.hanjiCard.hex,
+    },
+    postcardLinkBtnStamped: {
+      opacity: 0.68,
     },
     postcardLinkText: {
       fontFamily: SANS,
       fontSize: 12,
       fontWeight: '700',
+      color: colors.ink.primary.hex,
+    },
+    postcardLinkTextStamped: {
       color: colors.accent.vermilion.hex,
+    },
+    stampStatusRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+    },
+    stampedCheckDot: {
+      width: 6,
+      height: 6,
+      borderRadius: MIDS_RADIUS.pill,
+      backgroundColor: colors.accent.vermilion.hex,
+    },
+    keepPillBtn: {
+      minWidth: 96,
+      minHeight: 48,
+      paddingHorizontal: 18,
+      borderRadius: MIDS_RADIUS.pill,
+      backgroundColor: colors.surface.sealStamp.hex,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    keepPillText: {
+      fontFamily: SANS,
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.ink.onSealStamp.hex,
     },
     postcardActionRow: {
       flexDirection: 'row',
@@ -1299,9 +1351,9 @@ function createBojagiStyles(mode: MidsThemeMode) {
     cornerStampWrap: {
       width: 46,
       height: 46,
-      borderRadius: 3,
+      borderRadius: MIDS_RADIUS.seal,
       padding: 3,
-      backgroundColor: colors.accent.vermilion.hex,
+      backgroundColor: colors.surface.sealStamp.hex,
       alignItems: 'center',
       justifyContent: 'center',
     },
@@ -1310,14 +1362,14 @@ function createBojagiStyles(mode: MidsThemeMode) {
       width: '100%',
       borderWidth: 1,
       borderColor: colors.border.sealInner.hex,
-      borderRadius: 1,
+      borderRadius: MIDS_RADIUS.sealInner,
       alignItems: 'center',
       justifyContent: 'center',
     },
     cornerStampGlyph: {
       fontFamily: SERIF,
       fontSize: 14,
-      color: colors.ink.onAccent.hex,
+      color: colors.ink.onSealStamp.hex,
       letterSpacing: 1,
     },
     stampPickerBlock: {
@@ -1371,7 +1423,7 @@ function createBojagiStyles(mode: MidsThemeMode) {
       paddingHorizontal: 10,
       borderWidth: 1,
       borderColor: colors.border.default.hex,
-      borderRadius: 3,
+      borderRadius: MIDS_RADIUS.seal,
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: colors.surface.ribbonSolid.hex,
@@ -1388,7 +1440,7 @@ function createBojagiStyles(mode: MidsThemeMode) {
       paddingHorizontal: 8,
       borderWidth: 1,
       borderColor: colors.border.default.hex,
-      borderRadius: 3,
+      borderRadius: MIDS_RADIUS.seal,
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: colors.surface.paper.hex,

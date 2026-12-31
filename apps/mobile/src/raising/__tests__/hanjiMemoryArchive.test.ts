@@ -844,6 +844,7 @@ describe('Phase 6-3: Non-Form Hanji Archive UI, i18n Hygiene & Real App Wiring',
         React.createElement(HanjiMemoryArchiveSheet, {
           raisingState: state,
           nightEntries: entriesForLocale,
+          initialBackupOpen: true,
           nowMs,
           tzOffsetMin: 540,
           locale,
@@ -910,11 +911,13 @@ describe('Phase 6-3: Non-Form Hanji Archive UI, i18n Hygiene & Real App Wiring',
         onOpenCare: () => undefined,
         onOpenOuting: () => undefined,
         onOpenGrowth: () => undefined,
+        onOpenSeosil: () => undefined,
         onOpenArchive: () => undefined,
         onGreetVisitor: () => undefined,
       }),
     );
-    expect(maruHtml).toContain('data-testid="phase6-open-archive-btn" data-min-height="44"');
+    // [v3 M3-01/M3-04] Archive entry consolidates into unified Seosil drawer
+    expect(maruHtml).toContain('data-testid="v3-maru-seosil-btn" data-min-height="44"');
 
     const shellArchiveHtml = renderToStaticMarkup(
       React.createElement(Phase1RaisingShell, {
@@ -928,7 +931,7 @@ describe('Phase 6-3: Non-Form Hanji Archive UI, i18n Hygiene & Real App Wiring',
       }),
     );
     expect(shellArchiveHtml).toContain('data-testid="phase6-hanji-archive-sheet"');
-    expect(shellArchiveHtml).toContain('data-testid="phase6-backup-export-btn"');
+    expect(shellArchiveHtml).toContain('data-testid="v3-archive-backup-toggle-btn"');
 
     const gameAppSrc = readFileSync(path.join(APP_DIR, 'src/game/GameApp.tsx'), 'utf8');
     expect(gameAppSrc).toContain('onExportArchiveBackup=');
@@ -1298,6 +1301,7 @@ describe('Phase 6 Round 2 QA Regression Suite (3H / 4M / 3L Fail-Before-Fix)', (
       React.createElement(HanjiMemoryArchiveSheet, {
         raisingState: state,
         nightEntries: [nightEntries[1]!],
+        initialBackupOpen: true,
         nowMs,
         tzOffsetMin: 540,
         locale: 'en',

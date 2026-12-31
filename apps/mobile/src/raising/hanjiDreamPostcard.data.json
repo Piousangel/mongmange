@@ -74,14 +74,14 @@
       "sealLineTemplate": "낙관 · {glyph} {title}",
       "defaultMarkLineTemplate": "한지 방점 · {glyph} {title}",
       "altTemplate": "몽망이 한지 꿈 엽서, {seasonBadge}, {whisper}, {sealFragment}",
-      "footerCaption": "오늘의 계절과 낙관을 조용히 담아 전해요"
+      "footerCaption": "오늘의 계절과 낙관을 담아"
     },
     "en": {
       "sheetTitle": "Mongmangi Hanji Dream Postcard",
       "sealLineTemplate": "Seal · {glyph} {title}",
       "defaultMarkLineTemplate": "Mark · {glyph} {title}",
       "altTemplate": "Mongmangi Hanji Dream Postcard, {seasonBadge}, {whisper}, {sealFragment}",
-      "footerCaption": "Quietly carrying today's season and ink seal"
+      "footerCaption": "Holding today's season and ink seal"
     }
   }
 }

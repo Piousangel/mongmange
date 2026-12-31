@@ -787,9 +787,11 @@ describe('Phase 8 Non-Form Hanji Scroll UI & Real App Wiring', () => {
         locale: 'ko',
       }),
     );
-    expect(html).toContain('data-testid="phase3-onboarding-overlay"');
-    expect(html).toContain('data-testid="phase8-first-meeting-scroll"');
-    expect(html).toContain('data-testid="phase3-onboarding-skip-btn"');
+    // [v3 M3-01] Cold boot opens living Hanok Maru immediately (0-step depth) with first-visit teacup ring & whisper;
+    // FirstMeetingScrollOverlay stays wired cleanly inside Phase1RaisingShell for explicit replay.
+    expect(html).not.toContain('data-testid="phase3-onboarding-overlay"');
+    expect(html).toContain('data-testid="v3-first-visit-whisper"');
+    expect(html).toContain('data-testid="v3-first-visit-tea-ring"');
 
     // Static source invariants: useNativeDriver: true 100%, zero useNativeDriver: false, zero static Phase 3 box duplication
     const overlaySrc = readFileSync(

@@ -980,10 +980,6 @@ export function FirstMeetingScrollOverlay({
             >
               <KText style={styles.primaryBtnText}>{presentation.actionLabel}</KText>
             </Pressable>
-
-            <KText style={styles.calmFooterText} testID="phase8-calm-footer">
-              {presentation.calmFooterNote}
-            </KText>
           </View>
         </View>
 

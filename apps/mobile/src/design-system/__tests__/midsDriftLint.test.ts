@@ -4,12 +4,15 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  MIDS_CHAR_IDS,
+  MIDS_CHAR_TINTS,
   MIDS_COLORS,
   MIDS_COMPONENT_STATES,
   MIDS_COMPONENT_STATE_IDS,
   MIDS_DURATIONS,
   MIDS_EASINGS,
   MIDS_ELEVATION,
+  MIDS_PLUSH_FOUR_STAGE_IMPULSE,
   MIDS_RADIUS,
   MIDS_SENSORY_EVENT_IDS,
   MIDS_SENSORY_SYNC_MAP,
@@ -24,6 +27,7 @@ import {
   MIDS_TYPOGRAPHY,
   MIDS_VERSION,
   formatMidsRgba,
+  getMidsCharTint,
   getMidsStateStyle,
   getMidsStoneInk,
   getMidsTheme,
@@ -322,6 +326,15 @@ describe('2. MIDS v1.2 Foundation Tokens & Contrast SSOT', () => {
         expect(contrastRatio(stoneTok.hex, palette.surface.inkwell.hex)).toBeGreaterThanOrEqual(7.0);
       }
 
+      // [MSDS v1.0] 5-friend canonical ambient tints clear AAA (>= 12.9:1 primary, >= 7.0:1 secondary) in both themes
+      for (const charId of MIDS_CHAR_IDS) {
+        const tintTok = MIDS_CHAR_TINTS[mode][charId];
+        expect(tintTok.oklch.startsWith('oklch(')).toBe(true);
+        expect(contrastRatio(palette.ink.primary.hex, tintTok.hex)).toBeGreaterThanOrEqual(12.9);
+        expect(contrastRatio(palette.ink.secondary.hex, tintTok.hex)).toBeGreaterThanOrEqual(7.0);
+        expect(getMidsCharTint(charId, mode)).toEqual(tintTok);
+      }
+
       // Interactive borders meet SC 1.4.11 (>= 3.0:1)
       expect(contrastRatio(palette.border.default.hex, paper)).toBeGreaterThanOrEqual(3.0);
       expect(contrastRatio(palette.border.default.hex, card)).toBeGreaterThanOrEqual(3.0);
@@ -379,10 +392,10 @@ describe('2. MIDS v1.2 Foundation Tokens & Contrast SSOT', () => {
       const l2 = relLumRgb(b);
       return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
     };
-    const darkOverlayOverWorst = blendRgb([22, 29, 46], 0.98, hexToRgb('#2E384D'));
+    const darkOverlayOverWorst = blendRgb([34, 27, 23], 0.98, hexToRgb('#38231D'));
     const darkHaloAlpha = MIDS_COLORS.dark.ambient.teaWarmthHalo.alpha ?? 0;
-    const afterGlowPeak = blendRgb([243, 237, 224], darkHaloAlpha * 0.28, darkOverlayOverWorst);
-    const afterInnerHl = blendRgb([243, 237, 224], 0.06, afterGlowPeak);
+    const afterGlowPeak = blendRgb([247, 239, 230], darkHaloAlpha * 0.28, darkOverlayOverWorst);
+    const afterInnerHl = blendRgb([247, 239, 230], 0.06, afterGlowPeak);
     expect(contrastRgb(hexToRgb(MIDS_COLORS.dark.accent.vermilion.hex), afterInnerHl)).toBeGreaterThanOrEqual(7.0);
     expect(contrastRgb(hexToRgb(MIDS_COLORS.dark.accent.pine.hex), afterInnerHl)).toBeGreaterThanOrEqual(7.0);
 
@@ -439,6 +452,17 @@ describe('2. MIDS v1.2 Foundation Tokens & Contrast SSOT', () => {
     expect(getMidsStateStyle('constructor', 'dark').state).toBe('default');
     expect(getMidsStoneInk('__proto__', 'dark')).toEqual(MIDS_STONE_INKS.dark.celadon);
     expect(getMidsStoneInk(null, null)).toEqual(MIDS_STONE_INKS.light.celadon);
+    expect(getMidsCharTint('__proto__', 'dark')).toEqual(MIDS_CHAR_TINTS.dark.kongsut);
+    expect(getMidsCharTint(null, null)).toEqual(MIDS_CHAR_TINTS.light.kongsut);
+    // MSDS v1.0 4-stage soft-plush impulse Art-Lock guard (scaleX > 0 strictly within [0.85, 1.15])
+    expect(MIDS_PLUSH_FOUR_STAGE_IMPULSE.totalMs).toBe(460);
+    expect(MIDS_PLUSH_FOUR_STAGE_IMPULSE.stages.length).toBe(4);
+    for (const stage of MIDS_PLUSH_FOUR_STAGE_IMPULSE.stages) {
+      expect(stage.scaleX).toBeGreaterThan(0);
+      expect(stage.scaleX).toBeGreaterThanOrEqual(MIDS_PLUSH_FOUR_STAGE_IMPULSE.scaleMin);
+      expect(stage.scaleX).toBeLessThanOrEqual(MIDS_PLUSH_FOUR_STAGE_IMPULSE.scaleMax);
+      expect(stage.scaleY).toBeGreaterThan(0);
+    }
     expect(formatMidsRgba([999, -10, Number.NaN], Number.POSITIVE_INFINITY)).toBe('rgba(255, 0, 0, 0)');
     expect(formatMidsRgba([62, 118, 102], 0.38)).toBe('rgba(62, 118, 102, 0.38)');
   });
@@ -563,6 +587,7 @@ describe('4. Live MIDS Consumer Files Drift Audit (0 Violations Required — All
     { rel: 'screens/phase2/NightInkstoneRitualView.tsx', allowMotionTokensFile: false },
     { rel: 'screens/phase2/AmbientCraftLayers.tsx', allowMotionTokensFile: false },
     { rel: 'screens/phase1/MaruHomeView.tsx', allowMotionTokensFile: false },
+    { rel: 'screens/phase1/SeosilDrawerSheet.tsx', allowMotionTokensFile: false },
     { rel: 'screens/phase2/NightHanjiSlumberView.tsx', allowMotionTokensFile: false },
     { rel: 'raising/HanjiDreamPostcardSheet.tsx', allowMotionTokensFile: false },
     { rel: 'raising/HanjiMemoryArchiveSheet.tsx', allowMotionTokensFile: false },

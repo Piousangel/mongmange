@@ -484,6 +484,7 @@ describe('Wave 3A-3 Pixel & Runtime Surgical Fixes — Fail-Before-Fix TDD Suite
         onOpenCare: () => undefined,
         onOpenOuting: () => undefined,
         onOpenGrowth: () => undefined,
+        onOpenSeosil: () => undefined,
         onOpenSeals: () => undefined,
         onOpenArchive: () => undefined,
         onOpenDreamPostcard: () => undefined,
@@ -492,14 +493,12 @@ describe('Wave 3A-3 Pixel & Runtime Surgical Fixes — Fail-Before-Fix TDD Suite
       }),
     );
 
-    // HIGH-4: sealBarRow sits above bottomBand (under top HUD), freeing bottom area for Poksom
-    const sealRowIdx = maruHtml.indexOf('data-testid="phase4-seal-bar-row"');
+    // [v3 M3-01] Unified Seosil capsule sits in top HUD (above bottomBand), freeing bottom area for Poksom
+    const seosilIdx = maruHtml.indexOf('data-testid="v3-maru-seosil-btn"');
     const bottomBandIdx = maruHtml.indexOf('data-testid="phase1-maru-bottom"');
-    expect(sealRowIdx).toBeGreaterThan(-1);
-    expect(bottomBandIdx).toBeGreaterThan(sealRowIdx);
-
-    // MED-4: growth seal reads "도감" instead of ambiguous "몽망"
-    expect(maruHtml).toContain('도감');
+    expect(seosilIdx).toBeGreaterThan(-1);
+    expect(bottomBandIdx).toBeGreaterThan(seosilIdx);
+    expect(maruHtml).toContain('서실');
 
     // LOW-2: daytime Maru clear state avoids paradoxical "동지 · 밤"
     expect(maruHtml).not.toContain('동지 · 밤');

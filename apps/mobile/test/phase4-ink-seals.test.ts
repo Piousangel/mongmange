@@ -698,13 +698,14 @@ describe('Phase 4-5: 비-폼 수채 UI & GameApp.tsx 실배선(데드 와이어�
         onOpenCare: () => undefined,
         onOpenOuting: () => undefined,
         onOpenGrowth: () => undefined,
+        onOpenSeosil: () => undefined,
         onOpenSeals: () => undefined,
         onDismissSealNotice: () => undefined,
         onGreetVisitor: () => undefined,
       }),
     );
-    expect(html).toContain('data-testid="phase4-open-seals-btn" data-min-height="44"');
-    expect(html).toContain('3 / 12');
+    expect(html).toContain('data-testid="v3-maru-seosil-btn" data-min-height="44"');
+    expect(html).toContain('서실 · 3');
     expect(html).toContain('data-testid="phase4-seal-unlock-ribbon" data-min-height="44"');
     expect(html).toContain('初風');
 

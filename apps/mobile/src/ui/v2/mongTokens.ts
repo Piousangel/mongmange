@@ -1,46 +1,52 @@
-// 몽망이 UI 키트 v3 단일 절제 팔레트 정본(v3-holistic-redesign-spec.md Part A.1).
-// 낮 = 한지(#F6F0E4)·표면(#FCF9F2)·먹빛(#241F1B)·유일 포인트 인주(#A83E2B).
-// 밤 = 밤먹(#121826)·다크 글래스·밤 한지(#EFE9DC)·유일 포인트 등불 호박빛(#C9A46B).
-// 파랑(inkDropBlue)·민트(promiseBg)·오렌지 점·CSS 바닥/하늘 그라데이션 0% 완전 제거.
+// Track v3-A / Wave R1~R2 P0: Derived 100% from MIDS_COLORS & MSDS_CHAR_PALETTE SSOT (0 dual-palette drift).
+// Day = Cream Wool (#FBF4EA) / Paper (#FFFDF9) / Espresso Ink (#2D201A) / Seal Wax (#B53422) / Apricot (#C15017).
+// Night = Cozy Attic Night (#181310) / Paper (#221B17) / Warm (#2B221D) / Text (#F7EFE6) / Lantern Amber (#F39B56).
+import { MIDS_CHAR_TINTS, MIDS_COLORS, MSDS_CHAR_PALETTE } from '../../design-system/midsTokens';
+
+const L = MIDS_COLORS.light;
+const D = MIDS_COLORS.dark;
+
 export const MONG_COLORS = {
-  // 낮 서피스 (Day — 한지·원목 절제)
-  hanjiBase: '#F6F0E4',
-  hanjiElevated: '#FCF9F2',
-  hanjiWarmTint: '#EFE7D8',
-  hanjiHairline: 'rgba(36, 31, 27, 0.10)',
-  hanjiGlass: 'rgba(252, 249, 242, 0.86)',
-  hanjiCardBorder: '#DFD4C2',
-  hanjiCardLip: '#CBBCA5',
-  woodFrame: '#8C6242',
-  woodDeep: '#5C3D28',
-  woodRim: '#B98B62',
+  // Day surfaces (MSDS v1.0 Cream Wool & Warm Paper)
+  hanjiBase: L.surface.paper.hex,
+  hanjiElevated: L.surface.hanjiCard.hex,
+  hanjiWarmTint: L.surface.inkwell.hex,
+  hanjiHairline: L.border.hairline.hex,
+  hanjiGlass: L.surface.floatingScrim.hex,
+  hanjiCardBorder: L.surface.k3Secondary.hex,
+  hanjiCardLip: L.border.default.hex,
+  woodFrame: MSDS_CHAR_PALETTE.dotolryeong.accentHex,
+  woodDeep: L.accent.ember.hex,
+  woodRim: MSDS_CHAR_PALETTE.jolgu.accentHex,
 
-  // 먹빛 텍스트 & 선
-  inkPrimary: '#241F1B',
-  inkSecondary: '#6A6056',
-  inkMuted: '#6A6056',
-  hairline: 'rgba(36, 31, 27, 0.10)',
-  specularTop: 'rgba(255, 255, 255, 0.72)',
+  // Warm espresso inks & rules
+  inkPrimary: L.ink.primary.hex,
+  inkSecondary: L.ink.secondary.hex,
+  inkMuted: L.ink.muted.hex,
+  hairline: L.border.hairline.hex,
+  specularTop: L.border.innerHighlightTop.hex,
 
-  // 낮 유일 포인트 — 인주 낙관 (AA+ 5.89:1 / Deep AAA 7.92:1)
-  sealRed: '#A83E2B',
-  sealRedDeep: '#8B2F1E',
-  sealRedLip: '#8B2F1E',
-  sealRedSoft: '#F7ECE8',
-  boucleCharcoal: '#241F1B',
-  boucleLip: '#151210',
+  // Seal wax & apricot accents
+  sealRed: L.accent.sealWax.hex,
+  sealRedDeep: L.accent.vermilion.hex,
+  sealRedLip: L.accent.vermilion.hex,
+  sealRedSoft: MIDS_CHAR_TINTS.light.poksom.hex,
+  apricot: L.accent.apricot.hex,
+  boucleCharcoal: L.ink.primary.hex,
+  boucleLip: D.surface.paper.hex,
 
-  // 밤 서피스 (21:00~05:59 고요한 밤 — 밤먹 + 다크 글래스 + 등불 호박빛)
-  nightSurface: '#121826',
-  nightGlass: 'rgba(255, 255, 255, 0.06)',
-  nightGlassActive: 'rgba(201, 164, 107, 0.16)',
-  nightGlassBorder: 'rgba(255, 255, 255, 0.10)',
-  nightCard: '#1A2236',
-  nightCardBorder: 'rgba(255, 255, 255, 0.10)',
-  nightCardLip: '#0B0F1A',
-  nightText: '#EFE9DC',
-  nightTextSub: '#B5ADA0',
-  nightAmber: '#C9A46B',
-  nightGold: '#C9A46B',
-  nightGoldDeep: '#96722E',
+  // Cozy Attic Night surfaces (0 cold slate #121826 / #151922)
+  nightSurface: D.surface.paper.hex,
+  nightGlass: D.surface.innerHighlight.hex,
+  nightGlassActive: D.ambient.scrollStageAura.hex,
+  nightGlassBorder: D.border.hairline.hex,
+  nightCard: D.surface.hanjiCard.hex,
+  nightCardBorder: D.border.hairline.hex,
+  nightCardLip: D.shadow.warmInk.hex,
+  nightMoonWindow: D.surface.moonWindow.hex,
+  nightText: D.ink.primary.hex,
+  nightTextSub: D.ink.secondary.hex,
+  nightAmber: D.accent.ember.hex,
+  nightGold: D.state.warning.hex,
+  nightGoldDeep: L.accent.ember.hex,
 } as const;

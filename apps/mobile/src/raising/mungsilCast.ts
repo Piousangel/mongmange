@@ -14,6 +14,7 @@ export type RefreshmentId = 'yuja_tea' | 'yakgwa' | 'gotgam' | 'warm_rice_cake';
 
 export interface MungsilArtLock {
   readonly allowHorizontalFlip: boolean;
+  readonly artLockScaleXPositive: boolean;
   readonly manduShape: boolean;
   readonly roundEars: boolean;
   readonly brushTail: boolean;
@@ -31,6 +32,8 @@ export interface MungsilArtLock {
 export interface MungsilCharacterSpec {
   readonly id: MungsilCastId;
   readonly name: string;
+  /** Unified Canon 1 real attic/goods name (mongmang -> Kongsut). */
+  readonly atticRealName: string;
   readonly species: string;
   readonly role: string;
   readonly personality: string;
@@ -42,6 +45,7 @@ export interface MungsilCharacterSpec {
 
 interface CastCopyEntry {
   readonly name: string;
+  readonly atticRealName: string;
   readonly species: string;
   readonly role: string;
   readonly personality: string;
@@ -58,6 +62,7 @@ export const MUNGSIL_CAST: Readonly<Record<MungsilCastId, MungsilCharacterSpec>>
     visitSlots: ['morning', 'day', 'dusk'],
     artLock: {
       allowHorizontalFlip: true,
+      artLockScaleXPositive: true,
       manduShape: true,
       roundEars: true,
       brushTail: true,
@@ -68,7 +73,7 @@ export const MUNGSIL_CAST: Readonly<Record<MungsilCastId, MungsilCharacterSpec>>
       hasArms: false,
       hasAcornCap: false,
       hasSprout: false,
-      paletteHex: ['#1C1B1A', '#32302E', '#F7F5F2', '#1A2332'],
+      paletteHex: ['#1C1B1A', '#B88A8E', '#F7F5F2', '#5A4238'],
       materialKey: 'ink_cat_boucle_brush',
     },
   },
@@ -79,6 +84,7 @@ export const MUNGSIL_CAST: Readonly<Record<MungsilCastId, MungsilCharacterSpec>>
     visitSlots: ['morning', 'dusk'],
     artLock: {
       allowHorizontalFlip: false,
+      artLockScaleXPositive: true,
       manduShape: false,
       roundEars: false,
       brushTail: false,
@@ -100,6 +106,7 @@ export const MUNGSIL_CAST: Readonly<Record<MungsilCastId, MungsilCharacterSpec>>
     visitSlots: ['day', 'dusk'],
     artLock: {
       allowHorizontalFlip: true,
+      artLockScaleXPositive: true,
       manduShape: false,
       roundEars: true,
       brushTail: false,
@@ -121,6 +128,7 @@ export const MUNGSIL_CAST: Readonly<Record<MungsilCastId, MungsilCharacterSpec>>
     visitSlots: ['morning', 'day'],
     artLock: {
       allowHorizontalFlip: true,
+      artLockScaleXPositive: true,
       manduShape: false,
       roundEars: false,
       brushTail: false,
@@ -142,6 +150,7 @@ export const MUNGSIL_CAST: Readonly<Record<MungsilCastId, MungsilCharacterSpec>>
     visitSlots: ['morning', 'dusk'],
     artLock: {
       allowHorizontalFlip: true,
+      artLockScaleXPositive: true,
       manduShape: false,
       roundEars: false,
       brushTail: false,
@@ -183,6 +192,7 @@ export function resolveSafeHorizontalScale(id: MungsilCastId, requestedScaleX = 
 export function validateArtLockIntegrity(spec: MungsilCharacterSpec): readonly string[] {
   const errors: string[] = [];
   const lock = spec.artLock;
+  if (!lock.artLockScaleXPositive) errors.push(`${spec.id}.artLockScaleXPositive`);
   if (spec.id === 'mongmang') {
     if (!lock.manduShape) errors.push('mongmang.manduShape');
     if (!lock.roundEars) errors.push('mongmang.roundEars');
