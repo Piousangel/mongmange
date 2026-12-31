@@ -6,9 +6,17 @@
 import { useMemo, useState } from 'react';
 import { Linking, Pressable, ScrollView, Share, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  MIDS_COLORS,
+  MIDS_DURATIONS,
+  MIDS_RADIUS,
+  MIDS_SPACING,
+  getMidsTheme,
+  resolveMidsMotionSpec,
+  type MidsThemeMode,
+} from '../design-system';
 import { getLocale, tIn, type Locale } from '../i18n';
-import { PHASE1_PALETTE } from '../screens/phase1/phase1Assets';
-import { HANJI_DEPTH_STYLES } from '../screens/phase2/AmbientCraftLayers';
+import { getHanjiDepthStyles } from '../screens/phase2/AmbientCraftLayers';
 import { phase2Sensory } from '../screens/phase2/phase2Sensory';
 import { KText, SANS, SERIF, track } from '../ui/type';
 import {
@@ -27,7 +35,6 @@ import {
   buildHanjiMemoryArchive,
   type HanjiArchiveCategory,
 } from './hanjiMemoryArchive';
-import { STAMP_VERMILION_HEX } from './inkSeals';
 import { computeSealStampPhysics } from './livingMotion';
 import { HanjiPageUnfoldStage, HanjiStaggerItem } from './LivingStagingOverlay';
 import type { NightRitualEntry } from './nightRitualBridge';
@@ -43,6 +50,7 @@ export interface HanjiMemoryArchiveSheetProps {
   readonly quiet?: boolean;
   readonly audioEnabled?: boolean;
   readonly hapticsEnabled?: boolean;
+  readonly themeMode?: MidsThemeMode;
   readonly onExportBackup?: (result: ExportHanjiBackupResult) => boolean | Promise<boolean> | void;
   readonly onRestoreBackup?: (
     rawJson: string,
@@ -76,6 +84,7 @@ export function HanjiMemoryArchiveSheet({
   quiet = false,
   audioEnabled = true,
   hapticsEnabled = true,
+  themeMode = 'light',
   onExportBackup,
   onRestoreBackup,
   onCrisisTriggered,
@@ -84,12 +93,20 @@ export function HanjiMemoryArchiveSheet({
 }: HanjiMemoryArchiveSheetProps) {
   const insets = useSafeAreaInsets();
   const activeLocale: Locale = locale ?? getLocale();
-  const topOffset = Math.max(insets.top + 10, 58);
-  const bottomOffset = Math.max(insets.bottom + 14, 38);
+  const midsTheme = getMidsTheme(themeMode);
+  const styles = ARCHIVE_STYLES_BY_THEME[midsTheme.mode];
+  const depthStyles = getHanjiDepthStyles(midsTheme.mode);
+  const archiveMotionSpec = resolveMidsMotionSpec('scrollUnfold', {
+    reduceMotion,
+    quietMode: quiet,
+  });
+  const effectiveHaptics = hapticsEnabled && archiveMotionSpec.hapticsAllowed;
+  const topOffset = Math.max(insets.top + 10, MIDS_SPACING.ribbonTopMin);
+  const bottomOffset = Math.max(insets.bottom + 14, MIDS_SPACING.ribbonBottomMin);
   const sensoryOpts = {
     quiet: quiet || reduceMotion,
     audioEnabled,
-    hapticsEnabled,
+    hapticsEnabled: effectiveHaptics,
   };
 
   const [category, setCategory] = useState<HanjiArchiveCategory>('all');
@@ -243,8 +260,8 @@ export function HanjiMemoryArchiveSheet({
     <View style={styles.root} testID="phase6-hanji-archive-sheet">
       {/* Top double-ink-rule hanji header */}
       <View style={[styles.topHeaderWrap, { paddingTop: topOffset }]} testID="phase6-archive-top-hud">
-        <View style={[styles.headerOuter, HANJI_DEPTH_STYLES.ribbonOuter]}>
-          <View style={[styles.headerInner, HANJI_DEPTH_STYLES.innerHighlight]}>
+        <View style={[styles.headerOuter, depthStyles.ribbonOuter]}>
+          <View style={[styles.headerInner, depthStyles.innerHighlight]}>
             <Pressable
               onPress={() => {
                 phase2Sensory.triggerSensory('gentle_touch', sensoryOpts);
@@ -352,13 +369,13 @@ export function HanjiMemoryArchiveSheet({
                   staggerKey={`archive-${category}`}
                   delayMs={staggerSpec?.delayMs ?? 0}
                   translateY={staggerSpec?.translateY ?? 0}
-                  durationMs={staggerSpec?.durationMs ?? 200}
+                  durationMs={staggerSpec?.durationMs ?? MIDS_DURATIONS.staggerReducedCap}
                   initialOpacity={staggerSpec?.initialOpacity ?? 0.72}
                   reduceMotion={reduceMotion}
                   quiet={quiet}
                 >
                   <View
-                    style={[styles.timelineMat, HANJI_DEPTH_STYLES.ribbonOuter]}
+                    style={[styles.timelineMat, depthStyles.ribbonOuter]}
                     testID={`phase6-archive-item-${item.id}`}
                   >
                     <View style={[styles.itemAccentBar, { backgroundColor: item.accentHex }]} />
@@ -408,8 +425,8 @@ export function HanjiMemoryArchiveSheet({
         )}
 
         {/* 100% Offline Local JSON Backup & Restore section */}
-        <View style={[styles.backupOuter, HANJI_DEPTH_STYLES.dockOuter]} testID="phase6-backup-section">
-          <View style={[styles.backupInner, HANJI_DEPTH_STYLES.innerHighlight]}>
+        <View style={[styles.backupOuter, depthStyles.dockOuter]} testID="phase6-backup-section">
+          <View style={[styles.backupInner, depthStyles.innerHighlight]}>
             <KText style={styles.backupTitle} serif="title">
               {tIn(activeLocale, 'phase6.backup.sectionTitle')}
             </KText>
@@ -566,7 +583,7 @@ export function HanjiMemoryArchiveSheet({
                   }}
                   multiline
                   placeholder={tIn(activeLocale, 'phase6.backup.inputPlaceholder')}
-                  placeholderTextColor={PHASE1_PALETTE.inkSub}
+                  placeholderTextColor={midsTheme.colors.ink.muted.hex}
                   accessibilityLabel={tIn(activeLocale, 'phase6.backup.inputA11y')}
                   style={styles.restoreInput}
                   testID="phase6-backup-input"
@@ -619,386 +636,396 @@ export function HanjiMemoryArchiveSheet({
   );
 }
 
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: PHASE1_PALETTE.hanji,
-  },
-  topHeaderWrap: {
-    paddingHorizontal: 14,
-    paddingBottom: 6,
-    backgroundColor: PHASE1_PALETTE.hanji,
-    gap: 8,
-  },
-  headerOuter: {
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: PHASE1_PALETTE.inkRule,
-    paddingVertical: 2,
-  },
-  headerInner: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: PHASE1_PALETTE.inkRuleSoft,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 4,
-    paddingRight: 10,
-    gap: 8,
-  },
-  backBtn: {
-    minWidth: 44,
-    minHeight: 44,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 8,
-    borderRightWidth: StyleSheet.hairlineWidth,
-    borderRightColor: PHASE1_PALETTE.inkRule,
-  },
-  postcardBtn: {
-    minWidth: 44,
-    minHeight: 44,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 8,
-    borderLeftWidth: StyleSheet.hairlineWidth,
-    borderLeftColor: PHASE1_PALETTE.inkRule,
-  },
-  backText: {
-    fontFamily: SANS,
-    fontSize: 12,
-    fontWeight: '700',
-    color: PHASE1_PALETTE.ink,
-  },
-  headerTitleCol: {
-    flex: 1,
-    minWidth: 0,
-    gap: 2,
-  },
-  headerTitle: {
-    fontFamily: SERIF,
-    fontSize: 15,
-    color: PHASE1_PALETTE.ink,
-    letterSpacing: track.serif(15),
-  },
-  headerSummary: {
-    fontFamily: SANS,
-    fontSize: 11,
-    fontWeight: '600',
-    color: PHASE1_PALETTE.inkSub,
-  },
-  filterScroll: {
-    flexGrow: 0,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: PHASE1_PALETTE.inkRuleSoft,
-    backgroundColor: PHASE1_PALETTE.hanjiRibbon,
-  },
-  filterRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flexGrow: 1,
-    justifyContent: 'space-between',
-    paddingHorizontal: 4,
-    gap: 4,
-  },
-  filterChip: {
-    minWidth: 64,
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: 'transparent',
-  },
-  filterChipActive: {
-    borderBottomColor: STAMP_VERMILION_HEX,
-  },
-  filterChipText: {
-    fontFamily: SANS,
-    fontSize: 11,
-    fontWeight: '600',
-    color: PHASE1_PALETTE.inkSub,
-  },
-  filterChipTextActive: {
-    color: PHASE1_PALETTE.ink,
-    fontWeight: '700',
-  },
-  scroll: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingHorizontal: 14,
-    paddingTop: 6,
-    gap: 12,
-  },
-  emptyShelf: {
-    paddingVertical: 28,
-    paddingHorizontal: 16,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: PHASE1_PALETTE.inkRuleSoft,
-    backgroundColor: PHASE1_PALETTE.hanjiSolid,
-    gap: 8,
-  },
-  emptyTitle: {
-    fontFamily: SERIF,
-    fontSize: 15,
-    color: PHASE1_PALETTE.ink,
-    letterSpacing: track.serif(15),
-  },
-  emptyBody: {
-    fontFamily: SANS,
-    fontSize: 13,
-    lineHeight: 20,
-    color: PHASE1_PALETTE.inkSub,
-  },
-  timelineList: {
-    gap: 10,
-  },
-  timelineMat: {
-    flexDirection: 'row',
-    alignItems: 'stretch',
-    backgroundColor: PHASE1_PALETTE.hanjiSolid,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: 1,
-    borderColor: PHASE1_PALETTE.inkRule,
-    paddingVertical: 10,
-    paddingRight: 12,
-    gap: 10,
-  },
-  itemAccentBar: {
-    width: 3,
-    alignSelf: 'stretch',
-  },
-  itemBodyCol: {
-    flex: 1,
-    minWidth: 0,
-    gap: 4,
-  },
-  itemMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  itemCatTag: {
-    fontFamily: SANS,
-    fontSize: 11,
-    fontWeight: '700',
-    color: PHASE1_PALETTE.celadon,
-  },
-  itemDate: {
-    fontFamily: SANS,
-    fontSize: 11,
-    fontWeight: '600',
-    color: PHASE1_PALETTE.inkSub,
-  },
-  itemTitle: {
-    fontFamily: SERIF,
-    fontSize: 14,
-    color: PHASE1_PALETTE.ink,
-    letterSpacing: track.serif(14),
-  },
-  itemBody: {
-    fontFamily: SANS,
-    fontSize: 12,
-    lineHeight: 18,
-    color: PHASE1_PALETTE.inkSub,
-  },
-  itemSealBadge: {
-    width: 36,
-    height: 36,
-    alignSelf: 'center',
-    borderRadius: 2,
-    backgroundColor: STAMP_VERMILION_HEX,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  itemSealGlyph: {
-    fontFamily: SERIF,
-    fontSize: 12,
-    color: PHASE1_PALETTE.sealText,
-  },
-  loadMoreBtn: {
-    minWidth: 44,
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: PHASE1_PALETTE.inkRule,
-    backgroundColor: PHASE1_PALETTE.hanjiRibbon,
-  },
-  loadMoreText: {
-    fontFamily: SANS,
-    fontSize: 12,
-    fontWeight: '700',
-    color: PHASE1_PALETTE.ink,
-  },
-  backupOuter: {
-    marginTop: 6,
-    backgroundColor: PHASE1_PALETTE.hanjiSolid,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: PHASE1_PALETTE.inkRule,
-    paddingVertical: 2,
-  },
-  backupInner: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: PHASE1_PALETTE.inkRuleSoft,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-    gap: 8,
-  },
-  backupTitle: {
-    fontFamily: SERIF,
-    fontSize: 14,
-    color: PHASE1_PALETTE.ink,
-    letterSpacing: track.serif(14),
-  },
-  backupBadge: {
-    fontFamily: SANS,
-    fontSize: 12,
-    lineHeight: 18,
-    color: PHASE1_PALETTE.inkSub,
-  },
-  backupBtnRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  backupPrimaryBtn: {
-    flex: 1,
-    minWidth: 44,
-    minHeight: 44,
-    backgroundColor: STAMP_VERMILION_HEX,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 12,
-  },
-  backupPrimaryText: {
-    fontFamily: SANS,
-    fontSize: 12,
-    fontWeight: '700',
-    color: PHASE1_PALETTE.sealText,
-  },
-  backupSecondaryBtn: {
-    flex: 1,
-    minWidth: 44,
-    minHeight: 44,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: PHASE1_PALETTE.inkRule,
-    backgroundColor: PHASE1_PALETTE.hanji,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 12,
-  },
-  backupSecondaryText: {
-    fontFamily: SANS,
-    fontSize: 12,
-    fontWeight: '700',
-    color: PHASE1_PALETTE.ink,
-  },
-  statusNote: {
-    fontFamily: SANS,
-    fontSize: 12,
-    color: PHASE1_PALETTE.celadon,
-    fontWeight: '600',
-  },
-  errorNote: {
-    fontFamily: SANS,
-    fontSize: 12,
-    lineHeight: 18,
-    color: STAMP_VERMILION_HEX,
-    fontWeight: '600',
-  },
-  k3Box: {
-    padding: 12,
-    backgroundColor: PHASE1_PALETTE.hanji,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: STAMP_VERMILION_HEX,
-    gap: 8,
-  },
-  k3Title: {
-    fontFamily: SERIF,
-    fontSize: 14,
-    color: PHASE1_PALETTE.ink,
-  },
-  k3Body: {
-    fontFamily: SANS,
-    fontSize: 12,
-    lineHeight: 18,
-    color: PHASE1_PALETTE.ink,
-  },
-  k3Actions: {
-    gap: 6,
-  },
-  k3Btn: {
-    minWidth: 44,
-    minHeight: 44,
-    backgroundColor: STAMP_VERMILION_HEX,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 10,
-  },
-  k3BtnText: {
-    fontFamily: SANS,
-    fontSize: 12,
-    fontWeight: '700',
-    color: PHASE1_PALETTE.sealText,
-  },
-  restorePanel: {
-    marginTop: 4,
-    gap: 8,
-  },
-  modeRow: {
-    flexDirection: 'row',
-    gap: 8,
-  },
-  modeChip: {
-    flex: 1,
-    minWidth: 44,
-    minHeight: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderBottomWidth: 1,
-    borderBottomColor: PHASE1_PALETTE.inkRuleSoft,
-    paddingHorizontal: 8,
-  },
-  modeChipActive: {
-    borderBottomColor: STAMP_VERMILION_HEX,
-  },
-  modeChipText: {
-    fontFamily: SANS,
-    fontSize: 12,
-    fontWeight: '600',
-    color: PHASE1_PALETTE.inkSub,
-  },
-  modeChipTextActive: {
-    color: PHASE1_PALETTE.ink,
-    fontWeight: '700',
-  },
-  restoreInput: {
-    minHeight: 84,
-    maxHeight: 160,
-    padding: 10,
-    backgroundColor: PHASE1_PALETTE.hanji,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: 1,
-    borderColor: PHASE1_PALETTE.inkRule,
-    fontFamily: SANS,
-    fontSize: 12,
-    color: PHASE1_PALETTE.ink,
-    textAlignVertical: 'top',
-  },
-  previewNote: {
-    fontFamily: SANS,
-    fontSize: 12,
-    fontWeight: '600',
-    color: PHASE1_PALETTE.celadon,
-  },
-});
+function buildArchiveStyles(mode: MidsThemeMode) {
+  const c = MIDS_COLORS[mode];
+  return StyleSheet.create({
+    root: {
+      flex: 1,
+      backgroundColor: c.surface.paper.hex,
+    },
+    topHeaderWrap: {
+      paddingHorizontal: MIDS_SPACING.ribbonInsetX,
+      paddingBottom: 6,
+      backgroundColor: c.surface.paper.hex,
+      gap: MIDS_SPACING.xs,
+    },
+    headerOuter: {
+      borderTopWidth: 1,
+      borderBottomWidth: 1,
+      borderColor: c.border.rule.hex,
+      paddingVertical: MIDS_SPACING.hair,
+    },
+    headerInner: {
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderColor: c.border.hairline.hex,
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingVertical: MIDS_SPACING.xxs,
+      paddingRight: 10,
+      gap: MIDS_SPACING.xs,
+    },
+    backBtn: {
+      minWidth: MIDS_SPACING.touchMin,
+      minHeight: MIDS_SPACING.touchMin,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingHorizontal: MIDS_SPACING.xs,
+      borderRightWidth: StyleSheet.hairlineWidth,
+      borderRightColor: c.border.rule.hex,
+    },
+    postcardBtn: {
+      minWidth: MIDS_SPACING.touchMin,
+      minHeight: MIDS_SPACING.touchMin,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingHorizontal: MIDS_SPACING.xs,
+      borderLeftWidth: StyleSheet.hairlineWidth,
+      borderLeftColor: c.border.rule.hex,
+    },
+    backText: {
+      fontFamily: SANS,
+      fontSize: 12,
+      fontWeight: '700',
+      color: c.ink.primary.hex,
+    },
+    headerTitleCol: {
+      flex: 1,
+      minWidth: 0,
+      gap: MIDS_SPACING.hair,
+    },
+    headerTitle: {
+      fontFamily: SERIF,
+      fontSize: 15,
+      color: c.ink.primary.hex,
+      letterSpacing: track.serif(15),
+    },
+    headerSummary: {
+      fontFamily: SANS,
+      fontSize: 11,
+      fontWeight: '600',
+      color: c.ink.secondary.hex,
+    },
+    filterScroll: {
+      flexGrow: 0,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderColor: c.border.hairline.hex,
+      backgroundColor: c.surface.ribbon.hex,
+    },
+    filterRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      flexGrow: 1,
+      justifyContent: 'space-between',
+      paddingHorizontal: MIDS_SPACING.xxs,
+      gap: MIDS_SPACING.xxs,
+    },
+    filterChip: {
+      minWidth: 64,
+      minHeight: MIDS_SPACING.touchMin,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: 10,
+      borderBottomWidth: 1,
+      borderBottomColor: 'transparent',
+    },
+    filterChipActive: {
+      borderBottomColor: c.accent.vermilion.hex,
+    },
+    filterChipText: {
+      fontFamily: SANS,
+      fontSize: 11,
+      fontWeight: '600',
+      color: c.ink.secondary.hex,
+    },
+    filterChipTextActive: {
+      color: c.ink.primary.hex,
+      fontWeight: '700',
+    },
+    scroll: {
+      flex: 1,
+    },
+    scrollContent: {
+      paddingHorizontal: MIDS_SPACING.ribbonInsetX,
+      paddingTop: 6,
+      gap: MIDS_SPACING.sm,
+    },
+    emptyShelf: {
+      paddingVertical: 28,
+      paddingHorizontal: MIDS_SPACING.md,
+      borderTopWidth: 1,
+      borderBottomWidth: 1,
+      borderColor: c.border.hairline.hex,
+      backgroundColor: c.surface.ribbonSolid.hex,
+      gap: MIDS_SPACING.xs,
+    },
+    emptyTitle: {
+      fontFamily: SERIF,
+      fontSize: 15,
+      color: c.ink.primary.hex,
+      letterSpacing: track.serif(15),
+    },
+    emptyBody: {
+      fontFamily: SANS,
+      fontSize: 13,
+      lineHeight: 20,
+      color: c.ink.secondary.hex,
+    },
+    timelineList: {
+      gap: 10,
+    },
+    timelineMat: {
+      flexDirection: 'row',
+      alignItems: 'stretch',
+      backgroundColor: c.surface.ribbonSolid.hex,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderBottomWidth: 1,
+      borderColor: c.border.rule.hex,
+      paddingVertical: 10,
+      paddingRight: MIDS_SPACING.sm,
+      gap: 10,
+    },
+    itemAccentBar: {
+      width: 3,
+      alignSelf: 'stretch',
+    },
+    itemBodyCol: {
+      flex: 1,
+      minWidth: 0,
+      gap: MIDS_SPACING.xxs,
+    },
+    itemMetaRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: MIDS_SPACING.xs,
+    },
+    itemCatTag: {
+      fontFamily: SANS,
+      fontSize: 11,
+      fontWeight: '700',
+      color: c.accent.pine.hex,
+    },
+    itemDate: {
+      fontFamily: SANS,
+      fontSize: 11,
+      fontWeight: '600',
+      color: c.ink.secondary.hex,
+    },
+    itemTitle: {
+      fontFamily: SERIF,
+      fontSize: 14,
+      color: c.ink.primary.hex,
+      letterSpacing: track.serif(14),
+    },
+    itemBody: {
+      fontFamily: SANS,
+      fontSize: 12,
+      lineHeight: 18,
+      color: c.ink.secondary.hex,
+    },
+    itemSealBadge: {
+      width: 36,
+      height: 36,
+      alignSelf: 'center',
+      borderRadius: MIDS_RADIUS.sealInner,
+      backgroundColor: c.accent.vermilion.hex,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    itemSealGlyph: {
+      fontFamily: SERIF,
+      fontSize: 12,
+      color: c.ink.onAccent.hex,
+    },
+    loadMoreBtn: {
+      minWidth: MIDS_SPACING.touchMin,
+      minHeight: MIDS_SPACING.touchMin,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderColor: c.border.rule.hex,
+      backgroundColor: c.surface.ribbon.hex,
+    },
+    loadMoreText: {
+      fontFamily: SANS,
+      fontSize: 12,
+      fontWeight: '700',
+      color: c.ink.primary.hex,
+    },
+    backupOuter: {
+      marginTop: 6,
+      backgroundColor: c.surface.ribbonSolid.hex,
+      borderTopWidth: 1,
+      borderBottomWidth: 1,
+      borderColor: c.border.rule.hex,
+      paddingVertical: MIDS_SPACING.hair,
+    },
+    backupInner: {
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderColor: c.border.hairline.hex,
+      paddingHorizontal: MIDS_SPACING.sm,
+      paddingVertical: MIDS_SPACING.sm,
+      gap: MIDS_SPACING.xs,
+    },
+    backupTitle: {
+      fontFamily: SERIF,
+      fontSize: 14,
+      color: c.ink.primary.hex,
+      letterSpacing: track.serif(14),
+    },
+    backupBadge: {
+      fontFamily: SANS,
+      fontSize: 12,
+      lineHeight: 18,
+      color: c.ink.secondary.hex,
+    },
+    backupBtnRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: MIDS_SPACING.xs,
+    },
+    backupPrimaryBtn: {
+      flex: 1,
+      minWidth: MIDS_SPACING.touchMin,
+      minHeight: MIDS_SPACING.touchMin,
+      backgroundColor: c.accent.vermilion.hex,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: MIDS_SPACING.sm,
+    },
+    backupPrimaryText: {
+      fontFamily: SANS,
+      fontSize: 12,
+      fontWeight: '700',
+      color: c.ink.onAccent.hex,
+    },
+    backupSecondaryBtn: {
+      flex: 1,
+      minWidth: MIDS_SPACING.touchMin,
+      minHeight: MIDS_SPACING.touchMin,
+      borderTopWidth: 1,
+      borderBottomWidth: 1,
+      borderColor: c.border.default.hex,
+      backgroundColor: c.surface.paper.hex,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: MIDS_SPACING.sm,
+    },
+    backupSecondaryText: {
+      fontFamily: SANS,
+      fontSize: 12,
+      fontWeight: '700',
+      color: c.ink.primary.hex,
+    },
+    statusNote: {
+      fontFamily: SANS,
+      fontSize: 12,
+      color: c.state.success.hex,
+      fontWeight: '600',
+    },
+    errorNote: {
+      fontFamily: SANS,
+      fontSize: 12,
+      lineHeight: 18,
+      color: c.state.error.hex,
+      fontWeight: '600',
+    },
+    k3Box: {
+      padding: MIDS_SPACING.sm,
+      backgroundColor: c.surface.paper.hex,
+      borderTopWidth: 1,
+      borderBottomWidth: 1,
+      borderColor: c.state.crisis109.hex,
+      gap: MIDS_SPACING.xs,
+    },
+    k3Title: {
+      fontFamily: SERIF,
+      fontSize: 14,
+      color: c.ink.primary.hex,
+    },
+    k3Body: {
+      fontFamily: SANS,
+      fontSize: 12,
+      lineHeight: 18,
+      color: c.ink.primary.hex,
+    },
+    k3Actions: {
+      gap: 6,
+    },
+    k3Btn: {
+      minWidth: MIDS_SPACING.touchMin,
+      minHeight: MIDS_SPACING.touchMin,
+      backgroundColor: c.state.crisis109.hex,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: 10,
+    },
+    k3BtnText: {
+      fontFamily: SANS,
+      fontSize: 12,
+      fontWeight: '700',
+      color: c.ink.onAccent.hex,
+    },
+    restorePanel: {
+      marginTop: MIDS_SPACING.xxs,
+      gap: MIDS_SPACING.xs,
+    },
+    modeRow: {
+      flexDirection: 'row',
+      gap: MIDS_SPACING.xs,
+    },
+    modeChip: {
+      flex: 1,
+      minWidth: MIDS_SPACING.touchMin,
+      minHeight: MIDS_SPACING.touchMin,
+      alignItems: 'center',
+      justifyContent: 'center',
+      borderBottomWidth: 1,
+      borderBottomColor: c.border.hairline.hex,
+      paddingHorizontal: MIDS_SPACING.xs,
+    },
+    modeChipActive: {
+      borderBottomColor: c.accent.vermilion.hex,
+    },
+    modeChipText: {
+      fontFamily: SANS,
+      fontSize: 12,
+      fontWeight: '600',
+      color: c.ink.secondary.hex,
+    },
+    modeChipTextActive: {
+      color: c.ink.primary.hex,
+      fontWeight: '700',
+    },
+    restoreInput: {
+      minHeight: 84,
+      maxHeight: 160,
+      padding: 10,
+      backgroundColor: c.surface.paper.hex,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderBottomWidth: 1,
+      borderColor: c.border.default.hex,
+      fontFamily: SANS,
+      fontSize: 12,
+      color: c.ink.primary.hex,
+      textAlignVertical: 'top',
+    },
+    previewNote: {
+      fontFamily: SANS,
+      fontSize: 12,
+      fontWeight: '600',
+      color: c.accent.pine.hex,
+    },
+  });
+}
+
+const ARCHIVE_STYLES_BY_THEME: Readonly<
+  Record<MidsThemeMode, ReturnType<typeof buildArchiveStyles>>
+> = {
+  light: buildArchiveStyles('light'),
+  dark: buildArchiveStyles('dark'),
+};

@@ -1,4 +1,4 @@
-// MIDS v1.0 (Mongmange Ink & Hanji Living Design System) — Motion & Staging Grammar SSOT.
+// MIDS v1.1 (Mongmange Ink & Hanji Living Design System) — Motion & Staging Grammar SSOT.
 // - 100% pure TypeScript (zero react-native static import, zero raw hex/rgba, zero magic duration literals).
 // - Integrates seamlessly with Phase 5 RitualChoreographer (ritualChoreography.ts) and Phase 7 LivingMotion
 //   (livingMotion.ts) as the authoritative timing, spring physics, 3-stage arc, and sensory sync grammar.
@@ -55,10 +55,20 @@ export const MIDS_DURATIONS = {
   settleSeal: 250,
   settleWave: 320,
   settleEmber: 240,
+  auraSettleTail: 80,
+  bojagiDepartDelay: 110,
   reducedFade: 180,
+  staggerReducedCap: 200,
+  earRecoilSettle: 210,
   reducedFadeMax: 220,
+  refreshmentHaloRise: 220,
   crossfade: 240,
+  tailRecoilSettle: 250,
+  bojagiDepartSettle: 260,
+  bojagiDepartLift: 280,
+  refreshmentHaloFade: 340,
   inkBloomWave: 640,
+  diurnalBreathHalfMin: 800,
   inkTideHalf: 2100,
   lanternHalf: 1900,
   steamHalf: 2200,

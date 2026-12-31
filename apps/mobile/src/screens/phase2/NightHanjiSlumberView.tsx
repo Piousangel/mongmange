@@ -4,9 +4,18 @@
 import { useEffect } from 'react';
 import { Image, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  MIDS_COLORS,
+  MIDS_COMPONENT_STATES,
+  MIDS_RADIUS,
+  MIDS_SPACING,
+  getMidsStoneInk,
+  getMidsTheme,
+  resolveMidsMotionSpec,
+  type MidsThemeMode,
+} from '../../design-system';
 import { getLocale, tIn, type Locale } from '../../i18n';
 import {
-  INK_STONE_CATALOG,
   NIGHT_AMBIENT_IDS,
   SLEEP_TIMER_OPTIONS,
   buildEveningShortSummaryFromPhase1,
@@ -22,12 +31,12 @@ import {
 import { DiurnalAtmosphereBreathLayer } from '../../raising/LivingStagingOverlay';
 import { KText, SANS, SERIF, track } from '../../ui/type';
 import {
-  HANJI_DEPTH_STYLES,
   NightLanternBreathLayer,
   SlumberAtmosphereLayer,
   VermilionSealButton,
+  getHanjiDepthStyles,
 } from './AmbientCraftLayers';
-import { PHASE2_PALETTE, getPhase2SceneSource } from './phase2Assets';
+import { getPhase2SceneSource } from './phase2Assets';
 import {
   attachNightSoundscapeChoreographer,
   nightSoundscape,
@@ -41,6 +50,7 @@ export interface NightHanjiSlumberViewProps {
   readonly reduceMotion?: boolean;
   readonly audioEnabled?: boolean;
   readonly hapticsEnabled?: boolean;
+  readonly themeMode?: MidsThemeMode;
   readonly choreographer?: RitualChoreographer;
   readonly sleepTimer?: SleepTimerOption;
   readonly onSelectSleepTimer?: (option: SleepTimerOption) => void;
@@ -77,6 +87,7 @@ export function NightHanjiSlumberView({
   reduceMotion = false,
   audioEnabled = true,
   hapticsEnabled = true,
+  themeMode = 'light',
   choreographer,
   sleepTimer = 'off',
   onSelectSleepTimer,
@@ -89,8 +100,17 @@ export function NightHanjiSlumberView({
   const viewportW = dims.width > 0 ? dims.width : 390;
   const viewportH = dims.height > 0 ? dims.height : 844;
   const activeLocale: Locale = locale ?? getLocale();
-  const topOffset = Math.max(insets.top + 10, 58);
-  const bottomOffset = Math.max(insets.bottom + 14, 38);
+  const midsTheme = getMidsTheme(themeMode);
+  const styles = SLUMBER_STYLES_BY_THEME[midsTheme.mode];
+  const depthStyles = getHanjiDepthStyles(midsTheme.mode);
+  const slumberMotionSpec = resolveMidsMotionSpec('emberSettle', {
+    reduceMotion,
+    quietMode: quiet,
+    crisisActive: quiet,
+  });
+  const effectiveHaptics = hapticsEnabled && slumberMotionSpec.hapticsAllowed;
+  const topOffset = Math.max(insets.top + 10, MIDS_SPACING.ribbonTopMin);
+  const bottomOffset = Math.max(insets.bottom + 14, MIDS_SPACING.ribbonBottomMin);
   const activeChoreographer = choreographer ?? ritualChoreographer;
 
   // [H-1] 언마운트 시 정지 선행(배경음 + 취침 타이머) → 분리 후행 순서로 고정해 마루 복귀 누수 0건 보장
@@ -123,7 +143,7 @@ export function NightHanjiSlumberView({
     nightSoundscape.setAmbient(entry.ambientId, { quiet, audioEnabled });
   }, [entry.ambientId, quiet, audioEnabled]);
 
-  const stoneSpec = INK_STONE_CATALOG[entry.stoneId];
+  const stoneInkHex = getMidsStoneInk(entry.stoneId, midsTheme.mode).hex;
   const daySummary = quiet
     ? tIn(activeLocale, 'phase2.slumber.quietSummary')
     : tIn(activeLocale, 'phase2.slumber.dayPrefix', {
@@ -160,6 +180,7 @@ export function NightHanjiSlumberView({
         quiet={quiet}
         crisisHalted={quiet}
         reduceMotionOverride={reduceMotion}
+        themeMode={midsTheme.mode}
       />
       <SlumberAtmosphereLayer
         ambientId={entry.ambientId}
@@ -171,11 +192,15 @@ export function NightHanjiSlumberView({
 
       {/* 상단 한지 리본 (top >= 58px) */}
       <View style={[styles.topRibbonWrap, { top: topOffset }]} testID="phase2-slumber-top-hud">
-        <View style={[styles.topRibbonOuter, HANJI_DEPTH_STYLES.ribbonOuter]}>
-          <View style={[styles.topRibbonInner, HANJI_DEPTH_STYLES.innerHighlight]}>
+        <View style={[styles.topRibbonOuter, depthStyles.ribbonOuter]}>
+          <View style={[styles.topRibbonInner, depthStyles.innerHighlight]}>
             <Pressable
               onPress={() => {
-                phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled });
+                phase2Sensory.triggerSensory('gentle_touch', {
+                  quiet,
+                  audioEnabled,
+                  hapticsEnabled: effectiveHaptics,
+                });
                 onBackToMaru();
               }}
               style={styles.backBtn}
@@ -193,10 +218,10 @@ export function NightHanjiSlumberView({
             </View>
 
             <View
-              style={[styles.stoneStamp, { borderColor: stoneSpec.inkHex }]}
+              style={[styles.stoneStamp, { borderColor: stoneInkHex }]}
               testID="phase2-slumber-stone-stamp"
             >
-              <KText style={[styles.stoneStampText, { color: stoneSpec.inkHex }]} numberOfLines={1}>
+              <KText style={[styles.stoneStampText, { color: stoneInkHex }]} numberOfLines={1}>
                 {tIn(activeLocale, STONE_MOOD_KEY[entry.stoneId])}
               </KText>
             </View>
@@ -206,10 +231,10 @@ export function NightHanjiSlumberView({
 
       {/* 하단 반투명 한지 두루마리 패널 (bottom >= 38px) */}
       <View style={[styles.bottomWrap, { bottom: bottomOffset }]} testID="phase2-slumber-bottom">
-        <View style={[styles.scrollOuter, HANJI_DEPTH_STYLES.dockOuter]}>
-          <View style={[styles.scrollInner, HANJI_DEPTH_STYLES.innerHighlight]}>
+        <View style={[styles.scrollOuter, depthStyles.dockOuter]}>
+          <View style={[styles.scrollInner, depthStyles.innerHighlight]}>
             <View style={styles.whisperRow}>
-              <View style={[styles.whisperAccent, { backgroundColor: stoneSpec.inkHex }]} />
+              <View style={[styles.whisperAccent, { backgroundColor: stoneInkHex }]} />
               <KText
                 style={styles.whisperLine}
                 serif="title"
@@ -227,8 +252,9 @@ export function NightHanjiSlumberView({
                 fontSize={13}
                 quiet={quiet}
                 audioEnabled={audioEnabled}
-                hapticsEnabled={hapticsEnabled}
+                hapticsEnabled={effectiveHaptics}
                 reduceMotionOverride={reduceMotion}
+                themeMode={midsTheme.mode}
                 testID="phase2-slumber-seal-maru"
               />
             </View>
@@ -250,7 +276,7 @@ export function NightHanjiSlumberView({
                           quietMode: quiet,
                           reduceMotion,
                           audioEnabled,
-                          hapticsEnabled,
+                          hapticsEnabled: effectiveHaptics,
                         });
                         activeChoreographer.setNightAmbience(toRitualAmbienceMode(ambientId), {
                           quietMode: quiet,
@@ -303,7 +329,7 @@ export function NightHanjiSlumberView({
                             quietMode: quiet,
                             reduceMotion,
                             audioEnabled,
-                            hapticsEnabled,
+                            hapticsEnabled: effectiveHaptics,
                           });
                           onSelectSleepTimer(option);
                         }}
@@ -329,214 +355,225 @@ export function NightHanjiSlumberView({
   );
 }
 
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: PHASE2_PALETTE.hanjiBg,
-    position: 'relative',
-    overflow: 'hidden',
-  },
-  sceneBg: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    width: '100%',
-    height: '100%',
-  },
-  topRibbonWrap: {
-    position: 'absolute',
-    left: 14,
-    right: 14,
-    zIndex: 6,
-  },
-  topRibbonOuter: {
-    backgroundColor: PHASE2_PALETTE.hanjiRibbon,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: PHASE2_PALETTE.inkRule,
-    paddingVertical: 3,
-  },
-  topRibbonInner: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: PHASE2_PALETTE.inkRuleSoft,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  backBtn: {
-    minWidth: 44,
-    minHeight: 44,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 6,
-    borderRightWidth: StyleSheet.hairlineWidth,
-    borderRightColor: PHASE2_PALETTE.inkRule,
-  },
-  backBtnText: {
-    fontFamily: SANS,
-    fontSize: 12,
-    fontWeight: '700',
-    color: PHASE2_PALETTE.ink,
-  },
-  topCenterCol: {
-    flex: 1,
-    minWidth: 0,
-  },
-  daySummaryText: {
-    fontFamily: SANS,
-    fontSize: 12,
-    fontWeight: '600',
-    color: PHASE2_PALETTE.inkSub,
-  },
-  stoneStamp: {
-    borderWidth: 1,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 2,
-    flexShrink: 0,
-  },
-  stoneStampText: {
-    fontFamily: SANS,
-    fontSize: 11,
-    fontWeight: '700',
-  },
-  bottomWrap: {
-    position: 'absolute',
-    left: 14,
-    right: 14,
-    zIndex: 6,
-  },
-  scrollOuter: {
-    backgroundColor: PHASE2_PALETTE.hanjiSolid,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: PHASE2_PALETTE.inkRule,
-    paddingVertical: 3,
-  },
-  scrollInner: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: PHASE2_PALETTE.inkRuleSoft,
-    paddingHorizontal: 12,
-    paddingTop: 10,
-    paddingBottom: 4,
-    gap: 8,
-  },
-  whisperRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  whisperAccent: {
-    width: 3,
-    alignSelf: 'stretch',
-    borderRadius: 1,
-  },
-  whisperLine: {
-    flex: 1,
-    fontFamily: SERIF,
-    fontSize: 15,
-    lineHeight: 22,
-    color: PHASE2_PALETTE.ink,
-    letterSpacing: track.serif(15),
-  },
-  ambientRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: PHASE2_PALETTE.inkRuleSoft,
-  },
-  ambientSlot: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
-  ambientDivider: {
-    width: 1,
-    height: 18,
-    backgroundColor: PHASE2_PALETTE.inkRule,
-  },
-  ambientBtn: {
-    flex: 1,
-    minHeight: 44,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 6,
-    gap: 3,
-  },
-  ambientBtnDisabled: {
-    opacity: 0.4,
-  },
-  ambientText: {
-    fontFamily: SANS,
-    fontSize: 12,
-    fontWeight: '600',
-    color: PHASE2_PALETTE.inkSub,
-  },
-  ambientTextActive: {
-    fontWeight: '700',
-    color: PHASE2_PALETTE.ink,
-  },
-  ambientUnderline: {
-    width: 24,
-    height: 2,
-    backgroundColor: PHASE2_PALETTE.seal,
-    borderRadius: 1,
-  },
-  quietLockedNote: {
-    fontFamily: SANS,
-    fontSize: 11,
-    color: PHASE2_PALETTE.inkSub,
-    textAlign: 'center',
-    paddingVertical: 4,
-  },
-  timerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: PHASE2_PALETTE.inkRuleSoft,
-    gap: 8,
-  },
-  timerLabel: {
-    fontFamily: SANS,
-    fontSize: 11,
-    fontWeight: '600',
-    color: PHASE2_PALETTE.inkSub,
-    flexShrink: 0,
-  },
-  timerChips: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'flex-end',
-    gap: 4,
-  },
-  timerChip: {
-    minWidth: 44,
-    minHeight: 44,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 6,
-    borderBottomWidth: 1,
-    borderBottomColor: 'transparent',
-  },
-  timerChipActive: {
-    borderBottomColor: PHASE2_PALETTE.seal,
-  },
-  timerChipText: {
-    fontFamily: SANS,
-    fontSize: 11,
-    fontWeight: '600',
-    color: PHASE2_PALETTE.inkSub,
-  },
-  timerChipTextActive: {
-    fontWeight: '700',
-    color: PHASE2_PALETTE.ink,
-  },
-});
+function buildSlumberStyles(mode: MidsThemeMode) {
+  const c = MIDS_COLORS[mode];
+  const st = MIDS_COMPONENT_STATES[mode];
+  return StyleSheet.create({
+    root: {
+      flex: 1,
+      backgroundColor: c.surface.paper.hex,
+      position: 'relative',
+      overflow: 'hidden',
+    },
+    sceneBg: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+      width: '100%',
+      height: '100%',
+    },
+    topRibbonWrap: {
+      position: 'absolute',
+      left: MIDS_SPACING.ribbonInsetX,
+      right: MIDS_SPACING.ribbonInsetX,
+      zIndex: 6,
+    },
+    topRibbonOuter: {
+      backgroundColor: c.surface.ribbon.hex,
+      borderTopWidth: 1,
+      borderBottomWidth: 1,
+      borderColor: c.border.rule.hex,
+      paddingVertical: 3,
+    },
+    topRibbonInner: {
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderColor: c.border.hairline.hex,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: MIDS_SPACING.xs,
+    },
+    backBtn: {
+      minWidth: MIDS_SPACING.touchMin,
+      minHeight: MIDS_SPACING.touchMin,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingHorizontal: 6,
+      borderRightWidth: StyleSheet.hairlineWidth,
+      borderRightColor: c.border.rule.hex,
+    },
+    backBtnText: {
+      fontFamily: SANS,
+      fontSize: 12,
+      fontWeight: '700',
+      color: c.ink.primary.hex,
+    },
+    topCenterCol: {
+      flex: 1,
+      minWidth: 0,
+    },
+    daySummaryText: {
+      fontFamily: SANS,
+      fontSize: 12,
+      fontWeight: '600',
+      color: c.ink.secondary.hex,
+    },
+    stoneStamp: {
+      borderWidth: 1,
+      paddingHorizontal: MIDS_SPACING.xs,
+      paddingVertical: MIDS_SPACING.xxs,
+      borderRadius: MIDS_RADIUS.sealInner,
+      flexShrink: 0,
+    },
+    stoneStampText: {
+      fontFamily: SANS,
+      fontSize: 11,
+      fontWeight: '700',
+    },
+    bottomWrap: {
+      position: 'absolute',
+      left: MIDS_SPACING.ribbonInsetX,
+      right: MIDS_SPACING.ribbonInsetX,
+      zIndex: 6,
+    },
+    scrollOuter: {
+      backgroundColor: c.surface.ribbonSolid.hex,
+      borderTopWidth: 1,
+      borderBottomWidth: 1,
+      borderColor: c.border.rule.hex,
+      paddingVertical: 3,
+    },
+    scrollInner: {
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderColor: c.border.hairline.hex,
+      paddingHorizontal: MIDS_SPACING.sm,
+      paddingTop: 10,
+      paddingBottom: MIDS_SPACING.xxs,
+      gap: MIDS_SPACING.xs,
+    },
+    whisperRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+    },
+    whisperAccent: {
+      width: 3,
+      alignSelf: 'stretch',
+      borderRadius: MIDS_RADIUS.hair,
+    },
+    whisperLine: {
+      flex: 1,
+      fontFamily: SERIF,
+      fontSize: 15,
+      lineHeight: 22,
+      color: c.ink.primary.hex,
+      letterSpacing: track.serif(15),
+    },
+    ambientRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: c.border.hairline.hex,
+    },
+    ambientSlot: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    ambientDivider: {
+      width: 1,
+      height: 18,
+      backgroundColor: c.border.rule.hex,
+    },
+    ambientBtn: {
+      flex: 1,
+      minHeight: MIDS_SPACING.touchMin,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingHorizontal: 6,
+      gap: 3,
+    },
+    ambientBtnDisabled: {
+      opacity: st.disabled.opacity,
+    },
+    ambientText: {
+      fontFamily: SANS,
+      fontSize: 12,
+      fontWeight: '600',
+      color: c.ink.secondary.hex,
+    },
+    ambientTextActive: {
+      fontWeight: '700',
+      color: c.ink.primary.hex,
+    },
+    ambientUnderline: {
+      width: 24,
+      height: 2,
+      backgroundColor: c.accent.vermilion.hex,
+      borderRadius: MIDS_RADIUS.hair,
+    },
+    quietLockedNote: {
+      fontFamily: SANS,
+      fontSize: 11,
+      color: c.ink.secondary.hex,
+      textAlign: 'center',
+      paddingVertical: MIDS_SPACING.xxs,
+    },
+    timerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: c.border.hairline.hex,
+      gap: MIDS_SPACING.xs,
+    },
+    timerLabel: {
+      fontFamily: SANS,
+      fontSize: 11,
+      fontWeight: '600',
+      color: c.ink.secondary.hex,
+      flexShrink: 0,
+    },
+    timerChips: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'flex-end',
+      gap: MIDS_SPACING.xxs,
+    },
+    timerChip: {
+      minWidth: MIDS_SPACING.touchMin,
+      minHeight: MIDS_SPACING.touchMin,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingHorizontal: 6,
+      borderBottomWidth: 1,
+      borderBottomColor: 'transparent',
+    },
+    timerChipActive: {
+      borderBottomColor: c.accent.vermilion.hex,
+    },
+    timerChipText: {
+      fontFamily: SANS,
+      fontSize: 11,
+      fontWeight: '600',
+      color: c.ink.secondary.hex,
+    },
+    timerChipTextActive: {
+      fontWeight: '700',
+      color: c.ink.primary.hex,
+    },
+  });
+}
+
+const SLUMBER_STYLES_BY_THEME: Readonly<
+  Record<MidsThemeMode, ReturnType<typeof buildSlumberStyles>>
+> = {
+  light: buildSlumberStyles('light'),
+  dark: buildSlumberStyles('dark'),
+};

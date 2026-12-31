@@ -1047,6 +1047,7 @@ export function Phase1RaisingShell({
             reduceMotion={reduceMotion}
             audioEnabled={audioEnabled}
             hapticsEnabled={hapticsEnabled}
+            themeMode={nightThemeMode}
             choreographer={activeChoreographer}
             sleepTimer={nightSleepTimer}
             onSelectSleepTimer={setNightSleepTimer}

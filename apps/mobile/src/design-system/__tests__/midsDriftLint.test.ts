@@ -1,4 +1,4 @@
-// MIDS v1.0 Fail-Before-Fix Design Drift Lint & SSOT Verification Suite.
+// MIDS v1.1 Fail-Before-Fix Design Drift Lint & SSOT Verification Suite.
 // Note: Lives under apps/mobile/src/ so zero raw Hangul string literals are used (i18n-static compliant).
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -196,6 +196,25 @@ describe('1. MIDS v1.0 Drift Scanner Negative Controls (4 Rules Fail-Before-Fix 
     expect(xyHits.length).toBeGreaterThanOrEqual(1);
   });
 
+  it('Rule 1 (v1.1): flags PHASE1_PALETTE and STAMP_VERMILION_HEX legacy palette references', () => {
+    const sample = [
+      'const styles = StyleSheet.create({',
+      '  bar: { backgroundColor: PHASE1_PALETTE.hanjiSolid, borderColor: STAMP_VERMILION_HEX },',
+      '});',
+    ].join('\n');
+    const hits = scanMidsDriftSource('SyntheticPhase1Legacy.tsx', sample);
+    expect(hits.filter((h) => h.rule === 'LEGACY_PALETTE_DRIFT').length).toBe(2);
+  });
+
+  it('Rule 2 (v1.1): flags ternary branch magic numeric duration literals', () => {
+    const sample = [
+      'Animated.timing(a, { toValue: 1, duration: reduced ? fast : 220, useNativeDriver: true });',
+      'Animated.timing(b, { toValue: 1, duration: reduced ? 180 : slow, useNativeDriver: true });',
+    ].join('\n');
+    const hits = scanMidsDriftSource('SyntheticTernaryDuration.tsx', sample);
+    expect(hits.filter((h) => h.rule === 'MAGIC_DURATION_EASING').length).toBe(2);
+  });
+
   it('Positive Control: ignores comments and passes clean MIDS token/motion consumer code with 0 violations', () => {
     const clean = [
       '// Comment with #FF00FF, rgba(0,0,0,0.5), and duration: 999 must be ignored.',
@@ -219,9 +238,9 @@ describe('1. MIDS v1.0 Drift Scanner Negative Controls (4 Rules Fail-Before-Fix 
   });
 });
 
-describe('2. MIDS v1.0 Foundation Tokens & Contrast SSOT', () => {
+describe('2. MIDS v1.1 Foundation Tokens & Contrast SSOT', () => {
   it('verifies OKLCH metadata, sRGB Hex, WCAG AAA (>= 7.0:1) text/accent/state & SC 1.4.11 (>= 3.0:1) borders in Light and Dark themes', () => {
-    expect(MIDS_VERSION).toBe('1.0.0');
+    expect(MIDS_VERSION).toBe('1.1.0');
     expect(MIDS_TOUCH_MIN).toBe(44);
     expect(MIDS_THEME_MODES).toEqual(['light', 'dark']);
 
@@ -265,7 +284,35 @@ describe('2. MIDS v1.0 Foundation Tokens & Contrast SSOT', () => {
       // onAccent text clears AAA (>= 7.0:1) on accent & crisis primary surfaces
       expect(contrastRatio(palette.ink.onAccent.hex, palette.accent.vermilion.hex)).toBeGreaterThanOrEqual(7.0);
       expect(contrastRatio(palette.ink.onAccent.hex, palette.state.crisis109.hex)).toBeGreaterThanOrEqual(7.0);
+
+      // MIDS v1.1 living-motion ambient tokens carry valid OKLCH metadata in both themes
+      const v11AmbientKeys = [
+        'petWarmthFill',
+        'petWarmthBorder',
+        'teaWarmthHalo',
+        'recoilInkWisp',
+        'recoilInkWispSoft',
+        'bojagiClothFill',
+        'bojagiClothBorder',
+        'sealBleedWash',
+      ] as const;
+      for (const k of v11AmbientKeys) {
+        expect(palette.ambient[k].oklch.startsWith('oklch(')).toBe(true);
+        expect(palette.ambient[k].hex.startsWith('rgba(')).toBe(true);
+      }
     }
+
+    // MIDS v1.1 living-motion duration tokens exist and are finite positive numbers
+    expect(MIDS_DURATIONS.auraSettleTail).toBe(80);
+    expect(MIDS_DURATIONS.bojagiDepartDelay).toBe(110);
+    expect(MIDS_DURATIONS.staggerReducedCap).toBe(200);
+    expect(MIDS_DURATIONS.earRecoilSettle).toBe(210);
+    expect(MIDS_DURATIONS.refreshmentHaloRise).toBe(220);
+    expect(MIDS_DURATIONS.tailRecoilSettle).toBe(250);
+    expect(MIDS_DURATIONS.bojagiDepartSettle).toBe(260);
+    expect(MIDS_DURATIONS.bojagiDepartLift).toBe(280);
+    expect(MIDS_DURATIONS.refreshmentHaloFade).toBe(340);
+    expect(MIDS_DURATIONS.diurnalBreathHalfMin).toBe(800);
   });
 
   it('provides 5 component states, 4pt spacing grid, organic radius, typography hierarchy, and adversarial fallback', () => {
@@ -416,6 +463,11 @@ describe('4. Live MIDS Consumer Files Drift Audit (0 Violations Required)', () =
     { rel: 'design-system/midsMotion.ts', allowMotionTokensFile: true },
     { rel: 'screens/phase2/NightInkstoneRitualView.tsx', allowMotionTokensFile: false },
     { rel: 'screens/phase2/AmbientCraftLayers.tsx', allowMotionTokensFile: false },
+    { rel: 'screens/phase1/MaruHomeView.tsx', allowMotionTokensFile: false },
+    { rel: 'screens/phase2/NightHanjiSlumberView.tsx', allowMotionTokensFile: false },
+    { rel: 'raising/HanjiDreamPostcardSheet.tsx', allowMotionTokensFile: false },
+    { rel: 'raising/HanjiMemoryArchiveSheet.tsx', allowMotionTokensFile: false },
+    { rel: 'raising/LivingStagingOverlay.tsx', allowMotionTokensFile: false },
   ] as const;
 
   for (const target of TARGET_FILES) {

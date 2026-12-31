@@ -1,8 +1,8 @@
-# MIDS v1.0 — Mongmange Hanji Ink Living Design & Motion System
+# MIDS v1.1 — Mongmange Hanji Ink Living Design & Motion System
 
-> **버전**: `1.0.0` (`MIDS_VERSION = '1.0.0'`)  
+> **버전**: `1.1.0` (`MIDS_VERSION = '1.1.0'`)  
 > **정본 SSOT 코드**: [`apps/mobile/src/design-system/midsTokens.ts`](../../apps/mobile/src/design-system/midsTokens.ts) · [`apps/mobile/src/design-system/midsMotion.ts`](../../apps/mobile/src/design-system/midsMotion.ts) · [`apps/mobile/src/design-system/midsDriftScanner.ts`](../../apps/mobile/src/design-system/midsDriftScanner.ts)  
-> **실배선 기준 화면**: [`apps/mobile/src/screens/phase2/NightInkstoneRitualView.tsx`](../../apps/mobile/src/screens/phase2/NightInkstoneRitualView.tsx) · [`apps/mobile/src/screens/phase2/AmbientCraftLayers.tsx`](../../apps/mobile/src/screens/phase2/AmbientCraftLayers.tsx)  
+> **실배선 완료 화면 (v1.0 + v1.1 전 7화면/레이어)**: [`NightInkstoneRitualView.tsx`](../../apps/mobile/src/screens/phase2/NightInkstoneRitualView.tsx) · [`AmbientCraftLayers.tsx`](../../apps/mobile/src/screens/phase2/AmbientCraftLayers.tsx) · [`MaruHomeView.tsx`](../../apps/mobile/src/screens/phase1/MaruHomeView.tsx) · [`NightHanjiSlumberView.tsx`](../../apps/mobile/src/screens/phase2/NightHanjiSlumberView.tsx) · [`HanjiDreamPostcardSheet.tsx`](../../apps/mobile/src/raising/HanjiDreamPostcardSheet.tsx) · [`HanjiMemoryArchiveSheet.tsx`](../../apps/mobile/src/raising/HanjiMemoryArchiveSheet.tsx) · [`LivingStagingOverlay.tsx`](../../apps/mobile/src/raising/LivingStagingOverlay.tsx)  
 > **철학**: 금융 유틸리티형 시스템(TDS)의 정밀한 토큰·물리 규율을 기반으로, **한지(Hanji)·먹물(Sumi Ink)·돌벼루(Inkstone)·인주(Vermilion Seal)**의 촉각적 물성과 3단계 서사 연출 아크(Anticipation → Impact → Settle)를 단일 진실원천(SSOT)으로 규격화한다.
 
 ---
@@ -225,7 +225,54 @@ Phase 5 [`ritualChoreography.ts`](../../apps/mobile/src/raising/ritualChoreograp
 
 [`midsDriftScanner.ts`](../../apps/mobile/src/design-system/midsDriftScanner.ts) 및 [`midsDriftLint.test.ts`](../../apps/mobile/src/design-system/__tests__/midsDriftLint.test.ts)가 CI/Vitest에서 4대 드리프트를 자동 적발한다.
 
-1. **`RAW_COLOR_LITERAL` / `LEGACY_PALETTE_DRIFT`**: `midsTokens.ts` 외부의 MIDS 적용 파일에서 `#RGB/#RRGGBB`, `rgb()/rgba()`, `hsl()/hsla()`, `oklch()/oklab()` 원시 리터럴 또는 구형 팔레트(`PHASE2_PALETTE`, `MONG_COLORS`) 직접 참조 0건.
-2. **`MAGIC_DURATION_EASING`**: `duration: <숫자>` (`(300)`·`+250` 포함) 직접 리터럴 및 `Easing.bezier(...)` 직접 호출 0건 (반드시 `MIDS_DURATIONS.*` / `MIDS_STAGING_ARCS.*` 참조).
+1. **`RAW_COLOR_LITERAL` / `LEGACY_PALETTE_DRIFT`**: `midsTokens.ts` 외부의 MIDS 적용 파일에서 `#RGB/#RRGGBB`, `rgb()/rgba()`, `hsl()/hsla()`, `oklch()/oklab()` 원시 리터럴 또는 구형 팔레트(`PHASE1_PALETTE`, `PHASE2_PALETTE`, `MONG_COLORS`, `STAMP_VERMILION_HEX`) 직접 참조 0건.
+2. **`MAGIC_DURATION_EASING`**: `duration: <숫자>` (`(300)`·`+250` 및 삼항 분기 `cond ? expr : 220` / `cond ? 220 : expr` 포함) 직접 리터럴 및 `Easing.bezier(...)` 직접 호출 0건 (반드시 `MIDS_DURATIONS.*` / `MIDS_STAGING_ARCS.*` 참조).
 3. **`ILLEGAL_RN_BORDER_MIX`**: 중첩 객체(`shadowOffset`, `transform`) 마스킹을 통한 depth-0 직계 속성 분석으로 동일 RN 스타일 객체 내 `borderWidth` + 방향별 `border(Top|Bottom|Left|Right)Width` + `borderRadius` 혼합 0건.
 4. **`UNSAFE_NATIVE_DRIVER_PROP`**: 균형 괄호/중괄호 파싱 + `toMidsAnimatedSpringConfig(...)` 헬퍼 인식 + 3-hop 보간 별칭 추적으로 `useNativeDriver: true`에 `backgroundColor`, `borderWidth`, `width`, `height`, `padding` 등 비호환 속성 바인딩 0건.
+
+---
+
+## 4. MIDS v1.1 이관 부록 (`MIDS_VERSION = '1.1.0'` — Phase 1/8/9 잔여 5화면 전면 편입)
+
+MIDS v1.0의 Blind Spot으로 남겨두었던 Phase 1/2/6/7/9 핵심 5개 화면·오버레이(`MaruHomeView.tsx`, `NightHanjiSlumberView.tsx`, `HanjiDreamPostcardSheet.tsx`, `HanjiMemoryArchiveSheet.tsx`, `LivingStagingOverlay.tsx`)를 MIDS v1.1 SSOT로 전면 이관하고 `midsDriftLint.test.ts` 강제 감사 대상에 편입했다.
+
+### 4.1 MIDS v1.1 신규 리빙 모션 앰비언트 토큰 16종 (`MIDS_COLORS[mode].ambient.*`)
+
+기존 v1.0 84종에 리빙 모션 오버레이용 8역할 × 2테마(16종)를 추가해 총 **100/100 컬러 토큰**의 sRGB↔OKLCH 정합(`max ΔL = 0.000050`, `max ΔH = 0.0050°`)을 Python으로 검증했다.
+
+| 토큰 키 (`ambient.*`) | Light Hanji RGBA | Light OKLCH | Dark Night Ink RGBA | Dark OKLCH | 용도 |
+|---|---|---|---|---|---|
+| `petWarmthFill` | `rgba(244, 214, 166, 0.52)` | `oklch(0.8896 0.0707 79.29 / 0.52)` | `rgba(227, 191, 133, 0.36)` | `oklch(0.8227 0.0854 79.05 / 0.36)` | 몽망이 쓰다듬기 온기 아우라 채움 |
+| `petWarmthBorder` | `rgba(232, 185, 120, 0.45)` | `oklch(0.8137 0.0987 74.66 / 0.45)` | `rgba(227, 191, 133, 0.32)` | `oklch(0.8227 0.0854 79.05 / 0.32)` | 몽망이 온기 아우라 테두리 |
+| `teaWarmthHalo` | `rgba(240, 216, 178, 0.44)` | `oklch(0.8925 0.0566 79.23 / 0.44)` | `rgba(243, 237, 224, 0.28)` | `oklch(0.9473 0.0184 86.15 / 0.28)` | 다과 찻향 확산 후광 |
+| `recoilInkWisp` | `rgba(43, 36, 30, 0.24)` | `oklch(0.2662 0.0152 62.71 / 0.24)` | `rgba(243, 237, 224, 0.26)` | `oklch(0.9473 0.0184 86.15 / 0.26)` | 귀 반동 먹선 잔상(48ms 지연) |
+| `recoilInkWispSoft` | `rgba(43, 36, 30, 0.22)` | `oklch(0.2662 0.0152 62.71 / 0.22)` | `rgba(243, 237, 224, 0.22)` | `oklch(0.9473 0.0184 86.15 / 0.22)` | 붓꼬리 반동 잔상(88ms 지연) |
+| `bojagiClothFill` | `rgba(182, 134, 96, 0.34)` | `oklch(0.6581 0.0790 59.20 / 0.34)` | `rgba(227, 191, 133, 0.28)` | `oklch(0.8227 0.0854 79.05 / 0.28)` | 보자기 4모서리 천 접힘 채움 |
+| `bojagiClothBorder` | `rgba(133, 38, 24, 0.28)` | `oklch(0.4160 0.1321 31.34 / 0.28)` | `rgba(250, 169, 154, 0.30)` | `oklch(0.8098 0.0988 30.90 / 0.30)` | 보자기 모서리 인주 경계 |
+| `sealBleedWash` | `rgba(133, 38, 24, 0.14)` | `oklch(0.4160 0.1321 31.34 / 0.14)` | `rgba(250, 169, 154, 0.16)` | `oklch(0.8098 0.0988 30.90 / 0.16)` | 주홍 낙관 먹번짐 링 내부 워시 |
+
+### 4.2 MIDS v1.1 신규 지속시간 토큰 10종 (`MIDS_DURATIONS` 총 32종 → 42종)
+
+| 지속시간 토큰 (`MIDS_DURATIONS.*`) | 값 (ms) | 사용처 (`LivingStagingOverlay.tsx` / `HanjiMemoryArchiveSheet.tsx`) |
+|---|---:|---|
+| `auraSettleTail` | `80` | 쓰다듬기 온기 아우라 소멸 여운 가산치 |
+| `bojagiDepartDelay` | `110` | 보자기 출발 부상 지연 |
+| `staggerReducedCap` | `200` | 한지 카드 스태거 감속 상한 및 기본 fallback |
+| `earRecoilSettle` | `210` | 귀 반동 원위치 복귀 |
+| `refreshmentHaloRise` | `220` | 다과 찻향 후광 상승 |
+| `tailRecoilSettle` | `250` | 붓꼬리 반동 원위치 복귀 |
+| `bojagiDepartSettle` | `260` | 보자기 출발 부상 안착 |
+| `bojagiDepartLift` | `280` | 보자기 출발 부상 상승 |
+| `refreshmentHaloFade` | `340` | 다과 찻향 후광 소멸 |
+| `diurnalBreathHalfMin` | `800` | 낮→황혼→밤 호흡 반주기 최솟값 |
+
+### 4.3 Phase 1/8/9 잔여 5화면 전면 이관 요약 표
+
+| 대상 화면 (`apps/mobile/src/`) | Fail-Before-Fix RED | MIDS v1.1 GREEN | 핵심 이관 내역 |
+|---|---:|---:|---|
+| `screens/phase1/MaruHomeView.tsx` | **43건** | **0건** | `PHASE1_PALETTE`·`STAMP_VERMILION_HEX` 전수 제거, `MIDS_COLORS`/`MIDS_STONE_INKS.indigo`/`getHanjiDepthStyles(mode)` 양테마 지원, `reduceMotion` 햅틱 계약 단일화 |
+| `screens/phase2/NightHanjiSlumberView.tsx` | **23건** | **0건** | `PHASE2_PALETTE` 전수 제거, `INK_STONE_CATALOG.inkHex` → `getMidsStoneInk(stoneId, mode)` AAA 전환, `MIDS_COMPONENT_STATES.disabled.opacity` 적용, `Phase1RaisingShell` `nightThemeMode` 직결 |
+| `raising/HanjiDreamPostcardSheet.tsx` | **24건** | **0건** | 원시 Hex 7건(`#6B5B4B`/`#8E2A1C`/`#FAF6EE`)·`PHASE1_PALETTE` 17건 제거, `border.default`(SC 1.4.11 `4.51:1` Light / `5.51:1` Dark) · `accent.vermilion` · `ink.onAccent` · `resolveMidsEasingFn('hanjiOut')` 적용 |
+| `raising/HanjiMemoryArchiveSheet.tsx` | **58건** | **0건** | `PHASE1_PALETTE`·`STAMP_VERMILION_HEX` 전수 제거, K3 `109` 버튼 `state.crisis109`+`ink.onAccent`(`15.86:1` Light / `15.20:1` Dark AAA), `MIDS_DURATIONS.staggerReducedCap` 및 양테마 지원 |
+| `raising/LivingStagingOverlay.tsx` | **19건** | **0건** | 원시 `rgba` 11건·`STAMP_VERMILION_HEX` 2건·매직 duration 6건 전수 제거, `MIDS_COLORS[mode].ambient.*`·`formatMidsRgba`·`MIDS_DURATIONS.*`·`resolveMidsEasingFn` 완전 이관 |
+| **합계 (5화면)** | **167건 RED** | **0건 GREEN** | **OKLCH 100/100 PASS · 2중 알파 WCAG 2.1 248/248 PASS (`0 FAIL`)** |
