@@ -539,6 +539,7 @@ export function HanjiDreamPostcardSheet({
         <View
           style={[
             styles.envelopeOuter,
+            depthStyles.ribbonOuter,
             {
               backgroundColor: palette.envelopeBg,
               borderColor: palette.borderRule,
@@ -548,6 +549,10 @@ export function HanjiDreamPostcardSheet({
           accessibilityLabel={card.altText}
           testID="phase9-envelope-stage"
         >
+          <View
+            pointerEvents="none"
+            style={[styles.envelopeInnerBorder, { borderColor: palette.borderRule }]}
+          />
           {/* Envelope top flap */}
           <AnimView
             style={[
@@ -814,7 +819,10 @@ export function HanjiDreamPostcardSheet({
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.horizontalChipRow}
+            decelerationRate="fast"
+            snapToInterval={258}
+            snapToAlignment="start"
+            contentContainerStyle={styles.whisperChipRow}
             testID="phase9-whisper-selector-row"
           >
             {DREAM_POSTCARD_WHISPERS.map((preset) => {
@@ -830,7 +838,7 @@ export function HanjiDreamPostcardSheet({
                   }}
                   style={({ pressed }) => [
                     styles.whisperChip,
-                    active && styles.optionChipActive,
+                    active && styles.whisperChipActive,
                     pressedMotionStyle(pressed),
                   ]}
                   accessibilityRole="button"
@@ -839,7 +847,7 @@ export function HanjiDreamPostcardSheet({
                   testID={`phase9-whisper-chip-${preset.id}`}
                 >
                   <KText
-                    style={[styles.optionChipText, active && styles.optionChipTextActive]}
+                    style={[styles.whisperChipText, active && styles.optionChipTextActive]}
                     numberOfLines={2}
                   >
                     {line}
@@ -965,6 +973,15 @@ function buildPostcardStyles(mode: MidsThemeMode) {
       paddingBottom: MIDS_SPACING.ribbonInsetX,
       position: 'relative',
       overflow: 'hidden',
+    },
+    envelopeInnerBorder: {
+      position: 'absolute',
+      top: 4,
+      right: 4,
+      bottom: 4,
+      left: 4,
+      borderWidth: StyleSheet.hairlineWidth,
+      opacity: 0.35,
     },
     envelopeFlap: {
       height: 18,
@@ -1105,6 +1122,14 @@ function buildPostcardStyles(mode: MidsThemeMode) {
       alignItems: 'center',
       gap: MIDS_SPACING.xs,
       paddingVertical: MIDS_SPACING.hair,
+      paddingRight: MIDS_SPACING.md,
+    },
+    whisperChipRow: {
+      flexDirection: 'row',
+      alignItems: 'stretch',
+      gap: 10,
+      paddingVertical: MIDS_SPACING.hair,
+      paddingRight: MIDS_SPACING.md,
     },
     optionChip: {
       minWidth: MIDS_SPACING.touchMin + 4,
@@ -1118,17 +1143,29 @@ function buildPostcardStyles(mode: MidsThemeMode) {
       borderColor: c.border.default.hex,
     },
     whisperChip: {
-      minWidth: MIDS_SPACING.touchMin + 4,
-      minHeight: MIDS_SPACING.touchMin + 4,
-      maxWidth: 224,
-      paddingHorizontal: MIDS_SPACING.sm,
-      paddingVertical: 6,
-      alignItems: 'center',
+      width: 248,
+      minHeight: 58,
+      paddingHorizontal: MIDS_SPACING.md,
+      paddingVertical: 10,
+      alignItems: 'flex-start',
       justifyContent: 'center',
       backgroundColor: c.surface.ribbonSolid.hex,
       borderTopWidth: 1,
       borderBottomWidth: 1,
       borderColor: c.border.default.hex,
+    },
+    whisperChipActive: {
+      backgroundColor: c.surface.hanjiCard.hex,
+      borderTopColor: c.accent.vermilion.hex,
+      borderBottomColor: c.accent.vermilion.hex,
+    },
+    whisperChipText: {
+      fontFamily: SANS,
+      fontSize: 12,
+      lineHeight: 19,
+      fontWeight: '600',
+      color: c.ink.secondary.hex,
+      textAlign: 'left',
     },
     optionChipActive: {
       borderTopColor: c.accent.vermilion.hex,
