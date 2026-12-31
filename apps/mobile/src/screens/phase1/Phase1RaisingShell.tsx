@@ -62,11 +62,13 @@ import {
   NightHanjiSlumberView,
   NightInkstoneRitualView,
 } from '../phase2';
+import { phase2Sensory } from '../phase2/phase2Sensory';
 import { BojagiOutingView, OutingReturnPostcardView } from './BojagiOutingView';
 import { GrowthBranchesView } from './GrowthBranchesView';
 import { InkSealAlbumSheet } from './InkSealAlbumSheet';
 import { MaruHomeView, getReturnWelcomeKey } from './MaruHomeView';
 import { RefreshmentCareSheet } from './RefreshmentCareSheet';
+import { prefetchPhaseArtworks } from './phase1Assets';
 import {
   localizeActionReaction,
   localizeCastName,
@@ -394,6 +396,7 @@ export function Phase1RaisingShell({
 
   useEffect(
     () => () => {
+      phase2Sensory.disposeAllOneshots();
       if (ownedChoreographerRef.current) {
         ownedChoreographerRef.current.dispose();
         ownedChoreographerRef.current = null;
@@ -403,6 +406,16 @@ export function Phase1RaisingShell({
     },
     [injectedChoreographer],
   );
+
+  // LOW-1: Non-blocking local artwork pre-warm after shell settles so postcards & night scenes open instantly
+  useEffect(() => {
+    const id = setTimeout(() => {
+      prefetchPhaseArtworks();
+    }, 120);
+    return () => {
+      clearTimeout(id);
+    };
+  }, []);
   const resolvedNightStorage = useMemo(
     () => nightStorage ?? resolveDefaultStorage(),
     [nightStorage],

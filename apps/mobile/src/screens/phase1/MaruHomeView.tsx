@@ -253,9 +253,15 @@ export function MaruHomeView({
         ? localizeVisitorGreeting(primaryVisitor.friendId, primaryVisitor.greetingLine, activeLocale)
         : t('phase1.maru.quietLine'));
 
+  // LOW-2: On bright daytime Maru with clear weather, avoid paradoxical "동지 · 밤" label at late-night clock hours
+  const resolvedMomentTitle =
+    seasonalMoment && weatherMood === 'clear' && seasonalMoment.timeSlot === 'night'
+      ? `${activeLocale === 'en' ? seasonalMoment.solarTerm.enName : seasonalMoment.solarTerm.koName} · ${tIn(activeLocale, 'phase1.maru.dayClearLabel')}`
+      : seasonalMoment?.title;
+
   const dayMetaLine =
-    !quiet && seasonalMoment
-      ? `${t('phase1.maru.dayMeta', { stage: stageLabel, days: displayDays })} · ${seasonalMoment.title}`
+    !quiet && resolvedMomentTitle
+      ? `${t('phase1.maru.dayMeta', { stage: stageLabel, days: displayDays })} · ${resolvedMomentTitle}`
       : t('phase1.maru.dayMeta', { stage: stageLabel, days: displayDays });
 
   const ambientTintHex = seasonalMoment?.ambient.tintHex ?? midsTheme.colors.surface.paper.hex;
@@ -367,7 +373,8 @@ export function MaruHomeView({
         themeMode={midsTheme.mode}
       />
 
-      {/* 상단 비-폼 한지 리본 (top >= 58px) */}
+      {/* 상단 비-폼 한지 리본 + 유틸리티 칩 행 (top >= 58px · overlayOpen 시 비노출 · 하단 폭솜 시야 100% 확보) */}
+      {!overlayOpen && (
       <View style={[styles.topRibbonWrap, { top: topOffset }]} testID="phase1-top-hud">
         <View style={[styles.topRibbonOuter, depthStyles.ribbonOuter]}>
           <View style={[styles.topRibbonInner, depthStyles.innerHighlight]}>
@@ -469,133 +476,135 @@ export function MaruHomeView({
             </View>
           </View>
         </View>
-      </View>
 
-      {/* 하단 낙관 띠 + 수동 날씨 띠 + 대사 띠 + 우측 48x48 주홍 낙관 + 1열 이중 먹선 한지 도크 (bottom >= 38px) */}
-      {!overlayOpen && (
-        <View style={[styles.bottomBand, { bottom: bottomOffset }]} testID="phase1-maru-bottom">
-          {(onOpenSeals || onOpenArchive || (!quiet && onOpenDreamPostcard) || (!quiet && latestUnlockedSeal)) && (
-            <View style={styles.sealBarRow} testID="phase4-seal-bar-row">
-              {!quiet && latestUnlockedSeal ? (
-                <Pressable
-                  onPress={() => {
-                    phase2Sensory.triggerSensory('gentle_touch', {
-                      quiet: quiet || reduceMotion,
-                      audioEnabled,
-                      hapticsEnabled: effectiveHaptics,
-                    });
-                    onDismissSealNotice?.();
-                  }}
-                  style={({ pressed }) => [styles.sealUnlockRibbon, pressedMotionStyle(pressed)]}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('phase4.seals.unlockNoticeA11y', {
+        {(onOpenSeals || onOpenArchive || (!quiet && onOpenDreamPostcard) || (!quiet && latestUnlockedSeal)) && (
+          <View style={styles.sealBarRow} testID="phase4-seal-bar-row">
+            {!quiet && latestUnlockedSeal ? (
+              <Pressable
+                onPress={() => {
+                  phase2Sensory.triggerSensory('gentle_touch', {
+                    quiet: quiet || reduceMotion,
+                    audioEnabled,
+                    hapticsEnabled: effectiveHaptics,
+                  });
+                  onDismissSealNotice?.();
+                }}
+                style={({ pressed }) => [styles.sealUnlockRibbon, pressedMotionStyle(pressed)]}
+                accessibilityRole="button"
+                accessibilityLabel={t('phase4.seals.unlockNoticeA11y', {
+                  title: getInkSealTitle(latestUnlockedSeal, activeLocale),
+                })}
+                testID="phase4-seal-unlock-ribbon"
+              >
+                <View style={styles.sealUnlockDot} />
+                <KText style={styles.sealUnlockText} numberOfLines={1}>
+                  {t('phase4.seals.unlockNotice', {
+                    glyph: latestUnlockedSeal.glyph,
                     title: getInkSealTitle(latestUnlockedSeal, activeLocale),
                   })}
-                  testID="phase4-seal-unlock-ribbon"
-                >
-                  <View style={styles.sealUnlockDot} />
-                  <KText style={styles.sealUnlockText} numberOfLines={1}>
-                    {t('phase4.seals.unlockNotice', {
-                      glyph: latestUnlockedSeal.glyph,
-                      title: getInkSealTitle(latestUnlockedSeal, activeLocale),
-                    })}
-                  </KText>
-                </Pressable>
-              ) : (
-                <View style={styles.sealBarSpacer} />
-              )}
+                </KText>
+              </Pressable>
+            ) : (
+              <View style={styles.sealBarSpacer} />
+            )}
 
-              {!quiet && !latestUnlockedSeal && onOpenDreamPostcard && (
-                <Pressable
-                  onPress={() => {
-                    phase2Sensory.triggerSensory('gentle_touch', {
-                      quiet: quiet || reduceMotion,
-                      audioEnabled,
-                      hapticsEnabled: effectiveHaptics,
-                    });
-                    onOpenDreamPostcard();
-                  }}
-                  style={({ pressed }) => [styles.sealAlbumBtn, pressedMotionStyle(pressed)]}
-                  hitSlop={4}
-                  accessibilityRole="button"
-                  accessibilityLabel={tIn(activeLocale, 'phase9.postcard.openBtnA11y')}
-                  testID="phase9-maru-open-postcard-btn"
+            {!quiet && !latestUnlockedSeal && onOpenDreamPostcard && (
+              <Pressable
+                onPress={() => {
+                  phase2Sensory.triggerSensory('gentle_touch', {
+                    quiet: quiet || reduceMotion,
+                    audioEnabled,
+                    hapticsEnabled: effectiveHaptics,
+                  });
+                  onOpenDreamPostcard();
+                }}
+                style={({ pressed }) => [styles.sealAlbumBtn, pressedMotionStyle(pressed)]}
+                hitSlop={4}
+                accessibilityRole="button"
+                accessibilityLabel={tIn(activeLocale, 'phase9.postcard.openBtnA11y')}
+                testID="phase9-maru-open-postcard-btn"
+              >
+                <KText
+                  style={styles.sealAlbumBtnText}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.85}
                 >
-                  <KText
-                    style={styles.sealAlbumBtnText}
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.85}
-                  >
-                    {tIn(activeLocale, 'phase9.postcard.openBtn')}
-                  </KText>
-                </Pressable>
-              )}
+                  {tIn(activeLocale, 'phase9.postcard.openBtn')}
+                </KText>
+              </Pressable>
+            )}
 
-              {(quiet || !latestUnlockedSeal) && onOpenArchive && (
-                <Pressable
-                  onPress={() => {
-                    phase2Sensory.triggerSensory('gentle_touch', {
-                      quiet: quiet || reduceMotion,
-                      audioEnabled,
-                      hapticsEnabled: effectiveHaptics,
-                    });
-                    onOpenArchive();
-                  }}
-                  style={({ pressed }) => [styles.sealAlbumBtn, pressedMotionStyle(pressed)]}
-                  hitSlop={4}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('phase6.archive.openBtnA11y', {
-                    count: archiveRecordCount,
-                  })}
-                  testID="phase6-open-archive-btn"
+            {(quiet || !latestUnlockedSeal) && onOpenArchive && (
+              <Pressable
+                onPress={() => {
+                  phase2Sensory.triggerSensory('gentle_touch', {
+                    quiet: quiet || reduceMotion,
+                    audioEnabled,
+                    hapticsEnabled: effectiveHaptics,
+                  });
+                  onOpenArchive();
+                }}
+                style={({ pressed }) => [styles.sealAlbumBtn, pressedMotionStyle(pressed)]}
+                hitSlop={4}
+                accessibilityRole="button"
+                accessibilityLabel={t('phase6.archive.openBtnA11y', {
+                  count: archiveRecordCount,
+                })}
+                testID="phase6-open-archive-btn"
+              >
+                <KText
+                  style={styles.sealAlbumBtnText}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.85}
                 >
-                  <KText
-                    style={styles.sealAlbumBtnText}
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.85}
-                  >
-                    {t('phase6.archive.openBtn', { count: archiveRecordCount })}
-                  </KText>
-                </Pressable>
-              )}
+                  {t('phase6.archive.openBtn', { count: archiveRecordCount })}
+                </KText>
+              </Pressable>
+            )}
 
-              {onOpenSeals && (
-                <Pressable
-                  onPress={() => {
-                    phase2Sensory.triggerSensory('seal_stamp', {
-                      quiet: quiet || reduceMotion,
-                      audioEnabled,
-                      hapticsEnabled: effectiveHaptics,
-                    });
-                    onOpenSeals();
-                  }}
-                  style={({ pressed }) => [styles.sealAlbumBtn, pressedMotionStyle(pressed)]}
-                  hitSlop={4}
-                  accessibilityRole="button"
-                  accessibilityLabel={t('phase4.seals.openBtnA11y', {
+            {onOpenSeals && (
+              <Pressable
+                onPress={() => {
+                  phase2Sensory.triggerSensory('seal_stamp', {
+                    quiet: quiet || reduceMotion,
+                    audioEnabled,
+                    hapticsEnabled: effectiveHaptics,
+                  });
+                  onOpenSeals();
+                }}
+                style={({ pressed }) => [styles.sealAlbumBtn, pressedMotionStyle(pressed)]}
+                hitSlop={4}
+                accessibilityRole="button"
+                accessibilityLabel={t('phase4.seals.openBtnA11y', {
+                  count: unlockedSealCount,
+                  total: totalSealCount,
+                })}
+                testID="phase4-open-seals-btn"
+              >
+                <View style={styles.sealAlbumMark} />
+                <KText
+                  style={styles.sealAlbumBtnText}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.85}
+                >
+                  {t('phase4.seals.openBtn', {
                     count: unlockedSealCount,
                     total: totalSealCount,
                   })}
-                  testID="phase4-open-seals-btn"
-                >
-                  <View style={styles.sealAlbumMark} />
-                  <KText
-                    style={styles.sealAlbumBtnText}
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    minimumFontScale={0.85}
-                  >
-                    {t('phase4.seals.openBtn', {
-                      count: unlockedSealCount,
-                      total: totalSealCount,
-                    })}
-                  </KText>
-                </Pressable>
-              )}
-            </View>
-          )}
+                </KText>
+              </Pressable>
+            )}
+          </View>
+        )}
+      </View>
+      )}
+
+      {/* 하단 슬림 날씨 띠 + 대사 띠 + 우측 48x48 주홍 도감 낙관 + 1열 이중 먹선 한지 도크 (bottom >= 38px) */}
+      {!overlayOpen && (
+        <View style={[styles.bottomBand, { bottom: bottomOffset }]} testID="phase1-maru-bottom">
           {!quiet && onSelectWeatherMood && (
             <View style={styles.weatherStrip} testID="phase3-weather-strip">
               {MANUAL_WEATHER_MOODS.map((mood) => {
@@ -672,7 +681,7 @@ export function MaruHomeView({
             </Pressable>
 
             <VermilionSealButton
-              label={t('phase1.common.sealMong')}
+              label={tIn(activeLocale, 'phase1.maru.sealGrowthLabel')}
               accessibilityLabel={t('phase1.maru.sealGrowthA11y')}
               onPress={onOpenGrowth}
               size={48}
@@ -909,8 +918,8 @@ function buildMaruStyles(mode: MidsThemeMode) {
     },
     weatherChip: {
       flex: 1,
-      minWidth: 48,
-      minHeight: 48,
+      minWidth: 44,
+      minHeight: MIDS_SPACING.touchMin,
       alignItems: 'center',
       justifyContent: 'center',
       paddingHorizontal: MIDS_SPACING.xxs,
@@ -934,7 +943,8 @@ function buildMaruStyles(mode: MidsThemeMode) {
       position: 'absolute',
       left: MIDS_SPACING.ribbonInsetX,
       right: MIDS_SPACING.ribbonInsetX,
-      zIndex: 4,
+      zIndex: 5,
+      gap: MIDS_SPACING.xs,
     },
     topRibbonOuter: {
       backgroundColor: c.surface.ribbon.hex,

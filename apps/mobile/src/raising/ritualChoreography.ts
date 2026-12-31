@@ -386,12 +386,16 @@ interface ExpoHapticsLike {
   performAndroidHapticsAsync?: (type: string) => Promise<void>;
 }
 
+import { disposeExpoAudioPlayer } from '../audio/expoAudioCleanup';
+
 interface ExpoAudioPlayerLike {
   loop: boolean;
   volume: number;
   play: () => void;
   pause?: () => void;
   remove?: () => void;
+  release?: () => void;
+  seekTo?: (seconds: number) => Promise<void> | void;
   addListener?: (
     event: 'playbackStatusUpdate',
     cb: (status: { readonly didJustFinish?: boolean }) => void,
@@ -552,17 +556,7 @@ function defaultPlayOneshotAudio(
       } catch {
         // 리스너 해제 오류 무시
       }
-      try {
-        player.volume = 0;
-        player.pause?.();
-      } catch {
-        // 정지 오류 무시
-      }
-      try {
-        player.remove?.();
-      } catch {
-        // 네이티브 플레이어 멱등 해제 오류 무시
-      }
+      disposeExpoAudioPlayer(player);
     };
 
     subRef.current = player.addListener?.('playbackStatusUpdate', (status) => {
@@ -746,13 +740,7 @@ function defaultCreateAmbienceStream(
         if (closed) return;
         closed = true;
         clearRamp();
-        try {
-          player.volume = 0;
-          player.pause?.();
-          player.remove?.();
-        } catch {
-          // 이미 해제됨
-        }
+        disposeExpoAudioPlayer(player);
       },
     };
   } catch {

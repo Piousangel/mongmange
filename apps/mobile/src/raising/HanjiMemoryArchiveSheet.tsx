@@ -337,7 +337,7 @@ export function HanjiMemoryArchiveSheet({
 
   return (
     <View
-      style={styles.root}
+      style={[styles.root, { paddingBottom: Math.max(insets.bottom, 16) }]}
       onLayout={(e) => {
         kbdTrackerRef.current?.setContainer(
           e.nativeEvent.layout.width,
@@ -346,7 +346,7 @@ export function HanjiMemoryArchiveSheet({
       }}
       testID="phase6-hanji-archive-sheet"
     >
-      {/* Top double-ink-rule hanji header */}
+      {/* Top double-ink-rule hanji header (clean 3-slot hierarchy: Back | Title | Dream Postcard) */}
       <View style={[styles.topHeaderWrap, { paddingTop: topOffset }]} testID="phase6-archive-top-hud">
         <View style={[styles.headerOuter, depthStyles.ribbonOuter]}>
           <View style={[styles.headerInner, depthStyles.innerHighlight]}>
@@ -372,24 +372,6 @@ export function HanjiMemoryArchiveSheet({
                 {archive.summaryText}
               </KText>
             </View>
-
-            {!quiet && onReplayFirstMeeting && (
-              <Pressable
-                onPress={() => {
-                  phase2Sensory.triggerSensory('gentle_touch', sensoryOpts);
-                  onReplayFirstMeeting();
-                }}
-                style={({ pressed }) => [styles.postcardBtn, pressedStyle(pressed)]}
-                hitSlop={4}
-                accessibilityRole="button"
-                accessibilityLabel={tIn(activeLocale, 'phase6.archive.replayFirstMeetingA11y')}
-                testID="phase6-archive-replay-scroll-btn"
-              >
-                <KText style={styles.backText} numberOfLines={1}>
-                  {tIn(activeLocale, 'phase6.archive.replayFirstMeeting')}
-                </KText>
-              </Pressable>
-            )}
 
             {!quiet && onOpenDreamPostcard && (
               <Pressable
@@ -463,7 +445,7 @@ export function HanjiMemoryArchiveSheet({
           style={styles.scroll}
           contentContainerStyle={[
             styles.scrollContent,
-            { paddingBottom: bottomOffset + keyboardLiftPx },
+            { paddingBottom: Math.max(bottomOffset, 38) + 24 + keyboardLiftPx },
           ]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
@@ -475,8 +457,29 @@ export function HanjiMemoryArchiveSheet({
               <KText style={styles.itemCatTag} numberOfLines={1}>
                 {tIn(activeLocale, 'phase6.archive.todaySeasonTag', { term: todayTermName })}
               </KText>
-              <KText style={styles.itemBody}>{todayTermLine}</KText>
+              <KText style={styles.itemBody}>
+                {archive.items.some((item) => item.body === todayTermLine)
+                  ? tIn(activeLocale, 'phase6.archive.todaySeasonDesc')
+                  : todayTermLine}
+              </KText>
             </View>
+            {onReplayFirstMeeting && (
+              <Pressable
+                onPress={() => {
+                  phase2Sensory.triggerSensory('gentle_touch', sensoryOpts);
+                  onReplayFirstMeeting();
+                }}
+                style={({ pressed }) => [styles.replayInlineBtn, pressedStyle(pressed)]}
+                hitSlop={4}
+                accessibilityRole="button"
+                accessibilityLabel={tIn(activeLocale, 'phase6.archive.replayFirstMeetingA11y')}
+                testID="phase6-archive-replay-scroll-btn"
+              >
+                <KText style={styles.backText} numberOfLines={1}>
+                  {tIn(activeLocale, 'phase6.archive.replayFirstMeeting')}
+                </KText>
+              </Pressable>
+            )}
           </View>
         )}
 
@@ -817,6 +820,7 @@ function buildArchiveStyles(mode: MidsThemeMode) {
       gap: MIDS_SPACING.xs,
     },
     headerOuter: {
+      backgroundColor: c.surface.ribbonSolid.hex,
       borderTopWidth: 1,
       borderBottomWidth: 1,
       borderColor: c.border.rule.hex,
@@ -849,6 +853,16 @@ function buildArchiveStyles(mode: MidsThemeMode) {
       paddingHorizontal: MIDS_SPACING.xs,
       borderLeftWidth: StyleSheet.hairlineWidth,
       borderLeftColor: c.border.rule.hex,
+    },
+    replayInlineBtn: {
+      minWidth: MIDS_SPACING.touchMin,
+      minHeight: MIDS_SPACING.touchMin,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingHorizontal: MIDS_SPACING.sm,
+      borderLeftWidth: StyleSheet.hairlineWidth,
+      borderLeftColor: c.border.rule.hex,
+      alignSelf: 'center',
     },
     backText: {
       fontFamily: SANS,

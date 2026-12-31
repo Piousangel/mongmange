@@ -51,6 +51,7 @@ import { useCloudDeps } from '../cloud';
 import { PARKED_DAYS, PRE_RESTORE_DAYS, readParkedList, readPreRestore, readRecord, readUnconfirmedDelete } from '../cloud/record';
 import type { CloudEntry } from '../cloud/useCloud';
 import { recordNotifOk } from '../net/NetBridge';
+import { phase2Sensory } from '../screens/phase2/phase2Sensory';
 import { METRICS_SETTING_CONNECTED, metricsSetting } from '../net/gate';
 import { MetricsSheet } from '../screens/MetricsSheet';
 import { bornDate } from '../screens/NameTag';
@@ -292,6 +293,8 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
   const [phase1InitialView, setPhase1InitialView] = useState<Phase1ViewMode>('maru');
   const [phase1ActiveView, setPhase1ActiveView] = useState<Phase1ViewMode>('maru');
   const [phase1CrisisTriggered, setPhase1CrisisTriggered] = useState(false);
+  const phase1CrisisTriggeredRef = useRef(false);
+  phase1CrisisTriggeredRef.current = phase1CrisisTriggered;
   const supporterFlagOn = useSupporterStoreEnabled();
   const [supporterSheet, setSupporterSheet] = useState<{ open: boolean; source: SupporterPromptSource }>({
     open: false,
@@ -458,7 +461,9 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
             ? homeMournOf(bgSt.cards, bgFull ? v3.cardScenes(bgFull) : null) ||
               !!(bgFull && bgSt.pendingCard && v3.cardSceneOf(bgFull, bgSt.pendingCard).grief)
             : false;
-          const bgCrisis = bgSt ? isCrisisRestrictedCard(crisisSessionRef.current, bgSt.dayIndex, bgActiveCard) : false;
+          const bgCrisis =
+            phase1CrisisTriggeredRef.current ||
+            (bgSt ? isCrisisRestrictedCard(crisisSessionRef.current, bgSt.dayIndex, bgActiveCard) : false);
           const bgNow = now();
           syncWidgetValue(bgSt, {
             nowMs: bgNow,
@@ -471,6 +476,7 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
         mealAsk.reset();
         sound.suspend();
         ritualChoreographer.stopAll();
+        phase2Sensory.disposeAllOneshots();
         scheduleForBackground();
         void syncMealNudgeOnBackground();
       }
@@ -1891,6 +1897,7 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
             onActiveViewChange={setPhase1ActiveView}
             onCrisisTriggered={() => {
               ritualChoreographer.onCrisisGuardTriggered();
+              phase1CrisisTriggeredRef.current = true;
               setPhase1CrisisTriggered(true);
               recordCrisisOrMournAt(now());
               if (state) {

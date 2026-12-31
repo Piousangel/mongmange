@@ -153,6 +153,16 @@ export function HanjiDreamPostcardSheet({
     return unlockedSeals[unlockedSeals.length - 1]?.id ?? null;
   }, [useDefaultMark, unlockedSeals, selectedSealId]);
 
+  // MED-2: Keep active / most recently unlocked seal first so it is immediately visible on 392dp without right-edge clipping
+  const orderedUnlockedSeals = useMemo(() => {
+    if (unlockedSeals.length <= 1) return unlockedSeals;
+    const reversed = [...unlockedSeals].reverse();
+    if (!effectiveSelectedSealId) return reversed;
+    const activeSpec = reversed.find((s) => s.id === effectiveSelectedSealId);
+    if (!activeSpec) return reversed;
+    return [activeSpec, ...reversed.filter((s) => s.id !== effectiveSelectedSealId)];
+  }, [unlockedSeals, effectiveSelectedSealId]);
+
   const postcardResult = useMemo<HanjiDreamPostcardResult>(
     () =>
       buildHanjiDreamPostcard({
@@ -762,7 +772,7 @@ export function HanjiDreamPostcardSheet({
               </KText>
             </Pressable>
 
-            {unlockedSeals.map((spec) => {
+            {orderedUnlockedSeals.map((spec) => {
               const selected = !useDefaultMark && effectiveSelectedSealId === spec.id;
               const label = `${spec.glyph} ${getInkSealTitle(spec, activeLocale)}`;
               return (
@@ -830,7 +840,7 @@ export function HanjiDreamPostcardSheet({
                 >
                   <KText
                     style={[styles.optionChipText, active && styles.optionChipTextActive]}
-                    numberOfLines={1}
+                    numberOfLines={2}
                   >
                     {line}
                   </KText>
@@ -892,6 +902,7 @@ function buildPostcardStyles(mode: MidsThemeMode) {
       backgroundColor: c.surface.paper.hex,
     },
     headerOuter: {
+      backgroundColor: c.surface.ribbonSolid.hex,
       borderTopWidth: 1,
       borderBottomWidth: 1,
       borderColor: c.border.rule.hex,
@@ -953,10 +964,11 @@ function buildPostcardStyles(mode: MidsThemeMode) {
       paddingTop: 22,
       paddingBottom: MIDS_SPACING.ribbonInsetX,
       position: 'relative',
+      overflow: 'hidden',
     },
     envelopeFlap: {
       height: 18,
-      marginHorizontal: MIDS_SPACING.sm,
+      marginHorizontal: MIDS_SPACING.md,
       marginBottom: -8,
       borderTopWidth: 1,
       borderLeftWidth: 1,
@@ -1034,21 +1046,22 @@ function buildPostcardStyles(mode: MidsThemeMode) {
       alignItems: 'center',
       justifyContent: 'center',
       flexShrink: 0,
-      gap: 5,
-      minWidth: 64,
+      gap: 12,
+      minWidth: 68,
       maxWidth: 120,
     },
     sealBoxWrap: {
       position: 'relative',
       alignItems: 'center',
       justifyContent: 'center',
+      padding: 6,
     },
     sealLandingRing: {
       position: 'absolute',
-      top: -4,
-      right: -4,
-      bottom: -4,
-      left: -4,
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
       borderWidth: 2,
       borderRadius: MIDS_RADIUS.seal,
     },
@@ -1107,8 +1120,9 @@ function buildPostcardStyles(mode: MidsThemeMode) {
     whisperChip: {
       minWidth: MIDS_SPACING.touchMin + 4,
       minHeight: MIDS_SPACING.touchMin + 4,
-      maxWidth: 240,
+      maxWidth: 224,
       paddingHorizontal: MIDS_SPACING.sm,
+      paddingVertical: 6,
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: c.surface.ribbonSolid.hex,

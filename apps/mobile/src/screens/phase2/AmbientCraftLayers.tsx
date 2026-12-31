@@ -49,27 +49,56 @@ export const MARU_SUNLIGHT_MOTE_ART_POINTS: readonly ArtPointPx[] = [
 ];
 
 export const MARU_WEATHER_RAIN_ART_POINTS: readonly ArtPointPx[] = [
+  { cxPx: 88, cyPx: 256 },
+  { cxPx: 146, cyPx: 332 },
+  { cxPx: 204, cyPx: 274 },
+  { cxPx: 262, cyPx: 386 },
+  { cxPx: 324, cyPx: 298 },
+  { cxPx: 382, cyPx: 414 },
+  { cxPx: 438, cyPx: 268 },
   { cxPx: 486, cyPx: 454 },
-  { cxPx: 538, cyPx: 510 },
-  { cxPx: 594, cyPx: 468 },
-  { cxPx: 646, cyPx: 532 },
+  { cxPx: 538, cyPx: 348 },
+  { cxPx: 572, cyPx: 512 },
+  { cxPx: 608, cyPx: 294 },
+  { cxPx: 646, cyPx: 468 },
+  { cxPx: 692, cyPx: 364 },
+  { cxPx: 726, cyPx: 528 },
+  { cxPx: 174, cyPx: 472 },
+  { cxPx: 452, cyPx: 546 },
 ];
 
 export const MARU_WEATHER_SNOW_ART_POINTS: readonly ArtPointPx[] = [
-  { cxPx: 492, cyPx: 462 },
+  { cxPx: 96, cyPx: 270 },
+  { cxPx: 162, cyPx: 356 },
+  { cxPx: 228, cyPx: 294 },
+  { cxPx: 296, cyPx: 422 },
+  { cxPx: 358, cyPx: 318 },
+  { cxPx: 422, cyPx: 458 },
+  { cxPx: 492, cyPx: 342 },
   { cxPx: 548, cyPx: 516 },
-  { cxPx: 608, cyPx: 474 },
-  { cxPx: 654, cyPx: 542 },
+  { cxPx: 608, cyPx: 298 },
+  { cxPx: 654, cyPx: 474 },
+  { cxPx: 704, cyPx: 388 },
+  { cxPx: 134, cyPx: 498 },
+  { cxPx: 466, cyPx: 560 },
+  { cxPx: 682, cyPx: 542 },
 ];
 
 export const MARU_WEATHER_MIST_ART_POINTS: readonly ArtPointPx[] = [
+  { cxPx: 186, cyPx: 344 },
+  { cxPx: 392, cyPx: 416 },
   { cxPx: 516, cyPx: 512 },
-  { cxPx: 614, cyPx: 558 },
+  { cxPx: 614, cyPx: 378 },
+  { cxPx: 642, cyPx: 558 },
 ];
 
 export const MARU_WEATHER_WIND_ART_POINTS: readonly ArtPointPx[] = [
+  { cxPx: 176, cyPx: 318 },
+  { cxPx: 334, cyPx: 392 },
   { cxPx: 504, cyPx: 486 },
+  { cxPx: 582, cyPx: 354 },
   { cxPx: 606, cyPx: 544 },
+  { cxPx: 678, cyPx: 432 },
 ];
 
 export const NIGHT_LANTERN_ART_POINTS: Readonly<Record<'ritual' | 'slumber', ArtPointPx>> = {
@@ -325,6 +354,11 @@ export function MaruAmbientCraftLayer({
 
       {!quiet && weatherMood === 'rain' && (
         <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="phase2-maru-weather-rain">
+          <View
+            pointerEvents="none"
+            style={[styles.rainVeilStrip, { backgroundColor: ambientColors.rainVeil.hex }]}
+            testID="phase2-maru-rain-veil"
+          />
           {MARU_WEATHER_RAIN_ART_POINTS.map((artPt, idx) => {
             const pt = mapArtPointToCoverViewport(artPt, viewportW, viewportH);
             const driver = idx % 2 === 0 ? moteA.current : moteB.current;
@@ -333,25 +367,25 @@ export function MaruAmbientCraftLayer({
                 ? {
                     opacity: driver.interpolate({
                       inputRange: [0, 0.35, 0.85, 1],
-                      outputRange: [0.1, 0.48, 0.3, 0.08],
+                      outputRange: [0.36, 0.76, 0.56, 0.28],
                     }),
                     transform: [
-                      { translateY: driver.interpolate({ inputRange: [0, 1], outputRange: [-10, 26] }) },
-                      { translateX: driver.interpolate({ inputRange: [0, 1], outputRange: [2, -4] }) },
-                      { rotate: '8deg' },
+                      { translateY: driver.interpolate({ inputRange: [0, 1], outputRange: [-14, 34] }) },
+                      { translateX: driver.interpolate({ inputRange: [0, 1], outputRange: [4, -8] }) },
+                      { rotate: '10deg' },
                     ],
                   }
-                : { opacity: 0.24, transform: [{ rotate: '8deg' }] };
+                : { opacity: 0.56, transform: [{ rotate: '10deg' }] };
             return (
               <AnimView
                 key={idx}
                 style={[
-                  styles.rainStreak,
+                  styles.rainStreakRich,
                   {
                     left: Math.round(pt.x),
                     top: Math.round(pt.y),
-                    height: idx % 2 === 0 ? 18 : 14,
-                    backgroundColor: ambientColors.rainStreak.hex,
+                    height: idx % 3 === 0 ? 38 : idx % 2 === 0 ? 30 : 24,
+                    backgroundColor: ambientColors.rainStreakRich.hex,
                   },
                   rainAnimStyle,
                 ]}
@@ -371,19 +405,19 @@ export function MaruAmbientCraftLayer({
                 ? {
                     opacity: driver.interpolate({
                       inputRange: [0, 0.4, 0.85, 1],
-                      outputRange: [0.14, 0.68, 0.46, 0.12],
+                      outputRange: [0.34, 0.84, 0.62, 0.28],
                     }),
                     transform: [
-                      { translateY: driver.interpolate({ inputRange: [0, 1], outputRange: [-8, 22] }) },
+                      { translateY: driver.interpolate({ inputRange: [0, 1], outputRange: [-10, 28] }) },
                       {
                         translateX: driver.interpolate({
                           inputRange: [0, 0.5, 1],
-                          outputRange: [idx % 2 === 0 ? -5 : 5, idx % 2 === 0 ? 6 : -6, idx % 2 === 0 ? -3 : 3],
+                          outputRange: [idx % 2 === 0 ? -7 : 7, idx % 2 === 0 ? 8 : -8, idx % 2 === 0 ? -4 : 4],
                         }),
                       },
                     ],
                   }
-                : { opacity: 0.32 };
+                : { opacity: 0.58 };
             return (
               <AnimView
                 key={idx}
@@ -406,28 +440,28 @@ export function MaruAmbientCraftLayer({
         <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="phase2-maru-weather-mist">
           {MARU_WEATHER_MIST_ART_POINTS.map((artPt, idx) => {
             const pt = mapArtPointToCoverViewport(artPt, viewportW, viewportH);
-            const driver = idx === 0 ? moteA.current : moteB.current;
+            const driver = idx % 2 === 0 ? moteA.current : moteB.current;
             const mistAnimStyle =
               !reduced && driver
                 ? {
                     opacity: driver.interpolate({
                       inputRange: [0, 0.5, 1],
-                      outputRange: [0.08, 0.28, 0.1],
+                      outputRange: [0.2, 0.44, 0.22],
                     }),
                     transform: [
-                      { translateX: driver.interpolate({ inputRange: [0, 1], outputRange: [-12, 14] }) },
+                      { translateX: driver.interpolate({ inputRange: [0, 1], outputRange: [-16, 18] }) },
                     ],
                   }
-                : { opacity: 0.16 };
+                : { opacity: 0.32 };
             return (
               <AnimView
                 key={idx}
                 style={[
                   styles.mistRibbon,
                   {
-                    left: Math.round(pt.x - 42),
+                    left: Math.round(pt.x - 62),
                     top: Math.round(pt.y),
-                    width: idx === 0 ? 86 : 72,
+                    width: idx % 2 === 0 ? 136 : 108,
                     backgroundColor: ambientColors.teaSteamSoft.hex,
                   },
                   mistAnimStyle,
@@ -1034,7 +1068,7 @@ export function VermilionSealButton({
           {
             width: safeSize,
             height: safeSize,
-            backgroundColor: sealTheme.colors.accent.vermilion.hex,
+            backgroundColor: sealTheme.colors.surface.sealStamp.hex,
             ...sealTheme.elevation.seal,
           },
           disabled ? styles.sealBtnDisabled : null,
@@ -1044,14 +1078,14 @@ export function VermilionSealButton({
         accessibilityLabel={accessibilityLabel}
         testID={testID}
       >
-        <View style={[styles.sealInnerBorder, { borderColor: sealTheme.colors.border.sealInner.hex }]}>
+        <View style={[styles.sealInnerBorder, { borderColor: LIGHT_COLORS.border.sealInner.hex }]}>
           <KText
             style={[
               styles.sealText,
               {
                 fontSize,
                 letterSpacing: track.serif(fontSize),
-                color: sealTheme.colors.ink.onAccent.hex,
+                color: sealTheme.colors.ink.onSealStamp.hex,
               },
             ]}
             serif="title"
@@ -1146,15 +1180,28 @@ const styles = StyleSheet.create({
     borderRadius: MIDS_RADIUS.hair,
     backgroundColor: LIGHT_COLORS.ambient.rainStreak.hex,
   },
+  rainStreakRich: {
+    position: 'absolute',
+    width: 2,
+    borderRadius: MIDS_RADIUS.hair,
+    backgroundColor: LIGHT_COLORS.ambient.rainStreakRich.hex,
+  },
+  rainVeilStrip: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 360,
+  },
   windRibbon: {
     position: 'absolute',
-    height: 2.5,
+    height: 3,
     borderRadius: MIDS_RADIUS.sealInner,
     backgroundColor: LIGHT_COLORS.ambient.windRibbon.hex,
   },
   mistRibbon: {
     position: 'absolute',
-    height: 10,
+    height: 16,
     borderRadius: MIDS_RADIUS.chip,
     backgroundColor: LIGHT_COLORS.ambient.teaSteamSoft.hex,
   },

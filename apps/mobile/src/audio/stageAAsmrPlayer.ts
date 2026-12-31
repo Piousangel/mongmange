@@ -34,6 +34,8 @@ function resolveWebAssetUri(asset: unknown): string | null {
   return null;
 }
 
+import { disposeExpoAudioPlayer, type ReleasableExpoAudioPlayer } from './expoAudioCleanup';
+
 export interface AsmrPlaybackOptions {
   /** 야간 취침 타이머 마지막 5분 진입 시 true → 트랙별 nightPlaybackRate(0.95~0.97) 적용 */
   readonly nightSlowdown: boolean;
@@ -129,13 +131,7 @@ export class StageAAsmrMixerEngine {
         stop: () => {
           if (closed) return;
           closed = true;
-          try {
-            player.volume = 0;
-            player.pause();
-            player.remove();
-          } catch {
-            /* 이미 해제 */
-          }
+          disposeExpoAudioPlayer(player as unknown as ReleasableExpoAudioPlayer);
         },
       };
     } catch {

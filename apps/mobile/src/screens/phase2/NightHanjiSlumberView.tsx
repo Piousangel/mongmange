@@ -173,6 +173,31 @@ export function NightHanjiSlumberView({
         accessibilityIgnoresInvertColors
       />
 
+      {/* Night Ink 다크모드 야간 감광 베일 & 상단 흰색 상태바 아이콘 대비 보호 스크림 (AAA >= 16:1) */}
+      {midsTheme.mode === 'dark' && (
+        <>
+          <View
+            pointerEvents="none"
+            style={[
+              styles.nightAtmosphereVeil,
+              { backgroundColor: midsTheme.colors.surface.nightScrim.hex },
+            ]}
+            testID="phase2-slumber-atmosphere-veil"
+          />
+          <View
+            pointerEvents="none"
+            style={[
+              styles.nightStatusBarScrim,
+              {
+                height: topOffset + 10,
+                backgroundColor: midsTheme.colors.surface.nightStatusBarScrim.hex,
+              },
+            ]}
+            testID="phase2-slumber-status-scrim"
+          />
+        </>
+      )}
+
       {/* Phase 7 달빛 한옥 유기적 호흡·빛 전환 레이어 (배경 위 · HUD 아래 단일 배치) */}
       <DiurnalAtmosphereBreathLayer
         hourOrPhase="night_slumber"
@@ -404,6 +429,21 @@ function buildSlumberStyles(mode: MidsThemeMode) {
       left: 0,
       width: '100%',
       height: '100%',
+    },
+    nightAtmosphereVeil: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+      zIndex: 1,
+    },
+    nightStatusBarScrim: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      zIndex: 5,
     },
     topRibbonWrap: {
       position: 'absolute',

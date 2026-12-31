@@ -232,7 +232,16 @@ export function GrowthBranchesView({
                   >
                     <KText style={styles.switchBtnText}>{t('phase1.growth.switchBtn')}</KText>
                   </Pressable>
-                ) : null}
+                ) : (
+                  <View
+                    style={styles.stageHintTag}
+                    testID={`phase1-branch-stage-hint-${branch.id}`}
+                  >
+                    <KText style={styles.stageHintText} numberOfLines={1}>
+                      {tIn(activeLocale, 'phase1.growth.stage2UnlockHint')}
+                    </KText>
+                  </View>
+                )}
               </View>
             );
           })}
@@ -360,6 +369,7 @@ function createGrowthStyles(mode: MidsThemeMode) {
       backgroundColor: colors.surface.paper.hex,
     },
     headerOuter: {
+      backgroundColor: colors.surface.ribbonSolid.hex,
       borderTopWidth: 1,
       borderBottomWidth: 1,
       borderColor: colors.border.rule.hex,
@@ -416,7 +426,7 @@ function createGrowthStyles(mode: MidsThemeMode) {
       gap: 8,
     },
     friezeFrame: {
-      backgroundColor: colors.surface.paper.hex,
+      backgroundColor: colors.surface.ribbonSolid.hex,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderBottomWidth: 1,
       borderColor: colors.border.rule.hex,
@@ -458,6 +468,19 @@ function createGrowthStyles(mode: MidsThemeMode) {
     switchHint: {
       fontFamily: SANS,
       fontSize: 11,
+      color: colors.ink.secondary.hex,
+    },
+    stageHintTag: {
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.border.rule.hex,
+      backgroundColor: colors.surface.ribbonSolid.hex,
+    },
+    stageHintText: {
+      fontFamily: SANS,
+      fontSize: 10,
+      fontWeight: '600',
       color: colors.ink.secondary.hex,
     },
     ledgerRow: {

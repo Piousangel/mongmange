@@ -43,12 +43,17 @@ export interface MidsColorPalette {
     readonly k3Backdrop: MidsColorToken;
     readonly innerHighlight: MidsColorToken;
     readonly k3Secondary: MidsColorToken;
+    readonly nightScrim: MidsColorToken;
+    readonly nightStatusBarScrim: MidsColorToken;
+    readonly nightLabelPlate: MidsColorToken;
+    readonly sealStamp: MidsColorToken;
   };
   readonly ink: {
     readonly primary: MidsColorToken;
     readonly secondary: MidsColorToken;
     readonly muted: MidsColorToken;
     readonly onAccent: MidsColorToken;
+    readonly onSealStamp: MidsColorToken;
   };
   readonly accent: {
     readonly vermilion: MidsColorToken;
@@ -82,6 +87,8 @@ export interface MidsColorPalette {
     readonly lanternHaloOuter: MidsColorToken;
     readonly lanternHaloCore: MidsColorToken;
     readonly rainStreak: MidsColorToken;
+    readonly rainStreakRich: MidsColorToken;
+    readonly rainVeil: MidsColorToken;
     readonly windRibbon: MidsColorToken;
     readonly petWarmthFill: MidsColorToken;
     readonly petWarmthBorder: MidsColorToken;
@@ -111,12 +118,17 @@ export const MIDS_COLORS: Readonly<Record<MidsThemeMode, MidsColorPalette>> = {
       k3Backdrop: { hex: 'rgba(24, 20, 18, 0.42)', oklch: 'oklch(0.1953 0.0077 48.31 / 0.42)', l: 0.1953, c: 0.0077, h: 48.31, alpha: 0.42 },
       innerHighlight: { hex: 'rgba(255, 252, 246, 0.22)', oklch: 'oklch(0.9917 0.0085 84.57 / 0.22)', l: 0.9917, c: 0.0085, h: 84.57, alpha: 0.22 },
       k3Secondary: { hex: '#EFE7D9', oklch: 'oklch(0.9305 0.0206 81.78)', l: 0.9305, c: 0.0206, h: 81.78 },
+      nightScrim: { hex: 'rgba(24, 20, 18, 0.0)', oklch: 'oklch(0.1953 0.0077 48.31 / 0.0)', l: 0.1953, c: 0.0077, h: 48.31, alpha: 0.0 },
+      nightStatusBarScrim: { hex: 'rgba(246, 240, 228, 0.0)', oklch: 'oklch(0.9565 0.0172 84.59 / 0.0)', l: 0.9565, c: 0.0172, h: 84.59, alpha: 0.0 },
+      nightLabelPlate: { hex: 'rgba(247, 242, 232, 0.84)', oklch: 'oklch(0.9623 0.0143 84.58 / 0.84)', l: 0.9623, c: 0.0143, h: 84.58, alpha: 0.84 },
+      sealStamp: { hex: '#852618', oklch: 'oklch(0.4160 0.1321 31.34)', l: 0.416, c: 0.1321, h: 31.34 },
     },
     ink: {
       primary: { hex: '#1F1B18', oklch: 'oklch(0.2256 0.0085 59.21)', l: 0.2256, c: 0.0085, h: 59.21 },
       secondary: { hex: '#433A31', oklch: 'oklch(0.3550 0.0197 67.12)', l: 0.355, c: 0.0197, h: 67.12 },
       muted: { hex: '#51463C', oklch: 'oklch(0.4022 0.0221 64.42)', l: 0.4022, c: 0.0221, h: 64.42 },
       onAccent: { hex: '#FAF6EE', oklch: 'oklch(0.9740 0.0114 84.58)', l: 0.974, c: 0.0114, h: 84.58 },
+      onSealStamp: { hex: '#FAF6EE', oklch: 'oklch(0.9740 0.0114 84.58)', l: 0.974, c: 0.0114, h: 84.58 },
     },
     accent: {
       vermilion: { hex: '#852618', oklch: 'oklch(0.4160 0.1321 31.34)', l: 0.416, c: 0.1321, h: 31.34 },
@@ -150,6 +162,8 @@ export const MIDS_COLORS: Readonly<Record<MidsThemeMode, MidsColorPalette>> = {
       lanternHaloOuter: { hex: 'rgba(248, 198, 118, 0.78)', oklch: 'oklch(0.8543 0.1135 78.08 / 0.78)', l: 0.8543, c: 0.1135, h: 78.08, alpha: 0.78 },
       lanternHaloCore: { hex: 'rgba(255, 232, 168, 0.72)', oklch: 'oklch(0.9349 0.0849 90.59 / 0.72)', l: 0.9349, c: 0.0849, h: 90.59, alpha: 0.72 },
       rainStreak: { hex: 'rgba(220, 232, 242, 0.82)', oklch: 'oklch(0.9249 0.0187 242.98 / 0.82)', l: 0.9249, c: 0.0187, h: 242.98, alpha: 0.82 },
+      rainStreakRich: { hex: 'rgba(72, 102, 128, 0.78)', oklch: 'oklch(0.4975 0.0546 245.36 / 0.78)', l: 0.4975, c: 0.0546, h: 245.36, alpha: 0.78 },
+      rainVeil: { hex: 'rgba(52, 74, 96, 0.14)', oklch: 'oklch(0.4005 0.0463 249.05 / 0.14)', l: 0.4005, c: 0.0463, h: 249.05, alpha: 0.14 },
       windRibbon: { hex: 'rgba(224, 236, 232, 0.72)', oklch: 'oklch(0.9329 0.0138 174.15 / 0.72)', l: 0.9329, c: 0.0138, h: 174.15, alpha: 0.72 },
       petWarmthFill: { hex: 'rgba(244, 214, 166, 0.52)', oklch: 'oklch(0.8896 0.0707 79.29 / 0.52)', l: 0.8896, c: 0.0707, h: 79.29, alpha: 0.52 },
       petWarmthBorder: { hex: 'rgba(232, 185, 120, 0.45)', oklch: 'oklch(0.8137 0.0987 74.66 / 0.45)', l: 0.8137, c: 0.0987, h: 74.66, alpha: 0.45 },
@@ -177,12 +191,17 @@ export const MIDS_COLORS: Readonly<Record<MidsThemeMode, MidsColorPalette>> = {
       k3Backdrop: { hex: 'rgba(8, 10, 16, 0.62)', oklch: 'oklch(0.1455 0.0136 269.43 / 0.62)', l: 0.1455, c: 0.0136, h: 269.43, alpha: 0.62 },
       innerHighlight: { hex: 'rgba(243, 237, 224, 0.06)', oklch: 'oklch(0.9473 0.0184 86.15 / 0.06)', l: 0.9473, c: 0.0184, h: 86.15, alpha: 0.06 },
       k3Secondary: { hex: '#1A2236', oklch: 'oklch(0.2546 0.0397 266.94)', l: 0.2546, c: 0.0397, h: 266.94 },
+      nightScrim: { hex: 'rgba(12, 17, 29, 0.44)', oklch: 'oklch(0.1790 0.0261 266.47 / 0.44)', l: 0.179, c: 0.0261, h: 266.47, alpha: 0.44 },
+      nightStatusBarScrim: { hex: 'rgba(12, 17, 29, 0.88)', oklch: 'oklch(0.1790 0.0261 266.47 / 0.88)', l: 0.179, c: 0.0261, h: 266.47, alpha: 0.88 },
+      nightLabelPlate: { hex: 'rgba(16, 22, 36, 0.88)', oklch: 'oklch(0.2016 0.0297 266.03 / 0.88)', l: 0.2016, c: 0.0297, h: 266.03, alpha: 0.88 },
+      sealStamp: { hex: '#94281A', oklch: 'oklch(0.4458 0.1461 30.79)', l: 0.4458, c: 0.1461, h: 30.79 },
     },
     ink: {
       primary: { hex: '#F3EDE0', oklch: 'oklch(0.9473 0.0184 86.15)', l: 0.9473, c: 0.0184, h: 86.15 },
       secondary: { hex: '#D6CEBE', oklch: 'oklch(0.8535 0.0235 84.59)', l: 0.8535, c: 0.0235, h: 84.59 },
       muted: { hex: '#CAC1B0', oklch: 'oklch(0.8136 0.0254 83.41)', l: 0.8136, c: 0.0254, h: 83.41 },
       onAccent: { hex: '#121826', oklch: 'oklch(0.2103 0.0294 266.12)', l: 0.2103, c: 0.0294, h: 266.12 },
+      onSealStamp: { hex: '#FAF6EE', oklch: 'oklch(0.9740 0.0114 84.58)', l: 0.974, c: 0.0114, h: 84.58 },
     },
     accent: {
       vermilion: { hex: '#FAA99A', oklch: 'oklch(0.8098 0.0988 30.90)', l: 0.8098, c: 0.0988, h: 30.9 },
@@ -216,6 +235,8 @@ export const MIDS_COLORS: Readonly<Record<MidsThemeMode, MidsColorPalette>> = {
       lanternHaloOuter: { hex: 'rgba(227, 191, 133, 0.72)', oklch: 'oklch(0.8227 0.0854 79.05 / 0.72)', l: 0.8227, c: 0.0854, h: 79.05, alpha: 0.72 },
       lanternHaloCore: { hex: 'rgba(245, 222, 165, 0.68)', oklch: 'oklch(0.9060 0.0774 88.59 / 0.68)', l: 0.906, c: 0.0774, h: 88.59, alpha: 0.68 },
       rainStreak: { hex: 'rgba(202, 218, 234, 0.74)', oklch: 'oklch(0.8812 0.0281 248.15 / 0.74)', l: 0.8812, c: 0.0281, h: 248.15, alpha: 0.74 },
+      rainStreakRich: { hex: 'rgba(188, 210, 232, 0.72)', oklch: 'oklch(0.8543 0.0388 248.28 / 0.72)', l: 0.8543, c: 0.0388, h: 248.28, alpha: 0.72 },
+      rainVeil: { hex: 'rgba(18, 28, 44, 0.24)', oklch: 'oklch(0.2254 0.0346 259.53 / 0.24)', l: 0.2254, c: 0.0346, h: 259.53, alpha: 0.24 },
       windRibbon: { hex: 'rgba(196, 224, 216, 0.66)', oklch: 'oklch(0.8839 0.0316 176.49 / 0.66)', l: 0.8839, c: 0.0316, h: 176.49, alpha: 0.66 },
       petWarmthFill: { hex: 'rgba(227, 191, 133, 0.36)', oklch: 'oklch(0.8227 0.0854 79.05 / 0.36)', l: 0.8227, c: 0.0854, h: 79.05, alpha: 0.36 },
       petWarmthBorder: { hex: 'rgba(227, 191, 133, 0.32)', oklch: 'oklch(0.8227 0.0854 79.05 / 0.32)', l: 0.8227, c: 0.0854, h: 79.05, alpha: 0.32 },

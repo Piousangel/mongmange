@@ -148,7 +148,7 @@ export function InkSealAlbumSheet({
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
-        {INK_SEAL_CATEGORIES.map((category) => {
+        {INK_SEAL_CATEGORIES.map((category, catIdx) => {
           const categorySeals = INK_SEALS_LIST.filter((s) => s.category === category);
           const categoryUnlockedCount = categorySeals.filter(
             (s) => inkSeals.unlockedAtById[s.id] !== undefined,
@@ -156,7 +156,7 @@ export function InkSealAlbumSheet({
           return (
             <View
               key={category}
-              style={styles.categorySection}
+              style={[styles.categorySection, catIdx === 0 && styles.categorySectionFirst]}
               testID={`phase4-seal-category-${category}`}
             >
               <View style={styles.categoryHeaderRow}>
@@ -254,9 +254,11 @@ export function InkSealAlbumSheet({
                             style={styles.sealEmpty}
                             testID={`phase4-seal-emblem-locked-${spec.id}`}
                           >
-                            <KText style={styles.sealEmptyText} numberOfLines={1}>
-                              {t('phase4.seals.emptySlot')}
-                            </KText>
+                            <View style={styles.sealEmptyInner}>
+                              <KText style={styles.sealEmptyGlyph} serif="title" numberOfLines={1}>
+                                {spec.glyph}
+                              </KText>
+                            </View>
                           </View>
                         )}
                         <KText
@@ -319,6 +321,7 @@ function createSealAlbumStyles(mode: MidsThemeMode) {
       backgroundColor: colors.surface.paper.hex,
     },
     headerOuter: {
+      backgroundColor: colors.surface.ribbonSolid.hex,
       borderTopWidth: 1,
       borderBottomWidth: 1,
       borderColor: colors.border.rule.hex,
@@ -376,14 +379,16 @@ function createSealAlbumStyles(mode: MidsThemeMode) {
       paddingHorizontal: 14,
       paddingTop: 4,
       paddingBottom: 14,
-      gap: 10,
+      gap: 4,
     },
     categorySection: {
-      borderTopWidth: 1,
-      borderBottomWidth: 1,
+      borderBottomWidth: StyleSheet.hairlineWidth,
       borderColor: colors.border.rule.hex,
-      paddingVertical: 6,
+      paddingVertical: 8,
       gap: 6,
+    },
+    categorySectionFirst: {
+      borderTopWidth: 1,
     },
     categoryHeaderRow: {
       flexDirection: 'row',
@@ -461,19 +466,28 @@ function createSealAlbumStyles(mode: MidsThemeMode) {
       width: 44,
       height: 44,
       borderRadius: 3,
+      padding: 3,
       borderWidth: 1,
-      borderStyle: 'dashed',
-      borderColor: colors.border.default.hex,
+      borderColor: colors.border.hairline.hex,
       backgroundColor: colors.surface.inkwell.hex,
       alignItems: 'center',
       justifyContent: 'center',
-      paddingHorizontal: 2,
     },
-    sealEmptyText: {
-      fontFamily: SANS,
-      fontSize: 10,
-      fontWeight: '600',
-      color: colors.ink.secondary.hex,
+    sealEmptyInner: {
+      flex: 1,
+      width: '100%',
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.border.rule.hex,
+      borderRadius: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    sealEmptyGlyph: {
+      fontFamily: SERIF,
+      fontSize: 13,
+      color: colors.ink.muted.hex,
+      opacity: 0.24,
+      letterSpacing: 1,
     },
     sealTitle: {
       fontFamily: SANS,

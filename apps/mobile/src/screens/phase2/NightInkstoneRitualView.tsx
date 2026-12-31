@@ -548,6 +548,31 @@ export function NightInkstoneRitualView({
         accessibilityIgnoresInvertColors
       />
 
+      {/* Night Ink 다크모드 야간 감광 베일 & 상단 흰색 상태바 아이콘 대비 보호 스크림 (AAA >= 16:1) */}
+      {theme.mode === 'dark' && (
+        <>
+          <View
+            pointerEvents="none"
+            style={[
+              styles.nightAtmosphereVeil,
+              { backgroundColor: theme.colors.surface.nightScrim.hex },
+            ]}
+            testID="phase2-night-atmosphere-veil"
+          />
+          <View
+            pointerEvents="none"
+            style={[
+              styles.nightStatusBarScrim,
+              {
+                height: topOffset + 10,
+                backgroundColor: theme.colors.surface.nightStatusBarScrim.hex,
+              },
+            ]}
+            testID="phase2-night-status-scrim"
+          />
+        </>
+      )}
+
       {/* Phase 7 밤 벼루 유기적 달빛 호흡 레이어 (배경 위 · HUD 아래 zIndex: 1 · K3 시 0ms 정지) */}
       <DiurnalAtmosphereBreathLayer
         hourOrPhase="night_ritual"
@@ -750,27 +775,35 @@ export function NightInkstoneRitualView({
               style={[
                 styles.stoneLabelAnchor,
                 {
-                  left: Math.round(pt.x - 27),
+                  left: Math.round(pt.x - 29),
                   top: Math.round(pt.y + 24),
                 },
               ]}
             >
-              <KText
+              <View
                 style={[
-                  styles.stoneLabelText,
-                  { color: theme.colors.ink.secondary.hex },
-                  isSelected && [styles.stoneLabelTextActive, { color: theme.colors.ink.primary.hex }],
+                  styles.stoneLabelPlate,
+                  { backgroundColor: theme.colors.surface.nightLabelPlate.hex },
                 ]}
-                numberOfLines={1}
+                testID={`phase2-stone-label-plate-${stoneId}`}
               >
-                {stoneName}
-              </KText>
-              {isSelected && (
-                <View
-                  style={[styles.stoneUnderline, { backgroundColor: theme.colors.accent.vermilion.hex }]}
-                  testID={`phase2-stone-underline-${stoneId}`}
-                />
-              )}
+                <KText
+                  style={[
+                    styles.stoneLabelText,
+                    { color: theme.colors.ink.secondary.hex },
+                    isSelected && [styles.stoneLabelTextActive, { color: theme.colors.ink.primary.hex }],
+                  ]}
+                  numberOfLines={1}
+                >
+                  {stoneName}
+                </KText>
+                {isSelected && (
+                  <View
+                    style={[styles.stoneUnderline, { backgroundColor: theme.colors.accent.vermilion.hex }]}
+                    testID={`phase2-stone-underline-${stoneId}`}
+                  />
+                )}
+              </View>
             </View>
           </View>
         );
@@ -783,25 +816,33 @@ export function NightInkstoneRitualView({
           style={[styles.diegeticCueWrap, { top: diegeticCueTop }]}
           testID="phase2-diegetic-cue-wrap"
         >
-          {showFirstTouchHint ? (
-            <KText
-              style={[styles.diegeticHintText, { color: theme.colors.ink.secondary.hex }]}
-              numberOfLines={1}
-              testID="phase2-diegetic-hint"
-            >
-              {tIn(activeLocale, 'phase2.ritual.firstTouchHint')}
-            </KText>
-          ) : (
-            <KText
-              style={[styles.diegeticInkText, { color: activeStoneInkHex }]}
-              numberOfLines={1}
-              testID="phase2-diegetic-ink-line"
-            >
-              {grindStrokes >= NIGHT_GRIND_MAX_STROKES
-                ? tIn(activeLocale, 'phase2.ritual.inkReadyLine', { mood: activeStoneMoodLabel })
-                : tIn(activeLocale, 'phase2.ritual.inkBloomLine', { mood: activeStoneMoodLabel })}
-            </KText>
-          )}
+          <View
+            style={[
+              styles.diegeticCuePlate,
+              { backgroundColor: theme.colors.surface.nightLabelPlate.hex },
+            ]}
+            testID="phase2-diegetic-cue-plate"
+          >
+            {showFirstTouchHint ? (
+              <KText
+                style={[styles.diegeticHintText, { color: theme.colors.ink.secondary.hex }]}
+                numberOfLines={1}
+                testID="phase2-diegetic-hint"
+              >
+                {tIn(activeLocale, 'phase2.ritual.firstTouchHint')}
+              </KText>
+            ) : (
+              <KText
+                style={[styles.diegeticInkText, { color: activeStoneInkHex }]}
+                numberOfLines={1}
+                testID="phase2-diegetic-ink-line"
+              >
+                {grindStrokes >= NIGHT_GRIND_MAX_STROKES
+                  ? tIn(activeLocale, 'phase2.ritual.inkReadyLine', { mood: activeStoneMoodLabel })
+                  : tIn(activeLocale, 'phase2.ritual.inkBloomLine', { mood: activeStoneMoodLabel })}
+              </KText>
+            )}
+          </View>
         </View>
       )}
 
@@ -983,6 +1024,21 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
   },
+  nightAtmosphereVeil: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    zIndex: 1,
+  },
+  nightStatusBarScrim: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 5,
+  },
   topRibbonWrap: {
     position: 'absolute',
     left: MIDS_SPACING.ribbonInsetX,
@@ -1074,6 +1130,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     zIndex: 5,
   },
+  diegeticCuePlate: {
+    paddingHorizontal: MIDS_SPACING.sm,
+    paddingVertical: MIDS_SPACING.xxs,
+    borderRadius: MIDS_RADIUS.hair,
+  },
   diegeticHintText: {
     fontFamily: SERIF,
     fontSize: MIDS_TYPOGRAPHY.microStrong.fontSize,
@@ -1094,9 +1155,15 @@ const styles = StyleSheet.create({
   },
   stoneLabelAnchor: {
     position: 'absolute',
-    width: 54,
+    width: 58,
     alignItems: 'center',
     zIndex: 5,
+  },
+  stoneLabelPlate: {
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: MIDS_RADIUS.hair,
+    alignItems: 'center',
     gap: MIDS_SPACING.hair,
   },
   stoneLabelText: {
