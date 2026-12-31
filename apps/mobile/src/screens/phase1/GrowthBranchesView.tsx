@@ -3,6 +3,12 @@
 // - 비-폼 한지 장부 형식: 네모 카드 스택 0건, 선형 진척 바 0건, 검은 풀폭 CTA 0건.
 import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  getMidsTheme,
+  resolveMidsMotionSpec,
+  type MidsThemeBundle,
+  type MidsThemeMode,
+} from '../../design-system';
 import { getLocale, t, type Locale } from '../../i18n';
 import {
   GROWTH_BRANCH_LIST,
@@ -14,9 +20,9 @@ import {
   type ResolvedGrowthState,
 } from '../../raising';
 import { KText, SANS, SERIF, track } from '../../ui/type';
-import { HANJI_DEPTH_STYLES } from '../phase2/AmbientCraftLayers';
+import { getHanjiDepthStyles } from '../phase2/AmbientCraftLayers';
 import { phase2Sensory } from '../phase2/phase2Sensory';
-import { PHASE1_BRANCH_COLORS, PHASE1_PALETTE, getPhase1SceneSource } from './phase1Assets';
+import { getPhase1SceneSource } from './phase1Assets';
 import {
   localizeBranchDecorations,
   localizeBranchKnot,
@@ -25,13 +31,28 @@ import {
   localizeVisitorRole,
 } from './phase1LocaleText';
 
+function resolveGrowthBranchHex(branchId: GrowthBranchId, theme: MidsThemeBundle): string {
+  switch (branchId) {
+    case 'amber_teahouse':
+      return theme.stones.ochre.hex;
+    case 'celadon_wanderer':
+      return theme.stones.celadon.hex;
+    case 'plum_poet':
+      return theme.colors.accent.vermilion.hex;
+    case 'indigo_stargazer':
+      return theme.stones.indigo.hex;
+  }
+}
+
 export interface GrowthBranchesViewProps {
   readonly growth: ResolvedGrowthState;
   readonly friendVisits: FriendVisitLedger;
   readonly outingArchive: OutingArchive;
   readonly quiet?: boolean;
+  readonly reduceMotion?: boolean;
   readonly audioEnabled?: boolean;
   readonly hapticsEnabled?: boolean;
+  readonly themeMode?: MidsThemeMode;
   readonly locale?: Locale;
   readonly onSwitchSeasonalBranch: (branchId: GrowthBranchId) => void;
   readonly onGreetVisitor: (friendId: MungsilVisitorId) => void;
@@ -66,8 +87,10 @@ export function GrowthBranchesView({
   friendVisits,
   outingArchive,
   quiet = false,
+  reduceMotion = false,
   audioEnabled = true,
   hapticsEnabled = true,
+  themeMode = 'light',
   locale,
   onSwitchSeasonalBranch,
   onGreetVisitor,
@@ -75,6 +98,11 @@ export function GrowthBranchesView({
 }: GrowthBranchesViewProps) {
   const insets = useSafeAreaInsets();
   const activeLocale = locale ?? getLocale();
+  const midsTheme = getMidsTheme(themeMode);
+  const styles = GROWTH_STYLES_BY_THEME[midsTheme.mode];
+  const depthStyles = getHanjiDepthStyles(midsTheme.mode);
+  const motionSpec = resolveMidsMotionSpec('sealStamp', { reduceMotion, quietMode: quiet });
+  const effectiveHaptics = hapticsEnabled && motionSpec.hapticsAllowed;
   const topOffset = Math.max(insets.top + 10, 58);
   const bottomOffset = Math.max(insets.bottom + 14, 38);
 
@@ -86,11 +114,11 @@ export function GrowthBranchesView({
     <View style={styles.root} testID="phase1-growth-view">
       {/* 상단 고정 비-폼 한지 머리글 (top >= 58px) */}
       <View style={[styles.topHeaderWrap, { paddingTop: topOffset }]} testID="phase1-growth-top-hud">
-        <View style={[styles.headerOuter, HANJI_DEPTH_STYLES.ribbonOuter]}>
-          <View style={[styles.headerInner, HANJI_DEPTH_STYLES.innerHighlight]}>
+        <View style={[styles.headerOuter, depthStyles.ribbonOuter]}>
+          <View style={[styles.headerInner, depthStyles.innerHighlight]}>
             <Pressable
               onPress={() => {
-                phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled });
+                phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled: effectiveHaptics });
                 onBackToMaru();
               }}
               style={styles.backBtn}
@@ -144,7 +172,7 @@ export function GrowthBranchesView({
 
           {GROWTH_BRANCH_LIST.map((branch, idx) => {
             const isActive = growth.branch === branch.id;
-            const pigmentHex = PHASE1_BRANCH_COLORS[branch.id];
+            const pigmentHex = resolveGrowthBranchHex(branch.id, midsTheme);
             const knotLabel = localizeBranchKnot(branch.id, activeLocale);
             const decos = localizeBranchDecorations(branch.id, growth.stage, activeLocale);
 
@@ -176,7 +204,7 @@ export function GrowthBranchesView({
                 ) : growth.allowPenaltyFreeSeasonSwitch && !quiet ? (
                   <Pressable
                     onPress={() => {
-                      phase2Sensory.triggerSensory('seal_stamp', { quiet, audioEnabled, hapticsEnabled });
+                      phase2Sensory.triggerSensory('seal_stamp', { quiet, audioEnabled, hapticsEnabled: effectiveHaptics });
                       onSwitchSeasonalBranch(branch.id);
                     }}
                     style={styles.switchBtn}
@@ -252,7 +280,7 @@ export function GrowthBranchesView({
                 {!quiet && (
                   <Pressable
                     onPress={() => {
-                      phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled });
+                      phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled: effectiveHaptics });
                       onGreetVisitor(vid);
                     }}
                     style={styles.greetBtn}
@@ -275,261 +303,269 @@ export function GrowthBranchesView({
   );
 }
 
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: PHASE1_PALETTE.hanji,
-  },
-  topHeaderWrap: {
-    paddingHorizontal: 14,
-    paddingBottom: 4,
-    backgroundColor: PHASE1_PALETTE.hanji,
-  },
-  headerOuter: {
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: PHASE1_PALETTE.inkRule,
-    paddingVertical: 2,
-  },
-  headerInner: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: PHASE1_PALETTE.inkRuleSoft,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 4,
-    paddingRight: 8,
-    gap: 8,
-  },
-  backBtn: {
-    minWidth: 44,
-    minHeight: 44,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 6,
-    borderRightWidth: StyleSheet.hairlineWidth,
-    borderRightColor: PHASE1_PALETTE.inkRule,
-  },
-  backText: {
-    fontFamily: SANS,
-    fontSize: 12,
-    fontWeight: '700',
-    color: PHASE1_PALETTE.ink,
-  },
-  headerTitleCol: {
-    flex: 1,
-    minWidth: 0,
-    gap: 2,
-  },
-  headerTitle: {
-    fontFamily: SERIF,
-    fontSize: 15,
-    color: PHASE1_PALETTE.ink,
-    letterSpacing: track.serif(15),
-  },
-  headerSub: {
-    fontFamily: SANS,
-    fontSize: 11,
-    fontWeight: '600',
-    color: PHASE1_PALETTE.inkSub,
-  },
-  scroll: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingHorizontal: 14,
-    paddingTop: 4,
-    gap: 8,
-  },
-  friezeFrame: {
-    backgroundColor: PHASE1_PALETTE.hanji,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: 1,
-    borderColor: PHASE1_PALETTE.inkRule,
-    paddingTop: 4,
-    paddingBottom: 6,
-    alignItems: 'center',
-    gap: 4,
-  },
-  friezeImg: {
-    width: '100%',
-    height: 104,
-  },
-  invariantLine: {
-    fontFamily: SANS,
-    fontSize: 11,
-    fontWeight: '600',
-    color: PHASE1_PALETTE.celadon,
-  },
-  sectionBlock: {
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: PHASE1_PALETTE.inkRule,
-    paddingVertical: 5,
-  },
-  sectionHeadRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'baseline',
-    marginBottom: 2,
-    gap: 8,
-  },
-  sectionHeading: {
-    fontFamily: SERIF,
-    fontSize: 13,
-    color: PHASE1_PALETTE.ink,
-    letterSpacing: track.serif(13),
-    marginBottom: 2,
-  },
-  switchHint: {
-    fontFamily: SANS,
-    fontSize: 11,
-    color: PHASE1_PALETTE.inkSub,
-  },
-  ledgerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 5,
-    gap: 9,
-  },
-  ledgerDivider: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: PHASE1_PALETTE.inkRuleSoft,
-  },
-  pigmentSwatch: {
-    width: 8,
-    height: 20,
-    borderRadius: 2,
-  },
-  branchBody: {
-    flex: 1,
-    minWidth: 0,
-    gap: 1,
-  },
-  branchTitleRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 7,
-  },
-  branchName: {
-    fontFamily: SERIF,
-    fontSize: 13,
-    color: PHASE1_PALETTE.ink,
-    letterSpacing: track.serif(13),
-  },
-  branchKnot: {
-    fontFamily: SANS,
-    fontSize: 11,
-    fontWeight: '600',
-    color: PHASE1_PALETTE.inkSub,
-  },
-  branchDecos: {
-    fontFamily: SANS,
-    fontSize: 11,
-    color: PHASE1_PALETTE.inkSub,
-  },
-  currentSealTag: {
-    minWidth: 44,
-    minHeight: 28,
-    paddingHorizontal: 8,
-    borderRadius: 3,
-    backgroundColor: PHASE1_PALETTE.seal,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  currentSealText: {
-    fontFamily: SANS,
-    fontSize: 11,
-    fontWeight: '700',
-    color: PHASE1_PALETTE.sealText,
-  },
-  switchBtn: {
-    minWidth: 44,
-    minHeight: 44,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 8,
-    borderWidth: 1,
-    borderColor: PHASE1_PALETTE.inkRule,
-  },
-  switchBtnText: {
-    fontFamily: SANS,
-    fontSize: 12,
-    fontWeight: '700',
-    color: PHASE1_PALETTE.ink,
-  },
-  friendRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 1,
-    gap: 8,
-  },
-  friendTextCol: {
-    flex: 1,
-    minWidth: 0,
-    gap: 2,
-  },
-  friendTopLine: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    gap: 7,
-  },
-  friendName: {
-    fontFamily: SERIF,
-    fontSize: 13,
-    color: PHASE1_PALETTE.ink,
-    letterSpacing: track.serif(13),
-  },
-  friendRole: {
-    fontFamily: SANS,
-    fontSize: 11,
-    color: PHASE1_PALETTE.inkSub,
-    flexShrink: 1,
-  },
-  friendMetaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  intimacyDotRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 5,
-  },
-  intimacyDot: {
-    width: 7,
-    height: 7,
-    borderRadius: 1,
-    borderWidth: 1.2,
-    transform: [{ rotate: '45deg' }],
-  },
-  intimacyDotFilled: {
-    backgroundColor: PHASE1_PALETTE.seal,
-    borderColor: PHASE1_PALETTE.seal,
-  },
-  intimacyDotEmpty: {
-    backgroundColor: 'transparent',
-    borderColor: PHASE1_PALETTE.inkRule,
-  },
-  meetCountText: {
-    fontFamily: SANS,
-    fontSize: 11,
-    fontWeight: '600',
-    color: PHASE1_PALETTE.celadon,
-  },
-  greetBtn: {
-    minWidth: 44,
-    minHeight: 44,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 10,
-    borderLeftWidth: StyleSheet.hairlineWidth,
-    borderLeftColor: PHASE1_PALETTE.inkRule,
-  },
-  greetBtnText: {
-    fontFamily: SANS,
-    fontSize: 12,
-    fontWeight: '700',
-    color: PHASE1_PALETTE.ink,
-  },
-});
+function createGrowthStyles(mode: MidsThemeMode) {
+  const { colors } = getMidsTheme(mode);
+  return StyleSheet.create({
+    root: {
+      flex: 1,
+      backgroundColor: colors.surface.paper.hex,
+    },
+    topHeaderWrap: {
+      paddingHorizontal: 14,
+      paddingBottom: 4,
+      backgroundColor: colors.surface.paper.hex,
+    },
+    headerOuter: {
+      borderTopWidth: 1,
+      borderBottomWidth: 1,
+      borderColor: colors.border.rule.hex,
+      paddingVertical: 2,
+    },
+    headerInner: {
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.border.hairline.hex,
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingVertical: 4,
+      paddingRight: 8,
+      gap: 8,
+    },
+    backBtn: {
+      minWidth: 44,
+      minHeight: 44,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingHorizontal: 6,
+      borderRightWidth: StyleSheet.hairlineWidth,
+      borderRightColor: colors.border.rule.hex,
+    },
+    backText: {
+      fontFamily: SANS,
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.ink.primary.hex,
+    },
+    headerTitleCol: {
+      flex: 1,
+      minWidth: 0,
+      gap: 2,
+    },
+    headerTitle: {
+      fontFamily: SERIF,
+      fontSize: 15,
+      color: colors.ink.primary.hex,
+      letterSpacing: track.serif(15),
+    },
+    headerSub: {
+      fontFamily: SANS,
+      fontSize: 11,
+      fontWeight: '600',
+      color: colors.ink.secondary.hex,
+    },
+    scroll: {
+      flex: 1,
+    },
+    scrollContent: {
+      paddingHorizontal: 14,
+      paddingTop: 4,
+      gap: 8,
+    },
+    friezeFrame: {
+      backgroundColor: colors.surface.paper.hex,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderBottomWidth: 1,
+      borderColor: colors.border.rule.hex,
+      paddingTop: 4,
+      paddingBottom: 6,
+      alignItems: 'center',
+      gap: 4,
+    },
+    friezeImg: {
+      width: '100%',
+      height: 104,
+    },
+    invariantLine: {
+      fontFamily: SANS,
+      fontSize: 11,
+      fontWeight: '600',
+      color: colors.accent.pine.hex,
+    },
+    sectionBlock: {
+      borderTopWidth: 1,
+      borderBottomWidth: 1,
+      borderColor: colors.border.rule.hex,
+      paddingVertical: 5,
+    },
+    sectionHeadRow: {
+      flexDirection: 'row',
+      justifyContent: 'space-between',
+      alignItems: 'baseline',
+      marginBottom: 2,
+      gap: 8,
+    },
+    sectionHeading: {
+      fontFamily: SERIF,
+      fontSize: 13,
+      color: colors.ink.primary.hex,
+      letterSpacing: track.serif(13),
+      marginBottom: 2,
+    },
+    switchHint: {
+      fontFamily: SANS,
+      fontSize: 11,
+      color: colors.ink.secondary.hex,
+    },
+    ledgerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingVertical: 5,
+      gap: 9,
+    },
+    ledgerDivider: {
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: colors.border.hairline.hex,
+    },
+    pigmentSwatch: {
+      width: 8,
+      height: 20,
+      borderRadius: 2,
+    },
+    branchBody: {
+      flex: 1,
+      minWidth: 0,
+      gap: 1,
+    },
+    branchTitleRow: {
+      flexDirection: 'row',
+      alignItems: 'baseline',
+      gap: 7,
+    },
+    branchName: {
+      fontFamily: SERIF,
+      fontSize: 13,
+      color: colors.ink.primary.hex,
+      letterSpacing: track.serif(13),
+    },
+    branchKnot: {
+      fontFamily: SANS,
+      fontSize: 11,
+      fontWeight: '600',
+      color: colors.ink.secondary.hex,
+    },
+    branchDecos: {
+      fontFamily: SANS,
+      fontSize: 11,
+      color: colors.ink.secondary.hex,
+    },
+    currentSealTag: {
+      minWidth: 44,
+      minHeight: 28,
+      paddingHorizontal: 8,
+      borderRadius: 3,
+      backgroundColor: colors.accent.vermilion.hex,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    currentSealText: {
+      fontFamily: SANS,
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.ink.onAccent.hex,
+    },
+    switchBtn: {
+      minWidth: 44,
+      minHeight: 44,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingHorizontal: 8,
+      borderWidth: 1,
+      borderColor: colors.border.default.hex,
+    },
+    switchBtnText: {
+      fontFamily: SANS,
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.ink.primary.hex,
+    },
+    friendRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingVertical: 1,
+      gap: 8,
+    },
+    friendTextCol: {
+      flex: 1,
+      minWidth: 0,
+      gap: 2,
+    },
+    friendTopLine: {
+      flexDirection: 'row',
+      alignItems: 'baseline',
+      gap: 7,
+    },
+    friendName: {
+      fontFamily: SERIF,
+      fontSize: 13,
+      color: colors.ink.primary.hex,
+      letterSpacing: track.serif(13),
+    },
+    friendRole: {
+      fontFamily: SANS,
+      fontSize: 11,
+      color: colors.ink.secondary.hex,
+      flexShrink: 1,
+    },
+    friendMetaRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+    },
+    intimacyDotRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+    },
+    intimacyDot: {
+      width: 7,
+      height: 7,
+      borderRadius: 1,
+      borderWidth: 1.2,
+      transform: [{ rotate: '45deg' }],
+    },
+    intimacyDotFilled: {
+      backgroundColor: colors.accent.vermilion.hex,
+      borderColor: colors.accent.vermilion.hex,
+    },
+    intimacyDotEmpty: {
+      backgroundColor: 'transparent',
+      borderColor: colors.border.default.hex,
+    },
+    meetCountText: {
+      fontFamily: SANS,
+      fontSize: 11,
+      fontWeight: '600',
+      color: colors.accent.pine.hex,
+    },
+    greetBtn: {
+      minWidth: 44,
+      minHeight: 44,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingHorizontal: 10,
+      borderLeftWidth: StyleSheet.hairlineWidth,
+      borderLeftColor: colors.border.rule.hex,
+    },
+    greetBtnText: {
+      fontFamily: SANS,
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.ink.primary.hex,
+    },
+  });
+}
+
+const GROWTH_STYLES_BY_THEME: Readonly<Record<MidsThemeMode, ReturnType<typeof createGrowthStyles>>> = {
+  light: createGrowthStyles('light'),
+  dark: createGrowthStyles('dark'),
+};

@@ -756,7 +756,7 @@ describe('Phase 4-5: 비-폼 수채 UI & GameApp.tsx 실배선(데드 와이어�
       }),
     );
     expect(html).toContain('data-testid="phase4-postcard-corner-stamp"');
-    expect(html).toContain('data-bg="#B43A28"');
+    expect(html).toContain('data-bg="#852618"');
     expect(html).toContain('慶州');
     expect(html).toContain('data-testid="phase4-postcard-stamp-toggle-btn" data-min-height="44"');
   });

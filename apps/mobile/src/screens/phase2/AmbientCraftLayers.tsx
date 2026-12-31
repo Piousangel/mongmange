@@ -124,6 +124,7 @@ export interface MaruAmbientCraftLayerProps {
   readonly viewportH: number;
   readonly quiet?: boolean;
   readonly reduceMotionOverride?: boolean;
+  readonly themeMode?: MidsThemeMode;
 }
 
 export function MaruAmbientCraftLayer({
@@ -131,8 +132,10 @@ export function MaruAmbientCraftLayer({
   viewportH,
   quiet = false,
   reduceMotionOverride,
+  themeMode = 'light',
 }: MaruAmbientCraftLayerProps) {
   const reduced = useCraftReduceMotion(reduceMotionOverride);
+  const ambientColors = getMidsTheme(themeMode).colors.ambient;
   const steamA = useRef<Animated.Value | null>(createAnimatedVal(0));
   const steamB = useRef<Animated.Value | null>(createAnimatedVal(0));
   const moteA = useRef<Animated.Value | null>(createAnimatedVal(0));
@@ -242,7 +245,11 @@ export function MaruAmbientCraftLayer({
       <AnimView
         style={[
           styles.teaSteamWisp,
-          { left: Math.round(steam1Pt.x - 4), top: Math.round(steam1Pt.y - 26) },
+          {
+            left: Math.round(steam1Pt.x - 4),
+            top: Math.round(steam1Pt.y - 26),
+            backgroundColor: ambientColors.teaSteam.hex,
+          },
           steam1Style,
         ]}
         testID="phase2-maru-tea-steam-1"
@@ -250,7 +257,11 @@ export function MaruAmbientCraftLayer({
       <AnimView
         style={[
           styles.teaSteamWispShort,
-          { left: Math.round(steam2Pt.x - 3), top: Math.round(steam2Pt.y - 22) },
+          {
+            left: Math.round(steam2Pt.x - 3),
+            top: Math.round(steam2Pt.y - 22),
+            backgroundColor: ambientColors.teaSteamSoft.hex,
+          },
           steam2Style,
         ]}
         testID="phase2-maru-tea-steam-2"
@@ -262,7 +273,11 @@ export function MaruAmbientCraftLayer({
           <AnimView
             style={[
               styles.sunlightMote,
-              { left: Math.round(mote1Pt.x - 3), top: Math.round(mote1Pt.y - 3) },
+              {
+                left: Math.round(mote1Pt.x - 3),
+                top: Math.round(mote1Pt.y - 3),
+                backgroundColor: ambientColors.sunlightMote.hex,
+              },
               mote1Style,
             ]}
             testID="phase2-maru-sun-mote-1"
@@ -270,7 +285,11 @@ export function MaruAmbientCraftLayer({
           <AnimView
             style={[
               styles.sunlightMoteSmall,
-              { left: Math.round(mote2Pt.x - 2), top: Math.round(mote2Pt.y - 2) },
+              {
+                left: Math.round(mote2Pt.x - 2),
+                top: Math.round(mote2Pt.y - 2),
+                backgroundColor: ambientColors.sunlightMoteSoft.hex,
+              },
               mote2Style,
             ]}
             testID="phase2-maru-sun-mote-2"
@@ -550,6 +569,7 @@ export interface SlumberAtmosphereLayerProps {
   readonly viewportH: number;
   readonly quiet?: boolean;
   readonly reduceMotionOverride?: boolean;
+  readonly themeMode?: MidsThemeMode;
 }
 
 export function SlumberAtmosphereLayer({
@@ -558,8 +578,10 @@ export function SlumberAtmosphereLayer({
   viewportH,
   quiet = false,
   reduceMotionOverride,
+  themeMode = 'light',
 }: SlumberAtmosphereLayerProps) {
   const reduced = useCraftReduceMotion(reduceMotionOverride);
+  const ambientColors = getMidsTheme(themeMode).colors.ambient;
   const flowA = useRef<Animated.Value | null>(createAnimatedVal(0));
   const flowB = useRef<Animated.Value | null>(createAnimatedVal(0));
 
@@ -633,6 +655,7 @@ export function SlumberAtmosphereLayer({
                   left: Math.round(pt.x),
                   top: Math.round(pt.y),
                   height: idx % 2 === 0 ? 18 : 14,
+                  backgroundColor: ambientColors.rainStreak.hex,
                 },
                 animStyle,
               ]}
@@ -672,6 +695,7 @@ export function SlumberAtmosphereLayer({
                 left: Math.round(pt.x - 28),
                 top: Math.round(pt.y),
                 width: idx === 0 ? 58 : 48,
+                backgroundColor: ambientColors.windRibbon.hex,
               },
               animStyle,
             ]}

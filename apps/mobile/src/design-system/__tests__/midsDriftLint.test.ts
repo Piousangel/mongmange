@@ -1,4 +1,4 @@
-// MIDS v1.1 Fail-Before-Fix Design Drift Lint & SSOT Verification Suite.
+// MIDS v1.2 Fail-Before-Fix Design Drift Lint & SSOT Verification Suite.
 // Note: Lives under apps/mobile/src/ so zero raw Hangul string literals are used (i18n-static compliant).
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -206,6 +206,16 @@ describe('1. MIDS v1.0 Drift Scanner Negative Controls (4 Rules Fail-Before-Fix 
     expect(hits.filter((h) => h.rule === 'LEGACY_PALETTE_DRIFT').length).toBe(2);
   });
 
+  it('Rule 1 (v1.2): flags PHASE1_BRANCH_COLORS and INK_STONE_CATALOG.*.inkHex legacy references', () => {
+    const sample = [
+      'const c1 = PHASE1_BRANCH_COLORS.amber_teahouse;',
+      'const c2 = INK_STONE_CATALOG[selectedStone].inkHex;',
+      'const c3 = INK_STONE_CATALOG.indigo.inkHex;',
+    ].join('\n');
+    const hits = scanMidsDriftSource('SyntheticV12Legacy.tsx', sample);
+    expect(hits.filter((h) => h.rule === 'LEGACY_PALETTE_DRIFT').length).toBe(3);
+  });
+
   it('Rule 2 (v1.1): flags ternary branch magic numeric duration literals', () => {
     const sample = [
       'Animated.timing(a, { toValue: 1, duration: reduced ? fast : 220, useNativeDriver: true });',
@@ -213,6 +223,42 @@ describe('1. MIDS v1.0 Drift Scanner Negative Controls (4 Rules Fail-Before-Fix 
     ].join('\n');
     const hits = scanMidsDriftSource('SyntheticTernaryDuration.tsx', sample);
     expect(hits.filter((h) => h.rule === 'MAGIC_DURATION_EASING').length).toBe(2);
+  });
+
+  it('Rule 2 (v1.2 L-1): flags multiline ternary magic durations and Animated.delay numeric literals', () => {
+    const sample = [
+      'Animated.timing(a, {',
+      '  toValue: 1,',
+      '  duration: reduceMotion',
+      '    ? Math.round(fast * 0.5)',
+      '    : 260,',
+      '  useNativeDriver: true,',
+      '});',
+      'Animated.timing(b, {',
+      '  toValue: 1,',
+      '  duration: reduceMotion',
+      '    ? 180',
+      '    : MIDS_DURATIONS.crossfade,',
+      '  useNativeDriver: true,',
+      '});',
+      'Animated.delay(110);',
+      'Animated.delay(reduceMotion ? 30 : 120);',
+      'Animated.delay(baseMs + 80);',
+    ].join('\n');
+    const hits = scanMidsDriftSource('SyntheticMultilineAndDelay.tsx', sample);
+    const magicHits = hits.filter((h) => h.rule === 'MAGIC_DURATION_EASING');
+    expect(magicHits.length).toBe(5);
+  });
+
+  it('Rule 2 (v1.2 R2 L-1): flags leading-number Animated.delay(80 + base) and non-ternary duration arithmetic offsets', () => {
+    const sample = [
+      'Animated.delay(80 + baseDelay);',
+      'Animated.timing(a, { toValue: 1, duration: base + 120, useNativeDriver: true });',
+      'Animated.timing(b, { toValue: 1, duration: 120 + base, useNativeDriver: true });',
+    ].join('\n');
+    const hits = scanMidsDriftSource('SyntheticArithOffset.tsx', sample);
+    const magicHits = hits.filter((h) => h.rule === 'MAGIC_DURATION_EASING');
+    expect(magicHits.length).toBe(3);
   });
 
   it('Positive Control: ignores comments and passes clean MIDS token/motion consumer code with 0 violations', () => {
@@ -238,9 +284,9 @@ describe('1. MIDS v1.0 Drift Scanner Negative Controls (4 Rules Fail-Before-Fix 
   });
 });
 
-describe('2. MIDS v1.1 Foundation Tokens & Contrast SSOT', () => {
+describe('2. MIDS v1.2 Foundation Tokens & Contrast SSOT', () => {
   it('verifies OKLCH metadata, sRGB Hex, WCAG AAA (>= 7.0:1) text/accent/state & SC 1.4.11 (>= 3.0:1) borders in Light and Dark themes', () => {
-    expect(MIDS_VERSION).toBe('1.1.0');
+    expect(MIDS_VERSION).toBe('1.2.0');
     expect(MIDS_TOUCH_MIN).toBe(44);
     expect(MIDS_THEME_MODES).toEqual(['light', 'dark']);
 
@@ -300,9 +346,47 @@ describe('2. MIDS v1.1 Foundation Tokens & Contrast SSOT', () => {
         expect(palette.ambient[k].oklch.startsWith('oklch(')).toBe(true);
         expect(palette.ambient[k].hex.startsWith('rgba(')).toBe(true);
       }
+
+      // MIDS v1.2 first-meeting scroll craft ambient tokens carry valid OKLCH metadata in both themes
+      const v12AmbientKeys = [
+        'scrollRollerWood',
+        'scrollRollerCap',
+        'mongCheekBlush',
+        'scrollRippleWash',
+        'scrollStageAura',
+      ] as const;
+      for (const k of v12AmbientKeys) {
+        expect(palette.ambient[k].oklch.startsWith('oklch(')).toBe(true);
+      }
     }
 
-    // MIDS v1.1 living-motion duration tokens exist and are finite positive numbers
+    // Round 2 QA L-2: Dark 3-layer transient alpha peak (overlay over #2E384D + teaWarmthHalo peak 0.28 + innerHighlight 6%) clears AAA >= 7.0:1
+    const blendRgb = (
+      fg: readonly [number, number, number],
+      alpha: number,
+      bg: readonly [number, number, number],
+    ): readonly [number, number, number] => [
+      fg[0] * alpha + bg[0] * (1 - alpha),
+      fg[1] * alpha + bg[1] * (1 - alpha),
+      fg[2] * alpha + bg[2] * (1 - alpha),
+    ];
+    const relLumRgb = (rgb: readonly [number, number, number]) =>
+      0.2126 * srgbToLinear(rgb[0]) +
+      0.7152 * srgbToLinear(rgb[1]) +
+      0.0722 * srgbToLinear(rgb[2]);
+    const contrastRgb = (a: readonly [number, number, number], b: readonly [number, number, number]) => {
+      const l1 = relLumRgb(a);
+      const l2 = relLumRgb(b);
+      return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    };
+    const darkOverlayOverWorst = blendRgb([22, 29, 46], 0.98, hexToRgb('#2E384D'));
+    const darkHaloAlpha = MIDS_COLORS.dark.ambient.teaWarmthHalo.alpha ?? 0;
+    const afterGlowPeak = blendRgb([243, 237, 224], darkHaloAlpha * 0.28, darkOverlayOverWorst);
+    const afterInnerHl = blendRgb([243, 237, 224], 0.06, afterGlowPeak);
+    expect(contrastRgb(hexToRgb(MIDS_COLORS.dark.accent.vermilion.hex), afterInnerHl)).toBeGreaterThanOrEqual(7.0);
+    expect(contrastRgb(hexToRgb(MIDS_COLORS.dark.accent.pine.hex), afterInnerHl)).toBeGreaterThanOrEqual(7.0);
+
+    // MIDS v1.1 + v1.2 duration tokens exist and are finite positive numbers
     expect(MIDS_DURATIONS.auraSettleTail).toBe(80);
     expect(MIDS_DURATIONS.bojagiDepartDelay).toBe(110);
     expect(MIDS_DURATIONS.staggerReducedCap).toBe(200);
@@ -313,6 +397,21 @@ describe('2. MIDS v1.1 Foundation Tokens & Contrast SSOT', () => {
     expect(MIDS_DURATIONS.bojagiDepartLift).toBe(280);
     expect(MIDS_DURATIONS.refreshmentHaloFade).toBe(340);
     expect(MIDS_DURATIONS.diurnalBreathHalfMin).toBe(800);
+    expect(MIDS_DURATIONS.webCopyRetrigger).toBe(20);
+    expect(MIDS_DURATIONS.scrollExitDelayReduced).toBe(30);
+    expect(MIDS_DURATIONS.scrollStretchDelay).toBe(80);
+    expect(MIDS_DURATIONS.scrollExitDelayNormal).toBe(120);
+    expect(MIDS_DURATIONS.scrollExitFadeMin).toBe(120);
+    expect(MIDS_DURATIONS.refreshmentOfferSettle).toBe(210);
+    expect(MIDS_DURATIONS.scrollEarPerkRise).toBe(210);
+    expect(MIDS_DURATIONS.scrollTeaBounceRise).toBe(210);
+    expect(MIDS_DURATIONS.scrollEarPerkSettle).toBe(240);
+    expect(MIDS_DURATIONS.scrollTeaBounceSettle).toBe(260);
+    expect(MIDS_DURATIONS.webCopyCheckDraw).toBe(340);
+    expect(MIDS_DURATIONS.webHeroCooldown).toBe(420);
+    expect(MIDS_DURATIONS.webRevealFade).toBe(520);
+    expect(MIDS_DURATIONS.webToastReset).toBe(2800);
+    expect(MIDS_DURATIONS.webGreetingHold).toBe(4600);
   });
 
   it('provides 5 component states, 4pt spacing grid, organic radius, typography hierarchy, and adversarial fallback', () => {
@@ -458,7 +557,7 @@ describe('3. MIDS v1.0 Motion & Staging Grammar SSOT', () => {
   });
 });
 
-describe('4. Live MIDS Consumer Files Drift Audit (0 Violations Required)', () => {
+describe('4. Live MIDS Consumer Files Drift Audit (0 Violations Required — All 13 Files)', () => {
   const TARGET_FILES = [
     { rel: 'design-system/midsMotion.ts', allowMotionTokensFile: true },
     { rel: 'screens/phase2/NightInkstoneRitualView.tsx', allowMotionTokensFile: false },
@@ -468,6 +567,11 @@ describe('4. Live MIDS Consumer Files Drift Audit (0 Violations Required)', () =
     { rel: 'raising/HanjiDreamPostcardSheet.tsx', allowMotionTokensFile: false },
     { rel: 'raising/HanjiMemoryArchiveSheet.tsx', allowMotionTokensFile: false },
     { rel: 'raising/LivingStagingOverlay.tsx', allowMotionTokensFile: false },
+    { rel: 'screens/phase1/BojagiOutingView.tsx', allowMotionTokensFile: false },
+    { rel: 'screens/phase1/InkSealAlbumSheet.tsx', allowMotionTokensFile: false },
+    { rel: 'screens/phase1/RefreshmentCareSheet.tsx', allowMotionTokensFile: false },
+    { rel: 'screens/phase1/GrowthBranchesView.tsx', allowMotionTokensFile: false },
+    { rel: 'raising/FirstMeetingScrollOverlay.tsx', allowMotionTokensFile: false },
   ] as const;
 
   for (const target of TARGET_FILES) {

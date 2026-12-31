@@ -13,6 +13,7 @@ import {
   MIDS_SPACING,
   getMidsTheme,
   resolveMidsMotionSpec,
+  type MidsThemeBundle,
   type MidsThemeMode,
 } from '../design-system';
 import { getLocale, tIn, type Locale } from '../i18n';
@@ -34,7 +35,27 @@ import {
   HANJI_ARCHIVE_DEFAULT_PAGE_SIZE,
   buildHanjiMemoryArchive,
   type HanjiArchiveCategory,
+  type HanjiArchiveItem,
 } from './hanjiMemoryArchive';
+
+function resolveArchiveItemAccentHex(
+  subKind: HanjiArchiveItem['subKind'],
+  theme: MidsThemeBundle,
+): string {
+  switch (subKind) {
+    case 'night_ritual':
+    case 'weather_mood':
+      return theme.stones.indigo.hex;
+    case 'solar_term':
+      return theme.stones.celadon.hex;
+    case 'mungsil_visit':
+      return theme.stones.ochre.hex;
+    case 'outing_postcard':
+      return theme.colors.accent.ember.hex;
+    case 'ink_seal':
+      return theme.colors.accent.vermilion.hex;
+  }
+}
 import { computeSealStampPhysics } from './livingMotion';
 import { HanjiPageUnfoldStage, HanjiStaggerItem } from './LivingStagingOverlay';
 import type { NightRitualEntry } from './nightRitualBridge';
@@ -378,7 +399,12 @@ export function HanjiMemoryArchiveSheet({
                     style={[styles.timelineMat, depthStyles.ribbonOuter]}
                     testID={`phase6-archive-item-${item.id}`}
                   >
-                    <View style={[styles.itemAccentBar, { backgroundColor: item.accentHex }]} />
+                    <View
+                      style={[
+                        styles.itemAccentBar,
+                        { backgroundColor: resolveArchiveItemAccentHex(item.subKind, midsTheme) },
+                      ]}
+                    />
                     <View style={styles.itemBodyCol}>
                       <View style={styles.itemMetaRow}>
                         <KText style={styles.itemCatTag} numberOfLines={1}>

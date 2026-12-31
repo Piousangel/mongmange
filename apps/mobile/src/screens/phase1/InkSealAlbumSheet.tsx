@@ -4,18 +4,24 @@
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  getMidsTheme,
+  resolveMidsMotionSpec,
+  type MidsThemeBundle,
+  type MidsThemeMode,
+} from '../../design-system';
 import { getLocale, t, type Locale } from '../../i18n';
 import {
   INK_SEALS_CATALOG,
   INK_SEALS_LIST,
   INK_SEAL_CATEGORIES,
-  STAMP_VERMILION_HEX,
   getInkSealCategoryLabel,
   getInkSealHint,
   getInkSealNote,
   getInkSealTitle,
   getUnlockedInkSealList,
   type InkSealId,
+  type InkSealPaletteToken,
   type InkSealState,
 } from '../../raising';
 import {
@@ -23,9 +29,23 @@ import {
   SealStampLivingOverlay,
 } from '../../raising/LivingStagingOverlay';
 import { KText, SANS, SERIF, track } from '../../ui/type';
-import { HANJI_DEPTH_STYLES } from '../phase2/AmbientCraftLayers';
+import { getHanjiDepthStyles } from '../phase2/AmbientCraftLayers';
 import { phase2Sensory } from '../phase2/phase2Sensory';
-import { PHASE1_PALETTE } from './phase1Assets';
+
+function resolveSealPigmentHex(token: InkSealPaletteToken, theme: MidsThemeBundle): string {
+  switch (token) {
+    case 'vermilion':
+      return theme.colors.accent.vermilion.hex;
+    case 'sumi':
+      return theme.colors.ink.primary.hex;
+    case 'celadon':
+      return theme.stones.celadon.hex;
+    case 'indigo':
+      return theme.stones.indigo.hex;
+    case 'amber':
+      return theme.stones.ochre.hex;
+  }
+}
 
 export interface InkSealAlbumSheetProps {
   readonly inkSeals: InkSealState;
@@ -34,6 +54,7 @@ export interface InkSealAlbumSheetProps {
   readonly quiet?: boolean;
   readonly audioEnabled?: boolean;
   readonly hapticsEnabled?: boolean;
+  readonly themeMode?: MidsThemeMode;
   readonly onBackToMaru: () => void;
 }
 
@@ -44,10 +65,16 @@ export function InkSealAlbumSheet({
   quiet = false,
   audioEnabled = true,
   hapticsEnabled = true,
+  themeMode = 'light',
   onBackToMaru,
 }: InkSealAlbumSheetProps) {
   const insets = useSafeAreaInsets();
   const activeLocale = locale ?? getLocale();
+  const midsTheme = getMidsTheme(themeMode);
+  const styles = SEAL_ALBUM_STYLES_BY_THEME[midsTheme.mode];
+  const depthStyles = getHanjiDepthStyles(midsTheme.mode);
+  const motionSpec = resolveMidsMotionSpec('sealStamp', { reduceMotion, quietMode: quiet });
+  const effectiveHaptics = hapticsEnabled && motionSpec.hapticsAllowed;
   const topOffset = Math.max(insets.top + 10, 58);
   const bottomOffset = Math.max(insets.bottom + 14, 38);
 
@@ -73,14 +100,14 @@ export function InkSealAlbumSheet({
     <View style={styles.root} testID="phase4-ink-seal-album">
       {/* 상단 비-폼 이중 먹선 한지 머리글 (top >= 58px) */}
       <View style={[styles.topHeaderWrap, { paddingTop: topOffset }]} testID="phase4-seals-top-hud">
-        <View style={[styles.headerOuter, HANJI_DEPTH_STYLES.ribbonOuter]}>
-          <View style={[styles.headerInner, HANJI_DEPTH_STYLES.innerHighlight]}>
+        <View style={[styles.headerOuter, depthStyles.ribbonOuter]}>
+          <View style={[styles.headerInner, depthStyles.innerHighlight]}>
             <Pressable
               onPress={() => {
                 phase2Sensory.triggerSensory('gentle_touch', {
                   quiet: quiet || reduceMotion,
                   audioEnabled,
-                  hapticsEnabled,
+                  hapticsEnabled: effectiveHaptics,
                 });
                 onBackToMaru();
               }}
@@ -140,7 +167,7 @@ export function InkSealAlbumSheet({
                           phase2Sensory.triggerSensory(unlocked ? 'seal_stamp' : 'gentle_touch', {
                             quiet: quiet || reduceMotion,
                             audioEnabled,
-                            hapticsEnabled,
+                            hapticsEnabled: effectiveHaptics,
                           });
                           setSelectedId(spec.id);
                           if (unlocked) {
@@ -163,9 +190,13 @@ export function InkSealAlbumSheet({
                               pulseKey={stampPulseKey}
                               quiet={quiet}
                               reduceMotion={reduceMotion}
+                              themeMode={midsTheme.mode}
                             >
                               <View
-                                style={[styles.sealStamp, { backgroundColor: spec.inkHex }]}
+                                style={[
+                                  styles.sealStamp,
+                                  { backgroundColor: resolveSealPigmentHex(spec.paletteToken, midsTheme) },
+                                ]}
                                 testID={`phase4-seal-emblem-unlocked-${spec.id}`}
                               >
                                 <View style={styles.sealStampInner}>
@@ -177,7 +208,10 @@ export function InkSealAlbumSheet({
                             </SealStampLivingOverlay>
                           ) : (
                             <View
-                              style={[styles.sealStamp, { backgroundColor: spec.inkHex }]}
+                              style={[
+                                styles.sealStamp,
+                                { backgroundColor: resolveSealPigmentHex(spec.paletteToken, midsTheme) },
+                              ]}
                               testID={`phase4-seal-emblem-unlocked-${spec.id}`}
                             >
                               <View style={styles.sealStampInner}>
@@ -219,8 +253,8 @@ export function InkSealAlbumSheet({
         style={[styles.detailFooter, { paddingBottom: bottomOffset }]}
         testID="phase4-seal-detail-ribbon"
       >
-        <View style={[styles.detailOuter, HANJI_DEPTH_STYLES.dockOuter]}>
-          <View style={[styles.detailInner, HANJI_DEPTH_STYLES.innerHighlight]}>
+        <View style={[styles.detailOuter, depthStyles.dockOuter]}>
+          <View style={[styles.detailInner, depthStyles.innerHighlight]}>
             <View style={styles.detailTopRow}>
               <KText style={styles.detailTitle} serif="title" numberOfLines={1}>
                 {selectedUnlocked ? `${selectedSpec.glyph} · ${selectedTitle}` : selectedTitle}
@@ -244,219 +278,229 @@ export function InkSealAlbumSheet({
   );
 }
 
-const styles = StyleSheet.create({
-  root: {
-    flex: 1,
-    backgroundColor: PHASE1_PALETTE.hanji,
-  },
-  topHeaderWrap: {
-    paddingHorizontal: 14,
-    paddingBottom: 6,
-    backgroundColor: PHASE1_PALETTE.hanji,
-  },
-  headerOuter: {
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: PHASE1_PALETTE.inkRule,
-    paddingVertical: 2,
-  },
-  headerInner: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: PHASE1_PALETTE.inkRuleSoft,
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingVertical: 4,
-    paddingRight: 10,
-    gap: 8,
-  },
-  backBtn: {
-    minWidth: 44,
-    minHeight: 44,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 8,
-    borderRightWidth: StyleSheet.hairlineWidth,
-    borderRightColor: PHASE1_PALETTE.inkRule,
-  },
-  backText: {
-    fontFamily: SANS,
-    fontSize: 12,
-    fontWeight: '700',
-    color: PHASE1_PALETTE.ink,
-  },
-  headerTitleCol: {
-    flex: 1,
-    minWidth: 0,
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  headerTitle: {
-    fontFamily: SERIF,
-    fontSize: 15,
-    color: PHASE1_PALETTE.ink,
-    letterSpacing: track.serif(15),
-  },
-  headerCount: {
-    fontFamily: SANS,
-    fontSize: 12,
-    fontWeight: '700',
-    color: STAMP_VERMILION_HEX,
-  },
-  scroll: {
-    flex: 1,
-  },
-  scrollContent: {
-    paddingHorizontal: 14,
-    paddingTop: 4,
-    paddingBottom: 14,
-    gap: 10,
-  },
-  categorySection: {
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: PHASE1_PALETTE.inkRule,
-    paddingVertical: 6,
-    gap: 6,
-  },
-  categoryHeading: {
-    fontFamily: SERIF,
-    fontSize: 13,
-    color: PHASE1_PALETTE.ink,
-    letterSpacing: track.serif(13),
-    paddingHorizontal: 2,
-  },
-  gridRow: {
-    flexDirection: 'row',
-    alignItems: 'stretch',
-  },
-  cellWrap: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'stretch',
-    minWidth: 0,
-  },
-  vertRule: {
-    width: StyleSheet.hairlineWidth,
-    backgroundColor: PHASE1_PALETTE.inkRuleSoft,
-    marginVertical: 6,
-  },
-  sealCell: {
-    flex: 1,
-    minWidth: 44,
-    minHeight: 84,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 6,
-    paddingHorizontal: 4,
-    gap: 6,
-    borderBottomWidth: 1,
-    borderBottomColor: 'transparent',
-  },
-  sealCellSelected: {
-    borderBottomColor: STAMP_VERMILION_HEX,
-  },
-  sealStamp: {
-    width: 44,
-    height: 44,
-    borderRadius: 3,
-    padding: 3,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sealStampInner: {
-    flex: 1,
-    width: '100%',
-    borderWidth: 1,
-    borderColor: PHASE1_PALETTE.sealBorder,
-    borderRadius: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  sealGlyph: {
-    fontFamily: SERIF,
-    fontSize: 14,
-    color: PHASE1_PALETTE.sealText,
-    letterSpacing: 1,
-  },
-  sealEmpty: {
-    width: 44,
-    height: 44,
-    borderRadius: 3,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: PHASE1_PALETTE.inkRule,
-    backgroundColor: 'rgba(43, 36, 30, 0.03)',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 2,
-  },
-  sealEmptyText: {
-    fontFamily: SANS,
-    fontSize: 10,
-    fontWeight: '600',
-    color: PHASE1_PALETTE.inkSub,
-  },
-  sealTitle: {
-    fontFamily: SANS,
-    fontSize: 11,
-    fontWeight: '700',
-    color: PHASE1_PALETTE.ink,
-    textAlign: 'center',
-  },
-  sealTitleLocked: {
-    fontWeight: '600',
-    color: PHASE1_PALETTE.inkSub,
-  },
-  detailFooter: {
-    paddingHorizontal: 14,
-    paddingTop: 6,
-    backgroundColor: PHASE1_PALETTE.hanji,
-  },
-  detailOuter: {
-    backgroundColor: PHASE1_PALETTE.hanjiSolid,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: PHASE1_PALETTE.inkRule,
-    paddingVertical: 2,
-  },
-  detailInner: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: PHASE1_PALETTE.inkRuleSoft,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    gap: 4,
-  },
-  detailTopRow: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-    justifyContent: 'space-between',
-    gap: 8,
-  },
-  detailTitle: {
-    flex: 1,
-    fontFamily: SERIF,
-    fontSize: 14,
-    color: PHASE1_PALETTE.ink,
-    letterSpacing: track.serif(14),
-  },
-  detailStatus: {
-    fontFamily: SANS,
-    fontSize: 11,
-    fontWeight: '600',
-    color: PHASE1_PALETTE.inkSub,
-  },
-  detailStatusUnlocked: {
-    color: STAMP_VERMILION_HEX,
-    fontWeight: '700',
-  },
-  detailLine: {
-    fontFamily: SANS,
-    fontSize: 12,
-    lineHeight: 18,
-    color: PHASE1_PALETTE.ink,
-  },
-});
+function createSealAlbumStyles(mode: MidsThemeMode) {
+  const { colors } = getMidsTheme(mode);
+  return StyleSheet.create({
+    root: {
+      flex: 1,
+      backgroundColor: colors.surface.paper.hex,
+    },
+    topHeaderWrap: {
+      paddingHorizontal: 14,
+      paddingBottom: 6,
+      backgroundColor: colors.surface.paper.hex,
+    },
+    headerOuter: {
+      borderTopWidth: 1,
+      borderBottomWidth: 1,
+      borderColor: colors.border.rule.hex,
+      paddingVertical: 2,
+    },
+    headerInner: {
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.border.hairline.hex,
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingVertical: 4,
+      paddingRight: 10,
+      gap: 8,
+    },
+    backBtn: {
+      minWidth: 44,
+      minHeight: 44,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingHorizontal: 8,
+      borderRightWidth: StyleSheet.hairlineWidth,
+      borderRightColor: colors.border.rule.hex,
+    },
+    backText: {
+      fontFamily: SANS,
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.ink.primary.hex,
+    },
+    headerTitleCol: {
+      flex: 1,
+      minWidth: 0,
+      flexDirection: 'row',
+      alignItems: 'baseline',
+      justifyContent: 'space-between',
+      gap: 8,
+    },
+    headerTitle: {
+      fontFamily: SERIF,
+      fontSize: 15,
+      color: colors.ink.primary.hex,
+      letterSpacing: track.serif(15),
+    },
+    headerCount: {
+      fontFamily: SANS,
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.accent.vermilion.hex,
+    },
+    scroll: {
+      flex: 1,
+    },
+    scrollContent: {
+      paddingHorizontal: 14,
+      paddingTop: 4,
+      paddingBottom: 14,
+      gap: 10,
+    },
+    categorySection: {
+      borderTopWidth: 1,
+      borderBottomWidth: 1,
+      borderColor: colors.border.rule.hex,
+      paddingVertical: 6,
+      gap: 6,
+    },
+    categoryHeading: {
+      fontFamily: SERIF,
+      fontSize: 13,
+      color: colors.ink.primary.hex,
+      letterSpacing: track.serif(13),
+      paddingHorizontal: 2,
+    },
+    gridRow: {
+      flexDirection: 'row',
+      alignItems: 'stretch',
+    },
+    cellWrap: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'stretch',
+      minWidth: 0,
+    },
+    vertRule: {
+      width: StyleSheet.hairlineWidth,
+      backgroundColor: colors.border.hairline.hex,
+      marginVertical: 6,
+    },
+    sealCell: {
+      flex: 1,
+      minWidth: 44,
+      minHeight: 84,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: 6,
+      paddingHorizontal: 4,
+      gap: 6,
+      borderBottomWidth: 1,
+      borderBottomColor: 'transparent',
+    },
+    sealCellSelected: {
+      borderBottomColor: colors.accent.vermilion.hex,
+    },
+    sealStamp: {
+      width: 44,
+      height: 44,
+      borderRadius: 3,
+      padding: 3,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    sealStampInner: {
+      flex: 1,
+      width: '100%',
+      borderWidth: 1,
+      borderColor: colors.border.sealInner.hex,
+      borderRadius: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    sealGlyph: {
+      fontFamily: SERIF,
+      fontSize: 14,
+      color: colors.ink.onAccent.hex,
+      letterSpacing: 1,
+    },
+    sealEmpty: {
+      width: 44,
+      height: 44,
+      borderRadius: 3,
+      borderWidth: 1,
+      borderStyle: 'dashed',
+      borderColor: colors.border.default.hex,
+      backgroundColor: colors.surface.inkwell.hex,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: 2,
+    },
+    sealEmptyText: {
+      fontFamily: SANS,
+      fontSize: 10,
+      fontWeight: '600',
+      color: colors.ink.secondary.hex,
+    },
+    sealTitle: {
+      fontFamily: SANS,
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.ink.primary.hex,
+      textAlign: 'center',
+    },
+    sealTitleLocked: {
+      fontWeight: '600',
+      color: colors.ink.secondary.hex,
+    },
+    detailFooter: {
+      paddingHorizontal: 14,
+      paddingTop: 6,
+      backgroundColor: colors.surface.paper.hex,
+    },
+    detailOuter: {
+      backgroundColor: colors.surface.ribbonSolid.hex,
+      borderTopWidth: 1,
+      borderBottomWidth: 1,
+      borderColor: colors.border.rule.hex,
+      paddingVertical: 2,
+    },
+    detailInner: {
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.border.hairline.hex,
+      paddingHorizontal: 12,
+      paddingVertical: 10,
+      gap: 4,
+    },
+    detailTopRow: {
+      flexDirection: 'row',
+      alignItems: 'baseline',
+      justifyContent: 'space-between',
+      gap: 8,
+    },
+    detailTitle: {
+      flex: 1,
+      fontFamily: SERIF,
+      fontSize: 14,
+      color: colors.ink.primary.hex,
+      letterSpacing: track.serif(14),
+    },
+    detailStatus: {
+      fontFamily: SANS,
+      fontSize: 11,
+      fontWeight: '600',
+      color: colors.ink.secondary.hex,
+    },
+    detailStatusUnlocked: {
+      color: colors.accent.vermilion.hex,
+      fontWeight: '700',
+    },
+    detailLine: {
+      fontFamily: SANS,
+      fontSize: 12,
+      lineHeight: 18,
+      color: colors.ink.primary.hex,
+    },
+  });
+}
+
+const SEAL_ALBUM_STYLES_BY_THEME: Readonly<
+  Record<MidsThemeMode, ReturnType<typeof createSealAlbumStyles>>
+> = {
+  light: createSealAlbumStyles('light'),
+  dark: createSealAlbumStyles('dark'),
+};

@@ -12,6 +12,8 @@ const { renderToStaticMarkup } = createRequire(import.meta.url)('react-dom/serve
   renderToStaticMarkup: (element: React.ReactElement) => string;
 };
 
+const capturedPressHandlers = new Map<string, () => void>();
+
 vi.mock('react-native', () => {
   const flatten = (style: unknown): Record<string, unknown> => {
     if (!style) return {};
@@ -21,6 +23,9 @@ vi.mock('react-native', () => {
   const renderEl =
     (tag: string) =>
     ({ children, testID, style, accessibilityState, ...rest }: Record<string, unknown>) => {
+      if (typeof testID === 'string' && typeof rest.onPress === 'function') {
+        capturedPressHandlers.set(testID, rest.onPress as () => void);
+      }
       const resolvedStyle = typeof style === 'function' ? style({ pressed: false }) : style;
       const flat = flatten(resolvedStyle);
       const a11yState = (accessibilityState ?? {}) as Record<string, unknown>;
@@ -129,11 +134,14 @@ vi.mock('../../screens/phase2/phase2Assets', async (importOriginal) => {
 
 import { setLanguagePref } from '../../i18n';
 import {
+  FIRST_MEETING_STORAGE_KEY,
   createInitialPhase1RaisingState,
+  createRitualChoreographer,
   evaluateGrowthState,
   getOutingStatus,
   scheduleDayFriendVisits,
 } from '../../raising';
+import { FirstMeetingScrollOverlay } from '../../raising/FirstMeetingScrollOverlay';
 import { HanjiDreamPostcardSheet } from '../../raising/HanjiDreamPostcardSheet';
 import { HanjiMemoryArchiveSheet } from '../../raising/HanjiMemoryArchiveSheet';
 import {
@@ -141,7 +149,12 @@ import {
   MaruPetLivingOverlay,
   SealStampLivingOverlay,
 } from '../../raising/LivingStagingOverlay';
+import { BojagiOutingView, OutingReturnPostcardView } from '../../screens/phase1/BojagiOutingView';
+import { GrowthBranchesView } from '../../screens/phase1/GrowthBranchesView';
+import { InkSealAlbumSheet } from '../../screens/phase1/InkSealAlbumSheet';
 import { MaruHomeView } from '../../screens/phase1/MaruHomeView';
+import { RefreshmentCareSheet } from '../../screens/phase1/RefreshmentCareSheet';
+import { MaruAmbientCraftLayer, SlumberAtmosphereLayer } from '../../screens/phase2/AmbientCraftLayers';
 import { NightHanjiSlumberView } from '../../screens/phase2/NightHanjiSlumberView';
 import { NightInkstoneRitualView } from '../../screens/phase2/NightInkstoneRitualView';
 import { MIDS_COLORS, MIDS_COMPONENT_STATES, MIDS_STONE_INKS } from '../index';
@@ -150,6 +163,7 @@ const HANGUL_RE = /[\uAC00-\uD7A3]/;
 
 afterEach(() => {
   setLanguagePref('system');
+  capturedPressHandlers.clear();
 });
 
 describe('MIDS v1.0 NightInkstoneRitualView Integration', () => {
@@ -441,5 +455,288 @@ describe('MIDS v1.1 Phase 1/8/9 5-Screen Migration & Theme Parity', () => {
     const shellSrc = readFileSync(path.join(MOBILE_SRC, 'screens/phase1/Phase1RaisingShell.tsx'), 'utf8');
     const themeModeMatches = shellSrc.match(/themeMode=\{nightThemeMode\}/g) ?? [];
     expect(themeModeMatches.length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe('MIDS v1.2 Remaining 5 Auxiliary Sheets + Sprint 2 Low (L-2 / L-3) Parity', () => {
+  it('renders BojagiOutingView, OutingReturnPostcardView, InkSealAlbumSheet, RefreshmentCareSheet, GrowthBranchesView, and FirstMeetingScrollOverlay in Light & Dark modes with 0 Hangul in locale=en', () => {
+    setLanguagePref('en');
+    const state = createInitialPhase1RaisingState();
+    const nowMs = Date.UTC(2026, 11, 31, 12, 0, 0);
+    const growth = evaluateGrowthState({
+      cumulativeDays: 5,
+      affinity: state.care.affinity,
+      previousStage: state.growthStage,
+      lockedBranch: state.lockedBranch,
+      seasonalBranchOverride: state.seasonalBranchOverride,
+    });
+    const dayVisits = scheduleDayFriendVisits({
+      ledger: state.friendVisits,
+      recentRefreshmentId: null,
+      companionMeetCounts: state.outingArchive.companionMeetCounts,
+      nowMs,
+      tzOffsetMin: 540,
+      quiet: false,
+    });
+    const outingStatus = getOutingStatus(state.activeOuting, nowMs);
+
+    // 1) BojagiOutingView & OutingReturnPostcardView Dark mode
+    const bojagiDarkHtml = renderToStaticMarkup(
+      React.createElement(BojagiOutingView, {
+        outingStatus,
+        outingArchive: state.outingArchive,
+        themeMode: 'dark',
+        locale: 'en',
+        onDepartOuting: () => undefined,
+        onClaimOuting: () => undefined,
+        onOpenPostcard: () => undefined,
+        onBackToMaru: () => undefined,
+      }),
+    );
+    expect(bojagiDarkHtml).toContain(`data-bg="${MIDS_COLORS.dark.surface.paper.hex}"`);
+    expect(bojagiDarkHtml).toContain(MIDS_COLORS.dark.surface.innerHighlight.hex);
+    expect(bojagiDarkHtml).not.toContain(MIDS_COLORS.light.surface.innerHighlight.hex);
+    expect(bojagiDarkHtml).not.toMatch(HANGUL_RE);
+
+    const postcardDarkHtml = renderToStaticMarkup(
+      React.createElement(OutingReturnPostcardView, {
+        receipt: null,
+        fallbackDestinationId: 'gyeongju',
+        themeMode: 'dark',
+        locale: 'en',
+        onKeepPostcard: () => undefined,
+      }),
+    );
+    expect(postcardDarkHtml).toContain(`data-bg="${MIDS_COLORS.dark.surface.paper.hex}"`);
+    expect(postcardDarkHtml).toContain(MIDS_COLORS.dark.surface.innerHighlight.hex);
+    expect(postcardDarkHtml).not.toContain(MIDS_COLORS.light.surface.innerHighlight.hex);
+    expect(postcardDarkHtml).not.toMatch(HANGUL_RE);
+
+    // 2) InkSealAlbumSheet Dark mode
+    const sealsDarkHtml = renderToStaticMarkup(
+      React.createElement(InkSealAlbumSheet, {
+        inkSeals: {
+          ...state.inkSeals,
+          unlockedAtById: { seal_season_first_breeze: nowMs },
+        },
+        themeMode: 'dark',
+        locale: 'en',
+        onBackToMaru: () => undefined,
+      }),
+    );
+    expect(sealsDarkHtml).toContain(`data-bg="${MIDS_COLORS.dark.surface.paper.hex}"`);
+    expect(sealsDarkHtml).toContain(MIDS_COLORS.dark.surface.innerHighlight.hex);
+    expect(sealsDarkHtml).not.toContain(MIDS_COLORS.light.surface.innerHighlight.hex);
+    expect(sealsDarkHtml).not.toMatch(HANGUL_RE);
+
+    // 3) RefreshmentCareSheet Dark mode (including reduceMotion glow token)
+    const sheetDarkHtml = renderToStaticMarkup(
+      React.createElement(RefreshmentCareSheet, {
+        teaAroma: 2,
+        heartWarmth: 2,
+        recentRefreshmentId: 'yuja_tea',
+        dayVisits,
+        reactionLine: null,
+        reduceMotion: true,
+        themeMode: 'dark',
+        locale: 'en',
+        onServeRefreshment: () => undefined,
+        onGentleCare: () => undefined,
+        onClose: () => undefined,
+      }),
+    );
+    expect(sheetDarkHtml).toContain(`data-bg="${MIDS_COLORS.dark.surface.overlay.hex}"`);
+    expect(sheetDarkHtml).toContain(MIDS_COLORS.dark.ambient.teaWarmthHalo.hex);
+    expect(sheetDarkHtml).not.toContain(MIDS_COLORS.light.surface.innerHighlight.hex);
+    expect(sheetDarkHtml).not.toMatch(HANGUL_RE);
+
+    // 4) GrowthBranchesView Dark mode
+    const growthDarkHtml = renderToStaticMarkup(
+      React.createElement(GrowthBranchesView, {
+        growth,
+        friendVisits: state.friendVisits,
+        outingArchive: state.outingArchive,
+        themeMode: 'dark',
+        locale: 'en',
+        onSwitchSeasonalBranch: () => undefined,
+        onGreetVisitor: () => undefined,
+        onBackToMaru: () => undefined,
+      }),
+    );
+    expect(growthDarkHtml).toContain(`data-bg="${MIDS_COLORS.dark.surface.paper.hex}"`);
+    expect(growthDarkHtml).toContain(`data-bg="${MIDS_STONE_INKS.dark.ochre.hex}"`);
+    expect(growthDarkHtml).not.toContain(MIDS_COLORS.light.surface.innerHighlight.hex);
+    expect(growthDarkHtml).not.toMatch(HANGUL_RE);
+
+    // 5) FirstMeetingScrollOverlay Dark mode
+    const memStore = new Map<string, string>();
+    const kv = {
+      getString: (k: string) => memStore.get(k),
+      set: (k: string, v: string) => {
+        memStore.set(k, v);
+      },
+      remove: (k: string) => {
+        memStore.delete(k);
+      },
+    };
+    const scrollDarkHtml = renderToStaticMarkup(
+      React.createElement(FirstMeetingScrollOverlay, {
+        storage: kv,
+        themeMode: 'dark',
+        locale: 'en',
+      }),
+    );
+    expect(scrollDarkHtml).toContain(`data-bg="${MIDS_COLORS.dark.surface.ribbonSolid.hex}"`);
+    expect(scrollDarkHtml).toContain(`data-bg="${MIDS_COLORS.dark.surface.inkwell.hex}"`);
+    expect(scrollDarkHtml).not.toMatch(HANGUL_RE);
+
+    // L-2: MaruAmbientCraftLayer & SlumberAtmosphereLayer propagate dark ambient tokens
+    const maruAmbDarkHtml = renderToStaticMarkup(
+      React.createElement(MaruAmbientCraftLayer, {
+        viewportW: 390,
+        viewportH: 844,
+        themeMode: 'dark',
+      }),
+    );
+    expect(maruAmbDarkHtml).toContain(MIDS_COLORS.dark.ambient.teaSteam.hex);
+    expect(maruAmbDarkHtml).toContain(MIDS_COLORS.dark.ambient.sunlightMote.hex);
+
+    const slumberRainDarkHtml = renderToStaticMarkup(
+      React.createElement(SlumberAtmosphereLayer, {
+        ambientId: 'eaves_rain',
+        viewportW: 390,
+        viewportH: 844,
+        themeMode: 'dark',
+      }),
+    );
+    expect(slumberRainDarkHtml).toContain(MIDS_COLORS.dark.ambient.rainStreak.hex);
+
+    const slumberWindDarkHtml = renderToStaticMarkup(
+      React.createElement(SlumberAtmosphereLayer, {
+        ambientId: 'bamboo_wind',
+        viewportW: 390,
+        viewportH: 844,
+        themeMode: 'dark',
+      }),
+    );
+    expect(slumberWindDarkHtml).toContain(MIDS_COLORS.dark.ambient.windRibbon.hex);
+
+    // L-3: Phase1RaisingShell forwards resolvedDayThemeMode to all day/auxiliary views & nightThemeMode to night views
+    const shellSrc = readFileSync(path.join(MOBILE_SRC, 'screens/phase1/Phase1RaisingShell.tsx'), 'utf8');
+    const dayThemeMatches = shellSrc.match(/themeMode=\{resolvedDayThemeMode\}/g) ?? [];
+    expect(dayThemeMatches.length).toBeGreaterThanOrEqual(9);
+  });
+
+  it('Round 2 QA Regression (M-1): suppresses all choreographer haptics (0 calls) when reduceMotion=true on FirstMeetingScrollOverlay (brush_pet & tea_pour) and BojagiOutingView (bojagi_tie & packing)', () => {
+    const nowMs = Date.UTC(2026, 11, 31, 14, 0, 0);
+    let clockMs = nowMs;
+    const hapticCalls: unknown[] = [];
+    const spyChoreographer = createRitualChoreographer({
+      platform: () => 'ios',
+      now: () => clockMs,
+      isReduceMotion: () => true,
+      dispatchHaptic: (pulse) => {
+        hapticCalls.push(pulse);
+        return true;
+      },
+      playOneshotAudio: () => null,
+    });
+
+    // 1) FirstMeetingScrollOverlay Step 2 (first_pet -> brush_pet) with reduceMotion=true, hapticsEnabled=true
+    const petStore = new Map<string, string>([
+      [
+        FIRST_MEETING_STORAGE_KEY,
+        JSON.stringify({ v: 1, stepIndex: 1, completed: false, skipped: false, completedAtMs: null }),
+      ],
+    ]);
+    capturedPressHandlers.clear();
+    renderToStaticMarkup(
+      React.createElement(FirstMeetingScrollOverlay, {
+        storage: {
+          getString: (k: string) => petStore.get(k),
+          set: (k: string, v: string) => {
+            petStore.set(k, v);
+          },
+          remove: (k: string) => {
+            petStore.delete(k);
+          },
+        },
+        choreographer: spyChoreographer,
+        reduceMotion: true,
+        quiet: false,
+        audioEnabled: true,
+        hapticsEnabled: true,
+        locale: 'en',
+        now: () => clockMs,
+      }),
+    );
+    const petBtn = capturedPressHandlers.get('phase8-step-primary-btn');
+    expect(petBtn).toBeTypeOf('function');
+    petBtn?.();
+    expect(hapticCalls, 'FirstMeetingScrollOverlay Step 2 brush_pet must fire 0 haptics when reduceMotion=true').toEqual([]);
+
+    // 2) FirstMeetingScrollOverlay Step 3 (first_tea_to_maru -> tea_pour) with reduceMotion=true, hapticsEnabled=true
+    clockMs += 1000;
+    const teaStore = new Map<string, string>([
+      [
+        FIRST_MEETING_STORAGE_KEY,
+        JSON.stringify({ v: 1, stepIndex: 2, completed: false, skipped: false, completedAtMs: null }),
+      ],
+    ]);
+    capturedPressHandlers.clear();
+    renderToStaticMarkup(
+      React.createElement(FirstMeetingScrollOverlay, {
+        storage: {
+          getString: (k: string) => teaStore.get(k),
+          set: (k: string, v: string) => {
+            teaStore.set(k, v);
+          },
+          remove: (k: string) => {
+            teaStore.delete(k);
+          },
+        },
+        choreographer: spyChoreographer,
+        reduceMotion: true,
+        quiet: false,
+        audioEnabled: true,
+        hapticsEnabled: true,
+        locale: 'en',
+        now: () => clockMs,
+      }),
+    );
+    const teaBtn = capturedPressHandlers.get('phase8-step-primary-btn');
+    expect(teaBtn).toBeTypeOf('function');
+    teaBtn?.();
+    expect(hapticCalls, 'FirstMeetingScrollOverlay Step 3 tea_pour must fire 0 haptics when reduceMotion=true').toEqual([]);
+
+    // 3) BojagiOutingView destination select (packing) & depart seal (bojagi_tie) with reduceMotion=true, hapticsEnabled=true
+    clockMs += 1000;
+    const state = createInitialPhase1RaisingState();
+    const outingStatus = getOutingStatus(state.activeOuting, clockMs);
+    capturedPressHandlers.clear();
+    renderToStaticMarkup(
+      React.createElement(BojagiOutingView, {
+        outingStatus,
+        outingArchive: state.outingArchive,
+        choreographer: spyChoreographer,
+        reduceMotion: true,
+        quiet: false,
+        audioEnabled: true,
+        hapticsEnabled: true,
+        locale: 'en',
+        onDepartOuting: () => undefined,
+        onClaimOuting: () => undefined,
+        onOpenPostcard: () => undefined,
+        onBackToMaru: () => undefined,
+      }),
+    );
+    const destBtn = capturedPressHandlers.get('phase1-dest-andong');
+    const departSealBtn = capturedPressHandlers.get('phase1-outing-depart-seal');
+    expect(destBtn).toBeTypeOf('function');
+    expect(departSealBtn).toBeTypeOf('function');
+    destBtn?.();
+    clockMs += 500;
+    departSealBtn?.();
+    expect(hapticCalls, 'BojagiOutingView packing & bojagi_tie must fire 0 haptics when reduceMotion=true').toEqual([]);
   });
 });

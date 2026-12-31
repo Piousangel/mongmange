@@ -284,6 +284,7 @@ export function MaruHomeView({
         viewportH={viewportH}
         quiet={quiet || reduceMotion}
         reduceMotionOverride={reduceMotion}
+        themeMode={midsTheme.mode}
       />
 
       {/* Phase 7 마루 몽망이 직접 쓰다듬기 터치/스트로크 영역 (HUD 아래 zIndex: 2, brush_pet 단일 동기, quiet 시 비노출) */}

@@ -4,6 +4,12 @@
 import { useEffect, useState } from 'react';
 import { Animated, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  MIDS_DURATIONS,
+  getMidsTheme,
+  resolveMidsMotionSpec,
+  type MidsThemeMode,
+} from '../../design-system';
 import { getLocale, t, type Locale } from '../../i18n';
 import {
   GENTLE_CARE_LIST,
@@ -15,9 +21,8 @@ import {
   type RefreshmentId,
 } from '../../raising';
 import { KText, SANS, SERIF, track } from '../../ui/type';
-import { HANJI_DEPTH_STYLES } from '../phase2/AmbientCraftLayers';
+import { getHanjiDepthStyles } from '../phase2/AmbientCraftLayers';
 import { phase2Sensory } from '../phase2/phase2Sensory';
-import { PHASE1_PALETTE } from './phase1Assets';
 import {
   localizeCareDesc,
   localizeCareName,
@@ -37,6 +42,7 @@ export interface RefreshmentCareSheetProps {
   readonly reduceMotion?: boolean;
   readonly audioEnabled?: boolean;
   readonly hapticsEnabled?: boolean;
+  readonly themeMode?: MidsThemeMode;
   readonly locale?: Locale;
   readonly onServeRefreshment: (id: RefreshmentId) => void;
   readonly onGentleCare: (id: GentleCareId) => void;
@@ -51,6 +57,7 @@ export function RefreshmentCareSheet({
   reduceMotion = false,
   audioEnabled = true,
   hapticsEnabled = true,
+  themeMode = 'light',
   locale,
   onServeRefreshment,
   onGentleCare,
@@ -58,6 +65,11 @@ export function RefreshmentCareSheet({
 }: RefreshmentCareSheetProps) {
   const insets = useSafeAreaInsets();
   const activeLocale = locale ?? getLocale();
+  const midsTheme = getMidsTheme(themeMode);
+  const styles = REFRESHMENT_STYLES_BY_THEME[midsTheme.mode];
+  const depthStyles = getHanjiDepthStyles(midsTheme.mode);
+  const motionSpec = resolveMidsMotionSpec('petSquash', { reduceMotion, quietMode: quiet });
+  const effectiveHaptics = hapticsEnabled && motionSpec.hapticsAllowed;
   const bottomOffset = Math.max(insets.bottom + 14, 38);
   const [servePulseKey, setServePulseKey] = useState(0);
   const [bounceBox] = useState<{ readonly val: Animated.Value | null }>(() => ({
@@ -99,7 +111,7 @@ export function RefreshmentCareSheet({
       }),
       Animated.timing(bv, {
         toValue: 0,
-        duration: 210,
+        duration: MIDS_DURATIONS.refreshmentOfferSettle,
         useNativeDriver: true,
       }),
     ]);
@@ -164,7 +176,7 @@ export function RefreshmentCareSheet({
 
   return (
     <AnimView style={[styles.sheetAnchor, { bottom: bottomOffset }, sheetBounceStyle]} testID="phase1-refreshment-care-sheet">
-      <View style={[styles.sheetOuter, HANJI_DEPTH_STYLES.dockOuter]}>
+      <View style={[styles.sheetOuter, depthStyles.dockOuter]}>
         {!quiet && reduceMotion && (
           <AnimView
             pointerEvents="none"
@@ -172,7 +184,7 @@ export function RefreshmentCareSheet({
             testID="phase7-refreshment-reduced-glow"
           />
         )}
-        <View style={[styles.sheetInner, HANJI_DEPTH_STYLES.innerHighlight]}>
+        <View style={[styles.sheetInner, depthStyles.innerHighlight]}>
           {/* 상단 제목 + 실시간 반응 한 줄 + 닫기 (44x44) */}
           <View style={styles.headerRow}>
             <View style={styles.headerTextCol}>
@@ -185,7 +197,7 @@ export function RefreshmentCareSheet({
             </View>
             <Pressable
               onPress={() => {
-                phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled });
+                phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled: effectiveHaptics });
                 onClose();
               }}
               style={styles.closeBtn}
@@ -271,156 +283,166 @@ export function RefreshmentCareSheet({
   );
 }
 
-const styles = StyleSheet.create({
-  sheetAnchor: {
-    position: 'absolute',
-    left: 14,
-    right: 14,
-    zIndex: 8,
-  },
-  sheetOuter: {
-    backgroundColor: PHASE1_PALETTE.hanjiSheet,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: PHASE1_PALETTE.inkRule,
-    paddingVertical: 3,
-  },
-  sheetInner: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: PHASE1_PALETTE.inkRuleSoft,
-    paddingHorizontal: 10,
-    paddingTop: 4,
-    paddingBottom: 4,
-    gap: 2,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 8,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: PHASE1_PALETTE.inkRule,
-    paddingBottom: 2,
-  },
-  headerTextCol: {
-    flex: 1,
-    minWidth: 0,
-    gap: 2,
-  },
-  sheetTitle: {
-    fontFamily: SERIF,
-    fontSize: 14,
-    color: PHASE1_PALETTE.ink,
-    letterSpacing: track.serif(14),
-  },
-  echoLine: {
-    fontFamily: SANS,
-    fontSize: 11,
-    fontWeight: '600',
-    color: PHASE1_PALETTE.celadon,
-  },
-  closeBtn: {
-    minWidth: 44,
-    minHeight: 44,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 8,
-  },
-  closeText: {
-    fontFamily: SANS,
-    fontSize: 12,
-    fontWeight: '700',
-    color: PHASE1_PALETTE.inkSub,
-  },
-  sectionBlock: {
-    gap: 2,
-  },
-  sectionLabel: {
-    fontFamily: SANS,
-    fontSize: 11,
-    fontWeight: '700',
-    color: PHASE1_PALETTE.inkSub,
-    paddingTop: 2,
-  },
-  latticeRow: {
-    flexDirection: 'row',
-    alignItems: 'stretch',
-  },
-  cellWrap: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'stretch',
-    minWidth: 0,
-  },
-  vertRule: {
-    width: StyleSheet.hairlineWidth,
-    backgroundColor: PHASE1_PALETTE.inkRule,
-    marginVertical: 6,
-  },
-  horizRuleStrong: {
-    height: 1,
-    backgroundColor: PHASE1_PALETTE.inkRule,
-    marginVertical: 1,
-  },
-  refreshmentCell: {
-    flex: 1,
-    minHeight: 44,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 3,
-    paddingVertical: 4,
-    gap: 4,
-  },
-  recentRule: {
-    width: 22,
-    height: 1.5,
-    backgroundColor: 'transparent',
-  },
-  recentRuleOn: {
-    backgroundColor: PHASE1_PALETTE.seal,
-  },
-  careCell: {
-    flex: 1,
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    gap: 1,
-  },
-  cellNameRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-  },
-  activeDot: {
-    width: 5,
-    height: 5,
-    borderRadius: 1,
-    backgroundColor: PHASE1_PALETTE.seal,
-    transform: [{ rotate: '45deg' }],
-  },
-  cellName: {
-    fontFamily: SERIF,
-    fontSize: 12,
-    color: PHASE1_PALETTE.ink,
-    letterSpacing: track.serif(12),
-  },
-  cellNameActive: {
-    color: PHASE1_PALETTE.seal,
-  },
-  cellSub: {
-    fontFamily: SANS,
-    fontSize: 11,
-    color: PHASE1_PALETTE.inkSub,
-  },
-  reducedWarmGlow: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    backgroundColor: 'rgba(240, 212, 168, 0.42)',
-  },
-});
+function createRefreshmentStyles(mode: MidsThemeMode) {
+  const { colors } = getMidsTheme(mode);
+  return StyleSheet.create({
+    sheetAnchor: {
+      position: 'absolute',
+      left: 14,
+      right: 14,
+      zIndex: 8,
+    },
+    sheetOuter: {
+      backgroundColor: colors.surface.overlay.hex,
+      borderTopWidth: 1,
+      borderBottomWidth: 1,
+      borderColor: colors.border.rule.hex,
+      paddingVertical: 3,
+    },
+    sheetInner: {
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.border.hairline.hex,
+      paddingHorizontal: 10,
+      paddingTop: 4,
+      paddingBottom: 4,
+      gap: 2,
+    },
+    headerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 8,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: colors.border.rule.hex,
+      paddingBottom: 2,
+    },
+    headerTextCol: {
+      flex: 1,
+      minWidth: 0,
+      gap: 2,
+    },
+    sheetTitle: {
+      fontFamily: SERIF,
+      fontSize: 14,
+      color: colors.ink.primary.hex,
+      letterSpacing: track.serif(14),
+    },
+    echoLine: {
+      fontFamily: SANS,
+      fontSize: 11,
+      fontWeight: '600',
+      color: colors.accent.pine.hex,
+    },
+    closeBtn: {
+      minWidth: 44,
+      minHeight: 44,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingHorizontal: 8,
+    },
+    closeText: {
+      fontFamily: SANS,
+      fontSize: 12,
+      fontWeight: '700',
+      color: colors.ink.secondary.hex,
+    },
+    sectionBlock: {
+      gap: 2,
+    },
+    sectionLabel: {
+      fontFamily: SANS,
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.ink.secondary.hex,
+      paddingTop: 2,
+    },
+    latticeRow: {
+      flexDirection: 'row',
+      alignItems: 'stretch',
+    },
+    cellWrap: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'stretch',
+      minWidth: 0,
+    },
+    vertRule: {
+      width: StyleSheet.hairlineWidth,
+      backgroundColor: colors.border.rule.hex,
+      marginVertical: 6,
+    },
+    horizRuleStrong: {
+      height: 1,
+      backgroundColor: colors.border.rule.hex,
+      marginVertical: 1,
+    },
+    refreshmentCell: {
+      flex: 1,
+      minHeight: 44,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingHorizontal: 3,
+      paddingVertical: 4,
+      gap: 4,
+    },
+    recentRule: {
+      width: 22,
+      height: 1.5,
+      backgroundColor: 'transparent',
+    },
+    recentRuleOn: {
+      backgroundColor: colors.accent.vermilion.hex,
+    },
+    careCell: {
+      flex: 1,
+      minHeight: 44,
+      justifyContent: 'center',
+      paddingHorizontal: 8,
+      paddingVertical: 2,
+      gap: 1,
+    },
+    cellNameRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 4,
+    },
+    activeDot: {
+      width: 5,
+      height: 5,
+      borderRadius: 1,
+      backgroundColor: colors.accent.vermilion.hex,
+      transform: [{ rotate: '45deg' }],
+    },
+    cellName: {
+      fontFamily: SERIF,
+      fontSize: 12,
+      color: colors.ink.primary.hex,
+      letterSpacing: track.serif(12),
+    },
+    cellNameActive: {
+      color: colors.accent.vermilion.hex,
+    },
+    cellSub: {
+      fontFamily: SANS,
+      fontSize: 11,
+      color: colors.ink.secondary.hex,
+    },
+    reducedWarmGlow: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+      backgroundColor: colors.ambient.teaWarmthHalo.hex,
+    },
+  });
+}
+
+const REFRESHMENT_STYLES_BY_THEME: Readonly<
+  Record<MidsThemeMode, ReturnType<typeof createRefreshmentStyles>>
+> = {
+  light: createRefreshmentStyles('light'),
+  dark: createRefreshmentStyles('dark'),
+};

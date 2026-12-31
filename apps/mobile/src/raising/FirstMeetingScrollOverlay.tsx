@@ -7,6 +7,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  MIDS_DURATIONS,
+  getMidsTheme,
+  resolveMidsEasingFn,
+  resolveMidsMotionSpec,
+  type MidsThemeMode,
+} from '../design-system';
 import { getLocale, tIn, type Locale } from '../i18n';
 import { KText, SANS, SERIF, track } from '../ui/type';
 import {
@@ -25,26 +32,40 @@ import type { RefreshmentId } from './mungsilCast';
 import type { KeyValueStore } from './raisingStore';
 import type { RitualChoreographer } from './ritualChoreography';
 
-export const FIRST_MEETING_PALETTE = {
-  scrim: 'rgba(24, 20, 16, 0.46)',
-  hanjiPaper: '#F7F2E8',
-  hanjiStage: '#F2E9D9',
-  stageBorder: '#73604D',
-  rollerWood: '#6B4A2E',
-  rollerCap: '#9E7340',
-  ink: '#1F1B18',
-  inkSub: '#4A4036',
-  inkDotInactive: '#736659',
-  inkRule: 'rgba(43, 36, 30, 0.22)',
-  sealCta: '#8E2A1C',
-  teaCta: '#2E5248',
-  ctaText: '#FAF6EE',
-  mongBody: '#2D2723',
-  mongBelly: '#F4EDE0',
-  mongCheek: '#C96D57',
-  inkRipple: '#422A17',
-  teaGlow: '#D69A4A',
-} as const;
+function buildFirstMeetingPalette(mode: MidsThemeMode) {
+  const { colors } = getMidsTheme(mode);
+  return {
+    scrim: colors.surface.k3Backdrop.hex,
+    hanjiPaper: colors.surface.ribbonSolid.hex,
+    hanjiStage: colors.surface.inkwell.hex,
+    stageBorder: colors.border.default.hex,
+    rollerWood: colors.ambient.scrollRollerWood.hex,
+    rollerCap: colors.ambient.scrollRollerCap.hex,
+    ink: colors.ink.primary.hex,
+    inkSub: colors.ink.secondary.hex,
+    inkDotInactive: colors.border.default.hex,
+    inkRule: colors.border.rule.hex,
+    sealCta: colors.accent.vermilion.hex,
+    teaCta: colors.accent.pine.hex,
+    ctaText: colors.ink.onAccent.hex,
+    mongBody: colors.ink.primary.hex,
+    mongBelly: colors.surface.paper.hex,
+    mongCheek: colors.ambient.mongCheekBlush.hex,
+    inkRipple: colors.accent.ember.hex,
+    inkRippleWash: colors.ambient.scrollRippleWash.hex,
+    stageWarmGlow: colors.ambient.scrollStageAura.hex,
+    teaGlow: colors.ambient.lanternHaloOuter.hex,
+  } as const;
+}
+
+const FIRST_MEETING_PALETTES_BY_THEME: Readonly<
+  Record<MidsThemeMode, ReturnType<typeof buildFirstMeetingPalette>>
+> = {
+  light: buildFirstMeetingPalette('light'),
+  dark: buildFirstMeetingPalette('dark'),
+};
+
+export const FIRST_MEETING_PALETTE = FIRST_MEETING_PALETTES_BY_THEME.light;
 
 export interface FirstMeetingScrollOverlayProps {
   readonly storage: KeyValueStore;
@@ -54,6 +75,7 @@ export interface FirstMeetingScrollOverlayProps {
   readonly quiet?: boolean;
   readonly audioEnabled?: boolean;
   readonly hapticsEnabled?: boolean;
+  readonly themeMode?: MidsThemeMode;
   readonly now?: () => number;
   readonly onApplyFirstPet?: (nowMs: number) => void;
   readonly onApplyFirstTea?: (refreshmentId: RefreshmentId, nowMs: number) => void;
@@ -72,13 +94,6 @@ function makeAnimVal(initial: number): Animated.Value | null {
   return new Animated.Value(initial);
 }
 
-function getEaseOut(): ((v: number) => number) | undefined {
-  if (typeof Easing?.out === 'function' && typeof Easing?.cubic === 'function') {
-    return Easing.out(Easing.cubic);
-  }
-  return undefined;
-}
-
 export function FirstMeetingScrollOverlay({
   storage,
   choreographer = null,
@@ -87,12 +102,18 @@ export function FirstMeetingScrollOverlay({
   quiet = false,
   audioEnabled = true,
   hapticsEnabled = true,
+  themeMode = 'light',
   now,
   onApplyFirstPet,
   onApplyFirstTea,
   onComplete,
 }: FirstMeetingScrollOverlayProps) {
   const insets = useSafeAreaInsets();
+  const midsTheme = getMidsTheme(themeMode);
+  const activePalette = FIRST_MEETING_PALETTES_BY_THEME[midsTheme.mode];
+  const styles = FIRST_MEETING_STYLES_BY_THEME[midsTheme.mode];
+  const motionSpec = resolveMidsMotionSpec('scrollUnfold', { reduceMotion, quietMode: quiet });
+  const effectiveHaptics = hapticsEnabled && motionSpec.hapticsAllowed;
   const safeTop = Math.max(insets.top + 12, 16);
   const safeBottom = Math.max(insets.bottom + 12, 16);
   const activeLocale: Locale = locale ?? getLocale();
@@ -197,11 +218,14 @@ export function FirstMeetingScrollOverlay({
 
     const unfoldPhys = computeHanjiScrollUnfoldPhysics(reduceMotion);
     const stretchPhys = computeStretchGreetPhysics(reduceMotion);
-    const easeOut = getEaseOut();
+    const easeOut = resolveMidsEasingFn('hanjiOut', Easing);
 
     unfoldVal.setValue(0);
     stretchVal.setValue(0);
     earVal.setValue(0);
+
+    const stretchStartDelayMs = unfoldPhys.arc.anticipation.durationMs + MIDS_DURATIONS.scrollStretchDelay;
+    const earStartDelayMs = stretchStartDelayMs + stretchPhys.earDelayMs;
 
     const anim = reduceMotion
       ? Animated.timing(unfoldVal, {
@@ -225,7 +249,7 @@ export function FirstMeetingScrollOverlay({
             }),
           ]),
           Animated.sequence([
-            Animated.delay(unfoldPhys.arc.anticipation.durationMs + 80),
+            Animated.delay(stretchStartDelayMs),
             Animated.timing(stretchVal, {
               toValue: -0.45,
               duration: stretchPhys.arc.anticipation.durationMs,
@@ -246,16 +270,16 @@ export function FirstMeetingScrollOverlay({
             }),
           ]),
           Animated.sequence([
-            Animated.delay(unfoldPhys.arc.anticipation.durationMs + 80 + stretchPhys.earDelayMs),
+            Animated.delay(earStartDelayMs),
             Animated.timing(earVal, {
               toValue: 1,
-              duration: 210,
+              duration: MIDS_DURATIONS.scrollEarPerkRise,
               easing: easeOut,
               useNativeDriver: true,
             }),
             Animated.timing(earVal, {
               toValue: 0.35,
-              duration: 240,
+              duration: MIDS_DURATIONS.scrollEarPerkSettle,
               easing: easeOut,
               useNativeDriver: true,
             }),
@@ -290,7 +314,7 @@ export function FirstMeetingScrollOverlay({
     rippleVal.setValue(0);
     for (const pv of pVals) pv?.setValue(0);
 
-    const easeOut = getEaseOut();
+    const easeOut = resolveMidsEasingFn('hanjiOut', Easing);
     const anim = reduceMotion
       ? Animated.timing(rippleVal, {
           toValue: 1,
@@ -365,29 +389,42 @@ export function FirstMeetingScrollOverlay({
     }
 
     const teaPhys = computeFirstTeaPhysics(reduceMotion);
-    const easeOut = getEaseOut();
+    const easeOut = resolveMidsEasingFn('hanjiOut', Easing);
+    const teaRiseMs = reduceMotion
+      ? Math.round(teaPhys.exitFadeDurationMs * 0.45)
+      : MIDS_DURATIONS.scrollTeaBounceRise;
+    const teaSettleMs = reduceMotion
+      ? Math.round(teaPhys.exitFadeDurationMs * 0.55)
+      : MIDS_DURATIONS.scrollTeaBounceSettle;
+    const exitDelayMs = reduceMotion
+      ? MIDS_DURATIONS.scrollExitDelayReduced
+      : MIDS_DURATIONS.scrollExitDelayNormal;
+    const exitFadeDurationMs = Math.max(
+      MIDS_DURATIONS.scrollExitFadeMin,
+      teaPhys.exitFadeDurationMs - exitDelayMs,
+    );
     teaVal.setValue(0);
 
     const anim = Animated.parallel([
       Animated.sequence([
         Animated.timing(teaVal, {
           toValue: 1,
-          duration: reduceMotion ? Math.round(teaPhys.exitFadeDurationMs * 0.45) : 210,
+          duration: teaRiseMs,
           easing: easeOut,
           useNativeDriver: true,
         }),
         Animated.timing(teaVal, {
           toValue: 0,
-          duration: reduceMotion ? Math.round(teaPhys.exitFadeDurationMs * 0.55) : 260,
+          duration: teaSettleMs,
           easing: easeOut,
           useNativeDriver: true,
         }),
       ]),
       Animated.sequence([
-        Animated.delay(reduceMotion ? 30 : 120),
+        Animated.delay(exitDelayMs),
         Animated.timing(ovVal, {
           toValue: 0,
-          duration: Math.max(120, teaPhys.exitFadeDurationMs - (reduceMotion ? 30 : 120)),
+          duration: exitFadeDurationMs,
           easing: easeOut,
           useNativeDriver: true,
         }),
@@ -426,7 +463,7 @@ export function FirstMeetingScrollOverlay({
       reduceMotion,
       quietMode: quiet,
       audioEnabled,
-      hapticsEnabled,
+      hapticsEnabled: effectiveHaptics,
     });
   };
 
@@ -435,7 +472,7 @@ export function FirstMeetingScrollOverlay({
       reduceMotion,
       quietMode: quiet,
       audioEnabled,
-      hapticsEnabled,
+      hapticsEnabled: effectiveHaptics,
     });
     if (res.accepted && res.physics) {
       setPetPhysics(res.physics);
@@ -449,7 +486,7 @@ export function FirstMeetingScrollOverlay({
         reduceMotion,
         quietMode: quiet,
         audioEnabled,
-        hapticsEnabled,
+        hapticsEnabled: effectiveHaptics,
       });
       if (greetRes.accepted) {
         scrollUnfold.current?.setValue(1);
@@ -465,7 +502,7 @@ export function FirstMeetingScrollOverlay({
       reduceMotion,
       quietMode: quiet,
       audioEnabled,
-      hapticsEnabled,
+      hapticsEnabled: effectiveHaptics,
     });
     if (teaRes.accepted) {
       setTeaPulseKey((k) => k + 1);
@@ -608,8 +645,8 @@ export function FirstMeetingScrollOverlay({
 
   const primaryBtnBg =
     currentState.stepId === 'first_tea_to_maru'
-      ? FIRST_MEETING_PALETTE.teaCta
-      : FIRST_MEETING_PALETTE.sealCta;
+      ? activePalette.teaCta
+      : activePalette.sealCta;
 
   const showReaction =
     (currentState.stepId === 'first_pet' && currentState.petCompleted) ||
@@ -862,294 +899,304 @@ export function FirstMeetingScrollOverlay({
   );
 }
 
-const styles = StyleSheet.create({
-  scrim: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    zIndex: 24,
-    backgroundColor: FIRST_MEETING_PALETTE.scrim,
-  },
-  overlayScroll: {
-    flex: 1,
-    width: '100%',
-  },
-  overlayScrollContent: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 20,
-  },
-  scrollWrap: {
-    width: '100%',
-    maxWidth: 380,
-  },
-  rollerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginHorizontal: -6,
-  },
-  rollerCap: {
-    width: 14,
-    height: 16,
-    borderRadius: 4,
-    backgroundColor: FIRST_MEETING_PALETTE.rollerCap,
-  },
-  rollerBar: {
-    flex: 1,
-    height: 12,
-    backgroundColor: FIRST_MEETING_PALETTE.rollerWood,
-  },
-  paperBody: {
-    backgroundColor: FIRST_MEETING_PALETTE.hanjiPaper,
-    paddingHorizontal: 24,
-    paddingTop: 14,
-    paddingBottom: 22,
-    gap: 14,
-  },
-  headerRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: 12,
-  },
-  stepIndicatorRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-  },
-  inkDotGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  inkDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: FIRST_MEETING_PALETTE.inkDotInactive,
-  },
-  inkDotPassed: {
-    backgroundColor: FIRST_MEETING_PALETTE.inkSub,
-  },
-  inkDotActive: {
-    width: 18,
-    backgroundColor: FIRST_MEETING_PALETTE.sealCta,
-  },
-  stepMetaText: {
-    fontFamily: SANS,
-    fontSize: 12,
-    fontWeight: '600',
-    color: FIRST_MEETING_PALETTE.inkSub,
-  },
-  skipBtn: {
-    minWidth: 48,
-    minHeight: 48,
-    justifyContent: 'center',
-    alignItems: 'flex-end',
-    paddingHorizontal: 8,
-  },
-  skipBtnText: {
-    fontFamily: SANS,
-    fontSize: 13,
-    fontWeight: '600',
-    color: FIRST_MEETING_PALETTE.inkSub,
-  },
-  inkRule: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: FIRST_MEETING_PALETTE.inkRule,
-  },
-  stageContainer: {
-    height: 190,
-    alignItems: 'center',
-    justifyContent: 'center',
-    position: 'relative',
-  },
-  inkRippleRing: {
-    position: 'absolute',
-    width: 128,
-    height: 128,
-    borderRadius: 64,
-    borderWidth: 2,
-    borderColor: FIRST_MEETING_PALETTE.inkRipple,
-    backgroundColor: 'rgba(214, 154, 74, 0.14)',
-  },
-  warmParticle: {
-    position: 'absolute',
-  },
-  petTouchCircle: {
-    width: 172,
-    height: 172,
-    minWidth: 164,
-    minHeight: 164,
-    borderRadius: 86,
-    backgroundColor: FIRST_MEETING_PALETTE.hanjiStage,
-    borderWidth: 1.5,
-    borderColor: FIRST_MEETING_PALETTE.stageBorder,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  stageWarmGlow: {
-    position: 'absolute',
-    width: 136,
-    height: 136,
-    borderRadius: 68,
-    backgroundColor: 'rgba(232, 185, 120, 0.18)',
-  },
-  mongFigure: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  earRow: {
-    flexDirection: 'row',
-    gap: 28,
-    marginBottom: -10,
-  },
-  mongEar: {
-    width: 18,
-    height: 28,
-    borderRadius: 9,
-    backgroundColor: FIRST_MEETING_PALETTE.mongBody,
-  },
-  mongEarLeft: {
-    transform: [{ rotate: '-10deg' }],
-  },
-  mongEarRight: {
-    transform: [{ rotate: '10deg' }],
-  },
-  mongHeadBody: {
-    width: 80,
-    height: 76,
-    borderRadius: 40,
-    backgroundColor: FIRST_MEETING_PALETTE.mongBody,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingTop: 8,
-  },
-  eyeRow: {
-    flexDirection: 'row',
-    gap: 20,
-    marginBottom: 4,
-  },
-  mongEye: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    backgroundColor: FIRST_MEETING_PALETTE.hanjiPaper,
-  },
-  cheekRow: {
-    flexDirection: 'row',
-    gap: 32,
-    marginBottom: 4,
-  },
-  mongCheek: {
-    width: 9,
-    height: 5,
-    borderRadius: 3,
-    backgroundColor: FIRST_MEETING_PALETTE.mongCheek,
-    opacity: 0.72,
-  },
-  mongBellyPatch: {
-    width: 34,
-    height: 20,
-    borderRadius: 12,
-    backgroundColor: FIRST_MEETING_PALETTE.mongBelly,
-    opacity: 0.9,
-  },
-  teaCupCluster: {
-    position: 'absolute',
-    bottom: 16,
-    right: 18,
-    alignItems: 'center',
-  },
-  teaSteamRow: {
-    flexDirection: 'row',
-    gap: 4,
-    marginBottom: 2,
-  },
-  teaSteamWisp: {
-    width: 3,
-    height: 8,
-    borderRadius: 2,
-    backgroundColor: FIRST_MEETING_PALETTE.teaGlow,
-    opacity: 0.65,
-  },
-  teaSteamWispTall: {
-    width: 3,
-    height: 11,
-    borderRadius: 2,
-    backgroundColor: FIRST_MEETING_PALETTE.teaGlow,
-    opacity: 0.5,
-  },
-  teaCupVessel: {
-    width: 28,
-    height: 18,
-    borderBottomLeftRadius: 12,
-    borderBottomRightRadius: 12,
-    borderTopLeftRadius: 3,
-    borderTopRightRadius: 3,
-    backgroundColor: FIRST_MEETING_PALETTE.teaCta,
-  },
-  teaCupSaucer: {
-    width: 36,
-    height: 4,
-    borderRadius: 2,
-    marginTop: 2,
-    backgroundColor: FIRST_MEETING_PALETTE.rollerWood,
-  },
-  copyBlock: {
-    alignItems: 'center',
-    gap: 8,
-    paddingHorizontal: 4,
-  },
-  titleText: {
-    fontFamily: SERIF,
-    fontSize: 20,
-    color: FIRST_MEETING_PALETTE.ink,
-    textAlign: 'center',
-    letterSpacing: track.serif(20),
-  },
-  bodyText: {
-    fontFamily: SANS,
-    fontSize: 14,
-    lineHeight: 22,
-    color: FIRST_MEETING_PALETTE.ink,
-    textAlign: 'center',
-  },
-  promptSubText: {
-    fontFamily: SANS,
-    fontSize: 12,
-    lineHeight: 18,
-    color: FIRST_MEETING_PALETTE.inkSub,
-    textAlign: 'center',
-  },
-  actionArea: {
-    alignItems: 'center',
-    gap: 10,
-    paddingTop: 4,
-  },
-  primaryBtn: {
-    width: '100%',
-    minWidth: 180,
-    minHeight: 50,
-    borderRadius: 999,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 22,
-  },
-  primaryBtnText: {
-    fontFamily: SANS,
-    fontSize: 15,
-    fontWeight: '700',
-    color: FIRST_MEETING_PALETTE.ctaText,
-  },
-  calmFooterText: {
-    fontFamily: SANS,
-    fontSize: 12,
-    lineHeight: 18,
-    color: FIRST_MEETING_PALETTE.inkSub,
-    textAlign: 'center',
-  },
-});
+function createFirstMeetingStyles(mode: MidsThemeMode) {
+  const palette = FIRST_MEETING_PALETTES_BY_THEME[mode];
+  return StyleSheet.create({
+    scrim: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+      zIndex: 24,
+      backgroundColor: palette.scrim,
+    },
+    overlayScroll: {
+      flex: 1,
+      width: '100%',
+    },
+    overlayScrollContent: {
+      flexGrow: 1,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingHorizontal: 20,
+    },
+    scrollWrap: {
+      width: '100%',
+      maxWidth: 380,
+    },
+    rollerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginHorizontal: -6,
+    },
+    rollerCap: {
+      width: 14,
+      height: 16,
+      borderRadius: 4,
+      backgroundColor: palette.rollerCap,
+    },
+    rollerBar: {
+      flex: 1,
+      height: 12,
+      backgroundColor: palette.rollerWood,
+    },
+    paperBody: {
+      backgroundColor: palette.hanjiPaper,
+      paddingHorizontal: 24,
+      paddingTop: 14,
+      paddingBottom: 22,
+      gap: 14,
+    },
+    headerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: 12,
+    },
+    stepIndicatorRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+    },
+    inkDotGroup: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    inkDot: {
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+      backgroundColor: palette.inkDotInactive,
+    },
+    inkDotPassed: {
+      backgroundColor: palette.inkSub,
+    },
+    inkDotActive: {
+      width: 18,
+      backgroundColor: palette.sealCta,
+    },
+    stepMetaText: {
+      fontFamily: SANS,
+      fontSize: 12,
+      fontWeight: '600',
+      color: palette.inkSub,
+    },
+    skipBtn: {
+      minWidth: 48,
+      minHeight: 48,
+      justifyContent: 'center',
+      alignItems: 'flex-end',
+      paddingHorizontal: 8,
+    },
+    skipBtnText: {
+      fontFamily: SANS,
+      fontSize: 13,
+      fontWeight: '600',
+      color: palette.inkSub,
+    },
+    inkRule: {
+      height: StyleSheet.hairlineWidth,
+      backgroundColor: palette.inkRule,
+    },
+    stageContainer: {
+      height: 190,
+      alignItems: 'center',
+      justifyContent: 'center',
+      position: 'relative',
+    },
+    inkRippleRing: {
+      position: 'absolute',
+      width: 128,
+      height: 128,
+      borderRadius: 64,
+      borderWidth: 2,
+      borderColor: palette.inkRipple,
+      backgroundColor: palette.inkRippleWash,
+    },
+    warmParticle: {
+      position: 'absolute',
+    },
+    petTouchCircle: {
+      width: 172,
+      height: 172,
+      minWidth: 164,
+      minHeight: 164,
+      borderRadius: 86,
+      backgroundColor: palette.hanjiStage,
+      borderWidth: 1.5,
+      borderColor: palette.stageBorder,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    stageWarmGlow: {
+      position: 'absolute',
+      width: 136,
+      height: 136,
+      borderRadius: 68,
+      backgroundColor: palette.stageWarmGlow,
+    },
+    mongFigure: {
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    earRow: {
+      flexDirection: 'row',
+      gap: 28,
+      marginBottom: -10,
+    },
+    mongEar: {
+      width: 18,
+      height: 28,
+      borderRadius: 9,
+      backgroundColor: palette.mongBody,
+    },
+    mongEarLeft: {
+      transform: [{ rotate: '-10deg' }],
+    },
+    mongEarRight: {
+      transform: [{ rotate: '10deg' }],
+    },
+    mongHeadBody: {
+      width: 80,
+      height: 76,
+      borderRadius: 40,
+      backgroundColor: palette.mongBody,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingTop: 8,
+    },
+    eyeRow: {
+      flexDirection: 'row',
+      gap: 20,
+      marginBottom: 4,
+    },
+    mongEye: {
+      width: 7,
+      height: 7,
+      borderRadius: 4,
+      backgroundColor: palette.hanjiPaper,
+    },
+    cheekRow: {
+      flexDirection: 'row',
+      gap: 32,
+      marginBottom: 4,
+    },
+    mongCheek: {
+      width: 9,
+      height: 5,
+      borderRadius: 3,
+      backgroundColor: palette.mongCheek,
+      opacity: 0.72,
+    },
+    mongBellyPatch: {
+      width: 34,
+      height: 20,
+      borderRadius: 12,
+      backgroundColor: palette.mongBelly,
+      opacity: 0.9,
+    },
+    teaCupCluster: {
+      position: 'absolute',
+      bottom: 16,
+      right: 18,
+      alignItems: 'center',
+    },
+    teaSteamRow: {
+      flexDirection: 'row',
+      gap: 4,
+      marginBottom: 2,
+    },
+    teaSteamWisp: {
+      width: 3,
+      height: 8,
+      borderRadius: 2,
+      backgroundColor: palette.teaGlow,
+      opacity: 0.65,
+    },
+    teaSteamWispTall: {
+      width: 3,
+      height: 11,
+      borderRadius: 2,
+      backgroundColor: palette.teaGlow,
+      opacity: 0.5,
+    },
+    teaCupVessel: {
+      width: 28,
+      height: 18,
+      borderBottomLeftRadius: 12,
+      borderBottomRightRadius: 12,
+      borderTopLeftRadius: 3,
+      borderTopRightRadius: 3,
+      backgroundColor: palette.teaCta,
+    },
+    teaCupSaucer: {
+      width: 36,
+      height: 4,
+      borderRadius: 2,
+      marginTop: 2,
+      backgroundColor: palette.rollerWood,
+    },
+    copyBlock: {
+      alignItems: 'center',
+      gap: 8,
+      paddingHorizontal: 4,
+    },
+    titleText: {
+      fontFamily: SERIF,
+      fontSize: 20,
+      color: palette.ink,
+      textAlign: 'center',
+      letterSpacing: track.serif(20),
+    },
+    bodyText: {
+      fontFamily: SANS,
+      fontSize: 14,
+      lineHeight: 22,
+      color: palette.ink,
+      textAlign: 'center',
+    },
+    promptSubText: {
+      fontFamily: SANS,
+      fontSize: 12,
+      lineHeight: 18,
+      color: palette.inkSub,
+      textAlign: 'center',
+    },
+    actionArea: {
+      alignItems: 'center',
+      gap: 10,
+      paddingTop: 4,
+    },
+    primaryBtn: {
+      width: '100%',
+      minWidth: 180,
+      minHeight: 50,
+      borderRadius: 999,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingHorizontal: 22,
+    },
+    primaryBtnText: {
+      fontFamily: SANS,
+      fontSize: 15,
+      fontWeight: '700',
+      color: palette.ctaText,
+    },
+    calmFooterText: {
+      fontFamily: SANS,
+      fontSize: 12,
+      lineHeight: 18,
+      color: palette.inkSub,
+      textAlign: 'center',
+    },
+  });
+}
+
+const FIRST_MEETING_STYLES_BY_THEME: Readonly<
+  Record<MidsThemeMode, ReturnType<typeof createFirstMeetingStyles>>
+> = {
+  light: createFirstMeetingStyles('light'),
+  dark: createFirstMeetingStyles('dark'),
+};

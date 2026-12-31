@@ -5,7 +5,7 @@
 // - [M-3] quiet(K3 위기/애도 가드)를 전 하위 뷰(Maru · Sheet · Outing · Growth)에 일관 전파한다.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import type { MidsThemeMode } from '../../design-system';
+import { getMidsTheme, type MidsThemeMode } from '../../design-system';
 import { getLocale, t, type Locale } from '../../i18n';
 import {
   INK_STONE_CATALOG,
@@ -65,7 +65,6 @@ import { GrowthBranchesView } from './GrowthBranchesView';
 import { InkSealAlbumSheet } from './InkSealAlbumSheet';
 import { MaruHomeView, getReturnWelcomeKey } from './MaruHomeView';
 import { RefreshmentCareSheet } from './RefreshmentCareSheet';
-import { PHASE1_PALETTE } from './phase1Assets';
 import {
   localizeActionReaction,
   localizeCastName,
@@ -204,6 +203,7 @@ export interface Phase1RaisingShellProps {
   readonly reduceMotion?: boolean;
   readonly audioEnabled?: boolean;
   readonly hapticsEnabled?: boolean;
+  readonly themeMode?: MidsThemeMode;
   readonly nightThemeMode?: MidsThemeMode;
   readonly isSubmittingNightRitual?: boolean;
   readonly nightRitualError?: boolean;
@@ -243,6 +243,7 @@ export function Phase1RaisingShell({
   reduceMotion = false,
   audioEnabled = true,
   hapticsEnabled = true,
+  themeMode = 'light',
   nightThemeMode = 'light',
   isSubmittingNightRitual = false,
   nightRitualError = false,
@@ -815,13 +816,17 @@ export function Phase1RaisingShell({
   };
 
   const stageKey = view === 'sheet' ? 'maru' : view;
+  const resolvedDayThemeMode: MidsThemeMode = getMidsTheme(themeMode).mode;
+  const shellBgHex = getMidsTheme(
+    view === 'night_ritual' || view === 'night_slumber' ? nightThemeMode : resolvedDayThemeMode,
+  ).colors.surface.paper.hex;
   const localHour = useMemo(() => {
     const shifted = new Date(liveNowMs + resolvedTzOffsetMin * 60_000);
     return shifted.getUTCHours() + shifted.getUTCMinutes() / 60;
   }, [liveNowMs, resolvedTzOffsetMin]);
 
   return (
-    <View style={styles.root} testID="phase1-raising-shell">
+    <View style={[styles.root, { backgroundColor: shellBgHex }]} testID="phase1-raising-shell">
       <HanjiCrossfadeStage stageKey={stageKey} reduceMotionOverride={reduceMotion}>
         {(view === 'maru' || view === 'sheet') && (
           <View style={styles.fill}>
@@ -840,6 +845,7 @@ export function Phase1RaisingShell({
               quiet={effectiveQuiet}
               audioEnabled={audioEnabled}
               hapticsEnabled={hapticsEnabled}
+              themeMode={resolvedDayThemeMode}
               choreographer={activeChoreographer}
               diurnalHourOrPhase={localHour}
               refreshmentPulseKey={refreshmentPulseKey}
@@ -876,6 +882,7 @@ export function Phase1RaisingShell({
                 quiet={effectiveQuiet}
                 audioEnabled={audioEnabled}
                 hapticsEnabled={hapticsEnabled}
+                themeMode={resolvedDayThemeMode}
                 now={firstMeetingClockNow}
                 onApplyFirstPet={handleFirstMeetingPet}
                 onApplyFirstTea={handleFirstMeetingTea}
@@ -896,6 +903,7 @@ export function Phase1RaisingShell({
                 reduceMotion={reduceMotion}
                 audioEnabled={audioEnabled}
                 hapticsEnabled={hapticsEnabled}
+                themeMode={resolvedDayThemeMode}
                 locale={activeLocale}
                 onServeRefreshment={handleServeRefreshment}
                 onGentleCare={handleGentleCare}
@@ -914,6 +922,7 @@ export function Phase1RaisingShell({
             reduceMotion={reduceMotion}
             audioEnabled={audioEnabled}
             hapticsEnabled={hapticsEnabled}
+            themeMode={resolvedDayThemeMode}
             choreographer={activeChoreographer}
             diurnalHourOrPhase={localHour}
             locale={activeLocale}
@@ -932,6 +941,7 @@ export function Phase1RaisingShell({
             reduceMotion={reduceMotion}
             audioEnabled={audioEnabled}
             hapticsEnabled={hapticsEnabled}
+            themeMode={resolvedDayThemeMode}
             locale={activeLocale}
             appliedSeal={currentAppliedSeal}
             unlockedSeals={raising.unlockedSeals}
@@ -950,6 +960,7 @@ export function Phase1RaisingShell({
             quiet={effectiveQuiet}
             audioEnabled={audioEnabled}
             hapticsEnabled={hapticsEnabled}
+            themeMode={resolvedDayThemeMode}
             onBackToMaru={() => setView('maru')}
           />
         )}
@@ -965,6 +976,7 @@ export function Phase1RaisingShell({
             quiet={effectiveQuiet}
             audioEnabled={audioEnabled}
             hapticsEnabled={hapticsEnabled}
+            themeMode={resolvedDayThemeMode}
             onExportBackup={onExportArchiveBackup}
             onRestoreBackup={handleRestoreArchiveBackup}
             onCrisisTriggered={triggerNightCrisisGuard}
@@ -985,6 +997,7 @@ export function Phase1RaisingShell({
             quiet={effectiveQuiet}
             audioEnabled={audioEnabled}
             hapticsEnabled={hapticsEnabled}
+            themeMode={resolvedDayThemeMode}
             onSharePostcard={onShareDreamPostcard}
             onCrisisTriggered={triggerNightCrisisGuard}
             onBackToMaru={() => setView('maru')}
@@ -997,8 +1010,10 @@ export function Phase1RaisingShell({
             friendVisits={raising.state.friendVisits}
             outingArchive={raising.state.outingArchive}
             quiet={effectiveQuiet}
+            reduceMotion={reduceMotion}
             audioEnabled={audioEnabled}
             hapticsEnabled={hapticsEnabled}
+            themeMode={resolvedDayThemeMode}
             locale={activeLocale}
             onSwitchSeasonalBranch={handleSwitchBranch}
             onGreetVisitor={handleGreetVisitor}
@@ -1064,7 +1079,6 @@ export function Phase1RaisingShell({
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: PHASE1_PALETTE.hanji,
   },
   fill: {
     flex: 1,
