@@ -70,7 +70,6 @@ import { phase2Sensory } from '../phase2/phase2Sensory';
 import { getPhase1SceneSource } from './phase1Assets';
 import {
   localizeCastName,
-  localizeDestinationCompanions,
   localizeDestinationMeta,
   localizeOutingQuietMessage,
   localizePostcard,
@@ -404,7 +403,7 @@ export function BojagiOutingView({
   const snackName = localizeRefreshmentName(snackId, activeLocale);
   const propName = localizePropName(propId, activeLocale);
   const selectedDestMeta = localizeDestinationMeta(selectedDest, activeLocale);
-  const selectedDestCompanions = localizeDestinationCompanions(selectedDest, activeLocale);
+  const outingSubjectName = localizeCastName('mongmang', activeLocale);
   const selectedDestPigment = resolveDestinationPigmentHex(selectedDest, midsTheme);
   const selectedDestVisited = outingArchive.visitedDestinations.includes(selectedDest);
 
@@ -558,7 +557,7 @@ export function BojagiOutingView({
                 <KText style={styles.destMetaText} numberOfLines={1}>
                   {tIn(activeLocale, 'phase1.outing.destMetaLine', {
                     region: selectedDestMeta.region,
-                    companions: selectedDestCompanions,
+                    companions: outingSubjectName,
                   })}
                 </KText>
                 {selectedDestVisited && (

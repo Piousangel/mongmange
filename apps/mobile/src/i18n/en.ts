@@ -1181,7 +1181,7 @@ export const en: Messages = {
   'phase1.outing.viewPostcard': 'View Return Postcard',
   'phase1.outing.welcomeNow': 'Welcome Home Now',
   'phase1.outing.welcomeNowA11y': `Welcome ${M} back to the veranda now and open the postcard`,
-  'phase1.outing.destMetaLine': '{region} · with {companions}',
+  'phase1.outing.destMetaLine': '{region} · {companions} Journey',
   'phase1.outing.destVisitedTag': 'Visited',
   'phase1.outing.destGlyph.gyeongju': '慶州',
   'phase1.outing.destGlyph.andong': '安東',

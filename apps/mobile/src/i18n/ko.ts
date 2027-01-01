@@ -1181,7 +1181,7 @@ export const ko = {
   'phase1.outing.viewPostcard': '귀환 엽서 보기',
   'phase1.outing.welcomeNow': '마루에서 먼저 맞이하기',
   'phase1.outing.welcomeNowA11y': '외출 중인 몽망이를 마루에서 먼저 맞이하고 엽서 열기',
-  'phase1.outing.destMetaLine': '{region} · {companions} 동행',
+  'phase1.outing.destMetaLine': '{region} · {companions} 여정',
   'phase1.outing.destVisitedTag': '다녀온 길',
   'phase1.outing.destGlyph.gyeongju': '慶州',
   'phase1.outing.destGlyph.andong': '安東',

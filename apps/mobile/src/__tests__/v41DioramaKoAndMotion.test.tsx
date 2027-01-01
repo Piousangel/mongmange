@@ -219,13 +219,37 @@ vi.mock('../render/reduceMotion', () => ({
   useReduceMotion: () => false,
 }));
 
-vi.mock('../ui/type', () => ({
-  KText: ({ children, testID }: { children?: React.ReactNode; testID?: string }) =>
-    React.createElement('span', { 'data-testid': testID }, children),
-  SANS: 'Pretendard',
-  SERIF: 'GowunBatang',
-  track: { serif: (s: number) => s * 0.04, sans: 0 },
-}));
+vi.mock('../ui/type', () => {
+  const flattenStyle = (style: unknown): Record<string, unknown> => {
+    if (!style) return {};
+    if (Array.isArray(style)) return Object.assign({}, ...style.map(flattenStyle));
+    return typeof style === 'object' ? (style as Record<string, unknown>) : {};
+  };
+  return {
+    KText: ({
+      children,
+      testID,
+      style,
+    }: {
+      children?: React.ReactNode;
+      testID?: string;
+      style?: unknown;
+    }) => {
+      const flat = flattenStyle(style);
+      return React.createElement(
+        'span',
+        {
+          'data-testid': testID,
+          'data-color': flat.color !== undefined ? String(flat.color) : undefined,
+        },
+        children,
+      );
+    },
+    SANS: 'Pretendard',
+    SERIF: 'GowunBatang',
+    track: { serif: (s: number) => s * 0.04, sans: 0 },
+  };
+});
 
 vi.mock('../screens/phase1/phase1Assets', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../screens/phase1/phase1Assets')>();
@@ -870,7 +894,7 @@ describe('Mongmangi v4.1b — Cold-Eye QA Rework (P0-1..P0-5 & P1/P2 Polish)', (
     expect(html).toContain('data-testid="v41-postcard-art-frame"');
     expect(html).toContain('data-height="80%"');
     // Solo Mongmangi postcard must not falsely claim Poksom is in the photo
-    const headerMatch = /data-testid="phase1-postcard-companion">([^<]+)</.exec(html);
+    const headerMatch = /data-testid="phase1-postcard-companion"[^>]*>([^<]+)</.exec(html);
     expect(headerMatch).not.toBeNull();
     expect(headerMatch![1]).toContain(localizeCastName('mongmang', 'ko'));
     expect(headerMatch![1]).not.toContain(localizeCastName('poksom', 'ko'));
@@ -1082,5 +1106,99 @@ describe('Mongmangi v4.1b — Cold-Eye QA Rework (P0-1..P0-5 & P1/P2 Polish)', (
     );
     expect(careSrc).toContain("careId === 'brush_fur'");
     expect(careSrc).not.toContain('name="hand-heart"\n');
+  });
+});
+
+function hexContrastRatio(fgHex: string, bgHex: string): number {
+  const lum = (hex: string) => {
+    const clean = hex.replace('#', '');
+    const rgb = [0, 2, 4].map((i) => {
+      const c = parseInt(clean.slice(i, i + 2), 16) / 255;
+      return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * rgb[0]! + 0.7152 * rgb[1]! + 0.0722 * rgb[2]!;
+  };
+  const l1 = lum(fgHex);
+  const l2 = lum(bgHex);
+  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+}
+
+describe('Mongmangi v4.1c — Round 2 Cold-Eye 3-Line Final Polish (9.2+/10)', () => {
+  it('[v4.1c-1] NightInkstoneRitualView selected stone label renders bright warm cream (#F7EFE6, CR >= 10:1) on dark matte tray instead of dark ink', () => {
+    setLanguagePref('ko');
+    const nowMs = Date.UTC(2027, 0, 2, 14, 0, 0);
+    const store = createPhase1RaisingStore({ storage: createMemKV(), now: () => nowMs });
+    const html = renderToStaticMarkup(
+      React.createElement(NightInkstoneRitualView, {
+        raisingState: store.getState(),
+        selectedStone: 'celadon',
+        themeMode: 'dark',
+        locale: 'ko',
+        onSelectStone: () => undefined,
+        onCompleteRitual: () => undefined,
+        onBackToMaru: () => undefined,
+      }),
+    );
+    const celadonPlateMatch =
+      /data-testid="phase2-stone-label-plate-celadon"[^>]*><span[^>]*data-color="(#[0-9A-Fa-f]{6})"/.exec(
+        html,
+      );
+    expect(celadonPlateMatch).not.toBeNull();
+    const activeLabelHex = celadonPlateMatch![1]!;
+    expect(activeLabelHex).toBe(MIDS_COLORS.dark.ink.primary.hex);
+    expect(activeLabelHex).not.toBe(MIDS_COLORS.light.ink.primary.hex);
+    expect(hexContrastRatio(activeLabelHex, '#1E1814')).toBeGreaterThanOrEqual(10);
+  });
+
+  it('[v4.1c-2] AmbientCraftLayers trims left hanok window rain/snow clip height to 38% so raindrops clear Mongmangi left ear', () => {
+    const rainHtml = renderToStaticMarkup(
+      React.createElement(MaruAmbientCraftLayer, {
+        viewportW: 390,
+        viewportH: 844,
+        weatherMood: 'rain',
+        themeMode: 'light',
+      }),
+    );
+    const rainClipMatch =
+      /data-testid="phase2-maru-rain-courtyard-clip"[^>]*data-height="(\d+)"/.exec(rainHtml);
+    expect(rainClipMatch).not.toBeNull();
+    expect(Number(rainClipMatch![1])).toBe(Math.round(844 * 0.38));
+
+    const snowHtml = renderToStaticMarkup(
+      React.createElement(MaruAmbientCraftLayer, {
+        viewportW: 390,
+        viewportH: 844,
+        weatherMood: 'snow',
+        themeMode: 'light',
+      }),
+    );
+    const snowClipMatch =
+      /data-testid="phase2-maru-snow-courtyard-clip"[^>]*data-height="(\d+)"/.exec(snowHtml);
+    expect(snowClipMatch).not.toBeNull();
+    expect(Number(snowClipMatch![1])).toBe(Math.round(844 * 0.38));
+  });
+
+  it('[v4.1c-3] BojagiOutingView destination card subtitle aligns with solo Mongmangi journey narrative without Poksom/Dotolryeong mismatch', () => {
+    setLanguagePref('ko');
+    const nowMs = Date.UTC(2027, 0, 2, 1, 0, 0);
+    const store = createPhase1RaisingStore({ storage: createMemKV(), now: () => nowMs });
+    const html = renderToStaticMarkup(
+      React.createElement(BojagiOutingView, {
+        outingStatus: store.getOutingStatus(nowMs),
+        outingArchive: store.getState().outingArchive,
+        themeMode: 'light',
+        locale: 'ko',
+        onDepartOuting: () => undefined,
+        onClaimOuting: () => undefined,
+        onOpenPostcard: () => undefined,
+        onBackToMaru: () => undefined,
+      }),
+    );
+    const metaIdx = html.indexOf('data-testid="phase1-outing-dest-meta"');
+    expect(metaIdx).toBeGreaterThan(-1);
+    const metaSection = html.slice(metaIdx, metaIdx + 900);
+    expect(metaSection).toContain(localizeCastName('mongmang', 'ko'));
+    expect(metaSection).not.toContain(localizeCastName('poksom', 'ko'));
+    expect(metaSection).not.toContain(localizeCastName('dotolryeong', 'ko'));
   });
 });

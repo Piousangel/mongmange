@@ -278,7 +278,7 @@ export function MaruAmbientCraftLayer({
   const windowClipLeftPx = 0;
   const windowClipTopPx = Math.round(viewportH * 0.12);
   const windowClipWidthPx = Math.round(viewportW * 0.42);
-  const windowClipHeightPx = Math.round(viewportH * 0.46);
+  const windowClipHeightPx = Math.round(viewportH * 0.38);
   const shojiLeftPx = Math.max(
     0,
     Math.round(mapArtPointToCoverViewport({ cxPx: 332, cyPx: 442 }, viewportW, viewportH).x),

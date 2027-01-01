@@ -1172,7 +1172,6 @@ const styles = StyleSheet.create({
   },
   stoneLabelTextActive: {
     fontWeight: '700',
-    color: DEFAULT_LIGHT_COLORS.ink.primary.hex,
   },
   stoneUnderline: {
     width: 14,
