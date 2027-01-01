@@ -416,14 +416,14 @@ describe('pillo.day급 에디토리얼 폴리시: WCAG 2.1 AAA (>=7.0:1) 라이�
 });
 
 describe('Wave 5A Round 2 QA 회귀 검증 (H-1 · M-1 · M-2 · M-3 · L-1 · L-2 · L-3 · L-4)', () => {
-  it('[H-1] 다크 모드 히어로 캔버스 무대(.hero-stage)에 MIDS 한지 배경(#F6F0E4)을 적용해 몽망이 먹 몸체(#1F1B18) 대비 >= 14:1을 보장한다', () => {
+  it('[H-1] 다크 모드 히어로 캔버스 무대(.hero-stage)에 MIDS/MSDS 크림 한지 배경(#FBF4EA)을 적용해 몽망이 먹 몸체(#2D201A) 대비 >= 14:1을 보장한다', () => {
     for (const file of ['index.html', 'en/index.html']) {
       const css = styleOf(pages.read(file));
       const darkIdx = css.indexOf('@media (prefers-color-scheme: dark)');
       expect(darkIdx, file).toBeGreaterThan(-1);
       const darkCss = css.slice(darkIdx);
-      expect(darkCss, file).toContain('.hero-stage{background:#F6F0E4;box-shadow:0 12px 36px rgba(7,10,18,.42)}');
-      expect(contrast('#1F1B18', '#F6F0E4')).toBeGreaterThanOrEqual(14.0);
+      expect(darkCss, file).toContain('.hero-stage{background:#FBF4EA;box-shadow:0 12px 36px rgba(13,9,7,.42)}');
+      expect(contrast('#2D201A', '#FBF4EA')).toBeGreaterThanOrEqual(14.0);
     }
   });
 
@@ -512,13 +512,13 @@ describe('Wave 5A Round 2 QA 회귀 검증 (H-1 · M-1 · M-2 · M-3 · L-1 · L
         .replace(/@media \(prefers-reduced-motion: reduce\)\s*\{[\s\S]*?\}\s*\}/g, '')
         .replace(/@media \(prefers-reduced-motion: no-preference\)\s*\{[\s\S]*?\}\s*\}/g, '');
       expect(outsideMotion, file).toContain('.world-cards .card-link:hover{background:var(--ink);color:var(--paper)}');
-      expect(html, file).toContain('<meta name="theme-color" content="#121826" media="(prefers-color-scheme: dark)">');
+      expect(html, file).toContain('<meta name="theme-color" content="#181310" media="(prefers-color-scheme: dark)">');
       expect(css, file).not.toContain('rgba(207,198,180');
     }
     for (const file of ['recruit/index.html', 'en/recruit/index.html']) {
       const html = pages.read(file);
       const css = styleOf(html);
-      expect(html, file).toContain('<meta name="theme-color" content="#121826" media="(prefers-color-scheme: dark)">');
+      expect(html, file).toContain('<meta name="theme-color" content="#181310" media="(prefers-color-scheme: dark)">');
       expect(css, file).not.toContain('rgba(207,198,180');
     }
   });

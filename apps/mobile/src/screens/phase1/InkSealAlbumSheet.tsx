@@ -57,6 +57,7 @@ function makeAnimVal(initial: number): Animated.Value | null {
 }
 
 export interface InkSealAlbumSheetProps {
+  readonly embedded?: boolean;
   readonly inkSeals: InkSealState;
   readonly locale?: Locale;
   readonly reduceMotion?: boolean;
@@ -68,6 +69,7 @@ export interface InkSealAlbumSheetProps {
 }
 
 export function InkSealAlbumSheet({
+  embedded = false,
   inkSeals,
   locale,
   reduceMotion = false,
@@ -190,39 +192,41 @@ export function InkSealAlbumSheet({
 
   return (
     <View style={styles.root} testID="phase4-ink-seal-album">
-      {/* 상단 비-폼 이중 먹선 한지 머리글 (top >= 58px) */}
-      <View style={[styles.topHeaderWrap, { paddingTop: topOffset }]} testID="phase4-seals-top-hud">
-        <View style={[styles.headerOuter, depthStyles.ribbonOuter]}>
-          <View style={[styles.headerInner, depthStyles.innerHighlight]}>
-            <Pressable
-              onPress={() => {
-                phase2Sensory.triggerSensory('gentle_touch', {
-                  quiet: quiet || reduceMotion,
-                  audioEnabled,
-                  hapticsEnabled: effectiveHaptics,
-                });
-                onBackToMaru();
-              }}
-              style={({ pressed }) => [styles.backBtn, pressedMotionStyle(pressed)]}
-              hitSlop={4}
-              accessibilityRole="button"
-              accessibilityLabel={t('phase1.common.backMaru')}
-              testID="phase4-seals-back-btn"
-            >
-              <KText style={styles.backText}>{t('phase1.common.backMaru')}</KText>
-            </Pressable>
+      {/* Standalone top header (hidden when embedded in unified Seosil 4-segment drawer) */}
+      {!embedded && (
+        <View style={[styles.topHeaderWrap, { paddingTop: topOffset }]} testID="phase4-seals-top-hud">
+          <View style={[styles.headerOuter, depthStyles.ribbonOuter]}>
+            <View style={[styles.headerInner, depthStyles.innerHighlight]}>
+              <Pressable
+                onPress={() => {
+                  phase2Sensory.triggerSensory('gentle_touch', {
+                    quiet: quiet || reduceMotion,
+                    audioEnabled,
+                    hapticsEnabled: effectiveHaptics,
+                  });
+                  onBackToMaru();
+                }}
+                style={({ pressed }) => [styles.backBtn, pressedMotionStyle(pressed)]}
+                hitSlop={4}
+                accessibilityRole="button"
+                accessibilityLabel={t('phase1.common.backMaru')}
+                testID="phase4-seals-back-btn"
+              >
+                <KText style={styles.backText}>{t('phase1.common.backMaru')}</KText>
+              </Pressable>
 
-            <View style={styles.headerTitleCol}>
-              <KText style={styles.headerTitle} serif="title" numberOfLines={1}>
-                {t('phase4.seals.title')}
-              </KText>
-              <KText style={styles.headerCount} numberOfLines={1} testID="phase4-seals-count">
-                {t('phase4.seals.count', { count: unlockedCount, total: totalCount })}
-              </KText>
+              <View style={styles.headerTitleCol}>
+                <KText style={styles.headerTitle} serif="title" numberOfLines={1}>
+                  {t('phase4.seals.title')}
+                </KText>
+                <KText style={styles.headerCount} numberOfLines={1} testID="phase4-seals-count">
+                  {t('phase4.seals.count', { count: unlockedCount, total: totalCount })}
+                </KText>
+              </View>
             </View>
           </View>
         </View>
-      </View>
+      )}
 
       {/* 4범주 x 3종 한지 격자 (1px 폼박스 적층 0건 · Phase 7 한지 페이지 전개 + 인주 번짐 연출) */}
       <HanjiPageUnfoldStage unfoldKey={`seals-${unlockedCount}`} reduceMotion={reduceMotion} quiet={quiet}>
@@ -258,7 +262,7 @@ export function InkSealAlbumSheet({
               </View>
 
               <View style={styles.gridRow}>
-                {categorySeals.map((spec, idx) => {
+                {categorySeals.map((spec) => {
                   const unlocked = inkSeals.unlockedAtById[spec.id] !== undefined;
                   const active = selectedId === spec.id;
                   const sealTitle = getInkSealTitle(spec, activeLocale);
@@ -268,7 +272,6 @@ export function InkSealAlbumSheet({
 
                   return (
                     <View key={spec.id} style={styles.cellWrap}>
-                      {idx > 0 && <View style={styles.vertRule} />}
                       <Pressable
                         onPress={() => {
                           phase2Sensory.triggerSensory(unlocked ? 'seal_stamp' : 'gentle_touch', {
@@ -283,7 +286,6 @@ export function InkSealAlbumSheet({
                         }}
                         style={({ pressed }) => [
                           styles.sealCell,
-                          active && styles.sealCellSelected,
                           pressedMotionStyle(pressed),
                         ]}
                         accessibilityRole="button"
@@ -294,15 +296,29 @@ export function InkSealAlbumSheet({
                         })}
                         testID={`phase4-seal-cell-${spec.id}`}
                       >
-                        {unlocked ? (
-                          active ? (
-                            <SealStampLivingOverlay
-                              sealId={spec.id}
-                              pulseKey={stampPulseKey}
-                              quiet={quiet}
-                              reduceMotion={reduceMotion}
-                              themeMode={midsTheme.mode}
-                            >
+                        <View style={[styles.sealRingWrap, active && styles.sealRingWrapSelected]}>
+                          {unlocked ? (
+                            active ? (
+                              <SealStampLivingOverlay
+                                sealId={spec.id}
+                                pulseKey={stampPulseKey}
+                                quiet={quiet}
+                                reduceMotion={reduceMotion}
+                                themeMode={midsTheme.mode}
+                              >
+                                <View
+                                  style={[
+                                    styles.sealStamp,
+                                    { backgroundColor: resolveSealPigmentHex(spec.paletteToken, midsTheme) },
+                                  ]}
+                                  testID={`phase4-seal-emblem-unlocked-${spec.id}`}
+                                >
+                                  <KText style={styles.sealGlyph} serif="title">
+                                    {spec.glyph}
+                                  </KText>
+                                </View>
+                              </SealStampLivingOverlay>
+                            ) : (
                               <View
                                 style={[
                                   styles.sealStamp,
@@ -310,34 +326,16 @@ export function InkSealAlbumSheet({
                                 ]}
                                 testID={`phase4-seal-emblem-unlocked-${spec.id}`}
                               >
-                                <View style={styles.sealStampInner}>
-                                  <KText style={styles.sealGlyph} serif="title">
-                                    {spec.glyph}
-                                  </KText>
-                                </View>
-                              </View>
-                            </SealStampLivingOverlay>
-                          ) : (
-                            <View
-                              style={[
-                                styles.sealStamp,
-                                { backgroundColor: resolveSealPigmentHex(spec.paletteToken, midsTheme) },
-                              ]}
-                              testID={`phase4-seal-emblem-unlocked-${spec.id}`}
-                            >
-                              <View style={styles.sealStampInner}>
                                 <KText style={styles.sealGlyph} serif="title">
                                   {spec.glyph}
                                 </KText>
                               </View>
-                            </View>
-                          )
-                        ) : (
-                          <View
-                            style={[styles.sealEmpty, active && styles.sealEmptySelected]}
-                            testID={`phase4-seal-emblem-locked-${spec.id}`}
-                          >
-                            <View style={styles.sealEmptyInner}>
+                            )
+                          ) : (
+                            <View
+                              style={[styles.sealEmpty, active && styles.sealEmptySelected]}
+                              testID={`phase4-seal-emblem-locked-${spec.id}`}
+                            >
                               <KText
                                 style={[
                                   styles.sealEmptyGlyph,
@@ -349,8 +347,8 @@ export function InkSealAlbumSheet({
                                 {spec.glyph}
                               </KText>
                             </View>
-                          </View>
-                        )}
+                          )}
+                        </View>
                         <KText
                           style={[styles.sealTitle, !unlocked && styles.sealTitleLocked]}
                           numberOfLines={1}
@@ -384,33 +382,23 @@ export function InkSealAlbumSheet({
                 selectedUnlocked
                   ? {
                       backgroundColor: resolveSealPigmentHex(selectedSpec.paletteToken, midsTheme),
-                      borderColor: resolveSealPigmentHex(selectedSpec.paletteToken, midsTheme),
                     }
                   : styles.detailEmblemLocked,
               ]}
               testID="phase4-seal-detail-emblem"
             >
-              <View
+              <KText
                 style={[
-                  styles.detailEmblemInner,
+                  styles.detailEmblemGlyph,
                   selectedUnlocked
-                    ? styles.detailEmblemInnerUnlocked
-                    : styles.detailEmblemInnerLocked,
+                    ? styles.detailEmblemGlyphUnlocked
+                    : styles.detailEmblemGlyphLocked,
                 ]}
+                serif="title"
+                numberOfLines={1}
               >
-                <KText
-                  style={[
-                    styles.detailEmblemGlyph,
-                    selectedUnlocked
-                      ? styles.detailEmblemGlyphUnlocked
-                      : styles.detailEmblemGlyphLocked,
-                  ]}
-                  serif="title"
-                  numberOfLines={1}
-                >
-                  {selectedSpec.glyph}
-                </KText>
-              </View>
+                {selectedSpec.glyph}
+              </KText>
             </View>
             <View style={styles.detailTextCol}>
               <View style={styles.detailTopRow}>
@@ -512,19 +500,16 @@ function createSealAlbumStyles(mode: MidsThemeMode) {
       flex: 1,
     },
     scrollContent: {
-      paddingHorizontal: 14,
-      paddingTop: 4,
-      paddingBottom: 14,
-      gap: 4,
+      paddingHorizontal: 20,
+      paddingTop: 12,
+      paddingBottom: 16,
+      gap: 20,
     },
     categorySection: {
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.border.rule.hex,
-      paddingVertical: 8,
-      gap: 6,
+      gap: 10,
     },
     categorySectionFirst: {
-      borderTopWidth: 1,
+      paddingTop: 2,
     },
     categoryHeaderRow: {
       flexDirection: 'row',
@@ -548,17 +533,11 @@ function createSealAlbumStyles(mode: MidsThemeMode) {
     gridRow: {
       flexDirection: 'row',
       alignItems: 'stretch',
+      gap: 8,
     },
     cellWrap: {
       flex: 1,
-      flexDirection: 'row',
-      alignItems: 'stretch',
       minWidth: 0,
-    },
-    vertRule: {
-      width: StyleSheet.hairlineWidth,
-      backgroundColor: colors.border.hairline.hex,
-      marginVertical: 6,
     },
     sealCell: {
       flex: 1,
@@ -568,70 +547,50 @@ function createSealAlbumStyles(mode: MidsThemeMode) {
       justifyContent: 'center',
       paddingVertical: 6,
       paddingHorizontal: 4,
-      gap: 6,
-      borderBottomWidth: 1,
-      borderBottomColor: 'transparent',
+      gap: 8,
     },
-    sealCellSelected: {
-      backgroundColor: colors.surface.hanjiCard.hex,
-      borderBottomColor: colors.accent.vermilion.hex,
+    sealRingWrap: {
+      padding: 4,
+      borderRadius: MIDS_RADIUS.chip,
+      borderWidth: 1.5,
+      borderColor: 'transparent',
+    },
+    sealRingWrapSelected: {
+      borderColor: colors.accent.vermilion.hex,
     },
     sealStamp: {
-      width: 44,
-      height: 44,
-      borderRadius: 3,
-      padding: 3,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    sealStampInner: {
-      flex: 1,
-      width: '100%',
-      borderWidth: 1,
-      borderColor: colors.border.sealInner.hex,
-      borderRadius: 1,
+      width: 52,
+      height: 52,
+      borderRadius: MIDS_RADIUS.seal,
       alignItems: 'center',
       justifyContent: 'center',
     },
     sealGlyph: {
       fontFamily: SERIF,
-      fontSize: 14,
+      fontSize: 16,
       color: colors.ink.onAccent.hex,
       letterSpacing: 1,
     },
     sealEmpty: {
-      width: 44,
-      height: 44,
-      borderRadius: MIDS_RADIUS.action,
-      padding: 3,
-      borderWidth: 1,
-      borderColor: colors.border.hairline.hex,
+      width: 52,
+      height: 52,
+      borderRadius: MIDS_RADIUS.seal,
       backgroundColor: colors.surface.inkwell.hex,
       alignItems: 'center',
       justifyContent: 'center',
     },
     sealEmptySelected: {
-      borderColor: colors.border.strong.hex,
-      backgroundColor: colors.surface.ribbonSolid.hex,
-    },
-    sealEmptyInner: {
-      flex: 1,
-      width: '100%',
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.border.rule.hex,
-      borderRadius: MIDS_RADIUS.hair,
-      alignItems: 'center',
-      justifyContent: 'center',
+      backgroundColor: colors.surface.hanjiCard.hex,
     },
     sealEmptyGlyph: {
       fontFamily: SERIF,
-      fontSize: 13,
+      fontSize: 14,
       color: colors.ink.muted.hex,
-      opacity: 0.24,
+      opacity: 0.3,
       letterSpacing: 1,
     },
     sealEmptyGlyphSelected: {
-      opacity: 0.44,
+      opacity: 0.52,
     },
     sealTitle: {
       fontFamily: SANS,
@@ -645,55 +604,31 @@ function createSealAlbumStyles(mode: MidsThemeMode) {
       color: colors.ink.secondary.hex,
     },
     detailFooter: {
-      paddingHorizontal: 14,
-      paddingTop: 6,
+      paddingHorizontal: 20,
+      paddingTop: 8,
       backgroundColor: colors.surface.paper.hex,
     },
     detailOuter: {
-      backgroundColor: colors.surface.ribbonSolid.hex,
-      borderTopWidth: 1,
-      borderBottomWidth: 1,
-      borderColor: colors.border.rule.hex,
-      paddingVertical: 2,
+      backgroundColor: colors.surface.hanjiCard.hex,
+      borderRadius: MIDS_RADIUS.card,
     },
     detailInner: {
       flexDirection: 'row',
       alignItems: 'center',
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.border.hairline.hex,
-      paddingHorizontal: 12,
-      paddingVertical: 10,
-      gap: 10,
+      paddingHorizontal: 16,
+      paddingVertical: 14,
+      gap: 12,
     },
     detailEmblem: {
-      width: 40,
-      height: 40,
-      borderRadius: MIDS_RADIUS.action,
-      padding: 2,
-      borderWidth: 1,
+      width: 44,
+      height: 44,
+      borderRadius: MIDS_RADIUS.seal,
       alignItems: 'center',
       justifyContent: 'center',
       flexShrink: 0,
     },
     detailEmblemLocked: {
       backgroundColor: colors.surface.inkwell.hex,
-      borderColor: colors.border.default.hex,
-    },
-    detailEmblemInner: {
-      flex: 1,
-      width: '100%',
-      borderRadius: MIDS_RADIUS.hair,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    detailEmblemInnerUnlocked: {
-      borderWidth: 1,
-      borderColor: colors.border.sealInner.hex,
-    },
-    detailEmblemInnerLocked: {
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.border.rule.hex,
     },
     detailEmblemGlyph: {
       fontFamily: SERIF,

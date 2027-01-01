@@ -814,17 +814,18 @@ describe('6. Wave 4A-1 Low 2건 보강 (L-1 날씨 칩 44×44pt · L-2 무방문
       }),
     );
 
-    for (const mood of MANUAL_WEATHER_MOODS) {
-      const btnMatch = html.match(new RegExp(`<button[^>]*data-testid="phase3-weather-${mood}"[^>]*>`));
-      expect(btnMatch, `missing weather chip button for ${mood}`).not.toBeNull();
-      const tag = btnMatch![0];
-      const minHMatch = tag.match(/data-min-height="(\d+(?:\.\d+)?)"/);
-      const minWMatch = tag.match(/data-min-width="(\d+(?:\.\d+)?)"/);
-      expect(minHMatch, `missing minHeight on phase3-weather-${mood}`).not.toBeNull();
-      expect(minWMatch, `missing minWidth on phase3-weather-${mood}`).not.toBeNull();
-      expect(Number(minHMatch![1]), `minHeight >= 44 on phase3-weather-${mood}`).toBeGreaterThanOrEqual(44);
-      expect(Number(minWMatch![1]), `minWidth >= 44 on phase3-weather-${mood}`).toBeGreaterThanOrEqual(44);
-    }
+    // [v3 M3-01/M3-02] 상시 5날씨 칩 제거 -> 상단 절기·날씨 캡슐(>= 44x44pt) + 창밖 하늘 탭으로 5날씨 순환
+    const capsuleMatch = html.match(/<button[^>]*data-testid="phase3-seasonal-meta-btn"[^>]*>/);
+    expect(capsuleMatch, 'missing seasonal/weather capsule button').not.toBeNull();
+    const tag = capsuleMatch![0];
+    const minHMatch = tag.match(/data-min-height="(\d+(?:\.\d+)?)"/);
+    const minWMatch = tag.match(/data-min-width="(\d+(?:\.\d+)?)"/);
+    expect(minHMatch, 'missing minHeight on phase3-seasonal-meta-btn').not.toBeNull();
+    expect(minWMatch, 'missing minWidth on phase3-seasonal-meta-btn').not.toBeNull();
+    expect(Number(minHMatch![1]), 'minHeight >= 44 on phase3-seasonal-meta-btn').toBeGreaterThanOrEqual(44);
+    expect(Number(minWMatch![1]), 'minWidth >= 44 on phase3-seasonal-meta-btn').toBeGreaterThanOrEqual(44);
+    expect(html).toContain('data-testid="v3-maru-sky-weather-zone"');
+    expect(html).not.toContain('data-testid="phase3-weather-strip"');
   });
 
   it('L-2: 방문객이 없는 상태(primaryVisitor == null)에서도 returnWelcome 대사 띠를 탭하면 닫히고 다음 대사로 자연스럽게 전환된다', () => {

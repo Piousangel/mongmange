@@ -326,10 +326,10 @@ describe('3. Phase1RaisingShell 5화면 실엔진 직결 렌더 & Round 2 회귀
     expect(maruHtml).toContain('data-testid="phase1-maru-home"');
     expect(maruHtml).toContain('data-testid="phase1-top-hud" data-top="58"');
     expect(maruHtml).toContain('data-testid="phase1-maru-bottom" data-bottom="38"');
-    expect(maruHtml).toContain('청자 나그네 몽망');
-    expect(maruHtml).toContain('다과 나누기');
-    expect(maruHtml).toContain('보자기 싸기');
+    expect(maruHtml).toContain('data-testid="v3-maru-seosil-btn"');
     expect(maruHtml).toContain('돌보기');
+    expect(maruHtml).toContain('보자기');
+    expect(maruHtml).toContain('밤 벼루');
 
     const sheetHtml = renderToStaticMarkup(
       React.createElement(Phase1RaisingShell, {
@@ -396,7 +396,7 @@ describe('3. Phase1RaisingShell 5화면 실엔진 직결 렌더 & Round 2 회귀
       }),
     );
     expect(growthHtml).toContain('data-testid="phase1-growth-view"');
-    expect(growthHtml).toContain('장식과 보자기 매듭만 자라요');
+    expect(growthHtml).toContain('곁을 지키는 네 명의 벗');
     expect(growthHtml).toContain('호박 찻집지기');
     expect(growthHtml).toContain('청자 나그네');
     expect(growthHtml).toContain('주홍 매화시인');

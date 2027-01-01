@@ -1,5 +1,5 @@
-// Phase 1 뭉실단 5인 정본 메타데이터 & Art Lock 계약.
-// - 오너 확정 정본 5인(몽망이 + 폭솜·졸구·뽀귄·도톨령)만 포함한다(낮 방문 풀에서 콩숯 제외).
+// Phase 1 뭉실단 5인 정본 메타데이터 & Art Lock 계약 (Canon 1안 통합 세계관: 다락방 본명 콩숯 · 마루 애칭 몽망이).
+// - 오너 확정 정본 5인(몽망이/콩숯 + 폭솜·졸구·뽀귄·도톨령) 및 MSDS v1.0 전원 scaleX > 0 Art Lock을 고정한다.
 // - HANDOFF.md 및 STYLE-GUIDE.md 불변 외형 규칙을 타입·데이터 계약으로 고정한다.
 import rawContent from './raisingContent.data.json';
 
@@ -14,6 +14,7 @@ export type RefreshmentId = 'yuja_tea' | 'yakgwa' | 'gotgam' | 'warm_rice_cake';
 
 export interface MungsilArtLock {
   readonly allowHorizontalFlip: boolean;
+  readonly artLockScaleXPositive: boolean;
   readonly manduShape: boolean;
   readonly roundEars: boolean;
   readonly brushTail: boolean;
@@ -31,6 +32,8 @@ export interface MungsilArtLock {
 export interface MungsilCharacterSpec {
   readonly id: MungsilCastId;
   readonly name: string;
+  /** Unified Canon 1 real attic/goods name (mongmang -> Kongsut). */
+  readonly atticRealName: string;
   readonly species: string;
   readonly role: string;
   readonly personality: string;
@@ -42,6 +45,7 @@ export interface MungsilCharacterSpec {
 
 interface CastCopyEntry {
   readonly name: string;
+  readonly atticRealName: string;
   readonly species: string;
   readonly role: string;
   readonly personality: string;
@@ -58,6 +62,7 @@ export const MUNGSIL_CAST: Readonly<Record<MungsilCastId, MungsilCharacterSpec>>
     visitSlots: ['morning', 'day', 'dusk'],
     artLock: {
       allowHorizontalFlip: true,
+      artLockScaleXPositive: true,
       manduShape: true,
       roundEars: true,
       brushTail: true,
@@ -68,7 +73,7 @@ export const MUNGSIL_CAST: Readonly<Record<MungsilCastId, MungsilCharacterSpec>>
       hasArms: false,
       hasAcornCap: false,
       hasSprout: false,
-      paletteHex: ['#1C1B1A', '#32302E', '#F7F5F2', '#1A2332'],
+      paletteHex: ['#1C1B1A', '#B88A8E', '#F7F5F2', '#5A4238'],
       materialKey: 'ink_cat_boucle_brush',
     },
   },
@@ -79,6 +84,7 @@ export const MUNGSIL_CAST: Readonly<Record<MungsilCastId, MungsilCharacterSpec>>
     visitSlots: ['morning', 'dusk'],
     artLock: {
       allowHorizontalFlip: false,
+      artLockScaleXPositive: true,
       manduShape: false,
       roundEars: false,
       brushTail: false,
@@ -100,6 +106,7 @@ export const MUNGSIL_CAST: Readonly<Record<MungsilCastId, MungsilCharacterSpec>>
     visitSlots: ['day', 'dusk'],
     artLock: {
       allowHorizontalFlip: true,
+      artLockScaleXPositive: true,
       manduShape: false,
       roundEars: true,
       brushTail: false,
@@ -121,6 +128,7 @@ export const MUNGSIL_CAST: Readonly<Record<MungsilCastId, MungsilCharacterSpec>>
     visitSlots: ['morning', 'day'],
     artLock: {
       allowHorizontalFlip: true,
+      artLockScaleXPositive: true,
       manduShape: false,
       roundEars: false,
       brushTail: false,
@@ -142,6 +150,7 @@ export const MUNGSIL_CAST: Readonly<Record<MungsilCastId, MungsilCharacterSpec>>
     visitSlots: ['morning', 'dusk'],
     artLock: {
       allowHorizontalFlip: true,
+      artLockScaleXPositive: true,
       manduShape: false,
       roundEars: false,
       brushTail: false,
@@ -170,10 +179,11 @@ export function isMungsilVisitorId(id: string): id is MungsilVisitorId {
   return (MUNGSIL_VISITOR_IDS as readonly string[]).includes(id);
 }
 
-/** 폭솜은 정면 기준 왼쪽 귀 접힘 고정이므로 음수 가로 스케일(좌우반전)을 차단한다 */
+/** MSDS v1.0 Art-Lock: 5인 전원 좌우반전(음수 scaleX)을 차단해 항상 scaleX > 0을 유지한다 */
 export function resolveSafeHorizontalScale(id: MungsilCastId, requestedScaleX = 1): number {
   const safe = Number.isFinite(requestedScaleX) && requestedScaleX !== 0 ? requestedScaleX : 1;
-  if (!MUNGSIL_CAST[id].artLock.allowHorizontalFlip) {
+  const lock = MUNGSIL_CAST[id].artLock;
+  if (lock.artLockScaleXPositive || !lock.allowHorizontalFlip) {
     return Math.abs(safe);
   }
   return safe;
@@ -183,6 +193,7 @@ export function resolveSafeHorizontalScale(id: MungsilCastId, requestedScaleX = 
 export function validateArtLockIntegrity(spec: MungsilCharacterSpec): readonly string[] {
   const errors: string[] = [];
   const lock = spec.artLock;
+  if (!lock.artLockScaleXPositive) errors.push(`${spec.id}.artLockScaleXPositive`);
   if (spec.id === 'mongmang') {
     if (!lock.manduShape) errors.push('mongmang.manduShape');
     if (!lock.roundEars) errors.push('mongmang.roundEars');

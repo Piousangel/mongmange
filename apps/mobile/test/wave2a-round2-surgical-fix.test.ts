@@ -527,19 +527,21 @@ describe('Wave 2A Round 2 Surgical Fix — 8-Finding Fail-Before-Fix TDD Suite',
     const nowMs = kstMs(2027, 1, 1, 9, 0);
     const store = createPhase1RaisingStore({ storage: createMemKV(), now: () => nowMs });
     const freshOnboardingKv = createMemKV();
+    // 1) Open replay FirstMeetingScrollOverlay from archive -> returns to maru with overlay open, unlocking 初風
     const baseProps = {
       store,
       onboardingStorage: freshOnboardingKv,
-      initialView: 'maru' as const,
+      initialView: 'archive' as const,
       initialNowMs: nowMs,
       tzOffsetMin: 540,
       quiet: false,
     };
-
-    // 1) Cold boot: enterMaru unlocks 初風, while FirstMeetingScrollOverlay is open
-    renderHooked(Phase1RaisingShell, baseProps);
-    // Flush state update from enterMaru inside useEffect
     let tree = renderHooked(Phase1RaisingShell, baseProps);
+    const archiveEl = findElement(tree, (el) => typeof el.props.onReplayFirstMeeting === 'function');
+    expect(archiveEl).not.toBeNull();
+    (archiveEl!.props.onReplayFirstMeeting as () => void)();
+    // Flush state update from enterMaru inside useEffect while replay overlay is open
+    tree = renderHooked(Phase1RaisingShell, baseProps);
     const overlayEl = findElement(tree, (el) => el.type === FirstMeetingScrollOverlay);
     expect(overlayEl).not.toBeNull();
     expect(store.getState().inkSeals.lastUnlockedSealId).not.toBeNull();
@@ -676,6 +678,7 @@ describe('Wave 2A Round 2 Surgical Fix — 8-Finding Fail-Before-Fix TDD Suite',
         hintEn: 'Visit veranda',
       } as never,
       archiveRecordCount: 2,
+      onOpenSeosil: vi.fn(),
       onOpenSeals: vi.fn(),
       onOpenArchive: vi.fn(),
       onOpenDreamPostcard: vi.fn(),
@@ -695,12 +698,9 @@ describe('Wave 2A Round 2 Surgical Fix — 8-Finding Fail-Before-Fix TDD Suite',
     expect(Number(ribbonStyle.minWidth)).toBe(160);
     expect(Number(ribbonStyle.minHeight)).toBe(44);
 
-    const sealBarRow = findElement(maruTree, (el) => el.props.testID === 'phase4-seal-bar-row');
-    expect(sealBarRow).not.toBeNull();
-    const rowStyle = flattenStyle(sealBarRow!.props.style);
-    expect(rowStyle.flexWrap).toBe('nowrap');
-    // During transient 4.6s seal unlock notice, secondary archive/postcard chips yield so the row stays 1 single 44dp line
-    expect(findElement(maruTree, (el) => el.props.testID === 'phase4-open-seals-btn')).not.toBeNull();
+    // v3 Maru keeps top row ultra-clean (Season capsule + single Seosil drawer; 0 floating archive/postcard/seals chips)
+    expect(findElement(maruTree, (el) => el.props.testID === 'v3-maru-seosil-btn')).not.toBeNull();
+    expect(findElement(maruTree, (el) => el.props.testID === 'phase4-open-seals-btn')).toBeNull();
     expect(findElement(maruTree, (el) => el.props.testID === 'phase6-open-archive-btn')).toBeNull();
     expect(findElement(maruTree, (el) => el.props.testID === 'phase9-maru-open-postcard-btn')).toBeNull();
   });

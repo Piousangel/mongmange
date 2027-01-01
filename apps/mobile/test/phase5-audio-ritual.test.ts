@@ -765,11 +765,11 @@ describe('6. 실제 앱 배선(GameApp ↔ Phase1RaisingShell ↔ 낮·밤 뷰) 
     expect(bojagiSrc).toContain("triggerRitual('bojagi_tie'");
     expect(bojagiSrc).toContain('skipSensory');
 
-    // NightInkstoneRitualView: 먹 갈기(ink_grind) · 한 줄 남기기(hanji_line) 단일 호출 + K3 즉시 stopAll + skipSensory
+    // NightInkstoneRitualView: 먹 갈기(ink_grind) · 한 줄 남기기(hanji_line) 단일 호출 + K3 즉시 stopAll (inline pill, 0 duplicate sensory)
     expect(inkstoneSrc).toContain("triggerRitual('ink_grind'");
     expect(inkstoneSrc).toContain("triggerRitual('hanji_line'");
     expect(inkstoneSrc).toContain('onCrisisGuardTriggered()');
-    expect(inkstoneSrc).toContain('skipSensory');
+    expect(inkstoneSrc).not.toContain('VermilionSealButton');
 
     // NightHanjiSlumberView: 밤 배경음 3종 + 취침 타이머 + 코레오그래퍼 브리지 연동
     expect(slumberSrc).toContain('attachNightSoundscapeChoreographer');
@@ -790,11 +790,12 @@ describe('6. 실제 앱 배선(GameApp ↔ Phase1RaisingShell ↔ 낮·밤 뷰) 
       createdAtMs: Date.UTC(2026, 11, 30, 12, 0, 0),
     };
 
-    // KO 정상 모드
+    // KO 정상 모드 (타이머 팝오버 오픈 상태 검증)
     const koHtml = renderToStaticMarkup(
       React.createElement(NightHanjiSlumberView, {
         raisingState: state,
         entry: baseEntry,
+        initialTimerPopoverOpen: true,
         quiet: false,
         locale: 'ko',
         sleepTimer: '20m',
@@ -846,8 +847,8 @@ describe('6. 실제 앱 배선(GameApp ↔ Phase1RaisingShell ↔ 낮·밤 뷰) 
         onBackToMaru: () => undefined,
       }),
     );
-    expect(enHtml).toContain('Eaves Rain');
-    expect(enHtml).toContain('Bamboo Wind');
+    expect(enHtml).toContain('Rain');
+    expect(enHtml).toContain('Wind');
     expect(enHtml).toContain('10m');
     expect(enHtml).not.toMatch(HANGUL_RE);
     expect(enHtml).not.toMatch(FORBIDDEN_COPY_RE);

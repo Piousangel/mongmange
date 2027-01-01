@@ -514,7 +514,7 @@ describe('3. Phase 2 전 화면 실렌더(마루 4열 도크 · 밤 벼루 · �
     for (const stoneId of INK_STONE_IDS) {
       expect(ritualHtml).toContain(`data-testid="phase2-stone-${stoneId}"`);
     }
-    expect(ritualHtml).toContain('청자 · 평온');
+    expect(ritualHtml).toContain('청자');
     expect(ritualHtml).toContain('남기기');
 
     const slumberHtml = renderToStaticMarkup(
@@ -531,8 +531,8 @@ describe('3. Phase 2 전 화면 실렌더(마루 4열 도크 · 밤 벼루 · �
     expect(slumberHtml).toContain('data-testid="phase2-night-slumber-view"');
     expect(slumberHtml).toContain('오늘 하루도 고요히 저물어요.');
     expect(slumberHtml).toContain('고요');
-    expect(slumberHtml).toContain('처마 빗소리');
-    expect(slumberHtml).toContain('대숲 바람');
+    expect(slumberHtml).toContain('빗소리');
+    expect(slumberHtml).toContain('바람');
 
     const k3Html = renderToStaticMarkup(
       React.createElement(Phase1RaisingShell, {
@@ -800,7 +800,7 @@ describe('4. Phase 2 딥 크래프트 회귀 검증 (M-1 · M-2 · AmbientCraftL
     const nowMs = kstMs(2026, 12, 29, 22, 15);
     const state = createRichDay7Store(nowMs).getState();
 
-    // 0회 진입(KO / EN)
+    // [v3 M3-08] 0회 진입 시 중앙 안내 박스("원석을 고르고...") 비노출(0px clutter), 먹 갈기 1회 이상에서 먹빛 문구 노출
     const hintKo = renderToStaticMarkup(
       React.createElement(NightInkstoneRitualView, {
         raisingState: state,
@@ -812,8 +812,7 @@ describe('4. Phase 2 딥 크래프트 회귀 검증 (M-1 · M-2 · AmbientCraftL
         onBackToMaru: () => undefined,
       }),
     );
-    expect(hintKo).toContain('data-testid="phase2-diegetic-hint"');
-    expect(hintKo).toContain('원석을 고르고 벼루를 가볍게 눌러요');
+    expect(hintKo).not.toContain('data-testid="phase2-diegetic-hint"');
     expect(hintKo).not.toContain('data-testid="phase2-diegetic-ink-line"');
 
     const hintEn = renderToStaticMarkup(
@@ -827,8 +826,7 @@ describe('4. Phase 2 딥 크래프트 회귀 검증 (M-1 · M-2 · AmbientCraftL
         onBackToMaru: () => undefined,
       }),
     );
-    expect(hintEn).toContain('data-testid="phase2-diegetic-hint"');
-    expect(hintEn).toContain('Choose a stone and tap the inkstone gently');
+    expect(hintEn).not.toContain('data-testid="phase2-diegetic-hint"');
     expect(hintEn).not.toMatch(HANGUL_RE);
 
     // 먹 갈기 1회 이상 → 먹빛 문구로 치환

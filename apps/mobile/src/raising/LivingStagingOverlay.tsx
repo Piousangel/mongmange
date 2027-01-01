@@ -9,6 +9,7 @@ import { Animated, Easing, StyleSheet, View } from 'react-native';
 import {
   MIDS_COLORS,
   MIDS_DURATIONS,
+  MIDS_PLUSH_FOUR_STAGE_IMPULSE,
   MIDS_RADIUS,
   formatMidsRgba,
   getMidsTheme,
@@ -180,11 +181,17 @@ export function MaruPetLivingOverlay({
           useNativeDriver: true,
         }),
       ]),
-      // 3-stage Disney squash-stretch arc: anticipation (-0.35) -> spring impact (1) -> settle (0)
+      // MSDS v1.0 4-stage soft-plush impulse: Squash (-0.6) -> Anticipation (-0.3) -> Stretch/Pop (1) -> Jelly Settle (0)
       Animated.sequence([
         Animated.timing(sq, {
-          toValue: -0.35,
-          duration: response.arc.anticipation.durationMs,
+          toValue: -0.6,
+          duration: MIDS_PLUSH_FOUR_STAGE_IMPULSE.stages[0].durationMs,
+          easing: easeOut,
+          useNativeDriver: true,
+        }),
+        Animated.timing(sq, {
+          toValue: -0.3,
+          duration: MIDS_PLUSH_FOUR_STAGE_IMPULSE.stages[1].durationMs,
           easing: easeOut,
           useNativeDriver: true,
         }),
@@ -196,7 +203,7 @@ export function MaruPetLivingOverlay({
         }),
         Animated.timing(sq, {
           toValue: 0,
-          duration: response.arc.settle.durationMs,
+          duration: MIDS_PLUSH_FOUR_STAGE_IMPULSE.stages[3].durationMs,
           easing: easeOut,
           useNativeDriver: true,
         }),
@@ -273,8 +280,17 @@ export function MaruPetLivingOverlay({
   }, [refreshmentPulseKey, quiet, reduceMotion]);
 
   const AnimView = Animated?.View ?? View;
-  const activeScaleX = response ? response.scaleX : 1.07;
-  const activeScaleY = response ? response.scaleY : 0.935;
+  // Art-Lock Scale Guard: scaleX & scaleY stay strictly positive within [0.85, 1.15] (zero horizontal flip)
+  const rawScaleX = response ? response.scaleX : MIDS_PLUSH_FOUR_STAGE_IMPULSE.stages[2].scaleX;
+  const rawScaleY = response ? response.scaleY : MIDS_PLUSH_FOUR_STAGE_IMPULSE.stages[2].scaleY;
+  const activeScaleX = Math.max(
+    MIDS_PLUSH_FOUR_STAGE_IMPULSE.scaleMin,
+    Math.min(MIDS_PLUSH_FOUR_STAGE_IMPULSE.scaleMax, rawScaleX),
+  );
+  const activeScaleY = Math.max(
+    MIDS_PLUSH_FOUR_STAGE_IMPULSE.scaleMin,
+    Math.min(MIDS_PLUSH_FOUR_STAGE_IMPULSE.scaleMax, rawScaleY),
+  );
   const gazeOffsetX = response && !reduceMotion ? Math.round(response.gazeX * 10) : 0;
   const gazeOffsetY = response && !reduceMotion ? Math.round(response.gazeY * 6) : 0;
   const earDeg = response && !reduceMotion ? response.earRecoilDeg : 0;
@@ -292,14 +308,24 @@ export function MaruPetLivingOverlay({
             { translateY: gazeOffsetY },
             {
               scaleX: squashProg.current.interpolate({
-                inputRange: [-0.35, 0, 1],
-                outputRange: [0.96, 1, activeScaleX],
+                inputRange: [-0.6, -0.3, 0, 1],
+                outputRange: [
+                  MIDS_PLUSH_FOUR_STAGE_IMPULSE.stages[0].scaleX,
+                  MIDS_PLUSH_FOUR_STAGE_IMPULSE.stages[1].scaleX,
+                  1,
+                  activeScaleX,
+                ],
               }),
             },
             {
               scaleY: squashProg.current.interpolate({
-                inputRange: [-0.35, 0, 1],
-                outputRange: [1.04, 1, activeScaleY],
+                inputRange: [-0.6, -0.3, 0, 1],
+                outputRange: [
+                  MIDS_PLUSH_FOUR_STAGE_IMPULSE.stages[0].scaleY,
+                  MIDS_PLUSH_FOUR_STAGE_IMPULSE.stages[1].scaleY,
+                  1,
+                  activeScaleY,
+                ],
               }),
             },
           ],
@@ -1445,7 +1471,7 @@ function buildLivingOverlayStyles(mode: MidsThemeMode) {
       position: 'absolute',
       width: 56,
       height: 56,
-      borderRadius: 6,
+      borderRadius: MIDS_RADIUS.seal,
       borderWidth: 1.5,
       borderColor: c.accent.vermilion.hex,
       backgroundColor: c.ambient.sealBleedWash.hex,

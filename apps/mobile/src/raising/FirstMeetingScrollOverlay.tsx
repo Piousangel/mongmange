@@ -980,10 +980,6 @@ export function FirstMeetingScrollOverlay({
             >
               <KText style={styles.primaryBtnText}>{presentation.actionLabel}</KText>
             </Pressable>
-
-            <KText style={styles.calmFooterText} testID="phase8-calm-footer">
-              {presentation.calmFooterNote}
-            </KText>
           </View>
         </View>
 
@@ -1293,13 +1289,6 @@ function createFirstMeetingStyles(mode: MidsThemeMode) {
       fontSize: 15,
       fontWeight: '700',
       color: palette.ctaText,
-    },
-    calmFooterText: {
-      fontFamily: SANS,
-      fontSize: 12,
-      lineHeight: 18,
-      color: palette.inkSub,
-      textAlign: 'center',
     },
   });
 }

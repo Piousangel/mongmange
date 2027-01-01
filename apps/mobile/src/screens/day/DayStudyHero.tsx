@@ -69,7 +69,7 @@ function BottomFeather({
       />
     );
   }
-  const transparent = toColor === MONG_COLORS.nightSurface ? 'rgba(18, 24, 38, 0)' : 'rgba(246, 240, 228, 0)';
+  const transparent = toColor === MONG_COLORS.nightSurface ? 'rgba(24, 19, 16, 0)' : 'rgba(251, 244, 234, 0)';
   return (
     <View pointerEvents="none" style={[styles.featherWrap, { height }]}>
       <Canvas style={{ width, height }}>

@@ -2,6 +2,7 @@
 export * from './phase1Assets';
 export * from './phase1LocaleText';
 export * from './MaruHomeView';
+export * from './SeosilDrawerSheet';
 export * from './RefreshmentCareSheet';
 export * from './BojagiOutingView';
 export * from './GrowthBranchesView';

@@ -267,9 +267,9 @@ describe('MIDS v1.0 NightInkstoneRitualView Integration', () => {
         onBackToMaru: () => undefined,
       }),
     );
-    // [H-1] Dark mode must NOT composite light 0.22 white innerHighlight over dark surfaces
+    // [H-1] Dark mode must NOT composite light 0.22 white innerHighlight over dark surfaces; uses MIDS v2.0 nightSheet
     expect(darkHtml).not.toContain(MIDS_COLORS.light.surface.innerHighlight.hex);
-    expect(darkHtml).toContain(MIDS_COLORS.dark.surface.innerHighlight.hex);
+    expect(darkHtml).toContain(MIDS_COLORS.dark.surface.nightSheet.hex);
 
     const darkActiveHtml = renderToStaticMarkup(
       React.createElement(NightInkstoneRitualView, {
@@ -283,18 +283,16 @@ describe('MIDS v1.0 NightInkstoneRitualView Integration', () => {
         onBackToMaru: () => undefined,
       }),
     );
-    // [H-1] Dark mode renders dark AAA stone ink & dark VermilionSealButton token
+    // [H-1 + Round 2 B-H3] Dark mode renders dark AAA stone ink & high-contrast dark apricot CTA without light innerHighlight leak
     expect(darkActiveHtml).not.toContain(MIDS_COLORS.light.surface.innerHighlight.hex);
-    expect(darkActiveHtml).toContain(MIDS_COLORS.dark.surface.innerHighlight.hex);
     expect(darkActiveHtml).toContain(MIDS_STONE_INKS.dark.indigo.hex);
-    expect(darkActiveHtml).toContain(MIDS_COLORS.dark.accent.vermilion.hex);
+    expect(darkActiveHtml).toContain(MIDS_COLORS.dark.accent.apricot.hex);
 
     const ritualSrc = readFileSync(path.join(MOBILE_SRC, 'screens/phase2/NightInkstoneRitualView.tsx'), 'utf8');
     const ambientSrc = readFileSync(path.join(MOBILE_SRC, 'screens/phase2/AmbientCraftLayers.tsx'), 'utf8');
     const shellSrc = readFileSync(path.join(MOBILE_SRC, 'screens/phase1/Phase1RaisingShell.tsx'), 'utf8');
 
     // [H-1] Theme-aware stone ink & depth styles
-    expect(ritualSrc).toContain('getHanjiDepthStyles');
     expect(ritualSrc).toContain('getMidsStoneInk');
     expect(ambientSrc).toContain('getHanjiDepthStyles');
 
@@ -355,11 +353,11 @@ describe('MIDS v1.1 Phase 1/8/9 5-Screen Migration & Theme Parity', () => {
       }),
     );
     expect(maruDarkHtml).toContain(`data-bg="${MIDS_COLORS.dark.surface.paper.hex}"`);
-    expect(maruDarkHtml).toContain(MIDS_COLORS.dark.surface.innerHighlight.hex);
+    expect(maruDarkHtml).toContain(MIDS_COLORS.dark.surface.floatingScrim.hex);
     expect(maruDarkHtml).not.toContain(MIDS_COLORS.light.surface.innerHighlight.hex);
     expect(maruDarkHtml).not.toMatch(HANGUL_RE);
 
-    // 2) NightHanjiSlumberView Dark mode uses dark paper, dark stone ink AAA token, and dark innerHighlight
+    // 2) NightHanjiSlumberView Dark mode uses dark paper & dark floatingScrim without light highlight leak
     const slumberDarkHtml = renderToStaticMarkup(
       React.createElement(NightHanjiSlumberView, {
         raisingState: state,
@@ -380,12 +378,11 @@ describe('MIDS v1.1 Phase 1/8/9 5-Screen Migration & Theme Parity', () => {
       }),
     );
     expect(slumberDarkHtml).toContain(`data-bg="${MIDS_COLORS.dark.surface.paper.hex}"`);
-    expect(slumberDarkHtml).toContain(`data-border="${MIDS_STONE_INKS.dark.indigo.hex}"`);
-    expect(slumberDarkHtml).toContain(MIDS_COLORS.dark.surface.innerHighlight.hex);
+    expect(slumberDarkHtml).toContain(MIDS_COLORS.dark.surface.floatingScrim.hex);
     expect(slumberDarkHtml).not.toContain(MIDS_COLORS.light.surface.innerHighlight.hex);
     expect(slumberDarkHtml).not.toMatch(HANGUL_RE);
 
-    // 3) HanjiDreamPostcardSheet Dark mode uses MIDS border.default & accent.vermilion with 0 Hangul
+    // 3) HanjiDreamPostcardSheet Dark mode uses MIDS dark surfaces & accent.vermilion with 0 Hangul
     const postcardDarkHtml = renderToStaticMarkup(
       React.createElement(HanjiDreamPostcardSheet, {
         raisingState: state,
@@ -397,8 +394,7 @@ describe('MIDS v1.1 Phase 1/8/9 5-Screen Migration & Theme Parity', () => {
       }),
     );
     expect(postcardDarkHtml).toContain(`data-bg="${MIDS_COLORS.dark.surface.paper.hex}"`);
-    expect(postcardDarkHtml).toContain(`data-border="${MIDS_COLORS.dark.border.default.hex}"`);
-    expect(postcardDarkHtml).toContain(`data-bg="${MIDS_COLORS.dark.accent.vermilion.hex}"`);
+    expect(postcardDarkHtml).toContain(`data-bg="${MIDS_COLORS.dark.accent.apricot.hex}"`);
     expect(postcardDarkHtml).not.toContain(MIDS_COLORS.light.surface.innerHighlight.hex);
     expect(postcardDarkHtml).not.toMatch(HANGUL_RE);
 
@@ -508,7 +504,8 @@ describe('MIDS v1.2 Remaining 5 Auxiliary Sheets + Sprint 2 Low (L-2 / L-3) Pari
       }),
     );
     expect(postcardDarkHtml).toContain(`data-bg="${MIDS_COLORS.dark.surface.paper.hex}"`);
-    expect(postcardDarkHtml).toContain(MIDS_COLORS.dark.surface.innerHighlight.hex);
+    expect(postcardDarkHtml).toContain(MIDS_COLORS.dark.surface.floatingScrim.hex);
+    expect(postcardDarkHtml).toContain(`data-bg="${MIDS_COLORS.dark.accent.apricot.hex}"`);
     expect(postcardDarkHtml).not.toContain(MIDS_COLORS.light.surface.innerHighlight.hex);
     expect(postcardDarkHtml).not.toMatch(HANGUL_RE);
 

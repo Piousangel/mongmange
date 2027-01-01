@@ -1,0 +1,534 @@
+// Track v3-A Unified Seosil (Study) 4-Segment Borderless Drawer (M3-04 ~ M3-07).
+// - Consolidates Memory Archive, Ink Seal Album, Mungsil Cast & Growth, and Dream Postcard into one serene hub.
+// - 100% MIDS tokens, zero box-in-box borders, zero hardcoded colors/durations, >= 44dp touch targets, KO/EN parity.
+import { useEffect, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  MIDS_COLORS,
+  MIDS_RADIUS,
+  MIDS_SPACING,
+  getMidsCharTint,
+  getMidsStateStyle,
+  getMidsTheme,
+  resolveMidsMotionSpec,
+  type MidsThemeMode,
+} from '../../design-system';
+import { getLocale, tIn, type Locale } from '../../i18n';
+import {
+  type DreamPostcardShareHandlerReturn,
+  type ExportHanjiBackupResult,
+  type GrowthBranchId,
+  type HanjiBackupRestoreMode,
+  type HanjiDreamPostcardResult,
+  type InkSealSpec,
+  type ManualWeatherMood,
+  type MungsilVisitorId,
+  type NightRitualEntry,
+  type Phase1RaisingState,
+  type ResolvedGrowthState,
+  type RestoreHanjiBackupResult,
+  type SelectedMungsilDialogue,
+} from '../../raising';
+import { HanjiDreamPostcardSheet } from '../../raising/HanjiDreamPostcardSheet';
+import { HanjiMemoryArchiveSheet } from '../../raising/HanjiMemoryArchiveSheet';
+import { KText, SANS } from '../../ui/type';
+import { phase2Sensory } from '../phase2/phase2Sensory';
+import { GrowthBranchesView } from './GrowthBranchesView';
+import { InkSealAlbumSheet } from './InkSealAlbumSheet';
+
+export type SeosilTabId = 'memory' | 'seals' | 'friends' | 'postcard';
+
+export interface SeosilDrawerSheetProps {
+  readonly initialTab?: SeosilTabId;
+  readonly raisingState: Phase1RaisingState;
+  readonly growth: ResolvedGrowthState;
+  readonly nightEntries: readonly NightRitualEntry[];
+  readonly nowMs: number;
+  readonly tzOffsetMin: number;
+  readonly weatherMood: ManualWeatherMood;
+  readonly featuredDialogue?: SelectedMungsilDialogue | null;
+  readonly unlockedSealCount: number;
+  readonly totalSealCount: number;
+  readonly latestUnlockedSeal?: InkSealSpec | null;
+  readonly quiet?: boolean;
+  readonly quietRestMode?: boolean;
+  readonly reduceMotion?: boolean;
+  readonly audioEnabled?: boolean;
+  readonly hapticsEnabled?: boolean;
+  readonly themeMode?: MidsThemeMode;
+  readonly locale?: Locale;
+  readonly onSwitchSeasonalBranch: (branchId: GrowthBranchId) => void;
+  readonly onGreetVisitor: (friendId: MungsilVisitorId) => void;
+  readonly onExportBackup?: (result: ExportHanjiBackupResult) => boolean | Promise<boolean> | void;
+  readonly onRestoreBackup?: (
+    rawJson: string,
+    mode: HanjiBackupRestoreMode,
+  ) => RestoreHanjiBackupResult;
+  readonly onShareDreamPostcard?: (
+    result: HanjiDreamPostcardResult,
+  ) => DreamPostcardShareHandlerReturn;
+  readonly onDismissSealNotice?: () => void;
+  readonly onOpenNightRitual?: () => void;
+  readonly onOpenBojagi?: () => void;
+  readonly onReplayFirstMeeting?: () => void;
+  readonly onToggleQuietRest?: () => void;
+  readonly onBackToClassic?: () => void;
+  readonly onCrisisTriggered?: () => void;
+  readonly onClose: () => void;
+}
+
+const STAGE_KEY = {
+  stage_1_dew: 'phase1.maru.stage1',
+  stage_2_branch: 'phase1.maru.stage2',
+  stage_3_master: 'phase1.maru.stage3',
+} as const;
+
+const SEOSIL_TABS: readonly {
+  readonly id: SeosilTabId;
+  readonly labelKey: `phase1.seosil.tab.${SeosilTabId}`;
+  readonly testID: string;
+}[] = [
+  { id: 'memory', labelKey: 'phase1.seosil.tab.memory', testID: 'phase6-open-archive-btn' },
+  { id: 'seals', labelKey: 'phase1.seosil.tab.seals', testID: 'phase4-open-seals-btn' },
+  { id: 'friends', labelKey: 'phase1.seosil.tab.friends', testID: 'v3-seosil-growth-btn' },
+  { id: 'postcard', labelKey: 'phase1.seosil.tab.postcard', testID: 'phase9-maru-open-postcard-btn' },
+];
+
+export function SeosilDrawerSheet({
+  initialTab = 'memory',
+  raisingState,
+  growth,
+  nightEntries,
+  nowMs,
+  tzOffsetMin,
+  weatherMood,
+  featuredDialogue = null,
+  unlockedSealCount,
+  totalSealCount,
+  latestUnlockedSeal = null,
+  quiet = false,
+  quietRestMode = false,
+  reduceMotion = false,
+  audioEnabled = true,
+  hapticsEnabled = true,
+  themeMode = 'light',
+  locale,
+  onSwitchSeasonalBranch,
+  onGreetVisitor,
+  onExportBackup,
+  onRestoreBackup,
+  onShareDreamPostcard,
+  onDismissSealNotice,
+  onOpenNightRitual,
+  onOpenBojagi,
+  onReplayFirstMeeting,
+  onToggleQuietRest,
+  onBackToClassic,
+  onCrisisTriggered,
+  onClose,
+}: SeosilDrawerSheetProps) {
+  const [activeTab, setActiveTab] = useState<SeosilTabId>(() =>
+    quiet && initialTab === 'postcard' ? 'memory' : initialTab,
+  );
+  const insets = useSafeAreaInsets();
+  const activeLocale = locale ?? getLocale();
+  const midsTheme = getMidsTheme(themeMode);
+  const styles = SEOSIL_STYLES_BY_THEME[midsTheme.mode];
+  const pressedSpec = getMidsStateStyle('pressed', midsTheme.mode);
+  const pressedStyle = (pressed: boolean) =>
+    pressed
+      ? {
+          opacity: pressedSpec.opacity,
+          transform: reduceMotion ? undefined : [{ scale: pressedSpec.scale }],
+        }
+      : undefined;
+  const motionSpec = resolveMidsMotionSpec('scrollUnfold', {
+    reduceMotion,
+    quietMode: quiet,
+    crisisActive: quiet,
+  });
+  const effectiveHaptics = hapticsEnabled && motionSpec.hapticsAllowed;
+  const sensoryOpts = {
+    quiet: quiet || reduceMotion,
+    audioEnabled,
+    hapticsEnabled: effectiveHaptics,
+  };
+
+  useEffect(() => {
+    if (quiet && activeTab === 'postcard') {
+      setActiveTab('memory');
+    }
+  }, [quiet, activeTab]);
+
+  const topPadding = Math.max(insets.top + 8, 44);
+  const bottomPadding = Math.max(insets.bottom + 10, 24);
+  const stageLabel = tIn(activeLocale, STAGE_KEY[growth.stage]);
+  const displayDays = Math.max(1, growth.cumulativeDays);
+  const visibleTabs = quiet ? SEOSIL_TABS.filter((tab) => tab.id !== 'postcard') : SEOSIL_TABS;
+
+  const handleSelectTab = (tabId: SeosilTabId) => {
+    if (quiet && tabId === 'postcard') return;
+    phase2Sensory.triggerSensory('gentle_touch', sensoryOpts);
+    setActiveTab(tabId);
+    if (tabId === 'seals' && latestUnlockedSeal) {
+      onDismissSealNotice?.();
+    }
+  };
+
+  return (
+    <View style={[styles.root, { paddingTop: topPadding }]} testID="v3-seosil-drawer">
+      {/* Borderless top editorial header (M3-04 ~ M3-07) */}
+      <View style={styles.headerRow}>
+        <Pressable
+          onPress={() => {
+            phase2Sensory.triggerSensory('gentle_touch', sensoryOpts);
+            onClose();
+          }}
+          style={({ pressed }) => [styles.backBtn, pressedStyle(pressed)]}
+          hitSlop={4}
+          accessibilityRole="button"
+          accessibilityLabel={tIn(activeLocale, 'phase1.seosil.closeA11y')}
+          testID="v3-seosil-close-btn"
+        >
+          <KText style={styles.backText}>{tIn(activeLocale, 'phase1.common.backMaru')}</KText>
+        </Pressable>
+
+        <View style={styles.titleCol}>
+          <KText style={styles.titleText} numberOfLines={1}>
+            {tIn(activeLocale, 'phase1.seosil.title')}
+          </KText>
+          <View style={styles.summaryPill}>
+            <KText style={styles.summaryText} numberOfLines={1} testID="v3-seosil-summary">
+              {tIn(activeLocale, 'phase1.seosil.summaryLine', {
+                stage: stageLabel,
+                days: displayDays,
+                seals: unlockedSealCount,
+                total: totalSealCount,
+              })}
+            </KText>
+          </View>
+        </View>
+
+        <View style={styles.headerSpacer} />
+      </View>
+
+      {/* 4-Segment borderless navigation bar with single 0.5pt hairline */}
+      <View style={styles.segmentRow} testID="v3-seosil-segment-bar">
+        {visibleTabs.map((tab) => {
+          const isSelected = activeTab === tab.id;
+          const label = tIn(activeLocale, tab.labelKey);
+          const showSealDot = tab.id === 'seals' && !quiet && latestUnlockedSeal !== null;
+          return (
+            <Pressable
+              key={tab.id}
+              onPress={() => handleSelectTab(tab.id)}
+              style={({ pressed }) => [styles.segmentBtn, pressedStyle(pressed)]}
+              accessibilityRole="button"
+              accessibilityState={{ selected: isSelected }}
+              accessibilityLabel={label}
+              testID={tab.testID}
+            >
+              <View style={styles.segmentLabelRow}>
+                <KText
+                  style={[styles.segmentText, isSelected && styles.segmentTextActive]}
+                  numberOfLines={1}
+                >
+                  {label}
+                </KText>
+                {showSealDot && <View style={styles.unreadDot} testID="v3-seosil-tab-seal-dot" />}
+              </View>
+              <View
+                style={[styles.segmentIndicator, isSelected && styles.segmentIndicatorActive]}
+              />
+            </Pressable>
+          );
+        })}
+      </View>
+
+      {/* Active embedded deep space (0 back-and-forth depth, 100% live store wiring) */}
+      <View style={styles.contentHost} testID={`v3-seosil-panel-${activeTab}`}>
+        {activeTab === 'memory' && (
+          <HanjiMemoryArchiveSheet
+            embedded
+            raisingState={raisingState}
+            nightEntries={nightEntries}
+            nowMs={nowMs}
+            tzOffsetMin={tzOffsetMin}
+            locale={activeLocale}
+            reduceMotion={reduceMotion}
+            quiet={quiet}
+            audioEnabled={audioEnabled}
+            hapticsEnabled={hapticsEnabled}
+            themeMode={midsTheme.mode}
+            onExportBackup={onExportBackup}
+            onRestoreBackup={onRestoreBackup}
+            onCrisisTriggered={onCrisisTriggered}
+            onOpenDreamPostcard={quiet ? undefined : () => setActiveTab('postcard')}
+            onOpenNightRitual={onOpenNightRitual}
+            onOpenBojagi={onOpenBojagi}
+            onReplayFirstMeeting={quiet ? undefined : onReplayFirstMeeting}
+            onBackToMaru={onClose}
+          />
+        )}
+
+        {activeTab === 'seals' && (
+          <InkSealAlbumSheet
+            embedded
+            inkSeals={raisingState.inkSeals}
+            locale={activeLocale}
+            reduceMotion={reduceMotion}
+            quiet={quiet}
+            audioEnabled={audioEnabled}
+            hapticsEnabled={hapticsEnabled}
+            themeMode={midsTheme.mode}
+            onBackToMaru={onClose}
+          />
+        )}
+
+        {activeTab === 'friends' && (
+          <GrowthBranchesView
+            embedded
+            growth={growth}
+            friendVisits={raisingState.friendVisits}
+            outingArchive={raisingState.outingArchive}
+            quiet={quiet}
+            reduceMotion={reduceMotion}
+            audioEnabled={audioEnabled}
+            hapticsEnabled={hapticsEnabled}
+            themeMode={midsTheme.mode}
+            locale={activeLocale}
+            onSwitchSeasonalBranch={onSwitchSeasonalBranch}
+            onGreetVisitor={onGreetVisitor}
+            onBackToMaru={onClose}
+          />
+        )}
+
+        {activeTab === 'postcard' && !quiet && (
+          <HanjiDreamPostcardSheet
+            embedded
+            raisingState={raisingState}
+            nowMs={nowMs}
+            tzOffsetMin={tzOffsetMin}
+            weatherMood={weatherMood}
+            featuredDialogue={featuredDialogue}
+            locale={activeLocale}
+            reduceMotion={reduceMotion}
+            quiet={quiet}
+            audioEnabled={audioEnabled}
+            hapticsEnabled={hapticsEnabled}
+            themeMode={midsTheme.mode}
+            onSharePostcard={onShareDreamPostcard}
+            onCrisisTriggered={onCrisisTriggered}
+            onBackToMaru={onClose}
+          />
+        )}
+      </View>
+
+      {/* Quiet bottom editorial utility strip: Replay First Scroll + Quiet Rest Toggle */}
+      <View style={[styles.footerStrip, { paddingBottom: bottomPadding }]} testID="v3-seosil-footer">
+        {!quiet && onReplayFirstMeeting && (
+          <Pressable
+            onPress={() => {
+              phase2Sensory.triggerSensory('gentle_touch', sensoryOpts);
+              onReplayFirstMeeting();
+            }}
+            style={({ pressed }) => [styles.footerActionBtn, pressedStyle(pressed)]}
+            accessibilityRole="button"
+            accessibilityLabel={tIn(activeLocale, 'phase1.seosil.replayScrollA11y')}
+            testID="v3-seosil-replay-btn"
+          >
+            <KText style={styles.footerActionText} numberOfLines={1}>
+              {tIn(activeLocale, 'phase1.seosil.replayScrollShort')}
+            </KText>
+          </Pressable>
+        )}
+
+        {onToggleQuietRest && (
+          <Pressable
+            onPress={() => {
+              phase2Sensory.triggerSensory('gentle_touch', sensoryOpts);
+              onToggleQuietRest();
+            }}
+            style={({ pressed }) => [styles.footerActionBtn, pressedStyle(pressed)]}
+            accessibilityRole="button"
+            accessibilityState={{ selected: quietRestMode }}
+            accessibilityLabel={tIn(activeLocale, 'phase1.seosil.quietRestA11y')}
+            testID="v3-seosil-quiet-rest-btn"
+          >
+            <KText
+              style={[
+                styles.footerActionText,
+                quietRestMode && styles.footerActionTextActive,
+              ]}
+              numberOfLines={1}
+            >
+              {tIn(
+                activeLocale,
+                quietRestMode ? 'phase1.seosil.quietRestOn' : 'phase1.seosil.quietRestOff',
+              )}
+            </KText>
+          </Pressable>
+        )}
+
+        {onBackToClassic && (
+          <Pressable
+            onPress={() => {
+              phase2Sensory.triggerSensory('gentle_touch', sensoryOpts);
+              onBackToClassic();
+            }}
+            style={({ pressed }) => [styles.footerActionBtn, pressedStyle(pressed)]}
+            accessibilityRole="button"
+            accessibilityLabel={tIn(activeLocale, 'phase1.seosil.classicStudy')}
+            testID="phase1-back-classic-btn"
+          >
+            <KText style={styles.footerActionText} numberOfLines={1}>
+              {tIn(activeLocale, 'phase1.seosil.classicStudy')}
+            </KText>
+          </Pressable>
+        )}
+      </View>
+    </View>
+  );
+}
+
+function createSeosilStyles(mode: MidsThemeMode) {
+  const c = MIDS_COLORS[mode];
+  const kongsutTint = getMidsCharTint('kongsut', mode).hex;
+  return StyleSheet.create({
+    root: {
+      flex: 1,
+      backgroundColor: c.surface.paper.hex,
+    },
+    headerRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      paddingHorizontal: MIDS_SPACING.lg,
+      paddingBottom: MIDS_SPACING.xs,
+      gap: MIDS_SPACING.xs,
+    },
+    backBtn: {
+      minWidth: MIDS_SPACING.touchMin,
+      minHeight: MIDS_SPACING.touchMin,
+      justifyContent: 'center',
+      alignItems: 'flex-start',
+      paddingRight: MIDS_SPACING.xs,
+    },
+    backText: {
+      fontFamily: SANS,
+      fontSize: 14,
+      fontWeight: '600',
+      color: c.ink.primary.hex,
+    },
+    titleCol: {
+      flex: 1,
+      alignItems: 'center',
+      minWidth: 0,
+      gap: MIDS_SPACING.hair,
+    },
+    titleText: {
+      fontFamily: SANS,
+      fontSize: 18,
+      fontWeight: '700',
+      color: c.ink.primary.hex,
+    },
+    summaryPill: {
+      paddingHorizontal: MIDS_SPACING.sm,
+      paddingVertical: 2,
+      borderRadius: MIDS_RADIUS.pill,
+      backgroundColor: kongsutTint,
+    },
+    summaryText: {
+      fontFamily: SANS,
+      fontSize: 11,
+      fontWeight: '600',
+      color: c.ink.secondary.hex,
+    },
+    headerSpacer: {
+      width: MIDS_SPACING.touchMin,
+    },
+    segmentRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      marginHorizontal: MIDS_SPACING.lg,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: c.border.hairline.hex,
+    },
+    segmentBtn: {
+      flex: 1,
+      minHeight: MIDS_SPACING.touchMin,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingTop: MIDS_SPACING.xxs,
+      gap: 6,
+    },
+    segmentLabelRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+    },
+    segmentText: {
+      fontFamily: SANS,
+      fontSize: 13,
+      fontWeight: '600',
+      color: c.ink.muted.hex,
+    },
+    segmentTextActive: {
+      color: c.ink.primary.hex,
+      fontWeight: '700',
+    },
+    unreadDot: {
+      width: 5,
+      height: 5,
+      borderRadius: MIDS_RADIUS.pill,
+      backgroundColor: c.accent.vermilion.hex,
+    },
+    segmentIndicator: {
+      width: 24,
+      height: 2,
+      borderRadius: MIDS_RADIUS.hair,
+      backgroundColor: 'transparent',
+    },
+    segmentIndicatorActive: {
+      backgroundColor: c.accent.vermilion.hex,
+    },
+    contentHost: {
+      flex: 1,
+    },
+    footerStrip: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingHorizontal: MIDS_SPACING.lg,
+      paddingTop: MIDS_SPACING.xs,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: c.border.hairline.hex,
+      gap: MIDS_SPACING.md,
+      backgroundColor: c.surface.paper.hex,
+    },
+    footerActionBtn: {
+      minHeight: MIDS_SPACING.touchMin,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingHorizontal: MIDS_SPACING.xs,
+    },
+    footerActionText: {
+      fontFamily: SANS,
+      fontSize: 12,
+      fontWeight: '600',
+      color: c.ink.muted.hex,
+    },
+    footerActionTextActive: {
+      color: c.accent.pine.hex,
+      fontWeight: '700',
+    },
+  });
+}
+
+const SEOSIL_STYLES_BY_THEME: Readonly<
+  Record<MidsThemeMode, ReturnType<typeof createSeosilStyles>>
+> = {
+  light: createSeosilStyles('light'),
+  dark: createSeosilStyles('dark'),
+};

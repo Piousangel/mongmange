@@ -280,10 +280,15 @@ describe('Wave 1A 5x Craft Experience', () => {
     expect(html).toContain('data-testid="phase3-seasonal-meta-btn"');
     expect(html).toContain('data-testid="phase7-maru-pet-pressable"');
 
-    // Trigger seasonal meta button -> cycles clear -> rain
-    const cycleBtn = capturedHandlers.get('phase3-seasonal-meta-btn');
-    expect(cycleBtn).toBeTypeOf('function');
-    cycleBtn?.();
+    // Trigger seasonal meta capsule -> toggles L1 weather ribbon only (no forced mutation); sky zone cycles clear -> rain
+    const capsuleBtn = capturedHandlers.get('phase3-seasonal-meta-btn');
+    expect(capsuleBtn).toBeTypeOf('function');
+    capsuleBtn?.();
+    expect(onSelectWeather).not.toHaveBeenCalled();
+
+    const skyBtn = capturedHandlers.get('v3-maru-sky-weather-zone');
+    expect(skyBtn).toBeTypeOf('function');
+    skyBtn?.();
     expect(onSelectWeather).toHaveBeenCalledWith('rain');
 
     // Trigger direct pet press -> updates heartWarmth in store

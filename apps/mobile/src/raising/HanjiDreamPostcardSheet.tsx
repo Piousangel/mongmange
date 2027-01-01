@@ -42,6 +42,7 @@ import type { Phase1RaisingState } from './raisingStore';
 import type { ManualWeatherMood } from './seasonalMoments';
 
 export interface HanjiDreamPostcardSheetProps {
+  readonly embedded?: boolean;
   readonly raisingState: Phase1RaisingState;
   readonly nowMs?: number;
   readonly tzOffsetMin?: number;
@@ -65,6 +66,7 @@ function makeAnimVal(initial: number): Animated.Value | null {
 }
 
 export function HanjiDreamPostcardSheet({
+  embedded = false,
   raisingState,
   nowMs,
   tzOffsetMin = 540,
@@ -202,7 +204,6 @@ export function HanjiDreamPostcardSheet({
   // Animated values initialized at 0 to eliminate Frame-0 opacity flash (100% useNativeDriver: true)
   const flapProg = useRef<Animated.Value | null>(makeAnimVal(0));
   const cardProg = useRef<Animated.Value | null>(makeAnimVal(0));
-  const sealRingProg = useRef<Animated.Value | null>(makeAnimVal(0));
 
   // Retrigger envelope & seal staging whenever season, seal, paper tone, or replay button changes
   const activeSeasonKey = postcardResult.ok ? postcardResult.card.seasonTheme.season : 'none';
@@ -223,7 +224,6 @@ export function HanjiDreamPostcardSheet({
     activeAnimRef.current = null;
     flapProg.current?.setValue(0);
     cardProg.current?.setValue(0);
-    sealRingProg.current?.setValue(0);
     if (wasActiveSessionRef.current) {
       wasActiveSessionRef.current = false;
       callbacksRef.current.onBackToMaru();
@@ -246,43 +246,32 @@ export function HanjiDreamPostcardSheet({
   useEffect(() => {
     const fVal = flapProg.current;
     const cVal = cardProg.current;
-    const sVal = sealRingProg.current;
 
     if (quiet || staging.halted) {
       activeAnimRef.current?.stop();
       activeAnimRef.current = null;
       fVal?.setValue(0);
       cVal?.setValue(0);
-      sVal?.setValue(0);
       return () => undefined;
     }
 
-    if (!fVal || !cVal || !sVal || typeof Animated?.sequence !== 'function') {
+    if (!fVal || !cVal || typeof Animated?.sequence !== 'function') {
       fVal?.setValue(1);
       cVal?.setValue(1);
-      sVal?.setValue(1);
       return () => undefined;
     }
 
     activeAnimRef.current?.stop();
     fVal.setValue(0);
     cVal.setValue(0);
-    sVal.setValue(0);
 
     const easeOut = resolveMidsEasingFn('hanjiOut', Easing);
     const anim = staging.isReducedMotionFallback
-      ? Animated.parallel([
-          Animated.timing(cVal, {
-            toValue: 1,
-            duration: staging.opacityDurationMs,
-            useNativeDriver: true,
-          }),
-          Animated.timing(sVal, {
-            toValue: 1,
-            duration: staging.opacityDurationMs,
-            useNativeDriver: true,
-          }),
-        ])
+      ? Animated.timing(cVal, {
+          toValue: 1,
+          duration: staging.opacityDurationMs,
+          useNativeDriver: true,
+        })
       : Animated.parallel([
           // Flap Anticipation -> Unfold -> Settle
           Animated.sequence([
@@ -326,22 +315,6 @@ export function HanjiDreamPostcardSheet({
               useNativeDriver: true,
             }),
           ]),
-          // Seal landing ring delayed impact -> settle
-          Animated.sequence([
-            Animated.delay(staging.sealDelayMs),
-            Animated.timing(sVal, {
-              toValue: 1,
-              duration: staging.unfold.durationMs,
-              easing: easeOut,
-              useNativeDriver: true,
-            }),
-            Animated.timing(sVal, {
-              toValue: 0.72,
-              duration: staging.settle.durationMs,
-              easing: easeOut,
-              useNativeDriver: true,
-            }),
-          ]),
         ]);
 
     activeAnimRef.current = anim;
@@ -350,7 +323,6 @@ export function HanjiDreamPostcardSheet({
       if (!finished && mountedRef.current && !quietRef.current && activeAnimRef.current === anim) {
         fVal.setValue(staging.isReducedMotionFallback ? 1 : 0.85);
         cVal.setValue(1);
-        sVal.setValue(staging.isReducedMotionFallback ? 1 : 0.72);
       }
     });
     return () => {
@@ -426,33 +398,6 @@ export function HanjiDreamPostcardSheet({
         }
     : undefined;
 
-  const sealRingStyle = sealRingProg.current
-    ? staging.isReducedMotionFallback
-      ? {
-          opacity: sealRingProg.current.interpolate({
-            inputRange: [0, 1],
-            outputRange: [palette.sealRingAlpha, palette.sealRingAlpha],
-            extrapolate: 'clamp',
-          }),
-        }
-      : {
-          opacity: sealRingProg.current.interpolate({
-            inputRange: [0, 0.72, 1],
-            outputRange: [0.35, palette.sealRingAlpha, palette.sealRingAlpha],
-            extrapolate: 'clamp',
-          }),
-          transform: [
-            {
-              scale: sealRingProg.current.interpolate({
-                inputRange: [0, 0.72, 1],
-                outputRange: [staging.anticipation.sealRingScale, staging.settle.sealRingScale, staging.unfold.sealRingScale],
-                extrapolate: 'clamp',
-              }),
-            },
-          ],
-        }
-    : undefined;
-
   const clearShareFeedback = () => {
     shareSeqRef.current += 1;
     shareInFlightRef.current = false;
@@ -498,34 +443,33 @@ export function HanjiDreamPostcardSheet({
 
   return (
     <View style={styles.root} testID="phase9-dream-postcard-sheet">
-      {/* Top double-ink-rule hanji header */}
-      <View style={[styles.topHeaderWrap, { paddingTop: topOffset }]} testID="phase9-postcard-header">
-        <View style={[styles.headerOuter, depthStyles.ribbonOuter]}>
-          <View style={[styles.headerInner, depthStyles.innerHighlight]}>
-            <Pressable
-              onPress={() => {
-                phase2Sensory.triggerSensory('gentle_touch', sensoryOpts);
-                onBackToMaru();
-              }}
-              style={({ pressed }) => [styles.backBtn, pressedMotionStyle(pressed)]}
-              accessibilityRole="button"
-              accessibilityLabel={tIn(activeLocale, 'phase1.common.backMaru')}
-              testID="phase9-postcard-back-btn"
-            >
-              <KText style={styles.backText}>{tIn(activeLocale, 'phase1.common.backMaru')}</KText>
-            </Pressable>
+      {/* Standalone header (hidden when embedded inside unified Seosil 4-segment drawer) */}
+      {!embedded && (
+        <View style={[styles.topHeaderWrap, { paddingTop: topOffset }]} testID="phase9-postcard-header">
+          <View style={[styles.headerOuter, depthStyles.ribbonOuter]}>
+            <View style={[styles.headerInner, depthStyles.innerHighlight]}>
+              <Pressable
+                onPress={() => {
+                  phase2Sensory.triggerSensory('gentle_touch', sensoryOpts);
+                  onBackToMaru();
+                }}
+                style={({ pressed }) => [styles.backBtn, pressedMotionStyle(pressed)]}
+                accessibilityRole="button"
+                accessibilityLabel={tIn(activeLocale, 'phase1.common.backMaru')}
+                testID="phase9-postcard-back-btn"
+              >
+                <KText style={styles.backText}>{tIn(activeLocale, 'phase1.common.backMaru')}</KText>
+              </Pressable>
 
-            <View style={styles.headerTitleCol}>
-              <KText style={styles.headerTitle} serif="title" numberOfLines={1}>
-                {tIn(activeLocale, 'phase9.postcard.title')}
-              </KText>
-              <KText style={styles.headerPrivacy} numberOfLines={2} testID="phase9-postcard-privacy">
-                {tIn(activeLocale, 'phase9.postcard.privacyBadge')}
-              </KText>
+              <View style={styles.headerTitleCol}>
+                <KText style={styles.headerTitle} serif="title" numberOfLines={1}>
+                  {tIn(activeLocale, 'phase9.postcard.title')}
+                </KText>
+              </View>
             </View>
           </View>
         </View>
-      </View>
+      )}
 
       {/* SafeArea + ScrollView content (360dp & 2.0x fontScale overflow-free) */}
       <ScrollView
@@ -535,131 +479,94 @@ export function HanjiDreamPostcardSheet({
         bounces={false}
         testID="phase9-postcard-scroll"
       >
-        {/* Hanji Envelope Unfold Preview Stage */}
+        {/* Single Matte Hanji Postcard Stage (M3-07: 4-nested borders -> 1 matte card, 0 URL watermark) */}
         <View
           style={[
             styles.envelopeOuter,
-            depthStyles.ribbonOuter,
-            {
-              backgroundColor: palette.envelopeBg,
-              borderColor: palette.borderRule,
-            },
+            { backgroundColor: palette.envelopeBg },
           ]}
           accessible
           accessibilityLabel={card.altText}
           testID="phase9-envelope-stage"
         >
-          <View
-            pointerEvents="none"
-            style={[styles.envelopeInnerBorder, { borderColor: palette.borderRule }]}
-          />
-          {/* Envelope top flap */}
+          {/* Subtle animated envelope flap */}
           <AnimView
             style={[
               styles.envelopeFlap,
-              {
-                backgroundColor: palette.envelopeFlapBg,
-                borderColor: palette.borderRule,
-              },
+              { backgroundColor: palette.envelopeFlapBg },
               flapStyle,
             ]}
             testID="phase9-envelope-flap"
-          >
-            <View style={[styles.envelopeFlapNotch, { borderColor: palette.borderRule }]} />
-          </AnimView>
+          />
 
-          {/* Unfolding Hanji Dream Postcard */}
+          {/* Unfolding Single Matte Hanji Dream Postcard (borderWidth: 0) */}
           <AnimView
             style={[
               styles.postcardCard,
-              {
-                backgroundColor: palette.paperBg,
-                borderColor: palette.borderRule,
-              },
+              depthStyles.ribbonOuter,
+              { backgroundColor: palette.paperBg },
               cardAnimStyle,
             ]}
             testID="phase9-postcard-card"
           >
-            <View style={[styles.postcardInnerRule, { borderColor: palette.borderRule }]}>
-              {/* Seasonal 24-solar-term header */}
-              <View style={styles.cardTopMeta}>
+            {/* Seasonal 24-solar-term header */}
+            <View style={styles.cardTopMeta}>
+              <KText
+                style={[styles.seasonBadgeText, { color: palette.accentInk }]}
+                testID="phase9-season-badge"
+              >
+                {card.seasonTheme.badgeText}
+              </KText>
+            </View>
+
+            {/* Curated Mungsil Warm Whisper (Zero raw worry text) */}
+            <View style={styles.whisperBlock}>
+              <KText
+                style={[styles.whisperMainText, { color: palette.inkPrimary }]}
+                serif="title"
+                testID="phase9-whisper-line"
+              >
+                {card.whisperLine}
+              </KText>
+              <KText style={[styles.whisperSubText, { color: palette.inkSecondary }]}>
+                {card.seasonTheme.poeticSubLine}
+              </KText>
+            </View>
+
+            {/* Footer: Warm caption (0 domain URL watermark) + Single solid vermilion seal */}
+            <View style={styles.cardFooter}>
+              <View style={styles.imprintCol}>
                 <KText
-                  style={[styles.seasonBadgeText, { color: palette.accentInk }]}
-                  testID="phase9-season-badge"
+                  style={[styles.footerCaption, { color: palette.inkSecondary }]}
+                  testID="phase9-footer-caption"
                 >
-                  {card.seasonTheme.badgeText}
+                  {card.footerCaption}
                 </KText>
-                <View style={[styles.cardAccentLine, { backgroundColor: palette.borderRule }]} />
               </View>
 
-              {/* Curated Mungsil Warm Whisper (Zero raw worry text) */}
-              <View style={styles.whisperBlock}>
-                <KText
-                  style={[styles.whisperMainText, { color: palette.inkPrimary }]}
-                  serif="title"
-                  testID="phase9-whisper-line"
+              <View style={styles.sealWrap} testID="phase9-seal-emblem">
+                <View
+                  style={[
+                    styles.sealStampBox,
+                    { backgroundColor: palette.sealBg },
+                  ]}
                 >
-                  {card.whisperLine}
-                </KText>
-                <KText style={[styles.whisperSubText, { color: palette.inkSecondary }]}>
-                  {card.seasonTheme.poeticSubLine}
-                </KText>
-              </View>
-
-              {/* Footer: Static mongmang.ink imprint + Vermilion Seal Emblem & landing ring */}
-              <View style={[styles.cardFooter, { borderTopColor: palette.borderRule }]}>
-                <View style={styles.imprintCol}>
-                  <KText style={[styles.imprintText, { color: palette.inkSecondary }]}>
-                    {card.imprintDomain}
-                  </KText>
                   <KText
-                    style={[styles.footerCaption, { color: palette.inkSecondary }]}
-                    testID="phase9-footer-caption"
+                    style={[styles.sealGlyphText, { color: palette.sealText }]}
+                    serif="title"
+                    maxFontSizeMultiplier={1.2}
+                    adjustsFontSizeToFit
+                    numberOfLines={1}
                   >
-                    {card.footerCaption}
+                    {card.sealEmblem.glyph}
                   </KText>
                 </View>
-
-                <View style={styles.sealWrap} testID="phase9-seal-emblem">
-                  <View style={styles.sealBoxWrap}>
-                    <AnimView
-                      pointerEvents="none"
-                      style={[
-                        styles.sealLandingRing,
-                        {
-                          borderColor: palette.sealRingHex,
-                        },
-                        sealRingStyle,
-                      ]}
-                      testID="phase9-seal-ring"
-                    />
-                    <View
-                      style={[
-                        styles.sealStampBox,
-                        {
-                          backgroundColor: palette.sealBg,
-                          borderColor: palette.sealBorder,
-                        },
-                      ]}
-                    >
-                      <KText
-                        style={[styles.sealGlyphText, { color: palette.sealText }]}
-                        serif="title"
-                        maxFontSizeMultiplier={1.2}
-                        adjustsFontSizeToFit
-                        numberOfLines={1}
-                      >
-                        {card.sealEmblem.glyph}
-                      </KText>
-                    </View>
-                  </View>
-                  <KText
-                    style={[styles.sealTitleText, { color: palette.inkSecondary }]}
-                    numberOfLines={2}
-                  >
-                    {card.sealEmblem.title}
-                  </KText>
-                </View>
+                <KText
+                  style={[styles.sealTitleText, { color: palette.inkSecondary }]}
+                  numberOfLines={2}
+                >
+                  {card.sealEmblem.title}
+                </KText>
               </View>
             </View>
           </AnimView>
@@ -970,45 +877,25 @@ function buildPostcardStyles(mode: MidsThemeMode) {
       gap: MIDS_SPACING.ribbonInsetX,
     },
     envelopeOuter: {
-      borderWidth: 1,
+      borderRadius: MIDS_RADIUS.sheet,
       paddingHorizontal: MIDS_SPACING.sm,
-      paddingTop: 22,
-      paddingBottom: MIDS_SPACING.ribbonInsetX,
+      paddingTop: 18,
+      paddingBottom: MIDS_SPACING.sm,
       position: 'relative',
       overflow: 'hidden',
     },
-    envelopeInnerBorder: {
-      position: 'absolute',
-      top: 4,
-      right: 4,
-      bottom: 4,
-      left: 4,
-      borderWidth: StyleSheet.hairlineWidth,
-      opacity: 0.35,
-    },
     envelopeFlap: {
-      height: 18,
+      height: 14,
       marginHorizontal: MIDS_SPACING.md,
-      marginBottom: -8,
-      borderTopWidth: 1,
-      borderLeftWidth: 1,
-      borderRightWidth: 1,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    envelopeFlapNotch: {
-      width: 36,
-      height: 1,
-      borderTopWidth: 1,
+      marginBottom: -6,
+      borderTopLeftRadius: MIDS_RADIUS.chip,
+      borderTopRightRadius: MIDS_RADIUS.chip,
     },
     postcardCard: {
-      borderWidth: 1,
-      padding: 5,
-    },
-    postcardInnerRule: {
-      borderWidth: 1,
-      paddingHorizontal: MIDS_SPACING.md,
-      paddingVertical: 18,
+      borderWidth: 0,
+      borderRadius: MIDS_RADIUS.card,
+      paddingHorizontal: MIDS_SPACING.lg,
+      paddingVertical: MIDS_SPACING.lg,
       gap: 18,
     },
     cardTopMeta: {
@@ -1019,19 +906,15 @@ function buildPostcardStyles(mode: MidsThemeMode) {
       fontSize: 12,
       fontWeight: '700',
     },
-    cardAccentLine: {
-      width: 32,
-      height: 1,
-    },
     whisperBlock: {
       gap: 10,
       paddingVertical: 6,
     },
     whisperMainText: {
       fontFamily: SERIF,
-      fontSize: 17,
-      lineHeight: 27,
-      letterSpacing: track.serif(17),
+      fontSize: 20,
+      lineHeight: 30,
+      letterSpacing: track.serif(20),
     },
     whisperSubText: {
       fontFamily: SANS,
@@ -1039,7 +922,6 @@ function buildPostcardStyles(mode: MidsThemeMode) {
       lineHeight: 19,
     },
     cardFooter: {
-      borderTopWidth: 1,
       paddingTop: MIDS_SPACING.sm,
       flexDirection: 'row',
       flexWrap: 'wrap',
@@ -1052,15 +934,10 @@ function buildPostcardStyles(mode: MidsThemeMode) {
       minWidth: 140,
       gap: MIDS_SPACING.xxs,
     },
-    imprintText: {
-      fontFamily: SERIF,
-      fontSize: 12,
-      letterSpacing: track.serif(12),
-    },
     footerCaption: {
       fontFamily: SANS,
-      fontSize: 11,
-      lineHeight: 16,
+      fontSize: 12,
+      lineHeight: 18,
     },
     sealWrap: {
       alignItems: 'center',
@@ -1070,34 +947,16 @@ function buildPostcardStyles(mode: MidsThemeMode) {
       minWidth: 68,
       maxWidth: 120,
     },
-    sealBoxWrap: {
-      position: 'relative',
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: 6,
-    },
-    sealLandingRing: {
-      position: 'absolute',
-      top: 0,
-      right: 0,
-      bottom: 0,
-      left: 0,
-      borderWidth: 2,
-      borderRadius: MIDS_RADIUS.seal,
-    },
     sealStampBox: {
-      minWidth: MIDS_SPACING.touchMin,
-      minHeight: MIDS_SPACING.touchMin,
-      paddingHorizontal: 6,
-      paddingVertical: 6,
-      borderWidth: 1,
-      borderRadius: MIDS_RADIUS.sealInner,
+      width: 48,
+      height: 48,
+      borderRadius: MIDS_RADIUS.seal,
       alignItems: 'center',
       justifyContent: 'center',
     },
     sealGlyphText: {
       fontFamily: SERIF,
-      fontSize: 14,
+      fontSize: 15,
     },
     sealTitleText: {
       fontFamily: SANS,
@@ -1107,7 +966,7 @@ function buildPostcardStyles(mode: MidsThemeMode) {
       textAlign: 'center',
     },
     controlSection: {
-      gap: 6,
+      gap: 8,
     },
     sectionLabel: {
       fontFamily: SANS,
@@ -1136,31 +995,25 @@ function buildPostcardStyles(mode: MidsThemeMode) {
     },
     optionChip: {
       minWidth: MIDS_SPACING.touchMin + 4,
-      minHeight: MIDS_SPACING.touchMin + 4,
-      paddingHorizontal: MIDS_SPACING.sm,
+      minHeight: MIDS_SPACING.touchMin,
+      paddingHorizontal: 14,
+      borderRadius: MIDS_RADIUS.pill,
       alignItems: 'center',
       justifyContent: 'center',
-      backgroundColor: c.surface.ribbonSolid.hex,
-      borderTopWidth: 1,
-      borderBottomWidth: 1,
-      borderColor: c.border.default.hex,
+      backgroundColor: c.surface.inkwell.hex,
     },
     whisperChip: {
       width: 248,
       minHeight: 58,
       paddingHorizontal: MIDS_SPACING.md,
       paddingVertical: 10,
+      borderRadius: MIDS_RADIUS.card,
       alignItems: 'flex-start',
       justifyContent: 'center',
-      backgroundColor: c.surface.ribbonSolid.hex,
-      borderTopWidth: 1,
-      borderBottomWidth: 1,
-      borderColor: c.border.default.hex,
+      backgroundColor: c.surface.inkwell.hex,
     },
     whisperChipActive: {
       backgroundColor: c.surface.hanjiCard.hex,
-      borderTopColor: c.accent.vermilion.hex,
-      borderBottomColor: c.accent.vermilion.hex,
     },
     whisperChipText: {
       fontFamily: SANS,
@@ -1171,8 +1024,7 @@ function buildPostcardStyles(mode: MidsThemeMode) {
       textAlign: 'left',
     },
     optionChipActive: {
-      borderTopColor: c.accent.vermilion.hex,
-      borderBottomColor: c.accent.vermilion.hex,
+      backgroundColor: c.surface.hanjiCard.hex,
     },
     optionChipText: {
       fontFamily: SANS,
@@ -1181,7 +1033,7 @@ function buildPostcardStyles(mode: MidsThemeMode) {
       color: c.ink.secondary.hex,
     },
     optionChipTextActive: {
-      color: c.ink.primary.hex,
+      color: c.accent.vermilion.hex,
       fontWeight: '700',
     },
     actionSection: {
@@ -1190,10 +1042,11 @@ function buildPostcardStyles(mode: MidsThemeMode) {
     },
     sharePrimaryBtn: {
       minWidth: MIDS_SPACING.touchMin,
-      minHeight: 48,
-      paddingHorizontal: 18,
+      minHeight: 52,
+      borderRadius: MIDS_RADIUS.pill,
+      paddingHorizontal: 20,
       paddingVertical: MIDS_SPACING.sm,
-      backgroundColor: c.accent.vermilion.hex,
+      backgroundColor: mode === 'dark' ? c.accent.apricot.hex : c.accent.sealWax.hex,
       alignItems: 'center',
       justifyContent: 'center',
     },

@@ -50,7 +50,7 @@ describe.each(['full', 'pages'])('라이브 결함 1차 — %s 범위', (scope) 
       expect(h, pg.file).toContain('<link rel="icon" href="/favicon.ico" sizes="48x48">');
       expect(h, pg.file).toContain('<link rel="icon" href="/icon.png" type="image/png" sizes="48x48">');
       expect(h, pg.file).toContain('<link rel="apple-touch-icon" href="/apple-touch-icon.png">');
-      expect(h, pg.file).toMatch(/<meta name="theme-color" content="#F6F0E4">/);
+      expect(h, pg.file).toMatch(/<meta name="theme-color" content="#FBF4EA">/);
     }
   });
 

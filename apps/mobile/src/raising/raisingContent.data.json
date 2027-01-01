@@ -3,6 +3,7 @@
   "cast": {
     "mongmang": {
       "name": "몽망이",
+      "atticRealName": "콩숯",
       "species": "만두형 검은 고양이",
       "role": "한옥 마루 먹빛지기",
       "personality": "차분히 곁을 지키는 묵향 고양이",
@@ -17,6 +18,7 @@
     },
     "poksom": {
       "name": "폭솜",
+      "atticRealName": "폭솜",
       "species": "왼쪽 귀 접힌 흰 토끼",
       "role": "유자차와 보자기 이웃",
       "personality": "다정하게 찻잔을 먼저 내미는 토끼",
@@ -31,6 +33,7 @@
     },
     "jolgu": {
       "name": "졸구",
+      "atticRealName": "졸구",
       "species": "눈 감은 오트밀 강아지",
       "role": "낮잠 마루 동무",
       "personality": "느긋하게 햇살 방석을 나누는 강아지",
@@ -45,6 +48,7 @@
     },
     "ppogwin": {
       "name": "뽀귄",
+      "atticRealName": "뽀귄",
       "species": "차콜 아기 펭귄",
       "role": "명소 엽서 우체부",
       "personality": "맑은 바람 소식을 전하는 아기 펭귄",
@@ -59,6 +63,7 @@
     },
     "dotolryeong": {
       "name": "도톨령",
+      "atticRealName": "도톨령",
       "species": "도토리 모자 유령",
       "role": "절기와 차향 지혜지기",
       "personality": "오래된 숲의 고요를 품은 작은 유령",
@@ -102,7 +107,7 @@
     },
     "pat_head": {
       "name": "쓰다듬기",
-      "description": "둥근 귀 사이를 가만히 쓰다듬기",
+      "description": "귀 사이를 가만히 쓰다듬어요",
       "mongmangLine": "손끝 온기가 조용히 전해져요."
     }
   },

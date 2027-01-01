@@ -296,6 +296,54 @@ export function buildEveningShortSummaryFromPhase1(
   return tIn(locale, 'phase2.slumber.quietSummary');
 }
 
+/**
+ * Contextual slumber header line (Round 2 A-H2 / B-M1):
+ * - Outing destination present -> "{dest} 다녀온 밤" / "Night After {dest}"
+ * - Friend or refreshment present (no outing) -> "{summary} 머문 밤" / "Quiet Night with {summary}"
+ * - Neither (fresh day or quiet) -> "고요한 밤의 서실" / "Quiet night study" standalone (0 malformed suffix)
+ */
+export function buildSlumberHeaderSummaryFromPhase1(
+  state: Phase1RaisingState,
+  locale: Locale,
+  quiet: boolean,
+): string {
+  if (quiet) {
+    return tIn(locale, 'phase2.slumber.quietSummary');
+  }
+  const links = extractPhase1EveningLinks(state, false);
+  const friendName = links.linkedFriendId
+    ? locale === 'en'
+      ? EN_CAST_SHORT[links.linkedFriendId]
+      : MUNGSIL_CAST[links.linkedFriendId].name
+    : null;
+  const destName = links.linkedDestinationId
+    ? locale === 'en'
+      ? EN_DEST_SHORT[links.linkedDestinationId]
+      : (OUTING_DESTINATIONS[links.linkedDestinationId].region.split(' ').pop() ??
+        OUTING_DESTINATIONS[links.linkedDestinationId].region)
+    : null;
+  const treatName = links.recentRefreshmentId
+    ? locale === 'en'
+      ? EN_REFRESHMENT_SHORT[links.recentRefreshmentId]
+      : REFRESHMENT_CATALOG[links.recentRefreshmentId].name
+    : null;
+
+  if (destName) {
+    return tIn(locale, 'phase2.slumber.dayPrefix', { summary: destName });
+  }
+  if (friendName && treatName) {
+    const pair = tIn(locale, 'phase2.slumber.pairSummary', { first: friendName, second: treatName });
+    return tIn(locale, 'phase2.slumber.stayPrefix', { summary: pair });
+  }
+  if (friendName) {
+    return tIn(locale, 'phase2.slumber.stayPrefix', { summary: friendName });
+  }
+  if (treatName) {
+    return tIn(locale, 'phase2.slumber.stayPrefix', { summary: treatName });
+  }
+  return tIn(locale, 'phase2.slumber.quietSummary');
+}
+
 export function sanitizeNightRitualEntry(raw: unknown): NightRitualEntry | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const o = raw as Record<string, unknown>;

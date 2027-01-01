@@ -560,10 +560,9 @@ export function BojagiOutingView({
           </Pressable>
         </View>
 
-        {/* 대사 띠 + 우측 48x48 주홍 출발/수령 낙관 */}
+        {/* 대사 띠 + 우측 48x48 주홍 출발/수령 낙관 (Round 2 B-H4: 0 left accent stripe) */}
         <View style={styles.actionRow}>
           <View style={[styles.dialogueBox, depthStyles.speechElevation]}>
-            <View style={styles.dialogueAccent} />
             <View style={styles.dialogueCol}>
               <KText style={styles.dialogueText} numberOfLines={1} testID="phase1-outing-dialogue">
                 {dialogueText}
@@ -642,6 +641,8 @@ export interface OutingReturnPostcardViewProps {
   readonly onStampPostcard?: (sealId: InkSealId, corner: SealCornerPosition) => void;
   readonly onClearPostcardStamp?: () => void;
   readonly onSharePostcard?: () => void;
+  readonly onOpenDreamPostcard?: () => void;
+  readonly onBackToMaru?: () => void;
   readonly onKeepPostcard: () => void;
 }
 
@@ -698,6 +699,8 @@ export function OutingReturnPostcardView({
   onStampPostcard,
   onClearPostcardStamp,
   onSharePostcard,
+  onOpenDreamPostcard,
+  onBackToMaru,
   onKeepPostcard,
 }: OutingReturnPostcardViewProps) {
   const [stampPickerOpen, setStampPickerOpen] = useState(initialStampPickerOpen);
@@ -710,7 +713,6 @@ export function OutingReturnPostcardView({
   const activeLocale = locale ?? getLocale();
   const midsTheme = getMidsTheme(themeMode);
   const styles = BOJAGI_STYLES_BY_THEME[midsTheme.mode];
-  const depthStyles = getHanjiDepthStyles(midsTheme.mode);
   const pressedSpec = getMidsStateStyle('pressed', midsTheme.mode);
   const pressedStyle = (pressed: boolean) =>
     pressed
@@ -774,20 +776,30 @@ export function OutingReturnPostcardView({
             themeMode={midsTheme.mode}
           >
             <View style={styles.cornerStampWrap}>
-              <View style={styles.cornerStampInner}>
-                <KText style={styles.cornerStampGlyph} serif="title">
-                  {appliedSeal.glyph}
-                </KText>
-              </View>
+              <KText style={styles.cornerStampGlyph} serif="title">
+                {appliedSeal.glyph}
+              </KText>
             </View>
           </SealStampLivingOverlay>
         </View>
       )}
 
-      {/* 상단 엽서 한지 리본 (top >= 58px) */}
+      {/* Borderless top floating header with Maru back action (Round 2 B-H4 & A-M3: 0 double border) */}
       <View style={[styles.topRibbonWrap, { top: topOffset }]} testID="phase1-postcard-top-hud">
-        <View style={[styles.ribbonOuter, depthStyles.ribbonOuter]}>
-          <View style={[styles.postcardTopInner, depthStyles.innerHighlight]}>
+        <View style={styles.postcardTopFloating}>
+          <Pressable
+            onPress={() => {
+              phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled: effectiveHaptics });
+              (onBackToMaru ?? onKeepPostcard)();
+            }}
+            style={({ pressed }) => [styles.postcardBackBtn, pressedStyle(pressed)]}
+            accessibilityRole="button"
+            accessibilityLabel={t('phase1.common.backMaru')}
+            testID="v3-postcard-back-maru-btn"
+          >
+            <KText style={styles.backBtnText}>{t('phase1.common.backMaru')}</KText>
+          </Pressable>
+          <View style={styles.postcardTopMetaCol}>
             <KText style={styles.postcardRegionText} numberOfLines={1}>
               {`${destMeta.region} · ${destMeta.name}`}
             </KText>
@@ -801,7 +813,7 @@ export function OutingReturnPostcardView({
         </View>
       </View>
 
-      {/* 하단 2줄 시구 + 기념품 + 낙관 찍기 + 공유 + 주홍 간직 낙관 (bottom >= 38px) */}
+      {/* Borderless bottom postcard caption + souvenir + stamp + share + single keep pill (M3-03) */}
       <View
         style={[styles.bottomArea, { bottom: bottomOffset }]}
         onLayout={(event) => {
@@ -812,8 +824,7 @@ export function OutingReturnPostcardView({
         }}
         testID="phase1-postcard-bottom"
       >
-        <View style={[styles.ribbonOuter, depthStyles.dockOuter]}>
-          <View style={[styles.postcardPanelInner, depthStyles.innerHighlight]}>
+        <View style={styles.postcardPanelFloating}>
             <KText style={styles.postcardTitle} serif="title" numberOfLines={1} testID="phase1-postcard-title">
               {postcard.title}
             </KText>
@@ -938,25 +949,47 @@ export function OutingReturnPostcardView({
                         style={({ pressed }) => [
                           styles.postcardLinkBtn,
                           stampPickerOpen && styles.postcardLinkBtnActive,
+                          Boolean(appliedSeal) && !stampPickerOpen && styles.postcardLinkBtnStamped,
                           pressedStyle(pressed),
                         ]}
                         hitSlop={4}
                         accessibilityRole="button"
-                        accessibilityLabel={t('phase4.postcard.stampBtnA11y')}
+                        accessibilityState={{ selected: Boolean(appliedSeal) }}
+                        accessibilityLabel={
+                          appliedSeal && !stampPickerOpen
+                            ? tIn(activeLocale, 'phase4.postcard.stampDoneA11y')
+                            : t('phase4.postcard.stampBtnA11y')
+                        }
                         testID="phase4-postcard-stamp-toggle-btn"
                       >
-                        <KText style={styles.postcardLinkText}>
-                          {stampPickerOpen
-                            ? t('phase4.postcard.stampClose')
-                            : t('phase4.postcard.stampBtn')}
-                        </KText>
+                        <View style={styles.stampStatusRow}>
+                          {Boolean(appliedSeal) && !stampPickerOpen && (
+                            <View style={styles.stampedCheckDot} testID="v3-postcard-stamped-dot" />
+                          )}
+                          <KText
+                            style={[
+                              styles.postcardLinkText,
+                              Boolean(appliedSeal) && !stampPickerOpen && styles.postcardLinkTextStamped,
+                            ]}
+                          >
+                            {stampPickerOpen
+                              ? t('phase4.postcard.stampClose')
+                              : appliedSeal
+                                ? tIn(activeLocale, 'phase4.postcard.stampDone')
+                                : t('phase4.postcard.stampBtn')}
+                          </KText>
+                        </View>
                       </Pressable>
                     )}
-                    {!quiet && onSharePostcard && (
+                    {!quiet && (onSharePostcard || onOpenDreamPostcard) && (
                       <Pressable
                         onPress={() => {
                           phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled: effectiveHaptics });
-                          onSharePostcard();
+                          if (onSharePostcard) {
+                            onSharePostcard();
+                          } else {
+                            onOpenDreamPostcard?.();
+                          }
                         }}
                         style={({ pressed }) => [styles.postcardLinkBtn, pressedStyle(pressed)]}
                         accessibilityRole="button"
@@ -970,21 +1003,25 @@ export function OutingReturnPostcardView({
                 )}
               </View>
 
-              <VermilionSealButton
-                label={t('phase1.postcard.sealKeep')}
+              <Pressable
+                onPress={() => {
+                  phase2Sensory.triggerSensory('seal_stamp', {
+                    quiet,
+                    audioEnabled,
+                    hapticsEnabled: effectiveHaptics,
+                  });
+                  onKeepPostcard();
+                }}
+                style={({ pressed }) => [styles.keepPillBtn, pressedStyle(pressed)]}
+                accessibilityRole="button"
                 accessibilityLabel={t('phase1.postcard.keepA11y')}
-                onPress={onKeepPostcard}
-                size={48}
-                fontSize={13}
-                quiet={quiet}
-                audioEnabled={audioEnabled}
-                hapticsEnabled={effectiveHaptics}
-                reduceMotionOverride={reduceMotion}
-                themeMode={midsTheme.mode}
                 testID="phase1-postcard-keep-seal"
-              />
+              >
+                <KText style={styles.keepPillText} numberOfLines={1}>
+                  {t('phase1.postcard.sealKeep')}
+                </KText>
+              </Pressable>
             </View>
-          </View>
         </View>
       </View>
     </View>
@@ -992,7 +1029,7 @@ export function OutingReturnPostcardView({
 }
 
 function createBojagiStyles(mode: MidsThemeMode) {
-  const { colors, stones } = getMidsTheme(mode);
+  const { colors } = getMidsTheme(mode);
   return StyleSheet.create({
     root: {
       flex: 1,
@@ -1240,17 +1277,10 @@ function createBojagiStyles(mode: MidsThemeMode) {
       minHeight: 48,
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: colors.surface.ribbonSolid.hex,
-      borderTopWidth: 1,
-      borderBottomWidth: 1,
-      borderColor: colors.border.rule.hex,
-      paddingRight: 10,
+      backgroundColor: colors.surface.floatingScrim.hex,
+      borderRadius: MIDS_RADIUS.card,
+      paddingHorizontal: 14,
       gap: 9,
-    },
-    dialogueAccent: {
-      width: 3,
-      alignSelf: 'stretch',
-      backgroundColor: stones.indigo.hex,
     },
     dialogueCol: {
       flex: 1,
@@ -1271,20 +1301,49 @@ function createBojagiStyles(mode: MidsThemeMode) {
       alignItems: 'center',
       alignSelf: 'flex-start',
       paddingHorizontal: 10,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.border.rule.hex,
-      backgroundColor: colors.surface.paper.hex,
-      borderRadius: 3,
+      backgroundColor: 'transparent',
+      borderRadius: MIDS_RADIUS.pill,
     },
     postcardLinkBtnActive: {
-      borderColor: colors.accent.vermilion.hex,
       backgroundColor: colors.surface.hanjiCard.hex,
+    },
+    postcardLinkBtnStamped: {
+      opacity: 0.68,
     },
     postcardLinkText: {
       fontFamily: SANS,
       fontSize: 12,
       fontWeight: '700',
+      color: colors.ink.primary.hex,
+    },
+    postcardLinkTextStamped: {
       color: colors.accent.vermilion.hex,
+    },
+    stampStatusRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
+    },
+    stampedCheckDot: {
+      width: 6,
+      height: 6,
+      borderRadius: MIDS_RADIUS.pill,
+      backgroundColor: colors.accent.vermilion.hex,
+    },
+    keepPillBtn: {
+      minWidth: 96,
+      minHeight: 48,
+      paddingHorizontal: 18,
+      borderRadius: MIDS_RADIUS.pill,
+      backgroundColor: mode === 'dark' ? colors.accent.apricot.hex : colors.accent.sealWax.hex,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    keepPillText: {
+      fontFamily: SANS,
+      fontSize: 13,
+      fontWeight: '700',
+      color: colors.ink.onAccent.hex,
     },
     postcardActionRow: {
       flexDirection: 'row',
@@ -1299,25 +1358,15 @@ function createBojagiStyles(mode: MidsThemeMode) {
     cornerStampWrap: {
       width: 46,
       height: 46,
-      borderRadius: 3,
-      padding: 3,
-      backgroundColor: colors.accent.vermilion.hex,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
-    cornerStampInner: {
-      flex: 1,
-      width: '100%',
-      borderWidth: 1,
-      borderColor: colors.border.sealInner.hex,
-      borderRadius: 1,
+      borderRadius: MIDS_RADIUS.seal,
+      backgroundColor: colors.surface.sealStamp.hex,
       alignItems: 'center',
       justifyContent: 'center',
     },
     cornerStampGlyph: {
       fontFamily: SERIF,
       fontSize: 14,
-      color: colors.ink.onAccent.hex,
+      color: colors.ink.onSealStamp.hex,
       letterSpacing: 1,
     },
     stampPickerBlock: {
@@ -1371,7 +1420,7 @@ function createBojagiStyles(mode: MidsThemeMode) {
       paddingHorizontal: 10,
       borderWidth: 1,
       borderColor: colors.border.default.hex,
-      borderRadius: 3,
+      borderRadius: MIDS_RADIUS.seal,
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: colors.surface.ribbonSolid.hex,
@@ -1388,7 +1437,7 @@ function createBojagiStyles(mode: MidsThemeMode) {
       paddingHorizontal: 8,
       borderWidth: 1,
       borderColor: colors.border.default.hex,
-      borderRadius: 3,
+      borderRadius: MIDS_RADIUS.seal,
       alignItems: 'center',
       justifyContent: 'center',
       backgroundColor: colors.surface.paper.hex,
@@ -1405,13 +1454,26 @@ function createBojagiStyles(mode: MidsThemeMode) {
     stampSealGlyphActive: {
       color: colors.ink.onAccent.hex,
     },
-    postcardTopInner: {
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.border.hairline.hex,
-      paddingHorizontal: 14,
-      paddingVertical: 9,
-      gap: 3,
+    postcardTopFloating: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      backgroundColor: colors.surface.floatingScrim.hex,
+      borderRadius: MIDS_RADIUS.card,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      gap: 10,
+    },
+    postcardBackBtn: {
+      minWidth: 44,
+      minHeight: 44,
+      justifyContent: 'center',
+      alignItems: 'flex-start',
+      paddingRight: 4,
+    },
+    postcardTopMetaCol: {
+      flex: 1,
+      minWidth: 0,
+      gap: 2,
     },
     postcardRegionText: {
       fontFamily: SANS,
@@ -1425,12 +1487,11 @@ function createBojagiStyles(mode: MidsThemeMode) {
       color: colors.ink.primary.hex,
       letterSpacing: track.serif(16),
     },
-    postcardPanelInner: {
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.border.hairline.hex,
-      paddingHorizontal: 14,
-      paddingVertical: 12,
+    postcardPanelFloating: {
+      backgroundColor: colors.surface.floatingScrim.hex,
+      borderRadius: MIDS_RADIUS.sheet,
+      paddingHorizontal: 16,
+      paddingVertical: 14,
       gap: 8,
     },
     postcardTitle: {

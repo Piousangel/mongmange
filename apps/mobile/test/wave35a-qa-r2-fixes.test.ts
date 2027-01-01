@@ -390,14 +390,12 @@ describe('Wave 3.5A Round 2 QA Surgical Fixes — Behavior-Driven Fail-Before-Fi
     expect(toggleMatch?.[0]).toBeTruthy();
     expect(shareMatch?.[0]).toBeTruthy();
 
-    // Stamp toggle button IS highlighted with hanjiCard + vermilion border when stampPickerOpen=true
+    // [v3 M3-03] Borderless text actions: active stamp toggle lifts to hanjiCard while share stays transparent
     expect(toggleMatch?.[0]).toContain(`data-bg="${MIDS_COLORS.light.surface.hanjiCard.hex}"`);
-    expect(toggleMatch?.[0]).toContain(`data-border-color="${MIDS_COLORS.light.accent.vermilion.hex}"`);
 
     // Share button MUST NOT inherit stampPickerOpen active highlight
-    expect(shareMatch?.[0]).toContain(`data-bg="${MIDS_COLORS.light.surface.paper.hex}"`);
+    expect(shareMatch?.[0]).toContain('data-bg="transparent"');
     expect(shareMatch?.[0]).not.toContain(`data-bg="${MIDS_COLORS.light.surface.hanjiCard.hex}"`);
-    expect(shareMatch?.[0]).not.toContain(`data-border-color="${MIDS_COLORS.light.accent.vermilion.hex}"`);
   });
 
   it('[M-2] BojagiOutingView destPreviewLine allows >= 2 lines and GrowthBranchesView friendEchoEssay allows >= 3 lines (0 truncation on 360dp/392dp KO & EN)', () => {

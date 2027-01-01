@@ -6,7 +6,9 @@ import { Animated, Easing, Image, Pressable, ScrollView, StyleSheet, View } from
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   MIDS_DURATIONS,
+  MIDS_PLUSH_FOUR_STAGE_IMPULSE,
   MIDS_RADIUS,
+  getMidsCharTint,
   getMidsStateStyle,
   getMidsTheme,
   resolveMidsEasingFn,
@@ -31,7 +33,6 @@ import { phase2Sensory } from '../phase2/phase2Sensory';
 import { getPhase1SceneSource } from './phase1Assets';
 import {
   localizeBranchDecorations,
-  localizeBranchKnot,
   localizeCastName,
   localizeGrowthTitle,
   localizeVisitorRole,
@@ -100,6 +101,7 @@ const FRIEND_ESSAY_KEY: Readonly<
 };
 
 export interface GrowthBranchesViewProps {
+  readonly embedded?: boolean;
   readonly growth: ResolvedGrowthState;
   readonly friendVisits: FriendVisitLedger;
   readonly outingArchive: OutingArchive;
@@ -139,6 +141,7 @@ const BRANCH_SHORT_KEY: Readonly<
 const INTIMACY_DOTS = [0, 1, 2, 3, 4] as const;
 
 export function GrowthBranchesView({
+  embedded = false,
   growth,
   friendVisits,
   outingArchive,
@@ -201,18 +204,58 @@ export function GrowthBranchesView({
       return () => undefined;
     }
 
-    oVal.setValue(0.55);
-    lVal.setValue(8);
-    sVal.setValue(0.97);
+    oVal.setValue(0.62);
+    lVal.setValue(0);
+    sVal.setValue(1);
+    const easeOut = resolveMidsEasingFn('hanjiOut', Easing);
     const anim = Animated.parallel([
       Animated.timing(oVal, {
         toValue: 1,
         duration: MIDS_DURATIONS.impactScroll,
-        easing: resolveMidsEasingFn('hanjiOut', Easing),
+        easing: easeOut,
         useNativeDriver: true,
       }),
-      Animated.spring(lVal, toMidsAnimatedSpringConfig('scrollUnfold', 0)),
-      Animated.spring(sVal, toMidsAnimatedSpringConfig('sealStamp', 1)),
+      Animated.sequence([
+        Animated.timing(lVal, {
+          toValue: MIDS_PLUSH_FOUR_STAGE_IMPULSE.stages[0].translateY,
+          duration: MIDS_PLUSH_FOUR_STAGE_IMPULSE.stages[0].durationMs,
+          easing: easeOut,
+          useNativeDriver: true,
+        }),
+        Animated.timing(lVal, {
+          toValue: MIDS_PLUSH_FOUR_STAGE_IMPULSE.stages[1].translateY,
+          duration: MIDS_PLUSH_FOUR_STAGE_IMPULSE.stages[1].durationMs,
+          easing: easeOut,
+          useNativeDriver: true,
+        }),
+        Animated.spring(lVal, toMidsAnimatedSpringConfig('scrollUnfold', 0)),
+      ]),
+      Animated.sequence([
+        Animated.timing(sVal, {
+          toValue: MIDS_PLUSH_FOUR_STAGE_IMPULSE.stages[0].scaleX,
+          duration: MIDS_PLUSH_FOUR_STAGE_IMPULSE.stages[0].durationMs,
+          easing: easeOut,
+          useNativeDriver: true,
+        }),
+        Animated.timing(sVal, {
+          toValue: MIDS_PLUSH_FOUR_STAGE_IMPULSE.stages[1].scaleX,
+          duration: MIDS_PLUSH_FOUR_STAGE_IMPULSE.stages[1].durationMs,
+          easing: easeOut,
+          useNativeDriver: true,
+        }),
+        Animated.timing(sVal, {
+          toValue: MIDS_PLUSH_FOUR_STAGE_IMPULSE.stages[2].scaleX,
+          duration: MIDS_PLUSH_FOUR_STAGE_IMPULSE.stages[2].durationMs,
+          easing: resolveMidsEasingFn('sealPress', Easing),
+          useNativeDriver: true,
+        }),
+        Animated.timing(sVal, {
+          toValue: MIDS_PLUSH_FOUR_STAGE_IMPULSE.stages[3].scaleX,
+          duration: MIDS_PLUSH_FOUR_STAGE_IMPULSE.stages[3].durationMs,
+          easing: easeOut,
+          useNativeDriver: true,
+        }),
+      ]),
     ]);
     activeEchoAnimRef.current = anim;
     anim.start();
@@ -258,34 +301,36 @@ export function GrowthBranchesView({
 
   return (
     <View style={styles.root} testID="phase1-growth-view">
-      {/* 상단 고정 비-폼 한지 머리글 (top >= 58px) */}
-      <View style={[styles.topHeaderWrap, { paddingTop: topOffset }]} testID="phase1-growth-top-hud">
-        <View style={[styles.headerOuter, depthStyles.ribbonOuter]}>
-          <View style={[styles.headerInner, depthStyles.innerHighlight]}>
-            <Pressable
-              onPress={() => {
-                phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled: effectiveHaptics });
-                onBackToMaru();
-              }}
-              style={({ pressed }) => [styles.backBtn, pressedStyle(pressed)]}
-              accessibilityRole="button"
-              accessibilityLabel={t('phase1.common.backMaru')}
-              testID="phase1-growth-back-btn"
-            >
-              <KText style={styles.backText}>{t('phase1.common.backMaru')}</KText>
-            </Pressable>
+      {/* Standalone header (hidden when embedded in unified Seosil 4-segment drawer) */}
+      {!embedded && (
+        <View style={[styles.topHeaderWrap, { paddingTop: topOffset }]} testID="phase1-growth-top-hud">
+          <View style={[styles.headerOuter, depthStyles.ribbonOuter]}>
+            <View style={[styles.headerInner, depthStyles.innerHighlight]}>
+              <Pressable
+                onPress={() => {
+                  phase2Sensory.triggerSensory('gentle_touch', { quiet, audioEnabled, hapticsEnabled: effectiveHaptics });
+                  onBackToMaru();
+                }}
+                style={({ pressed }) => [styles.backBtn, pressedStyle(pressed)]}
+                accessibilityRole="button"
+                accessibilityLabel={t('phase1.common.backMaru')}
+                testID="phase1-growth-back-btn"
+              >
+                <KText style={styles.backText}>{t('phase1.common.backMaru')}</KText>
+              </Pressable>
 
-            <View style={styles.headerTitleCol}>
-              <KText style={styles.headerTitle} serif="title" numberOfLines={1}>
-                {t('phase1.growth.title')}
-              </KText>
-              <KText style={styles.headerSub} numberOfLines={1}>
-                {`${t('phase1.maru.dayMeta', { stage: stageLabel, days: displayDays })} · ${roleTitle}`}
-              </KText>
+              <View style={styles.headerTitleCol}>
+                <KText style={styles.headerTitle} serif="title" numberOfLines={1}>
+                  {t('phase1.growth.title')}
+                </KText>
+                <KText style={styles.headerSub} numberOfLines={1}>
+                  {`${t('phase1.maru.dayMeta', { stage: stageLabel, days: displayDays })} · ${roleTitle}`}
+                </KText>
+              </View>
             </View>
           </View>
         </View>
-      </View>
+      )}
 
       <ScrollView
         style={styles.scroll}
@@ -305,7 +350,7 @@ export function GrowthBranchesView({
           </KText>
         </View>
 
-        {/* 4갈래 장식·역할 성장 장부 (선형 바 · 카드 스택 0건) */}
+        {/* Upcoming 4 ornament knots (M3-06: quiet 2x2 borderless labels + 6pt dots, 0 fake boxed buttons) */}
         <View style={styles.sectionBlock} testID="phase1-growth-branches-list">
           <View style={styles.sectionHeadRow}>
             <KText style={styles.sectionHeading} serif="title">
@@ -316,66 +361,60 @@ export function GrowthBranchesView({
             )}
           </View>
 
-          {GROWTH_BRANCH_LIST.map((branch, idx) => {
-            const isActive = growth.branch === branch.id;
-            const pigmentHex = resolveGrowthBranchHex(branch.id, midsTheme);
-            const knotLabel = localizeBranchKnot(branch.id, activeLocale);
-            const decos = localizeBranchDecorations(branch.id, growth.stage, activeLocale);
+          <View style={styles.branchGrid}>
+            {GROWTH_BRANCH_LIST.map((branch) => {
+              const isActive = growth.branch === branch.id;
+              const pigmentHex = resolveGrowthBranchHex(branch.id, midsTheme);
+              const decos = localizeBranchDecorations(branch.id, growth.stage, activeLocale);
 
-            return (
-              <View
-                key={branch.id}
-                style={[styles.ledgerRow, idx > 0 && styles.ledgerDivider]}
-                testID={`phase1-branch-${branch.id}`}
-              >
-                <View style={[styles.pigmentSwatch, { backgroundColor: pigmentHex }]} />
-                <View style={styles.branchBody}>
-                  <View style={styles.branchTitleRow}>
+              return (
+                <View
+                  key={branch.id}
+                  style={styles.branchGridCell}
+                  testID={`phase1-branch-${branch.id}`}
+                >
+                  <View style={styles.branchDotTitleRow}>
+                    <View style={[styles.pigmentDot, { backgroundColor: pigmentHex }]} />
                     <KText style={styles.branchName} serif="title" numberOfLines={1}>
                       {t(BRANCH_SHORT_KEY[branch.id])}
-                    </KText>
-                    <KText style={styles.branchKnot} numberOfLines={1}>
-                      {t('phase1.growth.knotPrefix', { knot: knotLabel })}
                     </KText>
                   </View>
                   <KText style={styles.branchDecos} numberOfLines={2}>
                     {decos.join(' · ')}
                   </KText>
-                </View>
-
-                {isActive ? (
-                  <View style={styles.currentSealTag} testID={`phase1-branch-active-${branch.id}`}>
-                    <KText style={styles.currentSealText}>{t('phase1.growth.currentTag')}</KText>
-                  </View>
-                ) : growth.allowPenaltyFreeSeasonSwitch && !quiet ? (
-                  <Pressable
-                    onPress={() => {
-                      phase2Sensory.triggerSensory('seal_stamp', { quiet, audioEnabled, hapticsEnabled: effectiveHaptics });
-                      onSwitchSeasonalBranch(branch.id);
-                    }}
-                    style={({ pressed }) => [styles.switchBtn, pressedStyle(pressed)]}
-                    accessibilityRole="button"
-                    accessibilityLabel={t('phase1.a11y.switchBranch', {
-                      branch: t(BRANCH_SHORT_KEY[branch.id]),
-                      action: t('phase1.growth.switchBtn'),
-                    })}
-                    testID={`phase1-branch-switch-${branch.id}`}
-                  >
-                    <KText style={styles.switchBtnText}>{t('phase1.growth.switchBtn')}</KText>
-                  </Pressable>
-                ) : (
-                  <View
-                    style={styles.stageHintTag}
-                    testID={`phase1-branch-stage-hint-${branch.id}`}
-                  >
-                    <KText style={styles.stageHintText} numberOfLines={1}>
+                  {isActive ? (
+                    <KText style={styles.currentSealInline} testID={`phase1-branch-active-${branch.id}`}>
+                      {t('phase1.growth.currentTag')}
+                    </KText>
+                  ) : growth.allowPenaltyFreeSeasonSwitch && !quiet ? (
+                    <Pressable
+                      onPress={() => {
+                        phase2Sensory.triggerSensory('seal_stamp', { quiet, audioEnabled, hapticsEnabled: effectiveHaptics });
+                        onSwitchSeasonalBranch(branch.id);
+                      }}
+                      style={({ pressed }) => [styles.switchBtn, pressedStyle(pressed)]}
+                      accessibilityRole="button"
+                      accessibilityLabel={t('phase1.a11y.switchBranch', {
+                        branch: t(BRANCH_SHORT_KEY[branch.id]),
+                        action: t('phase1.growth.switchBtn'),
+                      })}
+                      testID={`phase1-branch-switch-${branch.id}`}
+                    >
+                      <KText style={styles.switchBtnText}>{t('phase1.growth.switchBtn')}</KText>
+                    </Pressable>
+                  ) : (
+                    <KText
+                      style={styles.stageHintText}
+                      numberOfLines={1}
+                      testID={`phase1-branch-stage-hint-${branch.id}`}
+                    >
                       {tIn(activeLocale, 'phase1.growth.stage2UnlockHint')}
                     </KText>
-                  </View>
-                )}
-              </View>
-            );
-          })}
+                  )}
+                </View>
+              );
+            })}
+          </View>
         </View>
 
         {/* 뭉실단 4친구 친밀도 한지 띠 (선형 진척 바 0건 · quiet 시 인사 버튼 비노출) */}
@@ -395,25 +434,23 @@ export function GrowthBranchesView({
               activeLocale,
             );
             const echoEssay = tIn(activeLocale, FRIEND_ESSAY_KEY[greetedEcho.friendId]);
+            const echoTintHex = getMidsCharTint(greetedEcho.friendId, midsTheme.mode).hex;
             return (
               <AnimView
-                style={[styles.friendEchoRibbon, depthStyles.ribbonOuter, echoAnimStyle]}
+                style={[styles.friendEchoRibbon, { backgroundColor: echoTintHex }, echoAnimStyle]}
                 testID="phase1-growth-friend-echo"
               >
-                <View style={[styles.friendEchoAccent, { backgroundColor: echoPigment }]} />
                 <View
                   style={[styles.friendEchoSeal, { borderColor: echoPigment }]}
                   testID={`phase1-growth-friend-seal-${greetedEcho.friendId}`}
                 >
-                  <View style={[styles.friendEchoSealInner, { borderColor: echoPigment }]}>
-                    <KText
-                      style={[styles.friendEchoSealGlyph, { color: echoPigment }]}
-                      serif="title"
-                      numberOfLines={1}
-                    >
-                      {echoGlyph}
-                    </KText>
-                  </View>
+                  <KText
+                    style={[styles.friendEchoSealGlyph, { color: echoPigment }]}
+                    serif="title"
+                    numberOfLines={1}
+                  >
+                    {echoGlyph}
+                  </KText>
                 </View>
                 <View style={styles.friendEchoBody}>
                   <KText style={styles.friendEchoMeta} numberOfLines={1}>
@@ -448,13 +485,14 @@ export function GrowthBranchesView({
             const giftCount = friendVisits.collectedGiftIds.filter((gid) =>
               gid.startsWith(giftPrefix),
             ).length;
+            const friendTintHex = getMidsCharTint(vid, midsTheme.mode).hex;
             return (
               <View
                 key={friend.id}
                 style={[
                   styles.friendRow,
                   idx > 0 && styles.ledgerDivider,
-                  isGreeted && styles.friendRowActive,
+                  isGreeted && [styles.friendRowActive, { backgroundColor: friendTintHex }],
                 ]}
                 testID={`phase1-friend-row-${friend.id}`}
               >
@@ -594,141 +632,111 @@ function createGrowthStyles(mode: MidsThemeMode) {
       flex: 1,
     },
     scrollContent: {
-      paddingHorizontal: 14,
-      paddingTop: 4,
-      gap: 8,
+      paddingHorizontal: 20,
+      paddingTop: 8,
+      gap: 16,
     },
     friezeFrame: {
-      backgroundColor: colors.surface.ribbonSolid.hex,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderBottomWidth: 1,
-      borderColor: colors.border.rule.hex,
+      backgroundColor: 'transparent',
       paddingTop: 4,
       paddingBottom: 6,
       alignItems: 'center',
-      gap: 4,
+      gap: 6,
     },
     friezeImg: {
       width: '100%',
       height: 104,
+      borderRadius: MIDS_RADIUS.chip,
+      overflow: 'hidden',
     },
     invariantLine: {
-      fontFamily: SANS,
-      fontSize: 11,
-      fontWeight: '600',
-      color: colors.accent.pine.hex,
+      fontFamily: SERIF,
+      fontSize: 13,
+      color: colors.ink.secondary.hex,
+      letterSpacing: track.serif(13),
     },
     sectionBlock: {
-      borderTopWidth: 1,
-      borderBottomWidth: 1,
-      borderColor: colors.border.rule.hex,
-      paddingVertical: 5,
+      paddingVertical: 6,
+      gap: 8,
     },
     sectionHeadRow: {
       flexDirection: 'row',
       justifyContent: 'space-between',
       alignItems: 'baseline',
-      marginBottom: 2,
       gap: 8,
     },
     sectionHeading: {
-      fontFamily: SERIF,
-      fontSize: 13,
-      color: colors.ink.primary.hex,
-      letterSpacing: track.serif(13),
-      marginBottom: 2,
+      fontFamily: SANS,
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.ink.muted.hex,
     },
     switchHint: {
       fontFamily: SANS,
       fontSize: 11,
       color: colors.ink.secondary.hex,
     },
-    stageHintTag: {
-      paddingHorizontal: 8,
+    branchGrid: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: 12,
+    },
+    branchGridCell: {
+      width: '47%',
+      gap: 4,
       paddingVertical: 4,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.border.rule.hex,
-      backgroundColor: colors.surface.ribbonSolid.hex,
+    },
+    branchDotTitleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    pigmentDot: {
+      width: 6,
+      height: 6,
+      borderRadius: MIDS_RADIUS.pill,
     },
     stageHintText: {
       fontFamily: SANS,
-      fontSize: 10,
+      fontSize: 11,
       fontWeight: '600',
-      color: colors.ink.secondary.hex,
+      color: colors.ink.muted.hex,
     },
-    ledgerRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      paddingVertical: 5,
-      gap: 9,
+    currentSealInline: {
+      fontFamily: SANS,
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.accent.vermilion.hex,
     },
     ledgerDivider: {
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: colors.border.hairline.hex,
-    },
-    pigmentSwatch: {
-      width: 8,
-      height: 20,
-      borderRadius: 2,
-    },
-    branchBody: {
-      flex: 1,
-      minWidth: 0,
-      gap: 1,
-    },
-    branchTitleRow: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      alignItems: 'baseline',
-      gap: 7,
     },
     branchName: {
       fontFamily: SERIF,
       fontSize: 13,
       color: colors.ink.primary.hex,
       letterSpacing: track.serif(13),
-    },
-    branchKnot: {
-      fontFamily: SANS,
-      fontSize: 11,
-      fontWeight: '600',
-      color: colors.ink.secondary.hex,
+      flexShrink: 1,
     },
     branchDecos: {
       fontFamily: SANS,
       fontSize: 11,
-      lineHeight: 17,
+      lineHeight: 16,
       color: colors.ink.secondary.hex,
     },
-    currentSealTag: {
-      minWidth: 44,
-      minHeight: 28,
-      paddingHorizontal: 8,
-      borderRadius: 3,
-      backgroundColor: colors.accent.vermilion.hex,
-      justifyContent: 'center',
-      alignItems: 'center',
-    },
-    currentSealText: {
-      fontFamily: SANS,
-      fontSize: 11,
-      fontWeight: '700',
-      color: colors.ink.onAccent.hex,
-    },
     switchBtn: {
+      alignSelf: 'flex-start',
       minWidth: 48,
-      minHeight: 48,
+      minHeight: 44,
       justifyContent: 'center',
-      alignItems: 'center',
-      paddingHorizontal: 8,
-      borderWidth: 1,
-      borderColor: colors.border.default.hex,
+      alignItems: 'flex-start',
     },
     switchBtnText: {
       fontFamily: SANS,
       fontSize: 12,
       fontWeight: '700',
-      color: colors.ink.primary.hex,
+      color: colors.accent.vermilion.hex,
     },
     friendRow: {
       flexDirection: 'row',
@@ -739,6 +747,7 @@ function createGrowthStyles(mode: MidsThemeMode) {
     },
     friendRowActive: {
       backgroundColor: colors.surface.hanjiCard.hex,
+      borderRadius: MIDS_RADIUS.chip,
     },
     friendTextCol: {
       flex: 1,
@@ -791,42 +800,26 @@ function createGrowthStyles(mode: MidsThemeMode) {
       flexDirection: 'row',
       alignItems: 'center',
       backgroundColor: colors.surface.hanjiCard.hex,
-      borderTopWidth: 1,
-      borderBottomWidth: 1,
-      borderColor: colors.border.rule.hex,
-      paddingVertical: 10,
-      paddingRight: 12,
+      borderRadius: MIDS_RADIUS.card,
+      paddingVertical: 16,
+      paddingHorizontal: 16,
       marginTop: 2,
-      marginBottom: 6,
-      gap: 10,
-    },
-    friendEchoAccent: {
-      width: 3,
-      alignSelf: 'stretch',
-      backgroundColor: colors.accent.pine.hex,
+      marginBottom: 8,
+      gap: 12,
     },
     friendEchoSeal: {
       width: 40,
       height: 40,
-      borderRadius: MIDS_RADIUS.action,
+      borderRadius: MIDS_RADIUS.seal,
       borderWidth: 1,
-      padding: 2,
-      backgroundColor: colors.surface.ribbonSolid.hex,
+      backgroundColor: colors.surface.paper.hex,
       alignItems: 'center',
       justifyContent: 'center',
       flexShrink: 0,
     },
-    friendEchoSealInner: {
-      flex: 1,
-      width: '100%',
-      borderWidth: StyleSheet.hairlineWidth,
-      borderRadius: MIDS_RADIUS.hair,
-      alignItems: 'center',
-      justifyContent: 'center',
-    },
     friendEchoSealGlyph: {
       fontFamily: SERIF,
-      fontSize: 12,
+      fontSize: 13,
       letterSpacing: 0.8,
     },
     friendEchoBody: {
@@ -871,14 +864,12 @@ function createGrowthStyles(mode: MidsThemeMode) {
       justifyContent: 'center',
       alignItems: 'center',
       paddingHorizontal: 10,
-      borderLeftWidth: StyleSheet.hairlineWidth,
-      borderLeftColor: colors.border.rule.hex,
     },
     greetBtnText: {
       fontFamily: SANS,
       fontSize: 12,
       fontWeight: '700',
-      color: colors.ink.primary.hex,
+      color: colors.accent.vermilion.hex,
     },
   });
 }

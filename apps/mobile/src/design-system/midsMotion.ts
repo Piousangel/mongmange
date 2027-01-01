@@ -46,6 +46,10 @@ export const MIDS_DURATIONS = {
   anticipationScroll: 55,
   anticipationQuick: 65,
   anticipationSoft: 70,
+  plushSquash: 70,
+  plushAnticipation: 70,
+  plushStretchPop: 120,
+  plushJellySettle: 200,
   anticipationSeal: 75,
   auraSettleTail: 80,
   scrollStretchDelay: 80,
@@ -151,9 +155,9 @@ export interface MidsSpringSpec {
 export const MIDS_SPRINGS: Readonly<Record<MidsSpringId, MidsSpringSpec>> = {
   petSquash: {
     id: 'petSquash',
-    stiffness: 220,
-    damping: 16,
-    mass: 1.0,
+    stiffness: 240,
+    damping: 14,
+    mass: 0.85,
     overshootClamping: false,
     livingPresetId: 'petSquash',
   },
@@ -387,6 +391,73 @@ export const MIDS_STAGING_ARCS: Readonly<Record<MidsStagingArcId, MidsStagingArc
     scaleDelta: 0.02,
     translateDelta: 0,
   },
+};
+
+/**
+ * MSDS v1.0 4-Stage Soft-Plush Impulse Curve (460ms):
+ * Squash (70ms) -> Anticipation (70ms) -> Stretch/Pop (120ms) -> Jelly Settle (200ms).
+ * Art-Lock Scale Guard: scaleX & scaleY strictly positive within [0.85, 1.15] (zero horizontal flip).
+ */
+export interface MidsPlushFourStageImpulseSpec {
+  readonly totalMs: 460;
+  readonly artLockScaleXPositive: true;
+  readonly scaleMin: 0.85;
+  readonly scaleMax: 1.15;
+  readonly stages: readonly [
+    MidsArcPhaseSpec & { readonly name: 'squash' },
+    MidsArcPhaseSpec & { readonly name: 'anticipation' },
+    MidsArcPhaseSpec & { readonly name: 'stretchPop' },
+    MidsArcPhaseSpec & { readonly name: 'jellySettle' },
+  ];
+}
+
+export const MIDS_PLUSH_FOUR_STAGE_IMPULSE: MidsPlushFourStageImpulseSpec = {
+  totalMs: 460,
+  artLockScaleXPositive: true,
+  scaleMin: 0.85,
+  scaleMax: 1.15,
+  stages: [
+    {
+      name: 'squash',
+      durationMs: MIDS_DURATIONS.plushSquash,
+      easing: 'hanjiOut',
+      scaleX: 0.94,
+      scaleY: 1.05,
+      translateX: 0,
+      translateY: 1,
+      opacity: 0.96,
+    },
+    {
+      name: 'anticipation',
+      durationMs: MIDS_DURATIONS.plushAnticipation,
+      easing: 'hanjiOut',
+      scaleX: 0.97,
+      scaleY: 1.03,
+      translateX: 0,
+      translateY: -4,
+      opacity: 1,
+    },
+    {
+      name: 'stretchPop',
+      durationMs: MIDS_DURATIONS.plushStretchPop,
+      easing: 'sealPress',
+      scaleX: 1.06,
+      scaleY: 0.95,
+      translateX: 0,
+      translateY: -1,
+      opacity: 1,
+    },
+    {
+      name: 'jellySettle',
+      durationMs: MIDS_DURATIONS.plushJellySettle,
+      easing: 'hanjiOut',
+      scaleX: 1,
+      scaleY: 1,
+      translateX: 0,
+      translateY: 0,
+      opacity: 1,
+    },
+  ],
 };
 
 export interface MidsSensorySyncSpec {

@@ -21,7 +21,14 @@ export const MAX_PET_PARTICLES = 6;
 export const MAX_INK_TRAIL_BUFFER = 8;
 export const MIN_LIVING_COOLDOWN_MS = 120;
 export const REDUCED_MOTION_MAX_OPACITY_MS = 220;
+export const PLUSH_FOUR_STAGE_DURATION_MS = 460;
 export const MAX_INK_VELOCITY = 2400;
+
+/** MSDS v1.0 Art-Lock scaleX guard: guarantees strictly positive horizontal scale [0.85, 1.15] (zero flip). */
+export function assertArtLockScaleXPositive(scaleX: number): number {
+  if (!Number.isFinite(scaleX)) return 1;
+  return Math.max(0.85, Math.min(1.15, Math.abs(scaleX)));
+}
 export const MAX_SAFE_LIVING_EPOCH_MS = 8_640_000_000_000_000 - 14 * 3_600_000;
 
 export interface MotionArcStage {
@@ -100,19 +107,19 @@ function volumePreservingScale(scaleX: number): { readonly scaleX: number; reado
 export const LIVING_SPRING_PRESETS: Readonly<Record<LivingSpringPresetId, LivingSpringPresetSpec>> = {
   petSquash: {
     id: 'petSquash',
-    tension: 210,
-    friction: 15,
-    mass: 1,
-    durationMs: 420,
+    tension: 240,
+    friction: 14,
+    mass: 0.85,
+    durationMs: 460,
     overshootCap: 0.08,
     scaleDelta: 0.09,
     translateDelta: 4,
     opacityDurationMs: 200,
     isReducedMotionFallback: false,
     arc: {
-      anticipation: { durationMs: 65, scaleX: 0.96, scaleY: 1.0417, translateX: 0, translateY: -2, rotateDeg: 0, opacity: 0.82 },
-      impact: { durationMs: 165, scaleX: 1.08, scaleY: 0.9259, translateX: 0, translateY: 3, rotateDeg: 0, opacity: 1 },
-      settle: { durationMs: 190, scaleX: 1, scaleY: 1, translateX: 0, translateY: 0, rotateDeg: 0, opacity: 0.92 },
+      anticipation: { durationMs: 70, scaleX: 0.96, scaleY: 1.0417, translateX: 0, translateY: -2, rotateDeg: 0, opacity: 0.82 },
+      impact: { durationMs: 190, scaleX: 1.08, scaleY: 0.9259, translateX: 0, translateY: 3, rotateDeg: 0, opacity: 1 },
+      settle: { durationMs: 200, scaleX: 1, scaleY: 1, translateX: 0, translateY: 0, rotateDeg: 0, opacity: 0.92 },
     },
   },
   earTailRecoil: {

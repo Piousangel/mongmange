@@ -12,6 +12,7 @@ import {
   OUTING_DESTINATIONS,
   buildHanjiMemoryArchive,
   buildSafeNightRitualEntry,
+  createInitialFirstMeetingState,
   createRitualChoreographer,
   loadFirstMeetingStateSync,
   loadNightRitualEntriesSync,
@@ -21,6 +22,7 @@ import {
   resolveDefaultStorage,
   resolveSeasonalMicroMoment,
   restoreHanjiArchiveBackup,
+  saveFirstMeetingStateSync,
   saveNightRitualEntrySync,
   toLocalDateKey,
   toRaisingWidgetSnapshot,
@@ -68,6 +70,7 @@ import { GrowthBranchesView } from './GrowthBranchesView';
 import { InkSealAlbumSheet } from './InkSealAlbumSheet';
 import { MaruHomeView, getReturnWelcomeKey } from './MaruHomeView';
 import { RefreshmentCareSheet } from './RefreshmentCareSheet';
+import { SeosilDrawerSheet, type SeosilTabId } from './SeosilDrawerSheet';
 import { prefetchPhaseArtworks } from './phase1Assets';
 import {
   localizeActionReaction,
@@ -78,6 +81,7 @@ import {
 export type Phase1ViewMode =
   | 'maru'
   | 'sheet'
+  | 'seosil'
   | 'outing'
   | 'postcard'
   | 'growth'
@@ -307,13 +311,19 @@ export function Phase1RaisingShell({
   const [refreshmentPulseKey, setRefreshmentPulseKey] = useState<number>(0);
   const [carePulseKey, setCarePulseKey] = useState<number>(0);
   const [directPetCount, setDirectPetCount] = useState<number>(0);
+  const [quietRestMode, setQuietRestMode] = useState<boolean>(false);
+  const [seosilInitialTab, setSeosilInitialTab] = useState<SeosilTabId>('memory');
   const [replayOnboardingSession, setReplayOnboardingSession] = useState<{
     readonly key: number;
     readonly storage: KeyValueStore;
   } | null>(null);
 
-  const reduceMotionRef = useRef(reduceMotion);
-  reduceMotionRef.current = reduceMotion;
+  const effectiveReduceMotion = reduceMotion || quietRestMode;
+  const effectiveAudioEnabled = audioEnabled && !quietRestMode;
+  const effectiveHapticsEnabled = hapticsEnabled && !quietRestMode;
+
+  const reduceMotionRef = useRef(effectiveReduceMotion);
+  reduceMotionRef.current = effectiveReduceMotion;
   const ownedChoreographerRef = useRef<RitualChoreographer | null>(null);
   if (!injectedChoreographer && !ownedChoreographerRef.current) {
     ownedChoreographerRef.current = createRitualChoreographer({
@@ -425,8 +435,8 @@ export function Phase1RaisingShell({
     [onboardingStorage],
   );
 
-  const [onboardingSessionOpen, setOnboardingSessionOpen] = useState<boolean>(
-    () => !loadFirstMeetingStateSync(resolvedOnboardingStorage).completed,
+  const [hasCompletedFirstMeeting, setHasCompletedFirstMeeting] = useState<boolean>(
+    () => loadFirstMeetingStateSync(resolvedOnboardingStorage).completed,
   );
 
   const [nightEntries, setNightEntries] = useState<readonly NightRitualEntry[]>(() =>
@@ -566,14 +576,59 @@ export function Phase1RaisingShell({
     'phase1.maru.petReaction.6',
   ] as const;
 
+  const completeFirstMeetingInline = (nowTs: number, grantWelcomeTea: boolean) => {
+    if (hasCompletedFirstMeeting) return;
+    setHasCompletedFirstMeeting(true);
+    saveFirstMeetingStateSync(resolvedOnboardingStorage, {
+      ...createInitialFirstMeetingState(),
+      stepIndex: 2,
+      stepId: 'first_tea_to_maru',
+      phase: 'completed',
+      completed: true,
+      skipped: false,
+      completedAtMs: nowTs,
+      petCompleted: true,
+      teaOffered: true,
+      offeredRefreshmentId: 'yuja_tea',
+    });
+    if (grantWelcomeTea && raising.state.care.totalTeaAroma === 0) {
+      setRefreshmentPulseKey((k) => k + 1);
+      const prevSeals = raising.inkSeals;
+      const teaTr = raising.serveRefreshment('yuja_tea', nowTs);
+      notifyNewlyUnlocked(prevSeals, teaTr.state.inkSeals);
+    }
+  };
+
   const handleDirectPetMongmangi = () => {
     if (effectiveQuiet) return;
+    const nowTs = actionNow();
+    const wasFirstVisit = !hasCompletedFirstMeeting;
     const prevSeals = raising.inkSeals;
-    const tr = raising.gentleCare('pat_head', actionNow());
+    const tr = raising.gentleCare('pat_head', nowTs);
     notifyNewlyUnlocked(prevSeals, tr.state.inkSeals);
+    if (wasFirstVisit) {
+      completeFirstMeetingInline(nowTs, true);
+    }
     const nextIdx = directPetCount % PET_REACTION_KEYS.length;
     setDirectPetCount((c) => c + 1);
     setReactionLine(tIn(activeLocale, PET_REACTION_KEYS[nextIdx]!));
+  };
+
+  const handleFirstVisitTeaGreet = () => {
+    if (effectiveQuiet) return;
+    const nowTs = actionNow();
+    activeChoreographer.triggerRitual('tea_pour', {
+      quietMode: effectiveQuiet,
+      reduceMotion: effectiveReduceMotion,
+      audioEnabled: effectiveAudioEnabled,
+      hapticsEnabled: effectiveHapticsEnabled,
+    });
+    setCarePulseKey((k) => k + 1);
+    const prevSeals = raising.inkSeals;
+    const petTr = raising.gentleCare('pat_head', nowTs);
+    notifyNewlyUnlocked(prevSeals, petTr.state.inkSeals);
+    completeFirstMeetingInline(nowTs, true);
+    setReactionLine(localizeActionReaction('yuja_tea', activeLocale));
   };
 
   const handleReplayFirstMeeting = () => {
@@ -628,36 +683,13 @@ export function Phase1RaisingShell({
   const mountedWallMsRef = useRef<number>(Date.now());
   const isFreshUser =
     raising.state.lastInteractionAtMs === null && raising.state.care.activeDayKeys.length === 0;
-  const [onboardingSessionLatched, setOnboardingSessionLatched] = useState<boolean>(
-    () =>
-      resolveFirstMeetingSessionState({
-        enableOnboarding,
-        effectiveQuiet,
-        view,
-        onboardingSessionOpen,
-        latched: false,
-        isFreshUser,
-      }).nextLatched,
-  );
+  const isFirstVisitOnMaru =
+    enableOnboarding && !effectiveQuiet && !hasCompletedFirstMeeting && isFreshUser;
 
-  const onboardingDecision = resolveFirstMeetingSessionState({
-    enableOnboarding,
-    effectiveQuiet,
-    view,
-    onboardingSessionOpen,
-    latched: onboardingSessionLatched,
-    isFreshUser,
-  });
-
-  useEffect(() => {
-    if (onboardingDecision.nextLatched && !onboardingSessionLatched) {
-      setOnboardingSessionLatched(true);
-    }
-  }, [onboardingDecision.nextLatched, onboardingSessionLatched]);
-
+  // [v3 M3-01] Cold boot opens living Hanok Maru immediately (0-step depth);
+  // FirstMeetingScrollOverlay is reserved exclusively for explicit replay from Seosil / Memory Archive.
   const showOnboardingOverlay =
-    onboardingDecision.showOverlay ||
-    (!effectiveQuiet && view === 'maru' && replayOnboardingSession !== null);
+    !effectiveQuiet && view === 'maru' && replayOnboardingSession !== null;
 
   // [Wave 2A R2 M-1] Auto-settle hanji ink seal unlock ribbon after calm viewing window (4.6s),
   // paused while FirstMeetingScrollOverlay is open so the first seal notice never evaporates behind the scroll.
@@ -686,7 +718,6 @@ export function Phase1RaisingShell({
       : Date.now();
 
   const handleFirstMeetingPet = (nowTs: number) => {
-    setOnboardingSessionLatched(true);
     setCarePulseKey((k) => k + 1);
     const prevSeals = raising.inkSeals;
     const tr = raising.gentleCare('pat_head', nowTs);
@@ -697,7 +728,6 @@ export function Phase1RaisingShell({
   };
 
   const handleFirstMeetingTea = (id: RefreshmentId, nowTs: number) => {
-    setOnboardingSessionLatched(true);
     setRefreshmentPulseKey((k) => k + 1);
     const prevSeals = raising.inkSeals;
     const tr = raising.serveRefreshment(id, nowTs);
@@ -750,16 +780,18 @@ export function Phase1RaisingShell({
   const actionNow = (): number => initialNowMs ?? Date.now();
 
   const handleServeRefreshment = (id: RefreshmentId) => {
+    const nowTs = actionNow();
     activeChoreographer.triggerRitual('tea_pour', {
       quietMode: effectiveQuiet,
-      reduceMotion,
-      audioEnabled,
-      hapticsEnabled,
+      reduceMotion: effectiveReduceMotion,
+      audioEnabled: effectiveAudioEnabled,
+      hapticsEnabled: effectiveHapticsEnabled,
     });
     setRefreshmentPulseKey((k) => k + 1);
     const prevSeals = raising.inkSeals;
-    const tr = raising.serveRefreshment(id, actionNow());
+    const tr = raising.serveRefreshment(id, nowTs);
     notifyNewlyUnlocked(prevSeals, tr.state.inkSeals);
+    completeFirstMeetingInline(nowTs, false);
     if (tr.effect.type === 'actionApplied' && tr.effect.ok && tr.effect.result) {
       const visitor = effectiveQuiet ? null : (raising.dayVisits.visitors[0] ?? null);
       if (visitor) {
@@ -776,16 +808,18 @@ export function Phase1RaisingShell({
   };
 
   const handleGentleCare = (id: GentleCareId) => {
+    const nowTs = actionNow();
     activeChoreographer.triggerRitual('brush_pet', {
       quietMode: effectiveQuiet,
-      reduceMotion,
-      audioEnabled,
-      hapticsEnabled,
+      reduceMotion: effectiveReduceMotion,
+      audioEnabled: effectiveAudioEnabled,
+      hapticsEnabled: effectiveHapticsEnabled,
     });
     setCarePulseKey((k) => k + 1);
     const prevSeals = raising.inkSeals;
-    const tr = raising.gentleCare(id, actionNow());
+    const tr = raising.gentleCare(id, nowTs);
     notifyNewlyUnlocked(prevSeals, tr.state.inkSeals);
+    completeFirstMeetingInline(nowTs, false);
     if (tr.effect.type === 'actionApplied' && tr.effect.ok && tr.effect.result) {
       setReactionLine(localizeActionReaction(id, activeLocale));
     }
@@ -1022,7 +1056,7 @@ export function Phase1RaisingShell({
 
   return (
     <View style={[styles.root, { backgroundColor: shellBgHex }]} testID="phase1-raising-shell">
-      <HanjiCrossfadeStage stageKey={stageKey} reduceMotionOverride={reduceMotion}>
+      <HanjiCrossfadeStage stageKey={stageKey} reduceMotionOverride={effectiveReduceMotion}>
         {(view === 'maru' || view === 'sheet') && (
           <View style={styles.fill}>
             <MaruHomeView
@@ -1035,11 +1069,13 @@ export function Phase1RaisingShell({
               seasonalMoment={raising.seasonalMoment}
               featuredDialogue={raising.featuredDialogue}
               returnWelcome={effectiveReturnWelcome}
+              lastNightStoneId={nightEntry?.stoneId ?? null}
               weatherMood={activeWeather}
-              reduceMotion={reduceMotion}
+              isFirstVisit={isFirstVisitOnMaru}
+              reduceMotion={effectiveReduceMotion}
               quiet={effectiveQuiet}
-              audioEnabled={audioEnabled}
-              hapticsEnabled={hapticsEnabled}
+              audioEnabled={effectiveAudioEnabled}
+              hapticsEnabled={effectiveHapticsEnabled}
               themeMode={resolvedDayThemeMode}
               choreographer={activeChoreographer}
               diurnalHourOrPhase={localHour}
@@ -1050,20 +1086,41 @@ export function Phase1RaisingShell({
               onOpenRefreshment={() => setView('sheet')}
               onOpenCare={() => setView('sheet')}
               onOpenOuting={() => setView('outing')}
-              onOpenGrowth={() => setView('growth')}
+              onOpenGrowth={() => {
+                setSeosilInitialTab('friends');
+                setView('seosil');
+              }}
+              onOpenSeosil={() => {
+                setSeosilInitialTab('memory');
+                setView('seosil');
+              }}
               onOpenNightRitual={() => setView('night_ritual')}
               unlockedSealCount={raising.unlockedSealCount}
               totalSealCount={raising.totalSealCount}
               latestUnlockedSeal={raising.latestUnlockedSeal}
-              onOpenSeals={() => setView('seals')}
+              onOpenSeals={() => {
+                setSeosilInitialTab('seals');
+                setView('seosil');
+              }}
               onDismissSealNotice={() => {
                 raising.dismissSealNotice();
               }}
               archiveRecordCount={archiveSummaryCount}
-              onOpenArchive={() => setView('archive')}
-              onOpenDreamPostcard={effectiveQuiet ? undefined : () => setView('dream_postcard')}
+              onOpenArchive={() => {
+                setSeosilInitialTab('memory');
+                setView('seosil');
+              }}
+              onOpenDreamPostcard={
+                effectiveQuiet
+                  ? undefined
+                  : () => {
+                      setSeosilInitialTab('postcard');
+                      setView('seosil');
+                    }
+              }
               onGreetVisitor={handleGreetVisitor}
               onPetMongmangi={handleDirectPetMongmangi}
+              onFirstVisitTeaGreet={handleFirstVisitTeaGreet}
               onCycleDialogue={handleCycleDialogue}
               onDismissReturnWelcome={handleDismissReturnWelcome}
               onSelectWeatherMood={handleSelectWeatherMood}
@@ -1075,10 +1132,10 @@ export function Phase1RaisingShell({
                 storage={replayOnboardingSession ? replayOnboardingSession.storage : resolvedOnboardingStorage}
                 choreographer={activeChoreographer}
                 locale={activeLocale}
-                reduceMotion={reduceMotion}
+                reduceMotion={effectiveReduceMotion}
                 quiet={effectiveQuiet}
-                audioEnabled={audioEnabled}
-                hapticsEnabled={hapticsEnabled}
+                audioEnabled={effectiveAudioEnabled}
+                hapticsEnabled={effectiveHapticsEnabled}
                 themeMode={resolvedDayThemeMode}
                 now={firstMeetingClockNow}
                 onApplyFirstPet={
@@ -1091,8 +1148,7 @@ export function Phase1RaisingShell({
                   if (replayOnboardingSession) {
                     setReplayOnboardingSession(null);
                   } else {
-                    setOnboardingSessionOpen(false);
-                    setOnboardingSessionLatched(false);
+                    setHasCompletedFirstMeeting(true);
                   }
                 }}
               />
@@ -1105,9 +1161,9 @@ export function Phase1RaisingShell({
                 dayVisits={raising.dayVisits}
                 reactionLine={reactionLine}
                 quiet={effectiveQuiet}
-                reduceMotion={reduceMotion}
-                audioEnabled={audioEnabled}
-                hapticsEnabled={hapticsEnabled}
+                reduceMotion={effectiveReduceMotion}
+                audioEnabled={effectiveAudioEnabled}
+                hapticsEnabled={effectiveHapticsEnabled}
                 themeMode={resolvedDayThemeMode}
                 locale={activeLocale}
                 onServeRefreshment={handleServeRefreshment}
@@ -1118,15 +1174,53 @@ export function Phase1RaisingShell({
           </View>
         )}
 
+        {view === 'seosil' && (
+          <SeosilDrawerSheet
+            initialTab={seosilInitialTab}
+            raisingState={raising.state}
+            growth={raising.growth}
+            nightEntries={nightEntries}
+            nowMs={liveNowMs}
+            tzOffsetMin={resolvedTzOffsetMin}
+            weatherMood={activeWeather}
+            featuredDialogue={raising.featuredDialogue}
+            unlockedSealCount={raising.unlockedSealCount}
+            totalSealCount={raising.totalSealCount}
+            latestUnlockedSeal={raising.latestUnlockedSeal}
+            quiet={effectiveQuiet}
+            quietRestMode={quietRestMode}
+            reduceMotion={effectiveReduceMotion}
+            audioEnabled={effectiveAudioEnabled}
+            hapticsEnabled={effectiveHapticsEnabled}
+            themeMode={resolvedDayThemeMode}
+            locale={activeLocale}
+            onSwitchSeasonalBranch={handleSwitchBranch}
+            onGreetVisitor={handleGreetVisitor}
+            onExportBackup={onExportArchiveBackup}
+            onRestoreBackup={handleRestoreArchiveBackup}
+            onShareDreamPostcard={onShareDreamPostcard}
+            onDismissSealNotice={() => {
+              raising.dismissSealNotice();
+            }}
+            onOpenNightRitual={() => setView('night_ritual')}
+            onOpenBojagi={() => setView('outing')}
+            onReplayFirstMeeting={effectiveQuiet ? undefined : handleReplayFirstMeeting}
+            onToggleQuietRest={() => setQuietRestMode((prev) => !prev)}
+            onBackToClassic={handleBackToClassic}
+            onCrisisTriggered={triggerNightCrisisGuard}
+            onClose={() => setView('maru')}
+          />
+        )}
+
         {view === 'outing' && (
           <BojagiOutingView
             outingStatus={raising.outingStatus}
             outingArchive={raising.state.outingArchive}
             initialDestination={postcardDest}
             quiet={effectiveQuiet}
-            reduceMotion={reduceMotion}
-            audioEnabled={audioEnabled}
-            hapticsEnabled={hapticsEnabled}
+            reduceMotion={effectiveReduceMotion}
+            audioEnabled={effectiveAudioEnabled}
+            hapticsEnabled={effectiveHapticsEnabled}
             themeMode={resolvedDayThemeMode}
             choreographer={activeChoreographer}
             diurnalHourOrPhase={localHour}
@@ -1144,9 +1238,9 @@ export function Phase1RaisingShell({
             receipt={lastReceipt}
             fallbackDestinationId={postcardDest}
             quiet={effectiveQuiet}
-            reduceMotion={reduceMotion}
-            audioEnabled={audioEnabled}
-            hapticsEnabled={hapticsEnabled}
+            reduceMotion={effectiveReduceMotion}
+            audioEnabled={effectiveAudioEnabled}
+            hapticsEnabled={effectiveHapticsEnabled}
             themeMode={resolvedDayThemeMode}
             locale={activeLocale}
             appliedSeal={currentAppliedSeal}
@@ -1154,6 +1248,15 @@ export function Phase1RaisingShell({
             onStampPostcard={handleStampCurrentPostcard}
             onClearPostcardStamp={handleClearCurrentPostcardStamp}
             onSharePostcard={handleShareCurrentPostcard}
+            onOpenDreamPostcard={
+              effectiveQuiet
+                ? undefined
+                : () => {
+                    setSeosilInitialTab('postcard');
+                    setView('seosil');
+                  }
+            }
+            onBackToMaru={() => setView('maru')}
             onKeepPostcard={handleKeepPostcard}
           />
         )}
@@ -1162,10 +1265,10 @@ export function Phase1RaisingShell({
           <InkSealAlbumSheet
             inkSeals={raising.inkSeals}
             locale={activeLocale}
-            reduceMotion={reduceMotion}
+            reduceMotion={effectiveReduceMotion}
             quiet={effectiveQuiet}
-            audioEnabled={audioEnabled}
-            hapticsEnabled={hapticsEnabled}
+            audioEnabled={effectiveAudioEnabled}
+            hapticsEnabled={effectiveHapticsEnabled}
             themeMode={resolvedDayThemeMode}
             onBackToMaru={() => setView('maru')}
           />
@@ -1178,10 +1281,10 @@ export function Phase1RaisingShell({
             nowMs={liveNowMs}
             tzOffsetMin={resolvedTzOffsetMin}
             locale={activeLocale}
-            reduceMotion={reduceMotion}
+            reduceMotion={effectiveReduceMotion}
             quiet={effectiveQuiet}
-            audioEnabled={audioEnabled}
-            hapticsEnabled={hapticsEnabled}
+            audioEnabled={effectiveAudioEnabled}
+            hapticsEnabled={effectiveHapticsEnabled}
             themeMode={resolvedDayThemeMode}
             onExportBackup={onExportArchiveBackup}
             onRestoreBackup={handleRestoreArchiveBackup}
@@ -1202,10 +1305,10 @@ export function Phase1RaisingShell({
             weatherMood={activeWeather}
             featuredDialogue={raising.featuredDialogue}
             locale={activeLocale}
-            reduceMotion={reduceMotion}
+            reduceMotion={effectiveReduceMotion}
             quiet={effectiveQuiet}
-            audioEnabled={audioEnabled}
-            hapticsEnabled={hapticsEnabled}
+            audioEnabled={effectiveAudioEnabled}
+            hapticsEnabled={effectiveHapticsEnabled}
             themeMode={resolvedDayThemeMode}
             onSharePostcard={onShareDreamPostcard}
             onCrisisTriggered={triggerNightCrisisGuard}
@@ -1219,9 +1322,9 @@ export function Phase1RaisingShell({
             friendVisits={raising.state.friendVisits}
             outingArchive={raising.state.outingArchive}
             quiet={effectiveQuiet}
-            reduceMotion={reduceMotion}
-            audioEnabled={audioEnabled}
-            hapticsEnabled={hapticsEnabled}
+            reduceMotion={effectiveReduceMotion}
+            audioEnabled={effectiveAudioEnabled}
+            hapticsEnabled={effectiveHapticsEnabled}
             themeMode={resolvedDayThemeMode}
             locale={activeLocale}
             onSwitchSeasonalBranch={handleSwitchBranch}
@@ -1237,9 +1340,9 @@ export function Phase1RaisingShell({
             initialWhisperText={initialNightWhisper}
             initialShowK3={initialShowK3}
             quiet={effectiveQuiet}
-            reduceMotion={reduceMotion}
-            audioEnabled={audioEnabled}
-            hapticsEnabled={hapticsEnabled}
+            reduceMotion={effectiveReduceMotion}
+            audioEnabled={effectiveAudioEnabled}
+            hapticsEnabled={effectiveHapticsEnabled}
             themeMode={nightThemeMode}
             isSubmitting={isSubmittingNightRitual}
             ritualError={nightRitualError}
@@ -1268,9 +1371,9 @@ export function Phase1RaisingShell({
               }
             }
             quiet={effectiveQuiet}
-            reduceMotion={reduceMotion}
-            audioEnabled={audioEnabled}
-            hapticsEnabled={hapticsEnabled}
+            reduceMotion={effectiveReduceMotion}
+            audioEnabled={effectiveAudioEnabled}
+            hapticsEnabled={effectiveHapticsEnabled}
             themeMode={nightThemeMode}
             choreographer={activeChoreographer}
             sleepTimer={nightSleepTimer}
