@@ -362,8 +362,14 @@ export interface RitualChoreographer {
     mode: unknown,
     options?: NightAmbienceOptions,
   ) => NightAmbienceTransitionResult;
+  readonly setMasterVolume: (volume: number) => number;
+  readonly handleAudioFocusLoss: () => void;
   readonly setSleepTimer: (
     option: unknown,
+    options?: { readonly nowMs?: number; readonly quietMode?: boolean },
+  ) => SleepTimerSnapshot;
+  readonly setSleepTimerDurationMs: (
+    durationMs: number,
     options?: { readonly nowMs?: number; readonly quietMode?: boolean },
   ) => SleepTimerSnapshot;
   readonly tickSleepTimer: (nowMs?: number) => SleepTimerSnapshot;
@@ -522,7 +528,7 @@ function ensureNativeAudioMode(mod: ExpoAudioLike): void {
   swallowPromise(
     mod.setAudioModeAsync({
       playsInSilentMode: true,
-      interruptionMode: 'mixWithOthers',
+      interruptionMode: 'doNotMix',
       shouldPlayInBackground: false,
       allowsRecording: false,
     }),
@@ -784,8 +790,10 @@ export function createRitualChoreographer(
   const outgoingAmbienceHandles = new Set<() => void>();
 
   let sleepTimerOption: SleepTimerOption = 'off';
+  let sleepTimerCustomDurationMs: number | null = null;
   let sleepTimerStartedAtMs: number | null = null;
   let sleepTimerInterval: ReturnType<typeof setInterval> | null = null;
+  let masterVolume = 1;
 
   const clearPulseTimers = () => {
     for (const t of pulseTimers) {
@@ -808,6 +816,7 @@ export function createRitualChoreographer(
       sleepTimerInterval = null;
     }
     sleepTimerOption = 'off';
+    sleepTimerCustomDurationMs = null;
     sleepTimerStartedAtMs = null;
   };
 
@@ -867,14 +876,71 @@ export function createRitualChoreographer(
     stopAll();
   };
 
-  const currentSleepGainFactor = (nowMs: number): number => {
-    if (sleepTimerOption === 'off' || sleepTimerStartedAtMs === null) return 1;
-    const snap = evaluateSleepTimerState({
+  const evaluateActiveSleepTimer = (nowMs: number): SleepTimerSnapshot => {
+    if (sleepTimerStartedAtMs === null) {
+      return evaluateSleepTimerState({ option: 'off', startedAtMs: null, nowMs });
+    }
+    if (sleepTimerCustomDurationMs !== null && sleepTimerCustomDurationMs > 0) {
+      if (!isSafeRitualEpochMs(sleepTimerStartedAtMs) || !isSafeRitualEpochMs(nowMs)) {
+        return {
+          option: 'off',
+          active: false,
+          durationMs: 0,
+          elapsedMs: 0,
+          remainingMs: 0,
+          gainFactor: 0,
+          expired: true,
+        };
+      }
+      const elapsedMs = Math.max(0, nowMs - sleepTimerStartedAtMs);
+      const remainingMs = Math.max(0, sleepTimerCustomDurationMs - elapsedMs);
+      const expired = remainingMs <= 0;
+      return {
+        option: sleepTimerOption,
+        active: !expired,
+        durationMs: sleepTimerCustomDurationMs,
+        elapsedMs,
+        remainingMs,
+        gainFactor: computeSleepTimerGainFactor(remainingMs, SLEEP_TIMER_ATTENUATION_WINDOW_MS),
+        expired,
+      };
+    }
+    return evaluateSleepTimerState({
       option: sleepTimerOption,
       startedAtMs: sleepTimerStartedAtMs,
       nowMs,
     });
-    return snap.gainFactor;
+  };
+
+  const currentSleepGainFactor = (nowMs: number): number => {
+    if (
+      (sleepTimerOption === 'off' && sleepTimerCustomDurationMs === null) ||
+      sleepTimerStartedAtMs === null
+    ) {
+      return 1;
+    }
+    return evaluateActiveSleepTimer(nowMs).gainFactor;
+  };
+
+  const setMasterVolume = (volume: number): number => {
+    const safe = Number.isFinite(volume) ? Math.max(0, Math.min(1, volume)) : 1;
+    masterVolume = safe;
+    if (!disposed && !quietMode && activeAmbience !== 'silence' && activeAmbienceHandle) {
+      const targetVol = Number(
+        (
+          NIGHT_AMBIENCE_CATALOG[activeAmbience].targetGain *
+          currentSleepGainFactor(deps.now()) *
+          masterVolume
+        ).toFixed(4),
+      );
+      activeAmbienceHandle.handle.fadeTo(targetVol, 140);
+    }
+    return masterVolume;
+  };
+
+  const handleAudioFocusLoss = () => {
+    if (disposed) return;
+    stopAllAmbienceHandlesImmediate();
   };
 
   const triggerRitual = (
@@ -1116,8 +1182,13 @@ export function createRitualChoreographer(
     if (rawHandle) {
       const wrapped = wrapAmbienceHandle(rawHandle);
       activeAmbienceHandle = wrapped;
-      const targetVol =
-        NIGHT_AMBIENCE_CATALOG[normalizedMode].targetGain * currentSleepGainFactor(nowMs);
+      const targetVol = Number(
+        (
+          NIGHT_AMBIENCE_CATALOG[normalizedMode].targetGain *
+          currentSleepGainFactor(nowMs) *
+          masterVolume
+        ).toFixed(4),
+      );
       wrapped.handle.fadeTo(targetVol, fadeDurationMs);
     }
 
@@ -1126,14 +1197,15 @@ export function createRitualChoreographer(
 
   const tickSleepTimer = (overrideNowMs?: number): SleepTimerSnapshot => {
     const nowMs = overrideNowMs !== undefined ? overrideNowMs : deps.now();
-    if (disposed || quietMode || sleepTimerOption === 'off' || sleepTimerStartedAtMs === null) {
+    if (
+      disposed ||
+      quietMode ||
+      (sleepTimerOption === 'off' && sleepTimerCustomDurationMs === null) ||
+      sleepTimerStartedAtMs === null
+    ) {
       return evaluateSleepTimerState({ option: 'off', startedAtMs: null, nowMs });
     }
-    const snap = evaluateSleepTimerState({
-      option: sleepTimerOption,
-      startedAtMs: sleepTimerStartedAtMs,
-      nowMs,
-    });
+    const snap = evaluateActiveSleepTimer(nowMs);
 
     if (snap.expired) {
       clearSleepTimer();
@@ -1144,7 +1216,8 @@ export function createRitualChoreographer(
     }
 
     if (activeAmbience !== 'silence' && activeAmbienceHandle && snap.remainingMs <= SLEEP_TIMER_ATTENUATION_WINDOW_MS) {
-      const targetGain = NIGHT_AMBIENCE_CATALOG[activeAmbience].targetGain * snap.gainFactor;
+      const targetGain =
+        NIGHT_AMBIENCE_CATALOG[activeAmbience].targetGain * snap.gainFactor * masterVolume;
       activeAmbienceHandle.handle.setVolume(targetGain);
     }
     return snap;
@@ -1181,10 +1254,42 @@ export function createRitualChoreographer(
     });
   };
 
+  const setSleepTimerDurationMs = (
+    durationMs: number,
+    options: { readonly nowMs?: number; readonly quietMode?: boolean } = {},
+  ): SleepTimerSnapshot => {
+    const nowMs = options.nowMs !== undefined ? options.nowMs : deps.now();
+    if (
+      disposed ||
+      quietMode ||
+      Boolean(options.quietMode) ||
+      !Number.isFinite(durationMs) ||
+      durationMs <= 0 ||
+      !isSafeRitualEpochMs(nowMs)
+    ) {
+      clearSleepTimer();
+      return evaluateSleepTimerState({ option: 'off', startedAtMs: null, nowMs });
+    }
+
+    clearSleepTimer();
+    const safeMs = Math.floor(durationMs);
+    sleepTimerCustomDurationMs = safeMs;
+    sleepTimerOption = safeMs <= 10 * 60_000 ? '10m' : safeMs <= 20 * 60_000 ? '20m' : '30m';
+    sleepTimerStartedAtMs = nowMs;
+    sleepTimerInterval = deps.setInterval(() => {
+      tickSleepTimer();
+    }, 1000);
+
+    return evaluateActiveSleepTimer(nowMs);
+  };
+
   return {
     triggerRitual,
     setNightAmbience,
+    setMasterVolume,
+    handleAudioFocusLoss,
     setSleepTimer,
+    setSleepTimerDurationMs,
     tickSleepTimer,
     setOnSleepTimerExpired: (cb) => {
       sleepTimerExpiredListener = cb;

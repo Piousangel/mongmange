@@ -37,6 +37,23 @@ export function getSafeKeyboard(): KeyboardLike | undefined {
   }
 }
 
+export interface AppStateLike {
+  readonly currentState?: string;
+  readonly addEventListener: (
+    eventName: 'change',
+    handler: (nextState: string) => void,
+  ) => { readonly remove?: () => void };
+}
+
+export function getSafeAppState(): AppStateLike | undefined {
+  try {
+    const appState = (RN as unknown as { readonly AppState?: AppStateLike }).AppState;
+    return appState && typeof appState.addEventListener === 'function' ? appState : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export function getSafeBackHandler(): BackHandlerLike | undefined {
   try {
     const bh = (RN as unknown as { readonly BackHandler?: BackHandlerLike }).BackHandler;

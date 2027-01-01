@@ -93,6 +93,7 @@ export interface NightInkstoneRitualViewProps {
   readonly initialWhisperText?: string;
   readonly initialShowK3?: boolean;
   readonly initialKeyboardLiftPx?: number;
+  readonly ownerNickname?: string;
   readonly nightEntries?: readonly NightRitualEntry[];
   readonly nowMs?: number;
   readonly tzOffsetMin?: number;
@@ -146,6 +147,7 @@ export function NightInkstoneRitualView({
   initialWhisperText = '',
   initialShowK3 = false,
   initialKeyboardLiftPx = 0,
+  ownerNickname,
   nightEntries = [],
   nowMs,
   tzOffsetMin = 540,
@@ -180,21 +182,23 @@ export function NightInkstoneRitualView({
   const [hasTouchedRitual, setHasTouchedRitual] = useState<boolean>(() => initialGrindStrokes > 0);
   const [bloomPulseKey, setBloomPulseKey] = useState<number>(() => (initialGrindStrokes > 0 ? 1 : 0));
   const [whisperDraft, setWhisperDraft] = useState<string>(initialShowK3 ? '' : initialWhisperText);
-  const [whisperLimitReached, setWhisperLimitReached] = useState<boolean>(false);
+  const [whisperLimitReached, setWhisperLimitReached] = useState<boolean>(
+    () => !initialShowK3 && Array.from(initialWhisperText).length >= V42_WHISPER_MAX_CHARS,
+  );
   const [showK3Overlay, setShowK3Overlay] = useState<boolean>(initialShowK3);
   const [inkwellPressed, setInkwellPressed] = useState<boolean>(false);
   const [keyboardLiftPx, setKeyboardLiftPx] = useState<number>(initialKeyboardLiftPx);
-  const panOffsetDp = computeNightKeyboardPanDp(keyboardLiftPx, reduceMotion);
+  const panOffsetDp = computeNightKeyboardPanDp(keyboardLiftPx, reduceMotion, viewportH);
   const panYShared = useSafeSharedValue<number>(panOffsetDp);
 
   useEffect(() => {
-    const targetPan = computeNightKeyboardPanDp(keyboardLiftPx, reduceMotion);
+    const targetPan = computeNightKeyboardPanDp(keyboardLiftPx, reduceMotion, viewportH);
     if (reduceMotion) {
       panYShared.value = targetPan;
     } else {
       panYShared.value = safeWithTiming(targetPan, { duration: MIDS_DURATIONS.crossfade });
     }
-  }, [keyboardLiftPx, panYShared, reduceMotion]);
+  }, [keyboardLiftPx, panYShared, reduceMotion, viewportH]);
 
   const nightStagePanStyle = useSafeAnimatedStyle(() => {
     'worklet';
@@ -249,8 +253,14 @@ export function NightInkstoneRitualView({
     effectiveQuiet,
     tzOffsetMin,
   );
+  const defaultNickname = tIn(activeLocale, 'v42.onboarding.defaultNickname');
+  const trimmedNickname = ownerNickname?.trim() ?? '';
+  const hasCustomNickname = trimmedNickname.length > 0 && trimmedNickname !== defaultNickname;
   const eveningPrompt =
-    continuityPrompt?.text ?? buildEveningPromptFromPhase1(raisingState, activeLocale, effectiveQuiet);
+    continuityPrompt?.text ??
+    (!effectiveQuiet && hasCustomNickname
+      ? tIn(activeLocale, 'v42.night.welcomeNamed', { name: trimmedNickname })
+      : buildEveningPromptFromPhase1(raisingState, activeLocale, effectiveQuiet));
   const activeStoneSpec = INK_STONE_CATALOG[selectedStone];
   const activeStoneInkHex = getMidsStoneInk(selectedStone, theme.mode).hex;
   const activeStoneMoodLabel = tIn(activeLocale, STONE_MOOD_KEY[selectedStone]);
@@ -532,7 +542,9 @@ export function NightInkstoneRitualView({
       triggerK3Guard();
       return;
     }
-    setWhisperLimitReached(evalRes.truncated);
+    setWhisperLimitReached(
+      evalRes.truncated || Array.from(evalRes.sanitizedText).length >= V42_WHISPER_MAX_CHARS,
+    );
     setWhisperDraft(evalRes.sanitizedText);
   };
 
@@ -755,7 +767,7 @@ export function NightInkstoneRitualView({
         testID="mids-inkwell-staging-arc"
       >
         <Pressable
-          disabled={isCrisisHalted || isSubmitting}
+          disabled={isCrisisHalted || isSubmitting || keyboardLiftPx > 0}
           onPressIn={runInkwellAnticipation}
           onPressOut={releaseInkwellPress}
           onResponderTerminate={releaseInkwellPress}
@@ -770,7 +782,10 @@ export function NightInkstoneRitualView({
             },
           ]}
           accessibilityRole="button"
-          accessibilityState={{ disabled: isCrisisHalted || isSubmitting, busy: isSubmitting }}
+          accessibilityState={{
+            disabled: isCrisisHalted || isSubmitting || keyboardLiftPx > 0,
+            busy: isSubmitting,
+          }}
           accessibilityLabel={tIn(activeLocale, 'phase2.ritual.inkwellA11y', { count: grindStrokes })}
           testID="phase2-inkwell-hitbox"
         >
@@ -975,7 +990,7 @@ export function NightInkstoneRitualView({
               </KText>
             </PlushPressable>
           </View>
-          {whisperLimitReached && !showK3Overlay && (
+          {(whisperLimitReached || Array.from(whisperDraft).length >= V42_WHISPER_MAX_CHARS) && !showK3Overlay && (
             <KText
               style={[styles.eveningContextText, { color: theme.colors.accent.ember.hex }]}
               testID="v42-whisper-limit-notice"

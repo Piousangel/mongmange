@@ -205,7 +205,7 @@ export function resolvePhaseCLivingAsset(slotId: PhaseCLivingSlotId): ResolvedPh
   return {
     slotId,
     wave: spec.wave,
-    mounted: spec.mounted,
+    mounted: spec.mounted && mountedSource !== undefined,
     fallbackTier: 'phase-b-3d-webp',
     source: mountedSource ?? resolvePhaseBFallbackForSlot(slotId),
   };
@@ -222,11 +222,11 @@ export function getPhaseCLivingDioramaLayers(
 }
 
 export function resolvePhaseCSealMiniSourceBySealId(sealId: InkSealId): ImageSourcePropType {
-  return resolvePhaseCLivingAsset(getPhaseCSealMiniSlotForSealId(sealId)).source;
+  return sharedPhaseCAssetCache.get(getPhaseCSealMiniSlotForSealId(sealId)).source;
 }
 
 export function resolvePhaseCSealMiniSourceByGlyph(glyph: string): ImageSourcePropType {
-  return resolvePhaseCLivingAsset(getPhaseCSealMiniSlotForGlyph(glyph)).source;
+  return sharedPhaseCAssetCache.get(getPhaseCSealMiniSlotForGlyph(glyph)).source;
 }
 
 export type V42PostcardDestinationKey =
@@ -246,15 +246,15 @@ export function resolveV42PostcardSource(destId: V42PostcardDestinationKey): Ima
     case 'jeju':
       return resolvePhaseBPostcardSource(destId);
     case 'jeonju':
-      return resolvePhaseCLivingAsset('postcard_jeonju_9x16').source;
+      return sharedPhaseCAssetCache.get('postcard_jeonju_9x16').source;
     case 'gangneung':
-      return resolvePhaseCLivingAsset('postcard_gangneung_9x16').source;
+      return sharedPhaseCAssetCache.get('postcard_gangneung_9x16').source;
     case 'damyang':
-      return resolvePhaseCLivingAsset('postcard_damyang_9x16').source;
+      return sharedPhaseCAssetCache.get('postcard_damyang_9x16').source;
     case 'tongyeong':
-      return resolvePhaseCLivingAsset('postcard_tongyeong_9x16').source;
+      return sharedPhaseCAssetCache.get('postcard_tongyeong_9x16').source;
     case 'seorak':
-      return resolvePhaseCLivingAsset('postcard_seorak_9x16').source;
+      return sharedPhaseCAssetCache.get('postcard_seorak_9x16').source;
   }
 }
 

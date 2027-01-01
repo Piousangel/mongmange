@@ -699,7 +699,7 @@ function createNativeAmbientHandle(ambientId: Exclude<NightAmbientId, 'quiet'>):
       swallowAsync(
         mod.setAudioModeAsync({
           playsInSilentMode: true,
-          interruptionMode: 'mixWithOthers',
+          interruptionMode: 'doNotMix',
           shouldPlayInBackground: false,
           allowsRecording: false,
         }),
@@ -870,11 +870,14 @@ export const nightSoundscape: NightSoundscapeController = {
   },
   handleAudioFocusLoss() {
     if (attachedNightChoreographer) {
-      attachedNightChoreographer.setNightAmbience('silence', { immediate: true });
+      attachedNightChoreographer.handleAudioFocusLoss();
     }
     fallbackNightSoundscape.handleAudioFocusLoss();
   },
   setMasterVolume(volume) {
+    if (attachedNightChoreographer) {
+      attachedNightChoreographer.setMasterVolume(volume);
+    }
     fallbackNightSoundscape.setMasterVolume(volume);
   },
 };

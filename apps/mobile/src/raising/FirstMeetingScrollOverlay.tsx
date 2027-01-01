@@ -20,7 +20,11 @@ import { getLocale, tIn, type Locale } from '../i18n';
 import { getPhase1SceneSource } from '../screens/phase1/phase1Assets';
 import { resolvePhaseCLivingAsset } from '../ui/motion/phaseCLivingAssets';
 import { KText, SANS, SERIF, track } from '../ui/type';
-import { V42_NICKNAME_MAX_CHARS, sanitizeOwnerNickname } from './v42Journey';
+import {
+  V42_NICKNAME_MAX_CHARS,
+  createActionTapLock,
+  sanitizeOwnerNickname,
+} from './v42Journey';
 import {
   FIRST_MEETING_STEP_IDS,
   computeFirstTeaPhysics,
@@ -151,6 +155,9 @@ export function FirstMeetingScrollOverlay({
   const [teaPulseKey, setTeaPulseKey] = useState(0);
   const [lanternLit, setLanternLit] = useState(false);
   const [nicknameDraft, setNicknameDraft] = useState(initialNickname);
+  const tapLockRef = useRef(createActionTapLock(350));
+  const lanternTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lanternGlowProg = useRef<Animated.Value | null>(makeAnimVal(0));
 
   const [ctrlBox] = useState<{ readonly controller: FirstMeetingController }>(() => {
     const controller = createFirstMeetingController({
@@ -198,6 +205,10 @@ export function FirstMeetingScrollOverlay({
     const ctrl = ctrlBox.controller;
     ctrl.reactivate();
     return () => {
+      if (lanternTimerRef.current) {
+        clearTimeout(lanternTimerRef.current);
+        lanternTimerRef.current = null;
+      }
       ctrl.dispose();
     };
   }, [ctrlBox]);
@@ -545,9 +556,21 @@ export function FirstMeetingScrollOverlay({
   };
 
   const handlePrimaryAction = () => {
+    if (!tapLockRef.current.tryAcquire(`onboarding:${currentState.stepId}`)) return;
     if (currentState.stepId === 'stretch_greet') {
       setLanternLit(true);
       onLanternLit?.();
+      const lVal = lanternGlowProg.current;
+      if (lVal && typeof Animated?.timing === 'function') {
+        const lanternAnim = Animated.timing(lVal, {
+          toValue: 1,
+          duration: reduceMotion ? MIDS_DURATIONS.reducedFade : MIDS_DURATIONS.lanternFadeIn,
+          easing: resolveMidsEasingFn('hanjiOut', Easing),
+          useNativeDriver: true,
+        });
+        ctrlBox.controller.registerStopHandle(() => lanternAnim.stop());
+        lanternAnim.start();
+      }
       const greetRes = ctrlBox.controller.advanceFromGreet({
         reduceMotion,
         quietMode: quiet,
@@ -748,7 +771,43 @@ export function FirstMeetingScrollOverlay({
       ? tIn(activeLocale, 'phase8.onboarding.petZoneA11y')
       : currentState.stepId === 'first_tea_to_maru'
         ? tIn(activeLocale, 'phase8.onboarding.teaOfferA11y')
-        : presentation.actionLabel;
+        : tIn(activeLocale, 'v42.onboarding.step1Action');
+
+  const v42StepTitle =
+    currentState.stepId === 'stretch_greet'
+      ? tIn(activeLocale, 'v42.onboarding.step1Title')
+      : currentState.stepId === 'first_pet'
+        ? tIn(activeLocale, 'v42.onboarding.step2Title')
+        : tIn(activeLocale, 'v42.onboarding.step3Title');
+
+  const v42StepBody =
+    currentState.stepId === 'stretch_greet'
+      ? lanternLit
+        ? tIn(activeLocale, 'v42.onboarding.step1Lit')
+        : tIn(activeLocale, 'v42.onboarding.step1Prompt')
+      : currentState.stepId === 'first_pet'
+        ? showReaction
+          ? presentation.reactionLine
+          : tIn(activeLocale, 'v42.onboarding.step2Body')
+        : showReaction
+          ? presentation.reactionLine
+          : presentation.body;
+
+  const v42StepAction =
+    currentState.stepId === 'stretch_greet'
+      ? tIn(activeLocale, 'v42.onboarding.step1Action')
+      : currentState.stepId === 'first_pet'
+        ? tIn(activeLocale, 'v42.onboarding.step2Action')
+        : tIn(activeLocale, 'v42.onboarding.step3Action');
+
+  const lanternGlowStyle = lanternGlowProg.current
+    ? {
+        opacity: lanternGlowProg.current.interpolate({
+          inputRange: [0, 1],
+          outputRange: [0.35, 1],
+        }),
+      }
+    : undefined;
 
   return (
     <AnimView
@@ -816,7 +875,7 @@ export function FirstMeetingScrollOverlay({
                 accessibilityLabel={tIn(activeLocale, 'phase8.onboarding.skipA11y')}
                 testID="phase3-onboarding-skip-btn"
               >
-                <KText style={styles.skipBtnText}>{presentation.skipLabel}</KText>
+                <KText style={styles.skipBtnText}>{tIn(activeLocale, 'v42.onboarding.skipShort')}</KText>
               </Pressable>
             </View>
 
@@ -932,8 +991,8 @@ export function FirstMeetingScrollOverlay({
               }
               testID="phase8-pet-touch-zone"
             >
-              {/* Soft Hanji sunlit aura */}
-              <View style={styles.stageWarmGlow} pointerEvents="none" />
+              {/* Soft Hanji sunlit aura (brightens warmly on Step 1 lantern lighting) */}
+              <AnimView style={[styles.stageWarmGlow, lanternGlowStyle]} pointerEvents="none" />
 
               {/* Authentic bundled Phase C / Phase 1 portrait inside Hanji medallion */}
               <AnimView
@@ -948,7 +1007,11 @@ export function FirstMeetingScrollOverlay({
                         ? resolvePhaseCLivingAsset('maru_pose_happy_tea_9x16').source
                         : getPhase1SceneSource('mungsil_frieze')
                     }
-                    style={styles.mongPortraitImage}
+                    style={
+                      currentState.stepId === 'first_tea_to_maru'
+                        ? styles.mongTeaPortraitImage
+                        : styles.mongPortraitImage
+                    }
                     resizeMode="cover"
                     accessibilityIgnoresInvertColors
                     testID="phase8-mong-portrait-img"
@@ -977,14 +1040,10 @@ export function FirstMeetingScrollOverlay({
             }
           >
             <KText style={styles.titleText} serif="title" testID="phase8-step-title">
-              {presentation.title}
+              {v42StepTitle}
             </KText>
             <KText style={styles.bodyText} testID="phase8-step-body">
-              {currentState.stepId === 'stretch_greet' && lanternLit
-                ? tIn(activeLocale, 'v42.onboarding.step1Lit')
-                : showReaction
-                  ? presentation.reactionLine
-                  : presentation.body}
+              {v42StepBody}
             </KText>
             {currentState.stepId === 'first_pet' && (
               <TextInput
@@ -1031,7 +1090,7 @@ export function FirstMeetingScrollOverlay({
               accessibilityLabel={primaryA11yLabel}
               testID="phase8-step-primary-btn"
             >
-              <KText style={styles.primaryBtnText}>{presentation.actionLabel}</KText>
+              <KText style={styles.primaryBtnText}>{v42StepAction}</KText>
             </Pressable>
           </View>
         </View>
@@ -1248,6 +1307,13 @@ function createFirstMeetingStyles(mode: MidsThemeMode) {
       top: -54,
       width: 820,
       height: 230,
+    },
+    mongTeaPortraitImage: {
+      position: 'absolute',
+      left: 0,
+      top: 0,
+      width: '100%',
+      height: '100%',
     },
     mongTailFlourish: {
       position: 'absolute',

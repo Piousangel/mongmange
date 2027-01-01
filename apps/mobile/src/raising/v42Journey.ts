@@ -249,6 +249,36 @@ export function resolveCompanionPostcardComment(
   }
 }
 
+export interface V42PostcardStory {
+  readonly destinationId: V42OutingDestinationId;
+  readonly title: string;
+  readonly region: string;
+  readonly lines: readonly [string, string];
+  readonly souvenirName: string;
+  readonly souvenirLore: string;
+}
+
+/** C-03: Authentic localized story & souvenir for the 5 new Wave C-2 postcard destinations. */
+export function getV42PostcardStory(
+  destId: V42OutingDestinationId,
+  locale: Locale,
+): V42PostcardStory | null {
+  if (destId === 'gyeongju' || destId === 'andong' || destId === 'jeju') {
+    return null;
+  }
+  return {
+    destinationId: destId,
+    title: getV42DestinationName(destId, locale),
+    region: getV42DestinationRegion(destId, locale),
+    lines: [
+      tIn(locale, `v42.outing.postcardLine1.${destId}`),
+      tIn(locale, `v42.outing.postcardLine2.${destId}`),
+    ],
+    souvenirName: tIn(locale, `v42.outing.souvenir.${destId}`),
+    souvenirLore: tIn(locale, `v42.outing.souvenirLore.${destId}`),
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Day 0 Nickname Sanitizer & Journey Persisted State (M-E06)
 // ---------------------------------------------------------------------------
@@ -544,13 +574,20 @@ export function resolveNotificationFallbackBanner(
 // Night Inkstone: 96dp Keyboard Pan (M-E10), M-E05 Draft Check, Continuity & Recall
 // ---------------------------------------------------------------------------
 
-/** M-E10: Pans background Mongmangi diorama up by 96dp (within 88~110dp) whenever IME is open. */
+/** M-E10 & H-08: Dynamically pans background Mongmangi diorama up so mouth clears input pill by >= 16dp even on tall 350dp+ keyboards. */
 export function computeNightKeyboardPanDp(
   keyboardLiftPx: number,
   _reduceMotion: boolean,
+  viewportH = 800,
 ): number {
   if (!Number.isFinite(keyboardLiftPx) || keyboardLiftPx <= 0) return 0;
-  return V42_NIGHT_KEYBOARD_PAN_DP;
+  const safeViewportH = Number.isFinite(viewportH) && viewportH >= 480 ? viewportH : 800;
+  const mongMouthY = safeViewportH * 0.59;
+  const inputTopY = safeViewportH - keyboardLiftPx - 84;
+  const desiredMouthY = inputTopY - 16;
+  const dynamicPan = Math.round(desiredMouthY - mongMouthY);
+  const effectivePan = Math.min(V42_NIGHT_KEYBOARD_PAN_DP, dynamicPan);
+  return Math.max(-148, Math.min(-88, effectivePan));
 }
 
 export interface NightWhisperDraftEvaluation {
@@ -754,4 +791,185 @@ export function buildLongAbsenceWarmGreeting(
 ): string | null {
   if (quiet || !Number.isFinite(absenceDays) || absenceDays < 2) return null;
   return tIn(locale, 'v42.maru.warmReturnLine');
+}
+
+// ---------------------------------------------------------------------------
+// H-04: Dedicated Day 7 Weekly Bojagi Recap Share Payload (9:16 Card)
+// ---------------------------------------------------------------------------
+
+export interface WeeklyBojagiRecapSharePayload {
+  readonly title: string;
+  readonly text: string;
+  readonly aspect: '9:16';
+  readonly featuredDestinations: readonly V42OutingDestinationId[];
+  readonly visitedFriends: readonly MungsilVisitorId[];
+}
+
+export function buildWeeklyBojagiRecapSharePayload(
+  recap: WeeklyBojagiRecapData,
+  ownerNickname: string,
+  locale: Locale,
+): WeeklyBojagiRecapSharePayload {
+  const safeName = sanitizeOwnerNickname(ownerNickname, locale);
+  const title = tIn(locale, 'v42.recap.shareTitle', { name: safeName });
+  const stats = tIn(locale, 'v42.recap.statsLine', {
+    postcards: recap.postcardCount,
+    seals: recap.unlockedSealCount,
+    nights: recap.nightEntryCount,
+  });
+  const destNames = recap.featuredDestinations
+    .map((d) => getV42DestinationName(d, locale))
+    .join(' · ');
+  const excerpt = recap.nightExcerpt ?? tIn(locale, 'v42.recap.nightExcerptEmpty');
+  const lines = [
+    title,
+    stats,
+    destNames ? destNames : null,
+    `"${excerpt}"`,
+    recap.week2Teaser,
+  ].filter((line): line is string => Boolean(line));
+
+  return {
+    title,
+    text: lines.join('\n'),
+    aspect: '9:16',
+    featuredDestinations: recap.featuredDestinations,
+    visitedFriends: recap.visitedFriends,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// H-07: Headless QA Deep-Link Parser (mongmangi://qa?...) — Zero Dev Chrome
+// ---------------------------------------------------------------------------
+
+export interface V42QaDeepLinkParams {
+  readonly view:
+    | 'maru'
+    | 'sheet'
+    | 'seosil'
+    | 'outing'
+    | 'empty_attic'
+    | 'postcard'
+    | 'weekly_recap'
+    | 'night_ritual'
+    | 'night_slumber';
+  readonly weather: ManualWeatherMood;
+  readonly tod: 'morning' | 'sunset' | 'night';
+  readonly pose: MaruReactionPose;
+  readonly visitor: MaruSeatedVisitor;
+  readonly stage: AtticStageNumber;
+  readonly onboarding: boolean;
+  readonly onboardingStep: 0 | 1 | 2;
+  readonly seosilTab: 'memory' | 'seals' | 'friends' | 'postcard';
+  readonly kbd: number;
+  readonly recap: boolean;
+  readonly k3: boolean;
+  readonly empty: boolean;
+  readonly postcard: V42OutingDestinationId;
+  readonly companion: V42OutingCompanionId;
+}
+
+const VALID_QA_VIEWS = new Set<V42QaDeepLinkParams['view']>([
+  'maru',
+  'sheet',
+  'seosil',
+  'outing',
+  'empty_attic',
+  'postcard',
+  'weekly_recap',
+  'night_ritual',
+  'night_slumber',
+]);
+
+const VALID_WEATHERS = new Set<ManualWeatherMood>(['clear', 'rain', 'snow', 'mist', 'breeze']);
+const VALID_SEOSIL_TABS = new Set<V42QaDeepLinkParams['seosilTab']>([
+  'memory',
+  'seals',
+  'friends',
+  'postcard',
+]);
+
+export function parseV42QaDeepLink(rawUrl: string | null | undefined): V42QaDeepLinkParams | null {
+  if (typeof rawUrl !== 'string' || !rawUrl.trim()) return null;
+  const trimmed = rawUrl.trim();
+  const isQaScheme =
+    trimmed.startsWith('mongmangi://qa') ||
+    trimmed.startsWith('mongmang://qa') ||
+    trimmed.startsWith('https://mongmang.ink/m/qa') ||
+    trimmed.includes('qa_capture=1');
+  if (!isQaScheme) return null;
+
+  const queryStart = trimmed.indexOf('?');
+  const search = queryStart >= 0 ? trimmed.slice(queryStart + 1) : '';
+  const q = new URLSearchParams(search);
+
+  const rawRecap = q.get('recap') === '1';
+  const rawEmpty = q.get('empty') === '1';
+  const rawK3 = q.get('k3') === '1';
+  const rawView = q.get('view') ?? (rawRecap ? 'weekly_recap' : rawEmpty ? 'empty_attic' : rawK3 ? 'night_ritual' : 'maru');
+  const view: V42QaDeepLinkParams['view'] = VALID_QA_VIEWS.has(rawView as V42QaDeepLinkParams['view'])
+    ? (rawView as V42QaDeepLinkParams['view'])
+    : 'maru';
+
+  const rawWeather = q.get('weather') ?? 'clear';
+  const weather: ManualWeatherMood = VALID_WEATHERS.has(rawWeather as ManualWeatherMood)
+    ? (rawWeather as ManualWeatherMood)
+    : 'clear';
+
+  const rawTod = q.get('tod');
+  const tod: 'morning' | 'sunset' | 'night' =
+    rawTod === 'sunset' || rawTod === 'night' ? rawTod : 'morning';
+
+  const rawPose = q.get('pose');
+  const pose: MaruReactionPose =
+    rawPose === 'tea' || rawPose === 'pet' || rawPose === 'brush' ? rawPose : null;
+
+  const rawVisitor = q.get('visitor');
+  const visitor: MaruSeatedVisitor =
+    rawVisitor === 'poksom' || rawVisitor === 'jolgu' ? rawVisitor : null;
+
+  const rawStage = Number(q.get('stage') ?? '1');
+  const stage: AtticStageNumber = rawStage === 3 ? 3 : rawStage === 2 ? 2 : 1;
+
+  const rawOnboarding = q.get('onboarding');
+  const onboarding = rawOnboarding === '1' || rawOnboarding === '0' || rawOnboarding === '2' || rawOnboarding === 'true';
+  const onboardingStep: 0 | 1 | 2 = rawOnboarding === '2' ? 2 : rawOnboarding === '1' ? 1 : 0;
+
+  const rawTab = q.get('seosilTab') ?? 'memory';
+  const seosilTab: V42QaDeepLinkParams['seosilTab'] = VALID_SEOSIL_TABS.has(
+    rawTab as V42QaDeepLinkParams['seosilTab'],
+  )
+    ? (rawTab as V42QaDeepLinkParams['seosilTab'])
+    : 'memory';
+
+  const rawKbd = Number(q.get('kbd') ?? '0');
+  const kbd = Number.isFinite(rawKbd) && rawKbd > 0 ? Math.min(480, Math.round(rawKbd)) : 0;
+
+  const rawPostcard = q.get('postcard');
+  const postcard: V42OutingDestinationId = isV42OutingDestinationId(rawPostcard)
+    ? rawPostcard
+    : 'gyeongju';
+
+  const rawCompanion = q.get('companion');
+  const companion: V42OutingCompanionId = isV42OutingCompanionId(rawCompanion)
+    ? rawCompanion
+    : 'solo';
+
+  return {
+    view,
+    weather,
+    tod,
+    pose,
+    visitor,
+    stage,
+    onboarding,
+    onboardingStep,
+    seosilTab,
+    kbd,
+    recap: rawRecap,
+    k3: rawK3,
+    empty: rawEmpty,
+    postcard,
+    companion,
+  };
 }

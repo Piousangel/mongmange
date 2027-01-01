@@ -11,6 +11,27 @@ export const MOUNTED_PHASE_C_SLOT_IDS: readonly string[] = [
   'maru_pose_happy_tea_9x16',
   'maru_pose_pet_bliss_9x16',
   'maru_pose_brush_fluffy_9x16',
+  'maru_visit_poksom_9x16',
+  'maru_visit_jolgu_9x16',
+  'maru_stage2_tea_shelf_9x16',
+  'maru_stage3_cozy_attic_9x16',
+  'postcard_jeonju_9x16',
+  'postcard_gangneung_9x16',
+  'postcard_damyang_9x16',
+  'postcard_tongyeong_9x16',
+  'postcard_seorak_9x16',
+  'seal_mini_01',
+  'seal_mini_02',
+  'seal_mini_03',
+  'seal_mini_04',
+  'seal_mini_05',
+  'seal_mini_06',
+  'seal_mini_07',
+  'seal_mini_08',
+  'seal_mini_09',
+  'seal_mini_10',
+  'seal_mini_11',
+  'seal_mini_12',
 ];
 
 export function getMountedPhaseCSource(slotId: string): ImageSourcePropType | undefined {
@@ -29,6 +50,48 @@ export function getMountedPhaseCSource(slotId: string): ImageSourcePropType | un
       return require('../../../assets/phase-c/maru_pose_pet_bliss_9x16.webp') as ImageSourcePropType;
     case 'maru_pose_brush_fluffy_9x16':
       return require('../../../assets/phase-c/maru_pose_brush_fluffy_9x16.webp') as ImageSourcePropType;
+    case 'maru_visit_poksom_9x16':
+      return require('../../../assets/phase-c/maru_visit_poksom_9x16.webp') as ImageSourcePropType;
+    case 'maru_visit_jolgu_9x16':
+      return require('../../../assets/phase-c/maru_visit_jolgu_9x16.webp') as ImageSourcePropType;
+    case 'maru_stage2_tea_shelf_9x16':
+      return require('../../../assets/phase-c/maru_stage2_tea_shelf_9x16.webp') as ImageSourcePropType;
+    case 'maru_stage3_cozy_attic_9x16':
+      return require('../../../assets/phase-c/maru_stage3_cozy_attic_9x16.webp') as ImageSourcePropType;
+    case 'postcard_jeonju_9x16':
+      return require('../../../assets/phase-c/postcard_jeonju_9x16.webp') as ImageSourcePropType;
+    case 'postcard_gangneung_9x16':
+      return require('../../../assets/phase-c/postcard_gangneung_9x16.webp') as ImageSourcePropType;
+    case 'postcard_damyang_9x16':
+      return require('../../../assets/phase-c/postcard_damyang_9x16.webp') as ImageSourcePropType;
+    case 'postcard_tongyeong_9x16':
+      return require('../../../assets/phase-c/postcard_tongyeong_9x16.webp') as ImageSourcePropType;
+    case 'postcard_seorak_9x16':
+      return require('../../../assets/phase-c/postcard_seorak_9x16.webp') as ImageSourcePropType;
+    case 'seal_mini_01':
+      return require('../../../assets/phase-c/seal_mini_01.webp') as ImageSourcePropType;
+    case 'seal_mini_02':
+      return require('../../../assets/phase-c/seal_mini_02.webp') as ImageSourcePropType;
+    case 'seal_mini_03':
+      return require('../../../assets/phase-c/seal_mini_03.webp') as ImageSourcePropType;
+    case 'seal_mini_04':
+      return require('../../../assets/phase-c/seal_mini_04.webp') as ImageSourcePropType;
+    case 'seal_mini_05':
+      return require('../../../assets/phase-c/seal_mini_05.webp') as ImageSourcePropType;
+    case 'seal_mini_06':
+      return require('../../../assets/phase-c/seal_mini_06.webp') as ImageSourcePropType;
+    case 'seal_mini_07':
+      return require('../../../assets/phase-c/seal_mini_07.webp') as ImageSourcePropType;
+    case 'seal_mini_08':
+      return require('../../../assets/phase-c/seal_mini_08.webp') as ImageSourcePropType;
+    case 'seal_mini_09':
+      return require('../../../assets/phase-c/seal_mini_09.webp') as ImageSourcePropType;
+    case 'seal_mini_10':
+      return require('../../../assets/phase-c/seal_mini_10.webp') as ImageSourcePropType;
+    case 'seal_mini_11':
+      return require('../../../assets/phase-c/seal_mini_11.webp') as ImageSourcePropType;
+    case 'seal_mini_12':
+      return require('../../../assets/phase-c/seal_mini_12.webp') as ImageSourcePropType;
     default:
       return undefined;
   }

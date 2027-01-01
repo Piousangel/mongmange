@@ -22,7 +22,7 @@ import { DioramaStageHost } from '../../ui/motion/DioramaStageHost';
 import { PHASE_B_PORTRAIT_DIMENSIONS } from '../../ui/motion/dioramaR4Assets';
 import {
   getPhaseCLivingDioramaLayers,
-  resolvePhaseCLivingAsset,
+  sharedPhaseCAssetCache,
 } from '../../ui/motion/phaseCLivingAssets';
 import { KText, SANS, SERIF, track } from '../../ui/type';
 import { MongmangOssIcon } from '../../ui/v4/MongmangOssIcons';
@@ -36,6 +36,7 @@ export interface OutingEmptyAtticViewProps {
   readonly reduceMotion?: boolean;
   readonly themeMode?: MidsThemeMode;
   readonly locale?: Locale;
+  readonly onClaimPostcard?: () => void;
   readonly onWelcomeHomeNow?: () => void;
   readonly onBackToMaru: () => void;
 }
@@ -48,6 +49,7 @@ export function OutingEmptyAtticView({
   reduceMotion = false,
   themeMode = 'light',
   locale,
+  onClaimPostcard,
   onWelcomeHomeNow,
   onBackToMaru,
 }: OutingEmptyAtticViewProps) {
@@ -71,7 +73,8 @@ export function OutingEmptyAtticView({
   const bottomOffset = Math.max(insets.bottom + 14, MIDS_SPACING.ribbonBottomMin);
   const countdownText = formatCountdownHHMM(remainingMs);
   const notifBanner = resolveNotificationFallbackBanner(notificationPermission, activeLocale);
-  const emptyAsset = resolvePhaseCLivingAsset('maru_empty_outing_9x16');
+  const emptyAsset = sharedPhaseCAssetCache.get('maru_empty_outing_9x16');
+  const isReadyToClaim = remainingMs <= 0;
 
   return (
     <View style={styles.root} testID="v42-empty-outing-attic">
@@ -157,18 +160,32 @@ export function OutingEmptyAtticView({
           </View>
         )}
 
-        {onWelcomeHomeNow && !quiet && (
+        {isReadyToClaim && onClaimPostcard && !quiet ? (
           <Pressable
-            onPress={onWelcomeHomeNow}
+            onPress={onClaimPostcard}
             style={({ pressed }) => [styles.welcomeBtn, pressedStyle(pressed)]}
             accessibilityRole="button"
-            accessibilityLabel={tIn(activeLocale, 'phase1.outing.welcomeNowA11y')}
-            testID="v42-empty-outing-welcome-btn"
+            accessibilityLabel={tIn(activeLocale, 'v42.outing.returnBadge')}
+            testID="v42-empty-outing-claim-btn"
           >
             <KText style={styles.welcomeBtnText}>
-              {tIn(activeLocale, 'phase1.outing.welcomeNow')}
+              {tIn(activeLocale, 'v42.outing.returnBadge')}
             </KText>
           </Pressable>
+        ) : (
+          onWelcomeHomeNow && !quiet && (
+            <Pressable
+              onPress={onWelcomeHomeNow}
+              style={({ pressed }) => [styles.welcomeBtn, pressedStyle(pressed)]}
+              accessibilityRole="button"
+              accessibilityLabel={tIn(activeLocale, 'phase1.outing.welcomeNowA11y')}
+              testID="v42-empty-outing-welcome-btn"
+            >
+              <KText style={styles.welcomeBtnText}>
+                {tIn(activeLocale, 'phase1.outing.welcomeNow')}
+              </KText>
+            </Pressable>
+          )
         )}
       </View>
     </View>

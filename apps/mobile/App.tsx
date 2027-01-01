@@ -1,6 +1,6 @@
 import { StatusBar } from 'expo-status-bar';
-import { useState } from 'react';
-import { Platform, Pressable, StyleSheet, Text } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Linking, Platform, Pressable, StyleSheet, Text } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppFonts } from './src/ui/type';
@@ -20,11 +20,16 @@ import { StageAShell, type HealSubTab, type StageATab } from './src/screens/stag
 import { Phase1RaisingShell, type Phase1ViewMode } from './src/screens/phase1/Phase1RaisingShell';
 import {
   OUTING_DURATION_MS,
+  V42_OUTING_DESTINATIONS,
+  createInitialFirstMeetingState,
   createPhase1RaisingStore,
   isInkStoneId,
+  parseV42QaDeepLink,
+  saveFirstMeetingStateSync,
   type InkStoneId,
   type KeyValueStore,
   type OutingDestinationId,
+  type V42QaDeepLinkParams,
 } from './src/raising';
 import type { AlbumSubTab } from './src/screens/stageA/DreamAlbumStageAScreen';
 import type { ArtStyleId, PostcardId } from './src/data/worldBible';
@@ -64,10 +69,47 @@ function Root() {
   const fontsReady = useAppFonts();
   const insets = useSafeAreaInsets();
   const [spike, setSpike] = useState<string | null>(null);
+  const [qaLink, setQaLink] = useState<V42QaDeepLinkParams | null>(null);
   const [appStatusBar, setAppStatusBar] = useState<'light' | 'dark'>('dark');
+
+  // H-07: Headless QA deep-link listener (mongmangi://qa?...) — zero visible dev chrome
+  useEffect(() => {
+    let active = true;
+    const handleUrl = (url: string | null | undefined) => {
+      if (!active) return;
+      const parsed = parseV42QaDeepLink(url);
+      if (parsed) setQaLink(parsed);
+    };
+    if (typeof Linking?.getInitialURL === 'function') {
+      void Linking.getInitialURL().then(handleUrl).catch(() => undefined);
+    }
+    const sub =
+      typeof Linking?.addEventListener === 'function'
+        ? Linking.addEventListener('url', (ev) => handleUrl(ev?.url))
+        : null;
+    return () => {
+      active = false;
+      sub?.remove?.();
+    };
+  }, []);
+
   const screen = spike ? readParamsFrom(spike).screen : Platform.OS === 'web' ? PARAMS.screen : 'app';
   const p = spike ? readParamsFrom(spike) : PARAMS;
   if (!fontsReady) return <GestureHandlerRootView style={[styles.root, { backgroundColor: '#EFE8DA' }]} />;
+  if (qaLink) {
+    return (
+      <GestureHandlerRootView style={styles.root}>
+        <QaCaptureRoute params={qaLink} />
+        <StatusBar
+          style={
+            qaLink.view === 'night_ritual' || qaLink.view === 'night_slumber' || qaLink.tod === 'night'
+              ? 'light'
+              : 'dark'
+          }
+        />
+      </GestureHandlerRootView>
+    );
+  }
   return (
     <GestureHandlerRootView style={styles.root}>
       {screen === 'app' && <NetBridge />}
@@ -101,6 +143,105 @@ const styles = StyleSheet.create({
   back: { position: 'absolute', left: 8, bottom: 8, minHeight: 36, paddingHorizontal: 10, justifyContent: 'center', borderRadius: 8, backgroundColor: 'rgba(0,0,0,0.5)' },
   backText: { color: '#fff', fontSize: 12 },
 });
+
+function QaCaptureRoute({ params }: { readonly params: V42QaDeepLinkParams }) {
+  const hourUtc = params.tod === 'sunset' ? 9 : params.tod === 'night' ? 13 : 1; // 18:00 / 22:00 / 10:00 KST
+  const fixedNowMs = Date.UTC(2027, 0, 8, hourUtc, 0, 0);
+  const baseDest: OutingDestinationId = V42_OUTING_DESTINATIONS[params.postcard].baseDestinationId;
+
+  const [{ store, onboardingKv, nightKv }] = useState(() => {
+    const mkMem = (): KeyValueStore => {
+      const m = new Map<string, string>();
+      return {
+        getString: (k) => m.get(k),
+        set: (k, v) => {
+          m.set(k, v);
+        },
+        remove: (k) => {
+          m.delete(k);
+        },
+      };
+    };
+    const kv = mkMem();
+    const obKv = mkMem();
+    const nKv = mkMem();
+    const s = createPhase1RaisingStore({ storage: kv, now: () => fixedNowMs });
+    if (params.onboarding) {
+      const stepIds = ['stretch_greet', 'first_pet', 'first_tea_to_maru'] as const;
+      saveFirstMeetingStateSync(obKv, {
+        ...createInitialFirstMeetingState(),
+        stepIndex: params.onboardingStep,
+        stepId: stepIds[params.onboardingStep],
+        phase: 'active',
+        completed: false,
+        petCompleted: params.onboardingStep >= 2,
+      });
+    } else {
+      saveFirstMeetingStateSync(obKv, {
+        ...createInitialFirstMeetingState(),
+        completed: true,
+        phase: 'completed',
+      });
+      const dayMs = 86_400_000;
+      const totalDays = params.stage === 3 ? 7 : params.stage === 2 ? 3 : 1;
+      const originMs = fixedNowMs - (totalDays - 1) * dayMs;
+      for (let d = 0; d < totalDays; d += 1) {
+        const ts = originMs + d * dayMs;
+        s.dispatch({ type: 'serveRefreshment', refreshmentId: 'yuja_tea', nowMs: ts });
+        s.dispatch({ type: 'gentleCare', careId: 'pat_head', nowMs: ts + 60_000 });
+      }
+      s.dispatch({ type: 'greetVisitor', friendId: 'poksom', nowMs: originMs });
+      if (params.stage >= 2) {
+        s.dispatch({ type: 'greetVisitor', friendId: 'jolgu', nowMs: originMs + dayMs });
+      }
+      if (params.view === 'empty_attic' || params.empty) {
+        s.dispatch({
+          type: 'departOuting',
+          snackId: 'yuja_tea',
+          propId: 'hanji_lantern',
+          destinationOverride: baseDest,
+          nowMs: fixedNowMs - 1_800_000,
+        });
+      } else if (params.view === 'postcard' || params.view === 'weekly_recap' || params.view === 'seosil') {
+        const outStart = fixedNowMs - OUTING_DURATION_MS - 600_000;
+        s.dispatch({
+          type: 'departOuting',
+          snackId: 'gotgam',
+          propId: 'hanji_lantern',
+          destinationOverride: baseDest,
+          nowMs: outStart,
+        });
+        s.dispatch({ type: 'claimOuting', nowMs: outStart + OUTING_DURATION_MS });
+      }
+    }
+    return { store: s, onboardingKv: obKv, nightKv: nKv };
+  });
+
+  return (
+    <Phase1RaisingShell
+      key={JSON.stringify(params)}
+      store={store}
+      onboardingStorage={onboardingKv}
+      nightStorage={nightKv}
+      enableOnboarding={params.onboarding}
+      initialView={params.view}
+      initialSeosilTab={params.seosilTab}
+      initialDestination={baseDest}
+      initialV42Destination={params.postcard}
+      initialCompanion={params.companion}
+      initialReactionPose={params.pose}
+      initialSeatedVisitor={params.visitor}
+      initialAtticStageOverride={params.stage}
+      initialKeyboardLiftPx={params.kbd}
+      initialShowK3={params.k3}
+      initialNowMs={fixedNowMs}
+      weatherMood={params.weather}
+      nightThemeMode="dark"
+      tzOffsetMin={540}
+      locale="ko"
+    />
+  );
+}
 
 function Phase1Route() {
   const q = new URLSearchParams(Platform.OS === 'web' && typeof window !== 'undefined' ? window.location.search : '');

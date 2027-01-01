@@ -31,10 +31,12 @@ import {
 } from '../../raising';
 import {
   resolvePhaseBFriendPortraitSource,
-  resolvePhaseBSealCraftSource,
   type PhaseBFriendPortraitId,
-  type PhaseBSealCraftSlot,
 } from '../../ui/motion/dioramaR4Assets';
+import {
+  sharedPhaseCAssetCache,
+  type PhaseCSealMiniSlotId,
+} from '../../ui/motion/phaseCLivingAssets';
 import { KText, SANS, SERIF, track } from '../../ui/type';
 import { getHanjiDepthStyles } from '../phase2/AmbientCraftLayers';
 import { phase2Sensory } from '../phase2/phase2Sensory';
@@ -114,6 +116,8 @@ export interface GrowthBranchesViewProps {
   readonly friendVisits: FriendVisitLedger;
   readonly outingArchive: OutingArchive;
   readonly unlockedSealCount?: number;
+  readonly selectedDetailCastId?: PhaseBFriendPortraitId | null;
+  readonly onSelectDetailCastId?: (castId: PhaseBFriendPortraitId | null) => void;
   readonly initialGreetedFriendId?: MungsilVisitorId | null;
   readonly quiet?: boolean;
   readonly reduceMotion?: boolean;
@@ -162,6 +166,8 @@ export function GrowthBranchesView({
   friendVisits,
   outingArchive,
   unlockedSealCount = 0,
+  selectedDetailCastId: controlledDetailCastId,
+  onSelectDetailCastId,
   initialGreetedFriendId = null,
   quiet = false,
   reduceMotion = false,
@@ -174,7 +180,19 @@ export function GrowthBranchesView({
   onBackToMaru,
 }: GrowthBranchesViewProps) {
   const insets = useSafeAreaInsets();
-  const [selectedDetailCastId, setSelectedDetailCastId] = useState<PhaseBFriendPortraitId | null>(null);
+  const [localDetailCastId, setLocalDetailCastId] = useState<PhaseBFriendPortraitId | null>(null);
+  const selectedDetailCastId =
+    controlledDetailCastId !== undefined ? controlledDetailCastId : localDetailCastId;
+  const setSelectedDetailCastId = (
+    next: PhaseBFriendPortraitId | null | ((prev: PhaseBFriendPortraitId | null) => PhaseBFriendPortraitId | null),
+  ) => {
+    const resolved = typeof next === 'function' ? next(selectedDetailCastId) : next;
+    if (onSelectDetailCastId) {
+      onSelectDetailCastId(resolved);
+    } else {
+      setLocalDetailCastId(resolved);
+    }
+  };
   const [greetedEcho, setGreetedEcho] = useState<{
     readonly friendId: MungsilVisitorId;
     readonly count: number;
@@ -331,11 +349,11 @@ export function GrowthBranchesView({
             days: atticProgress.remainingDaysToNext,
           })
         : tIn(activeLocale, 'v42.seosil.stageMaxReached');
-  const knotSlotByBranch: Readonly<Record<GrowthBranchId, PhaseBSealCraftSlot>> = {
-    amber_teahouse: 'tangerine',
-    celadon_wanderer: 'mongmangi',
-    plum_poet: 'tangerine',
-    indigo_stargazer: 'lantern_moon',
+  const knotSlotByBranch: Readonly<Record<GrowthBranchId, PhaseCSealMiniSlotId>> = {
+    amber_teahouse: 'seal_mini_04',
+    celadon_wanderer: 'seal_mini_07',
+    plum_poet: 'seal_mini_01',
+    indigo_stargazer: 'seal_mini_10',
   };
 
   return (
@@ -526,7 +544,7 @@ export function GrowthBranchesView({
                       testID={`v42-knot-thumb-${branch.id}`}
                     >
                       <Image
-                        source={resolvePhaseBSealCraftSource(knotSlotByBranch[branch.id])}
+                        source={sharedPhaseCAssetCache.get(knotSlotByBranch[branch.id]).source}
                         style={styles.portraitImg}
                         resizeMode="cover"
                         accessibilityIgnoresInvertColors

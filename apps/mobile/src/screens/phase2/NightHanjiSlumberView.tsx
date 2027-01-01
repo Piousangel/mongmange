@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   MIDS_COLORS,
   MIDS_COMPONENT_STATES,
+  MIDS_DURATIONS,
   MIDS_RADIUS,
   MIDS_SPACING,
   getMidsStateStyle,
@@ -18,6 +19,7 @@ import { getLocale, tIn, type Locale } from '../../i18n';
 import {
   NIGHT_AMBIENT_IDS,
   SLEEP_TIMER_OPTIONS,
+  V42_SLEEP_TIMER_DURATION_MS,
   V42_SLEEP_TIMER_OPTIONS,
   buildSlumberHeaderSummaryFromPhase1,
   ritualChoreographer,
@@ -37,8 +39,9 @@ import {
 } from '../../ui/motion/dioramaR4Assets';
 import {
   getPhaseCLivingDioramaLayers,
-  resolvePhaseCLivingAsset,
+  sharedPhaseCAssetCache,
 } from '../../ui/motion/phaseCLivingAssets';
+import { getSafeAppState } from '../../ui/rnRuntimeSafe';
 import { KText, SANS, SERIF, track } from '../../ui/type';
 import { MongmangOssIcon, type MongmangOssIconName } from '../../ui/v4/MongmangOssIcons';
 import { SmoothScrimGradient } from '../../ui/v4/SmoothScrimGradient';
@@ -146,6 +149,7 @@ export function NightHanjiSlumberView({
     () => v42SleepTimer ?? mapLegacyTimerToV42(sleepTimer),
   );
   const [localVolume, setLocalVolume] = useState<number>(sleepVolume);
+  const [audioFocusPaused, setAudioFocusPaused] = useState<boolean>(false);
   const activeV42Timer = v42SleepTimer ?? localV42Timer;
   const activeVolume = onChangeSleepVolume ? sleepVolume : localVolume;
   const insets = useSafeAreaInsets();
@@ -198,16 +202,40 @@ export function NightHanjiSlumberView({
   }, [activeChoreographer, onSelectSleepTimer, onSelectAmbient]);
 
   useEffect(() => {
+    if (onSelectV42SleepTimer) {
+      activeChoreographer.setSleepTimerDurationMs(
+        quiet ? 0 : V42_SLEEP_TIMER_DURATION_MS[activeV42Timer],
+        { quietMode: quiet },
+      );
+      return;
+    }
     activeChoreographer.setSleepTimer(quiet ? 'off' : sleepTimer, { quietMode: quiet });
-  }, [activeChoreographer, sleepTimer, quiet]);
+  }, [activeChoreographer, sleepTimer, activeV42Timer, onSelectV42SleepTimer, quiet]);
 
   useEffect(() => {
     nightSoundscape.setAmbient(entry.ambientId, { quiet, audioEnabled });
   }, [entry.ambientId, quiet, audioEnabled]);
 
   useEffect(() => {
+    activeChoreographer.setMasterVolume(activeVolume);
     nightSoundscape.setMasterVolume(activeVolume);
-  }, [activeVolume]);
+  }, [activeChoreographer, activeVolume]);
+
+  // M-E08: Pause active sleep ambience cleanly on OS AudioFocus / background interruption
+  useEffect(() => {
+    const appState = getSafeAppState();
+    if (!appState) return () => undefined;
+    const sub = appState.addEventListener('change', (nextState) => {
+      if ((nextState === 'background' || nextState === 'inactive') && entry.ambientId !== 'quiet' && !quiet) {
+        activeChoreographer.handleAudioFocusLoss();
+        nightSoundscape.handleAudioFocusLoss();
+        setAudioFocusPaused(true);
+      }
+    });
+    return () => {
+      sub?.remove?.();
+    };
+  }, [activeChoreographer, entry.ambientId, quiet]);
 
   const daySummary = buildSlumberHeaderSummaryFromPhase1(raisingState, activeLocale, quiet);
 
@@ -219,10 +247,11 @@ export function NightHanjiSlumberView({
   const currentTimerLabel = onSelectV42SleepTimer
     ? tIn(activeLocale, V42_TIMER_KEY[activeV42Timer])
     : tIn(activeLocale, TIMER_KEY[sleepTimer]);
-  const sleepingAsset = resolvePhaseCLivingAsset('maru_night_sleeping_9x16');
+  const sleepingAsset = sharedPhaseCAssetCache.get('maru_night_sleeping_9x16');
   const sleepingLayers = sleepingAsset.mounted
     ? getPhaseCLivingDioramaLayers('maru_night_sleeping_9x16')
     : getR4DioramaStageLayers('maru-night');
+  const slumberBreathHz = Number((500 / MIDS_DURATIONS.slumberBreathHalf).toFixed(3));
 
   return (
     <View style={styles.root} testID="phase2-night-slumber-view">
@@ -230,7 +259,7 @@ export function NightHanjiSlumberView({
         stageId="maru-night"
         staticSource={sleepingAsset.source}
         layeredSources={sleepingLayers}
-        manifestOverride={{ maxBreathHz: 0.25 }}
+        manifestOverride={{ maxBreathHz: slumberBreathHz }}
         sourceDimensions={PHASE_B_PORTRAIT_DIMENSIONS}
         reduceMotion={reduceMotion}
         quietRestMode={quietRestMode || quiet}
@@ -431,6 +460,7 @@ export function NightHanjiSlumberView({
                     onPress={() => {
                       setLocalVolume(vol);
                       onChangeSleepVolume?.(vol);
+                      activeChoreographer.setMasterVolume(vol);
                       nightSoundscape.setMasterVolume(vol);
                     }}
                     style={[styles.volumeStepBtn, filled && styles.volumeStepBtnActive]}
@@ -466,6 +496,7 @@ export function NightHanjiSlumberView({
                 disabled={lockedByQuiet}
                 onPress={() => {
                   if (lockedByQuiet) return;
+                  setAudioFocusPaused(false);
                   activeChoreographer.triggerRitual('night_ambience', {
                     quietMode: quiet,
                     reduceMotion,
@@ -556,6 +587,12 @@ export function NightHanjiSlumberView({
             </Pressable>
           )}
         </View>
+
+        {!quiet && audioFocusPaused && (
+          <KText style={styles.quietLockedNote} numberOfLines={1} testID="v42-audio-focus-paused">
+            {tIn(activeLocale, 'v42.slumber.audioFocusPaused')}
+          </KText>
+        )}
 
         {quiet && (
           <KText style={styles.quietLockedNote} numberOfLines={1} testID="phase5-quiet-locked-note">

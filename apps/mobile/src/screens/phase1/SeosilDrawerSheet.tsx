@@ -29,7 +29,9 @@ import {
   type ResolvedGrowthState,
   type RestoreHanjiBackupResult,
   type SelectedMungsilDialogue,
+  type V42OutingDestinationId,
 } from '../../raising';
+import type { PhaseBFriendPortraitId } from '../../ui/motion/dioramaR4Assets';
 import { HanjiDreamPostcardSheet } from '../../raising/HanjiDreamPostcardSheet';
 import { HanjiMemoryArchiveSheet } from '../../raising/HanjiMemoryArchiveSheet';
 import {
@@ -57,6 +59,9 @@ export interface SeosilDrawerSheetProps {
   readonly tzOffsetMin: number;
   readonly weatherMood: ManualWeatherMood;
   readonly featuredDialogue?: SelectedMungsilDialogue | null;
+  readonly collectedV42Destinations?: readonly V42OutingDestinationId[];
+  readonly selectedDetailCastId?: PhaseBFriendPortraitId | null;
+  readonly onSelectDetailCastId?: (castId: PhaseBFriendPortraitId | null) => void;
   readonly unlockedSealCount: number;
   readonly totalSealCount: number;
   readonly latestUnlockedSeal?: InkSealSpec | null;
@@ -120,6 +125,9 @@ export function SeosilDrawerSheet({
   tzOffsetMin,
   weatherMood,
   featuredDialogue = null,
+  collectedV42Destinations = [],
+  selectedDetailCastId,
+  onSelectDetailCastId,
   unlockedSealCount,
   totalSealCount,
   latestUnlockedSeal = null,
@@ -384,6 +392,8 @@ export function SeosilDrawerSheet({
             friendVisits={raisingState.friendVisits}
             outingArchive={raisingState.outingArchive}
             unlockedSealCount={unlockedSealCount}
+            selectedDetailCastId={selectedDetailCastId}
+            onSelectDetailCastId={onSelectDetailCastId}
             quiet={quiet}
             reduceMotion={reduceMotion}
             audioEnabled={audioEnabled}
@@ -400,6 +410,7 @@ export function SeosilDrawerSheet({
           <HanjiDreamPostcardSheet
             embedded
             raisingState={raisingState}
+            collectedV42Destinations={collectedV42Destinations}
             nowMs={nowMs}
             tzOffsetMin={tzOffsetMin}
             weatherMood={weatherMood}

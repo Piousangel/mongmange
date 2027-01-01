@@ -1,7 +1,8 @@
 // Mongmangi v4.2 — Day 7 "My First Week Bojagi" Recap Card (9:16 Shareable · Zero Guilt · Week 2 Teaser).
 // - Summarizes collected postcards, unlocked seals, quiet night line excerpt, and visiting Mungsildan friends.
 // - 100% MIDS tokens, zero raw colors/durations, zero Hangul literals (i18n-static compliant).
-import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { Image, Pressable, ScrollView, Share, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   MIDS_COLORS,
@@ -13,8 +14,10 @@ import {
 } from '../../design-system';
 import { getLocale, tIn, type Locale } from '../../i18n';
 import {
+  buildWeeklyBojagiRecapSharePayload,
   getV42DestinationName,
   type WeeklyBojagiRecapData,
+  type WeeklyBojagiRecapSharePayload,
 } from '../../raising/v42Journey';
 import { resolvePhaseBFriendPortraitSource } from '../../ui/motion/dioramaR4Assets';
 import { resolveV42PostcardSource } from '../../ui/motion/phaseCLivingAssets';
@@ -23,16 +26,18 @@ import { localizeCastName } from './phase1LocaleText';
 
 export interface WeeklyBojagiRecapSheetProps {
   readonly recap: WeeklyBojagiRecapData;
+  readonly ownerNickname?: string;
   readonly quiet?: boolean;
   readonly reduceMotion?: boolean;
   readonly themeMode?: MidsThemeMode;
   readonly locale?: Locale;
-  readonly onShareRecap?: () => void;
+  readonly onShareRecap?: (payload: WeeklyBojagiRecapSharePayload) => void;
   readonly onClose: () => void;
 }
 
 export function WeeklyBojagiRecapSheet({
   recap,
+  ownerNickname = '',
   quiet = false,
   reduceMotion = false,
   themeMode = 'light',
@@ -41,6 +46,8 @@ export function WeeklyBojagiRecapSheet({
   onClose,
 }: WeeklyBojagiRecapSheetProps) {
   const insets = useSafeAreaInsets();
+  const [shareStatus, setShareStatus] = useState<string | null>(null);
+  const [shareFallbackText, setShareFallbackText] = useState<string | null>(null);
   const activeLocale = locale ?? getLocale();
   const midsTheme = getMidsTheme(themeMode);
   const styles = RECAP_STYLES_BY_THEME[midsTheme.mode];
@@ -55,6 +62,31 @@ export function WeeklyBojagiRecapSheet({
 
   const topPad = Math.max(insets.top + 12, MIDS_SPACING.ribbonTopMin);
   const bottomPad = Math.max(insets.bottom + 16, MIDS_SPACING.ribbonBottomMin);
+
+  const handleSharePress = () => {
+    if (quiet) return;
+    const payload = buildWeeklyBojagiRecapSharePayload(recap, ownerNickname, activeLocale);
+    if (onShareRecap) {
+      onShareRecap(payload);
+      setShareStatus(tIn(activeLocale, 'v42.recap.shareDone'));
+      setShareFallbackText(null);
+      return;
+    }
+    if (typeof Share?.share === 'function') {
+      void Share.share({ title: payload.title, message: payload.text })
+        .then(() => {
+          setShareStatus(tIn(activeLocale, 'v42.recap.shareDone'));
+          setShareFallbackText(null);
+        })
+        .catch(() => {
+          setShareStatus(tIn(activeLocale, 'v42.recap.shareFallback'));
+          setShareFallbackText(payload.text);
+        });
+      return;
+    }
+    setShareStatus(tIn(activeLocale, 'v42.recap.shareFallback'));
+    setShareFallbackText(payload.text);
+  };
 
   return (
     <View style={styles.root} testID="v42-weekly-bojagi-recap">
@@ -141,9 +173,9 @@ export function WeeklyBojagiRecapSheet({
           </View>
 
           <View style={styles.actions}>
-            {!quiet && onShareRecap && (
+            {!quiet && (
               <Pressable
-                onPress={onShareRecap}
+                onPress={handleSharePress}
                 style={({ pressed }) => [styles.primaryBtn, pressedStyle(pressed)]}
                 accessibilityRole="button"
                 accessibilityLabel={tIn(activeLocale, 'v42.recap.shareBtn')}
@@ -153,6 +185,24 @@ export function WeeklyBojagiRecapSheet({
                   {tIn(activeLocale, 'v42.recap.shareBtn')}
                 </KText>
               </Pressable>
+            )}
+
+            {shareStatus && (
+              <KText style={styles.subtitle} testID="v42-weekly-recap-share-status">
+                {shareStatus}
+              </KText>
+            )}
+
+            {shareFallbackText && (
+              <TextInput
+                value={shareFallbackText}
+                editable={false}
+                multiline
+                selectTextOnFocus
+                accessibilityLabel={tIn(activeLocale, 'v42.recap.shareBtn')}
+                style={styles.shareFallbackInput}
+                testID="v42-weekly-recap-share-fallback"
+              />
             )}
 
             <Pressable
@@ -329,6 +379,19 @@ function buildRecapStyles(mode: MidsThemeMode) {
       fontFamily: SANS,
       fontSize: 13,
       fontWeight: '600',
+      color: c.ink.primary.hex,
+    },
+    shareFallbackInput: {
+      minHeight: 76,
+      paddingHorizontal: MIDS_SPACING.sm,
+      paddingVertical: MIDS_SPACING.xs,
+      borderRadius: MIDS_RADIUS.card,
+      borderWidth: 1,
+      borderColor: c.border.default.hex,
+      backgroundColor: c.surface.inkwell.hex,
+      fontFamily: SANS,
+      fontSize: 12,
+      lineHeight: 18,
       color: c.ink.primary.hex,
     },
   });

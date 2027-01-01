@@ -159,6 +159,18 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
   useSyncReduceMotion();
   const reduceMotionEnabled = useReduceMotion();
   const [phase3WeatherMood, setPhase3WeatherMood] = useState<ManualWeatherMood>('clear');
+  const [notifPermission, setNotifPermission] = useState<'granted' | 'denied' | 'undetermined'>('undetermined');
+  useEffect(() => {
+    let active = true;
+    void permission()
+      .then((p) => {
+        if (active) setNotifPermission(p);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
   const handlePhase3SharePostcard = useCallback((result: PostcardShareExportResult) => {
     if (!result.ok) return;
     recordPostcardShared();
@@ -438,6 +450,9 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
       sheetGrind({ type: 'appState', state: st, at: Date.now() });
       if (st === 'active') {
         void cancelMealNudgeOnOpen();
+        void permission()
+          .then((p) => setNotifPermission(p))
+          .catch(() => undefined);
         goForeground();
         mealAsk.arm(0);
         reviewAsker.onActive();
@@ -1879,6 +1894,7 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
           <Phase1RaisingShell
             initialView={phase1InitialView}
             enableOnboarding
+            notificationPermission={notifPermission}
             quiet={mournNow || crisisNow}
             mongName={state?.name?.text ?? undefined}
             tzOffsetMin={tzOffsetNow()}

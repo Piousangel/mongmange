@@ -41,6 +41,7 @@ import {
   getV42DestinationPreview,
   getV42DestinationRegion,
   getV42DestinationUnlockHint,
+  getV42PostcardStory,
   resolveCompanionPostcardComment,
   resolveUnlockedV42Destinations,
   ritualChoreographer,
@@ -70,8 +71,8 @@ import { DioramaStageHost } from '../../ui/motion/DioramaStageHost';
 import {
   PHASE_B_PORTRAIT_DIMENSIONS,
   getR4DioramaStageLayers,
-  resolvePhaseBPostcardSource,
 } from '../../ui/motion/dioramaR4Assets';
+import { resolveV42PostcardSource } from '../../ui/motion/phaseCLivingAssets';
 import { getSafeStatusBar } from '../../ui/rnRuntimeSafe';
 import { KText, SANS, SERIF, track } from '../../ui/type';
 import { MongmangOssIcon } from '../../ui/v4/MongmangOssIcons';
@@ -576,6 +577,9 @@ export function BojagiOutingView({
         {/* v4.2 Companion choice row (Solo / Poksom / Jolgu / Ppogwin / Dotolryeong) */}
         {!quiet && !isTraveling && !isReady && (
           <View style={styles.companionPickerRow} testID="v42-companion-picker">
+            <KText style={styles.companionHeadingText}>
+              {tIn(activeLocale, 'v42.outing.companionHeading')}
+            </KText>
             {V42_OUTING_COMPANION_IDS.map((cid) => {
               const selected = activeCompanion === cid;
               const label =
@@ -787,6 +791,8 @@ export function BojagiOutingView({
 export interface OutingReturnPostcardViewProps {
   readonly receipt: OutingReturnReceipt | null;
   readonly fallbackDestinationId?: OutingDestinationId;
+  readonly v42DestinationId?: V42OutingDestinationId;
+  readonly selectedCompanion?: V42OutingCompanionId;
   readonly quiet?: boolean;
   readonly reduceMotion?: boolean;
   readonly audioEnabled?: boolean;
@@ -845,6 +851,8 @@ export function computeCornerStampPlacement(input: {
 export function OutingReturnPostcardView({
   receipt,
   fallbackDestinationId = 'gyeongju',
+  v42DestinationId,
+  selectedCompanion = 'solo',
   quiet = false,
   reduceMotion = false,
   audioEnabled = true,
@@ -888,13 +896,33 @@ export function OutingReturnPostcardView({
   const bottomOffset = Math.max(insets.bottom + 14, 38);
 
   const destId: OutingDestinationId = receipt?.destinationId ?? fallbackDestinationId;
+  const effectiveV42Dest: V42OutingDestinationId = v42DestinationId ?? destId;
+  const v42Story = getV42PostcardStory(effectiveV42Dest, activeLocale);
   const destSpec = OUTING_DESTINATIONS[destId];
   const destMeta = localizeDestinationMeta(destId, activeLocale);
   const soloSubjectName = localizeCastName('mongmang', activeLocale);
   const postcardSpec: OutingPostcardSpec = receipt?.postcard ?? destSpec.postcards[0];
   const souvenirSpec: OutingSouvenirSpec = receipt?.souvenir ?? destSpec.souvenir;
-  const postcard = localizePostcard(postcardSpec, activeLocale);
-  const souvenir = localizeSouvenir(souvenirSpec, activeLocale);
+  const basePostcard = localizePostcard(postcardSpec, activeLocale);
+  const baseSouvenir = localizeSouvenir(souvenirSpec, activeLocale);
+  const postcard = v42Story
+    ? { title: v42Story.title, lines: v42Story.lines }
+    : basePostcard;
+  const souvenir = v42Story
+    ? { name: v42Story.souvenirName, loreLine: v42Story.souvenirLore }
+    : baseSouvenir;
+  const headerRegionText = v42Story
+    ? `${v42Story.region} · ${v42Story.title}`
+    : `${destMeta.region} · ${destMeta.name}`;
+  const headerDestLabel = v42Story ? v42Story.title : t(DEST_LABEL_KEYS[destId]);
+  const companionDisplayName =
+    selectedCompanion !== 'solo'
+      ? localizeCastName(selectedCompanion, activeLocale)
+      : null;
+  const companionCommentLine =
+    selectedCompanion !== 'solo'
+      ? resolveCompanionPostcardComment(selectedCompanion, activeLocale)
+      : null;
 
   const orderedSeals = orderPostcardStampSeals(unlockedSeals, destId);
   const canStamp = !quiet && Boolean(onStampPostcard) && orderedSeals.length > 0;
@@ -915,9 +943,12 @@ export function OutingReturnPostcardView({
       {SafeStatusBar && (
         <SafeStatusBar barStyle="light-content" translucent backgroundColor="transparent" />
       )}
-      <View style={styles.postcardArtFrame} testID="v41-postcard-art-frame">
+      <View
+        style={[styles.postcardArtFrame, v42Story !== null && styles.postcardArtFrameV42]}
+        testID="v41-postcard-art-frame"
+      >
         <Image
-          source={resolvePhaseBPostcardSource(destId)}
+          source={resolveV42PostcardSource(effectiveV42Dest)}
           style={styles.sceneBg}
           resizeMode="cover"
           accessibilityIgnoresInvertColors
@@ -925,11 +956,11 @@ export function OutingReturnPostcardView({
         <SmoothScrimGradient
           direction="bottom-to-top"
           color={MIDS_COLORS.dark.surface.paper.hex}
-          fromOpacity={0.96}
+          fromOpacity={0.92}
           toOpacity={0}
           stopCount={16}
           width={viewportW}
-          height={72}
+          height={56}
           style={styles.postcardArtBottomBridge}
           testID="v41-postcard-bottom-bridge"
         />
@@ -999,15 +1030,24 @@ export function OutingReturnPostcardView({
           </Pressable>
           <View style={styles.postcardTopMetaCol}>
             <KText style={styles.postcardRegionText} numberOfLines={1}>
-              {`${destMeta.region} · ${destMeta.name}`}
+              {headerRegionText}
             </KText>
             <KText style={styles.postcardCompanionText} serif="title" numberOfLines={1} testID="phase1-postcard-companion">
               {t('phase1.postcard.companionLine', {
-                friend: soloSubjectName,
-                dest: t(DEST_LABEL_KEYS[destId]),
+                friend: companionDisplayName
+                  ? `${soloSubjectName} · ${companionDisplayName}`
+                  : soloSubjectName,
+                dest: headerDestLabel,
               })}
             </KText>
           </View>
+          {companionDisplayName && (
+            <View style={styles.companionMiniStamp} testID="v42-postcard-companion-stamp">
+              <KText style={styles.companionMiniStampText} numberOfLines={1}>
+                {tIn(activeLocale, 'v42.outing.companionStamp', { name: companionDisplayName })}
+              </KText>
+            </View>
+          )}
         </View>
       </View>
 
@@ -1028,8 +1068,8 @@ export function OutingReturnPostcardView({
             </KText>
 
             <View style={styles.poemBlock}>
-              <KText style={styles.poemLine}>{postcard.lines[0]}</KText>
-              <KText style={styles.poemLine}>{postcard.lines[1]}</KText>
+              <KText style={styles.poemLine} numberOfLines={1}>{postcard.lines[0]}</KText>
+              <KText style={styles.poemLine} numberOfLines={1}>{companionCommentLine ?? postcard.lines[1]}</KText>
             </View>
 
             {canStamp && stampPickerOpen && (
@@ -1194,7 +1234,9 @@ export function OutingReturnPostcardView({
                         accessibilityLabel={t('phase3.postcard.shareA11y')}
                         testID="phase3-postcard-share-btn"
                       >
-                        <KText style={styles.postcardLinkText}>{t('phase3.postcard.share')}</KText>
+                        <KText style={styles.postcardLinkText}>
+                          {tIn(activeLocale, 'v42.outing.share9x16')}
+                        </KText>
                       </Pressable>
                     )}
                   </View>
@@ -1249,12 +1291,15 @@ function createBojagiStyles(mode: MidsThemeMode) {
       height: '80%',
       overflow: 'hidden',
     },
+    postcardArtFrameV42: {
+      height: '84%',
+    },
     postcardArtBottomBridge: {
       position: 'absolute',
       left: 0,
       right: 0,
       bottom: 0,
-      height: 72,
+      height: 56,
     },
     topScrimHost: {
       position: 'absolute',
@@ -1735,9 +1780,30 @@ function createBojagiStyles(mode: MidsThemeMode) {
       borderWidth: 1,
       borderColor: colors.border.rim.hex,
       elevation: 0,
-      paddingHorizontal: 14,
-      paddingVertical: 11,
-      gap: 5,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      gap: 3,
+    },
+    companionHeadingText: {
+      fontFamily: SANS,
+      fontSize: 11,
+      fontWeight: '700',
+      color: colors.ink.secondary.hex,
+      marginRight: 4,
+    },
+    companionMiniStamp: {
+      paddingHorizontal: 8,
+      paddingVertical: 4,
+      borderRadius: MIDS_RADIUS.pill,
+      borderWidth: 1,
+      borderColor: colors.accent.vermilion.hex,
+      backgroundColor: colors.surface.hanjiCard.hex,
+    },
+    companionMiniStampText: {
+      fontFamily: SANS,
+      fontSize: 10,
+      fontWeight: '700',
+      color: colors.accent.vermilion.hex,
     },
     postcardTitle: {
       fontFamily: SERIF,
