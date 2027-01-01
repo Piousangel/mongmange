@@ -144,8 +144,8 @@ export function SmoothScrimGradient({
   testID,
 }: SmoothScrimGradientProps) {
   const [measured, setMeasured] = useState<{ readonly w: number; readonly h: number }>({
-    w: width && width > 0 ? width : 390,
-    h: height && height > 0 ? height : 180,
+    w: width !== undefined && width > 0 ? width : 0,
+    h: height !== undefined && height > 0 ? height : 0,
   });
 
   const stops = buildSmoothScrimStops({ color, fromOpacity, toOpacity, stopCount });
@@ -160,7 +160,12 @@ export function SmoothScrimGradient({
   };
 
   const sizeStyle: ViewStyle | undefined =
-    height !== undefined ? { height } : undefined;
+    width !== undefined || height !== undefined
+      ? {
+          ...(width !== undefined ? { width } : {}),
+          ...(height !== undefined ? { height } : {}),
+        }
+      : undefined;
 
   if (platformOS === 'web') {
     const cssGrad = buildCssSmoothScrimGradient(direction, stops);
@@ -178,11 +183,11 @@ export function SmoothScrimGradient({
     );
   }
 
-  const renderW = width && width > 0 ? width : measured.w;
-  const renderH = height && height > 0 ? height : measured.h;
+  const renderW = width !== undefined && width > 0 ? width : measured.w;
+  const renderH = height !== undefined && height > 0 ? height : measured.h;
 
   const skiaRuntime = getSkiaRuntime();
-  if (skiaRuntime) {
+  if (skiaRuntime && renderW > 0 && renderH > 0) {
     const { Canvas, Rect, LinearGradient, vec } = skiaRuntime;
     const startPt = direction === 'bottom-to-top' ? vec(0, renderH) : vec(0, 0);
     const endPt = direction === 'bottom-to-top' ? vec(0, 0) : vec(0, renderH);
@@ -196,7 +201,7 @@ export function SmoothScrimGradient({
         style={[styles.host, sizeStyle, style]}
         testID={testID}
       >
-        <Canvas style={StyleSheet.absoluteFill}>
+        <Canvas pointerEvents="none" style={StyleSheet.absoluteFill}>
           <Rect x={0} y={0} width={renderW} height={renderH}>
             <LinearGradient start={startPt} end={endPt} colors={colors} positions={positions} />
           </Rect>

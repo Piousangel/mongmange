@@ -1,7 +1,7 @@
 // Track v3-A Unified Seosil (Study) 4-Segment Borderless Drawer (M3-04 ~ M3-07).
 // - Consolidates Memory Archive, Ink Seal Album, Mungsil Cast & Growth, and Dream Postcard into one serene hub.
 // - 100% MIDS tokens, zero box-in-box borders, zero hardcoded colors/durations, >= 44dp touch targets, KO/EN parity.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -34,12 +34,14 @@ import { HanjiDreamPostcardSheet } from '../../raising/HanjiDreamPostcardSheet';
 import { HanjiMemoryArchiveSheet } from '../../raising/HanjiMemoryArchiveSheet';
 import {
   ReanimatedView,
+  safeCancelAnimation,
   safeWithSpring,
   useSafeAnimatedStyle,
   useSafeSharedValue,
 } from '../../ui/motion/reanimatedSafe';
 import { KText, SANS } from '../../ui/type';
 import { MongmangOssIcon, type MongmangOssIconName } from '../../ui/v4/MongmangOssIcons';
+import { PlushPressable } from '../../ui/v4/PlushPressable';
 import { phase2Sensory } from '../phase2/phase2Sensory';
 import { GrowthBranchesView } from './GrowthBranchesView';
 import { InkSealAlbumSheet } from './InkSealAlbumSheet';
@@ -145,7 +147,7 @@ export function SeosilDrawerSheet({
   const [activeTab, setActiveTab] = useState<SeosilTabId>(() =>
     quiet && initialTab === 'postcard' ? 'memory' : initialTab,
   );
-  const [segmentBarWidth, setSegmentBarWidth] = useState<number>(350);
+  const [segmentBarWidth, setSegmentBarWidth] = useState<number>(0);
   const insets = useSafeAreaInsets();
   const activeLocale = locale ?? getLocale();
   const midsTheme = getMidsTheme(themeMode);
@@ -185,21 +187,28 @@ export function SeosilDrawerSheet({
     0,
     visibleTabs.findIndex((tab) => tab.id === activeTab),
   );
-  const segmentSlotWidth = segmentBarWidth / Math.max(1, visibleTabs.length);
+  const effectiveBarWidth = segmentBarWidth > 0 ? segmentBarWidth : 350;
+  const segmentSlotWidth = effectiveBarWidth / Math.max(1, visibleTabs.length);
   const indicatorWidth = Math.max(24, Math.min(48, Math.round(segmentSlotWidth * 0.44)));
   const targetIndicatorX = Math.round(
     activeTabIndex * segmentSlotWidth + (segmentSlotWidth - indicatorWidth) / 2,
   );
   const indicatorX = useSafeSharedValue<number>(targetIndicatorX);
+  const prevTabIndexRef = useRef<number>(activeTabIndex);
 
   useEffect(() => {
-    if (reduceMotion || quiet || quietRestMode) {
+    const isTabSwitch = prevTabIndexRef.current !== activeTabIndex;
+    prevTabIndexRef.current = activeTabIndex;
+    if (!isTabSwitch || segmentBarWidth <= 0 || reduceMotion || quiet || quietRestMode) {
+      safeCancelAnimation(indicatorX);
       indicatorX.value = targetIndicatorX;
     } else {
       indicatorX.value = safeWithSpring(targetIndicatorX, SEOSIL_INDICATOR_SPRING);
     }
-    return () => undefined;
-  }, [indicatorX, targetIndicatorX, reduceMotion, quiet, quietRestMode]);
+    return () => {
+      safeCancelAnimation(indicatorX);
+    };
+  }, [activeTabIndex, indicatorX, quiet, quietRestMode, reduceMotion, segmentBarWidth, targetIndicatorX]);
 
   const slidingIndicatorStyle = useSafeAnimatedStyle(() => {
     'worklet';
@@ -228,14 +237,16 @@ export function SeosilDrawerSheet({
     <View style={[styles.root, { paddingTop: topPadding }]} testID="v3-seosil-drawer">
       {/* Borderless top editorial header (M3-04 ~ M3-07) */}
       <View style={styles.headerRow}>
-        <Pressable
+        <PlushPressable
           onPress={() => {
             phase2Sensory.triggerSensory('gentle_touch', sensoryOpts);
             onClose();
           }}
-          style={({ pressed }) => [styles.backBtn, pressedStyle(pressed)]}
+          themeMode={midsTheme.mode}
+          reduceMotion={reduceMotion}
+          quietRestMode={quiet || quietRestMode}
+          style={styles.backBtn}
           hitSlop={4}
-          accessibilityRole="button"
           accessibilityLabel={tIn(activeLocale, 'phase1.seosil.closeA11y')}
           testID="v3-seosil-close-btn"
         >
@@ -248,7 +259,7 @@ export function SeosilDrawerSheet({
             />
             <KText style={styles.backText}>{tIn(activeLocale, 'phase1.common.backMaru')}</KText>
           </View>
-        </Pressable>
+        </PlushPressable>
 
         <View style={styles.titleCol}>
           <KText style={styles.titleText} numberOfLines={1}>
@@ -280,12 +291,15 @@ export function SeosilDrawerSheet({
           const label = tIn(activeLocale, tab.labelKey);
           const showSealDot = tab.id === 'seals' && !quiet && latestUnlockedSeal !== null;
           return (
-            <Pressable
+            <PlushPressable
               key={tab.id}
               onPress={() => handleSelectTab(tab.id)}
-              style={({ pressed }) => [styles.segmentBtn, pressedStyle(pressed)]}
-              accessibilityRole="button"
-              accessibilityState={{ selected: isSelected }}
+              themeMode={midsTheme.mode}
+              reduceMotion={reduceMotion}
+              quietRestMode={quiet || quietRestMode}
+              selected={isSelected}
+              style={styles.segmentBtn}
+              contentStyle={styles.segmentBtnContent}
               accessibilityLabel={label}
               testID={tab.testID}
             >
@@ -309,7 +323,7 @@ export function SeosilDrawerSheet({
                 </KText>
                 {showSealDot && <View style={styles.unreadDot} testID="v3-seosil-tab-seal-dot" />}
               </View>
-            </Pressable>
+            </PlushPressable>
           );
         })}
         <ReanimatedView
@@ -544,6 +558,11 @@ function createSeosilStyles(mode: MidsThemeMode) {
       justifyContent: 'center',
       alignItems: 'center',
       paddingTop: MIDS_SPACING.xxs,
+    },
+    segmentBtnContent: {
+      flexDirection: 'column',
+      alignItems: 'center',
+      justifyContent: 'center',
       gap: 4,
     },
     segmentLabelRow: {

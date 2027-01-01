@@ -291,7 +291,7 @@ export function MaruAmbientCraftLayer({
       toOpacity={Number((tierOpacities[3] * 0.25).toFixed(3))}
       width={viewportW}
       height={viewportH}
-      style={styles.rainVeilStrip}
+      style={StyleSheet.absoluteFill}
       testID={testIdPrefix}
     />
   );
@@ -1340,14 +1340,6 @@ const styles = StyleSheet.create({
     width: 2,
     borderRadius: MIDS_RADIUS.hair,
     backgroundColor: LIGHT_COLORS.ambient.rainStreakRich.hex,
-  },
-  rainVeilStrip: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: '100%',
   },
   courtyardClip: {
     position: 'absolute',

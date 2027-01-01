@@ -5,7 +5,7 @@
 //   H-2 (memoized SealStampLivingOverlay spec + pulseKey guard), M-1 (mount unfold + per-card HanjiStaggerItem),
 //   M-2 (separate ear 48ms / tail 88ms / 6-particle stagger / 4-corner bojagi stagger + departing lift + flicker-free aura).
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Animated, Easing, StyleSheet, View } from 'react-native';
+import { Animated, Easing, StyleSheet, View, useWindowDimensions } from 'react-native';
 import {
   MIDS_COLORS,
   MIDS_DURATIONS,
@@ -1197,6 +1197,9 @@ export function DiurnalAtmosphereBreathLayer({
   reduceMotion = false,
   crisisHalted = false,
 }: DiurnalAtmosphereBreathLayerProps) {
+  const dims = useWindowDimensions();
+  const viewportW = dims.width > 0 ? dims.width : undefined;
+  const viewportH = dims.height > 0 ? dims.height : undefined;
   const effectiveReduced = reduceMotion || quiet;
   const atm = useMemo(
     () => computeDiurnalLightAtmosphere(hourOrPhase, effectiveReduced),
@@ -1353,6 +1356,8 @@ export function DiurnalAtmosphereBreathLayer({
           color={atm.glowHex}
           fromOpacity={0.28}
           toOpacity={0.04}
+          width={viewportW}
+          height={viewportH}
           style={StyleSheet.absoluteFill}
           testID="phase7-diurnal-glow-gradient"
         />

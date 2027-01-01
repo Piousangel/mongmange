@@ -40,6 +40,7 @@ import { useLivingMotion } from '../../raising/useLivingMotion';
 import { DioramaStageHost } from '../../ui/motion/DioramaStageHost';
 import { KText, SANS, SERIF, track } from '../../ui/type';
 import { MongmangOssIcon, type MongmangOssIconName } from '../../ui/v4/MongmangOssIcons';
+import { PlushPressable } from '../../ui/v4/PlushPressable';
 import { SmoothScrimGradient } from '../../ui/v4/SmoothScrimGradient';
 import {
   MARU_STEAM_ART_POINTS,
@@ -528,11 +529,16 @@ export function MaruHomeView({
         <View style={[styles.topFloatingWrap, { top: topOffset }]} testID="phase1-top-hud">
           <View style={styles.topFloatingRow}>
             {!quiet && onSelectWeatherMood ? (
-              <Pressable
+              <PlushPressable
                 onPress={handleToggleWeatherCapsule}
-                style={({ pressed }) => [styles.topCapsule, pressedMotionStyle(pressed)]}
-                accessibilityRole="button"
-                accessibilityState={{ expanded: weatherRibbonOpen }}
+                themeMode={midsTheme.mode}
+                radius="pill"
+                withWarmRim
+                reduceMotion={reduceMotion}
+                quietRestMode={quiet}
+                expanded={weatherRibbonOpen}
+                style={styles.topCapsule}
+                contentStyle={styles.topCapsuleContent}
                 accessibilityLabel={tIn(activeLocale, 'phase1.maru.seasonalCycleA11y', {
                   meta: capsuleLabel,
                 })}
@@ -554,9 +560,16 @@ export function MaruHomeView({
                   color={midsTheme.colors.ink.secondary.hex}
                   testID="v4-maru-weather-caret"
                 />
-              </Pressable>
+              </PlushPressable>
             ) : (
               <View style={styles.topCapsule}>
+                <MongmangOssIcon
+                  name={WEATHER_ICON_NAME[weatherMood]}
+                  weight="regular"
+                  size={16}
+                  color={midsTheme.colors.ink.secondary.hex}
+                  testID="v4-maru-weather-icon"
+                />
                 <KText style={styles.capsuleText} numberOfLines={1} testID="phase3-seasonal-meta">
                   {capsuleLabel}
                 </KText>
@@ -564,7 +577,7 @@ export function MaruHomeView({
             )}
 
             {onOpenSeosil && (
-              <Pressable
+              <PlushPressable
                 onPress={() => {
                   phase2Sensory.triggerSensory('gentle_touch', {
                     quiet: quiet || reduceMotion,
@@ -573,9 +586,14 @@ export function MaruHomeView({
                   });
                   onOpenSeosil();
                 }}
-                style={({ pressed }) => [styles.topCapsule, pressedMotionStyle(pressed)]}
+                themeMode={midsTheme.mode}
+                radius="pill"
+                withWarmRim
+                reduceMotion={reduceMotion}
+                quietRestMode={quiet}
+                style={styles.topCapsule}
+                contentStyle={styles.topCapsuleContent}
                 hitSlop={4}
-                accessibilityRole="button"
                 accessibilityLabel={tIn(
                   activeLocale,
                   hasUnreadSeosil
@@ -595,7 +613,7 @@ export function MaruHomeView({
                 <KText style={styles.seosilCapsuleText} numberOfLines={1}>
                   {seosilLabel}
                 </KText>
-              </Pressable>
+              </PlushPressable>
             )}
           </View>
 
@@ -724,9 +742,9 @@ export function MaruHomeView({
             )}
           </Pressable>
 
-          {/* Borderless floating 3-action dock (Care · Bojagi · Night Ink, zero dividers, zero border box) */}
+          {/* Borderless floating 3-action dock (Care · Bojagi · Night Ink, zero dividers, Reanimated PlushPressable) */}
           <View style={styles.dockFloating} testID="phase1-maru-dock">
-            <Pressable
+            <PlushPressable
               onPress={() => {
                 phase2Sensory.triggerSensory('gentle_touch', {
                   quiet,
@@ -735,8 +753,10 @@ export function MaruHomeView({
                 });
                 onOpenCare();
               }}
-              style={({ pressed }) => [styles.dockItem, pressedMotionStyle(pressed)]}
-              accessibilityRole="button"
+              themeMode={midsTheme.mode}
+              reduceMotion={reduceMotion}
+              quietRestMode={quiet}
+              style={styles.dockItem}
               accessibilityLabel={tIn(activeLocale, 'phase1.maru.dock.care')}
               testID="phase1-dock-care"
             >
@@ -756,9 +776,9 @@ export function MaruHomeView({
                   {tIn(activeLocale, 'phase1.maru.dock.care')}
                 </KText>
               </View>
-            </Pressable>
+            </PlushPressable>
 
-            <Pressable
+            <PlushPressable
               onPress={() => {
                 phase2Sensory.triggerSensory('gentle_touch', {
                   quiet,
@@ -767,8 +787,10 @@ export function MaruHomeView({
                 });
                 onOpenOuting();
               }}
-              style={({ pressed }) => [styles.dockItem, pressedMotionStyle(pressed)]}
-              accessibilityRole="button"
+              themeMode={midsTheme.mode}
+              reduceMotion={reduceMotion}
+              quietRestMode={quiet}
+              style={styles.dockItem}
               accessibilityLabel={tIn(activeLocale, 'phase1.maru.dock.bojagi')}
               testID="phase1-dock-bojagi"
             >
@@ -790,10 +812,10 @@ export function MaruHomeView({
                 </KText>
                 {hasReadyOuting && <View style={styles.readySealDot} />}
               </View>
-            </Pressable>
+            </PlushPressable>
 
             {onOpenNightRitual && (
-              <Pressable
+              <PlushPressable
                 onPress={() => {
                   phase2Sensory.triggerSensory('gentle_touch', {
                     quiet,
@@ -802,8 +824,10 @@ export function MaruHomeView({
                   });
                   onOpenNightRitual();
                 }}
-                style={({ pressed }) => [styles.dockItem, pressedMotionStyle(pressed)]}
-                accessibilityRole="button"
+                themeMode={midsTheme.mode}
+                reduceMotion={reduceMotion}
+                quietRestMode={quiet}
+                style={styles.dockItem}
                 accessibilityLabel={tIn(activeLocale, 'phase1.maru.dock.nightRitual')}
                 testID="phase1-dock-night-ritual"
               >
@@ -823,7 +847,7 @@ export function MaruHomeView({
                     {tIn(activeLocale, 'phase1.maru.dock.nightRitual')}
                   </KText>
                 </View>
-              </Pressable>
+              </PlushPressable>
             )}
           </View>
         </View>
@@ -930,6 +954,9 @@ function buildMaruStyles(mode: MidsThemeMode) {
       borderColor: c.border.rim.hex,
       elevation: 0,
       backgroundColor: c.surface.floatingScrim.hex,
+    },
+    topCapsuleContent: {
+      gap: 6,
     },
     capsuleText: {
       fontFamily: SANS,

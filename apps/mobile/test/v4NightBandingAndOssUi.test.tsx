@@ -23,17 +23,26 @@ interface CapturedSkiaPath {
 
 const capturedGradients: CapturedSkiaGradient[] = [];
 const capturedPaths: CapturedSkiaPath[] = [];
+const capturedCanvasPointerEvents: Array<string | undefined> = [];
 const capturedPressHandlers = new Map<string, { onPress?: () => void; onPressIn?: () => void; onPressOut?: () => void }>();
 const springCalls: Array<{ toValue: unknown; config?: unknown }> = [];
+const cancelCalls: unknown[] = [];
 
 vi.mock('../src/ui/v4/skiaRuntimeSafe', () => ({
   getSkiaRuntime: () => ({
-    Canvas: ({ children, style, ...rest }: Record<string, unknown>) =>
-      React.createElement(
+    Canvas: ({ children, style, pointerEvents, ...rest }: Record<string, unknown>) => {
+      capturedCanvasPointerEvents.push(pointerEvents as string | undefined);
+      return React.createElement(
         'div',
-        { 'data-skia': 'canvas', 'data-testid': rest.testID as string | undefined, style: style as React.CSSProperties },
+        {
+          'data-skia': 'canvas',
+          'data-pointer-events': pointerEvents !== undefined ? String(pointerEvents) : undefined,
+          'data-testid': rest.testID as string | undefined,
+          style: style as React.CSSProperties,
+        },
         children as React.ReactNode,
-      ),
+      );
+    },
     Rect: ({ children, width, height }: Record<string, unknown>) =>
       React.createElement(
         'div',
@@ -90,7 +99,9 @@ vi.mock('../src/ui/motion/reanimatedSafe', () => {
     },
     safeWithTiming: <T,>(toValue: T) => toValue,
     safeWithRepeat: <T,>(anim: T) => anim,
-    safeCancelAnimation: vi.fn(),
+    safeCancelAnimation: (sv: unknown) => {
+      cancelCalls.push(sv);
+    },
   };
 });
 
@@ -116,6 +127,8 @@ vi.mock('react-native', () => {
         tag,
         {
           'data-testid': testID as string | undefined,
+          'data-width': flat.width !== undefined ? String(flat.width) : undefined,
+          'data-height': flat.height !== undefined ? String(flat.height) : undefined,
           'data-elevation': flat.elevation !== undefined ? String(flat.elevation) : undefined,
           'data-border-curve': flat.borderCurve !== undefined ? String(flat.borderCurve) : undefined,
           'data-border-radius': flat.borderRadius !== undefined ? String(flat.borderRadius) : undefined,
@@ -276,8 +289,10 @@ describe('Mongmangi v4 Phase A — Axis 1: SmoothScrimGradient & Zero Horizontal
   beforeEach(() => {
     capturedGradients.length = 0;
     capturedPaths.length = 0;
+    capturedCanvasPointerEvents.length = 0;
     capturedPressHandlers.clear();
     springCalls.length = 0;
+    cancelCalls.length = 0;
   });
 
   it('generates >= 16 cosine-eased stops with adjacent opacity delta <= 0.06 even across full 0.94 -> 0 dark transitions', () => {
@@ -435,8 +450,10 @@ describe('Mongmangi v4 Phase A — Axis 2: Phosphor Skia Icons, PlushPressable &
   beforeEach(() => {
     capturedGradients.length = 0;
     capturedPaths.length = 0;
+    capturedCanvasPointerEvents.length = 0;
     capturedPressHandlers.clear();
     springCalls.length = 0;
+    cancelCalls.length = 0;
   });
 
   it('provides curated Phosphor 256x256 regular & fill SVG paths via Skia Path with 22dp default optical size', () => {
@@ -660,5 +677,188 @@ describe('Mongmangi v4 Phase A — Axis 3: DioramaStageHost & MotionAssetManifes
       });
       expect(violations, `${rel} drift violations`).toEqual([]);
     }
+  });
+});
+
+describe('Mongmangi v4 Phase A — Independent Adversarial Review REVISE Regressions (HIGH-1/2, MEDIUM-1/2, LOW-1/2)', () => {
+  beforeEach(() => {
+    capturedGradients.length = 0;
+    capturedPaths.length = 0;
+    capturedCanvasPointerEvents.length = 0;
+    capturedPressHandlers.clear();
+    springCalls.length = 0;
+    cancelCalls.length = 0;
+  });
+
+  it('[HIGH-1] validates ALL 40 Phosphor 256x256 paths in real CanvasKit WASM (cloud-fog.regular=[24,16,232,232], hand-heart.fill top>=32)', async () => {
+    const CanvasKitInit = createRequire(import.meta.url)('canvaskit-wasm') as () => Promise<{
+      Path: {
+        MakeFromSVGString: (d: string) => {
+          isEmpty: () => boolean;
+          computeTightBounds: () => Float32Array;
+          delete: () => void;
+        } | null;
+      };
+    }>;
+    const ck = await CanvasKitInit();
+    let verifiedCount = 0;
+
+    for (const name of MONGMANG_OSS_ICON_NAMES) {
+      for (const weight of ['regular', 'fill'] as const) {
+        const d = MONGMANG_OSS_ICON_PATHS[name][weight];
+        const skPath = ck.Path.MakeFromSVGString(d);
+        expect(skPath, `${name}.${weight} must parse in CanvasKit`).not.toBeNull();
+        expect(skPath!.isEmpty(), `${name}.${weight} must be non-empty`).toBe(false);
+        const bounds = Array.from(skPath!.computeTightBounds());
+        expect(bounds[0]!, `${name}.${weight} left >= 0`).toBeGreaterThanOrEqual(-0.5);
+        expect(bounds[1]!, `${name}.${weight} top >= 0`).toBeGreaterThanOrEqual(-0.5);
+        expect(bounds[2]!, `${name}.${weight} right <= 256`).toBeLessThanOrEqual(256.5);
+        expect(bounds[3]!, `${name}.${weight} bottom <= 256`).toBeLessThanOrEqual(256.5);
+
+        if (name === 'cloud-fog' && weight === 'regular') {
+          expect(bounds[0]!).toBeCloseTo(24, 0);
+          expect(bounds[1]!).toBeCloseTo(16, 0);
+          expect(bounds[2]!).toBeCloseTo(232, 0);
+          expect(bounds[3]!).toBeCloseTo(232, 0);
+        }
+        if (name === 'hand-heart' && weight === 'fill') {
+          expect(bounds[1]!).toBeGreaterThanOrEqual(31.5);
+          expect(bounds[3]!).toBeCloseTo(216, 0);
+        }
+        skPath!.delete();
+        verifiedCount += 1;
+      }
+    }
+    expect(verifiedCount).toBe(40);
+  });
+
+  it('[HIGH-2] forwards pointerEvents=none to Skia Canvas, guards Frame-1 0x0 clipping, propagates width in sizeStyle, and passes viewport dims from DiurnalAtmosphereBreathLayer', () => {
+    // 1) SmoothScrimGradient & MongmangOssIcon pass pointerEvents="none" directly to Skia <Canvas>
+    const scrimHtml = renderToStaticMarkup(
+      React.createElement(SmoothScrimGradient, {
+        color: MIDS_COLORS.dark.surface.nightStatusBarScrim.hex,
+        fromOpacity: 0.9,
+        toOpacity: 0,
+        width: 200,
+        height: 100,
+        testID: 'v4-sized-scrim',
+      }),
+    );
+    expect(scrimHtml).toContain('data-width="200"');
+    expect(scrimHtml).toContain('data-height="100"');
+    expect(scrimHtml).toContain('data-pointer-events="none"');
+
+    const iconHtml = renderToStaticMarkup(
+      React.createElement(MongmangOssIcon, {
+        name: 'sun',
+        color: MIDS_COLORS.light.accent.pine.hex,
+        testID: 'v4-pe-icon',
+      }),
+    );
+    expect(iconHtml).toContain('data-pointer-events="none"');
+    expect(capturedCanvasPointerEvents.every((pe) => pe === 'none')).toBe(true);
+
+    // 2) SmoothScrimGradient without width/height does NOT mount a hardcoded 390x180 Canvas on Frame-1
+    const unmeasuredHtml = renderToStaticMarkup(
+      React.createElement(SmoothScrimGradient, {
+        color: MIDS_COLORS.dark.surface.nightStatusBarScrim.hex,
+        fromOpacity: 0.9,
+        toOpacity: 0,
+        testID: 'v4-unmeasured-scrim',
+      }),
+    );
+    expect(unmeasuredHtml).toContain('data-testid="v4-unmeasured-scrim"');
+    expect(unmeasuredHtml).not.toContain('data-skia="canvas"');
+
+    // 3) DiurnalAtmosphereBreathLayer passes useWindowDimensions (390x844) so Frame-1 renders full-viewport
+    const diurnalHtml = renderToStaticMarkup(
+      React.createElement(DiurnalAtmosphereBreathLayer, {
+        hourOrPhase: 'night_ritual',
+        quiet: false,
+        reduceMotion: false,
+      }),
+    );
+    expect(diurnalHtml).toContain('data-testid="phase7-diurnal-glow-gradient"');
+    expect(diurnalHtml).toContain('data-width="390"');
+    expect(diurnalHtml).toContain('data-height="844"');
+    expect(diurnalHtml).toContain('data-skia="canvas"');
+  });
+
+  it('[MEDIUM-1 & MEDIUM-2] PlushPressable cancels springs on motionHalted/unmount & is wired into core CTAs; SeosilDrawerSheet cancels animation & snaps without jump on mount', () => {
+    // MEDIUM-1: PlushPressable source has safeCancelAnimation cleanup effect & real screen consumers
+    const plushSrc = readFileSync(path.join(MOBILE_SRC, 'ui/v4/PlushPressable.tsx'), 'utf8');
+    expect(plushSrc).toContain('safeCancelAnimation(pressScale)');
+    expect(plushSrc).toContain('safeCancelAnimation(pressOpacity)');
+
+    for (const rel of [
+      'screens/phase1/MaruHomeView.tsx',
+      'screens/phase1/SeosilDrawerSheet.tsx',
+      'screens/phase2/NightInkstoneRitualView.tsx',
+    ]) {
+      const src = readFileSync(path.join(MOBILE_SRC, rel), 'utf8');
+      expect(src, `${rel} wires PlushPressable`).toContain('PlushPressable');
+    }
+
+    // MEDIUM-2: SeosilDrawerSheet cancels indicatorX on unmount & uses 0 spring calls on initial mount
+    const seosilSrc = readFileSync(path.join(MOBILE_SRC, 'screens/phase1/SeosilDrawerSheet.tsx'), 'utf8');
+    expect(seosilSrc).toContain('safeCancelAnimation(indicatorX)');
+    expect(seosilSrc).not.toContain('useState<number>(350)');
+
+    setLanguagePref('ko');
+    const nowMs = Date.UTC(2027, 0, 1, 10, 0, 0);
+    const store = createPhase1RaisingStore({ storage: createMemKV(), now: () => nowMs });
+    springCalls.length = 0;
+    renderToStaticMarkup(
+      React.createElement(SeosilDrawerSheet, {
+        initialTab: 'seals',
+        raisingState: store.getState(),
+        growth: store.getGrowth(),
+        nightEntries: [],
+        nowMs,
+        tzOffsetMin: 540,
+        weatherMood: 'clear',
+        unlockedSealCount: 1,
+        totalSealCount: 12,
+        themeMode: 'light',
+        locale: 'ko',
+        onSwitchSeasonalBranch: () => undefined,
+        onGreetVisitor: () => undefined,
+        onClose: () => undefined,
+      }),
+    );
+    expect(springCalls.length).toBe(0);
+  });
+
+  it('[LOW-1 & LOW-2] MaruHomeView quiet capsule keeps weather icon parity & AmbientCraftLayers rainVeilStrip uses StyleSheet.absoluteFillObject', () => {
+    setLanguagePref('ko');
+    const nowMs = Date.UTC(2027, 0, 1, 10, 0, 0);
+    const store = createPhase1RaisingStore({ storage: createMemKV(), now: () => nowMs });
+
+    const quietMaruHtml = renderToStaticMarkup(
+      React.createElement(MaruHomeView, {
+        growth: store.getGrowth(),
+        teaAroma: 1,
+        heartWarmth: 2,
+        dayVisits: store.getDayVisits(nowMs),
+        outingStatus: store.getOutingStatus(nowMs),
+        activeReactionLine: null,
+        weatherMood: 'rain',
+        quiet: true,
+        themeMode: 'light',
+        locale: 'ko',
+        onOpenRefreshment: () => undefined,
+        onOpenCare: () => undefined,
+        onOpenOuting: () => undefined,
+        onOpenGrowth: () => undefined,
+        onOpenNightRitual: () => undefined,
+        onOpenSeosil: () => undefined,
+        onGreetVisitor: () => undefined,
+      }),
+    );
+    expect(quietMaruHtml).toContain('data-testid="v4-maru-weather-icon"');
+
+    const ambientSrc = readFileSync(path.join(MOBILE_SRC, 'screens/phase2/AmbientCraftLayers.tsx'), 'utf8');
+    expect(ambientSrc).toContain('style={StyleSheet.absoluteFill}');
+    expect(ambientSrc).not.toContain('rainVeilStrip');
   });
 });

@@ -57,6 +57,7 @@ import { DioramaStageHost } from '../../ui/motion/DioramaStageHost';
 import { getSafeKeyboard } from '../../ui/rnRuntimeSafe';
 import { KText, SANS, SERIF, track } from '../../ui/type';
 import { MongmangOssIcon } from '../../ui/v4/MongmangOssIcons';
+import { PlushPressable } from '../../ui/v4/PlushPressable';
 import { SmoothScrimGradient } from '../../ui/v4/SmoothScrimGradient';
 import {
   InkstoneWatercolorBloomLayer,
@@ -874,34 +875,29 @@ export function NightInkstoneRitualView({
               testID="phase2-whisper-input"
             />
 
-            <Pressable
+            <PlushPressable
               disabled={isSubmitting || showK3Overlay}
               onPress={handleSubmitSeal}
-              style={({ pressed }) => [
+              themeMode={theme.mode}
+              radius="squircle"
+              reduceMotion={reduceMotion}
+              quietRestMode={effectiveQuiet}
+              style={[
                 styles.inlineSubmitPill,
                 {
                   backgroundColor:
                     theme.mode === 'dark'
                       ? theme.colors.accent.apricot.hex
                       : theme.colors.accent.sealWax.hex,
-                  opacity:
-                    isSubmitting || showK3Overlay
-                      ? theme.states.disabled.opacity
-                      : pressed
-                        ? theme.states.pressed.opacity
-                        : 1,
-                  transform: !reduceMotion && pressed ? [{ scale: theme.states.pressed.scale }] : undefined,
                 },
               ]}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: isSubmitting || showK3Overlay }}
               accessibilityLabel={tIn(activeLocale, 'phase2.ritual.sealSubmitA11y')}
               testID="phase2-seal-submit"
             >
               <KText style={[styles.inlineSubmitText, { color: theme.colors.ink.onAccent.hex }]}>
                 {tIn(activeLocale, 'phase2.ritual.sealSubmit')}
               </KText>
-            </Pressable>
+            </PlushPressable>
           </View>
         </View>
       )}
@@ -931,16 +927,16 @@ export function NightInkstoneRitualView({
             </KText>
 
             <View style={styles.k3Actions}>
-              <Pressable
+              <PlushPressable
                 onPress={() => void Linking.openURL('tel:109')}
-                style={({ pressed }) => [
+                themeMode={theme.mode}
+                radius="chip"
+                reduceMotion={reduceMotion}
+                quietRestMode={effectiveQuiet}
+                style={[
                   styles.k3PrimaryBtn,
-                  {
-                    backgroundColor: theme.colors.state.crisis109.hex,
-                    opacity: pressed ? theme.states.pressed.opacity : theme.states.default.opacity,
-                  },
+                  { backgroundColor: theme.colors.state.crisis109.hex },
                 ]}
-                accessibilityRole="button"
                 accessibilityLabel={tIn(activeLocale, 'phase2.k3.call109', { num: '109' })}
                 testID="phase2-k3-call-109"
               >
@@ -956,7 +952,7 @@ export function NightInkstoneRitualView({
                     {tIn(activeLocale, 'phase2.k3.call109', { num: '109' })}
                   </KText>
                 </View>
-              </Pressable>
+              </PlushPressable>
 
               <Pressable
                 onPress={() => void Linking.openURL('tel:15770199')}

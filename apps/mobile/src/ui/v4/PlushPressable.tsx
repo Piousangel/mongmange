@@ -2,7 +2,7 @@
 // - Enforces elevation: 0 (zero murky Material-2 gray shadow), borderCurve: 'continuous', squircle radius (14~16),
 //   and 1px warm rim from MIDS_COLORS[mode].border.rim.
 // - Respects reduceMotion, quietRestMode, and disabled 100% (halts spring scale immediately).
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import {
   Pressable,
   StyleSheet,
@@ -18,7 +18,9 @@ import {
   type MidsThemeMode,
 } from '../../design-system';
 import {
+  REANIMATED_RUNTIME_AVAILABLE,
   ReanimatedView,
+  safeCancelAnimation,
   safeWithSpring,
   useSafeAnimatedStyle,
   useSafeSharedValue,
@@ -92,6 +94,19 @@ export function PlushPressable({
   const pressOpacity = useSafeSharedValue<number>(1);
   const borderRadius = resolveRadiusPx(radius);
 
+  useEffect(() => {
+    if (motionHalted) {
+      safeCancelAnimation(pressScale);
+      safeCancelAnimation(pressOpacity);
+      pressScale.value = 1;
+      pressOpacity.value = 1;
+    }
+    return () => {
+      safeCancelAnimation(pressScale);
+      safeCancelAnimation(pressOpacity);
+    };
+  }, [motionHalted, pressOpacity, pressScale]);
+
   const animatedStyle = useSafeAnimatedStyle(() => {
     'worklet';
     return {
@@ -139,7 +154,7 @@ export function PlushPressable({
         ...(selected !== undefined ? { selected } : {}),
         ...(expanded !== undefined ? { expanded } : {}),
       }}
-      style={[
+      style={({ pressed }) => [
         styles.pressableBase,
         {
           borderRadius,
@@ -148,6 +163,12 @@ export function PlushPressable({
         },
         rimStyle,
         disabled ? { opacity: disabledSpec.opacity } : undefined,
+        !REANIMATED_RUNTIME_AVAILABLE && pressed && !disabled
+          ? {
+              opacity: theme.states.pressed.opacity,
+              transform: motionHalted ? undefined : [{ scale: PLUSH_PRESS_SCALE }],
+            }
+          : undefined,
         style,
       ]}
       testID={testID}

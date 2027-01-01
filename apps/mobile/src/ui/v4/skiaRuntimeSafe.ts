@@ -6,7 +6,11 @@ import type { StyleProp, ViewStyle } from 'react-native';
 import { optionalModule } from '../../lib/optionalModule';
 
 export interface SkiaRuntimeLike {
-  readonly Canvas: ComponentType<{ readonly style?: StyleProp<ViewStyle>; readonly children?: ReactNode }>;
+  readonly Canvas: ComponentType<{
+    readonly style?: StyleProp<ViewStyle>;
+    readonly pointerEvents?: 'box-none' | 'none' | 'box-only' | 'auto';
+    readonly children?: ReactNode;
+  }>;
   readonly Rect: ComponentType<{
     readonly x: number;
     readonly y: number;

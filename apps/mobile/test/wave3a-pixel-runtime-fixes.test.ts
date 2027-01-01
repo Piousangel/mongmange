@@ -526,7 +526,7 @@ describe('Wave 3A-3 Pixel & Runtime Surgical Fixes — Fail-Before-Fix TDD Suite
       'utf8',
     );
     expect(ambientSrc).not.toContain("left: '36%'");
-    expect(ambientSrc).toMatch(/rainVeilStrip:\s*\{[\s\S]*?left:\s*0,[\s\S]*?right:\s*0/);
+    expect(ambientSrc).toContain('style={StyleSheet.absoluteFill}');
   });
 
   it('[MED-3 & MED-4 & MED-6] Opaque headerOuter eliminates Android elevation smudge, locked ink seals use debossed Hanji slots (0 dashed), and Stage-1 growth branches show unlock hint', () => {
