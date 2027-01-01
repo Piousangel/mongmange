@@ -537,33 +537,35 @@ export function HanjiMemoryArchiveSheet({
                     style={styles.timelineMat}
                     testID={`phase6-archive-item-${item.id}`}
                   >
-                    <View style={styles.itemBodyCol}>
-                      <View style={styles.itemMetaRow}>
-                        <KText
-                          style={[
-                            styles.itemCatTag,
-                            { color: resolveArchiveItemAccentHex(item.subKind, midsTheme) },
-                          ]}
-                          numberOfLines={1}
-                        >
-                          {tIn(activeLocale, FILTER_LABEL_KEY[item.category])}
-                        </KText>
-                        <KText style={styles.itemDate} numberOfLines={1}>
-                          {item.dateLabel}
-                        </KText>
-                      </View>
-                      <KText style={styles.itemTitle} serif="title" numberOfLines={1}>
-                        {item.title}
+                    <View style={styles.itemMetaRow}>
+                      <KText
+                        style={[
+                          styles.itemCatTag,
+                          { color: resolveArchiveItemAccentHex(item.subKind, midsTheme) },
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {tIn(activeLocale, FILTER_LABEL_KEY[item.category])}
                       </KText>
-                      <KText style={styles.itemBody}>{item.body}</KText>
+                      <KText style={styles.itemDate} numberOfLines={1}>
+                        {item.dateLabel}
+                      </KText>
                     </View>
-                    {item.glyph && (
-                      <View style={styles.itemSealBadge}>
-                        <KText style={styles.itemSealGlyph} serif="title">
-                          {item.glyph}
+                    <View style={styles.itemContentRow}>
+                      <View style={styles.itemBodyCol}>
+                        <KText style={styles.itemTitle} serif="title" numberOfLines={1}>
+                          {item.title}
                         </KText>
+                        <KText style={styles.itemBody}>{item.body}</KText>
                       </View>
-                    )}
+                      {item.glyph && (
+                        <View style={styles.itemSealBadge}>
+                          <KText style={styles.itemSealGlyph} serif="title">
+                            {item.glyph}
+                          </KText>
+                        </View>
+                      )}
+                    </View>
                   </View>
                 </HanjiStaggerItem>
               );
@@ -1016,12 +1018,16 @@ function buildArchiveStyles(mode: MidsThemeMode) {
       gap: 0,
     },
     timelineMat: {
-      flexDirection: 'row',
-      alignItems: 'center',
+      flexDirection: 'column',
       backgroundColor: 'transparent',
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: c.border.hairline.hex,
       paddingVertical: MIDS_SPACING.sm + 2,
+      gap: MIDS_SPACING.xxs,
+    },
+    itemContentRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
       gap: MIDS_SPACING.sm,
     },
     quietUtilRow: {

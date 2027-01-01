@@ -646,6 +646,8 @@ function createGrowthStyles(mode: MidsThemeMode) {
     friezeImg: {
       width: '100%',
       height: 104,
+      borderRadius: MIDS_RADIUS.chip,
+      overflow: 'hidden',
     },
     invariantLine: {
       fontFamily: SERIF,

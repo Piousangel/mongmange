@@ -204,7 +204,6 @@ export function HanjiDreamPostcardSheet({
   // Animated values initialized at 0 to eliminate Frame-0 opacity flash (100% useNativeDriver: true)
   const flapProg = useRef<Animated.Value | null>(makeAnimVal(0));
   const cardProg = useRef<Animated.Value | null>(makeAnimVal(0));
-  const sealRingProg = useRef<Animated.Value | null>(makeAnimVal(0));
 
   // Retrigger envelope & seal staging whenever season, seal, paper tone, or replay button changes
   const activeSeasonKey = postcardResult.ok ? postcardResult.card.seasonTheme.season : 'none';
@@ -225,7 +224,6 @@ export function HanjiDreamPostcardSheet({
     activeAnimRef.current = null;
     flapProg.current?.setValue(0);
     cardProg.current?.setValue(0);
-    sealRingProg.current?.setValue(0);
     if (wasActiveSessionRef.current) {
       wasActiveSessionRef.current = false;
       callbacksRef.current.onBackToMaru();
@@ -248,43 +246,32 @@ export function HanjiDreamPostcardSheet({
   useEffect(() => {
     const fVal = flapProg.current;
     const cVal = cardProg.current;
-    const sVal = sealRingProg.current;
 
     if (quiet || staging.halted) {
       activeAnimRef.current?.stop();
       activeAnimRef.current = null;
       fVal?.setValue(0);
       cVal?.setValue(0);
-      sVal?.setValue(0);
       return () => undefined;
     }
 
-    if (!fVal || !cVal || !sVal || typeof Animated?.sequence !== 'function') {
+    if (!fVal || !cVal || typeof Animated?.sequence !== 'function') {
       fVal?.setValue(1);
       cVal?.setValue(1);
-      sVal?.setValue(1);
       return () => undefined;
     }
 
     activeAnimRef.current?.stop();
     fVal.setValue(0);
     cVal.setValue(0);
-    sVal.setValue(0);
 
     const easeOut = resolveMidsEasingFn('hanjiOut', Easing);
     const anim = staging.isReducedMotionFallback
-      ? Animated.parallel([
-          Animated.timing(cVal, {
-            toValue: 1,
-            duration: staging.opacityDurationMs,
-            useNativeDriver: true,
-          }),
-          Animated.timing(sVal, {
-            toValue: 1,
-            duration: staging.opacityDurationMs,
-            useNativeDriver: true,
-          }),
-        ])
+      ? Animated.timing(cVal, {
+          toValue: 1,
+          duration: staging.opacityDurationMs,
+          useNativeDriver: true,
+        })
       : Animated.parallel([
           // Flap Anticipation -> Unfold -> Settle
           Animated.sequence([
@@ -328,22 +315,6 @@ export function HanjiDreamPostcardSheet({
               useNativeDriver: true,
             }),
           ]),
-          // Seal landing ring delayed impact -> settle
-          Animated.sequence([
-            Animated.delay(staging.sealDelayMs),
-            Animated.timing(sVal, {
-              toValue: 1,
-              duration: staging.unfold.durationMs,
-              easing: easeOut,
-              useNativeDriver: true,
-            }),
-            Animated.timing(sVal, {
-              toValue: 0.72,
-              duration: staging.settle.durationMs,
-              easing: easeOut,
-              useNativeDriver: true,
-            }),
-          ]),
         ]);
 
     activeAnimRef.current = anim;
@@ -352,7 +323,6 @@ export function HanjiDreamPostcardSheet({
       if (!finished && mountedRef.current && !quietRef.current && activeAnimRef.current === anim) {
         fVal.setValue(staging.isReducedMotionFallback ? 1 : 0.85);
         cVal.setValue(1);
-        sVal.setValue(staging.isReducedMotionFallback ? 1 : 0.72);
       }
     });
     return () => {
@@ -421,33 +391,6 @@ export function HanjiDreamPostcardSheet({
               scale: cardProg.current.interpolate({
                 inputRange: [0, 1, 1.04],
                 outputRange: [staging.anticipation.cardScale, 1, staging.unfold.cardScale],
-                extrapolate: 'clamp',
-              }),
-            },
-          ],
-        }
-    : undefined;
-
-  const sealRingStyle = sealRingProg.current
-    ? staging.isReducedMotionFallback
-      ? {
-          opacity: sealRingProg.current.interpolate({
-            inputRange: [0, 1],
-            outputRange: [palette.sealRingAlpha, palette.sealRingAlpha],
-            extrapolate: 'clamp',
-          }),
-        }
-      : {
-          opacity: sealRingProg.current.interpolate({
-            inputRange: [0, 0.72, 1],
-            outputRange: [0.35, palette.sealRingAlpha, palette.sealRingAlpha],
-            extrapolate: 'clamp',
-          }),
-          transform: [
-            {
-              scale: sealRingProg.current.interpolate({
-                inputRange: [0, 0.72, 1],
-                outputRange: [staging.anticipation.sealRingScale, staging.settle.sealRingScale, staging.unfold.sealRingScale],
                 extrapolate: 'clamp',
               }),
             },
@@ -602,32 +545,21 @@ export function HanjiDreamPostcardSheet({
               </View>
 
               <View style={styles.sealWrap} testID="phase9-seal-emblem">
-                <View style={styles.sealBoxWrap}>
-                  <AnimView
-                    pointerEvents="none"
-                    style={[
-                      styles.sealLandingRing,
-                      { borderColor: palette.sealRingHex },
-                      sealRingStyle,
-                    ]}
-                    testID="phase9-seal-ring"
-                  />
-                  <View
-                    style={[
-                      styles.sealStampBox,
-                      { backgroundColor: palette.sealBg },
-                    ]}
+                <View
+                  style={[
+                    styles.sealStampBox,
+                    { backgroundColor: palette.sealBg },
+                  ]}
+                >
+                  <KText
+                    style={[styles.sealGlyphText, { color: palette.sealText }]}
+                    serif="title"
+                    maxFontSizeMultiplier={1.2}
+                    adjustsFontSizeToFit
+                    numberOfLines={1}
                   >
-                    <KText
-                      style={[styles.sealGlyphText, { color: palette.sealText }]}
-                      serif="title"
-                      maxFontSizeMultiplier={1.2}
-                      adjustsFontSizeToFit
-                      numberOfLines={1}
-                    >
-                      {card.sealEmblem.glyph}
-                    </KText>
-                  </View>
+                    {card.sealEmblem.glyph}
+                  </KText>
                 </View>
                 <KText
                   style={[styles.sealTitleText, { color: palette.inkSecondary }]}
@@ -1014,21 +946,6 @@ function buildPostcardStyles(mode: MidsThemeMode) {
       gap: 12,
       minWidth: 68,
       maxWidth: 120,
-    },
-    sealBoxWrap: {
-      position: 'relative',
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: 6,
-    },
-    sealLandingRing: {
-      position: 'absolute',
-      top: 0,
-      right: 0,
-      bottom: 0,
-      left: 0,
-      borderWidth: 1.5,
-      borderRadius: MIDS_RADIUS.chip,
     },
     sealStampBox: {
       width: 48,

@@ -1156,7 +1156,7 @@ export const en: Messages = {
   'phase1.seosil.quietRestOff': 'Quiet Rest Off',
   'phase1.seosil.quietRestOn': 'Quiet Rest On',
   'phase1.seosil.quietRestA11y': 'Toggle quiet rest for sound, haptics, and gentle motion',
-  'phase1.seosil.classicStudy': 'Return to Classic Study',
+  'phase1.seosil.classicStudy': 'Study · Device Backup',
   'phase1.sheet.title': 'Today’s Refreshments',
   'phase1.sheet.serveAction': 'Offer',
   'phase1.sheet.serveActionA11y': `Offer selected refreshment to ${M}`,

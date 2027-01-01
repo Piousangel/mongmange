@@ -1156,7 +1156,7 @@ export const ko = {
   'phase1.seosil.quietRestOff': '조용한 쉼 켜기',
   'phase1.seosil.quietRestOn': '조용한 쉼 켜짐',
   'phase1.seosil.quietRestA11y': '소리와 움직임을 잠재우는 조용한 쉼 전환',
-  'phase1.seosil.classicStudy': '옛 서재로 돌아가기',
+  'phase1.seosil.classicStudy': '서재 · 기기 백업',
   'phase1.sheet.title': '오늘의 다과',
   'phase1.sheet.serveAction': '건네기',
   'phase1.sheet.serveActionA11y': '고른 다과를 몽망이에게 건네기',

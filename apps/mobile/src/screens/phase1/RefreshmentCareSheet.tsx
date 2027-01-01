@@ -9,6 +9,7 @@ import {
   MIDS_ELEVATION_BY_THEME,
   MIDS_RADIUS,
   MIDS_SPACING,
+  getMidsCharTint,
   getMidsStateStyle,
   getMidsTheme,
   resolveMidsMotionSpec,
@@ -85,6 +86,7 @@ export function RefreshmentCareSheet({
     recentRefreshmentId ?? 'yuja_tea',
   );
   const [servePulseKey, setServePulseKey] = useState(0);
+  const [hasActedInTray, setHasActedInTray] = useState(false);
   const [bounceBox] = useState<{ readonly val: Animated.Value | null }>(() => ({
     val: typeof Animated?.Value === 'function' ? new Animated.Value(0) : null,
   }));
@@ -189,6 +191,7 @@ export function RefreshmentCareSheet({
 
   const handleOfferSelected = (id: RefreshmentId) => {
     setSelectedRefreshment(id);
+    setHasActedInTray(true);
     setServePulseKey((k) => k + 1);
     onServeRefreshment(id);
   };
@@ -271,7 +274,10 @@ export function RefreshmentCareSheet({
             return (
               <Pressable
                 key={item.id}
-                onPress={() => onGentleCare(careId)}
+                onPress={() => {
+                  setHasActedInTray(true);
+                  onGentleCare(careId);
+                }}
                 style={({ pressed }) => [styles.careCell, pressedStyle(pressed)]}
                 accessibilityRole="button"
                 accessibilityLabel={careLabel}
@@ -280,7 +286,7 @@ export function RefreshmentCareSheet({
                 <KText style={styles.careName} numberOfLines={1}>
                   {careLabel}
                 </KText>
-                <KText style={styles.careSub} numberOfLines={1}>
+                <KText style={styles.careSub} numberOfLines={2}>
                   {careDesc}
                 </KText>
               </Pressable>
@@ -288,10 +294,10 @@ export function RefreshmentCareSheet({
           })}
         </View>
 
-        {/* Bottom feedback echo + vermilion serve text CTA (M3-02) */}
+        {/* Bottom feedback echo (L-1: prioritizes care/refreshment echo over veranda weather copy on tray open) */}
         <View style={styles.footerRow}>
           <KText style={styles.echoLine} numberOfLines={1} testID="phase1-sheet-echo">
-            {reactionLine ?? friendEchoLine}
+            {hasActedInTray && reactionLine ? reactionLine : friendEchoLine}
           </KText>
           {!quiet && (
             <Pressable
@@ -379,7 +385,7 @@ function createRefreshmentStyles(mode: MidsThemeMode) {
       paddingHorizontal: MIDS_SPACING.xxs,
     },
     medallionCircleActive: {
-      backgroundColor: colors.surface.hanjiCard.hex,
+      backgroundColor: getMidsCharTint('poksom', mode).hex,
     },
     cellName: {
       fontFamily: SERIF,

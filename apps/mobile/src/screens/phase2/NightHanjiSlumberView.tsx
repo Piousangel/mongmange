@@ -70,6 +70,13 @@ const TIMER_KEY: Readonly<Record<SleepTimerOption, `phase5.timer.${SleepTimerOpt
   '30m': 'phase5.timer.30m',
 };
 
+const SLUMBER_TOP_FEATHER_STEPS = [
+  0.72, 0.66, 0.6, 0.54, 0.48, 0.42, 0.36, 0.3, 0.24, 0.18, 0.12, 0.06,
+] as const;
+const SLUMBER_BOTTOM_FEATHER_STEPS = [
+  0.06, 0.12, 0.18, 0.25, 0.32, 0.4, 0.48, 0.56, 0.64, 0.72,
+] as const;
+
 export function NightHanjiSlumberView({
   raisingState,
   entry,
@@ -162,7 +169,7 @@ export function NightHanjiSlumberView({
         accessibilityIgnoresInvertColors
       />
 
-      {/* Seamless dark night atmosphere & status bar feather scrim */}
+      {/* Round 3 H-1: Deep Cozy Attic Night veil (0.68) + 12-step top micro-feather (delta<=0.06, 0px banding) + 10-step bottom micro-feather */}
       {midsTheme.mode === 'dark' && (
         <>
           <View
@@ -180,33 +187,43 @@ export function NightHanjiSlumberView({
           >
             <View
               style={{
-                height: topOffset,
+                height: topOffset + 12,
                 backgroundColor: midsTheme.colors.surface.nightStatusBarScrim.hex,
               }}
             />
+            {SLUMBER_TOP_FEATHER_STEPS.map((bandOpacity, idx) => (
+              <View
+                key={idx}
+                style={{
+                  height: 10,
+                  backgroundColor: midsTheme.colors.surface.nightStatusBarScrim.hex,
+                  opacity: bandOpacity,
+                }}
+                testID={`phase2-slumber-status-feather-${idx + 1}`}
+              />
+            ))}
+          </View>
+          <View
+            pointerEvents="none"
+            style={styles.nightBottomFeatherScrim}
+            testID="phase2-slumber-bottom-feather"
+          >
+            {SLUMBER_BOTTOM_FEATHER_STEPS.map((bandOpacity, idx) => (
+              <View
+                key={idx}
+                style={{
+                  height: 16,
+                  backgroundColor: midsTheme.colors.surface.nightStatusBarScrim.hex,
+                  opacity: bandOpacity,
+                }}
+              />
+            ))}
             <View
               style={{
-                height: 12,
+                height: Math.max(16, bottomOffset),
                 backgroundColor: midsTheme.colors.surface.nightStatusBarScrim.hex,
-                opacity: 0.56,
+                opacity: 0.68,
               }}
-              testID="phase2-slumber-status-feather-1"
-            />
-            <View
-              style={{
-                height: 14,
-                backgroundColor: midsTheme.colors.surface.nightStatusBarScrim.hex,
-                opacity: 0.28,
-              }}
-              testID="phase2-slumber-status-feather-2"
-            />
-            <View
-              style={{
-                height: 16,
-                backgroundColor: midsTheme.colors.surface.nightStatusBarScrim.hex,
-                opacity: 0.11,
-              }}
-              testID="phase2-slumber-status-feather-3"
             />
           </View>
         </>
@@ -439,7 +456,14 @@ function buildSlumberStyles(mode: MidsThemeMode) {
       top: 0,
       left: 0,
       right: 0,
-      zIndex: 5,
+      zIndex: 4,
+    },
+    nightBottomFeatherScrim: {
+      position: 'absolute',
+      bottom: 0,
+      left: 0,
+      right: 0,
+      zIndex: 4,
     },
     topRibbonWrap: {
       position: 'absolute',

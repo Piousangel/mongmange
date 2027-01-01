@@ -178,6 +178,10 @@ import {
   Phase1RaisingShell,
   resolvePhase1HardwareBackAction,
 } from '../Phase1RaisingShell';
+import {
+  MARU_WEATHER_RAIN_ART_POINTS,
+  MARU_WEATHER_SNOW_ART_POINTS,
+} from '../../phase2/AmbientCraftLayers';
 import { NightHanjiSlumberView } from '../../phase2/NightHanjiSlumberView';
 import { NightInkstoneRitualView } from '../../phase2/NightInkstoneRitualView';
 
@@ -822,5 +826,89 @@ describe('Track v3-A — Simple Surface, Organic Depth & Elegant UI/UX', () => {
     expect(onboardingJson).not.toContain('\uB85C\uADF8\uC778\uC774\uB098 \uC54C\uB9BC \uC5C6\uC774');
     const scrollOverlaySrc = readFileSync(path.join(MOBILE_SRC, 'raising/FirstMeetingScrollOverlay.tsx'), 'utf8');
     expect(scrollOverlaySrc).not.toContain('calmFooterText');
+  });
+
+  it('9) Round 3 Real-Pixel QA Surgical Fixes (Lane C H-1..H-3, M-1..M-2, L-1..L-4)', () => {
+    setLanguagePref('ko');
+    const nowMs = kstMs(2027, 1, 1, 22, 0);
+    const store = createPhase1RaisingStore({ storage: createMemKV(), now: () => nowMs });
+
+    // [H-1] dark.surface.nightScrim >= 0.68 alpha + 12-step top micro-feather + 10-step bottom micro-feather (0px banding)
+    expect(MIDS_COLORS.dark.surface.nightScrim.alpha).toBeGreaterThanOrEqual(0.68);
+    expect(MIDS_COLORS.dark.surface.nightScrim.hex).toBe('rgba(24, 19, 16, 0.68)');
+    const ritualSrc = readFileSync(path.join(MOBILE_SRC, 'screens/phase2/NightInkstoneRitualView.tsx'), 'utf8');
+    const ritualHtml = renderToStaticMarkup(
+      React.createElement(NightInkstoneRitualView, {
+        raisingState: store.getState(),
+        selectedStone: 'celadon',
+        themeMode: 'dark',
+        locale: 'ko',
+        onSelectStone: () => undefined,
+        onCompleteRitual: () => undefined,
+        onBackToMaru: () => undefined,
+      }),
+    );
+    const slumberHtml = renderToStaticMarkup(
+      React.createElement(NightHanjiSlumberView, {
+        raisingState: store.getState(),
+        entry: {
+          dateKey: '2027-01-01',
+          stoneId: 'celadon',
+          grindStrokes: 1,
+          whisperText: '',
+          ambientId: 'quiet',
+          linkedFriendId: null,
+          linkedDestinationId: null,
+          createdAtMs: nowMs,
+        },
+        themeMode: 'dark',
+        locale: 'ko',
+        onSelectAmbient: () => undefined,
+        onBackToMaru: () => undefined,
+      }),
+    );
+    expect(ritualHtml).toContain('data-testid="phase2-night-status-feather-12"');
+    expect(ritualHtml).toContain('data-testid="phase2-night-bottom-feather"');
+    expect(ritualSrc).toContain('textShadowColor');
+    expect(slumberHtml).toContain('data-testid="phase2-slumber-status-feather-12"');
+    expect(slumberHtml).toContain('data-testid="phase2-slumber-bottom-feather"');
+
+    // [H-2] HanjiDreamPostcardSheet removes permanent double-border sealLandingRing (0 static outer ring around sealStampBox)
+    const postcardSrc = readFileSync(path.join(MOBILE_SRC, 'raising/HanjiDreamPostcardSheet.tsx'), 'utf8');
+    expect(postcardSrc).not.toContain('styles.sealLandingRing');
+    const postcardHtml = renderToStaticMarkup(
+      React.createElement(HanjiDreamPostcardSheet, {
+        raisingState: store.getState(),
+        nowMs,
+        tzOffsetMin: 540,
+        locale: 'ko',
+        onBackToMaru: () => undefined,
+      }),
+    );
+    expect(postcardHtml).not.toContain('data-testid="phase9-seal-ring"');
+
+    // [H-3] Rain & snow points start strictly below shoji lintel (cyPx >= 448) + courtyardClip applied to rain & snow
+    for (const pt of MARU_WEATHER_RAIN_ART_POINTS) {
+      expect(pt.cyPx).toBeGreaterThanOrEqual(448);
+    }
+    for (const pt of MARU_WEATHER_SNOW_ART_POINTS) {
+      expect(pt.cyPx).toBeGreaterThanOrEqual(448);
+    }
+    const ambientSrc = readFileSync(path.join(MOBILE_SRC, 'screens/phase2/AmbientCraftLayers.tsx'), 'utf8');
+    expect(ambientSrc).toContain('phase2-maru-rain-courtyard-clip');
+    expect(ambientSrc).toContain('phase2-maru-snow-courtyard-clip');
+
+    // [M-1, M-2, L-1] RefreshmentCareSheet active medallion distinct tint (not #FFFDF9), careSub allows 2 lines & concise copy
+    const careSrc = readFileSync(path.join(MOBILE_SRC, 'screens/phase1/RefreshmentCareSheet.tsx'), 'utf8');
+    expect(careSrc).toContain("getMidsCharTint('poksom', mode)");
+    expect(careSrc).not.toMatch(/styles\.careSub[\s\S]{0,40}numberOfLines=\{1\}/);
+    const raisingJson = readFileSync(path.join(MOBILE_SRC, 'raising/raisingContent.data.json'), 'utf8');
+    expect(raisingJson).not.toContain('\uB465\uADFC \uADC0 \uC0AC\uC774\uB97C \uAC00\uB9CC\uD788 \uC4F0\uB2E4\uB4EC\uAE30');
+
+    // [L-2, L-3, L-4] sealBleedRing radius 14, Archive full-width meta row, Growth frieze rounded corners
+    const livingSrc = readFileSync(path.join(MOBILE_SRC, 'raising/LivingStagingOverlay.tsx'), 'utf8');
+    expect(livingSrc).not.toMatch(/sealBleedRing:\s*\{[\s\S]{0,80}borderRadius:\s*6/);
+    const growthSrc = readFileSync(path.join(MOBILE_SRC, 'screens/phase1/GrowthBranchesView.tsx'), 'utf8');
+    expect(growthSrc).toMatch(/friezeImg:\s*\{[\s\S]{0,80}borderRadius:\s*MIDS_RADIUS\.chip/);
   });
 });

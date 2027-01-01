@@ -118,6 +118,13 @@ function makeAnimValue(initial: number): Animated.Value | null {
   return new Animated.Value(initial);
 }
 
+const NIGHT_TOP_FEATHER_STEPS = [
+  0.72, 0.66, 0.6, 0.54, 0.48, 0.42, 0.36, 0.3, 0.24, 0.18, 0.12, 0.06,
+] as const;
+const NIGHT_BOTTOM_FEATHER_STEPS = [
+  0.06, 0.12, 0.18, 0.25, 0.32, 0.4, 0.48, 0.56, 0.64, 0.72,
+] as const;
+
 export function NightInkstoneRitualView({
   raisingState,
   selectedStone,
@@ -544,7 +551,7 @@ export function NightInkstoneRitualView({
         accessibilityIgnoresInvertColors
       />
 
-      {/* Night Ink 다크모드 야간 감광 베일 & 상단 흰색 상태바 아이콘 대비 보호 4단 소프트 페더 스크림 (AAA >= 15:1 · 0px 경계선) */}
+      {/* Round 3 H-1: Deep Cozy Attic Night veil (0.68) + 12-step top micro-feather (delta<=0.06, 0px banding) + 10-step bottom micro-feather */}
       {theme.mode === 'dark' && (
         <>
           <View
@@ -562,33 +569,43 @@ export function NightInkstoneRitualView({
           >
             <View
               style={{
-                height: topOffset,
+                height: topOffset + 12,
                 backgroundColor: theme.colors.surface.nightStatusBarScrim.hex,
               }}
             />
+            {NIGHT_TOP_FEATHER_STEPS.map((bandOpacity, idx) => (
+              <View
+                key={idx}
+                style={{
+                  height: 10,
+                  backgroundColor: theme.colors.surface.nightStatusBarScrim.hex,
+                  opacity: bandOpacity,
+                }}
+                testID={`phase2-night-status-feather-${idx + 1}`}
+              />
+            ))}
+          </View>
+          <View
+            pointerEvents="none"
+            style={styles.nightBottomFeatherScrim}
+            testID="phase2-night-bottom-feather"
+          >
+            {NIGHT_BOTTOM_FEATHER_STEPS.map((bandOpacity, idx) => (
+              <View
+                key={idx}
+                style={{
+                  height: 16,
+                  backgroundColor: theme.colors.surface.nightStatusBarScrim.hex,
+                  opacity: bandOpacity,
+                }}
+              />
+            ))}
             <View
               style={{
-                height: 12,
+                height: Math.max(16, bottomOffset),
                 backgroundColor: theme.colors.surface.nightStatusBarScrim.hex,
-                opacity: 0.56,
+                opacity: 0.68,
               }}
-              testID="phase2-night-status-feather-1"
-            />
-            <View
-              style={{
-                height: 14,
-                backgroundColor: theme.colors.surface.nightStatusBarScrim.hex,
-                opacity: 0.28,
-              }}
-              testID="phase2-night-status-feather-2"
-            />
-            <View
-              style={{
-                height: 16,
-                backgroundColor: theme.colors.surface.nightStatusBarScrim.hex,
-                opacity: 0.11,
-              }}
-              testID="phase2-night-status-feather-3"
             />
           </View>
         </>
@@ -788,7 +805,10 @@ export function NightInkstoneRitualView({
                   <KText
                     style={[
                       styles.stoneLabelText,
-                      { color: theme.colors.ink.secondary.hex },
+                      {
+                        color: theme.colors.ink.secondary.hex,
+                        textShadowColor: theme.colors.surface.paper.hex,
+                      },
                       isSelected && [styles.stoneLabelTextActive, { color: theme.colors.ink.primary.hex }],
                     ]}
                     numberOfLines={1}
@@ -1013,7 +1033,14 @@ const styles = StyleSheet.create({
     top: 0,
     left: 0,
     right: 0,
-    zIndex: 5,
+    zIndex: 4,
+  },
+  nightBottomFeatherScrim: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    zIndex: 4,
   },
   topRibbonWrap: {
     position: 'absolute',
@@ -1117,6 +1144,8 @@ const styles = StyleSheet.create({
     fontWeight: MIDS_TYPOGRAPHY.micro.fontWeight,
     color: DEFAULT_LIGHT_COLORS.ink.secondary.hex,
     textAlign: 'center',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
   },
   stoneLabelTextActive: {
     fontWeight: '700',

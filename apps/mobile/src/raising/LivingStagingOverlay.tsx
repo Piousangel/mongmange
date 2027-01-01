@@ -1471,7 +1471,7 @@ function buildLivingOverlayStyles(mode: MidsThemeMode) {
       position: 'absolute',
       width: 56,
       height: 56,
-      borderRadius: 6,
+      borderRadius: MIDS_RADIUS.seal,
       borderWidth: 1.5,
       borderColor: c.accent.vermilion.hex,
       backgroundColor: c.ambient.sealBleedWash.hex,
