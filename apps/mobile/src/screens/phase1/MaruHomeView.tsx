@@ -37,22 +37,30 @@ import {
 } from '../../raising';
 import { DiurnalAtmosphereBreathLayer, MaruPetLivingOverlay } from '../../raising/LivingStagingOverlay';
 import { useLivingMotion } from '../../raising/useLivingMotion';
-import { DioramaStageHost, clampParallaxOffset } from '../../ui/motion/DioramaStageHost';
 import {
-  R4_DIORAMA_DIMENSIONS,
+  DIORAMA_PARALLAX_SPRING_CONFIG,
+  DioramaStageHost,
+  clampParallaxOffset,
+} from '../../ui/motion/DioramaStageHost';
+import type { DioramaStageId } from '../../ui/motion/MotionAssetManifest';
+import {
+  PHASE_B_MARU_TEACUP_RING_POINT,
+  PHASE_B_PORTRAIT_DIMENSIONS,
   getR4DioramaStageLayers,
+  mapPhaseBPointToCoverViewport,
 } from '../../ui/motion/dioramaR4Assets';
+import {
+  safeCancelAnimation,
+  safeWithSpring,
+  useSafeSharedValue,
+} from '../../ui/motion/reanimatedSafe';
 import { KText, SANS, SERIF, track } from '../../ui/type';
 import { MongmangOssIcon, type MongmangOssIconName } from '../../ui/v4/MongmangOssIcons';
 import { PlushPressable } from '../../ui/v4/PlushPressable';
 import { SmoothScrimGradient } from '../../ui/v4/SmoothScrimGradient';
-import {
-  MARU_STEAM_ART_POINTS,
-  MaruAmbientCraftLayer,
-} from '../phase2/AmbientCraftLayers';
-import { mapArtPointToCoverViewport } from '../phase2/phase2Assets';
-import { phase2Sensory } from '../phase2/phase2Sensory';
+import { MaruAmbientCraftLayer } from '../phase2/AmbientCraftLayers';
 import { getPhase1SceneSource } from './phase1Assets';
+import { phase2Sensory } from '../phase2/phase2Sensory';
 import { localizeCastName, localizeVisitorGreeting } from './phase1LocaleText';
 
 export interface MaruHomeViewProps {
@@ -70,6 +78,7 @@ export interface MaruHomeViewProps {
   readonly isFirstVisit?: boolean;
   readonly reduceMotion?: boolean;
   readonly quiet?: boolean;
+  readonly quietRestMode?: boolean;
   readonly audioEnabled?: boolean;
   readonly hapticsEnabled?: boolean;
   readonly themeMode?: MidsThemeMode;
@@ -146,6 +155,42 @@ const WEATHER_ICON_NAME: Readonly<Record<ManualWeatherMood, MongmangOssIconName>
 
 const WARMTH_SLOTS = Array.from({ length: HEART_WARMTH_MAX }, (_, idx) => idx);
 
+/** Resolves 3-TOD Maru stage ID: morning (06-16) / sunset (17-20) / night (21-05 or dark) / rain. */
+export function resolveMaruStageId(input: {
+  readonly weatherMood?: ManualWeatherMood;
+  readonly themeMode?: MidsThemeMode;
+  readonly diurnalHourOrPhase?: number | string;
+}): DioramaStageId {
+  if (input.themeMode === 'dark') return 'maru-night';
+  const phase = input.diurnalHourOrPhase;
+  if (typeof phase === 'number' && Number.isFinite(phase)) {
+    const h = ((Math.floor(phase) % 24) + 24) % 24;
+    if (h >= 21 || h < 6) return 'maru-night';
+    if (h >= 17) return 'maru-sunset';
+  } else if (typeof phase === 'string') {
+    const normalized = phase.toLowerCase();
+    if (
+      normalized === 'night' ||
+      normalized === 'night_ritual' ||
+      normalized === 'night_slumber' ||
+      normalized === 'midnight' ||
+      normalized === 'dawn'
+    ) {
+      return 'maru-night';
+    }
+    if (
+      normalized === 'sunset' ||
+      normalized === 'dusk' ||
+      normalized === 'twilight' ||
+      normalized === 'evening'
+    ) {
+      return 'maru-sunset';
+    }
+  }
+  if (input.weatherMood === 'rain') return 'maru-rain';
+  return 'maru-day';
+}
+
 /** returnWelcome identification key for synchronizing tap-dismiss across visitor/non-visitor states */
 export function getReturnWelcomeKey(welcome: ReturnWelcomeMessage | null | undefined): string | null {
   if (!welcome) return null;
@@ -165,6 +210,7 @@ export function MaruHomeView({
   isFirstVisit = false,
   reduceMotion = false,
   quiet = false,
+  quietRestMode = false,
   audioEnabled = true,
   hapticsEnabled = true,
   themeMode = 'light',
@@ -190,10 +236,8 @@ export function MaruHomeView({
 }: MaruHomeViewProps) {
   const [dismissedWelcomeKey, setDismissedWelcomeKey] = useState<string | null>(null);
   const [weatherRibbonOpen, setWeatherRibbonOpen] = useState<boolean>(false);
-  const [parallaxOffset, setParallaxOffset] = useState<{ readonly x: number; readonly y: number }>({
-    x: 0,
-    y: 0,
-  });
+  const parallaxXShared = useSafeSharedValue<number>(0);
+  const parallaxYShared = useSafeSharedValue<number>(0);
   const [petThrottleBox] = useState<{ lastAt: number }>(() => ({ lastAt: 0 }));
   const insets = useSafeAreaInsets();
   const dims = useWindowDimensions();
@@ -222,10 +266,13 @@ export function MaruHomeView({
     if (quiet || overlayOpen) {
       setWeatherRibbonOpen(false);
     }
-    if (quiet || reduceMotion) {
-      setParallaxOffset({ x: 0, y: 0 });
+    if (quiet || quietRestMode || reduceMotion) {
+      safeCancelAnimation(parallaxXShared);
+      safeCancelAnimation(parallaxYShared);
+      parallaxXShared.value = 0;
+      parallaxYShared.value = 0;
     }
-  }, [quiet, overlayOpen, reduceMotion]);
+  }, [quiet, quietRestMode, overlayOpen, reduceMotion, parallaxXShared, parallaxYShared]);
 
   const activeChoreographer = choreographer ?? ritualChoreographer;
   const livingMotion = useLivingMotion({
@@ -244,8 +291,16 @@ export function MaruHomeView({
   const petAnchorX = Math.round(petZoneBounds.x + petZoneBounds.width * 0.5);
   const petAnchorY = Math.round(petZoneBounds.y + petZoneBounds.height * 0.52);
 
-  // Teacup anchor on soban for first-visit 1-gesture warm ring (M3-01)
-  const teaCupPt = mapArtPointToCoverViewport(MARU_STEAM_ART_POINTS[0]!, viewportW, viewportH);
+  // PIL-measured soban teacup/tangerine anchor on Phase B 1080x1920 maru (clamped safely inside viewport)
+  const rawTeaCupPt = mapPhaseBPointToCoverViewport(
+    PHASE_B_MARU_TEACUP_RING_POINT,
+    viewportW,
+    viewportH,
+  );
+  const teaCupPt = {
+    x: Math.max(28, Math.min(viewportW - 28, rawTeaCupPt.x)),
+    y: Math.max(120, Math.min(viewportH - 140, rawTeaCupPt.y)),
+  };
 
   const [careSyncBox] = useState<{ prev: number; trigger: () => void }>(() => ({
     prev: carePulseKey,
@@ -336,19 +391,35 @@ export function MaruHomeView({
 
   const handleDirectMaruPet = (lx: number, ly: number) => {
     livingMotion.triggerPet(petZoneBounds.x + lx, petZoneBounds.y + ly, petZoneBounds, true);
-    if (!quiet && !reduceMotion) {
+    if (!quiet && !quietRestMode && !reduceMotion) {
       const normX = (lx / Math.max(1, petZoneBounds.width) - 0.5) * 2;
       const normY = (ly / Math.max(1, petZoneBounds.height) - 0.5) * 2;
-      setParallaxOffset({
-        x: clampParallaxOffset(normX * 4),
-        y: clampParallaxOffset(normY * 4),
-      });
+      parallaxXShared.value = safeWithSpring(
+        clampParallaxOffset(normX * 4),
+        DIORAMA_PARALLAX_SPRING_CONFIG,
+      );
+      parallaxYShared.value = safeWithSpring(
+        clampParallaxOffset(normY * 4),
+        DIORAMA_PARALLAX_SPRING_CONFIG,
+      );
     }
     if (!onPetMongmangi) return;
     const nowTs = Date.now();
     if (nowTs - petThrottleBox.lastAt < 420) return;
     petThrottleBox.lastAt = nowTs;
     onPetMongmangi();
+  };
+
+  const handleReleaseMaruParallax = () => {
+    if (quiet || quietRestMode || reduceMotion) {
+      safeCancelAnimation(parallaxXShared);
+      safeCancelAnimation(parallaxYShared);
+      parallaxXShared.value = 0;
+      parallaxYShared.value = 0;
+      return;
+    }
+    parallaxXShared.value = safeWithSpring(0, DIORAMA_PARALLAX_SPRING_CONFIG);
+    parallaxYShared.value = safeWithSpring(0, DIORAMA_PARALLAX_SPRING_CONFIG);
   };
 
   const handleCycleCourtyardWeather = () => {
@@ -394,12 +465,11 @@ export function MaruHomeView({
     }
   };
 
-  const maruStageId =
-    weatherMood === 'rain'
-      ? 'maru-rain'
-      : midsTheme.mode === 'dark'
-        ? 'maru-night'
-        : 'maru-day';
+  const maruStageId = resolveMaruStageId({
+    weatherMood,
+    themeMode: midsTheme.mode,
+    diurnalHourOrPhase,
+  });
 
   return (
     <View style={styles.root} testID="phase1-maru-home">
@@ -407,10 +477,11 @@ export function MaruHomeView({
         stageId={maruStageId}
         staticSource={getPhase1SceneSource('maru_friends')}
         layeredSources={getR4DioramaStageLayers(maruStageId)}
-        sourceDimensions={R4_DIORAMA_DIMENSIONS}
-        parallaxOffset={parallaxOffset}
+        sourceDimensions={PHASE_B_PORTRAIT_DIMENSIONS}
+        parallaxXShared={parallaxXShared}
+        parallaxYShared={parallaxYShared}
         reduceMotion={reduceMotion}
-        quietRestMode={quiet}
+        quietRestMode={quietRestMode || quiet}
         crisisHalted={quiet}
         testID="v4-stage-maru-home"
       />
@@ -438,6 +509,21 @@ export function MaruHomeView({
         reduceMotionOverride={reduceMotion}
         themeMode={midsTheme.mode}
       />
+
+      {/* v4.1 Phase B Cold-Eye tip: subtle top 24% warm dark scrim over bright morning sunlit shoji for HUD readability */}
+      {maruStageId === 'maru-day' && (
+        <SmoothScrimGradient
+          direction="top-to-bottom"
+          color={MIDS_COLORS.dark.surface.nightStatusBarScrim.hex}
+          fromOpacity={0.38}
+          toOpacity={0}
+          stopCount={16}
+          width={viewportW}
+          height={Math.round(viewportH * 0.24)}
+          style={styles.topFeatherHost}
+          testID="v41-maru-morning-top-scrim"
+        />
+      )}
 
       {/* v4 Phase A: Continuous >=16-stop GPU SmoothScrimGradient edge scrims (0 stepped-View bands, 0px horizontal seam) */}
       <SmoothScrimGradient
@@ -491,6 +577,8 @@ export function MaruHomeView({
             const ly = evt?.nativeEvent?.locationY ?? petZoneBounds.height * 0.5;
             handleDirectMaruPet(lx, ly);
           }}
+          onResponderRelease={handleReleaseMaruParallax}
+          onResponderTerminate={handleReleaseMaruParallax}
           style={[
             styles.maruPetZone,
             {
@@ -508,6 +596,7 @@ export function MaruHomeView({
               const ly = evt?.nativeEvent?.locationY ?? petZoneBounds.height * 0.5;
               handleDirectMaruPet(lx, ly);
             }}
+            onPressOut={handleReleaseMaruParallax}
             style={styles.maruPetTouchFill}
             accessibilityRole="button"
             accessibilityLabel={t('home.mong.pet')}

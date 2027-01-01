@@ -78,6 +78,7 @@ export interface NightInkstoneRitualViewProps {
   readonly initialWhisperText?: string;
   readonly initialShowK3?: boolean;
   readonly quiet?: boolean;
+  readonly quietRestMode?: boolean;
   readonly reduceMotion?: boolean;
   readonly audioEnabled?: boolean;
   readonly hapticsEnabled?: boolean;
@@ -128,6 +129,7 @@ export function NightInkstoneRitualView({
   initialWhisperText = '',
   initialShowK3 = false,
   quiet = false,
+  quietRestMode = false,
   reduceMotion = false,
   audioEnabled = true,
   hapticsEnabled = true,
@@ -544,7 +546,7 @@ export function NightInkstoneRitualView({
         stageId="inkstone-ritual"
         staticSource={getPhase2SceneSource('night_ritual')}
         reduceMotion={reduceMotion}
-        quietRestMode={effectiveQuiet}
+        quietRestMode={quietRestMode || effectiveQuiet}
         crisisHalted={livingMotion.crisisHalted || showK3Overlay}
         testID="v4-stage-inkstone-ritual"
       />

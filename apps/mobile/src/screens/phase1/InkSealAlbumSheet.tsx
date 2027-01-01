@@ -32,7 +32,10 @@ import {
   HanjiPageUnfoldStage,
   SealStampLivingOverlay,
 } from '../../raising/LivingStagingOverlay';
-import { getR4MacroArtSource } from '../../ui/motion/dioramaR4Assets';
+import {
+  resolvePhaseBSealCraftSource,
+  type PhaseBSealCraftSlot,
+} from '../../ui/motion/dioramaR4Assets';
 import { KText, SANS, SERIF, track } from '../../ui/type';
 import { getHanjiDepthStyles } from '../phase2/AmbientCraftLayers';
 import { phase2Sensory } from '../phase2/phase2Sensory';
@@ -184,6 +187,12 @@ export function InkSealAlbumSheet({
 
   const selectedSpec = INK_SEALS_CATALOG[selectedId];
   const selectedUnlocked = inkSeals.unlockedAtById[selectedId] !== undefined;
+  const selectedSealCraftSlot: PhaseBSealCraftSlot =
+    selectedSpec.category === 'outing'
+      ? 'tangerine'
+      : selectedSpec.category === 'night'
+        ? 'lantern_moon'
+        : 'mongmangi';
   const selectedTitle = getInkSealTitle(selectedSpec, activeLocale);
   const selectedLine = quiet
     ? t('phase4.seals.quietNote')
@@ -238,7 +247,7 @@ export function InkSealAlbumSheet({
         >
         <View style={styles.craftVignetteWrap} testID="v41-seal-craft-vignette">
           <Image
-            source={getR4MacroArtSource('macro_tangerine_seal')}
+            source={resolvePhaseBSealCraftSource(selectedSealCraftSlot)}
             style={styles.craftVignetteImage}
             resizeMode="cover"
             accessibilityIgnoresInvertColors
@@ -396,6 +405,16 @@ export function InkSealAlbumSheet({
               ]}
               testID="phase4-seal-detail-emblem"
             >
+              <Image
+                source={resolvePhaseBSealCraftSource(selectedSealCraftSlot)}
+                style={[
+                  styles.detailEmblemCraftImg,
+                  !selectedUnlocked && styles.detailEmblemCraftImgLocked,
+                ]}
+                resizeMode="cover"
+                accessibilityIgnoresInvertColors
+                testID="v41-seal-badge-crop"
+              />
               <KText
                 style={[
                   styles.detailEmblemGlyph,
@@ -516,7 +535,9 @@ function createSealAlbumStyles(mode: MidsThemeMode) {
     },
     craftVignetteWrap: {
       width: '100%',
-      height: 148,
+      aspectRatio: 16 / 10,
+      minHeight: 168,
+      maxHeight: 204,
       borderRadius: MIDS_RADIUS.squircle,
       borderCurve: 'continuous',
       borderWidth: 1,
@@ -649,6 +670,18 @@ function createSealAlbumStyles(mode: MidsThemeMode) {
       alignItems: 'center',
       justifyContent: 'center',
       flexShrink: 0,
+      overflow: 'hidden',
+      elevation: 0,
+    },
+    detailEmblemCraftImg: {
+      position: 'absolute',
+      width: 44,
+      height: 44,
+      opacity: 0.42,
+      transform: [{ scale: 1.3 }],
+    },
+    detailEmblemCraftImgLocked: {
+      opacity: 0.16,
     },
     detailEmblemLocked: {
       backgroundColor: colors.surface.inkwell.hex,

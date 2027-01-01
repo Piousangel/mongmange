@@ -1076,6 +1076,7 @@ export function Phase1RaisingShell({
               isFirstVisit={isFirstVisitOnMaru}
               reduceMotion={effectiveReduceMotion}
               quiet={effectiveQuiet}
+              quietRestMode={quietRestMode}
               audioEnabled={effectiveAudioEnabled}
               hapticsEnabled={effectiveHapticsEnabled}
               themeMode={resolvedDayThemeMode}
@@ -1220,6 +1221,7 @@ export function Phase1RaisingShell({
             outingArchive={raising.state.outingArchive}
             initialDestination={postcardDest}
             quiet={effectiveQuiet}
+            quietRestMode={quietRestMode}
             reduceMotion={effectiveReduceMotion}
             audioEnabled={effectiveAudioEnabled}
             hapticsEnabled={effectiveHapticsEnabled}
@@ -1342,6 +1344,7 @@ export function Phase1RaisingShell({
             initialWhisperText={initialNightWhisper}
             initialShowK3={initialShowK3}
             quiet={effectiveQuiet}
+            quietRestMode={quietRestMode}
             reduceMotion={effectiveReduceMotion}
             audioEnabled={effectiveAudioEnabled}
             hapticsEnabled={effectiveHapticsEnabled}
@@ -1373,6 +1376,7 @@ export function Phase1RaisingShell({
               }
             }
             quiet={effectiveQuiet}
+            quietRestMode={quietRestMode}
             reduceMotion={effectiveReduceMotion}
             audioEnabled={effectiveAudioEnabled}
             hapticsEnabled={effectiveHapticsEnabled}

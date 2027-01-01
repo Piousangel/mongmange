@@ -2,7 +2,7 @@
 // - Uses real react-native-reanimated UI-thread hooks & worklets on iOS/Android/Web and mocked Vitest suites.
 // - Falls back cleanly to deterministic pure-React hooks in non-Reanimated Node Vitest suites
 //   without breaking React Rules of Hooks (deterministic module-load selection).
-import { useRef, type ComponentType } from 'react';
+import { useState, type ComponentType } from 'react';
 import { View, type ViewProps, type ViewStyle } from 'react-native';
 import { optionalModule } from '../../lib/optionalModule';
 
@@ -49,11 +49,8 @@ export const ReanimatedView: ComponentType<ViewProps> =
   (hasFullReanimated ? rawReanimated?.default?.View ?? rawReanimated?.View : undefined) ?? View;
 
 function useFallbackSharedValue<T>(initial: T): SafeSharedValue<T> {
-  const ref = useRef<SafeSharedValue<T> | null>(null);
-  if (ref.current === null) {
-    ref.current = { value: initial };
-  }
-  return ref.current;
+  const [shared] = useState<SafeSharedValue<T>>(() => ({ value: initial }));
+  return shared;
 }
 
 function useFallbackAnimatedStyle(updater: () => ViewStyle): ViewStyle {

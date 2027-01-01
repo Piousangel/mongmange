@@ -30,7 +30,7 @@ import {
 import { DiurnalAtmosphereBreathLayer } from '../../raising/LivingStagingOverlay';
 import { DioramaStageHost } from '../../ui/motion/DioramaStageHost';
 import {
-  R4_DIORAMA_DIMENSIONS,
+  PHASE_B_PORTRAIT_DIMENSIONS,
   getR4DioramaStageLayers,
 } from '../../ui/motion/dioramaR4Assets';
 import { KText, SANS, SERIF, track } from '../../ui/type';
@@ -52,6 +52,7 @@ export interface NightHanjiSlumberViewProps {
   readonly entry: NightRitualEntry;
   readonly initialTimerPopoverOpen?: boolean;
   readonly quiet?: boolean;
+  readonly quietRestMode?: boolean;
   readonly reduceMotion?: boolean;
   readonly audioEnabled?: boolean;
   readonly hapticsEnabled?: boolean;
@@ -88,6 +89,7 @@ export function NightHanjiSlumberView({
   entry,
   initialTimerPopoverOpen = false,
   quiet = false,
+  quietRestMode = false,
   reduceMotion = false,
   audioEnabled = true,
   hapticsEnabled = true,
@@ -172,9 +174,9 @@ export function NightHanjiSlumberView({
         stageId="maru-night"
         staticSource={getPhase2SceneSource('night_slumber')}
         layeredSources={getR4DioramaStageLayers('maru-night')}
-        sourceDimensions={R4_DIORAMA_DIMENSIONS}
+        sourceDimensions={PHASE_B_PORTRAIT_DIMENSIONS}
         reduceMotion={reduceMotion}
-        quietRestMode={quiet}
+        quietRestMode={quietRestMode || quiet}
         crisisHalted={quiet}
         testID="v4-stage-night-slumber"
       />

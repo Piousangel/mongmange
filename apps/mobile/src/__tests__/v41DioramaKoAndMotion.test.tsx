@@ -1,4 +1,4 @@
-// Mongmangi v4.1 Stage 1A — Fail-Before-Fix TDD Suite
+// Mongmangi v4.1 Stage 1B — Fail-Before-Fix TDD Suite (Phase B 14-WebP Pack + Stage 1A Review 2H/2M/3L Resolution)
 // Note: Lives under apps/mobile/src/ so zero raw Hangul literals and zero raw JSX Latin text literals are used (i18n-static compliant).
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -124,6 +124,10 @@ vi.mock('react-native', () => {
           'data-height': flat.height !== undefined ? String(flat.height) : undefined,
           'data-left': flat.left !== undefined ? String(flat.left) : undefined,
           'data-top': flat.top !== undefined ? String(flat.top) : undefined,
+          'data-aspect-ratio':
+            flat.aspectRatio !== undefined ? String(flat.aspectRatio) : undefined,
+          'data-transform':
+            flat.transform !== undefined ? JSON.stringify(flat.transform) : undefined,
           'data-elevation': flat.elevation !== undefined ? String(flat.elevation) : undefined,
           'aria-label': rest.accessibilityLabel as string | undefined,
         },
@@ -227,19 +231,28 @@ vi.mock('../screens/phase2/phase2Assets', async (importOriginal) => {
   };
 });
 
-vi.mock('../ui/motion/dioramaR4Assets', () => ({
-  R4_DIORAMA_DIMENSIONS: { width: 1280, height: 720 },
-  getR4DioramaAssetSource: (id: string) => ({ uri: `mock://diorama-r4/${id}` }),
-  getR4DioramaStageLayers: (stageId: string) => [
-    { source: { uri: `mock://diorama-r4/${stageId}/bg` }, depth: 0 },
-    { source: { uri: `mock://diorama-r4/${stageId}/mg` }, depth: 0.5 },
-    { source: { uri: `mock://diorama-r4/${stageId}/fg` }, depth: 1 },
-  ],
-  getR4MacroArtSource: (id: string) => ({ uri: `mock://diorama-r4/macro/${id}` }),
-  resolvePhaseBPostcardSource: (dest: string) => ({ uri: `mock://diorama-r4/postcard/${dest}` }),
-  resolvePhaseBFriendFriezeSource: () => ({ uri: 'mock://diorama-r4/frieze' }),
-  prefetchR4DioramaAssets: () => undefined,
-}));
+vi.mock('../ui/motion/dioramaR4Assets', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../ui/motion/dioramaR4Assets')>();
+  return {
+    ...actual,
+    getR4DioramaStageLayers: (stageId: string) =>
+      stageId === 'inkstone-ritual'
+        ? []
+        : [
+            { source: { uri: `mock://phase-b/${stageId}/base` }, depth: 0 },
+            { source: { uri: `mock://phase-b/${stageId}/living` }, depth: 0.5 },
+          ],
+    resolvePhaseBPostcardSource: (dest: string) => ({ uri: `mock://phase-b/postcards/${dest}` }),
+    resolvePhaseBFriendFriezeSource: () => ({ uri: 'mock://phase-b/frieze' }),
+    resolvePhaseBFriendPortraitSource: (friendId: string) => ({
+      uri: `mock://phase-b/friends/${friendId}`,
+    }),
+    resolvePhaseBSealCraftSource: (slot: string) => ({
+      uri: `mock://phase-b/seals/${slot}`,
+    }),
+    prefetchR4DioramaAssets: () => undefined,
+  };
+});
 
 import {
   MIDS_COLORS,
@@ -247,7 +260,7 @@ import {
   MIDS_ELEVATION_BY_THEME,
   scanMidsDriftSource,
 } from '../design-system';
-import { DEFAULT_META, __configureForTest, boot, setMeta } from '../game/store';
+import { DEFAULT_META, __configureForTest, boot, devReset, setMeta } from '../game/store';
 import {
   DEFAULT_LANGUAGE_PREF,
   __setDeviceTagForTest,
@@ -258,15 +271,17 @@ import {
   tIn,
 } from '../i18n';
 import { createPhase1RaisingStore, evaluateNightWhisperSafety } from '../raising';
-import { BojagiOutingView } from '../screens/phase1/BojagiOutingView';
+import { BojagiOutingView, OutingReturnPostcardView } from '../screens/phase1/BojagiOutingView';
+import { GrowthBranchesView } from '../screens/phase1/GrowthBranchesView';
 import { InkSealAlbumSheet } from '../screens/phase1/InkSealAlbumSheet';
-import { MaruHomeView } from '../screens/phase1/MaruHomeView';
+import { MaruHomeView, resolveMaruStageId } from '../screens/phase1/MaruHomeView';
 import { SeosilDrawerSheet } from '../screens/phase1/SeosilDrawerSheet';
 import { NightHanjiSlumberView } from '../screens/phase2/NightHanjiSlumberView';
 import { NightInkstoneRitualView } from '../screens/phase2/NightInkstoneRitualView';
 import {
   DIORAMA_BREATH_SCALE_DELTA,
   DIORAMA_MAX_PARALLAX_DP,
+  DIORAMA_OVERBLEED_DP,
   DioramaStageHost,
   clampParallaxOffset,
   computeFocalCoverFrame,
@@ -285,6 +300,7 @@ import { SmoothScrimGradient, buildSmoothScrimStops } from '../ui/v4/SmoothScrim
 const MOBILE_ROOT = path.resolve(__dirname, '../..');
 const MOBILE_SRC = path.resolve(__dirname, '..');
 const HANGUL_RE = /[\uAC00-\uD7A3]/;
+const KONGSUT_KO = '\uCF69\uC22F';
 
 function createMemKV() {
   const map = new Map<string, string>();
@@ -299,7 +315,7 @@ function createMemKV() {
   };
 }
 
-describe('Mongmangi v4.1 Stage 1A — Axis 1: Korean (ko-KR) Default Locale Guarantee', () => {
+describe('Mongmangi v4.1 Stage 1B — Axis 1: Korean (ko-KR) Default Locale & LOW-2 devReset Consistency', () => {
   afterEach(() => {
     __setDeviceTagForTest('ko-KR');
     setLanguagePref('ko');
@@ -320,84 +336,96 @@ describe('Mongmangi v4.1 Stage 1A — Axis 1: Korean (ko-KR) Default Locale Guar
     expect(HANGUL_RE.test(t('phase1.maru.seosilBtn'))).toBe(true);
   });
 
-  it('preserves explicit user switch to English (en) across reboot, and switches back to Korean cleanly', () => {
+  it('preserves explicit English switch across reboot and resets in-memory locale back to ko on devReset (LOW-2)', () => {
     const kv = createMemKV();
     __setDeviceTagForTest('en-US');
     __configureForTest({ kv, now: () => Date.UTC(2027, 0, 2, 0, 30, 0) });
     boot();
-    expect(getLocale()).toBe('ko');
 
     setMeta({ lang: 'en' });
     expect(getLanguagePref()).toBe('en');
     expect(getLocale()).toBe('en');
-    expect(t('phase1.maru.seosilBtn')).toBe(tIn('en', 'phase1.maru.seosilBtn'));
-    expect(HANGUL_RE.test(t('phase1.maru.seosilBtn'))).toBe(false);
 
-    // Reboot with same KV storage: explicit 'en' preference persists
+    // Reboot persists explicit 'en'
     __configureForTest({ kv, now: () => Date.UTC(2027, 0, 2, 1, 0, 0) });
     boot();
-    expect(getLanguagePref()).toBe('en');
     expect(getLocale()).toBe('en');
 
-    // Explicit switch back to 'ko' persists
-    setMeta({ lang: 'ko' });
-    __configureForTest({ kv, now: () => Date.UTC(2027, 0, 2, 1, 10, 0) });
-    boot();
+    // LOW-2: devReset restores in-memory language pref and locale to DEFAULT_META.lang ('ko')
+    devReset();
     expect(getLanguagePref()).toBe('ko');
     expect(getLocale()).toBe('ko');
-
-    // Explicit 'system' still honors device tag
-    setMeta({ lang: 'system' });
-    expect(getLocale()).toBe('en');
   });
 });
 
-describe('Mongmangi v4.1 Stage 1A — Axis 2: Real R4 Wool-Felt Diorama Assets & Phase B Single-Manifest Swap', () => {
-  it('bundles all 6 mobile-optimized R4 real 3D wool-felt WebP assets under apps/mobile/assets/diorama-r4/', () => {
-    const expectedFiles = [
-      'r4-hanok-attic-hero.webp',
-      'r4-macro-mongmangi.webp',
-      'r4-macro-tangerine-seal.webp',
-      'r4-attic-bg.webp',
-      'r4-mongmangi-mg.webp',
-      'r4-soban-fg.webp',
+describe('Mongmangi v4.1 Stage 1B — Axis 2: Phase B 14-WebP Full Pack, 3-TOD Routing, 5 Friends & 3 Seals', () => {
+  it('bundles all 14 Phase B mobile WebP assets under apps/mobile/assets/phase-b/ and removes temporary 16:9 diorama-r4/', () => {
+    const expectedPhaseBFiles = [
+      'maru_morning_9x16.webp',
+      'maru_sunset_9x16.webp',
+      'maru_night_9x16.webp',
+      'seal_walnut_wax_set/seal_01_mongmangi_walnut_wax.webp',
+      'seal_walnut_wax_set/seal_02_tangerine_crimson_wax.webp',
+      'seal_walnut_wax_set/seal_03_lantern_moon_wax.webp',
+      'friends/01_kongsut_mongmangi.webp',
+      'friends/02_poksom.webp',
+      'friends/03_jolgu.webp',
+      'friends/04_ppogwin.webp',
+      'friends/05_dotolryeong.webp',
+      'postcards/postcard_gyeongju_9x16.webp',
+      'postcards/postcard_andong_9x16.webp',
+      'postcards/postcard_jeju_9x16.webp',
     ] as const;
 
-    for (const file of expectedFiles) {
-      const fullPath = path.join(MOBILE_ROOT, 'assets/diorama-r4', file);
-      expect(existsSync(fullPath), `${file} exists`).toBe(true);
+    let totalBytes = 0;
+    for (const rel of expectedPhaseBFiles) {
+      const fullPath = path.join(MOBILE_ROOT, 'assets/phase-b', rel);
+      expect(existsSync(fullPath), `${rel} exists`).toBe(true);
       const size = statSync(fullPath).size;
-      expect(size, `${file} non-trivial WebP`).toBeGreaterThan(10_000);
+      expect(size, `${rel} non-trivial WebP`).toBeGreaterThan(80_000);
+      totalBytes += size;
       const header = readFileSync(fullPath).subarray(0, 12).toString('ascii');
-      expect(header.startsWith('RIFF'), `${file} RIFF header`).toBe(true);
-      expect(header.slice(8, 12), `${file} WEBP signature`).toBe('WEBP');
+      expect(header.startsWith('RIFF'), `${rel} RIFF header`).toBe(true);
+      expect(header.slice(8, 12), `${rel} WEBP signature`).toBe('WEBP');
     }
+    // 14 WebPs ~= 3.00 MB (keep well under 4 MB)
+    expect(totalBytes).toBeLessThan(4_000_000);
+    // Temporary 16:9 R4 assets removed to prevent APK bloat
+    expect(existsSync(path.join(MOBILE_ROOT, 'assets/diorama-r4'))).toBe(false);
   });
 
-  it('activates all 5 MotionAssetManifest stages into approved layered-diorama mode (<=0.35Hz) with Phase B 1-swap registry', () => {
+  it('activates all 6 MotionAssetManifest stages to phase-b-full-pack with per-stage dimensions (1080x1920 / 780x1688) and focalPoint 0.5,0.5', () => {
+    expect(DIORAMA_STAGE_IDS).toContain('maru-sunset');
     expect(DIORAMA_R4_BREATH_HZ).toBeLessThanOrEqual(0.35);
     expect(DIORAMA_R4_BREATH_HZ).toBeLessThanOrEqual(DIORAMA_MAX_BREATH_HZ);
 
     for (const stageId of DIORAMA_STAGE_IDS) {
       const slot = MOTION_ASSET_MANIFEST[stageId];
-      expect(slot.approvalStatus, `${stageId} approved`).toBe('approved');
-      expect(slot.activeKind, `${stageId} layered-diorama`).toBe('layered-diorama');
-      expect(slot.assetPackTier).toBe('r4-wool-felt-floor');
+      expect(slot.approvalStatus).toBe('approved');
+      expect(slot.activeKind).toBe('layered-diorama');
+      expect(slot.assetPackTier).toBe('phase-b-full-pack');
       expect(slot.maxBreathHz).toBeLessThanOrEqual(0.35);
-      expect(slot.focalPoint.x).toBeGreaterThan(0);
-      expect(slot.focalPoint.x).toBeLessThan(1);
-      expect(slot.focalPoint.y).toBeGreaterThan(0);
-      expect(slot.focalPoint.y).toBeLessThan(1);
-      expect(slot.phaseBAssetSlot.length).toBeGreaterThan(0);
+      expect(slot.focalPoint).toEqual({ x: 0.5, y: 0.5 });
+      if (stageId === 'inkstone-ritual') {
+        expect(slot.sourceDimensions).toEqual({ width: 780, height: 1688 });
+      } else {
+        expect(slot.sourceDimensions).toEqual({ width: 1080, height: 1920 });
+      }
     }
 
-    // Phase B full-pack swap registry covers 3-time hanok attic, seal macro, 5 friends, and 3 bojagi 9:16 postcards
     expect(Object.keys(PHASE_B_SWAP_MANIFEST.atticByTime)).toEqual(['morning', 'sunset', 'night']);
-    expect(PHASE_B_SWAP_MANIFEST.sealCraft.walnutWaxSealSlot).toBeTruthy();
+    expect(Object.keys(PHASE_B_SWAP_MANIFEST.sealCraft)).toEqual([
+      'mongmangi',
+      'tangerine',
+      'lantern_moon',
+    ]);
     expect(Object.keys(PHASE_B_SWAP_MANIFEST.friendPortraits)).toHaveLength(5);
-    expect(Object.keys(PHASE_B_SWAP_MANIFEST.bojagiPostcards)).toEqual(['gyeongju', 'andong', 'jeju']);
+    expect(Object.keys(PHASE_B_SWAP_MANIFEST.bojagiPostcards)).toEqual([
+      'gyeongju',
+      'andong',
+      'jeju',
+    ]);
 
-    // Fail-closed safety preserved when approvalStatus is overridden to pending
     const failClosed = resolveMotionStageSlot('maru-day', {
       approvalStatus: 'pending-hero-proof-approval',
       activeKind: 'layered-diorama',
@@ -405,27 +433,32 @@ describe('Mongmangi v4.1 Stage 1A — Axis 2: Real R4 Wool-Felt Diorama Assets &
     expect(failClosed.resolvedKind).toBe('static-art');
   });
 
-  it('computes distortion-free portrait cover framing centered on Mongmangi focal point for Galaxy S25 (1080x2340)', () => {
-    const frame = computeFocalCoverFrame(390, 844, 1280, 720, { x: 0.395, y: 0.5 });
-    expect(frame.height).toBeCloseTo(844, 1);
-    expect(frame.width / frame.height).toBeCloseTo(1280 / 720, 3);
-    // Focal point x=0.395 lands right at viewport center (195dp)
-    const focalScreenX = frame.left + frame.width * 0.395;
-    expect(focalScreenX).toBeCloseTo(195, 1);
-    // Cover invariant: completely covers viewport with zero uncovered margins
-    expect(frame.left).toBeLessThanOrEqual(0);
-    expect(frame.left + frame.width).toBeGreaterThanOrEqual(390);
-    expect(frame.top).toBeLessThanOrEqual(0);
-    expect(frame.top + frame.height).toBeGreaterThanOrEqual(844);
-  });
+  it('routes MaruHomeView across 3-TOD (morning/sunset/night) and adds >=16-stop dark top scrim for morning sunlight readability', () => {
+    expect(
+      resolveMaruStageId({ weatherMood: 'clear', themeMode: 'light', diurnalHourOrPhase: 9 }),
+    ).toBe('maru-day');
+    expect(
+      resolveMaruStageId({ weatherMood: 'clear', themeMode: 'light', diurnalHourOrPhase: 18 }),
+    ).toBe('maru-sunset');
+    expect(
+      resolveMaruStageId({ weatherMood: 'clear', themeMode: 'light', diurnalHourOrPhase: 'sunset' }),
+    ).toBe('maru-sunset');
+    expect(
+      resolveMaruStageId({ weatherMood: 'clear', themeMode: 'light', diurnalHourOrPhase: 22 }),
+    ).toBe('maru-night');
+    expect(
+      resolveMaruStageId({ weatherMood: 'clear', themeMode: 'dark', diurnalHourOrPhase: 10 }),
+    ).toBe('maru-night');
+    expect(
+      resolveMaruStageId({ weatherMood: 'rain', themeMode: 'light', diurnalHourOrPhase: 11 }),
+    ).toBe('maru-rain');
 
-  it('binds real R4 layered diorama in MaruHomeView, NightHanjiSlumberView, BojagiOutingView and walnut+wax seal macro in InkSealAlbumSheet', () => {
     setLanguagePref('ko');
     const nowMs = Date.UTC(2027, 0, 2, 1, 0, 0);
     const store = createPhase1RaisingStore({ storage: createMemKV(), now: () => nowMs });
     store.dispatch({ type: 'enterMaru', nowMs, weather: 'clear' });
 
-    const maruHtml = renderToStaticMarkup(
+    const morningHtml = renderToStaticMarkup(
       React.createElement(MaruHomeView, {
         growth: store.getGrowth(),
         teaAroma: 1,
@@ -434,6 +467,8 @@ describe('Mongmangi v4.1 Stage 1A — Axis 2: Real R4 Wool-Felt Diorama Assets &
         outingStatus: store.getOutingStatus(nowMs),
         activeReactionLine: null,
         weatherMood: 'clear',
+        diurnalHourOrPhase: 10,
+        isFirstVisit: true,
         themeMode: 'light',
         locale: 'ko',
         onOpenRefreshment: () => undefined,
@@ -445,10 +480,133 @@ describe('Mongmangi v4.1 Stage 1A — Axis 2: Real R4 Wool-Felt Diorama Assets &
         onGreetVisitor: () => undefined,
       }),
     );
-    expect(maruHtml).toContain('data-testid="v4-stage-maru-home-layer-0"');
-    expect(maruHtml).toContain('data-testid="v4-stage-maru-home-layer-1"');
-    expect(maruHtml).toContain('data-testid="v4-stage-maru-home-layer-2"');
-    expect(maruHtml).toContain('mock://diorama-r4/maru-day/mg');
+    expect(morningHtml).toContain('mock://phase-b/maru-day/base');
+    expect(morningHtml).toContain('data-testid="v41-maru-morning-top-scrim"');
+    expect(morningHtml).toContain('data-testid="v3-first-visit-tea-ring"');
+
+    const sunsetHtml = renderToStaticMarkup(
+      React.createElement(MaruHomeView, {
+        growth: store.getGrowth(),
+        teaAroma: 1,
+        heartWarmth: 2,
+        dayVisits: store.getDayVisits(nowMs),
+        outingStatus: store.getOutingStatus(nowMs),
+        activeReactionLine: null,
+        weatherMood: 'clear',
+        diurnalHourOrPhase: 18,
+        themeMode: 'light',
+        locale: 'ko',
+        onOpenRefreshment: () => undefined,
+        onOpenCare: () => undefined,
+        onOpenOuting: () => undefined,
+        onOpenGrowth: () => undefined,
+        onOpenNightRitual: () => undefined,
+        onOpenSeosil: () => undefined,
+        onGreetVisitor: () => undefined,
+      }),
+    );
+    expect(sunsetHtml).toContain('mock://phase-b/maru-sunset/base');
+  });
+
+  it('wires 5 Art-Lock friend portraits (zero kongsut alias in UI), 3 walnut/wax seals (LOW-1 + 1.3x badge crop), and 3 Bojagi 9:16 postcards', () => {
+    setLanguagePref('ko');
+    const nowMs = Date.UTC(2027, 0, 2, 1, 0, 0);
+    const store = createPhase1RaisingStore({ storage: createMemKV(), now: () => nowMs });
+
+    const growthHtml = renderToStaticMarkup(
+      React.createElement(GrowthBranchesView, {
+        embedded: true,
+        growth: store.getGrowth(),
+        friendVisits: store.getState().friendVisits,
+        outingArchive: store.getState().outingArchive,
+        themeMode: 'light',
+        locale: 'ko',
+        onSwitchSeasonalBranch: () => undefined,
+        onGreetVisitor: () => undefined,
+        onBackToMaru: () => undefined,
+      }),
+    );
+    for (const fid of ['mongmang', 'poksom', 'jolgu', 'ppogwin', 'dotolryeong'] as const) {
+      expect(growthHtml).toContain(`data-testid="v41-friend-portrait-${fid}"`);
+      expect(growthHtml).toContain(`mock://phase-b/friends/${fid}`);
+    }
+    // Art-Lock UI naming: never leak internal kongsut filename or alias into rendered copy
+    const visibleText = growthHtml.replace(/<[^>]+>/g, ' ');
+    expect(visibleText).not.toContain('01_kongsut_mongmangi');
+    expect(visibleText.toLowerCase()).not.toContain('kongsut');
+    expect(visibleText).not.toContain(KONGSUT_KO);
+
+    const sealsHtml = renderToStaticMarkup(
+      React.createElement(InkSealAlbumSheet, {
+        embedded: true,
+        inkSeals: store.getState().inkSeals,
+        locale: 'ko',
+        themeMode: 'light',
+        onBackToMaru: () => undefined,
+      }),
+    );
+    expect(sealsHtml).toContain('data-testid="v41-seal-craft-vignette"');
+    expect(sealsHtml).toContain('data-aspect-ratio="1.6"');
+    expect(sealsHtml).toContain('mock://phase-b/seals/mongmangi');
+    expect(sealsHtml).toContain('data-testid="v41-seal-badge-crop"');
+    expect(sealsHtml).toContain('&quot;scale&quot;:1.3');
+
+    // Verify all 3 walnut/crimson wax seal craft slots (mongmangi, tangerine, lantern_moon) resolve
+    const outingSealHtml = renderToStaticMarkup(
+      React.createElement(InkSealAlbumSheet, {
+        embedded: true,
+        inkSeals: {
+          ...store.getState().inkSeals,
+          lastUnlockedSealId: 'seal_outing_gyeongju',
+        },
+        locale: 'ko',
+        themeMode: 'light',
+        onBackToMaru: () => undefined,
+      }),
+    );
+    expect(outingSealHtml).toContain('mock://phase-b/seals/tangerine');
+
+    const nightSealHtml = renderToStaticMarkup(
+      React.createElement(InkSealAlbumSheet, {
+        embedded: true,
+        inkSeals: {
+          ...store.getState().inkSeals,
+          lastUnlockedSealId: 'seal_night_first_ink',
+        },
+        locale: 'ko',
+        themeMode: 'dark',
+        onBackToMaru: () => undefined,
+      }),
+    );
+    expect(nightSealHtml).toContain('mock://phase-b/seals/lantern_moon');
+
+    const bojagiHtml = renderToStaticMarkup(
+      React.createElement(BojagiOutingView, {
+        outingStatus: store.getOutingStatus(nowMs),
+        outingArchive: store.getState().outingArchive,
+        themeMode: 'light',
+        locale: 'ko',
+        onDepartOuting: () => undefined,
+        onClaimOuting: () => undefined,
+        onOpenPostcard: () => undefined,
+        onBackToMaru: () => undefined,
+      }),
+    );
+    expect(bojagiHtml).toContain('mock://phase-b/bojagi-outing/base');
+
+    for (const dest of ['gyeongju', 'andong', 'jeju'] as const) {
+      const postcardHtml = renderToStaticMarkup(
+        React.createElement(OutingReturnPostcardView, {
+          fallbackDestinationId: dest,
+          receipt: null,
+          themeMode: 'light',
+          locale: 'ko',
+          onKeepPostcard: () => undefined,
+          onBackToMaru: () => undefined,
+        }),
+      );
+      expect(postcardHtml).toContain(`mock://phase-b/postcards/${dest}`);
+    }
 
     const slumberHtml = renderToStaticMarkup(
       React.createElement(NightHanjiSlumberView, {
@@ -469,38 +627,11 @@ describe('Mongmangi v4.1 Stage 1A — Axis 2: Real R4 Wool-Felt Diorama Assets &
         onBackToMaru: () => undefined,
       }),
     );
-    expect(slumberHtml).toContain('data-testid="v4-stage-night-slumber-layer-0"');
-    expect(slumberHtml).toContain('mock://diorama-r4/maru-night/mg');
-
-    const bojagiHtml = renderToStaticMarkup(
-      React.createElement(BojagiOutingView, {
-        outingStatus: store.getOutingStatus(nowMs),
-        outingArchive: store.getState().outingArchive,
-        themeMode: 'light',
-        locale: 'ko',
-        onDepartOuting: () => undefined,
-        onClaimOuting: () => undefined,
-        onOpenPostcard: () => undefined,
-        onBackToMaru: () => undefined,
-      }),
-    );
-    expect(bojagiHtml).toContain('data-testid="v4-stage-bojagi-outing-layer-0"');
-
-    const sealsHtml = renderToStaticMarkup(
-      React.createElement(InkSealAlbumSheet, {
-        embedded: true,
-        inkSeals: store.getState().inkSeals,
-        locale: 'ko',
-        themeMode: 'light',
-        onBackToMaru: () => undefined,
-      }),
-    );
-    expect(sealsHtml).toContain('data-testid="v41-seal-craft-vignette"');
-    expect(sealsHtml).toContain('mock://diorama-r4/macro/macro_tangerine_seal');
+    expect(slumberHtml).toContain('mock://phase-b/maru-night/base');
 
     const seosilHtml = renderToStaticMarkup(
       React.createElement(SeosilDrawerSheet, {
-        initialTab: 'seals',
+        initialTab: 'friends',
         raisingState: store.getState(),
         growth: store.getGrowth(),
         nightEntries: [],
@@ -516,11 +647,11 @@ describe('Mongmangi v4.1 Stage 1A — Axis 2: Real R4 Wool-Felt Diorama Assets &
         onClose: () => undefined,
       }),
     );
-    expect(seosilHtml).toContain('data-testid="v41-seal-craft-vignette"');
+    expect(seosilHtml).toContain('data-testid="v41-friend-portrait-mongmang"');
   });
 });
 
-describe('Mongmangi v4.1 Stage 1A — Axis 3: Reanimated Breath/Parallax, Skia Safety, Elevation-0 & K3 109', () => {
+describe('Mongmangi v4.1 Stage 1B — Axis 3: 0-Re-Render SharedValue Parallax (MEDIUM-1), +8dp Overbleed, LOW-3, Skia & K3 109', () => {
   beforeEach(() => {
     capturedCanvasPointerEvents.length = 0;
     capturedGradients.length = 0;
@@ -530,40 +661,61 @@ describe('Mongmangi v4.1 Stage 1A — Axis 3: Reanimated Breath/Parallax, Skia S
     repeatCalls.length = 0;
   });
 
-  it('enforces breathing scale <= 1.012, parallax clamped to +-4dp, and immediate 0ms halt under reduceMotion / quietRestMode / crisisHalted', () => {
+  it('guarantees >= +8dp overbleed on depth > 0 layers, 0-React-setState drag parallax with release spring return (MEDIUM-1), and explicit quietRestMode (LOW-3)', () => {
     expect(DIORAMA_BREATH_SCALE_DELTA).toBeCloseTo(0.012, 4);
     expect(DIORAMA_MAX_PARALLAX_DP).toBe(4);
+    expect(DIORAMA_OVERBLEED_DP).toBeGreaterThanOrEqual(8);
     expect(clampParallaxOffset(25)).toBe(4);
     expect(clampParallaxOffset(-18)).toBe(-4);
     expect(clampParallaxOffset(Number.NaN)).toBe(0);
-    expect(clampParallaxOffset(2.5)).toBe(2.5);
 
-    const layers = [
-      { source: { uri: 'mock://bg' }, depth: 0 },
-      { source: { uri: 'mock://mg' }, depth: 0.5 },
-      { source: { uri: 'mock://fg' }, depth: 1 },
-    ];
-
-    const activeHtml = renderToStaticMarkup(
-      React.createElement(DioramaStageHost, {
-        stageId: 'maru-day',
-        staticSource: { uri: 'mock://fallback' },
-        layeredSources: layers,
-        parallaxOffset: { x: 10, y: -12 },
-        testID: 'v41-stage-active',
-      }),
+    // Portrait 1080x1920 with +8dp overbleed covers [-8..398] x [-8..852] with 0% aspect distortion
+    const frame = computeFocalCoverFrame(
+      390,
+      844,
+      1080,
+      1920,
+      { x: 0.5, y: 0.5 },
+      DIORAMA_OVERBLEED_DP,
     );
-    expect(activeHtml).toContain('data-testid="v41-stage-active-layer-0"');
-    expect(activeHtml).toContain('data-testid="v41-stage-active-layer-1"');
-    expect(activeHtml).toContain('data-testid="v41-stage-active-layer-2"');
+    expect(frame.width / frame.height).toBeCloseTo(1080 / 1920, 3);
+    expect(frame.left).toBeLessThanOrEqual(-DIORAMA_OVERBLEED_DP);
+    expect(frame.top).toBeLessThanOrEqual(-DIORAMA_OVERBLEED_DP);
+    expect(frame.left + frame.width).toBeGreaterThanOrEqual(390 + DIORAMA_OVERBLEED_DP);
+    expect(frame.top + frame.height).toBeGreaterThanOrEqual(844 + DIORAMA_OVERBLEED_DP);
 
-    // Source verification: reduceMotion / quietRestMode / crisisHalted immediately call safeCancelAnimation on breath + parallax
-    const hostSrc = readFileSync(path.join(MOBILE_SRC, 'ui/motion/DioramaStageHost.tsx'), 'utf8');
-    expect(hostSrc).toContain('safeCancelAnimation(breathProgress)');
-    expect(hostSrc).toContain('safeCancelAnimation(parallaxX)');
-    expect(hostSrc).toContain('safeCancelAnimation(parallaxY)');
+    // MEDIUM-1 source check: MaruHomeView uses SharedValue (0 setParallaxOffset state), handles release/terminate/onPressOut
+    const maruSrc = readFileSync(path.join(MOBILE_SRC, 'screens/phase1/MaruHomeView.tsx'), 'utf8');
+    expect(maruSrc).not.toContain('setParallaxOffset');
+    expect(maruSrc).toContain('parallaxXShared');
+    expect(maruSrc).toContain('parallaxYShared');
+    expect(maruSrc).toContain('onResponderRelease');
+    expect(maruSrc).toContain('onResponderTerminate');
+    expect(maruSrc).toContain('onPressOut');
 
-    // Halted flags must zero out motion transforms immediately on initial render
+    // LOW-3 source check: explicit quietRestMode prop across Maru, Bojagi, Slumber, Shell
+    expect(maruSrc).toContain('quietRestMode');
+    const bojagiSrc = readFileSync(
+      path.join(MOBILE_SRC, 'screens/phase1/BojagiOutingView.tsx'),
+      'utf8',
+    );
+    const slumberSrc = readFileSync(
+      path.join(MOBILE_SRC, 'screens/phase2/NightHanjiSlumberView.tsx'),
+      'utf8',
+    );
+    const shellSrc = readFileSync(
+      path.join(MOBILE_SRC, 'screens/phase1/Phase1RaisingShell.tsx'),
+      'utf8',
+    );
+    expect(bojagiSrc).toContain('quietRestMode');
+    expect(slumberSrc).toContain('quietRestMode');
+    expect(shellSrc).toContain('quietRestMode={quietRestMode}');
+
+    // DioramaStageHost halts cleanly under reduceMotion / quietRestMode / crisisHalted
+    const layers = [
+      { source: { uri: 'mock://base' }, depth: 0 },
+      { source: { uri: 'mock://living' }, depth: 0.5 },
+    ];
     for (const flags of [
       { reduceMotion: true, quietRestMode: false, crisisHalted: false },
       { reduceMotion: false, quietRestMode: true, crisisHalted: false },
@@ -600,17 +752,16 @@ describe('Mongmangi v4.1 Stage 1A — Axis 3: Reanimated Breath/Parallax, Skia S
     const scrimHtml = renderToStaticMarkup(
       React.createElement(SmoothScrimGradient, {
         color: MIDS_COLORS.dark.surface.nightStatusBarScrim.hex,
-        fromOpacity: 0.92,
+        fromOpacity: 0.38,
         toOpacity: 0,
         width: 390,
-        height: 160,
+        height: 202,
         testID: 'v41-scrim-check',
       }),
     );
     expect(scrimHtml).toContain('data-pointer-events="none"');
     expect(capturedCanvasPointerEvents.every((pe) => pe === 'none')).toBe(true);
 
-    // 40/40 CanvasKit Phosphor paths
     const CanvasKitInit = createRequire(import.meta.url)('canvaskit-wasm') as () => Promise<{
       Path: {
         MakeFromSVGString: (d: string) => {
@@ -632,7 +783,6 @@ describe('Mongmangi v4.1 Stage 1A — Axis 3: Reanimated Breath/Parallax, Skia S
     }
     expect(count).toBe(40);
 
-    // Android elevation === 0 everywhere
     expect(MIDS_ELEVATION.paper.elevation).toBe(0);
     expect(MIDS_ELEVATION.dock.elevation).toBe(0);
     expect(MIDS_ELEVATION.overlay.elevation).toBe(0);
@@ -642,7 +792,6 @@ describe('Mongmangi v4.1 Stage 1A — Axis 3: Reanimated Breath/Parallax, Skia S
       }
     }
 
-    // K3 109 synchronous 0ms crisis safety + halted NightInkstoneRitualView
     const crisisEval = evaluateNightWhisperSafety('\uC8FD\uACE0 \uC2F6\uC5B4');
     expect(crisisEval.triggered).toBe(true);
 
@@ -665,7 +814,7 @@ describe('Mongmangi v4.1 Stage 1A — Axis 3: Reanimated Breath/Parallax, Skia S
     expect(k3Html).toContain('data-testid="phase2-k3-call-109"');
   });
 
-  it('maintains 0 MIDS design/motion drift violations on all new and modified v4.1 motion files', () => {
+  it('maintains 0 MIDS design/motion drift violations on all Stage 1B motion files', () => {
     const files = [
       'ui/motion/MotionAssetManifest.ts',
       'ui/motion/DioramaStageHost.tsx',

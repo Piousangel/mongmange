@@ -477,5 +477,6 @@ export function devReset() {
       /* 무시 */
     }
   }
+  setLanguagePref(DEFAULT_META.lang);
   emit({ state: null, v3: null, meta: DEFAULT_META, restoredFrom: 'none', lostSave: false, futureSave: false, saveError: null });
 }

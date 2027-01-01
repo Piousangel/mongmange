@@ -27,7 +27,10 @@ import {
   type OutingArchive,
   type ResolvedGrowthState,
 } from '../../raising';
-import { resolvePhaseBFriendFriezeSource } from '../../ui/motion/dioramaR4Assets';
+import {
+  resolvePhaseBFriendFriezeSource,
+  resolvePhaseBFriendPortraitSource,
+} from '../../ui/motion/dioramaR4Assets';
 import { KText, SANS, SERIF, track } from '../../ui/type';
 import { getHanjiDepthStyles } from '../phase2/AmbientCraftLayers';
 import { phase2Sensory } from '../phase2/phase2Sensory';
@@ -337,8 +340,26 @@ export function GrowthBranchesView({
         contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomOffset }]}
         showsVerticalScrollIndicator={false}
       >
-        {/* 뭉실단 5인 통일 수채·과슈 무경계 한지 프리즈 (팔레트 스와치 원 0건 · 0-박스) */}
+        {/* Phase B Art-Lock Mongmangi companion portrait + 5-friend frieze header (0 raw internal aliases) */}
         <View style={styles.friezeFrame} testID="phase1-growth-master-frieze">
+          <View style={styles.companionPortraitRow}>
+            <View style={styles.companionPortraitWrap} testID="v41-friend-portrait-mongmang">
+              <Image
+                source={resolvePhaseBFriendPortraitSource('mongmang')}
+                style={styles.portraitImg}
+                resizeMode="cover"
+                accessibilityIgnoresInvertColors
+              />
+            </View>
+            <View style={styles.companionPortraitMeta}>
+              <KText style={styles.companionPortraitName} serif="title" numberOfLines={1}>
+                {localizeCastName('mongmang', activeLocale)}
+              </KText>
+              <KText style={styles.companionPortraitRole} numberOfLines={1}>
+                {roleTitle}
+              </KText>
+            </View>
+          </View>
           <Image
             source={resolvePhaseBFriendFriezeSource()}
             style={styles.friezeImg}
@@ -496,6 +517,14 @@ export function GrowthBranchesView({
                 ]}
                 testID={`phase1-friend-row-${friend.id}`}
               >
+                <View style={styles.friendPortraitWrap} testID={`v41-friend-portrait-${vid}`}>
+                  <Image
+                    source={resolvePhaseBFriendPortraitSource(vid)}
+                    style={styles.portraitImg}
+                    resizeMode="cover"
+                    accessibilityIgnoresInvertColors
+                  />
+                </View>
                 <View style={styles.friendTextCol}>
                   <View style={styles.friendTopLine}>
                     <KText style={styles.friendName} serif="title">
@@ -741,9 +770,58 @@ function createGrowthStyles(mode: MidsThemeMode) {
     friendRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      paddingVertical: 1,
+      paddingVertical: 6,
       paddingLeft: 4,
-      gap: 8,
+      gap: 10,
+    },
+    companionPortraitRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      paddingHorizontal: 4,
+      paddingBottom: 6,
+    },
+    companionPortraitWrap: {
+      width: 60,
+      height: 60,
+      borderRadius: MIDS_RADIUS.squircle,
+      borderCurve: 'continuous',
+      borderWidth: 1,
+      borderColor: colors.border.rim.hex,
+      overflow: 'hidden',
+      elevation: 0,
+      flexShrink: 0,
+    },
+    companionPortraitMeta: {
+      flex: 1,
+      minWidth: 0,
+      gap: 2,
+    },
+    companionPortraitName: {
+      fontFamily: SERIF,
+      fontSize: 15,
+      color: colors.ink.primary.hex,
+      letterSpacing: track.serif(15),
+    },
+    companionPortraitRole: {
+      fontFamily: SANS,
+      fontSize: 12,
+      color: colors.ink.secondary.hex,
+    },
+    friendPortraitWrap: {
+      width: 52,
+      height: 52,
+      borderRadius: MIDS_RADIUS.squircle,
+      borderCurve: 'continuous',
+      borderWidth: 1,
+      borderColor: colors.border.rim.hex,
+      overflow: 'hidden',
+      elevation: 0,
+      flexShrink: 0,
+    },
+    portraitImg: {
+      width: '100%',
+      height: '100%',
     },
     friendRowActive: {
       backgroundColor: colors.surface.hanjiCard.hex,

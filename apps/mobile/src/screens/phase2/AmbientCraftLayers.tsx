@@ -31,6 +31,10 @@ import {
 import type { ManualWeatherMood, NightAmbientId } from '../../raising';
 import { DiurnalAtmosphereBreathLayer } from '../../raising/LivingStagingOverlay';
 import { useReduceMotion } from '../../render/reduceMotion';
+import {
+  PHASE_B_MARU_TEA_ART_POINTS,
+  mapPhaseBPointToCoverViewport,
+} from '../../ui/motion/dioramaR4Assets';
 import { KText, SERIF, track } from '../../ui/type';
 import { SmoothScrimGradient } from '../../ui/v4/SmoothScrimGradient';
 import { mapArtPointToCoverViewport, type ArtPointPx } from './phase2Assets';
@@ -38,10 +42,10 @@ import { phase2Sensory } from './phase2Sensory';
 
 const LIGHT_COLORS = MIDS_COLORS.light;
 
-/** 780×1688 원화 기준 환경 모션 앵커 좌표(캐릭터 얼굴/몸통/두루마리 0px 가림 실측 정본) */
+/** 780×1688 호환 찻김 좌표(Phase B 1080×1920 소반 찻잔 실측 정합) */
 export const MARU_STEAM_ART_POINTS: readonly ArtPointPx[] = [
-  { cxPx: 336, cyPx: 1018 },
-  { cxPx: 378, cyPx: 1002 },
+  { cxPx: 744, cyPx: 1046 },
+  { cxPx: 758, cyPx: 1030 },
 ];
 
 export const MARU_SUNLIGHT_MOTE_ART_POINTS: readonly ArtPointPx[] = [
@@ -261,8 +265,16 @@ export function MaruAmbientCraftLayer({
     };
   }, [reduced, quiet]);
 
-  const steam1Pt = mapArtPointToCoverViewport(MARU_STEAM_ART_POINTS[0]!, viewportW, viewportH);
-  const steam2Pt = mapArtPointToCoverViewport(MARU_STEAM_ART_POINTS[1]!, viewportW, viewportH);
+  const steam1Pt = mapPhaseBPointToCoverViewport(
+    PHASE_B_MARU_TEA_ART_POINTS[0]!,
+    viewportW,
+    viewportH,
+  );
+  const steam2Pt = mapPhaseBPointToCoverViewport(
+    PHASE_B_MARU_TEA_ART_POINTS[1]!,
+    viewportW,
+    viewportH,
+  );
   const shojiLeftPx = Math.max(
     0,
     Math.round(mapArtPointToCoverViewport({ cxPx: 332, cyPx: 442 }, viewportW, viewportH).x),

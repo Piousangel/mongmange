@@ -591,6 +591,7 @@ describe('Mongmangi v4 Phase A -> v4.1 — Axis 3: DioramaStageHost & MotionAsse
   it('defines all 5 core stages as approved layered-diorama with breath <= 0.35Hz and preserves fail-closed static-art guard', () => {
     expect(DIORAMA_STAGE_IDS).toEqual([
       'maru-day',
+      'maru-sunset',
       'maru-rain',
       'maru-night',
       'bojagi-outing',
