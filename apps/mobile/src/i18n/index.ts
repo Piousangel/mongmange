@@ -9,6 +9,8 @@ export type { LanguagePref, Locale, MessageKey } from './types';
 export { LANGUAGE_NAMES, MONG_EN, SEAL_GLYPH } from './brand';
 
 export const LOCALES: readonly Locale[] = ['ko', 'en'];
+/** Default first-launch language preference: Korean (ko-KR) regardless of host OS locale until user explicitly switches. */
+export const DEFAULT_LANGUAGE_PREF: LanguagePref = 'ko';
 const TABLES: Record<Locale, Messages> = { ko, en };
 
 /** 언어 태그 → 지원 언어. 한국어가 아니면 영어(D-06: 두 언어로 출시) */
@@ -37,9 +39,9 @@ export function deviceTag(): string {
   return g.navigator?.languages?.[0] ?? g.navigator?.language ?? 'en';
 }
 
-let pref: LanguagePref = 'system';
+let pref: LanguagePref = DEFAULT_LANGUAGE_PREF;
 let device: string | null = null;
-let current: Locale = 'en';
+let current: Locale = 'ko';
 let resolved = false;
 const listeners = new Set<() => void>();
 

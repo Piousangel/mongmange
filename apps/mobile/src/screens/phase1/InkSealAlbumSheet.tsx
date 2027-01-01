@@ -2,7 +2,7 @@
 // - 1px 폼박스 적층 0건: 이중 먹선 한지 장부 격자 + 해금 인장 주홍/먹빛 전각 + 미해금 빈 한지 자리.
 // - 모든 터치 버튼 minHeight >= 44, WCAG AA/AAA 대비, reduceMotion 및 quiet 모드 존중.
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   MIDS_DURATIONS,
@@ -32,6 +32,7 @@ import {
   HanjiPageUnfoldStage,
   SealStampLivingOverlay,
 } from '../../raising/LivingStagingOverlay';
+import { getR4MacroArtSource } from '../../ui/motion/dioramaR4Assets';
 import { KText, SANS, SERIF, track } from '../../ui/type';
 import { getHanjiDepthStyles } from '../phase2/AmbientCraftLayers';
 import { phase2Sensory } from '../phase2/phase2Sensory';
@@ -235,6 +236,14 @@ export function InkSealAlbumSheet({
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
+        <View style={styles.craftVignetteWrap} testID="v41-seal-craft-vignette">
+          <Image
+            source={getR4MacroArtSource('macro_tangerine_seal')}
+            style={styles.craftVignetteImage}
+            resizeMode="cover"
+            accessibilityIgnoresInvertColors
+          />
+        </View>
         {INK_SEAL_CATEGORIES.map((category, catIdx) => {
           const categorySeals = INK_SEALS_LIST.filter((s) => s.category === category);
           const categoryUnlockedCount = categorySeals.filter(
@@ -504,6 +513,20 @@ function createSealAlbumStyles(mode: MidsThemeMode) {
       paddingTop: 12,
       paddingBottom: 16,
       gap: 20,
+    },
+    craftVignetteWrap: {
+      width: '100%',
+      height: 148,
+      borderRadius: MIDS_RADIUS.squircle,
+      borderCurve: 'continuous',
+      borderWidth: 1,
+      borderColor: colors.border.rim.hex,
+      overflow: 'hidden',
+      elevation: 0,
+    },
+    craftVignetteImage: {
+      width: '100%',
+      height: '100%',
     },
     categorySection: {
       gap: 10,

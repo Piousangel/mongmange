@@ -587,8 +587,8 @@ describe('Mongmangi v4 Phase A — Axis 2: Phosphor Skia Icons, PlushPressable &
   });
 });
 
-describe('Mongmangi v4 Phase A — Axis 3: DioramaStageHost & MotionAssetManifest (Hero Proof Stage-Ready)', () => {
-  it('defines all 5 core stages as pending-hero-proof-approval with lossless static-art default and breath <= 0.45Hz', () => {
+describe('Mongmangi v4 Phase A -> v4.1 — Axis 3: DioramaStageHost & MotionAssetManifest (Real R4 Wool-Felt Approved)', () => {
+  it('defines all 5 core stages as approved layered-diorama with breath <= 0.35Hz and preserves fail-closed static-art guard', () => {
     expect(DIORAMA_STAGE_IDS).toEqual([
       'maru-day',
       'maru-rain',
@@ -601,16 +601,19 @@ describe('Mongmangi v4 Phase A — Axis 3: DioramaStageHost & MotionAssetManifes
     for (const id of DIORAMA_STAGE_IDS) {
       const slot = MOTION_ASSET_MANIFEST[id];
       expect(slot.stageId).toBe(id);
-      expect(slot.approvalStatus).toBe('pending-hero-proof-approval');
+      expect(slot.approvalStatus).toBe('approved');
       expect(slot.defaultKind).toBe('static-art');
-      expect(slot.activeKind).toBe('static-art');
-      expect(slot.maxBreathHz).toBeLessThanOrEqual(0.45);
+      expect(slot.activeKind).toBe('layered-diorama');
+      expect(slot.maxBreathHz).toBeLessThanOrEqual(0.35);
       expect(slot.futureSlotContract.lottieAssetPath).toBeNull();
       expect(slot.futureSlotContract.riveStateMachine).toBeNull();
     }
 
     // Fail-closed: requesting lottie while pending-hero-proof-approval falls back to static-art
-    const guarded = resolveMotionStageSlot('maru-day', { activeKind: 'lottie' });
+    const guarded = resolveMotionStageSlot('maru-day', {
+      approvalStatus: 'pending-hero-proof-approval',
+      activeKind: 'lottie',
+    });
     expect(guarded.resolvedKind).toBe('static-art');
 
     // Approved override unlocks slot cleanly with clamped breathHz <= 0.45

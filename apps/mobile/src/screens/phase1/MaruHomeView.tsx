@@ -37,7 +37,11 @@ import {
 } from '../../raising';
 import { DiurnalAtmosphereBreathLayer, MaruPetLivingOverlay } from '../../raising/LivingStagingOverlay';
 import { useLivingMotion } from '../../raising/useLivingMotion';
-import { DioramaStageHost } from '../../ui/motion/DioramaStageHost';
+import { DioramaStageHost, clampParallaxOffset } from '../../ui/motion/DioramaStageHost';
+import {
+  R4_DIORAMA_DIMENSIONS,
+  getR4DioramaStageLayers,
+} from '../../ui/motion/dioramaR4Assets';
 import { KText, SANS, SERIF, track } from '../../ui/type';
 import { MongmangOssIcon, type MongmangOssIconName } from '../../ui/v4/MongmangOssIcons';
 import { PlushPressable } from '../../ui/v4/PlushPressable';
@@ -186,6 +190,10 @@ export function MaruHomeView({
 }: MaruHomeViewProps) {
   const [dismissedWelcomeKey, setDismissedWelcomeKey] = useState<string | null>(null);
   const [weatherRibbonOpen, setWeatherRibbonOpen] = useState<boolean>(false);
+  const [parallaxOffset, setParallaxOffset] = useState<{ readonly x: number; readonly y: number }>({
+    x: 0,
+    y: 0,
+  });
   const [petThrottleBox] = useState<{ lastAt: number }>(() => ({ lastAt: 0 }));
   const insets = useSafeAreaInsets();
   const dims = useWindowDimensions();
@@ -214,7 +222,10 @@ export function MaruHomeView({
     if (quiet || overlayOpen) {
       setWeatherRibbonOpen(false);
     }
-  }, [quiet, overlayOpen]);
+    if (quiet || reduceMotion) {
+      setParallaxOffset({ x: 0, y: 0 });
+    }
+  }, [quiet, overlayOpen, reduceMotion]);
 
   const activeChoreographer = choreographer ?? ritualChoreographer;
   const livingMotion = useLivingMotion({
@@ -325,6 +336,14 @@ export function MaruHomeView({
 
   const handleDirectMaruPet = (lx: number, ly: number) => {
     livingMotion.triggerPet(petZoneBounds.x + lx, petZoneBounds.y + ly, petZoneBounds, true);
+    if (!quiet && !reduceMotion) {
+      const normX = (lx / Math.max(1, petZoneBounds.width) - 0.5) * 2;
+      const normY = (ly / Math.max(1, petZoneBounds.height) - 0.5) * 2;
+      setParallaxOffset({
+        x: clampParallaxOffset(normX * 4),
+        y: clampParallaxOffset(normY * 4),
+      });
+    }
     if (!onPetMongmangi) return;
     const nowTs = Date.now();
     if (nowTs - petThrottleBox.lastAt < 420) return;
@@ -375,19 +394,24 @@ export function MaruHomeView({
     }
   };
 
+  const maruStageId =
+    weatherMood === 'rain'
+      ? 'maru-rain'
+      : midsTheme.mode === 'dark'
+        ? 'maru-night'
+        : 'maru-day';
+
   return (
     <View style={styles.root} testID="phase1-maru-home">
       <DioramaStageHost
-        stageId={
-          weatherMood === 'rain'
-            ? 'maru-rain'
-            : midsTheme.mode === 'dark'
-              ? 'maru-night'
-              : 'maru-day'
-        }
+        stageId={maruStageId}
         staticSource={getPhase1SceneSource('maru_friends')}
+        layeredSources={getR4DioramaStageLayers(maruStageId)}
+        sourceDimensions={R4_DIORAMA_DIMENSIONS}
+        parallaxOffset={parallaxOffset}
         reduceMotion={reduceMotion}
         quietRestMode={quiet}
+        crisisHalted={quiet}
         testID="v4-stage-maru-home"
       />
 

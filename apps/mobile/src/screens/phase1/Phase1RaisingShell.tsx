@@ -57,6 +57,7 @@ import {
 import { FirstMeetingScrollOverlay } from '../../raising/FirstMeetingScrollOverlay';
 import { HanjiDreamPostcardSheet } from '../../raising/HanjiDreamPostcardSheet';
 import { HanjiMemoryArchiveSheet } from '../../raising/HanjiMemoryArchiveSheet';
+import { prefetchR4DioramaAssets } from '../../ui/motion/dioramaR4Assets';
 import { getSafeBackHandler, getSafePlatformOS } from '../../ui/rnRuntimeSafe';
 import { syncWidgetValue } from '../../widget/sync';
 import {
@@ -421,6 +422,7 @@ export function Phase1RaisingShell({
   useEffect(() => {
     const id = setTimeout(() => {
       prefetchPhaseArtworks();
+      prefetchR4DioramaAssets();
     }, 120);
     return () => {
       clearTimeout(id);

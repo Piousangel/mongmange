@@ -27,10 +27,10 @@ import {
   type OutingArchive,
   type ResolvedGrowthState,
 } from '../../raising';
+import { resolvePhaseBFriendFriezeSource } from '../../ui/motion/dioramaR4Assets';
 import { KText, SANS, SERIF, track } from '../../ui/type';
 import { getHanjiDepthStyles } from '../phase2/AmbientCraftLayers';
 import { phase2Sensory } from '../phase2/phase2Sensory';
-import { getPhase1SceneSource } from './phase1Assets';
 import {
   localizeBranchDecorations,
   localizeCastName,
@@ -340,7 +340,7 @@ export function GrowthBranchesView({
         {/* 뭉실단 5인 통일 수채·과슈 무경계 한지 프리즈 (팔레트 스와치 원 0건 · 0-박스) */}
         <View style={styles.friezeFrame} testID="phase1-growth-master-frieze">
           <Image
-            source={getPhase1SceneSource('mungsil_frieze')}
+            source={resolvePhaseBFriendFriezeSource()}
             style={styles.friezeImg}
             resizeMode="contain"
             accessibilityIgnoresInvertColors

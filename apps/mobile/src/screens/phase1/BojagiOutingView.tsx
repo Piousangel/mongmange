@@ -47,11 +47,16 @@ import {
 } from '../../raising/LivingStagingOverlay';
 import { useLivingMotion } from '../../raising/useLivingMotion';
 import { DioramaStageHost } from '../../ui/motion/DioramaStageHost';
+import {
+  R4_DIORAMA_DIMENSIONS,
+  getR4DioramaStageLayers,
+  resolvePhaseBPostcardSource,
+} from '../../ui/motion/dioramaR4Assets';
 import { KText, SANS, SERIF, track } from '../../ui/type';
 import { MongmangOssIcon } from '../../ui/v4/MongmangOssIcons';
 import { VermilionSealButton, getHanjiDepthStyles } from '../phase2/AmbientCraftLayers';
 import { phase2Sensory } from '../phase2/phase2Sensory';
-import { getOutingPostcardImage, getPhase1SceneSource } from './phase1Assets';
+import { getPhase1SceneSource } from './phase1Assets';
 import {
   localizeCastName,
   localizeDestinationCompanions,
@@ -392,8 +397,11 @@ export function BojagiOutingView({
       <DioramaStageHost
         stageId="bojagi-outing"
         staticSource={getPhase1SceneSource('maru_bojagi')}
+        layeredSources={getR4DioramaStageLayers('bojagi-outing')}
+        sourceDimensions={R4_DIORAMA_DIMENSIONS}
         reduceMotion={reduceMotion}
         quietRestMode={quiet}
+        crisisHalted={quiet}
         testID="v4-stage-bojagi-outing"
       />
 
@@ -770,7 +778,7 @@ export function OutingReturnPostcardView({
   return (
     <View style={styles.root} testID="phase1-outing-postcard-view">
       <Image
-        source={getOutingPostcardImage(destId)}
+        source={resolvePhaseBPostcardSource(destId)}
         style={styles.sceneBg}
         resizeMode="cover"
         accessibilityIgnoresInvertColors

@@ -1,7 +1,9 @@
-// Mongmangi v4 Phase A — Stage-Ready Motion Asset Manifest (Zero-Coupling Hero Proof Adapter Contract).
-// - Defines the 5 core Mongmangi diorama stages while keeping ALL stages locked to lossless 'static-art'
-//   ('pending-hero-proof-approval') until Mungsildan-Lead Blender 3D / Rive / Lottie Hero Proof 4종 passes owner review.
-// - Zero low-quality placeholder images, zero packages/core dependency, 100% offline deterministic.
+// Mongmangi v4.1 Stage 1A — Real R4 Wool-Felt Diorama Motion Asset Manifest & Phase B Hot-Swap Contract.
+// - Activates all 5 core Mongmangi diorama stages into approved 'layered-diorama' real-asset mode (<= 0.35Hz).
+// - Preserves fail-closed 'pending-hero-proof-approval' guard inside resolveMotionStageSlot().
+// - Declares single-manifest Phase B full-pack slots (3-time hanok attic, walnut+wax seal, 5 friends, 3 bojagi 9:16 postcards)
+//   for 1-swap Stage 1B upgrade without touching UI wiring.
+// - Zero packages/core dependency, zero raw colors/durations, 100% offline deterministic.
 
 export const DIORAMA_STAGE_IDS = [
   'maru-day',
@@ -17,9 +19,18 @@ export type MotionSlotKind = 'static-art' | 'lottie' | 'rive' | 'layered-diorama
 
 export type HeroProofApprovalStatus = 'pending-hero-proof-approval' | 'approved';
 
-/** Maximum calm micro-breath frequency (Hz) for future layered diorama ambient motion (<= 0.45Hz). */
+export type DioramaAssetPackTier = 'r4-wool-felt-floor' | 'phase-b-full-pack';
+
+export interface DioramaFocalPoint {
+  readonly x: number;
+  readonly y: number;
+}
+
+/** Maximum calm micro-breath frequency (Hz) allowed across all diorama stages (<= 0.45Hz). */
 export const DIORAMA_MAX_BREATH_HZ = 0.45 as const;
-export const DIORAMA_DEFAULT_BREATH_HZ = 0.38 as const;
+/** v4.1 Stage 1A wool-felt calm organic breathing target (<= 0.35Hz). */
+export const DIORAMA_R4_BREATH_HZ = 0.35 as const;
+export const DIORAMA_DEFAULT_BREATH_HZ = DIORAMA_R4_BREATH_HZ;
 
 export interface FutureMotionSlotContract {
   readonly lottieAssetPath: string | null;
@@ -30,79 +41,127 @@ export interface FutureMotionSlotContract {
 export interface MotionStageSlotSpec {
   readonly stageId: DioramaStageId;
   readonly approvalStatus: HeroProofApprovalStatus;
+  readonly assetPackTier: DioramaAssetPackTier;
   readonly defaultKind: 'static-art';
   readonly activeKind: MotionSlotKind;
   readonly featureFlagKey: string;
   readonly staticAssetId: string;
+  readonly phaseBAssetSlot: string;
+  readonly focalPoint: DioramaFocalPoint;
   readonly maxBreathHz: number;
   readonly futureSlotContract: FutureMotionSlotContract;
 }
 
+/**
+ * Single-manifest Phase B full-pack swap registry.
+ * When deliverables/v3-mongmang-app-phase-b-pack/ lands, swapping assets in dioramaR4Assets.ts
+ * upgrades every stage, seal vignette, friend portrait, and 9:16 bojagi postcard atomically.
+ */
+export const PHASE_B_SWAP_MANIFEST = {
+  atticByTime: {
+    morning: 'phase-b:hanok-attic-morning-9x19',
+    sunset: 'phase-b:hanok-attic-sunset-9x19',
+    night: 'phase-b:hanok-attic-night-9x19',
+  },
+  sealCraft: {
+    walnutWaxSealSlot: 'phase-b:walnut-carved-red-wax-seal',
+    teaTangerineSlot: 'phase-b:tangerine-celadon-soban-macro',
+  },
+  friendPortraits: {
+    mongmang: 'phase-b:portrait-mongmangi',
+    poksom: 'phase-b:portrait-poksom',
+    jolgu: 'phase-b:portrait-jolgu',
+    ppogwin: 'phase-b:portrait-ppogwin',
+    dotolryeong: 'phase-b:portrait-dotolryeong',
+  },
+  bojagiPostcards: {
+    gyeongju: 'phase-b:postcard-9x16-gyeongju',
+    andong: 'phase-b:postcard-9x16-andong',
+    jeju: 'phase-b:postcard-9x16-jeju',
+  },
+} as const;
+
 export const MOTION_ASSET_MANIFEST: Readonly<Record<DioramaStageId, MotionStageSlotSpec>> = {
   'maru-day': {
     stageId: 'maru-day',
-    approvalStatus: 'pending-hero-proof-approval',
+    approvalStatus: 'approved',
+    assetPackTier: 'r4-wool-felt-floor',
     defaultKind: 'static-art',
-    activeKind: 'static-art',
+    activeKind: 'layered-diorama',
     featureFlagKey: 'v4.diorama.maruDay',
-    staticAssetId: 'phase1:maru_friends',
-    maxBreathHz: DIORAMA_DEFAULT_BREATH_HZ,
+    staticAssetId: 'diorama-r4:hanok_attic_hero',
+    phaseBAssetSlot: PHASE_B_SWAP_MANIFEST.atticByTime.morning,
+    // Measured wool-felt Mongmangi center in 1920x1080 R4 plate (cx=0.392, cy=0.548)
+    focalPoint: { x: 0.395, y: 0.5 },
+    maxBreathHz: DIORAMA_R4_BREATH_HZ,
     futureSlotContract: {
       lottieAssetPath: null,
       riveStateMachine: null,
-      layeredParallaxDepths: [0, 0.12, 0.24],
+      layeredParallaxDepths: [0, 0.5, 1],
     },
   },
   'maru-rain': {
     stageId: 'maru-rain',
-    approvalStatus: 'pending-hero-proof-approval',
+    approvalStatus: 'approved',
+    assetPackTier: 'r4-wool-felt-floor',
     defaultKind: 'static-art',
-    activeKind: 'static-art',
+    activeKind: 'layered-diorama',
     featureFlagKey: 'v4.diorama.maruRain',
-    staticAssetId: 'phase1:maru_friends',
-    maxBreathHz: DIORAMA_DEFAULT_BREATH_HZ,
+    staticAssetId: 'diorama-r4:hanok_attic_hero',
+    phaseBAssetSlot: PHASE_B_SWAP_MANIFEST.atticByTime.sunset,
+    focalPoint: { x: 0.395, y: 0.5 },
+    maxBreathHz: DIORAMA_R4_BREATH_HZ,
     futureSlotContract: {
       lottieAssetPath: null,
       riveStateMachine: null,
-      layeredParallaxDepths: [0, 0.14, 0.28],
+      layeredParallaxDepths: [0, 0.5, 1],
     },
   },
   'maru-night': {
     stageId: 'maru-night',
-    approvalStatus: 'pending-hero-proof-approval',
+    approvalStatus: 'approved',
+    assetPackTier: 'r4-wool-felt-floor',
     defaultKind: 'static-art',
-    activeKind: 'static-art',
+    activeKind: 'layered-diorama',
     featureFlagKey: 'v4.diorama.maruNight',
-    staticAssetId: 'phase2:night_slumber',
-    maxBreathHz: DIORAMA_DEFAULT_BREATH_HZ,
+    staticAssetId: 'diorama-r4:hanok_attic_hero',
+    phaseBAssetSlot: PHASE_B_SWAP_MANIFEST.atticByTime.night,
+    focalPoint: { x: 0.395, y: 0.5 },
+    maxBreathHz: 0.3,
     futureSlotContract: {
       lottieAssetPath: null,
       riveStateMachine: null,
-      layeredParallaxDepths: [0, 0.1, 0.2],
+      layeredParallaxDepths: [0, 0.5, 1],
     },
   },
   'bojagi-outing': {
     stageId: 'bojagi-outing',
-    approvalStatus: 'pending-hero-proof-approval',
+    approvalStatus: 'approved',
+    assetPackTier: 'r4-wool-felt-floor',
     defaultKind: 'static-art',
-    activeKind: 'static-art',
+    activeKind: 'layered-diorama',
     featureFlagKey: 'v4.diorama.bojagiOuting',
-    staticAssetId: 'phase1:maru_bojagi',
-    maxBreathHz: DIORAMA_DEFAULT_BREATH_HZ,
+    staticAssetId: 'diorama-r4:macro_mongmangi',
+    phaseBAssetSlot: PHASE_B_SWAP_MANIFEST.bojagiPostcards.gyeongju,
+    focalPoint: { x: 0.5, y: 0.5 },
+    maxBreathHz: DIORAMA_R4_BREATH_HZ,
     futureSlotContract: {
       lottieAssetPath: null,
       riveStateMachine: null,
-      layeredParallaxDepths: [0, 0.12, 0.24],
+      layeredParallaxDepths: [0.45],
     },
   },
   'inkstone-ritual': {
     stageId: 'inkstone-ritual',
-    approvalStatus: 'pending-hero-proof-approval',
+    approvalStatus: 'approved',
+    assetPackTier: 'r4-wool-felt-floor',
     defaultKind: 'static-art',
-    activeKind: 'static-art',
+    activeKind: 'layered-diorama',
     featureFlagKey: 'v4.diorama.inkstoneRitual',
     staticAssetId: 'phase2:night_ritual',
-    maxBreathHz: DIORAMA_DEFAULT_BREATH_HZ,
+    phaseBAssetSlot: PHASE_B_SWAP_MANIFEST.atticByTime.night,
+    focalPoint: { x: 0.5, y: 0.5 },
+    maxBreathHz: 0.28,
     futureSlotContract: {
       lottieAssetPath: null,
       riveStateMachine: null,
@@ -132,10 +191,14 @@ export function resolveMotionStageSlot(
   stageId: DioramaStageId,
   override?: Partial<MotionStageSlotSpec>,
 ): ResolvedMotionStageSlot {
-  const base = isDioramaStageId(stageId) ? MOTION_ASSET_MANIFEST[stageId] : MOTION_ASSET_MANIFEST['maru-day'];
+  const base = isDioramaStageId(stageId)
+    ? MOTION_ASSET_MANIFEST[stageId]
+    : MOTION_ASSET_MANIFEST['maru-day'];
   const merged: MotionStageSlotSpec = override ? { ...base, ...override } : base;
   const rawHz =
-    typeof merged.maxBreathHz === 'number' && Number.isFinite(merged.maxBreathHz) && merged.maxBreathHz > 0
+    typeof merged.maxBreathHz === 'number' &&
+    Number.isFinite(merged.maxBreathHz) &&
+    merged.maxBreathHz > 0
       ? merged.maxBreathHz
       : DIORAMA_DEFAULT_BREATH_HZ;
   const effectiveBreathHz = Math.min(DIORAMA_MAX_BREATH_HZ, rawHz);

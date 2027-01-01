@@ -29,6 +29,10 @@ import {
 } from '../../raising';
 import { DiurnalAtmosphereBreathLayer } from '../../raising/LivingStagingOverlay';
 import { DioramaStageHost } from '../../ui/motion/DioramaStageHost';
+import {
+  R4_DIORAMA_DIMENSIONS,
+  getR4DioramaStageLayers,
+} from '../../ui/motion/dioramaR4Assets';
 import { KText, SANS, SERIF, track } from '../../ui/type';
 import { MongmangOssIcon, type MongmangOssIconName } from '../../ui/v4/MongmangOssIcons';
 import { SmoothScrimGradient } from '../../ui/v4/SmoothScrimGradient';
@@ -167,6 +171,8 @@ export function NightHanjiSlumberView({
       <DioramaStageHost
         stageId="maru-night"
         staticSource={getPhase2SceneSource('night_slumber')}
+        layeredSources={getR4DioramaStageLayers('maru-night')}
+        sourceDimensions={R4_DIORAMA_DIMENSIONS}
         reduceMotion={reduceMotion}
         quietRestMode={quiet}
         crisisHalted={quiet}

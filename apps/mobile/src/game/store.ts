@@ -5,7 +5,7 @@
 import { readSave, sim, v3, writeSave, clearSave, type KV } from '@mong/core';
 import { useSyncExternalStore } from 'react';
 import { DEFAULT_SOUND_SETTINGS, type SoundSettings } from '../audio/soundMap';
-import { setLanguagePref, type LanguagePref } from '../i18n';
+import { DEFAULT_LANGUAGE_PREF, setLanguagePref, type LanguagePref } from '../i18n';
 import { kv as defaultKV } from './storage';
 import { readBusyOpen, writeBusyOpen, type BusyKind } from '../render/busyTurn';
 import { entropy32 } from './entropy';
@@ -65,7 +65,7 @@ export const DEFAULT_META: Meta = {
   assistStroke: false,
   firstNightShown: false,
   devCaptions: false,
-  lang: 'system',
+  lang: DEFAULT_LANGUAGE_PREF,
   devOffsetMs: 0,
   reviewAsked: false,
   sevenShown: false,
@@ -135,7 +135,8 @@ function loadMeta(): Meta {
     if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return DEFAULT_META;
     const m = parsed as Record<string, unknown>;
     const bool = (k: keyof Meta, fallback: boolean) => (typeof m[k] === 'boolean' ? (m[k] as boolean) : fallback);
-    const lang: LanguagePref = m.lang === 'ko' || m.lang === 'en' ? m.lang : 'system';
+    const lang: LanguagePref =
+      m.lang === 'ko' || m.lang === 'en' || m.lang === 'system' ? m.lang : DEFAULT_META.lang;
     const ask = m.nameAsk && typeof m.nameAsk === 'object' && !Array.isArray(m.nameAsk) ? (m.nameAsk as Record<string, unknown>) : null;
     const nameAsk =
       ask && typeof ask.count === 'number' && Number.isInteger(ask.count) && ask.count >= 0 && typeof ask.lastDay === 'number' && Number.isInteger(ask.lastDay) && ask.lastDay >= -1
