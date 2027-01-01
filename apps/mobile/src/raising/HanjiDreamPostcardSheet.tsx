@@ -6,7 +6,7 @@
 //   for 360dp / 2.0x fontScale, >= 44x44pt touch targets, React 19 StrictMode safe,
 //   single Phase 5 sensory sync (seal_stamp), and 0ms K3 109 halt & sheet close.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Animated, Easing, Image, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   MIDS_COLORS,
@@ -22,6 +22,13 @@ import { getLocale, tIn, type Locale } from '../i18n';
 import { getHanjiDepthStyles } from '../screens/phase2/AmbientCraftLayers';
 import { phase2Sensory } from '../screens/phase2/phase2Sensory';
 import { KText, SANS, SERIF, track } from '../ui/type';
+import { resolveV42PostcardSource } from '../ui/motion/phaseCLivingAssets';
+import {
+  V42_OUTING_DESTINATION_IDS,
+  getV42DestinationName,
+  getV42DestinationUnlockHint,
+  type V42OutingDestinationId,
+} from './v42Journey';
 import {
   DREAM_POSTCARD_WHISPERS,
   buildHanjiDreamPostcard,
@@ -769,6 +776,45 @@ export function HanjiDreamPostcardSheet({
         </View>
 
         {/* 1-Tap Offline OS Share CTA + Safe Copy Fallback */}
+        <View style={styles.controlSection} testID="v42-postcard-8region-gallery">
+          <KText style={styles.sectionLabel}>
+            {tIn(activeLocale, 'v42.seosil.postcardGalleryTitle')}
+          </KText>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.v42GalleryRow}
+          >
+            {V42_OUTING_DESTINATION_IDS.map((destId: V42OutingDestinationId) => {
+              const collected = (raisingState.outingArchive.visitedDestinations as readonly string[]).includes(destId);
+              const name = getV42DestinationName(destId, activeLocale);
+              const hint = getV42DestinationUnlockHint(destId, activeLocale);
+              return (
+                <View
+                  key={destId}
+                  style={[styles.v42GalleryCard, !collected && styles.v42GalleryCardLocked]}
+                  testID={`v42-postcard-gallery-${destId}`}
+                >
+                  <Image
+                    source={resolveV42PostcardSource(destId)}
+                    style={[styles.v42GalleryImg, !collected && styles.v42GalleryImgLocked]}
+                    resizeMode="cover"
+                    accessibilityIgnoresInvertColors
+                  />
+                  <KText style={styles.v42GalleryName} numberOfLines={1}>
+                    {name}
+                  </KText>
+                  <KText style={styles.v42GalleryHint} numberOfLines={1}>
+                    {collected
+                      ? tIn(activeLocale, 'v42.seosil.postcardCollected')
+                      : hint || tIn(activeLocale, 'v42.seosil.postcardUncollected')}
+                  </KText>
+                </View>
+              );
+            })}
+          </ScrollView>
+        </View>
+
         <View style={styles.actionSection}>
           <Pressable
             onPress={handleShare}
@@ -1074,6 +1120,42 @@ function buildPostcardStyles(mode: MidsThemeMode) {
       fontSize: 12,
       lineHeight: 18,
       color: c.ink.primary.hex,
+    },
+    v42GalleryRow: {
+      gap: 10,
+      paddingVertical: 4,
+    },
+    v42GalleryCard: {
+      width: 92,
+      borderRadius: MIDS_RADIUS.card,
+      borderWidth: 1,
+      borderColor: c.border.rim.hex,
+      backgroundColor: c.surface.hanjiCard.hex,
+      padding: 6,
+      alignItems: 'center',
+      gap: 4,
+    },
+    v42GalleryCardLocked: {
+      opacity: 0.62,
+    },
+    v42GalleryImg: {
+      width: 78,
+      height: 112,
+      borderRadius: MIDS_RADIUS.chip,
+    },
+    v42GalleryImgLocked: {
+      opacity: 0.32,
+    },
+    v42GalleryName: {
+      fontFamily: SANS,
+      fontSize: 11,
+      fontWeight: '700',
+      color: c.ink.primary.hex,
+    },
+    v42GalleryHint: {
+      fontFamily: SANS,
+      fontSize: 10,
+      color: c.ink.secondary.hex,
     },
   });
 }

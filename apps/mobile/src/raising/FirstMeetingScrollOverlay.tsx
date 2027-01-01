@@ -5,7 +5,7 @@
 // - 100% useNativeDriver: true, >= 48dp touch targets, AAA WCAG contrast, reduceMotion & quietMode
 //   compliant, 0ms K3 109 crisis halt, and complete Animated/timer cleanup on unmount.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Image, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   MIDS_DURATIONS,
@@ -18,7 +18,9 @@ import {
 } from '../design-system';
 import { getLocale, tIn, type Locale } from '../i18n';
 import { getPhase1SceneSource } from '../screens/phase1/phase1Assets';
+import { resolvePhaseCLivingAsset } from '../ui/motion/phaseCLivingAssets';
 import { KText, SANS, SERIF, track } from '../ui/type';
+import { V42_NICKNAME_MAX_CHARS, sanitizeOwnerNickname } from './v42Journey';
 import {
   FIRST_MEETING_STEP_IDS,
   computeFirstTeaPhysics,
@@ -78,6 +80,9 @@ export interface FirstMeetingScrollOverlayProps {
   readonly hapticsEnabled?: boolean;
   readonly themeMode?: MidsThemeMode;
   readonly now?: () => number;
+  readonly initialNickname?: string;
+  readonly onLanternLit?: () => void;
+  readonly onSaveNickname?: (nickname: string) => void;
   readonly onApplyFirstPet?: (nowMs: number) => void;
   readonly onApplyFirstTea?: (refreshmentId: RefreshmentId, nowMs: number) => void;
   readonly onComplete?: (state: FirstMeetingOnboardingState) => void;
@@ -105,6 +110,9 @@ export function FirstMeetingScrollOverlay({
   hapticsEnabled = true,
   themeMode = 'light',
   now,
+  initialNickname = '',
+  onLanternLit,
+  onSaveNickname,
   onApplyFirstPet,
   onApplyFirstTea,
   onComplete,
@@ -141,6 +149,8 @@ export function FirstMeetingScrollOverlay({
   const [petPhysics, setPetPhysics] = useState<FirstPetTactilePhysics | null>(null);
   const [petPulseKey, setPetPulseKey] = useState(0);
   const [teaPulseKey, setTeaPulseKey] = useState(0);
+  const [lanternLit, setLanternLit] = useState(false);
+  const [nicknameDraft, setNicknameDraft] = useState(initialNickname);
 
   const [ctrlBox] = useState<{ readonly controller: FirstMeetingController }>(() => {
     const controller = createFirstMeetingController({
@@ -511,6 +521,7 @@ export function FirstMeetingScrollOverlay({
   const teaSpec = computeFirstTeaPhysics(reduceMotion);
 
   const handleSkip = () => {
+    onSaveNickname?.(sanitizeOwnerNickname(nicknameDraft, activeLocale));
     ctrlBox.controller.skipToMaru({
       reduceMotion,
       quietMode: quiet,
@@ -520,6 +531,7 @@ export function FirstMeetingScrollOverlay({
   };
 
   const handlePetTouch = (touchX = PET_STAGE_BOUNDS.width * 0.5, touchY = PET_STAGE_BOUNDS.height * 0.5) => {
+    onSaveNickname?.(sanitizeOwnerNickname(nicknameDraft, activeLocale));
     const res = ctrlBox.controller.performFirstPet(touchX, touchY, PET_STAGE_BOUNDS, {
       reduceMotion,
       quietMode: quiet,
@@ -534,6 +546,8 @@ export function FirstMeetingScrollOverlay({
 
   const handlePrimaryAction = () => {
     if (currentState.stepId === 'stretch_greet') {
+      setLanternLit(true);
+      onLanternLit?.();
       const greetRes = ctrlBox.controller.advanceFromGreet({
         reduceMotion,
         quietMode: quiet,
@@ -921,7 +935,7 @@ export function FirstMeetingScrollOverlay({
               {/* Soft Hanji sunlit aura */}
               <View style={styles.stageWarmGlow} pointerEvents="none" />
 
-              {/* Authentic bundled watercolor Mongmangi portrait inside Hanji medallion (0 CSS circles/ears) */}
+              {/* Authentic bundled Phase C / Phase 1 portrait inside Hanji medallion */}
               <AnimView
                 style={[styles.mongPortraitWrap, { transform: mongBodyTransform }]}
                 pointerEvents="none"
@@ -929,7 +943,11 @@ export function FirstMeetingScrollOverlay({
               >
                 <AnimView style={[styles.mongPortraitCrop, earTiltAnimStyle]}>
                   <Image
-                    source={getPhase1SceneSource('mungsil_frieze')}
+                    source={
+                      currentState.stepId === 'first_tea_to_maru'
+                        ? resolvePhaseCLivingAsset('maru_pose_happy_tea_9x16').source
+                        : getPhase1SceneSource('mungsil_frieze')
+                    }
                     style={styles.mongPortraitImage}
                     resizeMode="cover"
                     accessibilityIgnoresInvertColors
@@ -947,14 +965,49 @@ export function FirstMeetingScrollOverlay({
             </Pressable>
           </View>
 
-          {/* Poetic serif title + calm body + live tactile reaction */}
-          <View style={styles.copyBlock}>
+          {/* Poetic serif title + calm body + live tactile reaction + v4.2 Day 0 3-step extensions */}
+          <View
+            style={styles.copyBlock}
+            testID={
+              currentState.stepId === 'stretch_greet'
+                ? 'v42-onboarding-step-lantern'
+                : currentState.stepId === 'first_pet'
+                  ? 'v42-onboarding-step-nickname'
+                  : 'v42-onboarding-step-tea-rule'
+            }
+          >
             <KText style={styles.titleText} serif="title" testID="phase8-step-title">
               {presentation.title}
             </KText>
             <KText style={styles.bodyText} testID="phase8-step-body">
-              {showReaction ? presentation.reactionLine : presentation.body}
+              {currentState.stepId === 'stretch_greet' && lanternLit
+                ? tIn(activeLocale, 'v42.onboarding.step1Lit')
+                : showReaction
+                  ? presentation.reactionLine
+                  : presentation.body}
             </KText>
+            {currentState.stepId === 'first_pet' && (
+              <TextInput
+                value={nicknameDraft}
+                onChangeText={(txt) => setNicknameDraft(Array.from(txt).slice(0, V42_NICKNAME_MAX_CHARS).join(''))}
+                maxLength={V42_NICKNAME_MAX_CHARS}
+                placeholder={tIn(activeLocale, 'v42.onboarding.nicknamePlaceholder')}
+                placeholderTextColor={activePalette.inkSub}
+                accessibilityLabel={tIn(activeLocale, 'v42.onboarding.nicknameA11y')}
+                style={styles.nicknameInput}
+                testID="v42-onboarding-nickname-input"
+              />
+            )}
+            {currentState.stepId === 'first_tea_to_maru' && (
+              <View style={styles.v42RuleBox}>
+                <KText style={styles.v42RuleText} serif="title">
+                  {tIn(activeLocale, 'v42.onboarding.step3Rule')}
+                </KText>
+                <KText style={styles.v42SealAwardText}>
+                  {tIn(activeLocale, 'v42.onboarding.step3SealAward')}
+                </KText>
+              </View>
+            )}
             <KText style={styles.promptSubText} testID="phase8-step-prompt">
               {presentation.promptLabel}
             </KText>
@@ -1077,6 +1130,38 @@ function createFirstMeetingStyles(mode: MidsThemeMode) {
     },
     inkDotPassed: {
       backgroundColor: palette.inkSub,
+    },
+    nicknameInput: {
+      width: '100%',
+      minHeight: 44,
+      borderRadius: MIDS_RADIUS.chip,
+      borderWidth: 1,
+      borderColor: palette.stageBorder,
+      backgroundColor: palette.hanjiStage,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      fontFamily: SANS,
+      fontSize: 14,
+      color: palette.ink,
+      textAlign: 'center',
+    },
+    v42RuleBox: {
+      alignItems: 'center',
+      gap: 4,
+      paddingVertical: 4,
+    },
+    v42RuleText: {
+      fontFamily: SERIF,
+      fontSize: 14,
+      color: palette.ink,
+      textAlign: 'center',
+    },
+    v42SealAwardText: {
+      fontFamily: SANS,
+      fontSize: 12,
+      fontWeight: '700',
+      color: palette.sealCta,
+      textAlign: 'center',
     },
     inkDotActive: {
       width: 18,

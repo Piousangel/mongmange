@@ -383,6 +383,7 @@ export function SeosilDrawerSheet({
             growth={growth}
             friendVisits={raisingState.friendVisits}
             outingArchive={raisingState.outingArchive}
+            unlockedSealCount={unlockedSealCount}
             quiet={quiet}
             reduceMotion={reduceMotion}
             audioEnabled={audioEnabled}

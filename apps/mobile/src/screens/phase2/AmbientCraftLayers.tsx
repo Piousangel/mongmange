@@ -398,9 +398,9 @@ export function MaruAmbientCraftLayer({
 
       {!quiet && weatherMood === 'rain' && (
         <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="phase2-maru-weather-rain">
-          {/* Seamless edge-to-edge feathered rain mist veil (0px status-bar vertical seam, 0px bottom edge) */}
-          {renderEdgeToEdgeVeil('phase2-maru-rain-veil', ambientColors.rainVeil.hex, [0.34, 0.26, 0.2, 0.14])}
-          {/* P1: Clipped strictly inside left hanok lattice window (0px indoor dry wall rain) */}
+          {/* Seamless edge-to-edge feathered rain mist veil (0px indoor rain streaks; real 3D lighting from maru_rain_9x16) */}
+          {renderEdgeToEdgeVeil('phase2-maru-rain-veil', ambientColors.rainVeil.hex, [0.24, 0.18, 0.12, 0.08])}
+          {/* Subtle outer-window glass condensation sheen strictly confined inside left hanok window (0px indoor/character intrusion) */}
           <View
             pointerEvents="none"
             style={[
@@ -414,48 +414,22 @@ export function MaruAmbientCraftLayer({
             ]}
             testID="phase2-maru-rain-courtyard-clip"
           >
-            {MARU_WEATHER_RAIN_ART_POINTS.map((_artPt, idx) => {
-              const colFrac = ((idx * 37 + 13) % 84 + 8) / 100;
-              const rowFrac = ((idx * 29 + 7) % 82 + 6) / 100;
-              const driver = idx % 2 === 0 ? moteA.current : moteB.current;
-              const rainAnimStyle =
-                !reduced && driver
-                  ? {
-                      opacity: driver.interpolate({
-                        inputRange: [0, 0.35, 0.85, 1],
-                        outputRange: [0.32, 0.68, 0.48, 0.22],
-                      }),
-                      transform: [
-                        { translateY: driver.interpolate({ inputRange: [0, 1], outputRange: [-14, 34] }) },
-                        { translateX: driver.interpolate({ inputRange: [0, 1], outputRange: [4, -8] }) },
-                        { rotate: '10deg' },
-                      ],
-                    }
-                  : { opacity: 0.48, transform: [{ rotate: '10deg' }] };
-              return (
-                <AnimView
-                  key={idx}
-                  style={[
-                    styles.rainStreakRich,
-                    {
-                      left: Math.round(windowClipWidthPx * colFrac),
-                      top: Math.round(windowClipHeightPx * rowFrac),
-                      height: idx % 3 === 0 ? 34 : idx % 2 === 0 ? 28 : 22,
-                      backgroundColor: ambientColors.rainStreakRich.hex,
-                    },
-                    rainAnimStyle,
-                  ]}
-                />
-              );
-            })}
+            <AnimView
+              style={[
+                styles.outerWindowCondensation,
+                { backgroundColor: ambientColors.rainVeil.hex },
+                mote1Style,
+              ]}
+              testID="v42-outer-window-rain-glow"
+            />
           </View>
         </View>
       )}
 
       {!quiet && weatherMood === 'snow' && (
         <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="phase2-maru-weather-snow">
-          {renderEdgeToEdgeVeil('phase2-maru-snow-veil', ambientColors.snowVeil.hex, [0.36, 0.27, 0.19, 0.11])}
-          {/* P1: Clipped strictly inside left hanok lattice window (0px indoor dry wall snow) */}
+          {renderEdgeToEdgeVeil('phase2-maru-snow-veil', ambientColors.snowVeil.hex, [0.26, 0.19, 0.13, 0.07])}
+          {/* Subtle outer-window winter frost glow strictly confined inside left hanok window (0px indoor/character intrusion) */}
           <View
             pointerEvents="none"
             style={[
@@ -469,49 +443,14 @@ export function MaruAmbientCraftLayer({
             ]}
             testID="phase2-maru-snow-courtyard-clip"
           >
-            {MARU_WEATHER_SNOW_ART_POINTS.map((_artPt, idx) => {
-              const colFrac = ((idx * 41 + 11) % 84 + 8) / 100;
-              const rowFrac = ((idx * 31 + 5) % 84 + 6) / 100;
-              const driver = idx % 2 === 0 ? moteA.current : moteB.current;
-              const flakeVariant = idx % 3;
-              const snowAnimStyle =
-                !reduced && driver
-                  ? {
-                      opacity: driver.interpolate({
-                        inputRange: [0, 0.4, 0.85, 1],
-                        outputRange: [0.38, 0.9, 0.68, 0.3],
-                      }),
-                      transform: [
-                        { translateY: driver.interpolate({ inputRange: [0, 1], outputRange: [-12, 32] }) },
-                        {
-                          translateX: driver.interpolate({
-                            inputRange: [0, 0.5, 1],
-                            outputRange: [idx % 2 === 0 ? -8 : 8, idx % 2 === 0 ? 9 : -9, idx % 2 === 0 ? -5 : 5],
-                          }),
-                        },
-                      ],
-                    }
-                  : { opacity: 0.66 };
-              return (
-                <AnimView
-                  key={idx}
-                  style={[
-                    flakeVariant === 0
-                      ? styles.snowFlakeLarge
-                      : flakeVariant === 1
-                        ? styles.snowFlakeMid
-                        : styles.snowFlakeFine,
-                    {
-                      left: Math.round(windowClipWidthPx * colFrac),
-                      top: Math.round(windowClipHeightPx * rowFrac),
-                      backgroundColor:
-                        flakeVariant === 2 ? ambientColors.snowFlakeSoft.hex : ambientColors.snowFlake.hex,
-                    },
-                    snowAnimStyle,
-                  ]}
-                />
-              );
-            })}
+            <AnimView
+              style={[
+                styles.outerWindowCondensation,
+                { backgroundColor: ambientColors.snowFlakeSoft.hex },
+                mote2Style,
+              ]}
+              testID="v42-outer-window-snow-glow"
+            />
           </View>
         </View>
       )}
@@ -1247,11 +1186,13 @@ const styles = StyleSheet.create({
     borderRadius: MIDS_RADIUS.hair,
     backgroundColor: LIGHT_COLORS.ambient.rainStreak.hex,
   },
-  rainStreakRich: {
+  outerWindowCondensation: {
     position: 'absolute',
-    width: 2,
-    borderRadius: MIDS_RADIUS.hair,
-    backgroundColor: LIGHT_COLORS.ambient.rainStreakRich.hex,
+    top: 8,
+    left: 6,
+    right: 6,
+    bottom: 8,
+    borderRadius: MIDS_RADIUS.card,
   },
   courtyardClip: {
     position: 'absolute',

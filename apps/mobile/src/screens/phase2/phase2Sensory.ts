@@ -484,6 +484,8 @@ export interface NightSoundscapeController {
   setAmbient: (ambientId: NightAmbientId, options?: NightSoundscapeOptions) => NightAmbientId;
   stop: () => void;
   getActiveAmbient: () => NightAmbientId;
+  handleAudioFocusLoss: () => void;
+  setMasterVolume: (volume: number) => void;
 }
 
 export function createWebSynthAmbientHandle(
@@ -758,6 +760,7 @@ function createNativeAmbientHandle(ambientId: Exclude<NightAmbientId, 'quiet'>):
 export function createNightSoundscapeController(deps: NightSoundscapeDeps): NightSoundscapeController {
   let activeId: NightAmbientId = 'quiet';
   let activeHandle: AmbientStreamHandle | null = null;
+  let masterVolume = 1;
 
   const stop = () => {
     const prev = activeHandle;
@@ -765,6 +768,19 @@ export function createNightSoundscapeController(deps: NightSoundscapeDeps): Nigh
     activeId = 'quiet';
     if (prev) {
       prev.stopImmediate();
+    }
+  };
+
+  /** M-E08: Immediate pause & clean handle release on incoming phone call / AudioFocus loss / headphone unplug. */
+  const handleAudioFocusLoss = () => {
+    stop();
+  };
+
+  const setMasterVolume = (vol: number) => {
+    const safe = Number.isFinite(vol) ? Math.max(0, Math.min(1, vol)) : 1;
+    masterVolume = safe;
+    if (activeHandle && activeId !== 'quiet') {
+      activeHandle.fadeTo(Number((0.24 * masterVolume).toFixed(3)), 140);
     }
   };
 
@@ -798,7 +814,7 @@ export function createNightSoundscapeController(deps: NightSoundscapeDeps): Nigh
     activeId = ambientId;
     activeHandle = handle;
     if (handle) {
-      handle.fadeTo(0.24, 620);
+      handle.fadeTo(Number((0.24 * masterVolume).toFixed(3)), 620);
     }
     return activeId;
   };
@@ -807,6 +823,8 @@ export function createNightSoundscapeController(deps: NightSoundscapeDeps): Nigh
     setAmbient,
     stop,
     getActiveAmbient: () => activeId,
+    handleAudioFocusLoss,
+    setMasterVolume,
   };
 }
 
@@ -849,5 +867,14 @@ export const nightSoundscape: NightSoundscapeController = {
       return toNightAmbientId(attachedNightChoreographer.getState().activeAmbience);
     }
     return fallbackNightSoundscape.getActiveAmbient();
+  },
+  handleAudioFocusLoss() {
+    if (attachedNightChoreographer) {
+      attachedNightChoreographer.setNightAmbience('silence', { immediate: true });
+    }
+    fallbackNightSoundscape.handleAudioFocusLoss();
+  },
+  setMasterVolume(volume) {
+    fallbackNightSoundscape.setMasterVolume(volume);
   },
 };

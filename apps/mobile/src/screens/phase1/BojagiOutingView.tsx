@@ -32,8 +32,17 @@ import {
   OUTING_DESTINATION_IDS,
   REFRESHMENT_IDS,
   SEAL_CORNER_POSITIONS,
+  V42_OUTING_COMPANION_IDS,
+  V42_OUTING_DESTINATIONS,
+  V42_OUTING_DESTINATION_IDS,
   getInkSealTitle,
   getSealCornerLabel,
+  getV42DestinationName,
+  getV42DestinationPreview,
+  getV42DestinationRegion,
+  getV42DestinationUnlockHint,
+  resolveCompanionPostcardComment,
+  resolveUnlockedV42Destinations,
   ritualChoreographer,
   type AppliedPostcardSeal,
   type BojagiPropId,
@@ -48,6 +57,8 @@ import {
   type RefreshmentId,
   type RitualChoreographer,
   type SealCornerPosition,
+  type V42OutingCompanionId,
+  type V42OutingDestinationId,
 } from '../../raising';
 import {
   BojagiFoldLivingLayer,
@@ -113,28 +124,6 @@ const DEST_LABEL_KEYS: Readonly<
   jeju: 'phase1.outing.dest.jeju',
 };
 
-const DEST_GLYPH_KEYS: Readonly<
-  Record<
-    OutingDestinationId,
-    'phase1.outing.destGlyph.gyeongju' | 'phase1.outing.destGlyph.andong' | 'phase1.outing.destGlyph.jeju'
-  >
-> = {
-  gyeongju: 'phase1.outing.destGlyph.gyeongju',
-  andong: 'phase1.outing.destGlyph.andong',
-  jeju: 'phase1.outing.destGlyph.jeju',
-};
-
-const DEST_PREVIEW_KEYS: Readonly<
-  Record<
-    OutingDestinationId,
-    'phase1.outing.destPreview.gyeongju' | 'phase1.outing.destPreview.andong' | 'phase1.outing.destPreview.jeju'
-  >
-> = {
-  gyeongju: 'phase1.outing.destPreview.gyeongju',
-  andong: 'phase1.outing.destPreview.andong',
-  jeju: 'phase1.outing.destPreview.jeju',
-};
-
 function resolveDestinationPigmentHex(destId: OutingDestinationId, theme: MidsThemeBundle): string {
   switch (destId) {
     case 'gyeongju':
@@ -163,6 +152,11 @@ export interface BojagiOutingViewProps {
   readonly outingStatus: OutingStatusView;
   readonly outingArchive: OutingArchive;
   readonly initialDestination?: OutingDestinationId;
+  readonly cumulativeDays?: number;
+  readonly jolguVisited?: boolean;
+  readonly selectedCompanion?: V42OutingCompanionId;
+  readonly onSelectCompanion?: (companionId: V42OutingCompanionId) => void;
+  readonly onSelectV42Destination?: (destId: V42OutingDestinationId) => void;
   readonly quiet?: boolean;
   readonly quietRestMode?: boolean;
   readonly reduceMotion?: boolean;
@@ -187,6 +181,11 @@ export function BojagiOutingView({
   outingStatus,
   outingArchive,
   initialDestination = 'gyeongju',
+  cumulativeDays = 1,
+  jolguVisited = false,
+  selectedCompanion = 'solo',
+  onSelectCompanion,
+  onSelectV42Destination,
   quiet = false,
   quietRestMode = false,
   reduceMotion = false,
@@ -230,6 +229,17 @@ export function BojagiOutingView({
   const [selectedDest, setSelectedDest] = useState<OutingDestinationId>(
     activeTripDest ?? initialDestination,
   );
+  const [selectedV42Dest, setSelectedV42Dest] = useState<V42OutingDestinationId>(
+    activeTripDest ?? initialDestination,
+  );
+  const [localCompanion, setLocalCompanion] = useState<V42OutingCompanionId>(selectedCompanion);
+  const [knotTyingActive, setKnotTyingActive] = useState<boolean>(false);
+  const activeCompanion = onSelectCompanion ? selectedCompanion : localCompanion;
+  const unlockedV42Dests = resolveUnlockedV42Destinations({ cumulativeDays, jolguVisited });
+  const knotTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => {
+    if (knotTimerRef.current) clearTimeout(knotTimerRef.current);
+  }, []);
   const [snackId, setSnackId] = useState<RefreshmentId>(DEFAULT_PAIR_BY_DEST[selectedDest].snack);
   const [propId, setPropId] = useState<BojagiPropId>(DEFAULT_PAIR_BY_DEST[selectedDest].prop);
   const previewOpacity = useRef<Animated.Value | null>(makeAnimVal(1));
@@ -370,6 +380,14 @@ export function BojagiOutingView({
         ? t('phase1.common.backMaru')
         : t('phase1.outing.sealDepart');
 
+  const handleSelectV42Dest = (dest: V42OutingDestinationId) => {
+    if (!unlockedV42Dests.includes(dest)) return;
+    const base = V42_OUTING_DESTINATIONS[dest].baseDestinationId;
+    setSelectedV42Dest(dest);
+    onSelectV42Destination?.(dest);
+    handleSelectDest(base);
+  };
+
   const handlePressSeal = () => {
     if (sealAction === 'claim') {
       onClaimOuting();
@@ -386,7 +404,16 @@ export function BojagiOutingView({
       audioEnabled,
       hapticsEnabled: effectiveHaptics,
     });
-    onDepartOuting(snackId, propId, selectedDest);
+    if (reduceMotion) {
+      onDepartOuting(snackId, propId, selectedDest);
+      return;
+    }
+    setKnotTyingActive(true);
+    if (knotTimerRef.current) clearTimeout(knotTimerRef.current);
+    knotTimerRef.current = setTimeout(() => {
+      setKnotTyingActive(false);
+      onDepartOuting(snackId, propId, selectedDest);
+    }, MIDS_DURATIONS.bojagiKnotTransition);
   };
 
   const localizedQuietMsg = localizeOutingQuietMessage(
@@ -493,44 +520,106 @@ export function BojagiOutingView({
 
       {/* 하단 비-폼 행선지 선택 띠 + 보자기 꾸림 요약 + 대사 띠 + 주홍 출발 낙관 (bottom >= 38px) */}
       <View style={[styles.bottomArea, { bottom: bottomOffset }]} testID="phase1-outing-bottom">
-        {/* 행선지 선택 띠 (단색 원 라디오 0건 · 주홍 점 표식) */}
+        {/* v4.2 8-Destination horizontal strip (3 base + 5 Day 2~6 progressive unlocks) */}
         <View style={[styles.ribbonOuter, depthStyles.dockOuter]}>
-          <View style={[styles.destRow, depthStyles.innerHighlight]} testID="phase1-outing-dest-strip">
-            {OUTING_DESTINATION_IDS.map((destId, idx) => {
-              const active = selectedDest === destId;
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={[styles.destRow, depthStyles.innerHighlight]}
+            testID="phase1-outing-dest-strip"
+          >
+            {V42_OUTING_DESTINATION_IDS.map((destId, idx) => {
+              const unlocked = unlockedV42Dests.includes(destId);
+              const active = selectedV42Dest === destId;
+              const isBase = (OUTING_DESTINATION_IDS as readonly string[]).includes(destId);
+              const label = getV42DestinationName(destId, activeLocale);
+              const hint = getV42DestinationUnlockHint(destId, activeLocale);
               return (
                 <View key={destId} style={styles.destSlotWrap}>
                   {idx > 0 && <View style={styles.destVertRule} />}
                   <Pressable
-                    onPress={() => handleSelectDest(destId)}
+                    disabled={!unlocked}
+                    onPress={() => handleSelectV42Dest(destId)}
                     style={({ pressed }) => [
                       styles.destBtn,
                       active && styles.destBtnActive,
-                      pressedStyle(pressed),
+                      !unlocked && styles.destBtnLocked,
+                      unlocked && pressedStyle(pressed),
                     ]}
                     accessibilityRole="button"
-                    accessibilityState={{ selected: active }}
-                    accessibilityLabel={t(DEST_LABEL_KEYS[destId])}
-                    testID={`phase1-dest-${destId}`}
+                    accessibilityState={{ selected: active, disabled: !unlocked }}
+                    accessibilityLabel={unlocked ? label : `${label} · ${hint}`}
+                    testID={isBase ? `phase1-dest-${destId}` : `v42-dest-${destId}`}
                   >
                     <View style={styles.destLabelRow}>
                       {active && <View style={styles.vermilionDot} />}
                       <KText
                         style={[styles.destText, active && styles.destTextActive]}
                         numberOfLines={1}
-                        adjustsFontSizeToFit
-                        minimumFontScale={0.85}
                       >
-                        {t(DEST_LABEL_KEYS[destId])}
+                        {label}
                       </KText>
                     </View>
+                    {!unlocked && (
+                      <KText style={styles.destLockHint} numberOfLines={1}>
+                        {hint}
+                      </KText>
+                    )}
                     <View style={[styles.destActiveRule, active && styles.destActiveRuleOn]} />
                   </Pressable>
                 </View>
               );
             })}
-          </View>
+          </ScrollView>
         </View>
+
+        {/* v4.2 Companion choice row (Solo / Poksom / Jolgu / Ppogwin / Dotolryeong) */}
+        {!quiet && !isTraveling && !isReady && (
+          <View style={styles.companionPickerRow} testID="v42-companion-picker">
+            {V42_OUTING_COMPANION_IDS.map((cid) => {
+              const selected = activeCompanion === cid;
+              const label =
+                cid === 'solo'
+                  ? tIn(activeLocale, 'v42.outing.companionSolo')
+                  : localizeCastName(cid, activeLocale);
+              return (
+                <Pressable
+                  key={cid}
+                  onPress={() => {
+                    phase2Sensory.triggerSensory('gentle_touch', {
+                      quiet,
+                      audioEnabled,
+                      hapticsEnabled: effectiveHaptics,
+                    });
+                    setLocalCompanion(cid);
+                    onSelectCompanion?.(cid);
+                  }}
+                  style={[styles.companionChip, selected && styles.companionChipActive]}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  accessibilityLabel={label}
+                  testID={`v42-companion-${cid}`}
+                >
+                  <KText
+                    style={[
+                      styles.companionChipText,
+                      selected && styles.companionChipTextActive,
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {label}
+                  </KText>
+                </Pressable>
+              );
+            })}
+          </View>
+        )}
+
+        {knotTyingActive && (
+          <View style={styles.knotBanner} testID="v42-bojagi-knot-transition">
+            <KText style={styles.destMetaText}>{tIn(activeLocale, 'v42.outing.knotTying')}</KText>
+          </View>
+        )}
 
         {/* 선택한 명소 감성 프리뷰 띠 (경주·안동·제주 고유 전각 + 1줄 시구 프리뷰) */}
         {!quiet && !isTraveling && !isReady && (
@@ -548,7 +637,7 @@ export function BojagiOutingView({
                   serif="title"
                   numberOfLines={1}
                 >
-                  {tIn(activeLocale, DEST_GLYPH_KEYS[selectedDest])}
+                  {V42_OUTING_DESTINATIONS[selectedV42Dest].glyph}
                 </KText>
               </View>
             </View>
@@ -556,8 +645,14 @@ export function BojagiOutingView({
               <View style={styles.destMetaTopRow}>
                 <KText style={styles.destMetaText} numberOfLines={1}>
                   {tIn(activeLocale, 'phase1.outing.destMetaLine', {
-                    region: selectedDestMeta.region,
-                    companions: outingSubjectName,
+                    region:
+                      selectedV42Dest === selectedDest
+                        ? selectedDestMeta.region
+                        : getV42DestinationRegion(selectedV42Dest, activeLocale),
+                    companions:
+                      activeCompanion === 'solo'
+                        ? outingSubjectName
+                        : `${outingSubjectName} · ${localizeCastName(activeCompanion, activeLocale)}`,
                   })}
                 </KText>
                 {selectedDestVisited && (
@@ -572,7 +667,10 @@ export function BojagiOutingView({
                 numberOfLines={2}
                 testID="phase1-outing-dest-preview"
               >
-                {tIn(activeLocale, DEST_PREVIEW_KEYS[selectedDest])}
+                {getV42DestinationPreview(selectedV42Dest, activeLocale)}
+              </KText>
+              <KText style={styles.destVisitedTag} numberOfLines={1}>
+                {resolveCompanionPostcardComment(activeCompanion, activeLocale)}
               </KText>
             </View>
           </AnimView>
@@ -1682,6 +1780,53 @@ function createBojagiStyles(mode: MidsThemeMode) {
       fontFamily: SANS,
       fontSize: 12,
       color: colors.ink.secondary.hex,
+    },
+    destBtnLocked: {
+      opacity: 0.52,
+    },
+    destLockHint: {
+      fontFamily: SANS,
+      fontSize: 10,
+      color: colors.ink.muted.hex,
+    },
+    companionPickerRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 6,
+    },
+    companionChip: {
+      minHeight: 36,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
+      borderRadius: MIDS_RADIUS.pill,
+      borderWidth: 1,
+      borderColor: colors.border.rim.hex,
+      backgroundColor: colors.surface.floatingScrim.hex,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    companionChipActive: {
+      backgroundColor: colors.accent.apricot.hex,
+      borderColor: colors.accent.apricot.hex,
+    },
+    companionChipText: {
+      fontFamily: SANS,
+      fontSize: 12,
+      fontWeight: '600',
+      color: colors.ink.primary.hex,
+    },
+    companionChipTextActive: {
+      color: colors.ink.onAccent.hex,
+      fontWeight: '700',
+    },
+    knotBanner: {
+      alignSelf: 'center',
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: MIDS_RADIUS.pill,
+      backgroundColor: colors.surface.overlay.hex,
     },
   });
 }

@@ -549,9 +549,8 @@ describe('H-1: GameApp.tsx ↔ Phase1RaisingShell.tsx 실앱 통합 배선 검�
         weatherMood: 'snow',
       }),
     );
-    expect(freshHtml).not.toContain('data-testid="phase3-onboarding-overlay"');
-    expect(freshHtml).toContain('data-testid="v3-first-visit-whisper"');
-    expect(freshHtml).toContain('data-testid="v3-first-visit-tea-ring"');
+    expect(freshHtml).toContain('data-testid="phase3-onboarding-overlay"');
+    expect(freshHtml).toContain('data-testid="phase3-onboarding-skip-btn"');
     expect(freshHtml).toContain('data-testid="phase3-ambient-tint-layer"');
 
     // 2) 기존 활동 이력이 있는 유저 -> 첫인사 링 미노출, 절기·날씨 캡슐 + 하늘 직접 탭 + ambient 틴트 렌더

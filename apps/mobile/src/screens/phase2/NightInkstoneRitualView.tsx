@@ -39,11 +39,15 @@ import {
   INK_STONE_CATALOG,
   INK_STONE_IDS,
   NIGHT_GRIND_MAX_STROKES,
-  NIGHT_WHISPER_MAX_CHARS,
+  V42_WHISPER_MAX_CHARS,
   buildEveningPromptFromPhase1,
+  buildNightContinuityPrompt,
+  computeNightKeyboardPanDp,
+  evaluateNightWhisperDraftV42,
   evaluateNightWhisperSafety,
   ritualChoreographer,
   type InkStoneId,
+  type NightRitualEntry,
   type Phase1RaisingState,
   type RitualChoreographer,
 } from '../../raising';
@@ -58,6 +62,13 @@ import {
   PHASE_B_PORTRAIT_DIMENSIONS,
   getR4DioramaStageLayers,
 } from '../../ui/motion/dioramaR4Assets';
+import {
+  ReanimatedView,
+  safeWithTiming,
+  useSafeAnimatedStyle,
+  useSafeSharedValue,
+} from '../../ui/motion/reanimatedSafe';
+import { MIDS_DURATIONS } from '../../design-system';
 import { getSafeKeyboard, getSafeStatusBar } from '../../ui/rnRuntimeSafe';
 import { KText, SANS, SERIF, track } from '../../ui/type';
 import { MongmangOssIcon } from '../../ui/v4/MongmangOssIcons';
@@ -81,6 +92,10 @@ export interface NightInkstoneRitualViewProps {
   readonly initialGrindStrokes?: number;
   readonly initialWhisperText?: string;
   readonly initialShowK3?: boolean;
+  readonly initialKeyboardLiftPx?: number;
+  readonly nightEntries?: readonly NightRitualEntry[];
+  readonly nowMs?: number;
+  readonly tzOffsetMin?: number;
   readonly quiet?: boolean;
   readonly quietRestMode?: boolean;
   readonly reduceMotion?: boolean;
@@ -130,6 +145,10 @@ export function NightInkstoneRitualView({
   initialGrindStrokes = 0,
   initialWhisperText = '',
   initialShowK3 = false,
+  initialKeyboardLiftPx = 0,
+  nightEntries = [],
+  nowMs,
+  tzOffsetMin = 540,
   quiet = false,
   quietRestMode = false,
   reduceMotion = false,
@@ -161,9 +180,28 @@ export function NightInkstoneRitualView({
   const [hasTouchedRitual, setHasTouchedRitual] = useState<boolean>(() => initialGrindStrokes > 0);
   const [bloomPulseKey, setBloomPulseKey] = useState<number>(() => (initialGrindStrokes > 0 ? 1 : 0));
   const [whisperDraft, setWhisperDraft] = useState<string>(initialShowK3 ? '' : initialWhisperText);
+  const [whisperLimitReached, setWhisperLimitReached] = useState<boolean>(false);
   const [showK3Overlay, setShowK3Overlay] = useState<boolean>(initialShowK3);
   const [inkwellPressed, setInkwellPressed] = useState<boolean>(false);
-  const [keyboardLiftPx, setKeyboardLiftPx] = useState<number>(0);
+  const [keyboardLiftPx, setKeyboardLiftPx] = useState<number>(initialKeyboardLiftPx);
+  const panOffsetDp = computeNightKeyboardPanDp(keyboardLiftPx, reduceMotion);
+  const panYShared = useSafeSharedValue<number>(panOffsetDp);
+
+  useEffect(() => {
+    const targetPan = computeNightKeyboardPanDp(keyboardLiftPx, reduceMotion);
+    if (reduceMotion) {
+      panYShared.value = targetPan;
+    } else {
+      panYShared.value = safeWithTiming(targetPan, { duration: MIDS_DURATIONS.crossfade });
+    }
+  }, [keyboardLiftPx, panYShared, reduceMotion]);
+
+  const nightStagePanStyle = useSafeAnimatedStyle(() => {
+    'worklet';
+    return {
+      transform: [{ translateY: panYShared.value }],
+    };
+  });
   const kbdTrackerRef = useRef<ReturnType<typeof trackKeyboardLift> | null>(null);
   const viewportDimsRef = useRef<{ readonly w: number; readonly h: number }>({
     w: viewportW,
@@ -204,7 +242,15 @@ export function NightInkstoneRitualView({
   const activeInkAnimRef = useRef<Animated.CompositeAnimation | null>(null);
 
   const effectiveQuiet = quiet || showK3Overlay;
-  const eveningPrompt = buildEveningPromptFromPhase1(raisingState, activeLocale, effectiveQuiet);
+  const continuityPrompt = buildNightContinuityPrompt(
+    nightEntries,
+    nowMs ?? Date.now(),
+    activeLocale,
+    effectiveQuiet,
+    tzOffsetMin,
+  );
+  const eveningPrompt =
+    continuityPrompt?.text ?? buildEveningPromptFromPhase1(raisingState, activeLocale, effectiveQuiet);
   const activeStoneSpec = INK_STONE_CATALOG[selectedStone];
   const activeStoneInkHex = getMidsStoneInk(selectedStone, theme.mode).hex;
   const activeStoneMoodLabel = tIn(activeLocale, STONE_MOOD_KEY[selectedStone]);
@@ -480,13 +526,14 @@ export function NightInkstoneRitualView({
 
   const handleChangeWhisper = (nextText: string) => {
     if (isSubmitting) return;
-    // 0ms 동기 K3 위기안전 fail-closed 검사(저장 0건)
-    const crisis = evaluateNightWhisperSafety(nextText);
-    if (crisis.triggered) {
+    // 0ms 동기 K3 위기안전 fail-closed 검사(저장 0건) + M-E05 200자 안전 절단
+    const evalRes = evaluateNightWhisperDraftV42(nextText);
+    if (evalRes.crisisTriggered) {
       triggerK3Guard();
       return;
     }
-    setWhisperDraft(nextText.slice(0, NIGHT_WHISPER_MAX_CHARS));
+    setWhisperLimitReached(evalRes.truncated);
+    setWhisperDraft(evalRes.sanitizedText);
   };
 
   const handleSubmitSeal = () => {
@@ -549,16 +596,22 @@ export function NightInkstoneRitualView({
       {SafeStatusBar && (
         <SafeStatusBar barStyle="light-content" translucent backgroundColor="transparent" />
       )}
-      <DioramaStageHost
-        stageId="maru-night"
-        staticSource={getPhase2SceneSource('night_ritual')}
-        layeredSources={getR4DioramaStageLayers('maru-night')}
-        sourceDimensions={PHASE_B_PORTRAIT_DIMENSIONS}
-        reduceMotion={reduceMotion}
-        quietRestMode={quietRestMode || effectiveQuiet}
-        crisisHalted={livingMotion.crisisHalted || showK3Overlay}
-        testID="v4-stage-inkstone-ritual"
-      />
+      <ReanimatedView
+        pointerEvents="none"
+        style={[StyleSheet.absoluteFill, nightStagePanStyle]}
+        testID="v42-night-pan-stage"
+      >
+        <DioramaStageHost
+          stageId="maru-night"
+          staticSource={getPhase2SceneSource('night_ritual')}
+          layeredSources={getR4DioramaStageLayers('maru-night')}
+          sourceDimensions={PHASE_B_PORTRAIT_DIMENSIONS}
+          reduceMotion={reduceMotion}
+          quietRestMode={quietRestMode || effectiveQuiet}
+          crisisHalted={livingMotion.crisisHalted || showK3Overlay}
+          testID="v4-stage-inkstone-ritual"
+        />
+      </ReanimatedView>
 
       {/* v4 Phase A: Deep Cozy Attic Night veil (0.68) + continuous >=16-stop SmoothScrimGradient (0 stepped-View bands, 0px banding) */}
       {theme.mode === 'dark' && (
@@ -890,7 +943,7 @@ export function NightInkstoneRitualView({
               onChangeText={handleChangeWhisper}
               placeholder={tIn(activeLocale, 'phase2.ritual.whisperPlaceholder')}
               placeholderTextColor={theme.colors.ink.muted.hex}
-              maxLength={NIGHT_WHISPER_MAX_CHARS}
+              maxLength={V42_WHISPER_MAX_CHARS}
               returnKeyType="done"
               onSubmitEditing={handleSubmitSeal}
               style={[styles.whisperInput, { color: inputStateSpec.inkHex }]}
@@ -899,7 +952,7 @@ export function NightInkstoneRitualView({
             />
 
             <PlushPressable
-              disabled={isSubmitting || showK3Overlay}
+              disabled={isSubmitting || showK3Overlay || (whisperDraft.length > 0 && !whisperDraft.trim())}
               onPress={handleSubmitSeal}
               themeMode={theme.mode}
               radius="squircle"
@@ -922,6 +975,14 @@ export function NightInkstoneRitualView({
               </KText>
             </PlushPressable>
           </View>
+          {whisperLimitReached && !showK3Overlay && (
+            <KText
+              style={[styles.eveningContextText, { color: theme.colors.accent.ember.hex }]}
+              testID="v42-whisper-limit-notice"
+            >
+              {tIn(activeLocale, 'v42.night.limitNotice')}
+            </KText>
+          )}
         </View>
       )}
 

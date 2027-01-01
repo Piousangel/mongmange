@@ -50,6 +50,16 @@ import {
   mapPhaseBPointToCoverViewport,
 } from '../../ui/motion/dioramaR4Assets';
 import {
+  getPhaseCLivingDioramaLayers,
+  sharedPhaseCAssetCache,
+} from '../../ui/motion/phaseCLivingAssets';
+import {
+  resolveMaruActiveSceneSlot,
+  type AtticStageNumber,
+  type MaruReactionPose,
+  type MaruSeatedVisitor,
+} from '../../raising/v42Journey';
+import {
   safeCancelAnimation,
   safeWithSpring,
   useSafeSharedValue,
@@ -76,6 +86,15 @@ export interface MaruHomeViewProps {
   readonly lastNightStoneId?: 'ochre' | 'celadon' | 'vermilion' | 'indigo' | 'silver' | null;
   readonly weatherMood?: ManualWeatherMood;
   readonly isFirstVisit?: boolean;
+  readonly reactionPose?: MaruReactionPose;
+  readonly activeSeatedVisitor?: MaruSeatedVisitor;
+  readonly atticStage?: AtticStageNumber;
+  readonly showWeatherTooltip?: boolean;
+  readonly showCareTooltip?: boolean;
+  readonly day6Teaser?: boolean;
+  readonly day7RecapReady?: boolean;
+  readonly onOpenWeeklyRecap?: () => void;
+  readonly onDismissTooltip?: (key: 'weather' | 'care') => void;
   readonly reduceMotion?: boolean;
   readonly quiet?: boolean;
   readonly quietRestMode?: boolean;
@@ -153,6 +172,23 @@ const WEATHER_ICON_NAME: Readonly<Record<ManualWeatherMood, MongmangOssIconName>
   breeze: 'wind',
 };
 
+const WEATHER_BADGE_KEY: Readonly<
+  Record<
+    ManualWeatherMood,
+    | 'v42.maru.weatherBadge.clear'
+    | 'v42.maru.weatherBadge.rain'
+    | 'v42.maru.weatherBadge.snow'
+    | 'v42.maru.weatherBadge.mist'
+    | 'v42.maru.weatherBadge.breeze'
+  >
+> = {
+  clear: 'v42.maru.weatherBadge.clear',
+  rain: 'v42.maru.weatherBadge.rain',
+  snow: 'v42.maru.weatherBadge.snow',
+  mist: 'v42.maru.weatherBadge.mist',
+  breeze: 'v42.maru.weatherBadge.breeze',
+};
+
 const WARMTH_SLOTS = Array.from({ length: HEART_WARMTH_MAX }, (_, idx) => idx);
 
 /** Resolves 3-TOD Maru stage ID: morning (06-16) / sunset (17-20) / night (21-05 or dark) / rain. */
@@ -208,6 +244,15 @@ export function MaruHomeView({
   lastNightStoneId = null,
   weatherMood = 'clear',
   isFirstVisit = false,
+  reactionPose = null,
+  activeSeatedVisitor,
+  atticStage = 1,
+  showWeatherTooltip = false,
+  showCareTooltip = false,
+  day6Teaser = false,
+  day7RecapReady = false,
+  onOpenWeeklyRecap,
+  onDismissTooltip,
   reduceMotion = false,
   quiet = false,
   quietRestMode = false,
@@ -317,7 +362,21 @@ export function MaruHomeView({
     return () => undefined;
   }, [carePulseKey, careSyncBox]);
 
-  const primaryVisitor = quiet ? null : (dayVisits.visitors[0] ?? null);
+  // Zero ghost Poksom text: only show visitor speech when a seated visitor is actually rendered in the scene.
+  const primaryVisitor =
+    quiet || activeSeatedVisitor === null
+      ? null
+      : activeSeatedVisitor !== undefined
+        ? (dayVisits.visitors.find((v) => v.friendId === activeSeatedVisitor) ?? null)
+        : (dayVisits.visitors[0] ?? null);
+  const effectiveSeatedVisitor: MaruSeatedVisitor =
+    quiet || activeSeatedVisitor === null
+      ? null
+      : activeSeatedVisitor !== undefined
+        ? activeSeatedVisitor
+        : primaryVisitor && (primaryVisitor.friendId === 'poksom' || primaryVisitor.friendId === 'jolgu')
+          ? primaryVisitor.friendId
+          : null;
   const weatherLabel = tIn(activeLocale, WEATHER_LABEL_KEY[weatherMood]);
 
   const welcomeKey = getReturnWelcomeKey(returnWelcome);
@@ -368,11 +427,13 @@ export function MaruHomeView({
     : null;
   const capsuleLabel = quiet
     ? tIn(activeLocale, 'phase1.maru.quietTag')
-    : isFirstVisit
-      ? tIn(activeLocale, 'phase1.maru.firstMorningCapsule')
-      : termName
-        ? `${termName} · ${weatherLabel}`
-        : weatherLabel;
+    : weatherMood !== 'clear'
+      ? tIn(activeLocale, WEATHER_BADGE_KEY[weatherMood])
+      : isFirstVisit
+        ? tIn(activeLocale, 'phase1.maru.firstMorningCapsule')
+        : termName
+          ? `${termName} · ${weatherLabel}`
+          : weatherLabel;
 
   const seosilLabel =
     !quiet && unlockedSealCount > 0
@@ -470,13 +531,32 @@ export function MaruHomeView({
     themeMode: midsTheme.mode,
     diurnalHourOrPhase,
   });
+  const activeTod: 'morning' | 'sunset' | 'night' =
+    maruStageId === 'maru-night' ? 'night' : maruStageId === 'maru-sunset' ? 'sunset' : 'morning';
+  const activePhaseCSlot = quiet
+    ? null
+    : resolveMaruActiveSceneSlot({
+        tod: activeTod,
+        weatherMood,
+        reactionPose,
+        activeSeatedVisitor: effectiveSeatedVisitor,
+        atticStage,
+      });
+  const resolvedStageLayers = activePhaseCSlot
+    ? (() => {
+        const cached = sharedPhaseCAssetCache.get(activePhaseCSlot);
+        return cached.mounted
+          ? getPhaseCLivingDioramaLayers(activePhaseCSlot)
+          : getR4DioramaStageLayers(maruStageId);
+      })()
+    : getR4DioramaStageLayers(maruStageId);
 
   return (
     <View style={styles.root} testID="phase1-maru-home">
       <DioramaStageHost
         stageId={maruStageId}
         staticSource={getPhase1SceneSource('maru_friends')}
-        layeredSources={getR4DioramaStageLayers(maruStageId)}
+        layeredSources={resolvedStageLayers}
         sourceDimensions={PHASE_B_PORTRAIT_DIMENSIONS}
         parallaxXShared={parallaxXShared}
         parallaxYShared={parallaxYShared}
@@ -522,6 +602,21 @@ export function MaruHomeView({
           height={Math.round(viewportH * 0.24)}
           style={styles.topFeatherHost}
           testID="v41-maru-morning-top-scrim"
+        />
+      )}
+
+      {/* v4.2 Sunset TOD contrast scrim: guarantees >= 4.5:1 HUD readability over warm orange backlit shoji */}
+      {maruStageId === 'maru-sunset' && (
+        <SmoothScrimGradient
+          direction="top-to-bottom"
+          color={MIDS_COLORS.dark.surface.nightStatusBarScrim.hex}
+          fromOpacity={0.46}
+          toOpacity={0}
+          stopCount={16}
+          width={viewportW}
+          height={Math.round(viewportH * 0.26)}
+          style={styles.topFeatherHost}
+          testID="v42-maru-sunset-scrim"
         />
       )}
 
@@ -756,6 +851,46 @@ export function MaruHomeView({
             </View>
           )}
 
+          {/* Day 0 first-arrival 1-time weather coach tooltip */}
+          {!quiet && !weatherRibbonOpen && showWeatherTooltip && (
+            <Pressable
+              onPress={() => {
+                onDismissTooltip?.('weather');
+                handleToggleWeatherCapsule();
+              }}
+              style={styles.v42TooltipPill}
+              accessibilityRole="button"
+              accessibilityLabel={tIn(activeLocale, 'v42.maru.tooltipWeather')}
+              testID="v42-tooltip-weather"
+            >
+              <KText style={styles.v42TooltipText} numberOfLines={1}>
+                {tIn(activeLocale, 'v42.maru.tooltipWeather')}
+              </KText>
+            </Pressable>
+          )}
+
+          {/* Day 6 weekly recap teaser or Day 7 recap trigger badge */}
+          {!quiet && !weatherRibbonOpen && day6Teaser && (
+            <View style={styles.v42TeaserPill} testID="v42-day6-teaser-badge">
+              <KText style={styles.v42TooltipText} numberOfLines={1}>
+                {tIn(activeLocale, 'v42.maru.day6Teaser')}
+              </KText>
+            </View>
+          )}
+          {!quiet && !weatherRibbonOpen && day7RecapReady && onOpenWeeklyRecap && (
+            <Pressable
+              onPress={onOpenWeeklyRecap}
+              style={styles.v42TeaserPill}
+              accessibilityRole="button"
+              accessibilityLabel={tIn(activeLocale, 'v42.maru.day7RecapBtn')}
+              testID="v42-day7-recap-btn"
+            >
+              <KText style={styles.v42RecapCtaText} numberOfLines={1}>
+                {tIn(activeLocale, 'v42.maru.day7RecapBtn')}
+              </KText>
+            </Pressable>
+          )}
+
           {/* Transient 4.6s borderless seal unlock toast */}
           {!quiet && !weatherRibbonOpen && latestUnlockedSeal && (
             <Pressable
@@ -853,6 +988,24 @@ export function MaruHomeView({
               </View>
             )}
           </Pressable>
+
+          {/* Day 0 first-arrival 1-time Care coach tooltip */}
+          {!quiet && showCareTooltip && (
+            <Pressable
+              onPress={() => {
+                onDismissTooltip?.('care');
+                onOpenCare();
+              }}
+              style={styles.v42TooltipPillCenter}
+              accessibilityRole="button"
+              accessibilityLabel={tIn(activeLocale, 'v42.maru.tooltipCare')}
+              testID="v42-tooltip-care"
+            >
+              <KText style={styles.v42TooltipText} numberOfLines={1}>
+                {tIn(activeLocale, 'v42.maru.tooltipCare')}
+              </KText>
+            </Pressable>
+          )}
 
           {/* Borderless floating 3-action dock (Care · Bojagi · Night Ink, zero dividers, Reanimated PlushPressable) */}
           <View style={styles.dockFloating} testID="phase1-maru-dock">
@@ -1235,6 +1388,45 @@ function buildMaruStyles(mode: MidsThemeMode) {
       borderRadius: MIDS_RADIUS.hair,
       backgroundColor: c.accent.vermilion.hex,
       transform: [{ rotate: '45deg' }],
+    },
+    v42TooltipPill: {
+      alignSelf: 'flex-start',
+      paddingHorizontal: MIDS_SPACING.sm,
+      paddingVertical: 6,
+      borderRadius: MIDS_RADIUS.pill,
+      borderWidth: 1,
+      borderColor: c.border.rim.hex,
+      backgroundColor: c.surface.overlay.hex,
+    },
+    v42TooltipPillCenter: {
+      alignSelf: 'center',
+      paddingHorizontal: MIDS_SPACING.sm,
+      paddingVertical: 6,
+      borderRadius: MIDS_RADIUS.pill,
+      borderWidth: 1,
+      borderColor: c.border.rim.hex,
+      backgroundColor: c.surface.overlay.hex,
+    },
+    v42TeaserPill: {
+      alignSelf: 'center',
+      paddingHorizontal: MIDS_SPACING.md,
+      paddingVertical: 6,
+      borderRadius: MIDS_RADIUS.pill,
+      borderWidth: 1,
+      borderColor: c.border.rim.hex,
+      backgroundColor: c.surface.overlay.hex,
+    },
+    v42TooltipText: {
+      fontFamily: SANS,
+      fontSize: 12,
+      fontWeight: '600',
+      color: c.ink.primary.hex,
+    },
+    v42RecapCtaText: {
+      fontFamily: SANS,
+      fontSize: 12,
+      fontWeight: '700',
+      color: c.accent.vermilion.hex,
     },
   });
 }

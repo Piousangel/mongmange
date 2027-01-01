@@ -18,6 +18,7 @@ import { getLocale, tIn, type Locale } from '../../i18n';
 import {
   NIGHT_AMBIENT_IDS,
   SLEEP_TIMER_OPTIONS,
+  V42_SLEEP_TIMER_OPTIONS,
   buildSlumberHeaderSummaryFromPhase1,
   ritualChoreographer,
   toRitualAmbienceMode,
@@ -26,6 +27,7 @@ import {
   type Phase1RaisingState,
   type RitualChoreographer,
   type SleepTimerOption,
+  type V42SleepTimerOption,
 } from '../../raising';
 import { DiurnalAtmosphereBreathLayer } from '../../raising/LivingStagingOverlay';
 import { DioramaStageHost } from '../../ui/motion/DioramaStageHost';
@@ -33,6 +35,10 @@ import {
   PHASE_B_PORTRAIT_DIMENSIONS,
   getR4DioramaStageLayers,
 } from '../../ui/motion/dioramaR4Assets';
+import {
+  getPhaseCLivingDioramaLayers,
+  resolvePhaseCLivingAsset,
+} from '../../ui/motion/phaseCLivingAssets';
 import { KText, SANS, SERIF, track } from '../../ui/type';
 import { MongmangOssIcon, type MongmangOssIconName } from '../../ui/v4/MongmangOssIcons';
 import { SmoothScrimGradient } from '../../ui/v4/SmoothScrimGradient';
@@ -40,7 +46,6 @@ import {
   NightLanternBreathLayer,
   SlumberAtmosphereLayer,
 } from './AmbientCraftLayers';
-import { getPhase2SceneSource } from './phase2Assets';
 import {
   attachNightSoundscapeChoreographer,
   nightSoundscape,
@@ -59,7 +64,11 @@ export interface NightHanjiSlumberViewProps {
   readonly themeMode?: MidsThemeMode;
   readonly choreographer?: RitualChoreographer;
   readonly sleepTimer?: SleepTimerOption;
+  readonly v42SleepTimer?: V42SleepTimerOption;
+  readonly sleepVolume?: number;
   readonly onSelectSleepTimer?: (option: SleepTimerOption) => void;
+  readonly onSelectV42SleepTimer?: (option: V42SleepTimerOption) => void;
+  readonly onChangeSleepVolume?: (volume: number) => void;
   readonly locale?: Locale;
   readonly onSelectAmbient: (ambientId: NightAmbientId) => void;
   readonly onBackToMaru: () => void;
@@ -77,6 +86,33 @@ const TIMER_KEY: Readonly<Record<SleepTimerOption, `phase5.timer.${SleepTimerOpt
   '20m': 'phase5.timer.20m',
   '30m': 'phase5.timer.30m',
 };
+
+const V42_TIMER_KEY: Readonly<
+  Record<
+    V42SleepTimerOption,
+    'phase5.timer.off' | 'v42.slumber.timer.15m' | 'v42.slumber.timer.30m' | 'v42.slumber.timer.60m'
+  >
+> = {
+  off: 'phase5.timer.off',
+  '15m': 'v42.slumber.timer.15m',
+  '30m': 'v42.slumber.timer.30m',
+  '60m': 'v42.slumber.timer.60m',
+};
+
+const VOLUME_STEPS = [0.25, 0.5, 0.75, 1] as const;
+
+function mapV42TimerToLegacy(option: V42SleepTimerOption): SleepTimerOption {
+  if (option === 'off') return 'off';
+  if (option === '15m') return '10m';
+  if (option === '30m') return '30m';
+  return '30m';
+}
+
+function mapLegacyTimerToV42(option: SleepTimerOption): V42SleepTimerOption {
+  if (option === 'off') return 'off';
+  if (option === '10m' || option === '20m') return '15m';
+  return '30m';
+}
 
 const AMBIENT_ICON_NAME: Readonly<Record<NightAmbientId, MongmangOssIconName>> = {
   quiet: 'speaker-slash',
@@ -96,12 +132,22 @@ export function NightHanjiSlumberView({
   themeMode = 'light',
   choreographer,
   sleepTimer = 'off',
+  v42SleepTimer,
+  sleepVolume = 0.75,
   onSelectSleepTimer,
+  onSelectV42SleepTimer,
+  onChangeSleepVolume,
   locale,
   onSelectAmbient,
   onBackToMaru,
 }: NightHanjiSlumberViewProps) {
   const [timerPopoverOpen, setTimerPopoverOpen] = useState<boolean>(initialTimerPopoverOpen);
+  const [localV42Timer, setLocalV42Timer] = useState<V42SleepTimerOption>(
+    () => v42SleepTimer ?? mapLegacyTimerToV42(sleepTimer),
+  );
+  const [localVolume, setLocalVolume] = useState<number>(sleepVolume);
+  const activeV42Timer = v42SleepTimer ?? localV42Timer;
+  const activeVolume = onChangeSleepVolume ? sleepVolume : localVolume;
   const insets = useSafeAreaInsets();
   const dims = useWindowDimensions();
   const viewportW = dims.width > 0 ? dims.width : 390;
@@ -159,6 +205,10 @@ export function NightHanjiSlumberView({
     nightSoundscape.setAmbient(entry.ambientId, { quiet, audioEnabled });
   }, [entry.ambientId, quiet, audioEnabled]);
 
+  useEffect(() => {
+    nightSoundscape.setMasterVolume(activeVolume);
+  }, [activeVolume]);
+
   const daySummary = buildSlumberHeaderSummaryFromPhase1(raisingState, activeLocale, quiet);
 
   const displayWhisper =
@@ -166,14 +216,21 @@ export function NightHanjiSlumberView({
       ? tIn(activeLocale, 'phase2.slumber.emptyWhisper')
       : entry.whisperText.trim();
 
-  const currentTimerLabel = tIn(activeLocale, TIMER_KEY[sleepTimer]);
+  const currentTimerLabel = onSelectV42SleepTimer
+    ? tIn(activeLocale, V42_TIMER_KEY[activeV42Timer])
+    : tIn(activeLocale, TIMER_KEY[sleepTimer]);
+  const sleepingAsset = resolvePhaseCLivingAsset('maru_night_sleeping_9x16');
+  const sleepingLayers = sleepingAsset.mounted
+    ? getPhaseCLivingDioramaLayers('maru_night_sleeping_9x16')
+    : getR4DioramaStageLayers('maru-night');
 
   return (
     <View style={styles.root} testID="phase2-night-slumber-view">
       <DioramaStageHost
         stageId="maru-night"
-        staticSource={getPhase2SceneSource('night_slumber')}
-        layeredSources={getR4DioramaStageLayers('maru-night')}
+        staticSource={sleepingAsset.source}
+        layeredSources={sleepingLayers}
+        manifestOverride={{ maxBreathHz: 0.25 }}
         sourceDimensions={PHASE_B_PORTRAIT_DIMENSIONS}
         reduceMotion={reduceMotion}
         quietRestMode={quietRestMode || quiet}
@@ -273,51 +330,118 @@ export function NightHanjiSlumberView({
         </KText>
       </View>
 
-      {/* Bottom borderless whisper + 4-control slim bar (3 sounds + 1 timer popover) */}
+      {/* Bottom borderless whisper + volume slider + 4-control slim bar (3 sounds + 1 timer popover) */}
       <View style={[styles.bottomWrap, { bottom: bottomOffset }]} testID="phase2-slumber-bottom">
-        {/* Optional sleep timer popover (opens cleanly on tap) */}
-        {!quiet && onSelectSleepTimer && timerPopoverOpen && (
+        {/* Optional sleep timer popover (v4.2 off/15m/30m/60m when wired; preserves Phase 5 legacy options when standalone) */}
+        {!quiet && (onSelectSleepTimer || onSelectV42SleepTimer) && timerPopoverOpen && (
           <View
             style={styles.timerPopover}
             accessibilityLabel={tIn(activeLocale, 'phase5.timer.label')}
             testID="phase5-sleep-timer-row"
           >
-            {SLEEP_TIMER_OPTIONS.map((option) => {
-              const selected = sleepTimer === option;
-              const label = tIn(activeLocale, TIMER_KEY[option]);
-              return (
-                <Pressable
-                  key={option}
-                  onPress={() => {
-                    activeChoreographer.triggerRitual('night_ambience', {
-                      quietMode: quiet,
-                      reduceMotion,
-                      audioEnabled,
-                      hapticsEnabled: effectiveHaptics,
-                    });
-                    onSelectSleepTimer(option);
-                    setTimerPopoverOpen(false);
-                  }}
-                  style={({ pressed }) => [
-                    styles.timerChip,
-                    selected && styles.timerChipActive,
-                    pressedStyle(pressed),
-                  ]}
-                  hitSlop={4}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected }}
-                  accessibilityLabel={tIn(activeLocale, 'phase5.timer.chipA11y', { label })}
-                  testID={`phase5-timer-${option}`}
-                >
-                  <KText
-                    style={[styles.timerChipText, selected && styles.timerChipTextActive]}
-                    numberOfLines={1}
-                  >
-                    {label}
-                  </KText>
-                </Pressable>
-              );
-            })}
+            {onSelectV42SleepTimer
+              ? V42_SLEEP_TIMER_OPTIONS.map((option) => {
+                  const selected = activeV42Timer === option;
+                  const label = tIn(activeLocale, V42_TIMER_KEY[option]);
+                  return (
+                    <Pressable
+                      key={option}
+                      onPress={() => {
+                        activeChoreographer.triggerRitual('night_ambience', {
+                          quietMode: quiet,
+                          reduceMotion,
+                          audioEnabled,
+                          hapticsEnabled: effectiveHaptics,
+                        });
+                        setLocalV42Timer(option);
+                        onSelectV42SleepTimer(option);
+                        onSelectSleepTimer?.(mapV42TimerToLegacy(option));
+                        setTimerPopoverOpen(false);
+                      }}
+                      style={({ pressed }) => [
+                        styles.timerChip,
+                        selected && styles.timerChipActive,
+                        pressedStyle(pressed),
+                      ]}
+                      hitSlop={4}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                      accessibilityLabel={tIn(activeLocale, 'phase5.timer.chipA11y', { label })}
+                      testID={`v42-timer-${option}`}
+                    >
+                      <KText
+                        style={[styles.timerChipText, selected && styles.timerChipTextActive]}
+                        numberOfLines={1}
+                      >
+                        {label}
+                      </KText>
+                    </Pressable>
+                  );
+                })
+              : SLEEP_TIMER_OPTIONS.map((option) => {
+                  const selected = sleepTimer === option;
+                  const label = tIn(activeLocale, TIMER_KEY[option]);
+                  return (
+                    <Pressable
+                      key={option}
+                      onPress={() => {
+                        activeChoreographer.triggerRitual('night_ambience', {
+                          quietMode: quiet,
+                          reduceMotion,
+                          audioEnabled,
+                          hapticsEnabled: effectiveHaptics,
+                        });
+                        onSelectSleepTimer?.(option);
+                        setTimerPopoverOpen(false);
+                      }}
+                      style={({ pressed }) => [
+                        styles.timerChip,
+                        selected && styles.timerChipActive,
+                        pressedStyle(pressed),
+                      ]}
+                      hitSlop={4}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                      accessibilityLabel={tIn(activeLocale, 'phase5.timer.chipA11y', { label })}
+                      testID={`phase5-timer-${option}`}
+                    >
+                      <KText
+                        style={[styles.timerChipText, selected && styles.timerChipTextActive]}
+                        numberOfLines={1}
+                      >
+                        {label}
+                      </KText>
+                    </Pressable>
+                  );
+                })}
+          </View>
+        )}
+
+        {/* v4.2 tactile sleep sound volume control */}
+        {!quiet && (
+          <View style={styles.volumeRow} testID="v42-slumber-volume-slider">
+            <KText style={styles.volumeLabel}>{tIn(activeLocale, 'v42.slumber.volumeLabel')}</KText>
+            <View style={styles.volumeSteps}>
+              {VOLUME_STEPS.map((vol) => {
+                const filled = activeVolume >= vol - 0.05;
+                const pct = Math.round(vol * 100);
+                return (
+                  <Pressable
+                    key={vol}
+                    onPress={() => {
+                      setLocalVolume(vol);
+                      onChangeSleepVolume?.(vol);
+                      nightSoundscape.setMasterVolume(vol);
+                    }}
+                    style={[styles.volumeStepBtn, filled && styles.volumeStepBtnActive]}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: filled }}
+                    accessibilityLabel={tIn(activeLocale, 'v42.slumber.volumeA11y', { percent: pct })}
+                    testID={`v42-volume-step-${pct}`}
+                  />
+                );
+              })}
+            </View>
           </View>
         )}
 
@@ -645,6 +769,38 @@ function buildSlumberStyles(mode: MidsThemeMode) {
       fontSize: 11,
       color: c.ink.secondary.hex,
       textAlign: 'center',
+    },
+    volumeRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: MIDS_SPACING.sm,
+      paddingVertical: 6,
+      borderRadius: MIDS_RADIUS.pill,
+      backgroundColor: c.surface.floatingScrim.hex,
+      gap: MIDS_SPACING.sm,
+    },
+    volumeLabel: {
+      fontFamily: SANS,
+      fontSize: 11,
+      fontWeight: '600',
+      color: c.ink.secondary.hex,
+    },
+    volumeSteps: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    volumeStepBtn: {
+      flex: 1,
+      height: 12,
+      minHeight: 24,
+      borderRadius: MIDS_RADIUS.pill,
+      backgroundColor: c.border.rule.hex,
+    },
+    volumeStepBtnActive: {
+      backgroundColor: c.accent.ember.hex,
     },
   });
 }
