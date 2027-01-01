@@ -28,8 +28,8 @@ import {
   type ResolvedGrowthState,
 } from '../../raising';
 import {
-  resolvePhaseBFriendFriezeSource,
   resolvePhaseBFriendPortraitSource,
+  type PhaseBFriendPortraitId,
 } from '../../ui/motion/dioramaR4Assets';
 import { KText, SANS, SERIF, track } from '../../ui/type';
 import { getHanjiDepthStyles } from '../phase2/AmbientCraftLayers';
@@ -142,6 +142,13 @@ const BRANCH_SHORT_KEY: Readonly<
 };
 
 const INTIMACY_DOTS = [0, 1, 2, 3, 4] as const;
+const GALLERY_CAST_IDS: readonly PhaseBFriendPortraitId[] = [
+  'mongmang',
+  'poksom',
+  'jolgu',
+  'ppogwin',
+  'dotolryeong',
+];
 
 export function GrowthBranchesView({
   embedded = false,
@@ -360,12 +367,27 @@ export function GrowthBranchesView({
               </KText>
             </View>
           </View>
-          <Image
-            source={resolvePhaseBFriendFriezeSource()}
-            style={styles.friezeImg}
-            resizeMode="contain"
-            accessibilityIgnoresInvertColors
-          />
+          <View style={styles.galleryStrip} testID="v41-friends-3d-gallery">
+            {GALLERY_CAST_IDS.map((castId) => (
+              <View
+                key={castId}
+                style={styles.galleryCell}
+                testID={`v41-gallery-portrait-${castId}`}
+              >
+                <View style={styles.galleryThumbWrap}>
+                  <Image
+                    source={resolvePhaseBFriendPortraitSource(castId)}
+                    style={styles.portraitImg}
+                    resizeMode="cover"
+                    accessibilityIgnoresInvertColors
+                  />
+                </View>
+                <KText style={styles.galleryName} numberOfLines={1}>
+                  {localizeCastName(castId, activeLocale)}
+                </KText>
+              </View>
+            ))}
+          </View>
           <KText style={styles.invariantLine} numberOfLines={1} testID="phase1-body-invariant-note">
             {quiet ? t('phase1.maru.quietLine') : t('phase1.growth.bodyInvariant')}
           </KText>
@@ -818,6 +840,36 @@ function createGrowthStyles(mode: MidsThemeMode) {
       overflow: 'hidden',
       elevation: 0,
       flexShrink: 0,
+    },
+    galleryStrip: {
+      flexDirection: 'row',
+      alignItems: 'flex-start',
+      justifyContent: 'space-between',
+      gap: 6,
+      paddingTop: 4,
+    },
+    galleryCell: {
+      flex: 1,
+      minWidth: 0,
+      alignItems: 'center',
+      gap: 5,
+    },
+    galleryThumbWrap: {
+      width: '100%',
+      aspectRatio: 1,
+      borderRadius: MIDS_RADIUS.squircle,
+      borderCurve: 'continuous',
+      borderWidth: 0.5,
+      borderColor: colors.border.rim.hex,
+      overflow: 'hidden',
+      elevation: 0,
+    },
+    galleryName: {
+      fontFamily: SANS,
+      fontSize: 11,
+      fontWeight: '600',
+      color: colors.ink.primary.hex,
+      textAlign: 'center',
     },
     portraitImg: {
       width: '100%',

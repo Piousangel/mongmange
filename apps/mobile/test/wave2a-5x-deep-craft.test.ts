@@ -213,7 +213,7 @@ describe('Wave 2A-1 5x Deep Craft Regression Suite', () => {
       }),
     );
     expect(reducedHtml).toContain('data-testid="phase7-maru-idle-breath"');
-    expect(reducedHtml).toContain('data-opacity="0.12"');
+    expect(reducedHtml).toContain('data-opacity="0"');
     expect(reducedHtml).not.toContain('data-scale="0.96"');
 
     const quietHtml = renderToStaticMarkup(

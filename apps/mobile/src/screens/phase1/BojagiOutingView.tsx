@@ -3,9 +3,19 @@
 // - [H-2] 외출 중(traveling) 조기 엽서 스포일러 차단 + 현재 선택 명소의 실제 방문 여부(visitedDestinations)만 판정.
 // - 귀환 엽서(OutingReturnPostcardView): Gate 0 통일 수채 엽서 3종 + 동행 친구 + 기념품 + 2줄 시구 + 주홍 간직 낙관.
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  Animated,
+  Easing,
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  MIDS_COLORS,
   MIDS_DURATIONS,
   MIDS_RADIUS,
   getMidsStateStyle,
@@ -29,7 +39,6 @@ import {
   type BojagiPropId,
   type InkSealId,
   type InkSealSpec,
-  type MungsilVisitorId,
   type OutingArchive,
   type OutingDestinationId,
   type OutingPostcardSpec,
@@ -52,8 +61,10 @@ import {
   getR4DioramaStageLayers,
   resolvePhaseBPostcardSource,
 } from '../../ui/motion/dioramaR4Assets';
+import { getSafeStatusBar } from '../../ui/rnRuntimeSafe';
 import { KText, SANS, SERIF, track } from '../../ui/type';
 import { MongmangOssIcon } from '../../ui/v4/MongmangOssIcons';
+import { SmoothScrimGradient } from '../../ui/v4/SmoothScrimGradient';
 import { VermilionSealButton, getHanjiDepthStyles } from '../phase2/AmbientCraftLayers';
 import { phase2Sensory } from '../phase2/phase2Sensory';
 import { getPhase1SceneSource } from './phase1Assets';
@@ -193,6 +204,9 @@ export function BojagiOutingView({
   onBackToMaru,
 }: BojagiOutingViewProps) {
   const insets = useSafeAreaInsets();
+  const dims = useWindowDimensions();
+  const viewportW = dims.width > 0 ? dims.width : 390;
+  const viewportH = dims.height > 0 ? dims.height : 844;
   const activeLocale = locale ?? getLocale();
   const midsTheme = getMidsTheme(themeMode);
   const styles = BOJAGI_STYLES_BY_THEME[midsTheme.mode];
@@ -394,8 +408,13 @@ export function BojagiOutingView({
   const selectedDestPigment = resolveDestinationPigmentHex(selectedDest, midsTheme);
   const selectedDestVisited = outingArchive.visitedDestinations.includes(selectedDest);
 
+  const SafeStatusBar = getSafeStatusBar();
+
   return (
     <View style={styles.root} testID="phase1-bojagi-outing-view">
+      {SafeStatusBar && (
+        <SafeStatusBar barStyle="light-content" translucent backgroundColor="transparent" />
+      )}
       <DioramaStageHost
         stageId="bojagi-outing"
         staticSource={getPhase1SceneSource('maru_bojagi')}
@@ -405,6 +424,19 @@ export function BojagiOutingView({
         quietRestMode={quietRestMode || quiet}
         crisisHalted={quiet}
         testID="v4-stage-bojagi-outing"
+      />
+
+      {/* P0-4: Top 24% warm dark scrim over attic rafters for light status bar readability (CR >= 7:1) */}
+      <SmoothScrimGradient
+        direction="top-to-bottom"
+        color={MIDS_COLORS.dark.surface.nightStatusBarScrim.hex}
+        fromOpacity={0.48}
+        toOpacity={0}
+        stopCount={16}
+        width={viewportW}
+        height={Math.round(viewportH * 0.24)}
+        style={styles.topScrimHost}
+        testID="v41-bojagi-top-scrim"
       />
 
       {/* Phase 7 낮->황혼->밤 유기적 빛 전환 (배경 위 · HUD 아래 zIndex: 1 단일 배치) */}
@@ -739,6 +771,9 @@ export function OutingReturnPostcardView({
   );
   const [stampPulseKey, setStampPulseKey] = useState<number>(appliedSeal ? 1 : 0);
   const insets = useSafeAreaInsets();
+  const dims = useWindowDimensions();
+  const viewportW = dims.width > 0 ? dims.width : 390;
+  const viewportH = dims.height > 0 ? dims.height : 844;
   const activeLocale = locale ?? getLocale();
   const midsTheme = getMidsTheme(themeMode);
   const styles = BOJAGI_STYLES_BY_THEME[midsTheme.mode];
@@ -758,8 +793,7 @@ export function OutingReturnPostcardView({
   const destId: OutingDestinationId = receipt?.destinationId ?? fallbackDestinationId;
   const destSpec = OUTING_DESTINATIONS[destId];
   const destMeta = localizeDestinationMeta(destId, activeLocale);
-  const companionId: MungsilVisitorId = receipt?.companionId ?? destSpec.companionPool[0];
-  const companionName = localizeCastName(companionId, activeLocale);
+  const soloSubjectName = localizeCastName('mongmang', activeLocale);
   const postcardSpec: OutingPostcardSpec = receipt?.postcard ?? destSpec.postcards[0];
   const souvenirSpec: OutingSouvenirSpec = receipt?.souvenir ?? destSpec.souvenir;
   const postcard = localizePostcard(postcardSpec, activeLocale);
@@ -777,13 +811,43 @@ export function OutingReturnPostcardView({
       })
     : undefined;
 
+  const SafeStatusBar = getSafeStatusBar();
+
   return (
-    <View style={styles.root} testID="phase1-outing-postcard-view">
-      <Image
-        source={resolvePhaseBPostcardSource(destId)}
-        style={styles.sceneBg}
-        resizeMode="cover"
-        accessibilityIgnoresInvertColors
+    <View style={styles.postcardRoot} testID="phase1-outing-postcard-view">
+      {SafeStatusBar && (
+        <SafeStatusBar barStyle="light-content" translucent backgroundColor="transparent" />
+      )}
+      <View style={styles.postcardArtFrame} testID="v41-postcard-art-frame">
+        <Image
+          source={resolvePhaseBPostcardSource(destId)}
+          style={styles.sceneBg}
+          resizeMode="cover"
+          accessibilityIgnoresInvertColors
+        />
+        <SmoothScrimGradient
+          direction="bottom-to-top"
+          color={MIDS_COLORS.dark.surface.paper.hex}
+          fromOpacity={0.96}
+          toOpacity={0}
+          stopCount={16}
+          width={viewportW}
+          height={72}
+          style={styles.postcardArtBottomBridge}
+          testID="v41-postcard-bottom-bridge"
+        />
+      </View>
+
+      <SmoothScrimGradient
+        direction="top-to-bottom"
+        color={MIDS_COLORS.dark.surface.postcardTopScrim.hex}
+        fromOpacity={0.52}
+        toOpacity={0}
+        stopCount={16}
+        width={viewportW}
+        height={Math.round(viewportH * 0.22)}
+        style={styles.topScrimHost}
+        testID="v41-postcard-top-scrim"
       />
 
       {/* 엽서 모서리 주홍 전각 낙관 + Phase 7 인주 번짐 링 확산 연출 (아트 중앙 무침범 · 워터마크 0%) */}
@@ -842,7 +906,7 @@ export function OutingReturnPostcardView({
             </KText>
             <KText style={styles.postcardCompanionText} serif="title" numberOfLines={1} testID="phase1-postcard-companion">
               {t('phase1.postcard.companionLine', {
-                friend: companionName,
+                friend: soloSubjectName,
                 dest: t(DEST_LABEL_KEYS[destId]),
               })}
             </KText>
@@ -1074,6 +1138,34 @@ function createBojagiStyles(mode: MidsThemeMode) {
       position: 'relative',
       overflow: 'hidden',
     },
+    postcardRoot: {
+      flex: 1,
+      backgroundColor: MIDS_COLORS.dark.surface.paper.hex,
+      position: 'relative',
+      overflow: 'hidden',
+    },
+    postcardArtFrame: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      height: '80%',
+      overflow: 'hidden',
+    },
+    postcardArtBottomBridge: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      bottom: 0,
+      height: 72,
+    },
+    topScrimHost: {
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      zIndex: 3,
+    },
     sceneBg: {
       position: 'absolute',
       top: 0,
@@ -1085,23 +1177,22 @@ function createBojagiStyles(mode: MidsThemeMode) {
     },
     topRibbonWrap: {
       position: 'absolute',
-      left: 14,
-      right: 14,
+      left: 16,
+      right: 16,
       zIndex: 5,
     },
     ribbonOuter: {
-      backgroundColor: colors.surface.ribbonSolid.hex,
-      borderTopWidth: 1,
-      borderBottomWidth: 1,
-      borderColor: colors.border.rule.hex,
-      paddingVertical: 2,
+      backgroundColor: colors.surface.floatingScrim.hex,
+      borderRadius: MIDS_RADIUS.card,
+      borderCurve: 'continuous',
+      borderWidth: 1,
+      borderColor: colors.border.rim.hex,
+      elevation: 0,
+      overflow: 'hidden',
     },
     topRibbonInner: {
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.border.hairline.hex,
-      paddingHorizontal: 8,
-      paddingVertical: 5,
+      paddingHorizontal: 10,
+      paddingVertical: 6,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 8,
@@ -1150,15 +1241,12 @@ function createBojagiStyles(mode: MidsThemeMode) {
     },
     bottomArea: {
       position: 'absolute',
-      left: 14,
-      right: 14,
+      left: 16,
+      right: 16,
       zIndex: 6,
-      gap: 7,
+      gap: 8,
     },
     destRow: {
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.border.hairline.hex,
       flexDirection: 'row',
       alignItems: 'center',
     },
@@ -1187,12 +1275,14 @@ function createBojagiStyles(mode: MidsThemeMode) {
     destMetaBar: {
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: colors.surface.ribbonSolid.hex,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.border.rule.hex,
-      paddingHorizontal: 10,
-      paddingVertical: 7,
+      backgroundColor: colors.surface.floatingScrim.hex,
+      borderRadius: MIDS_RADIUS.card,
+      borderCurve: 'continuous',
+      borderWidth: 1,
+      borderColor: colors.border.rim.hex,
+      elevation: 0,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
       gap: 9,
     },
     destGlyphBadge: {
@@ -1283,10 +1373,13 @@ function createBojagiStyles(mode: MidsThemeMode) {
     packRow: {
       flexDirection: 'row',
       alignItems: 'center',
-      backgroundColor: colors.surface.ribbon.hex,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.border.rule.hex,
+      backgroundColor: colors.surface.floatingScrim.hex,
+      borderRadius: MIDS_RADIUS.card,
+      borderCurve: 'continuous',
+      borderWidth: 1,
+      borderColor: colors.border.rim.hex,
+      elevation: 0,
+      overflow: 'hidden',
     },
     packItem: {
       flex: 1,
@@ -1326,6 +1419,10 @@ function createBojagiStyles(mode: MidsThemeMode) {
       alignItems: 'center',
       backgroundColor: colors.surface.floatingScrim.hex,
       borderRadius: MIDS_RADIUS.card,
+      borderCurve: 'continuous',
+      borderWidth: 1,
+      borderColor: colors.border.rim.hex,
+      elevation: 0,
       paddingHorizontal: 14,
       gap: 9,
     },
@@ -1536,26 +1633,30 @@ function createBojagiStyles(mode: MidsThemeMode) {
     },
     postcardPanelFloating: {
       backgroundColor: colors.surface.floatingScrim.hex,
-      borderRadius: MIDS_RADIUS.sheet,
-      paddingHorizontal: 16,
-      paddingVertical: 14,
-      gap: 8,
+      borderRadius: MIDS_RADIUS.card,
+      borderCurve: 'continuous',
+      borderWidth: 1,
+      borderColor: colors.border.rim.hex,
+      elevation: 0,
+      paddingHorizontal: 14,
+      paddingVertical: 11,
+      gap: 5,
     },
     postcardTitle: {
       fontFamily: SERIF,
-      fontSize: 17,
+      fontSize: 16,
       color: colors.ink.primary.hex,
-      letterSpacing: track.serif(17),
+      letterSpacing: track.serif(16),
     },
     poemBlock: {
-      gap: 3,
+      gap: 2,
     },
     poemLine: {
       fontFamily: SERIF,
-      fontSize: 14,
-      lineHeight: 21,
+      fontSize: 13,
+      lineHeight: 19,
       color: colors.ink.primary.hex,
-      letterSpacing: track.serif(14),
+      letterSpacing: track.serif(13),
     },
     postcardRule: {
       height: StyleSheet.hairlineWidth,

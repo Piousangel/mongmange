@@ -54,6 +54,9 @@ export interface MidsColorPalette {
     readonly nightSheet: MidsColorToken;
     readonly floatingScrim: MidsColorToken;
     readonly moonWindow: MidsColorToken;
+    readonly lockedSeal: MidsColorToken;
+    readonly nightStoneTray: MidsColorToken;
+    readonly postcardTopScrim: MidsColorToken;
   };
   readonly ink: {
     readonly primary: MidsColorToken;
@@ -61,6 +64,7 @@ export interface MidsColorPalette {
     readonly muted: MidsColorToken;
     readonly onAccent: MidsColorToken;
     readonly onSealStamp: MidsColorToken;
+    readonly lockedSeal: MidsColorToken;
   };
   readonly accent: {
     readonly vermilion: MidsColorToken;
@@ -84,6 +88,7 @@ export interface MidsColorPalette {
     readonly innerHighlightTop: MidsColorToken;
     readonly sealInner: MidsColorToken;
     readonly k3Secondary: MidsColorToken;
+    readonly lockedSeal: MidsColorToken;
   };
   readonly shadow: {
     readonly warmInk: MidsColorToken;
@@ -144,6 +149,9 @@ export const MIDS_COLORS: Readonly<Record<MidsThemeMode, MidsColorPalette>> = {
       nightSheet: { hex: '#FFFDF9', oklch: 'oklch(0.9945 0.0057 84.57)', l: 0.9945, c: 0.0057, h: 84.57 },
       floatingScrim: { hex: 'rgba(255, 253, 249, 0.88)', oklch: 'oklch(0.9945 0.0057 84.57 / 0.88)', l: 0.9945, c: 0.0057, h: 84.57, alpha: 0.88 },
       moonWindow: { hex: '#E6EBF5', oklch: 'oklch(0.9392 0.0145 264.50)', l: 0.9392, c: 0.0145, h: 264.5 },
+      lockedSeal: { hex: '#F1E9DD', oklch: 'oklch(0.9370 0.0182 78.24)', l: 0.937, c: 0.0182, h: 78.24 },
+      nightStoneTray: { hex: 'rgba(255, 253, 249, 0.94)', oklch: 'oklch(0.9945 0.0057 84.57 / 0.94)', l: 0.9945, c: 0.0057, h: 84.57, alpha: 0.94 },
+      postcardTopScrim: { hex: 'rgba(18, 14, 12, 0.52)', oklch: 'oklch(0.1680 0.0080 48.22 / 0.52)', l: 0.168, c: 0.008, h: 48.22, alpha: 0.52 },
     },
     ink: {
       primary: { hex: '#2D201A', oklch: 'oklch(0.2573 0.0231 45.93)', l: 0.2573, c: 0.0231, h: 45.93 },
@@ -151,6 +159,7 @@ export const MIDS_COLORS: Readonly<Record<MidsThemeMode, MidsColorPalette>> = {
       muted: { hex: '#5E4B42', oklch: 'oklch(0.4298 0.0297 46.71)', l: 0.4298, c: 0.0297, h: 46.71 },
       onAccent: { hex: '#FFFDF9', oklch: 'oklch(0.9945 0.0057 84.57)', l: 0.9945, c: 0.0057, h: 84.57 },
       onSealStamp: { hex: '#FFFDF9', oklch: 'oklch(0.9945 0.0057 84.57)', l: 0.9945, c: 0.0057, h: 84.57 },
+      lockedSeal: { hex: '#6B5E51', oklch: 'oklch(0.4906 0.0262 67.15)', l: 0.4906, c: 0.0262, h: 67.15 },
     },
     accent: {
       vermilion: { hex: '#852618', oklch: 'oklch(0.4160 0.1321 31.34)', l: 0.416, c: 0.1321, h: 31.34 },
@@ -174,6 +183,7 @@ export const MIDS_COLORS: Readonly<Record<MidsThemeMode, MidsColorPalette>> = {
       innerHighlightTop: { hex: 'rgba(255, 253, 249, 0.78)', oklch: 'oklch(0.9945 0.0057 84.57 / 0.78)', l: 0.9945, c: 0.0057, h: 84.57, alpha: 0.78 },
       sealInner: { hex: 'rgba(255, 253, 249, 0.58)', oklch: 'oklch(0.9945 0.0057 84.57 / 0.58)', l: 0.9945, c: 0.0057, h: 84.57, alpha: 0.58 },
       k3Secondary: { hex: '#857367', oklch: 'oklch(0.5689 0.0289 55.73)', l: 0.5689, c: 0.0289, h: 55.73 },
+      lockedSeal: { hex: '#CFC3B3', oklch: 'oklch(0.8227 0.0258 75.23)', l: 0.8227, c: 0.0258, h: 75.23 },
     },
     shadow: {
       warmInk: { hex: '#2D201A', oklch: 'oklch(0.2573 0.0231 45.93)', l: 0.2573, c: 0.0231, h: 45.93 },
@@ -222,7 +232,7 @@ export const MIDS_COLORS: Readonly<Record<MidsThemeMode, MidsColorPalette>> = {
       ribbon: { hex: 'rgba(34, 27, 23, 0.94)', oklch: 'oklch(0.2290 0.0134 51.49 / 0.94)', l: 0.229, c: 0.0134, h: 51.49, alpha: 0.94 },
       ribbonSolid: { hex: '#221B17', oklch: 'oklch(0.2290 0.0134 51.49)', l: 0.229, c: 0.0134, h: 51.49 },
       overlay: { hex: 'rgba(34, 27, 23, 0.98)', oklch: 'oklch(0.2290 0.0134 51.49 / 0.98)', l: 0.229, c: 0.0134, h: 51.49, alpha: 0.98 },
-      k3Backdrop: { hex: 'rgba(13, 9, 7, 0.64)', oklch: 'oklch(0.1443 0.0087 51.29 / 0.64)', l: 0.1443, c: 0.0087, h: 51.29, alpha: 0.64 },
+      k3Backdrop: { hex: 'rgba(14, 10, 8, 0.90)', oklch: 'oklch(0.1492 0.0084 49.76 / 0.9)', l: 0.1492, c: 0.0084, h: 49.76, alpha: 0.9 },
       innerHighlight: { hex: 'rgba(247, 239, 230, 0.06)', oklch: 'oklch(0.9559 0.0148 70.89 / 0.06)', l: 0.9559, c: 0.0148, h: 70.89, alpha: 0.06 },
       k3Secondary: { hex: '#2B221D', oklch: 'oklch(0.2607 0.0166 50.70)', l: 0.2607, c: 0.0166, h: 50.7 },
       nightScrim: { hex: 'rgba(24, 19, 16, 0.68)', oklch: 'oklch(0.1918 0.0102 52.85 / 0.68)', l: 0.1918, c: 0.0102, h: 52.85, alpha: 0.68 },
@@ -232,6 +242,9 @@ export const MIDS_COLORS: Readonly<Record<MidsThemeMode, MidsColorPalette>> = {
       nightSheet: { hex: '#221B17', oklch: 'oklch(0.2290 0.0134 51.49)', l: 0.229, c: 0.0134, h: 51.49 },
       floatingScrim: { hex: 'rgba(34, 27, 23, 0.86)', oklch: 'oklch(0.2290 0.0134 51.49 / 0.86)', l: 0.229, c: 0.0134, h: 51.49, alpha: 0.86 },
       moonWindow: { hex: '#1D2434', oklch: 'oklch(0.2613 0.0319 266.00)', l: 0.2613, c: 0.0319, h: 266.0 },
+      lockedSeal: { hex: '#2A221D', oklch: 'oklch(0.2594 0.0153 53.86)', l: 0.2594, c: 0.0153, h: 53.86 },
+      nightStoneTray: { hex: 'rgba(30, 24, 20, 0.90)', oklch: 'oklch(0.2148 0.0123 55.64 / 0.9)', l: 0.2148, c: 0.0123, h: 55.64, alpha: 0.9 },
+      postcardTopScrim: { hex: 'rgba(18, 14, 12, 0.52)', oklch: 'oklch(0.1680 0.0080 48.22 / 0.52)', l: 0.168, c: 0.008, h: 48.22, alpha: 0.52 },
     },
     ink: {
       primary: { hex: '#F7EFE6', oklch: 'oklch(0.9559 0.0148 70.89)', l: 0.9559, c: 0.0148, h: 70.89 },
@@ -239,6 +252,7 @@ export const MIDS_COLORS: Readonly<Record<MidsThemeMode, MidsColorPalette>> = {
       muted: { hex: '#C8B8AA', oklch: 'oklch(0.7921 0.0267 63.65)', l: 0.7921, c: 0.0267, h: 63.65 },
       onAccent: { hex: '#181310', oklch: 'oklch(0.1918 0.0102 52.85)', l: 0.1918, c: 0.0102, h: 52.85 },
       onSealStamp: { hex: '#FFFDF9', oklch: 'oklch(0.9945 0.0057 84.57)', l: 0.9945, c: 0.0057, h: 84.57 },
+      lockedSeal: { hex: '#C8B8AA', oklch: 'oklch(0.7921 0.0267 63.65)', l: 0.7921, c: 0.0267, h: 63.65 },
     },
     accent: {
       vermilion: { hex: '#FBB1A3', oklch: 'oklch(0.8269 0.0895 31.00)', l: 0.8269, c: 0.0895, h: 31.0 },
@@ -262,6 +276,7 @@ export const MIDS_COLORS: Readonly<Record<MidsThemeMode, MidsColorPalette>> = {
       innerHighlightTop: { hex: 'rgba(247, 239, 230, 0.14)', oklch: 'oklch(0.9559 0.0148 70.89 / 0.14)', l: 0.9559, c: 0.0148, h: 70.89, alpha: 0.14 },
       sealInner: { hex: 'rgba(24, 19, 16, 0.48)', oklch: 'oklch(0.1918 0.0102 52.85 / 0.48)', l: 0.1918, c: 0.0102, h: 52.85, alpha: 0.48 },
       k3Secondary: { hex: '#9C8A7E', oklch: 'oklch(0.6461 0.0280 55.84)', l: 0.6461, c: 0.028, h: 55.84 },
+      lockedSeal: { hex: '#4E4139', oklch: 'oklch(0.3863 0.0224 53.46)', l: 0.3863, c: 0.0224, h: 53.46 },
     },
     shadow: {
       warmInk: { hex: '#0D0907', oklch: 'oklch(0.1443 0.0087 51.29)', l: 0.1443, c: 0.0087, h: 51.29 },
@@ -310,7 +325,7 @@ export const MIDS_STONE_INKS: Readonly<
 > = {
   light: {
     ochre: { hex: '#663F0E', oklch: 'oklch(0.4049 0.0814 66.72)', l: 0.4049, c: 0.0814, h: 66.72 },
-    celadon: { hex: '#214D40', oklch: 'oklch(0.3847 0.0541 171.57)', l: 0.3847, c: 0.0541, h: 171.57 },
+    celadon: { hex: '#1F4A3B', oklch: 'oklch(0.3735 0.0550 167.98)', l: 0.3735, c: 0.055, h: 167.98 },
     vermilion: { hex: '#852618', oklch: 'oklch(0.4160 0.1321 31.34)', l: 0.416, c: 0.1321, h: 31.34 },
     indigo: { hex: '#22344F', oklch: 'oklch(0.3231 0.0539 258.28)', l: 0.3231, c: 0.0539, h: 258.28 },
     silver: { hex: '#4E433D', oklch: 'oklch(0.3922 0.0182 50.43)', l: 0.3922, c: 0.0182, h: 50.43 },

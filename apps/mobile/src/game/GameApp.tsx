@@ -1008,10 +1008,12 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
     lightFullCover: nameSheet !== null || wordSheet.cover || (noteOpen && noteTagOpen),
     darkFullCover: noteOpen && noteViewerOpen,
   });
-  // Bright hanji views (maru/sheet/outing/postcard/growth/seals/archive) always use dark status bar text;
-  // only dark night views (night_ritual/night_slumber) use light status bar text.
+  // Dark attic / night sky views (night_ritual, night_slumber, outing, postcard) use light status bar text for CR >= 7:1.
   const statusBarStyle = phase1Open
-    ? phase1ActiveView === 'night_ritual' || phase1ActiveView === 'night_slumber'
+    ? phase1ActiveView === 'night_ritual' ||
+      phase1ActiveView === 'night_slumber' ||
+      phase1ActiveView === 'outing' ||
+      phase1ActiveView === 'postcard'
       ? 'light'
       : 'dark'
     : baseStatusBarStyle;

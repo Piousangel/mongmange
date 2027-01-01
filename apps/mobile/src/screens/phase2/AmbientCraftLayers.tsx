@@ -275,19 +275,14 @@ export function MaruAmbientCraftLayer({
     viewportW,
     viewportH,
   );
+  const windowClipLeftPx = 0;
+  const windowClipTopPx = Math.round(viewportH * 0.12);
+  const windowClipWidthPx = Math.round(viewportW * 0.42);
+  const windowClipHeightPx = Math.round(viewportH * 0.46);
   const shojiLeftPx = Math.max(
     0,
     Math.round(mapArtPointToCoverViewport({ cxPx: 332, cyPx: 442 }, viewportW, viewportH).x),
   );
-  const shojiRightPx = Math.min(
-    viewportW,
-    Math.round(mapArtPointToCoverViewport({ cxPx: 682, cyPx: 442 }, viewportW, viewportH).x),
-  );
-  const shojiTopPx = Math.max(
-    0,
-    Math.round(mapArtPointToCoverViewport({ cxPx: 500, cyPx: 442 }, viewportW, viewportH).y),
-  );
-  const shojiWidthPx = Math.max(1, shojiRightPx - shojiLeftPx);
 
   const AnimView = Animated?.View ?? View;
 
@@ -308,29 +303,9 @@ export function MaruAmbientCraftLayer({
     />
   );
 
-  const steam1Style =
-    !reduced && !quiet && steamA.current
-      ? {
-          opacity: steamA.current.interpolate({ inputRange: [0, 1], outputRange: [0.1, 0.32] }),
-          transform: [
-            { translateY: steamA.current.interpolate({ inputRange: [0, 1], outputRange: [3, -12] }) },
-            { translateX: steamA.current.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, 2.5, -1] }) },
-            { scaleY: steamA.current.interpolate({ inputRange: [0, 1], outputRange: [0.92, 1.12] }) },
-          ],
-        }
-      : { opacity: 0.16 };
-
-  const steam2Style =
-    !reduced && !quiet && steamB.current
-      ? {
-          opacity: steamB.current.interpolate({ inputRange: [0, 1], outputRange: [0.1, 0.28] }),
-          transform: [
-            { translateY: steamB.current.interpolate({ inputRange: [0, 1], outputRange: [2, -11] }) },
-            { translateX: steamB.current.interpolate({ inputRange: [0, 0.5, 1], outputRange: [0, -2, 1.5] }) },
-            { scaleY: steamB.current.interpolate({ inputRange: [0, 1], outputRange: [0.9, 1.1] }) },
-          ],
-        }
-      : { opacity: 0.14 };
+  // Phase B real 3D diorama already renders natural volumetric tea steam; suppress gray geometric pill sticks (opacity 0)
+  const steam1Style = { opacity: 0 };
+  const steam2Style = { opacity: 0 };
 
   const mote1Style =
     !reduced && !quiet && moteA.current
@@ -425,23 +400,30 @@ export function MaruAmbientCraftLayer({
         <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="phase2-maru-weather-rain">
           {/* Seamless edge-to-edge feathered rain mist veil (0px status-bar vertical seam, 0px bottom edge) */}
           {renderEdgeToEdgeVeil('phase2-maru-rain-veil', ambientColors.rainVeil.hex, [0.34, 0.26, 0.2, 0.14])}
+          {/* P1: Clipped strictly inside left hanok lattice window (0px indoor dry wall rain) */}
           <View
             pointerEvents="none"
             style={[
               styles.courtyardClip,
-              { left: shojiLeftPx, top: shojiTopPx, width: shojiWidthPx },
+              {
+                left: windowClipLeftPx,
+                top: windowClipTopPx,
+                width: windowClipWidthPx,
+                height: windowClipHeightPx,
+              },
             ]}
             testID="phase2-maru-rain-courtyard-clip"
           >
-            {MARU_WEATHER_RAIN_ART_POINTS.map((artPt, idx) => {
-              const pt = mapArtPointToCoverViewport(artPt, viewportW, viewportH);
+            {MARU_WEATHER_RAIN_ART_POINTS.map((_artPt, idx) => {
+              const colFrac = ((idx * 37 + 13) % 84 + 8) / 100;
+              const rowFrac = ((idx * 29 + 7) % 82 + 6) / 100;
               const driver = idx % 2 === 0 ? moteA.current : moteB.current;
               const rainAnimStyle =
                 !reduced && driver
                   ? {
                       opacity: driver.interpolate({
                         inputRange: [0, 0.35, 0.85, 1],
-                        outputRange: [0.36, 0.76, 0.56, 0.28],
+                        outputRange: [0.32, 0.68, 0.48, 0.22],
                       }),
                       transform: [
                         { translateY: driver.interpolate({ inputRange: [0, 1], outputRange: [-14, 34] }) },
@@ -449,16 +431,16 @@ export function MaruAmbientCraftLayer({
                         { rotate: '10deg' },
                       ],
                     }
-                  : { opacity: 0.56, transform: [{ rotate: '10deg' }] };
+                  : { opacity: 0.48, transform: [{ rotate: '10deg' }] };
               return (
                 <AnimView
                   key={idx}
                   style={[
                     styles.rainStreakRich,
                     {
-                      left: Math.round(pt.x - shojiLeftPx),
-                      top: Math.round(pt.y - shojiTopPx),
-                      height: idx % 3 === 0 ? 38 : idx % 2 === 0 ? 30 : 24,
+                      left: Math.round(windowClipWidthPx * colFrac),
+                      top: Math.round(windowClipHeightPx * rowFrac),
+                      height: idx % 3 === 0 ? 34 : idx % 2 === 0 ? 28 : 22,
                       backgroundColor: ambientColors.rainStreakRich.hex,
                     },
                     rainAnimStyle,
@@ -473,16 +455,23 @@ export function MaruAmbientCraftLayer({
       {!quiet && weatherMood === 'snow' && (
         <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="phase2-maru-weather-snow">
           {renderEdgeToEdgeVeil('phase2-maru-snow-veil', ambientColors.snowVeil.hex, [0.36, 0.27, 0.19, 0.11])}
+          {/* P1: Clipped strictly inside left hanok lattice window (0px indoor dry wall snow) */}
           <View
             pointerEvents="none"
             style={[
               styles.courtyardClip,
-              { left: shojiLeftPx, top: shojiTopPx, width: shojiWidthPx },
+              {
+                left: windowClipLeftPx,
+                top: windowClipTopPx,
+                width: windowClipWidthPx,
+                height: windowClipHeightPx,
+              },
             ]}
             testID="phase2-maru-snow-courtyard-clip"
           >
-            {MARU_WEATHER_SNOW_ART_POINTS.map((artPt, idx) => {
-              const pt = mapArtPointToCoverViewport(artPt, viewportW, viewportH);
+            {MARU_WEATHER_SNOW_ART_POINTS.map((_artPt, idx) => {
+              const colFrac = ((idx * 41 + 11) % 84 + 8) / 100;
+              const rowFrac = ((idx * 31 + 5) % 84 + 6) / 100;
               const driver = idx % 2 === 0 ? moteA.current : moteB.current;
               const flakeVariant = idx % 3;
               const snowAnimStyle =
@@ -513,8 +502,8 @@ export function MaruAmbientCraftLayer({
                         ? styles.snowFlakeMid
                         : styles.snowFlakeFine,
                     {
-                      left: Math.round(pt.x - shojiLeftPx),
-                      top: Math.round(pt.y - shojiTopPx),
+                      left: Math.round(windowClipWidthPx * colFrac),
+                      top: Math.round(windowClipHeightPx * rowFrac),
                       backgroundColor:
                         flakeVariant === 2 ? ambientColors.snowFlakeSoft.hex : ambientColors.snowFlake.hex,
                     },
@@ -664,104 +653,15 @@ export interface NightLanternBreathLayerProps {
 
 export function NightLanternBreathLayer({
   variant,
-  viewportW,
-  viewportH,
-  quiet = false,
-  crisisHalted = false,
-  reduceMotionOverride,
-  themeMode = 'light',
 }: NightLanternBreathLayerProps) {
-  const reduced = useCraftReduceMotion(reduceMotionOverride);
-  const lanternColors = getMidsTheme(themeMode).colors.ambient;
-  const pulse = useRef<Animated.Value | null>(createAnimatedVal(0));
-
-  useEffect(() => {
-    const p = pulse.current;
-    if (reduced || crisisHalted || !p || typeof Animated?.loop !== 'function') {
-      p?.setValue(0.3);
-      return () => undefined;
-    }
-    const easeInOut = resolveMidsEasingFn('breathInOut', Easing);
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(p, {
-          toValue: 1,
-          duration: MIDS_DURATIONS.lanternHalf,
-          easing: easeInOut,
-          useNativeDriver: true,
-        }),
-        Animated.timing(p, {
-          toValue: 0,
-          duration: MIDS_DURATIONS.lanternHalf,
-          easing: easeInOut,
-          useNativeDriver: true,
-        }),
-      ]),
-    );
-    loop.start();
-    return () => {
-      loop.stop();
-    };
-  }, [reduced, crisisHalted]);
-
-  const pt = mapArtPointToCoverViewport(NIGHT_LANTERN_ART_POINTS[variant], viewportW, viewportH);
-  const haloSize = variant === 'ritual' ? 136 : 116;
-  const coreSize = variant === 'ritual' ? 74 : 64;
-  const AnimView = Animated?.View ?? View;
-
-  const maxOpacity = quiet || crisisHalted ? 0.14 : 0.24;
-  const minOpacity = quiet || crisisHalted ? 0.08 : 0.1;
-
-  const haloStyle =
-    !reduced && !crisisHalted && pulse.current
-      ? {
-          opacity: pulse.current.interpolate({ inputRange: [0, 1], outputRange: [minOpacity, maxOpacity] }),
-          transform: [{ scale: pulse.current.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1.05] }) }],
-        }
-      : { opacity: minOpacity + 0.02 };
-
-  const coreStyle =
-    !reduced && !crisisHalted && pulse.current
-      ? {
-          opacity: pulse.current.interpolate({
-            inputRange: [0, 1],
-            outputRange: [minOpacity * 0.9, maxOpacity * 0.92],
-          }),
-          transform: [{ scale: pulse.current.interpolate({ inputRange: [0, 1], outputRange: [0.98, 1.04] }) }],
-        }
-      : { opacity: minOpacity };
-
+  // v4.1b P1: Suppress legacy concentric lantern halo circles that floated over Mongmangi's ear
+  // on 3D wool-felt maru_night_9x16.webp while preserving the semantic testID anchor.
   return (
-    <View pointerEvents="none" style={StyleSheet.absoluteFill} testID={`phase2-lantern-breath-${variant}`}>
-      <AnimView
-        style={[
-          styles.lanternHaloOuter,
-          {
-            left: Math.round(pt.x - haloSize / 2),
-            top: Math.round(pt.y - haloSize / 2),
-            width: haloSize,
-            height: haloSize,
-            borderRadius: haloSize / 2,
-            backgroundColor: lanternColors.lanternHaloOuter.hex,
-          },
-          haloStyle,
-        ]}
-      />
-      <AnimView
-        style={[
-          styles.lanternHaloCore,
-          {
-            left: Math.round(pt.x - coreSize / 2),
-            top: Math.round(pt.y - coreSize / 2),
-            width: coreSize,
-            height: coreSize,
-            borderRadius: coreSize / 2,
-            backgroundColor: lanternColors.lanternHaloCore.hex,
-          },
-          coreStyle,
-        ]}
-      />
-    </View>
+    <View
+      pointerEvents="none"
+      style={StyleSheet.absoluteFill}
+      testID={`phase2-lantern-breath-${variant}`}
+    />
   );
 }
 

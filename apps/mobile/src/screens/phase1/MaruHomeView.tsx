@@ -605,24 +605,21 @@ export function MaruHomeView({
         </View>
       )}
 
-      {/* First-visit 1-gesture warm teacup ring on soban (zero modal wall) */}
+      {/* First-visit invisible 48x48 teacup touch hotspot (0 yellow blob artifact over real 3D tangerines) */}
       {!overlayOpen && !quiet && isFirstVisit && (
         <Pressable
           onPress={handleFirstVisitTeaTap}
-          style={({ pressed }) => [
+          style={[
             styles.firstVisitTeaRing,
             {
               left: Math.round(teaCupPt.x - 24),
               top: Math.round(teaCupPt.y - 24),
             },
-            pressedMotionStyle(pressed),
           ]}
           accessibilityRole="button"
           accessibilityLabel={tIn(activeLocale, 'phase1.maru.firstVisitA11y')}
           testID="v3-first-visit-tea-ring"
-        >
-          <View style={styles.firstVisitTeaRingCore} />
-        </Pressable>
+        />
       )}
 
       {/* Living Mongmangi pet squash/stretch & warmth particles overlay */}
@@ -825,14 +822,16 @@ export function MaruHomeView({
             })}
             testID="phase1-maru-speech-ribbon"
           >
-            <KText
-              style={styles.whisperLine}
-              serif="title"
-              numberOfLines={2}
-              testID={isFirstVisit && !quiet && !activeReactionLine ? 'v3-first-visit-whisper' : 'phase1-maru-dialogue'}
-            >
-              {dialogueLine}
-            </KText>
+            <View style={styles.whisperPill} testID="v41-maru-whisper-pill">
+              <KText
+                style={styles.whisperLine}
+                serif="title"
+                numberOfLines={2}
+                testID={isFirstVisit && !quiet && !activeReactionLine ? 'v3-first-visit-whisper' : 'phase1-maru-dialogue'}
+              >
+                {dialogueLine}
+              </KText>
+            </View>
             {!quiet && (
               <View
                 style={styles.warmthBreathRow}
@@ -1029,16 +1028,10 @@ function buildMaruStyles(mode: MidsThemeMode) {
       width: 48,
       height: 48,
       borderRadius: MIDS_RADIUS.pill,
-      backgroundColor: c.ambient.petWarmthFill.hex,
+      backgroundColor: 'transparent',
       justifyContent: 'center',
       alignItems: 'center',
       zIndex: 4,
-    },
-    firstVisitTeaRingCore: {
-      width: 18,
-      height: 18,
-      borderRadius: MIDS_RADIUS.pill,
-      backgroundColor: c.ambient.petWarmthBorder.hex,
     },
     topFloatingWrap: {
       position: 'absolute',
@@ -1167,6 +1160,16 @@ function buildMaruStyles(mode: MidsThemeMode) {
       paddingHorizontal: MIDS_SPACING.sm,
       paddingVertical: 4,
       gap: 6,
+    },
+    whisperPill: {
+      backgroundColor: c.surface.floatingScrim.hex,
+      borderRadius: MIDS_RADIUS.pill,
+      borderCurve: 'continuous',
+      borderWidth: 1,
+      borderColor: c.border.rim.hex,
+      paddingHorizontal: MIDS_SPACING.md,
+      paddingVertical: 6,
+      elevation: 0,
     },
     whisperLine: {
       fontFamily: SERIF,

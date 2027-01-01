@@ -54,7 +54,11 @@ import {
 import { useLivingMotion } from '../../raising/useLivingMotion';
 import { trackKeyboardLift } from '../../ui/BottomSheet/keyboardLift';
 import { DioramaStageHost } from '../../ui/motion/DioramaStageHost';
-import { getSafeKeyboard } from '../../ui/rnRuntimeSafe';
+import {
+  PHASE_B_PORTRAIT_DIMENSIONS,
+  getR4DioramaStageLayers,
+} from '../../ui/motion/dioramaR4Assets';
+import { getSafeKeyboard, getSafeStatusBar } from '../../ui/rnRuntimeSafe';
 import { KText, SANS, SERIF, track } from '../../ui/type';
 import { MongmangOssIcon } from '../../ui/v4/MongmangOssIcons';
 import { PlushPressable } from '../../ui/v4/PlushPressable';
@@ -113,8 +117,6 @@ const STONE_MOOD_KEY: Readonly<Record<InkStoneId, `phase2.stoneMood.${InkStoneId
   silver: 'phase2.stoneMood.silver',
 };
 
-const STONE_HIT_W = 50;
-const STONE_HIT_H = 48;
 const DEFAULT_LIGHT_COLORS = MIDS_COLORS.light;
 
 function makeAnimValue(initial: number): Animated.Value | null {
@@ -212,8 +214,8 @@ export function NightInkstoneRitualView({
   const inkwellH = Math.max(58, Math.round(NIGHT_INKWELL_ART_RECT.heightPx * inkwellPos.scale));
   const lowestStonePos = mapArtPointToCoverViewport(NIGHT_STONE_ART_POINTS.silver, viewportW, viewportH);
   const diegeticCueTop = Math.min(
-    Math.round(viewportH - bottomOffset - 88),
-    Math.round(lowestStonePos.y + 114),
+    Math.round(viewportH - bottomOffset - 156),
+    Math.round(lowestStonePos.y + 84),
   );
 
   const activeChoreographer = choreographer ?? ritualChoreographer;
@@ -531,6 +533,8 @@ export function NightInkstoneRitualView({
           }
       : { opacity: inkwellStateSpec.opacity };
 
+  const SafeStatusBar = getSafeStatusBar();
+
   return (
     <View
       style={[styles.root, { backgroundColor: theme.colors.surface.paper.hex }]}
@@ -542,9 +546,14 @@ export function NightInkstoneRitualView({
       }}
       testID="phase2-night-ritual-view"
     >
+      {SafeStatusBar && (
+        <SafeStatusBar barStyle="light-content" translucent backgroundColor="transparent" />
+      )}
       <DioramaStageHost
-        stageId="inkstone-ritual"
+        stageId="maru-night"
         staticSource={getPhase2SceneSource('night_ritual')}
+        layeredSources={getR4DioramaStageLayers('maru-night')}
+        sourceDimensions={PHASE_B_PORTRAIT_DIMENSIONS}
         reduceMotion={reduceMotion}
         quietRestMode={quietRestMode || effectiveQuiet}
         crisisHalted={livingMotion.crisisHalted || showK3Overlay}
@@ -731,87 +740,8 @@ export function NightInkstoneRitualView({
         </Pressable>
       </AnimView>
 
-      {/* 5개 천연 안료 원석 직접 투명 히트박스(>=44×44px, 실측 중심 1:1 정합) + 하단 1줄 작은 먹글씨 라벨 */}
-      {INK_STONE_IDS.map((stoneId) => {
-        const pt = mapArtPointToCoverViewport(NIGHT_STONE_ART_POINTS[stoneId], viewportW, viewportH);
-        const isSelected = stoneId === selectedStone;
-        const stoneName = tIn(activeLocale, STONE_NAME_KEY[stoneId]);
-        return (
-          <View key={stoneId} pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-            <Pressable
-              disabled={isCrisisHalted || isSubmitting}
-              onPress={() => handleSelectStone(stoneId)}
-              style={({ pressed }) => {
-                const st: MidsComponentState =
-                  isCrisisHalted || isSubmitting ? 'disabled' : pressed ? 'pressed' : 'default';
-                const spec = getMidsStateStyle(st, theme.mode);
-                return [
-                  styles.stoneHitbox,
-                  {
-                    left: Math.round(pt.x - STONE_HIT_W / 2),
-                    top: Math.round(pt.y - STONE_HIT_H / 2),
-                    width: STONE_HIT_W,
-                    height: STONE_HIT_H,
-                    opacity: spec.opacity,
-                    transform: !reduceMotion && pressed ? [{ scale: spec.scale }] : undefined,
-                  },
-                ];
-              }}
-              accessibilityRole="button"
-              accessibilityState={{ selected: isSelected, disabled: isCrisisHalted || isSubmitting }}
-              accessibilityLabel={tIn(activeLocale, 'phase2.ritual.stoneA11y', { stone: stoneName })}
-              testID={`phase2-stone-${stoneId}`}
-            />
-            <View
-              pointerEvents="none"
-              style={[
-                styles.stoneLabelAnchor,
-                {
-                  left: Math.round(pt.x - 29),
-                  top: Math.round(pt.y + 24),
-                },
-              ]}
-            >
-              {/* Borderless stone pigment dot + clean label + selected amber underline (0 sticker boxes) */}
-              <View
-                style={styles.stoneLabelPlate}
-                testID={`phase2-stone-label-plate-${stoneId}`}
-              >
-                <View style={styles.stoneLabelRow}>
-                  <View
-                    style={[
-                      styles.stonePigmentDot,
-                      { backgroundColor: getMidsStoneInk(stoneId, theme.mode).hex },
-                    ]}
-                  />
-                  <KText
-                    style={[
-                      styles.stoneLabelText,
-                      {
-                        color: theme.colors.ink.secondary.hex,
-                        textShadowColor: theme.colors.surface.paper.hex,
-                      },
-                      isSelected && [styles.stoneLabelTextActive, { color: theme.colors.ink.primary.hex }],
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {stoneName}
-                  </KText>
-                </View>
-                {isSelected && (
-                  <View
-                    style={[styles.stoneUnderline, { backgroundColor: theme.colors.accent.ember.hex }]}
-                    testID={`phase2-stone-underline-${stoneId}`}
-                  />
-                )}
-              </View>
-            </View>
-          </View>
-        );
-      })}
-
       {/* Borderless ink bloom line (only shown after user touches/grinds inkstone; 0 central instruction box) */}
-      {showInkBloomLine && (
+      {showInkBloomLine && keyboardLiftPx === 0 && (
         <View
           pointerEvents="none"
           style={[styles.diegeticCueWrap, { top: diegeticCueTop }]}
@@ -831,7 +761,7 @@ export function NightInkstoneRitualView({
         </View>
       )}
 
-      {/* Bottom borderless whisper pill + inline vermilion Submit pill (Gboard IME 0px clip preserved) */}
+      {/* Bottom 5-stone matte pebble tray (hidden cleanly when Gboard IME opens) + whisper pill */}
       {!showK3Overlay && (
         <View
           style={[
@@ -848,6 +778,97 @@ export function NightInkstoneRitualView({
           ]}
           testID="phase2-ritual-bottom"
         >
+          {keyboardLiftPx === 0 && (
+            <View
+              style={[
+                styles.stoneMatteTray,
+                {
+                  backgroundColor: theme.colors.surface.nightStoneTray.hex,
+                  borderColor: theme.colors.border.rim.hex,
+                },
+              ]}
+              testID="v41-night-stone-matte-tray"
+            >
+              {INK_STONE_IDS.map((stoneId) => {
+                const isSelected = stoneId === selectedStone;
+                const stoneName = tIn(activeLocale, STONE_NAME_KEY[stoneId]);
+                const stoneHex = getMidsStoneInk(stoneId, theme.mode).hex;
+                return (
+                  <Pressable
+                    key={stoneId}
+                    disabled={isCrisisHalted || isSubmitting}
+                    onPress={() => handleSelectStone(stoneId)}
+                    style={({ pressed }) => {
+                      const st: MidsComponentState =
+                        isCrisisHalted || isSubmitting
+                          ? 'disabled'
+                          : pressed
+                            ? 'pressed'
+                            : 'default';
+                      const spec = getMidsStateStyle(st, theme.mode);
+                      return [
+                        styles.stoneTrayItem,
+                        {
+                          opacity: spec.opacity,
+                          transform: !reduceMotion && pressed ? [{ scale: spec.scale }] : undefined,
+                        },
+                      ];
+                    }}
+                    accessibilityRole="button"
+                    accessibilityState={{
+                      selected: isSelected,
+                      disabled: isCrisisHalted || isSubmitting,
+                    }}
+                    accessibilityLabel={tIn(activeLocale, 'phase2.ritual.stoneA11y', {
+                      stone: stoneName,
+                    })}
+                    testID={`phase2-stone-${stoneId}`}
+                  >
+                    <View
+                      style={[
+                        styles.stonePebbleSwatch,
+                        {
+                          backgroundColor: stoneHex,
+                          borderColor: isSelected
+                            ? theme.colors.accent.ember.hex
+                            : theme.colors.border.rim.hex,
+                        },
+                      ]}
+                    />
+                    <View
+                      style={styles.stoneLabelPlate}
+                      testID={`phase2-stone-label-plate-${stoneId}`}
+                    >
+                      <KText
+                        style={[
+                          styles.stoneLabelText,
+                          {
+                            color: isSelected
+                              ? theme.colors.ink.primary.hex
+                              : theme.colors.ink.secondary.hex,
+                            textShadowColor: theme.colors.surface.paper.hex,
+                          },
+                          isSelected && styles.stoneLabelTextActive,
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {stoneName}
+                      </KText>
+                      {isSelected && (
+                        <View
+                          style={[
+                            styles.stoneUnderline,
+                            { backgroundColor: theme.colors.accent.ember.hex },
+                          ]}
+                          testID={`phase2-stone-underline-${stoneId}`}
+                        />
+                      )}
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
           <View
             style={[
               styles.bottomPillHost,
@@ -1108,32 +1129,37 @@ const styles = StyleSheet.create({
     letterSpacing: track.serif(MIDS_TYPOGRAPHY.microStrong.fontSize),
     textAlign: 'center',
   },
-  stoneHitbox: {
-    position: 'absolute',
-    zIndex: 5,
-    backgroundColor: 'transparent',
-  },
-  stoneLabelAnchor: {
-    position: 'absolute',
-    width: 58,
+  stoneMatteTray: {
+    flexDirection: 'row',
     alignItems: 'center',
-    zIndex: 5,
+    justifyContent: 'space-between',
+    borderRadius: 18,
+    borderCurve: 'continuous',
+    borderWidth: 1,
+    paddingHorizontal: MIDS_SPACING.xs,
+    paddingVertical: 6,
+    marginBottom: MIDS_SPACING.xs,
+    elevation: 0,
+  },
+  stoneTrayItem: {
+    flex: 1,
+    minWidth: MIDS_TOUCH_MIN,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  stonePebbleSwatch: {
+    width: 18,
+    height: 18,
+    borderRadius: MIDS_RADIUS.pill,
+    borderWidth: 1.5,
   },
   stoneLabelPlate: {
     paddingHorizontal: 4,
-    paddingVertical: 2,
+    paddingVertical: 1,
     alignItems: 'center',
     gap: 3,
-  },
-  stoneLabelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  stonePigmentDot: {
-    width: 4,
-    height: 4,
-    borderRadius: MIDS_RADIUS.pill,
   },
   stoneLabelText: {
     fontFamily: SANS,

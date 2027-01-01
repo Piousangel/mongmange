@@ -122,6 +122,14 @@ vi.mock('react-native', () => {
           'data-resize-mode': resizeMode !== undefined ? String(resizeMode) : undefined,
           'data-width': flat.width !== undefined ? String(flat.width) : undefined,
           'data-height': flat.height !== undefined ? String(flat.height) : undefined,
+          'data-padding-bottom':
+            flat.paddingBottom !== undefined ? String(flat.paddingBottom) : undefined,
+          'data-border-radius':
+            flat.borderRadius !== undefined ? String(flat.borderRadius) : undefined,
+          'data-bg':
+            flat.backgroundColor !== undefined ? String(flat.backgroundColor) : undefined,
+          'data-color': flat.color !== undefined ? String(flat.color) : undefined,
+          'data-opacity': flat.opacity !== undefined ? String(flat.opacity) : undefined,
           'data-left': flat.left !== undefined ? String(flat.left) : undefined,
           'data-top': flat.top !== undefined ? String(flat.top) : undefined,
           'data-aspect-ratio':
@@ -179,6 +187,11 @@ vi.mock('react-native', () => {
     Pressable: renderEl('button'),
     ScrollView: renderEl('div'),
     Share: { share: vi.fn().mockResolvedValue({ action: 'sharedAction' }) },
+    StatusBar: ({ barStyle, translucent }: Record<string, unknown>) =>
+      React.createElement('div', {
+        'data-statusbar': String(barStyle ?? ''),
+        'data-translucent': String(Boolean(translucent)),
+      }),
     StyleSheet: {
       create: <T,>(s: T) => s,
       flatten,
@@ -271,11 +284,18 @@ import {
   tIn,
 } from '../i18n';
 import { createPhase1RaisingStore, evaluateNightWhisperSafety } from '../raising';
+import { HanjiMemoryArchiveSheet } from '../raising/HanjiMemoryArchiveSheet';
+import { MaruPetLivingOverlay } from '../raising/LivingStagingOverlay';
 import { BojagiOutingView, OutingReturnPostcardView } from '../screens/phase1/BojagiOutingView';
 import { GrowthBranchesView } from '../screens/phase1/GrowthBranchesView';
 import { InkSealAlbumSheet } from '../screens/phase1/InkSealAlbumSheet';
+import { localizeCastName } from '../screens/phase1/phase1LocaleText';
 import { MaruHomeView, resolveMaruStageId } from '../screens/phase1/MaruHomeView';
 import { SeosilDrawerSheet } from '../screens/phase1/SeosilDrawerSheet';
+import {
+  MaruAmbientCraftLayer,
+  NightLanternBreathLayer,
+} from '../screens/phase2/AmbientCraftLayers';
 import { NightHanjiSlumberView } from '../screens/phase2/NightHanjiSlumberView';
 import { NightInkstoneRitualView } from '../screens/phase2/NightInkstoneRitualView';
 import {
@@ -829,5 +849,238 @@ describe('Mongmangi v4.1 Stage 1B — Axis 3: 0-Re-Render SharedValue Parallax (
       });
       expect(violations, `${rel} drift violations`).toEqual([]);
     }
+  });
+});
+
+describe('Mongmangi v4.1b — Cold-Eye QA Rework (P0-1..P0-5 & P1/P2 Polish)', () => {
+  it('[P0-1] OutingReturnPostcard frames 9:16 postcard clear above slim bottom card, renders light StatusBar + top scrim, and keeps solo Mongmangi copy consistent', () => {
+    setLanguagePref('ko');
+    const html = renderToStaticMarkup(
+      React.createElement(OutingReturnPostcardView, {
+        fallbackDestinationId: 'gyeongju',
+        receipt: null,
+        themeMode: 'light',
+        locale: 'ko',
+        onKeepPostcard: () => undefined,
+        onBackToMaru: () => undefined,
+      }),
+    );
+    expect(html).toContain('data-statusbar="light-content"');
+    expect(html).toContain('data-testid="v41-postcard-top-scrim"');
+    expect(html).toContain('data-testid="v41-postcard-art-frame"');
+    expect(html).toContain('data-height="80%"');
+    // Solo Mongmangi postcard must not falsely claim Poksom is in the photo
+    const headerMatch = /data-testid="phase1-postcard-companion">([^<]+)</.exec(html);
+    expect(headerMatch).not.toBeNull();
+    expect(headerMatch![1]).toContain(localizeCastName('mongmang', 'ko'));
+    expect(headerMatch![1]).not.toContain(localizeCastName('poksom', 'ko'));
+  });
+
+  it('[P0-2] NightInkstoneRitualView renders 3D wool-felt maru-night background, dark 5-stone matte tray (hidden on IME), and rgba(14,10,8,0.90) K3 backdrop', () => {
+    setLanguagePref('ko');
+    const nowMs = Date.UTC(2027, 0, 2, 14, 0, 0);
+    const store = createPhase1RaisingStore({ storage: createMemKV(), now: () => nowMs });
+
+    const html = renderToStaticMarkup(
+      React.createElement(NightInkstoneRitualView, {
+        raisingState: store.getState(),
+        selectedStone: 'celadon',
+        themeMode: 'dark',
+        locale: 'ko',
+        onSelectStone: () => undefined,
+        onCompleteRitual: () => undefined,
+        onBackToMaru: () => undefined,
+      }),
+    );
+    expect(html).toContain('mock://phase-b/maru-night/base');
+    expect(html).not.toContain('mock://phase2/night_ritual');
+    expect(html).toContain('data-testid="v41-night-stone-matte-tray"');
+    expect(html).toContain('data-statusbar="light-content"');
+
+    // Source verification: IME hides stone tray cleanly + K3 backdrop uses rgba(14, 10, 8, 0.90)
+    const ritualSrc = readFileSync(
+      path.join(MOBILE_SRC, 'screens/phase2/NightInkstoneRitualView.tsx'),
+      'utf8',
+    );
+    expect(ritualSrc).toContain('keyboardLiftPx === 0');
+    expect(MIDS_COLORS.dark.surface.k3Backdrop.hex).toBe('rgba(14, 10, 8, 0.90)');
+  });
+
+  it('[P0-3] GrowthBranchesView replaces legacy 2D 5-friend banner with 3D wool-felt 5-friend gallery strip (zero kongsut aliases)', () => {
+    setLanguagePref('ko');
+    const nowMs = Date.UTC(2027, 0, 2, 1, 0, 0);
+    const store = createPhase1RaisingStore({ storage: createMemKV(), now: () => nowMs });
+    const html = renderToStaticMarkup(
+      React.createElement(GrowthBranchesView, {
+        embedded: true,
+        growth: store.getGrowth(),
+        friendVisits: store.getState().friendVisits,
+        outingArchive: store.getState().outingArchive,
+        themeMode: 'light',
+        locale: 'ko',
+        onSwitchSeasonalBranch: () => undefined,
+        onGreetVisitor: () => undefined,
+        onBackToMaru: () => undefined,
+      }),
+    );
+    expect(html).toContain('data-testid="v41-friends-3d-gallery"');
+    expect(html).not.toContain('mock://phase-b/frieze');
+    expect(html).not.toContain('mock://phase1/mungsil_frieze');
+    for (const fid of ['mongmang', 'poksom', 'jolgu', 'ppogwin', 'dotolryeong'] as const) {
+      expect(html).toContain(`data-testid="v41-gallery-portrait-${fid}"`);
+    }
+    const visibleText = html.replace(/<[^>]+>/g, ' ');
+    expect(visibleText).not.toContain('01_kongsut');
+    expect(visibleText).not.toContain(KONGSUT_KO);
+  });
+
+  it('[P0-4] BojagiOutingView renders top readability scrim, light StatusBar, 20dp rounded floating cards, and unified companion copy', () => {
+    setLanguagePref('ko');
+    const nowMs = Date.UTC(2027, 0, 2, 1, 0, 0);
+    const store = createPhase1RaisingStore({ storage: createMemKV(), now: () => nowMs });
+    const html = renderToStaticMarkup(
+      React.createElement(BojagiOutingView, {
+        outingStatus: store.getOutingStatus(nowMs),
+        outingArchive: store.getState().outingArchive,
+        themeMode: 'light',
+        locale: 'ko',
+        onDepartOuting: () => undefined,
+        onClaimOuting: () => undefined,
+        onOpenPostcard: () => undefined,
+        onBackToMaru: () => undefined,
+      }),
+    );
+    expect(html).toContain('data-testid="v41-bojagi-top-scrim"');
+    expect(html).toContain('data-statusbar="light-content"');
+    expect(html).toContain('data-border-radius="20"');
+    // Unified copy: no Ppogwin vs Poksom/Dotolryeong mismatch in outing header/guide
+    expect(tIn('ko', 'phase1.outing.headerTitle')).not.toContain(localizeCastName('ppogwin', 'ko'));
+    expect(tIn('ko', 'phase1.outing.ppogwinGuide')).not.toContain(localizeCastName('ppogwin', 'ko'));
+  });
+
+  it('[P0-5] InkSealAlbumSheet keeps >=180dp bottom padding & >=4.2:1 locked contrast, and HanjiMemoryArchiveSheet unifies rain_eaves celadon (#1F4A3B) & removes duplicate embedded backup button', () => {
+    setLanguagePref('ko');
+    const nowMs = Date.UTC(2027, 0, 2, 1, 0, 0);
+    const store = createPhase1RaisingStore({ storage: createMemKV(), now: () => nowMs });
+    store.dispatch({ type: 'enterMaru', nowMs, weather: 'rain' });
+
+    const sealsHtml = renderToStaticMarkup(
+      React.createElement(InkSealAlbumSheet, {
+        embedded: true,
+        inkSeals: store.getState().inkSeals,
+        locale: 'ko',
+        themeMode: 'light',
+        onBackToMaru: () => undefined,
+      }),
+    );
+    expect(sealsHtml).toContain('data-testid="v41-seals-bottom-fade"');
+    const sealsSrc = readFileSync(
+      path.join(MOBILE_SRC, 'screens/phase1/InkSealAlbumSheet.tsx'),
+      'utf8',
+    );
+    expect(sealsSrc).toContain('paddingBottom: 196');
+    // Locked seal contrast tokens exist and meet >= 4.2:1
+    expect(MIDS_COLORS.light.surface.lockedSeal.hex).toBe('#F1E9DD');
+    expect(MIDS_COLORS.light.border.lockedSeal.hex).toBe('#CFC3B3');
+    expect(MIDS_COLORS.light.ink.lockedSeal.hex).toBe('#6B5E51');
+
+    // Archive: embedded mode hides duplicate standalone backup button; rain_eaves badge uses unified celadon #1F4A3B
+    const archiveHtml = renderToStaticMarkup(
+      React.createElement(HanjiMemoryArchiveSheet, {
+        embedded: true,
+        raisingState: store.getState(),
+        nightEntries: [],
+        nowMs,
+        tzOffsetMin: 540,
+        locale: 'ko',
+        themeMode: 'light',
+        onBackToMaru: () => undefined,
+      }),
+    );
+    expect(archiveHtml).not.toContain('data-testid="v3-archive-backup-toggle-btn"');
+    expect(archiveHtml).toContain('data-bg="#1F4A3B"');
+  });
+
+  it('[P1/P2] clips rain to left hanok window (width <= 45%), eliminates overlay circle/stick artifacts, boosts Maru whisper contrast, and separates brush_fur vs gentle_pet icons', () => {
+    setLanguagePref('ko');
+    const nowMs = Date.UTC(2027, 0, 2, 1, 0, 0);
+    const store = createPhase1RaisingStore({ storage: createMemKV(), now: () => nowMs });
+    store.dispatch({ type: 'enterMaru', nowMs, weather: 'rain' });
+
+    // Rain clipped strictly to left hanok lattice window (left=0, width <= 45% of 390 = 175)
+    const rainHtml = renderToStaticMarkup(
+      React.createElement(MaruAmbientCraftLayer, {
+        viewportW: 390,
+        viewportH: 844,
+        weatherMood: 'rain',
+        themeMode: 'light',
+      }),
+    );
+    const clipMatch =
+      /data-testid="phase2-maru-rain-courtyard-clip"[^>]*data-width="(\d+)"[^>]*data-left="(\d+)"/.exec(
+        rainHtml,
+      );
+    expect(clipMatch).not.toBeNull();
+    expect(Number(clipMatch![2])).toBe(0);
+    expect(Number(clipMatch![1])).toBeLessThanOrEqual(Math.round(390 * 0.45));
+    // Tea steam gray sticks hidden (opacity 0)
+    expect(rainHtml).toMatch(/data-testid="phase2-maru-tea-steam-1"[^>]*data-opacity="0"/);
+
+    // NightLanternBreathLayer renders zero concentric halo rings over Mongmangi ear
+    const lanternHtml = renderToStaticMarkup(
+      React.createElement(NightLanternBreathLayer, {
+        variant: 'slumber',
+        viewportW: 390,
+        viewportH: 844,
+        themeMode: 'dark',
+      }),
+    );
+    expect(lanternHtml).toBe(
+      '<div data-testid="phase2-lantern-breath-slumber" data-left="0" data-top="0"></div>',
+    );
+
+    // MaruPetLivingOverlay idle circle hidden (opacity 0)
+    const petHtml = renderToStaticMarkup(
+      React.createElement(MaruPetLivingOverlay, {
+        response: null,
+        pulseKey: 0,
+        anchorX: 195,
+        anchorY: 420,
+      }),
+    );
+    expect(petHtml).toMatch(/data-testid="phase7-maru-idle-breath"[^>]*data-opacity="0"/);
+
+    // MaruHomeView: invisible first-visit touch ring (0 yellow blob) + legible bottom whisper pill
+    const maruHtml = renderToStaticMarkup(
+      React.createElement(MaruHomeView, {
+        growth: store.getGrowth(),
+        teaAroma: 1,
+        heartWarmth: 2,
+        dayVisits: store.getDayVisits(nowMs),
+        outingStatus: store.getOutingStatus(nowMs),
+        activeReactionLine: null,
+        isFirstVisit: true,
+        weatherMood: 'clear',
+        themeMode: 'light',
+        locale: 'ko',
+        onOpenRefreshment: () => undefined,
+        onOpenCare: () => undefined,
+        onOpenOuting: () => undefined,
+        onOpenGrowth: () => undefined,
+        onOpenNightRitual: () => undefined,
+        onOpenSeosil: () => undefined,
+        onGreetVisitor: () => undefined,
+      }),
+    );
+    expect(maruHtml).toContain('data-testid="v41-maru-whisper-pill"');
+    expect(maruHtml).toMatch(/data-testid="v3-first-visit-tea-ring"[^>]*data-bg="transparent"/);
+
+    // Care tray separates brush_fur icon from gentle_pet (hand-heart) icon
+    const careSrc = readFileSync(
+      path.join(MOBILE_SRC, 'screens/phase1/RefreshmentCareSheet.tsx'),
+      'utf8',
+    );
+    expect(careSrc).toContain("careId === 'brush_fur'");
+    expect(careSrc).not.toContain('name="hand-heart"\n');
   });
 });

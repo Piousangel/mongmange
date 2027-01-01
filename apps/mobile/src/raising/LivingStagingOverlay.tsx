@@ -396,24 +396,20 @@ export function MaruPetLivingOverlay({
         }
       : { opacity: 0 };
 
+  // Phase B real 3D diorama handles gentle wool-felt breathing natively on DioramaStageHost; keep idle overlay transparent (0 circle pixels) while preserving scale rhythm telemetry
   const idleBreathStyle =
-    !quiet && idleBreathProg.current
-      ? reduceMotion
-        ? { opacity: 0.12 }
-        : {
-            opacity: idleBreathProg.current.interpolate({
-              inputRange: [0, 1],
-              outputRange: [0.08, 0.2],
-            }),
-            transform: [
-              {
-                scale: idleBreathProg.current.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: [0.96, 1.04],
-                }),
-              },
-            ],
-          }
+    !quiet && !reduceMotion && idleBreathProg.current
+      ? {
+          opacity: 0,
+          transform: [
+            {
+              scale: idleBreathProg.current.interpolate({
+                inputRange: [0, 1],
+                outputRange: [0.96, 1.04],
+              }),
+            },
+          ],
+        }
       : { opacity: 0 };
 
   return (

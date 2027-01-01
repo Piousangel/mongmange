@@ -303,7 +303,7 @@ export function RefreshmentCareSheet({
               >
                 <View style={styles.careNameRow}>
                   <MongmangOssIcon
-                    name="hand-heart"
+                    name={careId === 'brush_fur' ? 'wind' : 'hand-heart'}
                     size={15}
                     color={midsTheme.colors.accent.pine.hex}
                     testID={`v4-care-icon-${item.id}`}
