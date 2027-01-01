@@ -1,8 +1,8 @@
 // Track v3-A Unified Seosil (Study) 4-Segment Borderless Drawer (M3-04 ~ M3-07).
 // - Consolidates Memory Archive, Ink Seal Album, Mungsil Cast & Growth, and Dream Postcard into one serene hub.
 // - 100% MIDS tokens, zero box-in-box borders, zero hardcoded colors/durations, >= 44dp touch targets, KO/EN parity.
-import { useEffect, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   MIDS_COLORS,
@@ -32,7 +32,16 @@ import {
 } from '../../raising';
 import { HanjiDreamPostcardSheet } from '../../raising/HanjiDreamPostcardSheet';
 import { HanjiMemoryArchiveSheet } from '../../raising/HanjiMemoryArchiveSheet';
+import {
+  ReanimatedView,
+  safeCancelAnimation,
+  safeWithSpring,
+  useSafeAnimatedStyle,
+  useSafeSharedValue,
+} from '../../ui/motion/reanimatedSafe';
 import { KText, SANS } from '../../ui/type';
+import { MongmangOssIcon, type MongmangOssIconName } from '../../ui/v4/MongmangOssIcons';
+import { PlushPressable } from '../../ui/v4/PlushPressable';
 import { phase2Sensory } from '../phase2/phase2Sensory';
 import { GrowthBranchesView } from './GrowthBranchesView';
 import { InkSealAlbumSheet } from './InkSealAlbumSheet';
@@ -87,13 +96,20 @@ const STAGE_KEY = {
 const SEOSIL_TABS: readonly {
   readonly id: SeosilTabId;
   readonly labelKey: `phase1.seosil.tab.${SeosilTabId}`;
+  readonly iconName: MongmangOssIconName;
   readonly testID: string;
 }[] = [
-  { id: 'memory', labelKey: 'phase1.seosil.tab.memory', testID: 'phase6-open-archive-btn' },
-  { id: 'seals', labelKey: 'phase1.seosil.tab.seals', testID: 'phase4-open-seals-btn' },
-  { id: 'friends', labelKey: 'phase1.seosil.tab.friends', testID: 'v3-seosil-growth-btn' },
-  { id: 'postcard', labelKey: 'phase1.seosil.tab.postcard', testID: 'phase9-maru-open-postcard-btn' },
+  { id: 'memory', labelKey: 'phase1.seosil.tab.memory', iconName: 'book-open', testID: 'phase6-open-archive-btn' },
+  { id: 'seals', labelKey: 'phase1.seosil.tab.seals', iconName: 'seal', testID: 'phase4-open-seals-btn' },
+  { id: 'friends', labelKey: 'phase1.seosil.tab.friends', iconName: 'users', testID: 'v3-seosil-growth-btn' },
+  { id: 'postcard', labelKey: 'phase1.seosil.tab.postcard', iconName: 'envelope-simple', testID: 'phase9-maru-open-postcard-btn' },
 ];
+
+const SEOSIL_INDICATOR_SPRING = {
+  damping: 20,
+  stiffness: 280,
+  mass: 0.85,
+} as const;
 
 export function SeosilDrawerSheet({
   initialTab = 'memory',
@@ -131,6 +147,7 @@ export function SeosilDrawerSheet({
   const [activeTab, setActiveTab] = useState<SeosilTabId>(() =>
     quiet && initialTab === 'postcard' ? 'memory' : initialTab,
   );
+  const [segmentBarWidth, setSegmentBarWidth] = useState<number>(0);
   const insets = useSafeAreaInsets();
   const activeLocale = locale ?? getLocale();
   const midsTheme = getMidsTheme(themeMode);
@@ -166,6 +183,46 @@ export function SeosilDrawerSheet({
   const stageLabel = tIn(activeLocale, STAGE_KEY[growth.stage]);
   const displayDays = Math.max(1, growth.cumulativeDays);
   const visibleTabs = quiet ? SEOSIL_TABS.filter((tab) => tab.id !== 'postcard') : SEOSIL_TABS;
+  const activeTabIndex = Math.max(
+    0,
+    visibleTabs.findIndex((tab) => tab.id === activeTab),
+  );
+  const effectiveBarWidth = segmentBarWidth > 0 ? segmentBarWidth : 350;
+  const segmentSlotWidth = effectiveBarWidth / Math.max(1, visibleTabs.length);
+  const indicatorWidth = Math.max(24, Math.min(48, Math.round(segmentSlotWidth * 0.44)));
+  const targetIndicatorX = Math.round(
+    activeTabIndex * segmentSlotWidth + (segmentSlotWidth - indicatorWidth) / 2,
+  );
+  const indicatorX = useSafeSharedValue<number>(targetIndicatorX);
+  const prevTabIndexRef = useRef<number>(activeTabIndex);
+
+  useEffect(() => {
+    const isTabSwitch = prevTabIndexRef.current !== activeTabIndex;
+    prevTabIndexRef.current = activeTabIndex;
+    if (!isTabSwitch || segmentBarWidth <= 0 || reduceMotion || quiet || quietRestMode) {
+      safeCancelAnimation(indicatorX);
+      indicatorX.value = targetIndicatorX;
+    } else {
+      indicatorX.value = safeWithSpring(targetIndicatorX, SEOSIL_INDICATOR_SPRING);
+    }
+    return () => {
+      safeCancelAnimation(indicatorX);
+    };
+  }, [activeTabIndex, indicatorX, quiet, quietRestMode, reduceMotion, segmentBarWidth, targetIndicatorX]);
+
+  const slidingIndicatorStyle = useSafeAnimatedStyle(() => {
+    'worklet';
+    return {
+      transform: [{ translateX: indicatorX.value }],
+    };
+  });
+
+  const handleSegmentLayout = (evt: LayoutChangeEvent) => {
+    const w = Math.round(evt.nativeEvent.layout.width);
+    if (w > 0 && w !== segmentBarWidth) {
+      setSegmentBarWidth(w);
+    }
+  };
 
   const handleSelectTab = (tabId: SeosilTabId) => {
     if (quiet && tabId === 'postcard') return;
@@ -180,19 +237,29 @@ export function SeosilDrawerSheet({
     <View style={[styles.root, { paddingTop: topPadding }]} testID="v3-seosil-drawer">
       {/* Borderless top editorial header (M3-04 ~ M3-07) */}
       <View style={styles.headerRow}>
-        <Pressable
+        <PlushPressable
           onPress={() => {
             phase2Sensory.triggerSensory('gentle_touch', sensoryOpts);
             onClose();
           }}
-          style={({ pressed }) => [styles.backBtn, pressedStyle(pressed)]}
+          themeMode={midsTheme.mode}
+          reduceMotion={reduceMotion}
+          quietRestMode={quiet || quietRestMode}
+          style={styles.backBtn}
           hitSlop={4}
-          accessibilityRole="button"
           accessibilityLabel={tIn(activeLocale, 'phase1.seosil.closeA11y')}
           testID="v3-seosil-close-btn"
         >
-          <KText style={styles.backText}>{tIn(activeLocale, 'phase1.common.backMaru')}</KText>
-        </Pressable>
+          <View style={styles.backBtnRow}>
+            <MongmangOssIcon
+              name="caret-left"
+              size={18}
+              color={midsTheme.colors.ink.primary.hex}
+              testID="v4-seosil-back-icon"
+            />
+            <KText style={styles.backText}>{tIn(activeLocale, 'phase1.common.backMaru')}</KText>
+          </View>
+        </PlushPressable>
 
         <View style={styles.titleCol}>
           <KText style={styles.titleText} numberOfLines={1}>
@@ -213,22 +280,40 @@ export function SeosilDrawerSheet({
         <View style={styles.headerSpacer} />
       </View>
 
-      {/* 4-Segment borderless navigation bar with single 0.5pt hairline */}
-      <View style={styles.segmentRow} testID="v3-seosil-segment-bar">
+      {/* 4-Segment borderless navigation bar with 22dp Phosphor fill/regular icons + Reanimated 60fps sliding indicator */}
+      <View
+        style={styles.segmentRow}
+        onLayout={handleSegmentLayout}
+        testID="v3-seosil-segment-bar"
+      >
         {visibleTabs.map((tab) => {
           const isSelected = activeTab === tab.id;
           const label = tIn(activeLocale, tab.labelKey);
           const showSealDot = tab.id === 'seals' && !quiet && latestUnlockedSeal !== null;
           return (
-            <Pressable
+            <PlushPressable
               key={tab.id}
               onPress={() => handleSelectTab(tab.id)}
-              style={({ pressed }) => [styles.segmentBtn, pressedStyle(pressed)]}
-              accessibilityRole="button"
-              accessibilityState={{ selected: isSelected }}
+              themeMode={midsTheme.mode}
+              reduceMotion={reduceMotion}
+              quietRestMode={quiet || quietRestMode}
+              selected={isSelected}
+              style={styles.segmentBtn}
+              contentStyle={styles.segmentBtnContent}
               accessibilityLabel={label}
               testID={tab.testID}
             >
+              <MongmangOssIcon
+                name={tab.iconName}
+                weight={isSelected ? 'fill' : 'regular'}
+                size={22}
+                color={
+                  isSelected
+                    ? midsTheme.colors.ink.primary.hex
+                    : midsTheme.colors.ink.muted.hex
+                }
+                testID={`v4-seosil-tab-icon-${tab.id}`}
+              />
               <View style={styles.segmentLabelRow}>
                 <KText
                   style={[styles.segmentText, isSelected && styles.segmentTextActive]}
@@ -238,12 +323,18 @@ export function SeosilDrawerSheet({
                 </KText>
                 {showSealDot && <View style={styles.unreadDot} testID="v3-seosil-tab-seal-dot" />}
               </View>
-              <View
-                style={[styles.segmentIndicator, isSelected && styles.segmentIndicatorActive]}
-              />
-            </Pressable>
+            </PlushPressable>
           );
         })}
+        <ReanimatedView
+          pointerEvents="none"
+          style={[
+            styles.slidingIndicator,
+            { width: indicatorWidth },
+            slidingIndicatorStyle,
+          ]}
+          testID="v4-seosil-sliding-indicator"
+        />
       </View>
 
       {/* Active embedded deep space (0 back-and-forth depth, 100% live store wiring) */}
@@ -414,6 +505,11 @@ function createSeosilStyles(mode: MidsThemeMode) {
       alignItems: 'flex-start',
       paddingRight: MIDS_SPACING.xs,
     },
+    backBtnRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+    },
     backText: {
       fontFamily: SANS,
       fontSize: 14,
@@ -448,19 +544,26 @@ function createSeosilStyles(mode: MidsThemeMode) {
       width: MIDS_SPACING.touchMin,
     },
     segmentRow: {
+      position: 'relative',
       flexDirection: 'row',
       alignItems: 'center',
       marginHorizontal: MIDS_SPACING.lg,
+      paddingBottom: 6,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: c.border.hairline.hex,
     },
     segmentBtn: {
       flex: 1,
-      minHeight: MIDS_SPACING.touchMin,
+      minHeight: MIDS_SPACING.touchMin + 6,
       justifyContent: 'center',
       alignItems: 'center',
       paddingTop: MIDS_SPACING.xxs,
-      gap: 6,
+    },
+    segmentBtnContent: {
+      flexDirection: 'column',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 4,
     },
     segmentLabelRow: {
       flexDirection: 'row',
@@ -469,7 +572,7 @@ function createSeosilStyles(mode: MidsThemeMode) {
     },
     segmentText: {
       fontFamily: SANS,
-      fontSize: 13,
+      fontSize: 12,
       fontWeight: '600',
       color: c.ink.muted.hex,
     },
@@ -483,13 +586,12 @@ function createSeosilStyles(mode: MidsThemeMode) {
       borderRadius: MIDS_RADIUS.pill,
       backgroundColor: c.accent.vermilion.hex,
     },
-    segmentIndicator: {
-      width: 24,
-      height: 2,
-      borderRadius: MIDS_RADIUS.hair,
-      backgroundColor: 'transparent',
-    },
-    segmentIndicatorActive: {
+    slidingIndicator: {
+      position: 'absolute',
+      bottom: 0,
+      left: 0,
+      height: 2.5,
+      borderRadius: MIDS_RADIUS.pill,
       backgroundColor: c.accent.vermilion.hex,
     },
     contentHost: {

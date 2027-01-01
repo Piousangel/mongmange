@@ -57,6 +57,7 @@ import {
 import { FirstMeetingScrollOverlay } from '../../raising/FirstMeetingScrollOverlay';
 import { HanjiDreamPostcardSheet } from '../../raising/HanjiDreamPostcardSheet';
 import { HanjiMemoryArchiveSheet } from '../../raising/HanjiMemoryArchiveSheet';
+import { prefetchR4DioramaAssets } from '../../ui/motion/dioramaR4Assets';
 import { getSafeBackHandler, getSafePlatformOS } from '../../ui/rnRuntimeSafe';
 import { syncWidgetValue } from '../../widget/sync';
 import {
@@ -421,6 +422,7 @@ export function Phase1RaisingShell({
   useEffect(() => {
     const id = setTimeout(() => {
       prefetchPhaseArtworks();
+      prefetchR4DioramaAssets();
     }, 120);
     return () => {
       clearTimeout(id);
@@ -1074,6 +1076,7 @@ export function Phase1RaisingShell({
               isFirstVisit={isFirstVisitOnMaru}
               reduceMotion={effectiveReduceMotion}
               quiet={effectiveQuiet}
+              quietRestMode={quietRestMode}
               audioEnabled={effectiveAudioEnabled}
               hapticsEnabled={effectiveHapticsEnabled}
               themeMode={resolvedDayThemeMode}
@@ -1218,6 +1221,7 @@ export function Phase1RaisingShell({
             outingArchive={raising.state.outingArchive}
             initialDestination={postcardDest}
             quiet={effectiveQuiet}
+            quietRestMode={quietRestMode}
             reduceMotion={effectiveReduceMotion}
             audioEnabled={effectiveAudioEnabled}
             hapticsEnabled={effectiveHapticsEnabled}
@@ -1340,6 +1344,7 @@ export function Phase1RaisingShell({
             initialWhisperText={initialNightWhisper}
             initialShowK3={initialShowK3}
             quiet={effectiveQuiet}
+            quietRestMode={quietRestMode}
             reduceMotion={effectiveReduceMotion}
             audioEnabled={effectiveAudioEnabled}
             hapticsEnabled={effectiveHapticsEnabled}
@@ -1371,6 +1376,7 @@ export function Phase1RaisingShell({
               }
             }
             quiet={effectiveQuiet}
+            quietRestMode={quietRestMode}
             reduceMotion={effectiveReduceMotion}
             audioEnabled={effectiveAudioEnabled}
             hapticsEnabled={effectiveHapticsEnabled}

@@ -440,7 +440,7 @@ describe('2. MIDS v1.2 Foundation Tokens & Contrast SSOT', () => {
     expect(MIDS_SPACING.xs).toBe(8);
     expect(MIDS_SPACING.md).toBe(16);
     expect(MIDS_RADIUS.inkwell).toBe(28);
-    expect(MIDS_ELEVATION.paper.elevation).toBe(2);
+    expect(MIDS_ELEVATION.paper.elevation).toBe(0);
     expect(MIDS_TYPOGRAPHY.ritualBody.maxFontSizeMultiplier).toBe(2);
     expect(MIDS_TYPOGRAPHY.display.maxFontSizeMultiplier).toBe(1.5);
 

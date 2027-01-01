@@ -356,7 +356,7 @@ describe('3. Phase1RaisingShell 5화면 실엔진 직결 렌더 & Round 2 회귀
       }),
     );
     expect(outingHtml).toContain('data-testid="phase1-bojagi-outing-view"');
-    expect(outingHtml).toContain('보자기 외출 준비 · 뽀귄이 길 안내');
+    expect(outingHtml).toContain('보자기 외출 준비 · 몽망이 여정');
     expect(outingHtml).toContain('경주 첨성대');
     expect(outingHtml).toContain('안동 하회');
     expect(outingHtml).toContain('제주 동백');
@@ -383,7 +383,7 @@ describe('3. Phase1RaisingShell 5화면 실엔진 직결 렌더 & Round 2 회귀
       }),
     );
     expect(postcardHtml).toContain('data-testid="phase1-outing-postcard-view"');
-    expect(postcardHtml).toContain('폭솜과 함께한 경주 첨성대');
+    expect(postcardHtml).toContain('몽망이와 함께한 경주 첨성대');
     expect(postcardHtml).toContain('경주 별빛 먹벼루 문진');
     expect(postcardHtml).toContain('간직');
 

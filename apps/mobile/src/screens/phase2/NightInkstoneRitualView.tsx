@@ -9,7 +9,6 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
-  Image,
   Linking,
   Platform,
   Pressable,
@@ -54,8 +53,16 @@ import {
 } from '../../raising/LivingStagingOverlay';
 import { useLivingMotion } from '../../raising/useLivingMotion';
 import { trackKeyboardLift } from '../../ui/BottomSheet/keyboardLift';
-import { getSafeKeyboard } from '../../ui/rnRuntimeSafe';
+import { DioramaStageHost } from '../../ui/motion/DioramaStageHost';
+import {
+  PHASE_B_PORTRAIT_DIMENSIONS,
+  getR4DioramaStageLayers,
+} from '../../ui/motion/dioramaR4Assets';
+import { getSafeKeyboard, getSafeStatusBar } from '../../ui/rnRuntimeSafe';
 import { KText, SANS, SERIF, track } from '../../ui/type';
+import { MongmangOssIcon } from '../../ui/v4/MongmangOssIcons';
+import { PlushPressable } from '../../ui/v4/PlushPressable';
+import { SmoothScrimGradient } from '../../ui/v4/SmoothScrimGradient';
 import {
   InkstoneWatercolorBloomLayer,
   NightLanternBreathLayer,
@@ -75,6 +82,7 @@ export interface NightInkstoneRitualViewProps {
   readonly initialWhisperText?: string;
   readonly initialShowK3?: boolean;
   readonly quiet?: boolean;
+  readonly quietRestMode?: boolean;
   readonly reduceMotion?: boolean;
   readonly audioEnabled?: boolean;
   readonly hapticsEnabled?: boolean;
@@ -109,21 +117,12 @@ const STONE_MOOD_KEY: Readonly<Record<InkStoneId, `phase2.stoneMood.${InkStoneId
   silver: 'phase2.stoneMood.silver',
 };
 
-const STONE_HIT_W = 50;
-const STONE_HIT_H = 48;
 const DEFAULT_LIGHT_COLORS = MIDS_COLORS.light;
 
 function makeAnimValue(initial: number): Animated.Value | null {
   if (typeof Animated?.Value !== 'function') return null;
   return new Animated.Value(initial);
 }
-
-const NIGHT_TOP_FEATHER_STEPS = [
-  0.72, 0.66, 0.6, 0.54, 0.48, 0.42, 0.36, 0.3, 0.24, 0.18, 0.12, 0.06,
-] as const;
-const NIGHT_BOTTOM_FEATHER_STEPS = [
-  0.06, 0.12, 0.18, 0.25, 0.32, 0.4, 0.48, 0.56, 0.64, 0.72,
-] as const;
 
 export function NightInkstoneRitualView({
   raisingState,
@@ -132,6 +131,7 @@ export function NightInkstoneRitualView({
   initialWhisperText = '',
   initialShowK3 = false,
   quiet = false,
+  quietRestMode = false,
   reduceMotion = false,
   audioEnabled = true,
   hapticsEnabled = true,
@@ -214,8 +214,8 @@ export function NightInkstoneRitualView({
   const inkwellH = Math.max(58, Math.round(NIGHT_INKWELL_ART_RECT.heightPx * inkwellPos.scale));
   const lowestStonePos = mapArtPointToCoverViewport(NIGHT_STONE_ART_POINTS.silver, viewportW, viewportH);
   const diegeticCueTop = Math.min(
-    Math.round(viewportH - bottomOffset - 88),
-    Math.round(lowestStonePos.y + 114),
+    Math.round(viewportH - bottomOffset - 156),
+    Math.round(lowestStonePos.y + 84),
   );
 
   const activeChoreographer = choreographer ?? ritualChoreographer;
@@ -533,6 +533,8 @@ export function NightInkstoneRitualView({
           }
       : { opacity: inkwellStateSpec.opacity };
 
+  const SafeStatusBar = getSafeStatusBar();
+
   return (
     <View
       style={[styles.root, { backgroundColor: theme.colors.surface.paper.hex }]}
@@ -544,14 +546,21 @@ export function NightInkstoneRitualView({
       }}
       testID="phase2-night-ritual-view"
     >
-      <Image
-        source={getPhase2SceneSource('night_ritual')}
-        style={styles.sceneBg}
-        resizeMode="cover"
-        accessibilityIgnoresInvertColors
+      {SafeStatusBar && (
+        <SafeStatusBar barStyle="light-content" translucent backgroundColor="transparent" />
+      )}
+      <DioramaStageHost
+        stageId="maru-night"
+        staticSource={getPhase2SceneSource('night_ritual')}
+        layeredSources={getR4DioramaStageLayers('maru-night')}
+        sourceDimensions={PHASE_B_PORTRAIT_DIMENSIONS}
+        reduceMotion={reduceMotion}
+        quietRestMode={quietRestMode || effectiveQuiet}
+        crisisHalted={livingMotion.crisisHalted || showK3Overlay}
+        testID="v4-stage-inkstone-ritual"
       />
 
-      {/* Round 3 H-1: Deep Cozy Attic Night veil (0.68) + 12-step top micro-feather (delta<=0.06, 0px banding) + 10-step bottom micro-feather */}
+      {/* v4 Phase A: Deep Cozy Attic Night veil (0.68) + continuous >=16-stop SmoothScrimGradient (0 stepped-View bands, 0px banding) */}
       {theme.mode === 'dark' && (
         <>
           <View
@@ -562,52 +571,26 @@ export function NightInkstoneRitualView({
             ]}
             testID="phase2-night-atmosphere-veil"
           />
-          <View
-            pointerEvents="none"
+          <SmoothScrimGradient
+            direction="top-to-bottom"
+            color={theme.colors.surface.nightStatusBarScrim.hex}
+            fromOpacity={0.94}
+            toOpacity={0}
+            width={viewportW}
+            height={topOffset + 132}
             style={styles.nightStatusBarScrim}
             testID="phase2-night-status-scrim"
-          >
-            <View
-              style={{
-                height: topOffset + 12,
-                backgroundColor: theme.colors.surface.nightStatusBarScrim.hex,
-              }}
-            />
-            {NIGHT_TOP_FEATHER_STEPS.map((bandOpacity, idx) => (
-              <View
-                key={idx}
-                style={{
-                  height: 10,
-                  backgroundColor: theme.colors.surface.nightStatusBarScrim.hex,
-                  opacity: bandOpacity,
-                }}
-                testID={`phase2-night-status-feather-${idx + 1}`}
-              />
-            ))}
-          </View>
-          <View
-            pointerEvents="none"
+          />
+          <SmoothScrimGradient
+            direction="bottom-to-top"
+            color={theme.colors.surface.nightStatusBarScrim.hex}
+            fromOpacity={0.86}
+            toOpacity={0}
+            width={viewportW}
+            height={Math.max(16, bottomOffset) + 160}
             style={styles.nightBottomFeatherScrim}
             testID="phase2-night-bottom-feather"
-          >
-            {NIGHT_BOTTOM_FEATHER_STEPS.map((bandOpacity, idx) => (
-              <View
-                key={idx}
-                style={{
-                  height: 16,
-                  backgroundColor: theme.colors.surface.nightStatusBarScrim.hex,
-                  opacity: bandOpacity,
-                }}
-              />
-            ))}
-            <View
-              style={{
-                height: Math.max(16, bottomOffset),
-                backgroundColor: theme.colors.surface.nightStatusBarScrim.hex,
-                opacity: 0.68,
-              }}
-            />
-          </View>
+          />
         </>
       )}
 
@@ -663,9 +646,17 @@ export function NightInkstoneRitualView({
             accessibilityLabel={tIn(activeLocale, 'phase1.common.backMaru')}
             testID="phase2-ritual-back-maru"
           >
-            <KText style={[styles.backBtnText, { color: theme.colors.ink.primary.hex }]}>
-              {tIn(activeLocale, 'phase1.common.backMaru')}
-            </KText>
+            <View style={styles.backBtnRow}>
+              <MongmangOssIcon
+                name="caret-left"
+                size={18}
+                color={theme.colors.ink.primary.hex}
+                testID="v4-night-ritual-back-icon"
+              />
+              <KText style={[styles.backBtnText, { color: theme.colors.ink.primary.hex }]}>
+                {tIn(activeLocale, 'phase1.common.backMaru')}
+              </KText>
+            </View>
           </Pressable>
 
           {/* 3 subtle amber grind progress dots (replaces unexplained red dots) */}
@@ -749,87 +740,8 @@ export function NightInkstoneRitualView({
         </Pressable>
       </AnimView>
 
-      {/* 5개 천연 안료 원석 직접 투명 히트박스(>=44×44px, 실측 중심 1:1 정합) + 하단 1줄 작은 먹글씨 라벨 */}
-      {INK_STONE_IDS.map((stoneId) => {
-        const pt = mapArtPointToCoverViewport(NIGHT_STONE_ART_POINTS[stoneId], viewportW, viewportH);
-        const isSelected = stoneId === selectedStone;
-        const stoneName = tIn(activeLocale, STONE_NAME_KEY[stoneId]);
-        return (
-          <View key={stoneId} pointerEvents="box-none" style={StyleSheet.absoluteFill}>
-            <Pressable
-              disabled={isCrisisHalted || isSubmitting}
-              onPress={() => handleSelectStone(stoneId)}
-              style={({ pressed }) => {
-                const st: MidsComponentState =
-                  isCrisisHalted || isSubmitting ? 'disabled' : pressed ? 'pressed' : 'default';
-                const spec = getMidsStateStyle(st, theme.mode);
-                return [
-                  styles.stoneHitbox,
-                  {
-                    left: Math.round(pt.x - STONE_HIT_W / 2),
-                    top: Math.round(pt.y - STONE_HIT_H / 2),
-                    width: STONE_HIT_W,
-                    height: STONE_HIT_H,
-                    opacity: spec.opacity,
-                    transform: !reduceMotion && pressed ? [{ scale: spec.scale }] : undefined,
-                  },
-                ];
-              }}
-              accessibilityRole="button"
-              accessibilityState={{ selected: isSelected, disabled: isCrisisHalted || isSubmitting }}
-              accessibilityLabel={tIn(activeLocale, 'phase2.ritual.stoneA11y', { stone: stoneName })}
-              testID={`phase2-stone-${stoneId}`}
-            />
-            <View
-              pointerEvents="none"
-              style={[
-                styles.stoneLabelAnchor,
-                {
-                  left: Math.round(pt.x - 29),
-                  top: Math.round(pt.y + 24),
-                },
-              ]}
-            >
-              {/* Borderless stone pigment dot + clean label + selected amber underline (0 sticker boxes) */}
-              <View
-                style={styles.stoneLabelPlate}
-                testID={`phase2-stone-label-plate-${stoneId}`}
-              >
-                <View style={styles.stoneLabelRow}>
-                  <View
-                    style={[
-                      styles.stonePigmentDot,
-                      { backgroundColor: getMidsStoneInk(stoneId, theme.mode).hex },
-                    ]}
-                  />
-                  <KText
-                    style={[
-                      styles.stoneLabelText,
-                      {
-                        color: theme.colors.ink.secondary.hex,
-                        textShadowColor: theme.colors.surface.paper.hex,
-                      },
-                      isSelected && [styles.stoneLabelTextActive, { color: theme.colors.ink.primary.hex }],
-                    ]}
-                    numberOfLines={1}
-                  >
-                    {stoneName}
-                  </KText>
-                </View>
-                {isSelected && (
-                  <View
-                    style={[styles.stoneUnderline, { backgroundColor: theme.colors.accent.ember.hex }]}
-                    testID={`phase2-stone-underline-${stoneId}`}
-                  />
-                )}
-              </View>
-            </View>
-          </View>
-        );
-      })}
-
       {/* Borderless ink bloom line (only shown after user touches/grinds inkstone; 0 central instruction box) */}
-      {showInkBloomLine && (
+      {showInkBloomLine && keyboardLiftPx === 0 && (
         <View
           pointerEvents="none"
           style={[styles.diegeticCueWrap, { top: diegeticCueTop }]}
@@ -849,7 +761,7 @@ export function NightInkstoneRitualView({
         </View>
       )}
 
-      {/* Bottom borderless whisper pill + inline vermilion Submit pill (Gboard IME 0px clip preserved) */}
+      {/* Bottom 5-stone matte pebble tray (hidden cleanly when Gboard IME opens) + whisper pill */}
       {!showK3Overlay && (
         <View
           style={[
@@ -866,13 +778,107 @@ export function NightInkstoneRitualView({
           ]}
           testID="phase2-ritual-bottom"
         >
+          {keyboardLiftPx === 0 && (
+            <View
+              style={[
+                styles.stoneMatteTray,
+                {
+                  backgroundColor: theme.colors.surface.nightStoneTray.hex,
+                  borderColor: theme.colors.border.rim.hex,
+                },
+              ]}
+              testID="v41-night-stone-matte-tray"
+            >
+              {INK_STONE_IDS.map((stoneId) => {
+                const isSelected = stoneId === selectedStone;
+                const stoneName = tIn(activeLocale, STONE_NAME_KEY[stoneId]);
+                const stoneHex = getMidsStoneInk(stoneId, theme.mode).hex;
+                return (
+                  <Pressable
+                    key={stoneId}
+                    disabled={isCrisisHalted || isSubmitting}
+                    onPress={() => handleSelectStone(stoneId)}
+                    style={({ pressed }) => {
+                      const st: MidsComponentState =
+                        isCrisisHalted || isSubmitting
+                          ? 'disabled'
+                          : pressed
+                            ? 'pressed'
+                            : 'default';
+                      const spec = getMidsStateStyle(st, theme.mode);
+                      return [
+                        styles.stoneTrayItem,
+                        {
+                          opacity: spec.opacity,
+                          transform: !reduceMotion && pressed ? [{ scale: spec.scale }] : undefined,
+                        },
+                      ];
+                    }}
+                    accessibilityRole="button"
+                    accessibilityState={{
+                      selected: isSelected,
+                      disabled: isCrisisHalted || isSubmitting,
+                    }}
+                    accessibilityLabel={tIn(activeLocale, 'phase2.ritual.stoneA11y', {
+                      stone: stoneName,
+                    })}
+                    testID={`phase2-stone-${stoneId}`}
+                  >
+                    <View
+                      style={[
+                        styles.stonePebbleSwatch,
+                        {
+                          backgroundColor: stoneHex,
+                          borderColor: isSelected
+                            ? theme.colors.accent.ember.hex
+                            : theme.colors.border.rim.hex,
+                        },
+                      ]}
+                    />
+                    <View
+                      style={styles.stoneLabelPlate}
+                      testID={`phase2-stone-label-plate-${stoneId}`}
+                    >
+                      <KText
+                        style={[
+                          styles.stoneLabelText,
+                          {
+                            color: isSelected
+                              ? theme.colors.ink.primary.hex
+                              : theme.colors.ink.secondary.hex,
+                            textShadowColor: theme.colors.surface.paper.hex,
+                          },
+                          isSelected && styles.stoneLabelTextActive,
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {stoneName}
+                      </KText>
+                      {isSelected && (
+                        <View
+                          style={[
+                            styles.stoneUnderline,
+                            { backgroundColor: theme.colors.accent.ember.hex },
+                          ]}
+                          testID={`phase2-stone-underline-${stoneId}`}
+                        />
+                      )}
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+          )}
           <View
             style={[
               styles.bottomPillHost,
               {
                 backgroundColor: theme.colors.surface.floatingScrim.hex,
-                borderColor: inputStateSpec.borderHex,
-                borderWidth: inputControlState === 'error' || inputControlState === 'loading' ? 1 : 0,
+                borderColor:
+                  inputControlState === 'error' || inputControlState === 'loading'
+                    ? inputStateSpec.borderHex
+                    : theme.colors.border.rim.hex,
+                borderWidth: 1,
                 opacity: inputStateSpec.opacity,
               },
             ]}
@@ -892,34 +898,29 @@ export function NightInkstoneRitualView({
               testID="phase2-whisper-input"
             />
 
-            <Pressable
+            <PlushPressable
               disabled={isSubmitting || showK3Overlay}
               onPress={handleSubmitSeal}
-              style={({ pressed }) => [
+              themeMode={theme.mode}
+              radius="squircle"
+              reduceMotion={reduceMotion}
+              quietRestMode={effectiveQuiet}
+              style={[
                 styles.inlineSubmitPill,
                 {
                   backgroundColor:
                     theme.mode === 'dark'
                       ? theme.colors.accent.apricot.hex
                       : theme.colors.accent.sealWax.hex,
-                  opacity:
-                    isSubmitting || showK3Overlay
-                      ? theme.states.disabled.opacity
-                      : pressed
-                        ? theme.states.pressed.opacity
-                        : 1,
-                  transform: !reduceMotion && pressed ? [{ scale: theme.states.pressed.scale }] : undefined,
                 },
               ]}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: isSubmitting || showK3Overlay }}
               accessibilityLabel={tIn(activeLocale, 'phase2.ritual.sealSubmitA11y')}
               testID="phase2-seal-submit"
             >
               <KText style={[styles.inlineSubmitText, { color: theme.colors.ink.onAccent.hex }]}>
                 {tIn(activeLocale, 'phase2.ritual.sealSubmit')}
               </KText>
-            </Pressable>
+            </PlushPressable>
           </View>
         </View>
       )}
@@ -935,7 +936,10 @@ export function NightInkstoneRitualView({
             style={[
               styles.k3CardOuter,
               theme.elevation.overlay,
-              { backgroundColor: theme.colors.surface.nightSheet.hex },
+              {
+                backgroundColor: theme.colors.surface.nightSheet.hex,
+                borderColor: theme.colors.border.rim.hex,
+              },
             ]}
           >
             <KText style={[styles.k3Title, { color: theme.colors.ink.primary.hex }]} serif="title">
@@ -946,23 +950,32 @@ export function NightInkstoneRitualView({
             </KText>
 
             <View style={styles.k3Actions}>
-              <Pressable
+              <PlushPressable
                 onPress={() => void Linking.openURL('tel:109')}
-                style={({ pressed }) => [
+                themeMode={theme.mode}
+                radius="chip"
+                reduceMotion={reduceMotion}
+                quietRestMode={effectiveQuiet}
+                style={[
                   styles.k3PrimaryBtn,
-                  {
-                    backgroundColor: theme.colors.state.crisis109.hex,
-                    opacity: pressed ? theme.states.pressed.opacity : theme.states.default.opacity,
-                  },
+                  { backgroundColor: theme.colors.state.crisis109.hex },
                 ]}
-                accessibilityRole="button"
                 accessibilityLabel={tIn(activeLocale, 'phase2.k3.call109', { num: '109' })}
                 testID="phase2-k3-call-109"
               >
-                <KText style={[styles.k3PrimaryText, { color: theme.colors.ink.onAccent.hex }]}>
-                  {tIn(activeLocale, 'phase2.k3.call109', { num: '109' })}
-                </KText>
-              </Pressable>
+                <View style={styles.k3BtnRow}>
+                  <MongmangOssIcon
+                    name="phone"
+                    weight="fill"
+                    size={18}
+                    color={theme.colors.ink.onAccent.hex}
+                    testID="v4-k3-call-109-icon"
+                  />
+                  <KText style={[styles.k3PrimaryText, { color: theme.colors.ink.onAccent.hex }]}>
+                    {tIn(activeLocale, 'phase2.k3.call109', { num: '109' })}
+                  </KText>
+                </View>
+              </PlushPressable>
 
               <Pressable
                 onPress={() => void Linking.openURL('tel:15770199')}
@@ -1062,6 +1075,11 @@ const styles = StyleSheet.create({
     alignItems: 'flex-start',
     paddingRight: MIDS_SPACING.xs,
   },
+  backBtnRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
   backBtnText: {
     fontFamily: SANS,
     fontSize: 14,
@@ -1111,32 +1129,37 @@ const styles = StyleSheet.create({
     letterSpacing: track.serif(MIDS_TYPOGRAPHY.microStrong.fontSize),
     textAlign: 'center',
   },
-  stoneHitbox: {
-    position: 'absolute',
-    zIndex: 5,
-    backgroundColor: 'transparent',
-  },
-  stoneLabelAnchor: {
-    position: 'absolute',
-    width: 58,
+  stoneMatteTray: {
+    flexDirection: 'row',
     alignItems: 'center',
-    zIndex: 5,
+    justifyContent: 'space-between',
+    borderRadius: 18,
+    borderCurve: 'continuous',
+    borderWidth: 1,
+    paddingHorizontal: MIDS_SPACING.xs,
+    paddingVertical: 6,
+    marginBottom: MIDS_SPACING.xs,
+    elevation: 0,
+  },
+  stoneTrayItem: {
+    flex: 1,
+    minWidth: MIDS_TOUCH_MIN,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+  },
+  stonePebbleSwatch: {
+    width: 18,
+    height: 18,
+    borderRadius: MIDS_RADIUS.pill,
+    borderWidth: 1.5,
   },
   stoneLabelPlate: {
     paddingHorizontal: 4,
-    paddingVertical: 2,
+    paddingVertical: 1,
     alignItems: 'center',
     gap: 3,
-  },
-  stoneLabelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  stonePigmentDot: {
-    width: 4,
-    height: 4,
-    borderRadius: MIDS_RADIUS.pill,
   },
   stoneLabelText: {
     fontFamily: SANS,
@@ -1149,7 +1172,6 @@ const styles = StyleSheet.create({
   },
   stoneLabelTextActive: {
     fontWeight: '700',
-    color: DEFAULT_LIGHT_COLORS.ink.primary.hex,
   },
   stoneUnderline: {
     width: 14,
@@ -1167,6 +1189,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     minHeight: 52,
     borderRadius: 26,
+    borderCurve: 'continuous',
+    elevation: 0,
     paddingLeft: MIDS_SPACING.md,
     paddingRight: 6,
     paddingVertical: 4,
@@ -1184,7 +1208,9 @@ const styles = StyleSheet.create({
     minWidth: 72,
     minHeight: 40,
     paddingHorizontal: 14,
-    borderRadius: 20,
+    borderRadius: MIDS_RADIUS.squircle,
+    borderCurve: 'continuous',
+    elevation: 0,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -1209,10 +1235,18 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 348,
     borderRadius: 24,
+    borderCurve: 'continuous',
+    borderWidth: 1,
     padding: 28,
     gap: MIDS_SPACING.sm,
     backgroundColor: DEFAULT_LIGHT_COLORS.surface.nightSheet.hex,
     ...MIDS_ELEVATION.overlay,
+  },
+  k3BtnRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
   },
   k3Title: {
     fontFamily: SERIF,

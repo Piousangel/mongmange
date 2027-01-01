@@ -26,6 +26,7 @@ import {
   type RefreshmentId,
 } from '../../raising';
 import { KText, SANS, SERIF, track } from '../../ui/type';
+import { MongmangOssIcon } from '../../ui/v4/MongmangOssIcons';
 import { phase2Sensory } from '../phase2/phase2Sensory';
 import {
   localizeCareDesc,
@@ -212,9 +213,18 @@ export function RefreshmentCareSheet({
 
         {/* Header: Today's Refreshments + close */}
         <View style={styles.headerRow}>
-          <KText style={styles.sheetTitle} serif="title" numberOfLines={1}>
-            {tIn(activeLocale, 'phase1.sheet.title')}
-          </KText>
+          <View style={styles.titleRow}>
+            <MongmangOssIcon
+              name="coffee"
+              weight="fill"
+              size={18}
+              color={midsTheme.colors.accent.apricot.hex}
+              testID="v4-care-sheet-tea-icon"
+            />
+            <KText style={styles.sheetTitle} serif="title" numberOfLines={1}>
+              {tIn(activeLocale, 'phase1.sheet.title')}
+            </KText>
+          </View>
           <Pressable
             onPress={() => {
               phase2Sensory.triggerSensory('gentle_touch', {
@@ -229,7 +239,15 @@ export function RefreshmentCareSheet({
             accessibilityLabel={tIn(activeLocale, 'phase1.common.close')}
             testID="phase1-sheet-close"
           >
-            <KText style={styles.closeText}>{tIn(activeLocale, 'phase1.common.close')}</KText>
+            <View style={styles.closeBtnRow}>
+              <KText style={styles.closeText}>{tIn(activeLocale, 'phase1.common.close')}</KText>
+              <MongmangOssIcon
+                name="x"
+                size={15}
+                color={midsTheme.colors.ink.secondary.hex}
+                testID="v4-care-sheet-close-icon"
+              />
+            </View>
           </Pressable>
         </View>
 
@@ -283,9 +301,17 @@ export function RefreshmentCareSheet({
                 accessibilityLabel={careLabel}
                 testID={`phase1-care-${item.id}`}
               >
-                <KText style={styles.careName} numberOfLines={1}>
-                  {careLabel}
-                </KText>
+                <View style={styles.careNameRow}>
+                  <MongmangOssIcon
+                    name={careId === 'brush_fur' ? 'wind' : 'hand-heart'}
+                    size={15}
+                    color={midsTheme.colors.accent.pine.hex}
+                    testID={`v4-care-icon-${item.id}`}
+                  />
+                  <KText style={styles.careName} numberOfLines={1}>
+                    {careLabel}
+                  </KText>
+                </View>
                 <KText style={styles.careSub} numberOfLines={2}>
                   {careDesc}
                 </KText>
@@ -330,6 +356,9 @@ function createRefreshmentStyles(mode: MidsThemeMode) {
     },
     sheetTray: {
       borderRadius: MIDS_RADIUS.sheet,
+      borderCurve: 'continuous',
+      borderWidth: 1,
+      borderColor: colors.border.rim.hex,
       backgroundColor: colors.surface.overlay.hex,
       paddingHorizontal: MIDS_SPACING.md,
       paddingTop: MIDS_SPACING.sm,
@@ -343,6 +372,11 @@ function createRefreshmentStyles(mode: MidsThemeMode) {
       alignItems: 'center',
       justifyContent: 'space-between',
     },
+    titleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
     sheetTitle: {
       fontFamily: SERIF,
       fontSize: 18,
@@ -355,6 +389,11 @@ function createRefreshmentStyles(mode: MidsThemeMode) {
       justifyContent: 'center',
       alignItems: 'flex-end',
       paddingLeft: MIDS_SPACING.xs,
+    },
+    closeBtnRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
     },
     closeText: {
       fontFamily: SANS,
@@ -378,7 +417,11 @@ function createRefreshmentStyles(mode: MidsThemeMode) {
     medallionCircle: {
       width: '100%',
       minHeight: 52,
-      borderRadius: MIDS_RADIUS.card,
+      borderRadius: MIDS_RADIUS.squircle,
+      borderCurve: 'continuous',
+      borderWidth: 1,
+      borderColor: colors.border.rim.hex,
+      elevation: 0,
       backgroundColor: colors.surface.inkwell.hex,
       justifyContent: 'center',
       alignItems: 'center',
@@ -417,12 +460,21 @@ function createRefreshmentStyles(mode: MidsThemeMode) {
     careCell: {
       flex: 1,
       minHeight: MIDS_SPACING.touchMin,
-      borderRadius: MIDS_RADIUS.card,
+      borderRadius: MIDS_RADIUS.squircle,
+      borderCurve: 'continuous',
+      borderWidth: 1,
+      borderColor: colors.border.rim.hex,
+      elevation: 0,
       backgroundColor: colors.surface.paper.hex,
       justifyContent: 'center',
       paddingHorizontal: MIDS_SPACING.sm,
       paddingVertical: 6,
       gap: 2,
+    },
+    careNameRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 5,
     },
     careName: {
       fontFamily: SERIF,
@@ -455,7 +507,9 @@ function createRefreshmentStyles(mode: MidsThemeMode) {
       minWidth: 72,
       minHeight: MIDS_SPACING.touchMin,
       paddingHorizontal: MIDS_SPACING.md,
-      borderRadius: MIDS_RADIUS.pill,
+      borderRadius: MIDS_RADIUS.squircle,
+      borderCurve: 'continuous',
+      elevation: 0,
       backgroundColor: colors.accent.apricot.hex,
       justifyContent: 'center',
       alignItems: 'center',

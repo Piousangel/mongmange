@@ -2,7 +2,16 @@
 // - 1px 폼박스 적층 0건: 이중 먹선 한지 장부 격자 + 해금 인장 주홍/먹빛 전각 + 미해금 빈 한지 자리.
 // - 모든 터치 버튼 minHeight >= 44, WCAG AA/AAA 대비, reduceMotion 및 quiet 모드 존중.
 import { useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  Animated,
+  Easing,
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   MIDS_DURATIONS,
@@ -32,7 +41,12 @@ import {
   HanjiPageUnfoldStage,
   SealStampLivingOverlay,
 } from '../../raising/LivingStagingOverlay';
+import {
+  resolvePhaseBSealCraftSource,
+  type PhaseBSealCraftSlot,
+} from '../../ui/motion/dioramaR4Assets';
 import { KText, SANS, SERIF, track } from '../../ui/type';
+import { SmoothScrimGradient } from '../../ui/v4/SmoothScrimGradient';
 import { getHanjiDepthStyles } from '../phase2/AmbientCraftLayers';
 import { phase2Sensory } from '../phase2/phase2Sensory';
 
@@ -80,6 +94,8 @@ export function InkSealAlbumSheet({
   onBackToMaru,
 }: InkSealAlbumSheetProps) {
   const insets = useSafeAreaInsets();
+  const dims = useWindowDimensions();
+  const viewportW = dims.width > 0 ? dims.width : 390;
   const activeLocale = locale ?? getLocale();
   const midsTheme = getMidsTheme(themeMode);
   const styles = SEAL_ALBUM_STYLES_BY_THEME[midsTheme.mode];
@@ -183,6 +199,12 @@ export function InkSealAlbumSheet({
 
   const selectedSpec = INK_SEALS_CATALOG[selectedId];
   const selectedUnlocked = inkSeals.unlockedAtById[selectedId] !== undefined;
+  const selectedSealCraftSlot: PhaseBSealCraftSlot =
+    selectedSpec.category === 'outing'
+      ? 'tangerine'
+      : selectedSpec.category === 'night'
+        ? 'lantern_moon'
+        : 'mongmangi';
   const selectedTitle = getInkSealTitle(selectedSpec, activeLocale);
   const selectedLine = quiet
     ? t('phase4.seals.quietNote')
@@ -235,6 +257,14 @@ export function InkSealAlbumSheet({
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
+        <View style={styles.craftVignetteWrap} testID="v41-seal-craft-vignette">
+          <Image
+            source={resolvePhaseBSealCraftSource(selectedSealCraftSlot)}
+            style={styles.craftVignetteImage}
+            resizeMode="cover"
+            accessibilityIgnoresInvertColors
+          />
+        </View>
         {INK_SEAL_CATEGORIES.map((category, catIdx) => {
           const categorySeals = INK_SEALS_LIST.filter((s) => s.category === category);
           const categoryUnlockedCount = categorySeals.filter(
@@ -266,6 +296,12 @@ export function InkSealAlbumSheet({
                   const unlocked = inkSeals.unlockedAtById[spec.id] !== undefined;
                   const active = selectedId === spec.id;
                   const sealTitle = getInkSealTitle(spec, activeLocale);
+                  const tileCraftSlot: PhaseBSealCraftSlot =
+                    spec.category === 'outing'
+                      ? 'tangerine'
+                      : spec.category === 'night'
+                        ? 'lantern_moon'
+                        : 'mongmangi';
                   const statusLabel = unlocked
                     ? t('phase4.seals.unlockedStatus')
                     : t('phase4.seals.lockedStatus');
@@ -313,6 +349,12 @@ export function InkSealAlbumSheet({
                                   ]}
                                   testID={`phase4-seal-emblem-unlocked-${spec.id}`}
                                 >
+                                  <Image
+                                    source={resolvePhaseBSealCraftSource(tileCraftSlot)}
+                                    style={styles.sealStampCraftImg}
+                                    resizeMode="cover"
+                                    accessibilityIgnoresInvertColors
+                                  />
                                   <KText style={styles.sealGlyph} serif="title">
                                     {spec.glyph}
                                   </KText>
@@ -326,6 +368,12 @@ export function InkSealAlbumSheet({
                                 ]}
                                 testID={`phase4-seal-emblem-unlocked-${spec.id}`}
                               >
+                                <Image
+                                  source={resolvePhaseBSealCraftSource(tileCraftSlot)}
+                                  style={styles.sealStampCraftImg}
+                                  resizeMode="cover"
+                                  accessibilityIgnoresInvertColors
+                                />
                                 <KText style={styles.sealGlyph} serif="title">
                                   {spec.glyph}
                                 </KText>
@@ -366,11 +414,22 @@ export function InkSealAlbumSheet({
       </ScrollView>
       </HanjiPageUnfoldStage>
 
-      {/* 하단 선택 낙관 여운/힌트 읽기 리본 (bottom >= 38px) */}
+      {/* 하단 선택 낙관 여운/힌트 읽기 리본 (bottom >= 38px + 상단 페이드 경계로 2행 겹침 0px) */}
       <View
         style={[styles.detailFooter, { paddingBottom: bottomOffset }]}
         testID="phase4-seal-detail-ribbon"
       >
+        <SmoothScrimGradient
+          direction="bottom-to-top"
+          color={midsTheme.colors.surface.paper.hex}
+          fromOpacity={0.96}
+          toOpacity={0}
+          stopCount={16}
+          width={viewportW}
+          height={28}
+          style={styles.detailFooterFade}
+          testID="v41-seals-bottom-fade"
+        />
         <View style={[styles.detailOuter, depthStyles.dockOuter]}>
           <AnimView
             style={[styles.detailInner, depthStyles.innerHighlight, detailAnimStyle]}
@@ -387,6 +446,16 @@ export function InkSealAlbumSheet({
               ]}
               testID="phase4-seal-detail-emblem"
             >
+              <Image
+                source={resolvePhaseBSealCraftSource(selectedSealCraftSlot)}
+                style={[
+                  styles.detailEmblemCraftImg,
+                  !selectedUnlocked && styles.detailEmblemCraftImgLocked,
+                ]}
+                resizeMode="cover"
+                accessibilityIgnoresInvertColors
+                testID="v41-seal-badge-crop"
+              />
               <KText
                 style={[
                   styles.detailEmblemGlyph,
@@ -502,8 +571,24 @@ function createSealAlbumStyles(mode: MidsThemeMode) {
     scrollContent: {
       paddingHorizontal: 20,
       paddingTop: 12,
-      paddingBottom: 16,
+      paddingBottom: 196,
       gap: 20,
+    },
+    craftVignetteWrap: {
+      width: '100%',
+      aspectRatio: 16 / 10,
+      minHeight: 168,
+      maxHeight: 204,
+      borderRadius: MIDS_RADIUS.squircle,
+      borderCurve: 'continuous',
+      borderWidth: 1,
+      borderColor: colors.border.rim.hex,
+      overflow: 'hidden',
+      elevation: 0,
+    },
+    craftVignetteImage: {
+      width: '100%',
+      height: '100%',
     },
     categorySection: {
       gap: 10,
@@ -564,6 +649,15 @@ function createSealAlbumStyles(mode: MidsThemeMode) {
       borderRadius: MIDS_RADIUS.seal,
       alignItems: 'center',
       justifyContent: 'center',
+      overflow: 'hidden',
+      elevation: 0,
+    },
+    sealStampCraftImg: {
+      position: 'absolute',
+      width: 52,
+      height: 52,
+      opacity: 0.36,
+      transform: [{ scale: 1.3 }],
     },
     sealGlyph: {
       fontFamily: SERIF,
@@ -575,22 +669,27 @@ function createSealAlbumStyles(mode: MidsThemeMode) {
       width: 52,
       height: 52,
       borderRadius: MIDS_RADIUS.seal,
-      backgroundColor: colors.surface.inkwell.hex,
+      backgroundColor: colors.surface.lockedSeal.hex,
+      borderWidth: 1,
+      borderColor: colors.border.lockedSeal.hex,
       alignItems: 'center',
       justifyContent: 'center',
+      elevation: 0,
     },
     sealEmptySelected: {
       backgroundColor: colors.surface.hanjiCard.hex,
+      borderColor: colors.border.default.hex,
     },
     sealEmptyGlyph: {
       fontFamily: SERIF,
       fontSize: 14,
-      color: colors.ink.muted.hex,
-      opacity: 0.3,
+      color: colors.ink.lockedSeal.hex,
+      opacity: 1,
       letterSpacing: 1,
     },
     sealEmptyGlyphSelected: {
-      opacity: 0.52,
+      color: colors.ink.primary.hex,
+      opacity: 1,
     },
     sealTitle: {
       fontFamily: SANS,
@@ -607,6 +706,14 @@ function createSealAlbumStyles(mode: MidsThemeMode) {
       paddingHorizontal: 20,
       paddingTop: 8,
       backgroundColor: colors.surface.paper.hex,
+      position: 'relative',
+    },
+    detailFooterFade: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      top: -28,
+      height: 28,
     },
     detailOuter: {
       backgroundColor: colors.surface.hanjiCard.hex,
@@ -626,6 +733,18 @@ function createSealAlbumStyles(mode: MidsThemeMode) {
       alignItems: 'center',
       justifyContent: 'center',
       flexShrink: 0,
+      overflow: 'hidden',
+      elevation: 0,
+    },
+    detailEmblemCraftImg: {
+      position: 'absolute',
+      width: 44,
+      height: 44,
+      opacity: 0.42,
+      transform: [{ scale: 1.3 }],
+    },
+    detailEmblemCraftImgLocked: {
+      opacity: 0.16,
     },
     detailEmblemLocked: {
       backgroundColor: colors.surface.inkwell.hex,

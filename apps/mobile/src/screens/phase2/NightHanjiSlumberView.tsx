@@ -2,7 +2,7 @@
 // - Fixes "낮 마루 · 경주" -> "{summary} 다녀온 밤", removes top-right mood chip box.
 // - Compact borderless bottom controls (8 -> 4): 3 sound toggles (Quiet · Rain · Wind) + 1 timer popover.
 import { useEffect, useState } from 'react';
-import { Image, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   MIDS_COLORS,
@@ -28,7 +28,14 @@ import {
   type SleepTimerOption,
 } from '../../raising';
 import { DiurnalAtmosphereBreathLayer } from '../../raising/LivingStagingOverlay';
+import { DioramaStageHost } from '../../ui/motion/DioramaStageHost';
+import {
+  PHASE_B_PORTRAIT_DIMENSIONS,
+  getR4DioramaStageLayers,
+} from '../../ui/motion/dioramaR4Assets';
 import { KText, SANS, SERIF, track } from '../../ui/type';
+import { MongmangOssIcon, type MongmangOssIconName } from '../../ui/v4/MongmangOssIcons';
+import { SmoothScrimGradient } from '../../ui/v4/SmoothScrimGradient';
 import {
   NightLanternBreathLayer,
   SlumberAtmosphereLayer,
@@ -45,6 +52,7 @@ export interface NightHanjiSlumberViewProps {
   readonly entry: NightRitualEntry;
   readonly initialTimerPopoverOpen?: boolean;
   readonly quiet?: boolean;
+  readonly quietRestMode?: boolean;
   readonly reduceMotion?: boolean;
   readonly audioEnabled?: boolean;
   readonly hapticsEnabled?: boolean;
@@ -70,18 +78,18 @@ const TIMER_KEY: Readonly<Record<SleepTimerOption, `phase5.timer.${SleepTimerOpt
   '30m': 'phase5.timer.30m',
 };
 
-const SLUMBER_TOP_FEATHER_STEPS = [
-  0.72, 0.66, 0.6, 0.54, 0.48, 0.42, 0.36, 0.3, 0.24, 0.18, 0.12, 0.06,
-] as const;
-const SLUMBER_BOTTOM_FEATHER_STEPS = [
-  0.06, 0.12, 0.18, 0.25, 0.32, 0.4, 0.48, 0.56, 0.64, 0.72,
-] as const;
+const AMBIENT_ICON_NAME: Readonly<Record<NightAmbientId, MongmangOssIconName>> = {
+  quiet: 'speaker-slash',
+  eaves_rain: 'cloud-rain',
+  bamboo_wind: 'wind',
+};
 
 export function NightHanjiSlumberView({
   raisingState,
   entry,
   initialTimerPopoverOpen = false,
   quiet = false,
+  quietRestMode = false,
   reduceMotion = false,
   audioEnabled = true,
   hapticsEnabled = true,
@@ -162,14 +170,18 @@ export function NightHanjiSlumberView({
 
   return (
     <View style={styles.root} testID="phase2-night-slumber-view">
-      <Image
-        source={getPhase2SceneSource('night_slumber')}
-        style={styles.sceneBg}
-        resizeMode="cover"
-        accessibilityIgnoresInvertColors
+      <DioramaStageHost
+        stageId="maru-night"
+        staticSource={getPhase2SceneSource('night_slumber')}
+        layeredSources={getR4DioramaStageLayers('maru-night')}
+        sourceDimensions={PHASE_B_PORTRAIT_DIMENSIONS}
+        reduceMotion={reduceMotion}
+        quietRestMode={quietRestMode || quiet}
+        crisisHalted={quiet}
+        testID="v4-stage-night-slumber"
       />
 
-      {/* Round 3 H-1: Deep Cozy Attic Night veil (0.68) + 12-step top micro-feather (delta<=0.06, 0px banding) + 10-step bottom micro-feather */}
+      {/* v4 Phase A: Deep Cozy Attic Night veil (0.68) + continuous >=16-stop SmoothScrimGradient (0 stepped-View bands) */}
       {midsTheme.mode === 'dark' && (
         <>
           <View
@@ -180,52 +192,26 @@ export function NightHanjiSlumberView({
             ]}
             testID="phase2-slumber-atmosphere-veil"
           />
-          <View
-            pointerEvents="none"
+          <SmoothScrimGradient
+            direction="top-to-bottom"
+            color={midsTheme.colors.surface.nightStatusBarScrim.hex}
+            fromOpacity={0.94}
+            toOpacity={0}
+            width={viewportW}
+            height={topOffset + 132}
             style={styles.nightStatusBarScrim}
             testID="phase2-slumber-status-scrim"
-          >
-            <View
-              style={{
-                height: topOffset + 12,
-                backgroundColor: midsTheme.colors.surface.nightStatusBarScrim.hex,
-              }}
-            />
-            {SLUMBER_TOP_FEATHER_STEPS.map((bandOpacity, idx) => (
-              <View
-                key={idx}
-                style={{
-                  height: 10,
-                  backgroundColor: midsTheme.colors.surface.nightStatusBarScrim.hex,
-                  opacity: bandOpacity,
-                }}
-                testID={`phase2-slumber-status-feather-${idx + 1}`}
-              />
-            ))}
-          </View>
-          <View
-            pointerEvents="none"
+          />
+          <SmoothScrimGradient
+            direction="bottom-to-top"
+            color={midsTheme.colors.surface.nightStatusBarScrim.hex}
+            fromOpacity={0.86}
+            toOpacity={0}
+            width={viewportW}
+            height={Math.max(16, bottomOffset) + 160}
             style={styles.nightBottomFeatherScrim}
             testID="phase2-slumber-bottom-feather"
-          >
-            {SLUMBER_BOTTOM_FEATHER_STEPS.map((bandOpacity, idx) => (
-              <View
-                key={idx}
-                style={{
-                  height: 16,
-                  backgroundColor: midsTheme.colors.surface.nightStatusBarScrim.hex,
-                  opacity: bandOpacity,
-                }}
-              />
-            ))}
-            <View
-              style={{
-                height: Math.max(16, bottomOffset),
-                backgroundColor: midsTheme.colors.surface.nightStatusBarScrim.hex,
-                opacity: 0.68,
-              }}
-            />
-          </View>
+          />
         </>
       )}
 
@@ -271,7 +257,15 @@ export function NightHanjiSlumberView({
           accessibilityLabel={tIn(activeLocale, 'phase2.slumber.sealMaruA11y')}
           testID="phase2-slumber-back-maru"
         >
-          <KText style={styles.backBtnText}>{tIn(activeLocale, 'phase1.common.backMaru')}</KText>
+          <View style={styles.backBtnRow}>
+            <MongmangOssIcon
+              name="caret-left"
+              size={18}
+              color={midsTheme.colors.ink.primary.hex}
+              testID="v4-slumber-back-icon"
+            />
+            <KText style={styles.backBtnText}>{tIn(activeLocale, 'phase1.common.backMaru')}</KText>
+          </View>
         </Pressable>
 
         <KText style={styles.daySummaryText} numberOfLines={1} testID="phase2-slumber-day-summary">
@@ -376,12 +370,25 @@ export function NightHanjiSlumberView({
                 })}
                 testID={`phase2-ambient-${ambientId}`}
               >
-                <KText
-                  style={[styles.ambientText, selected && styles.ambientTextActive]}
-                  numberOfLines={1}
-                >
-                  {ambientLabel}
-                </KText>
+                <View style={styles.ambientLabelRow}>
+                  <MongmangOssIcon
+                    name={AMBIENT_ICON_NAME[ambientId]}
+                    weight={selected ? 'fill' : 'regular'}
+                    size={16}
+                    color={
+                      selected
+                        ? midsTheme.colors.ink.primary.hex
+                        : midsTheme.colors.ink.secondary.hex
+                    }
+                    testID={`v4-slumber-ambient-icon-${ambientId}`}
+                  />
+                  <KText
+                    style={[styles.ambientText, selected && styles.ambientTextActive]}
+                    numberOfLines={1}
+                  >
+                    {ambientLabel}
+                  </KText>
+                </View>
                 <View style={[styles.ambientDot, selected && styles.ambientDotActive]} />
               </Pressable>
             );
@@ -406,10 +413,22 @@ export function NightHanjiSlumberView({
               })}
               testID="v3-slumber-timer-popover-btn"
             >
+              <MongmangOssIcon
+                name="timer"
+                weight={sleepTimer !== 'off' ? 'fill' : 'regular'}
+                size={15}
+                color={midsTheme.colors.ink.primary.hex}
+                testID="v4-slumber-timer-icon"
+              />
               <KText style={styles.timerTriggerText} numberOfLines={1}>
                 {currentTimerLabel}
               </KText>
-              <View style={styles.timerChevron} />
+              <MongmangOssIcon
+                name="caret-down"
+                size={13}
+                color={midsTheme.colors.ink.secondary.hex}
+                testID="v4-slumber-timer-caret"
+              />
             </Pressable>
           )}
         </View>
@@ -482,6 +501,11 @@ function buildSlumberStyles(mode: MidsThemeMode) {
       alignItems: 'flex-start',
       paddingRight: MIDS_SPACING.xs,
     },
+    backBtnRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+    },
     backBtnText: {
       fontFamily: SANS,
       fontSize: 14,
@@ -517,6 +541,10 @@ function buildSlumberStyles(mode: MidsThemeMode) {
       alignItems: 'center',
       minHeight: 56,
       borderRadius: MIDS_RADIUS.inkwell,
+      borderCurve: 'continuous',
+      borderWidth: 1,
+      borderColor: c.border.rim.hex,
+      elevation: 0,
       backgroundColor: c.surface.floatingScrim.hex,
       paddingHorizontal: MIDS_SPACING.xs,
     },
@@ -526,6 +554,12 @@ function buildSlumberStyles(mode: MidsThemeMode) {
       justifyContent: 'center',
       alignItems: 'center',
       paddingHorizontal: 4,
+      gap: 4,
+    },
+    ambientLabelRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
       gap: 4,
     },
     ambientBtnDisabled: {
@@ -556,18 +590,14 @@ function buildSlumberStyles(mode: MidsThemeMode) {
       flexDirection: 'row',
       justifyContent: 'center',
       alignItems: 'center',
-      gap: 5,
+      gap: 4,
       paddingHorizontal: 10,
-      borderRadius: MIDS_RADIUS.pill,
+      borderRadius: MIDS_RADIUS.squircle,
+      borderCurve: 'continuous',
+      borderWidth: 1,
+      borderColor: c.border.rim.hex,
+      elevation: 0,
       backgroundColor: c.surface.hanjiCard.hex,
-    },
-    timerChevron: {
-      width: 5,
-      height: 5,
-      borderRightWidth: 1,
-      borderBottomWidth: 1,
-      borderColor: c.ink.secondary.hex,
-      transform: [{ rotate: '45deg' }, { translateY: -1 }],
     },
     timerTriggerText: {
       fontFamily: SANS,
@@ -580,6 +610,10 @@ function buildSlumberStyles(mode: MidsThemeMode) {
       alignItems: 'center',
       justifyContent: 'space-between',
       borderRadius: MIDS_RADIUS.sheet,
+      borderCurve: 'continuous',
+      borderWidth: 1,
+      borderColor: c.border.rim.hex,
+      elevation: 0,
       backgroundColor: c.surface.overlay.hex,
       paddingHorizontal: MIDS_SPACING.xs,
       paddingVertical: 4,

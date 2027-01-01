@@ -5,7 +5,7 @@
 // - L1 progressive weather ribbon opens on capsule tap; tapping open courtyard sky cycles 5 weathers directly.
 // - First-visit 0-modal 1-gesture greeting: subtle teacup warmth ring + calm 1-line whisper.
 import { useEffect, useState } from 'react';
-import { Image, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   MIDS_COLORS,
@@ -37,14 +37,30 @@ import {
 } from '../../raising';
 import { DiurnalAtmosphereBreathLayer, MaruPetLivingOverlay } from '../../raising/LivingStagingOverlay';
 import { useLivingMotion } from '../../raising/useLivingMotion';
-import { KText, SANS, SERIF, track } from '../../ui/type';
 import {
-  MARU_STEAM_ART_POINTS,
-  MaruAmbientCraftLayer,
-} from '../phase2/AmbientCraftLayers';
-import { mapArtPointToCoverViewport } from '../phase2/phase2Assets';
-import { phase2Sensory } from '../phase2/phase2Sensory';
+  DIORAMA_PARALLAX_SPRING_CONFIG,
+  DioramaStageHost,
+  clampParallaxOffset,
+} from '../../ui/motion/DioramaStageHost';
+import type { DioramaStageId } from '../../ui/motion/MotionAssetManifest';
+import {
+  PHASE_B_MARU_TEACUP_RING_POINT,
+  PHASE_B_PORTRAIT_DIMENSIONS,
+  getR4DioramaStageLayers,
+  mapPhaseBPointToCoverViewport,
+} from '../../ui/motion/dioramaR4Assets';
+import {
+  safeCancelAnimation,
+  safeWithSpring,
+  useSafeSharedValue,
+} from '../../ui/motion/reanimatedSafe';
+import { KText, SANS, SERIF, track } from '../../ui/type';
+import { MongmangOssIcon, type MongmangOssIconName } from '../../ui/v4/MongmangOssIcons';
+import { PlushPressable } from '../../ui/v4/PlushPressable';
+import { SmoothScrimGradient } from '../../ui/v4/SmoothScrimGradient';
+import { MaruAmbientCraftLayer } from '../phase2/AmbientCraftLayers';
 import { getPhase1SceneSource } from './phase1Assets';
+import { phase2Sensory } from '../phase2/phase2Sensory';
 import { localizeCastName, localizeVisitorGreeting } from './phase1LocaleText';
 
 export interface MaruHomeViewProps {
@@ -62,6 +78,7 @@ export interface MaruHomeViewProps {
   readonly isFirstVisit?: boolean;
   readonly reduceMotion?: boolean;
   readonly quiet?: boolean;
+  readonly quietRestMode?: boolean;
   readonly audioEnabled?: boolean;
   readonly hapticsEnabled?: boolean;
   readonly themeMode?: MidsThemeMode;
@@ -128,7 +145,51 @@ const NIGHT_STONE_ECHO_KEY: Readonly<
   silver: 'phase1.maru.nightStoneEcho.silver',
 };
 
+const WEATHER_ICON_NAME: Readonly<Record<ManualWeatherMood, MongmangOssIconName>> = {
+  clear: 'sun',
+  rain: 'cloud-rain',
+  snow: 'snowflake',
+  mist: 'cloud-fog',
+  breeze: 'wind',
+};
+
 const WARMTH_SLOTS = Array.from({ length: HEART_WARMTH_MAX }, (_, idx) => idx);
+
+/** Resolves 3-TOD Maru stage ID: morning (06-16) / sunset (17-20) / night (21-05 or dark) / rain. */
+export function resolveMaruStageId(input: {
+  readonly weatherMood?: ManualWeatherMood;
+  readonly themeMode?: MidsThemeMode;
+  readonly diurnalHourOrPhase?: number | string;
+}): DioramaStageId {
+  if (input.themeMode === 'dark') return 'maru-night';
+  const phase = input.diurnalHourOrPhase;
+  if (typeof phase === 'number' && Number.isFinite(phase)) {
+    const h = ((Math.floor(phase) % 24) + 24) % 24;
+    if (h >= 21 || h < 6) return 'maru-night';
+    if (h >= 17) return 'maru-sunset';
+  } else if (typeof phase === 'string') {
+    const normalized = phase.toLowerCase();
+    if (
+      normalized === 'night' ||
+      normalized === 'night_ritual' ||
+      normalized === 'night_slumber' ||
+      normalized === 'midnight' ||
+      normalized === 'dawn'
+    ) {
+      return 'maru-night';
+    }
+    if (
+      normalized === 'sunset' ||
+      normalized === 'dusk' ||
+      normalized === 'twilight' ||
+      normalized === 'evening'
+    ) {
+      return 'maru-sunset';
+    }
+  }
+  if (input.weatherMood === 'rain') return 'maru-rain';
+  return 'maru-day';
+}
 
 /** returnWelcome identification key for synchronizing tap-dismiss across visitor/non-visitor states */
 export function getReturnWelcomeKey(welcome: ReturnWelcomeMessage | null | undefined): string | null {
@@ -149,6 +210,7 @@ export function MaruHomeView({
   isFirstVisit = false,
   reduceMotion = false,
   quiet = false,
+  quietRestMode = false,
   audioEnabled = true,
   hapticsEnabled = true,
   themeMode = 'light',
@@ -174,6 +236,8 @@ export function MaruHomeView({
 }: MaruHomeViewProps) {
   const [dismissedWelcomeKey, setDismissedWelcomeKey] = useState<string | null>(null);
   const [weatherRibbonOpen, setWeatherRibbonOpen] = useState<boolean>(false);
+  const parallaxXShared = useSafeSharedValue<number>(0);
+  const parallaxYShared = useSafeSharedValue<number>(0);
   const [petThrottleBox] = useState<{ lastAt: number }>(() => ({ lastAt: 0 }));
   const insets = useSafeAreaInsets();
   const dims = useWindowDimensions();
@@ -202,7 +266,13 @@ export function MaruHomeView({
     if (quiet || overlayOpen) {
       setWeatherRibbonOpen(false);
     }
-  }, [quiet, overlayOpen]);
+    if (quiet || quietRestMode || reduceMotion) {
+      safeCancelAnimation(parallaxXShared);
+      safeCancelAnimation(parallaxYShared);
+      parallaxXShared.value = 0;
+      parallaxYShared.value = 0;
+    }
+  }, [quiet, quietRestMode, overlayOpen, reduceMotion, parallaxXShared, parallaxYShared]);
 
   const activeChoreographer = choreographer ?? ritualChoreographer;
   const livingMotion = useLivingMotion({
@@ -221,8 +291,16 @@ export function MaruHomeView({
   const petAnchorX = Math.round(petZoneBounds.x + petZoneBounds.width * 0.5);
   const petAnchorY = Math.round(petZoneBounds.y + petZoneBounds.height * 0.52);
 
-  // Teacup anchor on soban for first-visit 1-gesture warm ring (M3-01)
-  const teaCupPt = mapArtPointToCoverViewport(MARU_STEAM_ART_POINTS[0]!, viewportW, viewportH);
+  // PIL-measured soban teacup/tangerine anchor on Phase B 1080x1920 maru (clamped safely inside viewport)
+  const rawTeaCupPt = mapPhaseBPointToCoverViewport(
+    PHASE_B_MARU_TEACUP_RING_POINT,
+    viewportW,
+    viewportH,
+  );
+  const teaCupPt = {
+    x: Math.max(28, Math.min(viewportW - 28, rawTeaCupPt.x)),
+    y: Math.max(120, Math.min(viewportH - 140, rawTeaCupPt.y)),
+  };
 
   const [careSyncBox] = useState<{ prev: number; trigger: () => void }>(() => ({
     prev: carePulseKey,
@@ -313,11 +391,35 @@ export function MaruHomeView({
 
   const handleDirectMaruPet = (lx: number, ly: number) => {
     livingMotion.triggerPet(petZoneBounds.x + lx, petZoneBounds.y + ly, petZoneBounds, true);
+    if (!quiet && !quietRestMode && !reduceMotion) {
+      const normX = (lx / Math.max(1, petZoneBounds.width) - 0.5) * 2;
+      const normY = (ly / Math.max(1, petZoneBounds.height) - 0.5) * 2;
+      parallaxXShared.value = safeWithSpring(
+        clampParallaxOffset(normX * 4),
+        DIORAMA_PARALLAX_SPRING_CONFIG,
+      );
+      parallaxYShared.value = safeWithSpring(
+        clampParallaxOffset(normY * 4),
+        DIORAMA_PARALLAX_SPRING_CONFIG,
+      );
+    }
     if (!onPetMongmangi) return;
     const nowTs = Date.now();
     if (nowTs - petThrottleBox.lastAt < 420) return;
     petThrottleBox.lastAt = nowTs;
     onPetMongmangi();
+  };
+
+  const handleReleaseMaruParallax = () => {
+    if (quiet || quietRestMode || reduceMotion) {
+      safeCancelAnimation(parallaxXShared);
+      safeCancelAnimation(parallaxYShared);
+      parallaxXShared.value = 0;
+      parallaxYShared.value = 0;
+      return;
+    }
+    parallaxXShared.value = safeWithSpring(0, DIORAMA_PARALLAX_SPRING_CONFIG);
+    parallaxYShared.value = safeWithSpring(0, DIORAMA_PARALLAX_SPRING_CONFIG);
   };
 
   const handleCycleCourtyardWeather = () => {
@@ -363,13 +465,25 @@ export function MaruHomeView({
     }
   };
 
+  const maruStageId = resolveMaruStageId({
+    weatherMood,
+    themeMode: midsTheme.mode,
+    diurnalHourOrPhase,
+  });
+
   return (
     <View style={styles.root} testID="phase1-maru-home">
-      <Image
-        source={getPhase1SceneSource('maru_friends')}
-        style={styles.sceneBg}
-        resizeMode="cover"
-        accessibilityIgnoresInvertColors
+      <DioramaStageHost
+        stageId={maruStageId}
+        staticSource={getPhase1SceneSource('maru_friends')}
+        layeredSources={getR4DioramaStageLayers(maruStageId)}
+        sourceDimensions={PHASE_B_PORTRAIT_DIMENSIONS}
+        parallaxXShared={parallaxXShared}
+        parallaxYShared={parallaxYShared}
+        reduceMotion={reduceMotion}
+        quietRestMode={quietRestMode || quiet}
+        crisisHalted={quiet}
+        testID="v4-stage-maru-home"
       />
 
       {/* Seasonal/manual weather visual tint layer */}
@@ -396,23 +510,42 @@ export function MaruHomeView({
         themeMode={midsTheme.mode}
       />
 
-      {/* Multi-step feathered edge scrims (0px horizontal cutoff seam, bottom <= 132pt for 77%+ breathing) */}
-      <View pointerEvents="none" style={styles.topFeatherHost} testID="v3-maru-top-feather">
-        <View style={[styles.topFeatherBand, { opacity: 0.22 }]} />
-        <View style={[styles.topFeatherBand, { opacity: 0.16 }]} />
-        <View style={[styles.topFeatherBand, { opacity: 0.11 }]} />
-        <View style={[styles.topFeatherBand, { opacity: 0.07 }]} />
-        <View style={[styles.topFeatherBand, { opacity: 0.04 }]} />
-        <View style={[styles.topFeatherBand, { opacity: 0.015 }]} />
-      </View>
-      <View pointerEvents="none" style={styles.bottomFeatherHost} testID="v3-maru-bottom-feather">
-        <View style={[styles.bottomFeatherBand, { opacity: 0.04 }]} />
-        <View style={[styles.bottomFeatherBand, { opacity: 0.08 }]} />
-        <View style={[styles.bottomFeatherBand, { opacity: 0.14 }]} />
-        <View style={[styles.bottomFeatherBand, { opacity: 0.22 }]} />
-        <View style={[styles.bottomFeatherBand, { opacity: 0.34 }]} />
-        <View style={[styles.bottomFeatherBand, { opacity: 0.48 }]} />
-      </View>
+      {/* v4.1 Phase B Cold-Eye tip: subtle top 24% warm dark scrim over bright morning sunlit shoji for HUD readability */}
+      {maruStageId === 'maru-day' && (
+        <SmoothScrimGradient
+          direction="top-to-bottom"
+          color={MIDS_COLORS.dark.surface.nightStatusBarScrim.hex}
+          fromOpacity={0.38}
+          toOpacity={0}
+          stopCount={16}
+          width={viewportW}
+          height={Math.round(viewportH * 0.24)}
+          style={styles.topFeatherHost}
+          testID="v41-maru-morning-top-scrim"
+        />
+      )}
+
+      {/* v4 Phase A: Continuous >=16-stop GPU SmoothScrimGradient edge scrims (0 stepped-View bands, 0px horizontal seam) */}
+      <SmoothScrimGradient
+        direction="top-to-bottom"
+        color={midsTheme.colors.surface.paper.hex}
+        fromOpacity={0.28}
+        toOpacity={0}
+        width={viewportW}
+        height={96}
+        style={styles.topFeatherHost}
+        testID="v3-maru-top-feather"
+      />
+      <SmoothScrimGradient
+        direction="bottom-to-top"
+        color={midsTheme.colors.surface.paper.hex}
+        fromOpacity={0.52}
+        toOpacity={0}
+        width={viewportW}
+        height={132}
+        style={styles.bottomFeatherHost}
+        testID="v3-maru-bottom-feather"
+      />
 
       {/* Direct courtyard sky tap zone: cycles 5 weathers without permanent chip clutter */}
       {!overlayOpen && !quiet && onSelectWeatherMood && (
@@ -444,6 +577,8 @@ export function MaruHomeView({
             const ly = evt?.nativeEvent?.locationY ?? petZoneBounds.height * 0.5;
             handleDirectMaruPet(lx, ly);
           }}
+          onResponderRelease={handleReleaseMaruParallax}
+          onResponderTerminate={handleReleaseMaruParallax}
           style={[
             styles.maruPetZone,
             {
@@ -461,6 +596,7 @@ export function MaruHomeView({
               const ly = evt?.nativeEvent?.locationY ?? petZoneBounds.height * 0.5;
               handleDirectMaruPet(lx, ly);
             }}
+            onPressOut={handleReleaseMaruParallax}
             style={styles.maruPetTouchFill}
             accessibilityRole="button"
             accessibilityLabel={t('home.mong.pet')}
@@ -469,24 +605,21 @@ export function MaruHomeView({
         </View>
       )}
 
-      {/* First-visit 1-gesture warm teacup ring on soban (zero modal wall) */}
+      {/* First-visit invisible 48x48 teacup touch hotspot (0 yellow blob artifact over real 3D tangerines) */}
       {!overlayOpen && !quiet && isFirstVisit && (
         <Pressable
           onPress={handleFirstVisitTeaTap}
-          style={({ pressed }) => [
+          style={[
             styles.firstVisitTeaRing,
             {
               left: Math.round(teaCupPt.x - 24),
               top: Math.round(teaCupPt.y - 24),
             },
-            pressedMotionStyle(pressed),
           ]}
           accessibilityRole="button"
           accessibilityLabel={tIn(activeLocale, 'phase1.maru.firstVisitA11y')}
           testID="v3-first-visit-tea-ring"
-        >
-          <View style={styles.firstVisitTeaRingCore} />
-        </Pressable>
+        />
       )}
 
       {/* Living Mongmangi pet squash/stretch & warmth particles overlay */}
@@ -506,24 +639,47 @@ export function MaruHomeView({
         <View style={[styles.topFloatingWrap, { top: topOffset }]} testID="phase1-top-hud">
           <View style={styles.topFloatingRow}>
             {!quiet && onSelectWeatherMood ? (
-              <Pressable
+              <PlushPressable
                 onPress={handleToggleWeatherCapsule}
-                style={({ pressed }) => [styles.topCapsule, pressedMotionStyle(pressed)]}
-                accessibilityRole="button"
-                accessibilityState={{ expanded: weatherRibbonOpen }}
+                themeMode={midsTheme.mode}
+                radius="pill"
+                withWarmRim
+                reduceMotion={reduceMotion}
+                quietRestMode={quiet}
+                expanded={weatherRibbonOpen}
+                style={styles.topCapsule}
+                contentStyle={styles.topCapsuleContent}
                 accessibilityLabel={tIn(activeLocale, 'phase1.maru.seasonalCycleA11y', {
                   meta: capsuleLabel,
                 })}
                 testID="phase3-seasonal-meta-btn"
               >
-                <View style={styles.capsuleAccentDot} />
+                <MongmangOssIcon
+                  name={WEATHER_ICON_NAME[weatherMood]}
+                  weight="fill"
+                  size={16}
+                  color={midsTheme.colors.accent.pine.hex}
+                  testID="v4-maru-weather-icon"
+                />
                 <KText style={styles.capsuleText} numberOfLines={1} testID="phase3-seasonal-meta">
                   {capsuleLabel}
                 </KText>
-                <View style={styles.capsuleChevron} />
-              </Pressable>
+                <MongmangOssIcon
+                  name="caret-down"
+                  size={13}
+                  color={midsTheme.colors.ink.secondary.hex}
+                  testID="v4-maru-weather-caret"
+                />
+              </PlushPressable>
             ) : (
               <View style={styles.topCapsule}>
+                <MongmangOssIcon
+                  name={WEATHER_ICON_NAME[weatherMood]}
+                  weight="regular"
+                  size={16}
+                  color={midsTheme.colors.ink.secondary.hex}
+                  testID="v4-maru-weather-icon"
+                />
                 <KText style={styles.capsuleText} numberOfLines={1} testID="phase3-seasonal-meta">
                   {capsuleLabel}
                 </KText>
@@ -531,7 +687,7 @@ export function MaruHomeView({
             )}
 
             {onOpenSeosil && (
-              <Pressable
+              <PlushPressable
                 onPress={() => {
                   phase2Sensory.triggerSensory('gentle_touch', {
                     quiet: quiet || reduceMotion,
@@ -540,9 +696,14 @@ export function MaruHomeView({
                   });
                   onOpenSeosil();
                 }}
-                style={({ pressed }) => [styles.topCapsule, pressedMotionStyle(pressed)]}
+                themeMode={midsTheme.mode}
+                radius="pill"
+                withWarmRim
+                reduceMotion={reduceMotion}
+                quietRestMode={quiet}
+                style={styles.topCapsule}
+                contentStyle={styles.topCapsuleContent}
                 hitSlop={4}
-                accessibilityRole="button"
                 accessibilityLabel={tIn(
                   activeLocale,
                   hasUnreadSeosil
@@ -551,11 +712,18 @@ export function MaruHomeView({
                 )}
                 testID="v3-maru-seosil-btn"
               >
+                <MongmangOssIcon
+                  name="book-open"
+                  weight={hasUnreadSeosil ? 'fill' : 'regular'}
+                  size={16}
+                  color={midsTheme.colors.ink.primary.hex}
+                  testID="v4-maru-seosil-icon"
+                />
                 {hasUnreadSeosil && <View style={styles.seosilUnreadDot} testID="v3-seosil-unread-dot" />}
                 <KText style={styles.seosilCapsuleText} numberOfLines={1}>
                   {seosilLabel}
                 </KText>
-              </Pressable>
+              </PlushPressable>
             )}
           </View>
 
@@ -654,14 +822,16 @@ export function MaruHomeView({
             })}
             testID="phase1-maru-speech-ribbon"
           >
-            <KText
-              style={styles.whisperLine}
-              serif="title"
-              numberOfLines={2}
-              testID={isFirstVisit && !quiet && !activeReactionLine ? 'v3-first-visit-whisper' : 'phase1-maru-dialogue'}
-            >
-              {dialogueLine}
-            </KText>
+            <View style={styles.whisperPill} testID="v41-maru-whisper-pill">
+              <KText
+                style={styles.whisperLine}
+                serif="title"
+                numberOfLines={2}
+                testID={isFirstVisit && !quiet && !activeReactionLine ? 'v3-first-visit-whisper' : 'phase1-maru-dialogue'}
+              >
+                {dialogueLine}
+              </KText>
+            </View>
             {!quiet && (
               <View
                 style={styles.warmthBreathRow}
@@ -684,9 +854,9 @@ export function MaruHomeView({
             )}
           </Pressable>
 
-          {/* Borderless floating 3-action dock (Care · Bojagi · Night Ink, zero dividers, zero border box) */}
+          {/* Borderless floating 3-action dock (Care · Bojagi · Night Ink, zero dividers, Reanimated PlushPressable) */}
           <View style={styles.dockFloating} testID="phase1-maru-dock">
-            <Pressable
+            <PlushPressable
               onPress={() => {
                 phase2Sensory.triggerSensory('gentle_touch', {
                   quiet,
@@ -695,22 +865,32 @@ export function MaruHomeView({
                 });
                 onOpenCare();
               }}
-              style={({ pressed }) => [styles.dockItem, pressedMotionStyle(pressed)]}
-              accessibilityRole="button"
+              themeMode={midsTheme.mode}
+              reduceMotion={reduceMotion}
+              quietRestMode={quiet}
+              style={styles.dockItem}
               accessibilityLabel={tIn(activeLocale, 'phase1.maru.dock.care')}
               testID="phase1-dock-care"
             >
-              <KText
-                style={styles.dockItemText}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.85}
-              >
-                {tIn(activeLocale, 'phase1.maru.dock.care')}
-              </KText>
-            </Pressable>
+              <View style={styles.dockLabelWrap}>
+                <MongmangOssIcon
+                  name="coffee"
+                  size={17}
+                  color={midsTheme.colors.ink.primary.hex}
+                  testID="v4-maru-dock-care-icon"
+                />
+                <KText
+                  style={styles.dockItemText}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.85}
+                >
+                  {tIn(activeLocale, 'phase1.maru.dock.care')}
+                </KText>
+              </View>
+            </PlushPressable>
 
-            <Pressable
+            <PlushPressable
               onPress={() => {
                 phase2Sensory.triggerSensory('gentle_touch', {
                   quiet,
@@ -719,12 +899,21 @@ export function MaruHomeView({
                 });
                 onOpenOuting();
               }}
-              style={({ pressed }) => [styles.dockItem, pressedMotionStyle(pressed)]}
-              accessibilityRole="button"
+              themeMode={midsTheme.mode}
+              reduceMotion={reduceMotion}
+              quietRestMode={quiet}
+              style={styles.dockItem}
               accessibilityLabel={tIn(activeLocale, 'phase1.maru.dock.bojagi')}
               testID="phase1-dock-bojagi"
             >
               <View style={styles.dockLabelWrap}>
+                <MongmangOssIcon
+                  name="bag-simple"
+                  weight={hasReadyOuting ? 'fill' : 'regular'}
+                  size={17}
+                  color={midsTheme.colors.ink.primary.hex}
+                  testID="v4-maru-dock-bojagi-icon"
+                />
                 <KText
                   style={styles.dockItemText}
                   numberOfLines={1}
@@ -735,10 +924,10 @@ export function MaruHomeView({
                 </KText>
                 {hasReadyOuting && <View style={styles.readySealDot} />}
               </View>
-            </Pressable>
+            </PlushPressable>
 
             {onOpenNightRitual && (
-              <Pressable
+              <PlushPressable
                 onPress={() => {
                   phase2Sensory.triggerSensory('gentle_touch', {
                     quiet,
@@ -747,20 +936,30 @@ export function MaruHomeView({
                   });
                   onOpenNightRitual();
                 }}
-                style={({ pressed }) => [styles.dockItem, pressedMotionStyle(pressed)]}
-                accessibilityRole="button"
+                themeMode={midsTheme.mode}
+                reduceMotion={reduceMotion}
+                quietRestMode={quiet}
+                style={styles.dockItem}
                 accessibilityLabel={tIn(activeLocale, 'phase1.maru.dock.nightRitual')}
                 testID="phase1-dock-night-ritual"
               >
-                <KText
-                  style={[styles.dockItemText, styles.dockNightText]}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.85}
-                >
-                  {tIn(activeLocale, 'phase1.maru.dock.nightRitual')}
-                </KText>
-              </Pressable>
+                <View style={styles.dockLabelWrap}>
+                  <MongmangOssIcon
+                    name="moon-stars"
+                    size={17}
+                    color={midsTheme.stones.indigo.hex}
+                    testID="v4-maru-dock-night-icon"
+                  />
+                  <KText
+                    style={[styles.dockItemText, styles.dockNightText]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.85}
+                  >
+                    {tIn(activeLocale, 'phase1.maru.dock.nightRitual')}
+                  </KText>
+                </View>
+              </PlushPressable>
             )}
           </View>
         </View>
@@ -805,10 +1004,6 @@ function buildMaruStyles(mode: MidsThemeMode) {
       height: 96,
       zIndex: 2,
     },
-    topFeatherBand: {
-      flex: 1,
-      backgroundColor: c.surface.paper.hex,
-    },
     bottomFeatherHost: {
       position: 'absolute',
       left: 0,
@@ -816,10 +1011,6 @@ function buildMaruStyles(mode: MidsThemeMode) {
       bottom: 0,
       height: 132,
       zIndex: 2,
-    },
-    bottomFeatherBand: {
-      flex: 1,
-      backgroundColor: c.surface.paper.hex,
     },
     courtyardSkyZone: {
       position: 'absolute',
@@ -837,16 +1028,10 @@ function buildMaruStyles(mode: MidsThemeMode) {
       width: 48,
       height: 48,
       borderRadius: MIDS_RADIUS.pill,
-      backgroundColor: c.ambient.petWarmthFill.hex,
+      backgroundColor: 'transparent',
       justifyContent: 'center',
       alignItems: 'center',
       zIndex: 4,
-    },
-    firstVisitTeaRingCore: {
-      width: 18,
-      height: 18,
-      borderRadius: MIDS_RADIUS.pill,
-      backgroundColor: c.ambient.petWarmthBorder.hex,
     },
     topFloatingWrap: {
       position: 'absolute',
@@ -870,21 +1055,14 @@ function buildMaruStyles(mode: MidsThemeMode) {
       gap: 6,
       paddingHorizontal: 14,
       borderRadius: MIDS_RADIUS.pill,
+      borderCurve: 'continuous',
+      borderWidth: 1,
+      borderColor: c.border.rim.hex,
+      elevation: 0,
       backgroundColor: c.surface.floatingScrim.hex,
     },
-    capsuleAccentDot: {
-      width: 6,
-      height: 6,
-      borderRadius: MIDS_RADIUS.pill,
-      backgroundColor: c.accent.pine.hex,
-    },
-    capsuleChevron: {
-      width: 5,
-      height: 5,
-      borderRightWidth: 1,
-      borderBottomWidth: 1,
-      borderColor: c.ink.secondary.hex,
-      transform: [{ rotate: '45deg' }, { translateY: -1 }],
+    topCapsuleContent: {
+      gap: 6,
     },
     capsuleText: {
       fontFamily: SANS,
@@ -909,6 +1087,9 @@ function buildMaruStyles(mode: MidsThemeMode) {
       alignItems: 'center',
       justifyContent: 'space-between',
       borderRadius: MIDS_RADIUS.sheet,
+      borderCurve: 'continuous',
+      borderWidth: 1,
+      borderColor: c.border.rim.hex,
       backgroundColor: c.surface.overlay.hex,
       paddingHorizontal: MIDS_SPACING.xs,
       ...elev.paper,
@@ -980,6 +1161,16 @@ function buildMaruStyles(mode: MidsThemeMode) {
       paddingVertical: 4,
       gap: 6,
     },
+    whisperPill: {
+      backgroundColor: c.surface.floatingScrim.hex,
+      borderRadius: MIDS_RADIUS.pill,
+      borderCurve: 'continuous',
+      borderWidth: 1,
+      borderColor: c.border.rim.hex,
+      paddingHorizontal: MIDS_SPACING.md,
+      paddingVertical: 6,
+      elevation: 0,
+    },
     whisperLine: {
       fontFamily: SERIF,
       fontSize: 16,
@@ -1010,6 +1201,9 @@ function buildMaruStyles(mode: MidsThemeMode) {
       alignItems: 'center',
       height: 56,
       borderRadius: MIDS_RADIUS.inkwell,
+      borderCurve: 'continuous',
+      borderWidth: 1,
+      borderColor: c.border.rim.hex,
       backgroundColor: c.surface.floatingScrim.hex,
       paddingHorizontal: MIDS_SPACING.xs,
       ...elev.dock,

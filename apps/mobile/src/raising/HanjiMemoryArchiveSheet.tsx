@@ -49,6 +49,28 @@ import {
   type HanjiArchiveCategory,
   type HanjiArchiveItem,
 } from './hanjiMemoryArchive';
+import { INK_SEALS_LIST, type InkSealPaletteToken } from './inkSeals';
+
+const SEAL_PALETTE_BY_GLYPH: Readonly<Record<string, InkSealPaletteToken>> = Object.fromEntries(
+  INK_SEALS_LIST.map((seal) => [seal.glyph, seal.paletteToken]),
+);
+
+function resolveArchiveSealBadgeBgHex(glyph: string, theme: MidsThemeBundle): string {
+  const token = SEAL_PALETTE_BY_GLYPH[glyph];
+  switch (token) {
+    case 'celadon':
+      return theme.stones.celadon.hex;
+    case 'sumi':
+      return theme.colors.ink.primary.hex;
+    case 'indigo':
+      return theme.stones.indigo.hex;
+    case 'amber':
+      return theme.stones.ochre.hex;
+    case 'vermilion':
+    default:
+      return theme.colors.accent.vermilion.hex;
+  }
+}
 
 function resolveArchiveItemAccentHex(
   subKind: HanjiArchiveItem['subKind'],
@@ -559,7 +581,13 @@ export function HanjiMemoryArchiveSheet({
                         <KText style={styles.itemBody}>{item.body}</KText>
                       </View>
                       {item.glyph && (
-                        <View style={styles.itemSealBadge}>
+                        <View
+                          style={[
+                            styles.itemSealBadge,
+                            { backgroundColor: resolveArchiveSealBadgeBgHex(item.glyph, midsTheme) },
+                          ]}
+                          testID={`v41-archive-seal-badge-${item.id}`}
+                        >
                           <KText style={styles.itemSealGlyph} serif="title">
                             {item.glyph}
                           </KText>
@@ -590,7 +618,8 @@ export function HanjiMemoryArchiveSheet({
           </View>
         )}
 
-        {/* Quiet bottom utility row (M3-04): Device Backup + First Meeting Replay (0 permanent 20% box) */}
+        {/* Quiet bottom utility row (M3-04): standalone archive only (Seosil drawer already has bottom backup entry) */}
+        {!embedded && (
         <View style={styles.quietUtilRow} testID="v3-archive-quiet-footer">
           <Pressable
             onPress={() => {
@@ -608,7 +637,7 @@ export function HanjiMemoryArchiveSheet({
             </KText>
           </Pressable>
 
-          {!embedded && !quiet && onReplayFirstMeeting && (
+          {!quiet && onReplayFirstMeeting && (
             <Pressable
               onPress={() => {
                 phase2Sensory.triggerSensory('gentle_touch', sensoryOpts);
@@ -625,6 +654,7 @@ export function HanjiMemoryArchiveSheet({
             </Pressable>
           )}
         </View>
+        )}
 
         {/* Expandable 100% Offline Local JSON Backup & Restore panel */}
         {backupExpanded && (
@@ -940,7 +970,10 @@ function buildArchiveStyles(mode: MidsThemeMode) {
       borderRadius: MIDS_RADIUS.pill,
     },
     filterChipActive: {
-      backgroundColor: c.surface.inkwell.hex,
+      backgroundColor: c.surface.hanjiCard.hex,
+      borderWidth: 1,
+      borderColor: c.border.strong.hex,
+      elevation: 0,
     },
     filterChipText: {
       fontFamily: SANS,

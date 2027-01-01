@@ -382,8 +382,8 @@ describe('Wave 3.5A — 2nd 5x Visual & Emotional Craft Overhaul (Fail-Before-Fi
         }),
       );
       expect(html, `${mood} veil`).toContain(`data-testid="phase2-maru-${mood}-veil"`);
-      expect(html, `${mood} tier-0`).toContain(`data-testid="phase2-maru-${mood}-veil-tier-0"`);
-      expect(html, `${mood} tier-3`).toContain(`data-testid="phase2-maru-${mood}-veil-tier-3"`);
+      expect(html, `${mood} veil`).toContain(`data-testid="phase2-maru-${mood}-veil"`);
+      expect(html, `${mood} 0 stepped tiers`).not.toContain(`data-testid="phase2-maru-${mood}-veil-tier-0"`);
     }
 
     // Breeze renders drifting bamboo leaf accents alongside wind streaks

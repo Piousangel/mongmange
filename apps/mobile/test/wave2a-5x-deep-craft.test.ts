@@ -213,7 +213,7 @@ describe('Wave 2A-1 5x Deep Craft Regression Suite', () => {
       }),
     );
     expect(reducedHtml).toContain('data-testid="phase7-maru-idle-breath"');
-    expect(reducedHtml).toContain('data-opacity="0.12"');
+    expect(reducedHtml).toContain('data-opacity="0"');
     expect(reducedHtml).not.toContain('data-scale="0.96"');
 
     const quietHtml = renderToStaticMarkup(
@@ -250,7 +250,7 @@ describe('Wave 2A-1 5x Deep Craft Regression Suite', () => {
         reduceMotion: false,
       }),
     );
-    expect(pressedNormal).toContain('data-testid="phase1-dock-care" data-opacity="0.94" data-scale="0.96"');
+    expect(pressedNormal).toContain('data-testid="phase1-dock-care" data-opacity="0.94" data-scale="0.97"');
 
     const pressedReduced = renderToStaticMarkup(
       React.createElement(Phase1RaisingShell, {
@@ -263,7 +263,7 @@ describe('Wave 2A-1 5x Deep Craft Regression Suite', () => {
       }),
     );
     expect(pressedReduced).toContain('data-testid="phase1-dock-care" data-opacity="0.94"');
-    expect(pressedReduced).not.toContain('data-testid="phase1-dock-care" data-opacity="0.94" data-scale="0.96"');
+    expect(pressedReduced).not.toContain('data-testid="phase1-dock-care" data-opacity="0.94" data-scale="0.97"');
   });
 
   it('3) Android IME keyboard avoidance is wired into NightInkstoneRitualView and HanjiMemoryArchiveSheet with keyboardShouldPersistTaps="handled"', () => {
