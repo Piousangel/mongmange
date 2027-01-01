@@ -80,6 +80,7 @@ export interface MidsColorPalette {
     readonly strong: MidsColorToken;
     readonly rule: MidsColorToken;
     readonly hairline: MidsColorToken;
+    readonly rim: MidsColorToken;
     readonly innerHighlightTop: MidsColorToken;
     readonly sealInner: MidsColorToken;
     readonly k3Secondary: MidsColorToken;
@@ -169,6 +170,7 @@ export const MIDS_COLORS: Readonly<Record<MidsThemeMode, MidsColorPalette>> = {
       strong: { hex: '#55443B', oklch: 'oklch(0.4018 0.0278 49.42)', l: 0.4018, c: 0.0278, h: 49.42 },
       rule: { hex: 'rgba(45, 32, 26, 0.22)', oklch: 'oklch(0.2573 0.0231 45.93 / 0.22)', l: 0.2573, c: 0.0231, h: 45.93, alpha: 0.22 },
       hairline: { hex: 'rgba(45, 32, 26, 0.11)', oklch: 'oklch(0.2573 0.0231 45.93 / 0.11)', l: 0.2573, c: 0.0231, h: 45.93, alpha: 0.11 },
+      rim: { hex: 'rgba(29, 24, 20, 0.08)', oklch: 'oklch(0.2135 0.0111 60.83 / 0.08)', l: 0.2135, c: 0.0111, h: 60.83, alpha: 0.08 },
       innerHighlightTop: { hex: 'rgba(255, 253, 249, 0.78)', oklch: 'oklch(0.9945 0.0057 84.57 / 0.78)', l: 0.9945, c: 0.0057, h: 84.57, alpha: 0.78 },
       sealInner: { hex: 'rgba(255, 253, 249, 0.58)', oklch: 'oklch(0.9945 0.0057 84.57 / 0.58)', l: 0.9945, c: 0.0057, h: 84.57, alpha: 0.58 },
       k3Secondary: { hex: '#857367', oklch: 'oklch(0.5689 0.0289 55.73)', l: 0.5689, c: 0.0289, h: 55.73 },
@@ -256,6 +258,7 @@ export const MIDS_COLORS: Readonly<Record<MidsThemeMode, MidsColorPalette>> = {
       strong: { hex: '#C8B7A9', oklch: 'oklch(0.7899 0.0275 61.90)', l: 0.7899, c: 0.0275, h: 61.9 },
       rule: { hex: 'rgba(247, 239, 230, 0.20)', oklch: 'oklch(0.9559 0.0148 70.89 / 0.20)', l: 0.9559, c: 0.0148, h: 70.89, alpha: 0.2 },
       hairline: { hex: 'rgba(247, 239, 230, 0.10)', oklch: 'oklch(0.9559 0.0148 70.89 / 0.10)', l: 0.9559, c: 0.0148, h: 70.89, alpha: 0.1 },
+      rim: { hex: 'rgba(245, 239, 230, 0.12)', oklch: 'oklch(0.9543 0.0136 78.26 / 0.12)', l: 0.9543, c: 0.0136, h: 78.26, alpha: 0.12 },
       innerHighlightTop: { hex: 'rgba(247, 239, 230, 0.14)', oklch: 'oklch(0.9559 0.0148 70.89 / 0.14)', l: 0.9559, c: 0.0148, h: 70.89, alpha: 0.14 },
       sealInner: { hex: 'rgba(24, 19, 16, 0.48)', oklch: 'oklch(0.1918 0.0102 52.85 / 0.48)', l: 0.1918, c: 0.0102, h: 52.85, alpha: 0.48 },
       k3Secondary: { hex: '#9C8A7E', oklch: 'oklch(0.6461 0.0280 55.84)', l: 0.6461, c: 0.028, h: 55.84 },
@@ -509,6 +512,7 @@ export const MIDS_RADIUS = {
   sealInner: 10,
   action: 12,
   seal: 14,
+  squircle: 15,
   inkDrop: 8,
   chip: 16,
   card: 20,
@@ -541,37 +545,37 @@ function buildElevationMap(palette: MidsColorPalette): MidsElevationMap {
     paper: {
       shadowColor: palette.shadow.warmInk.hex,
       shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.08,
+      shadowOpacity: 0.06,
       shadowRadius: 6,
-      elevation: 2,
+      elevation: 0,
     },
     dock: {
       shadowColor: palette.shadow.warmInk.hex,
       shadowOffset: { width: 0, height: 3 },
-      shadowOpacity: 0.09,
+      shadowOpacity: 0.07,
       shadowRadius: 7,
-      elevation: 2,
+      elevation: 0,
     },
     overlay: {
       shadowColor: palette.shadow.warmInk.hex,
       shadowOffset: { width: 0, height: 4 },
-      shadowOpacity: 0.12,
+      shadowOpacity: 0.09,
       shadowRadius: 10,
-      elevation: 4,
+      elevation: 0,
     },
     seal: {
       shadowColor: palette.shadow.sealDeep.hex,
       shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.2,
+      shadowOpacity: 0.14,
       shadowRadius: 4,
-      elevation: 3,
+      elevation: 0,
     },
     speech: {
       shadowColor: palette.shadow.warmInk.hex,
       shadowOffset: { width: 0, height: 2 },
-      shadowOpacity: 0.07,
+      shadowOpacity: 0.05,
       shadowRadius: 5,
-      elevation: 2,
+      elevation: 0,
     },
   };
 }

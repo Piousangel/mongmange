@@ -5,7 +5,7 @@
 // - L1 progressive weather ribbon opens on capsule tap; tapping open courtyard sky cycles 5 weathers directly.
 // - First-visit 0-modal 1-gesture greeting: subtle teacup warmth ring + calm 1-line whisper.
 import { useEffect, useState } from 'react';
-import { Image, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   MIDS_COLORS,
@@ -37,7 +37,10 @@ import {
 } from '../../raising';
 import { DiurnalAtmosphereBreathLayer, MaruPetLivingOverlay } from '../../raising/LivingStagingOverlay';
 import { useLivingMotion } from '../../raising/useLivingMotion';
+import { DioramaStageHost } from '../../ui/motion/DioramaStageHost';
 import { KText, SANS, SERIF, track } from '../../ui/type';
+import { MongmangOssIcon, type MongmangOssIconName } from '../../ui/v4/MongmangOssIcons';
+import { SmoothScrimGradient } from '../../ui/v4/SmoothScrimGradient';
 import {
   MARU_STEAM_ART_POINTS,
   MaruAmbientCraftLayer,
@@ -126,6 +129,14 @@ const NIGHT_STONE_ECHO_KEY: Readonly<
   vermilion: 'phase1.maru.nightStoneEcho.vermilion',
   indigo: 'phase1.maru.nightStoneEcho.indigo',
   silver: 'phase1.maru.nightStoneEcho.silver',
+};
+
+const WEATHER_ICON_NAME: Readonly<Record<ManualWeatherMood, MongmangOssIconName>> = {
+  clear: 'sun',
+  rain: 'cloud-rain',
+  snow: 'snowflake',
+  mist: 'cloud-fog',
+  breeze: 'wind',
 };
 
 const WARMTH_SLOTS = Array.from({ length: HEART_WARMTH_MAX }, (_, idx) => idx);
@@ -365,11 +376,18 @@ export function MaruHomeView({
 
   return (
     <View style={styles.root} testID="phase1-maru-home">
-      <Image
-        source={getPhase1SceneSource('maru_friends')}
-        style={styles.sceneBg}
-        resizeMode="cover"
-        accessibilityIgnoresInvertColors
+      <DioramaStageHost
+        stageId={
+          weatherMood === 'rain'
+            ? 'maru-rain'
+            : midsTheme.mode === 'dark'
+              ? 'maru-night'
+              : 'maru-day'
+        }
+        staticSource={getPhase1SceneSource('maru_friends')}
+        reduceMotion={reduceMotion}
+        quietRestMode={quiet}
+        testID="v4-stage-maru-home"
       />
 
       {/* Seasonal/manual weather visual tint layer */}
@@ -396,23 +414,27 @@ export function MaruHomeView({
         themeMode={midsTheme.mode}
       />
 
-      {/* Multi-step feathered edge scrims (0px horizontal cutoff seam, bottom <= 132pt for 77%+ breathing) */}
-      <View pointerEvents="none" style={styles.topFeatherHost} testID="v3-maru-top-feather">
-        <View style={[styles.topFeatherBand, { opacity: 0.22 }]} />
-        <View style={[styles.topFeatherBand, { opacity: 0.16 }]} />
-        <View style={[styles.topFeatherBand, { opacity: 0.11 }]} />
-        <View style={[styles.topFeatherBand, { opacity: 0.07 }]} />
-        <View style={[styles.topFeatherBand, { opacity: 0.04 }]} />
-        <View style={[styles.topFeatherBand, { opacity: 0.015 }]} />
-      </View>
-      <View pointerEvents="none" style={styles.bottomFeatherHost} testID="v3-maru-bottom-feather">
-        <View style={[styles.bottomFeatherBand, { opacity: 0.04 }]} />
-        <View style={[styles.bottomFeatherBand, { opacity: 0.08 }]} />
-        <View style={[styles.bottomFeatherBand, { opacity: 0.14 }]} />
-        <View style={[styles.bottomFeatherBand, { opacity: 0.22 }]} />
-        <View style={[styles.bottomFeatherBand, { opacity: 0.34 }]} />
-        <View style={[styles.bottomFeatherBand, { opacity: 0.48 }]} />
-      </View>
+      {/* v4 Phase A: Continuous >=16-stop GPU SmoothScrimGradient edge scrims (0 stepped-View bands, 0px horizontal seam) */}
+      <SmoothScrimGradient
+        direction="top-to-bottom"
+        color={midsTheme.colors.surface.paper.hex}
+        fromOpacity={0.28}
+        toOpacity={0}
+        width={viewportW}
+        height={96}
+        style={styles.topFeatherHost}
+        testID="v3-maru-top-feather"
+      />
+      <SmoothScrimGradient
+        direction="bottom-to-top"
+        color={midsTheme.colors.surface.paper.hex}
+        fromOpacity={0.52}
+        toOpacity={0}
+        width={viewportW}
+        height={132}
+        style={styles.bottomFeatherHost}
+        testID="v3-maru-bottom-feather"
+      />
 
       {/* Direct courtyard sky tap zone: cycles 5 weathers without permanent chip clutter */}
       {!overlayOpen && !quiet && onSelectWeatherMood && (
@@ -516,11 +538,22 @@ export function MaruHomeView({
                 })}
                 testID="phase3-seasonal-meta-btn"
               >
-                <View style={styles.capsuleAccentDot} />
+                <MongmangOssIcon
+                  name={WEATHER_ICON_NAME[weatherMood]}
+                  weight="fill"
+                  size={16}
+                  color={midsTheme.colors.accent.pine.hex}
+                  testID="v4-maru-weather-icon"
+                />
                 <KText style={styles.capsuleText} numberOfLines={1} testID="phase3-seasonal-meta">
                   {capsuleLabel}
                 </KText>
-                <View style={styles.capsuleChevron} />
+                <MongmangOssIcon
+                  name="caret-down"
+                  size={13}
+                  color={midsTheme.colors.ink.secondary.hex}
+                  testID="v4-maru-weather-caret"
+                />
               </Pressable>
             ) : (
               <View style={styles.topCapsule}>
@@ -551,6 +584,13 @@ export function MaruHomeView({
                 )}
                 testID="v3-maru-seosil-btn"
               >
+                <MongmangOssIcon
+                  name="book-open"
+                  weight={hasUnreadSeosil ? 'fill' : 'regular'}
+                  size={16}
+                  color={midsTheme.colors.ink.primary.hex}
+                  testID="v4-maru-seosil-icon"
+                />
                 {hasUnreadSeosil && <View style={styles.seosilUnreadDot} testID="v3-seosil-unread-dot" />}
                 <KText style={styles.seosilCapsuleText} numberOfLines={1}>
                   {seosilLabel}
@@ -700,14 +740,22 @@ export function MaruHomeView({
               accessibilityLabel={tIn(activeLocale, 'phase1.maru.dock.care')}
               testID="phase1-dock-care"
             >
-              <KText
-                style={styles.dockItemText}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.85}
-              >
-                {tIn(activeLocale, 'phase1.maru.dock.care')}
-              </KText>
+              <View style={styles.dockLabelWrap}>
+                <MongmangOssIcon
+                  name="coffee"
+                  size={17}
+                  color={midsTheme.colors.ink.primary.hex}
+                  testID="v4-maru-dock-care-icon"
+                />
+                <KText
+                  style={styles.dockItemText}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.85}
+                >
+                  {tIn(activeLocale, 'phase1.maru.dock.care')}
+                </KText>
+              </View>
             </Pressable>
 
             <Pressable
@@ -725,6 +773,13 @@ export function MaruHomeView({
               testID="phase1-dock-bojagi"
             >
               <View style={styles.dockLabelWrap}>
+                <MongmangOssIcon
+                  name="bag-simple"
+                  weight={hasReadyOuting ? 'fill' : 'regular'}
+                  size={17}
+                  color={midsTheme.colors.ink.primary.hex}
+                  testID="v4-maru-dock-bojagi-icon"
+                />
                 <KText
                   style={styles.dockItemText}
                   numberOfLines={1}
@@ -752,14 +807,22 @@ export function MaruHomeView({
                 accessibilityLabel={tIn(activeLocale, 'phase1.maru.dock.nightRitual')}
                 testID="phase1-dock-night-ritual"
               >
-                <KText
-                  style={[styles.dockItemText, styles.dockNightText]}
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  minimumFontScale={0.85}
-                >
-                  {tIn(activeLocale, 'phase1.maru.dock.nightRitual')}
-                </KText>
+                <View style={styles.dockLabelWrap}>
+                  <MongmangOssIcon
+                    name="moon-stars"
+                    size={17}
+                    color={midsTheme.stones.indigo.hex}
+                    testID="v4-maru-dock-night-icon"
+                  />
+                  <KText
+                    style={[styles.dockItemText, styles.dockNightText]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.85}
+                  >
+                    {tIn(activeLocale, 'phase1.maru.dock.nightRitual')}
+                  </KText>
+                </View>
               </Pressable>
             )}
           </View>
@@ -805,10 +868,6 @@ function buildMaruStyles(mode: MidsThemeMode) {
       height: 96,
       zIndex: 2,
     },
-    topFeatherBand: {
-      flex: 1,
-      backgroundColor: c.surface.paper.hex,
-    },
     bottomFeatherHost: {
       position: 'absolute',
       left: 0,
@@ -816,10 +875,6 @@ function buildMaruStyles(mode: MidsThemeMode) {
       bottom: 0,
       height: 132,
       zIndex: 2,
-    },
-    bottomFeatherBand: {
-      flex: 1,
-      backgroundColor: c.surface.paper.hex,
     },
     courtyardSkyZone: {
       position: 'absolute',
@@ -870,21 +925,11 @@ function buildMaruStyles(mode: MidsThemeMode) {
       gap: 6,
       paddingHorizontal: 14,
       borderRadius: MIDS_RADIUS.pill,
+      borderCurve: 'continuous',
+      borderWidth: 1,
+      borderColor: c.border.rim.hex,
+      elevation: 0,
       backgroundColor: c.surface.floatingScrim.hex,
-    },
-    capsuleAccentDot: {
-      width: 6,
-      height: 6,
-      borderRadius: MIDS_RADIUS.pill,
-      backgroundColor: c.accent.pine.hex,
-    },
-    capsuleChevron: {
-      width: 5,
-      height: 5,
-      borderRightWidth: 1,
-      borderBottomWidth: 1,
-      borderColor: c.ink.secondary.hex,
-      transform: [{ rotate: '45deg' }, { translateY: -1 }],
     },
     capsuleText: {
       fontFamily: SANS,
@@ -909,6 +954,9 @@ function buildMaruStyles(mode: MidsThemeMode) {
       alignItems: 'center',
       justifyContent: 'space-between',
       borderRadius: MIDS_RADIUS.sheet,
+      borderCurve: 'continuous',
+      borderWidth: 1,
+      borderColor: c.border.rim.hex,
       backgroundColor: c.surface.overlay.hex,
       paddingHorizontal: MIDS_SPACING.xs,
       ...elev.paper,
@@ -1010,6 +1058,9 @@ function buildMaruStyles(mode: MidsThemeMode) {
       alignItems: 'center',
       height: 56,
       borderRadius: MIDS_RADIUS.inkwell,
+      borderCurve: 'continuous',
+      borderWidth: 1,
+      borderColor: c.border.rim.hex,
       backgroundColor: c.surface.floatingScrim.hex,
       paddingHorizontal: MIDS_SPACING.xs,
       ...elev.dock,

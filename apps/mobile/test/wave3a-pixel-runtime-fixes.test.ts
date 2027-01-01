@@ -518,8 +518,7 @@ describe('Wave 3A-3 Pixel & Runtime Surgical Fixes — Fail-Before-Fix TDD Suite
       }),
     );
     expect(rainHtml).toContain('data-testid="phase2-maru-rain-veil"');
-    expect(rainHtml).toContain('data-testid="phase2-maru-rain-veil-tier-0"');
-    expect(rainHtml).toContain('data-testid="phase2-maru-rain-veil-tier-3"');
+    expect(rainHtml).not.toContain('data-testid="phase2-maru-rain-veil-tier-0"');
 
     // Verify zero x=36% vertical box seam in top status bar / header
     const ambientSrc = readFileSync(
@@ -600,10 +599,9 @@ describe('Wave 3A-3 Pixel & Runtime Surgical Fixes — Fail-Before-Fix TDD Suite
       }),
     );
     expect(diurnalHtml).toContain('data-testid="phase7-diurnal-glow-layer"');
-    expect(diurnalHtml).toContain('data-testid="phase7-diurnal-glow-feather-0"');
-    expect(diurnalHtml).toContain('data-testid="phase7-diurnal-glow-feather-5"');
+    expect(diurnalHtml).toContain('data-testid="phase7-diurnal-glow-gradient"');
 
-    // 2) NightInkstoneRitualView & NightHanjiSlumberView status bar scrims feather smoothly
+    // 2) NightInkstoneRitualView & NightHanjiSlumberView status bar scrims feather smoothly via SmoothScrimGradient
     const nowMs = kstMs(2027, 1, 1, 22, 0);
     const store = createPhase1RaisingStore({ storage: createMemKV(), now: () => nowMs });
     const ritualHtml = renderToStaticMarkup(
@@ -617,8 +615,8 @@ describe('Wave 3A-3 Pixel & Runtime Surgical Fixes — Fail-Before-Fix TDD Suite
         onBackToMaru: () => undefined,
       }),
     );
-    expect(ritualHtml).toContain('data-testid="phase2-night-status-feather-1"');
-    expect(ritualHtml).toContain('data-testid="phase2-night-status-feather-3"');
+    expect(ritualHtml).toContain('data-testid="phase2-night-status-scrim"');
+    expect(ritualHtml).toContain('data-testid="phase2-night-bottom-feather"');
 
     const slumberHtml = renderToStaticMarkup(
       React.createElement(NightHanjiSlumberView, {
@@ -639,8 +637,8 @@ describe('Wave 3A-3 Pixel & Runtime Surgical Fixes — Fail-Before-Fix TDD Suite
         onBackToMaru: () => undefined,
       }),
     );
-    expect(slumberHtml).toContain('data-testid="phase2-slumber-status-feather-1"');
-    expect(slumberHtml).toContain('data-testid="phase2-slumber-status-feather-3"');
+    expect(slumberHtml).toContain('data-testid="phase2-slumber-status-scrim"');
+    expect(slumberHtml).toContain('data-testid="phase2-slumber-bottom-feather"');
   });
 
   it('[R2-M2] NightInkstoneRitualView IME lift adds generous bottom clearance above Gboard toolbar (no bottom border clip)', () => {

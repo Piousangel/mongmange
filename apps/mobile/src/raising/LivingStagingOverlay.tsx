@@ -28,6 +28,7 @@ import {
   type PetPhysicsResponse,
   type SealStampPhysics,
 } from './livingMotion';
+import { SmoothScrimGradient } from '../ui/v4/SmoothScrimGradient';
 
 function makeAnimVal(initial: number): Animated.Value | null {
   if (typeof Animated?.Value !== 'function') return null;
@@ -1316,16 +1317,6 @@ export function DiurnalAtmosphereBreathLayer({
           opacity: Math.min(0.12, atm.glowOpacity),
         };
 
-  // [Wave 3A R2-M1] 6-tier entire-canvas soft feathered atmospheric glow (zero 38% hard horizontal banding seam)
-  const glowFeatherTiers = [
-    { height: '14%', opacity: 0.24 },
-    { height: '28%', opacity: 0.2 },
-    { height: '44%', opacity: 0.17 },
-    { height: '62%', opacity: 0.15 },
-    { height: '80%', opacity: 0.13 },
-    { height: '100%', opacity: 0.11 },
-  ] as const;
-
   return (
     <View
       pointerEvents="none"
@@ -1352,25 +1343,19 @@ export function DiurnalAtmosphereBreathLayer({
         testID="phase7-diurnal-active-veil"
       />
 
-      {/* Seamless 6-tier feathered horizon glow driven by atm.glowHex & atm.glowOpacity (0px horizontal seam) */}
+      {/* v4 Phase A: Continuous >=16-stop SmoothScrimGradient horizon glow (0 stepped-View tiers, 0px horizontal seam) */}
       <AnimView
         style={[styles.diurnalGlowHost, glowContainerOpacityStyle]}
         testID="phase7-diurnal-glow-layer"
       >
-        {glowFeatherTiers.map((tier, idx) => (
-          <View
-            key={idx}
-            style={[
-              styles.diurnalGlowTier,
-              {
-                height: tier.height,
-                backgroundColor: atm.glowHex,
-                opacity: tier.opacity,
-              },
-            ]}
-            testID={`phase7-diurnal-glow-feather-${idx}`}
-          />
-        ))}
+        <SmoothScrimGradient
+          direction="top-to-bottom"
+          color={atm.glowHex}
+          fromOpacity={0.28}
+          toOpacity={0.04}
+          style={StyleSheet.absoluteFill}
+          testID="phase7-diurnal-glow-gradient"
+        />
       </AnimView>
     </View>
   );
@@ -1493,12 +1478,6 @@ function buildLivingOverlayStyles(mode: MidsThemeMode) {
       right: 0,
       bottom: 0,
       left: 0,
-    },
-    diurnalGlowTier: {
-      position: 'absolute',
-      top: 0,
-      left: 0,
-      right: 0,
     },
   });
 }

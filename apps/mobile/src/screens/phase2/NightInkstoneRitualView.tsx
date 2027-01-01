@@ -9,7 +9,6 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Animated,
   Easing,
-  Image,
   Linking,
   Platform,
   Pressable,
@@ -54,8 +53,11 @@ import {
 } from '../../raising/LivingStagingOverlay';
 import { useLivingMotion } from '../../raising/useLivingMotion';
 import { trackKeyboardLift } from '../../ui/BottomSheet/keyboardLift';
+import { DioramaStageHost } from '../../ui/motion/DioramaStageHost';
 import { getSafeKeyboard } from '../../ui/rnRuntimeSafe';
 import { KText, SANS, SERIF, track } from '../../ui/type';
+import { MongmangOssIcon } from '../../ui/v4/MongmangOssIcons';
+import { SmoothScrimGradient } from '../../ui/v4/SmoothScrimGradient';
 import {
   InkstoneWatercolorBloomLayer,
   NightLanternBreathLayer,
@@ -117,13 +119,6 @@ function makeAnimValue(initial: number): Animated.Value | null {
   if (typeof Animated?.Value !== 'function') return null;
   return new Animated.Value(initial);
 }
-
-const NIGHT_TOP_FEATHER_STEPS = [
-  0.72, 0.66, 0.6, 0.54, 0.48, 0.42, 0.36, 0.3, 0.24, 0.18, 0.12, 0.06,
-] as const;
-const NIGHT_BOTTOM_FEATHER_STEPS = [
-  0.06, 0.12, 0.18, 0.25, 0.32, 0.4, 0.48, 0.56, 0.64, 0.72,
-] as const;
 
 export function NightInkstoneRitualView({
   raisingState,
@@ -544,14 +539,16 @@ export function NightInkstoneRitualView({
       }}
       testID="phase2-night-ritual-view"
     >
-      <Image
-        source={getPhase2SceneSource('night_ritual')}
-        style={styles.sceneBg}
-        resizeMode="cover"
-        accessibilityIgnoresInvertColors
+      <DioramaStageHost
+        stageId="inkstone-ritual"
+        staticSource={getPhase2SceneSource('night_ritual')}
+        reduceMotion={reduceMotion}
+        quietRestMode={effectiveQuiet}
+        crisisHalted={livingMotion.crisisHalted || showK3Overlay}
+        testID="v4-stage-inkstone-ritual"
       />
 
-      {/* Round 3 H-1: Deep Cozy Attic Night veil (0.68) + 12-step top micro-feather (delta<=0.06, 0px banding) + 10-step bottom micro-feather */}
+      {/* v4 Phase A: Deep Cozy Attic Night veil (0.68) + continuous >=16-stop SmoothScrimGradient (0 stepped-View bands, 0px banding) */}
       {theme.mode === 'dark' && (
         <>
           <View
@@ -562,52 +559,26 @@ export function NightInkstoneRitualView({
             ]}
             testID="phase2-night-atmosphere-veil"
           />
-          <View
-            pointerEvents="none"
+          <SmoothScrimGradient
+            direction="top-to-bottom"
+            color={theme.colors.surface.nightStatusBarScrim.hex}
+            fromOpacity={0.94}
+            toOpacity={0}
+            width={viewportW}
+            height={topOffset + 132}
             style={styles.nightStatusBarScrim}
             testID="phase2-night-status-scrim"
-          >
-            <View
-              style={{
-                height: topOffset + 12,
-                backgroundColor: theme.colors.surface.nightStatusBarScrim.hex,
-              }}
-            />
-            {NIGHT_TOP_FEATHER_STEPS.map((bandOpacity, idx) => (
-              <View
-                key={idx}
-                style={{
-                  height: 10,
-                  backgroundColor: theme.colors.surface.nightStatusBarScrim.hex,
-                  opacity: bandOpacity,
-                }}
-                testID={`phase2-night-status-feather-${idx + 1}`}
-              />
-            ))}
-          </View>
-          <View
-            pointerEvents="none"
+          />
+          <SmoothScrimGradient
+            direction="bottom-to-top"
+            color={theme.colors.surface.nightStatusBarScrim.hex}
+            fromOpacity={0.86}
+            toOpacity={0}
+            width={viewportW}
+            height={Math.max(16, bottomOffset) + 160}
             style={styles.nightBottomFeatherScrim}
             testID="phase2-night-bottom-feather"
-          >
-            {NIGHT_BOTTOM_FEATHER_STEPS.map((bandOpacity, idx) => (
-              <View
-                key={idx}
-                style={{
-                  height: 16,
-                  backgroundColor: theme.colors.surface.nightStatusBarScrim.hex,
-                  opacity: bandOpacity,
-                }}
-              />
-            ))}
-            <View
-              style={{
-                height: Math.max(16, bottomOffset),
-                backgroundColor: theme.colors.surface.nightStatusBarScrim.hex,
-                opacity: 0.68,
-              }}
-            />
-          </View>
+          />
         </>
       )}
 
@@ -663,9 +634,17 @@ export function NightInkstoneRitualView({
             accessibilityLabel={tIn(activeLocale, 'phase1.common.backMaru')}
             testID="phase2-ritual-back-maru"
           >
-            <KText style={[styles.backBtnText, { color: theme.colors.ink.primary.hex }]}>
-              {tIn(activeLocale, 'phase1.common.backMaru')}
-            </KText>
+            <View style={styles.backBtnRow}>
+              <MongmangOssIcon
+                name="caret-left"
+                size={18}
+                color={theme.colors.ink.primary.hex}
+                testID="v4-night-ritual-back-icon"
+              />
+              <KText style={[styles.backBtnText, { color: theme.colors.ink.primary.hex }]}>
+                {tIn(activeLocale, 'phase1.common.backMaru')}
+              </KText>
+            </View>
           </Pressable>
 
           {/* 3 subtle amber grind progress dots (replaces unexplained red dots) */}
@@ -871,8 +850,11 @@ export function NightInkstoneRitualView({
               styles.bottomPillHost,
               {
                 backgroundColor: theme.colors.surface.floatingScrim.hex,
-                borderColor: inputStateSpec.borderHex,
-                borderWidth: inputControlState === 'error' || inputControlState === 'loading' ? 1 : 0,
+                borderColor:
+                  inputControlState === 'error' || inputControlState === 'loading'
+                    ? inputStateSpec.borderHex
+                    : theme.colors.border.rim.hex,
+                borderWidth: 1,
                 opacity: inputStateSpec.opacity,
               },
             ]}
@@ -935,7 +917,10 @@ export function NightInkstoneRitualView({
             style={[
               styles.k3CardOuter,
               theme.elevation.overlay,
-              { backgroundColor: theme.colors.surface.nightSheet.hex },
+              {
+                backgroundColor: theme.colors.surface.nightSheet.hex,
+                borderColor: theme.colors.border.rim.hex,
+              },
             ]}
           >
             <KText style={[styles.k3Title, { color: theme.colors.ink.primary.hex }]} serif="title">
@@ -959,9 +944,18 @@ export function NightInkstoneRitualView({
                 accessibilityLabel={tIn(activeLocale, 'phase2.k3.call109', { num: '109' })}
                 testID="phase2-k3-call-109"
               >
-                <KText style={[styles.k3PrimaryText, { color: theme.colors.ink.onAccent.hex }]}>
-                  {tIn(activeLocale, 'phase2.k3.call109', { num: '109' })}
-                </KText>
+                <View style={styles.k3BtnRow}>
+                  <MongmangOssIcon
+                    name="phone"
+                    weight="fill"
+                    size={18}
+                    color={theme.colors.ink.onAccent.hex}
+                    testID="v4-k3-call-109-icon"
+                  />
+                  <KText style={[styles.k3PrimaryText, { color: theme.colors.ink.onAccent.hex }]}>
+                    {tIn(activeLocale, 'phase2.k3.call109', { num: '109' })}
+                  </KText>
+                </View>
               </Pressable>
 
               <Pressable
@@ -1061,6 +1055,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'flex-start',
     paddingRight: MIDS_SPACING.xs,
+  },
+  backBtnRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
   },
   backBtnText: {
     fontFamily: SANS,
@@ -1167,6 +1166,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     minHeight: 52,
     borderRadius: 26,
+    borderCurve: 'continuous',
+    elevation: 0,
     paddingLeft: MIDS_SPACING.md,
     paddingRight: 6,
     paddingVertical: 4,
@@ -1184,7 +1185,9 @@ const styles = StyleSheet.create({
     minWidth: 72,
     minHeight: 40,
     paddingHorizontal: 14,
-    borderRadius: 20,
+    borderRadius: MIDS_RADIUS.squircle,
+    borderCurve: 'continuous',
+    elevation: 0,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -1209,10 +1212,18 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 348,
     borderRadius: 24,
+    borderCurve: 'continuous',
+    borderWidth: 1,
     padding: 28,
     gap: MIDS_SPACING.sm,
     backgroundColor: DEFAULT_LIGHT_COLORS.surface.nightSheet.hex,
     ...MIDS_ELEVATION.overlay,
+  },
+  k3BtnRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
   },
   k3Title: {
     fontFamily: SERIF,

@@ -46,7 +46,9 @@ import {
   SealStampLivingOverlay,
 } from '../../raising/LivingStagingOverlay';
 import { useLivingMotion } from '../../raising/useLivingMotion';
+import { DioramaStageHost } from '../../ui/motion/DioramaStageHost';
 import { KText, SANS, SERIF, track } from '../../ui/type';
+import { MongmangOssIcon } from '../../ui/v4/MongmangOssIcons';
 import { VermilionSealButton, getHanjiDepthStyles } from '../phase2/AmbientCraftLayers';
 import { phase2Sensory } from '../phase2/phase2Sensory';
 import { getOutingPostcardImage, getPhase1SceneSource } from './phase1Assets';
@@ -387,11 +389,12 @@ export function BojagiOutingView({
 
   return (
     <View style={styles.root} testID="phase1-bojagi-outing-view">
-      <Image
-        source={getPhase1SceneSource('maru_bojagi')}
-        style={styles.sceneBg}
-        resizeMode="cover"
-        accessibilityIgnoresInvertColors
+      <DioramaStageHost
+        stageId="bojagi-outing"
+        staticSource={getPhase1SceneSource('maru_bojagi')}
+        reduceMotion={reduceMotion}
+        quietRestMode={quiet}
+        testID="v4-stage-bojagi-outing"
       />
 
       {/* Phase 7 낮->황혼->밤 유기적 빛 전환 (배경 위 · HUD 아래 zIndex: 1 단일 배치) */}
@@ -424,7 +427,15 @@ export function BojagiOutingView({
               accessibilityLabel={t('phase1.common.backMaru')}
               testID="phase1-outing-back-btn"
             >
-              <KText style={styles.backBtnText}>{t('phase1.common.backMaru')}</KText>
+              <View style={styles.backBtnRow}>
+                <MongmangOssIcon
+                  name="caret-left"
+                  size={16}
+                  color={midsTheme.colors.ink.primary.hex}
+                  testID="v4-bojagi-back-icon"
+                />
+                <KText style={styles.backBtnText}>{t('phase1.common.backMaru')}</KText>
+              </View>
             </Pressable>
 
             <View style={styles.headerCenter}>
@@ -600,7 +611,15 @@ export function BojagiOutingView({
                   accessibilityLabel={t('phase1.outing.viewPostcard')}
                   testID="phase1-outing-view-postcard-btn"
                 >
-                  <KText style={styles.postcardLinkText}>{t('phase1.outing.viewPostcard')}</KText>
+                  <View style={styles.postcardLinkRow}>
+                    <KText style={styles.postcardLinkText}>{t('phase1.outing.viewPostcard')}</KText>
+                    <MongmangOssIcon
+                      name="caret-right"
+                      size={14}
+                      color={midsTheme.colors.accent.vermilion.hex}
+                      testID="v4-bojagi-postcard-caret"
+                    />
+                  </View>
                 </Pressable>
               )}
             </View>
@@ -797,7 +816,15 @@ export function OutingReturnPostcardView({
             accessibilityLabel={t('phase1.common.backMaru')}
             testID="v3-postcard-back-maru-btn"
           >
-            <KText style={styles.backBtnText}>{t('phase1.common.backMaru')}</KText>
+            <View style={styles.backBtnRow}>
+              <MongmangOssIcon
+                name="caret-left"
+                size={16}
+                color={midsTheme.colors.ink.primary.hex}
+                testID="v4-postcard-back-icon"
+              />
+              <KText style={styles.backBtnText}>{t('phase1.common.backMaru')}</KText>
+            </View>
           </Pressable>
           <View style={styles.postcardTopMetaCol}>
             <KText style={styles.postcardRegionText} numberOfLines={1}>
@@ -1077,6 +1104,16 @@ function createBojagiStyles(mode: MidsThemeMode) {
       paddingHorizontal: 6,
       borderRightWidth: StyleSheet.hairlineWidth,
       borderRightColor: colors.border.rule.hex,
+    },
+    backBtnRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 3,
+    },
+    postcardLinkRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 3,
     },
     backBtnText: {
       fontFamily: SANS,

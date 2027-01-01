@@ -32,6 +32,7 @@ import type { ManualWeatherMood, NightAmbientId } from '../../raising';
 import { DiurnalAtmosphereBreathLayer } from '../../raising/LivingStagingOverlay';
 import { useReduceMotion } from '../../render/reduceMotion';
 import { KText, SERIF, track } from '../../ui/type';
+import { SmoothScrimGradient } from '../../ui/v4/SmoothScrimGradient';
 import { mapArtPointToCoverViewport, type ArtPointPx } from './phase2Assets';
 import { phase2Sensory } from './phase2Sensory';
 
@@ -283,61 +284,16 @@ export function MaruAmbientCraftLayer({
     tintHex: string,
     tierOpacities: readonly [number, number, number, number],
   ) => (
-    <View pointerEvents="none" style={styles.rainVeilStrip} testID={testIdPrefix}>
-      {/* [v3 M3-01/C-2] Seamless 8-step micro-feathered entire-viewport veil (0px shoji lintel horizontal seam) */}
-      <View
-        style={[
-          styles.rainVeilTier,
-          { height: '14%', backgroundColor: tintHex, opacity: Number((tierOpacities[0] * 0.36).toFixed(3)) },
-        ]}
-        testID={`${testIdPrefix}-tier-0`}
-      />
-      <View
-        style={[
-          styles.rainVeilTier,
-          { height: '26%', backgroundColor: tintHex, opacity: Number((tierOpacities[0] * 0.28).toFixed(3)) },
-        ]}
-      />
-      <View
-        style={[
-          styles.rainVeilTier,
-          { height: '39%', backgroundColor: tintHex, opacity: Number((tierOpacities[1] * 0.28).toFixed(3)) },
-        ]}
-        testID={`${testIdPrefix}-tier-1`}
-      />
-      <View
-        style={[
-          styles.rainVeilTier,
-          { height: '53%', backgroundColor: tintHex, opacity: Number((tierOpacities[1] * 0.24).toFixed(3)) },
-        ]}
-      />
-      <View
-        style={[
-          styles.rainVeilTier,
-          { height: '67%', backgroundColor: tintHex, opacity: Number((tierOpacities[2] * 0.24).toFixed(3)) },
-        ]}
-        testID={`${testIdPrefix}-tier-2`}
-      />
-      <View
-        style={[
-          styles.rainVeilTier,
-          { height: '81%', backgroundColor: tintHex, opacity: Number((tierOpacities[2] * 0.2).toFixed(3)) },
-        ]}
-      />
-      <View
-        style={[
-          styles.rainVeilTier,
-          { height: '92%', backgroundColor: tintHex, opacity: Number((tierOpacities[3] * 0.22).toFixed(3)) },
-        ]}
-      />
-      <View
-        style={[
-          styles.rainVeilTier,
-          { height: '100%', backgroundColor: tintHex, opacity: Number((tierOpacities[3] * 0.25).toFixed(3)) },
-        ]}
-        testID={`${testIdPrefix}-tier-3`}
-      />
-    </View>
+    <SmoothScrimGradient
+      direction="top-to-bottom"
+      color={tintHex}
+      fromOpacity={tierOpacities[0]}
+      toOpacity={Number((tierOpacities[3] * 0.25).toFixed(3))}
+      width={viewportW}
+      height={viewportH}
+      style={styles.rainVeilStrip}
+      testID={testIdPrefix}
+    />
   );
 
   const steam1Style =
@@ -1391,12 +1347,7 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 0,
-  },
-  rainVeilTier: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
+    height: '100%',
   },
   courtyardClip: {
     position: 'absolute',

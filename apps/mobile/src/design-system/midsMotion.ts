@@ -86,6 +86,7 @@ export const MIDS_DURATIONS = {
   webRevealFade: 520,
   inkBloomWave: 640,
   diurnalBreathHalfMin: 800,
+  dioramaBreathHalf: 1300,
   inkTideHalf: 2100,
   lanternHalf: 1900,
   steamHalf: 2200,

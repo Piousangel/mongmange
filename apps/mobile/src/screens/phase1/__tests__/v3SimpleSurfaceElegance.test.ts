@@ -867,10 +867,11 @@ describe('Track v3-A — Simple Surface, Organic Depth & Elegant UI/UX', () => {
         onBackToMaru: () => undefined,
       }),
     );
-    expect(ritualHtml).toContain('data-testid="phase2-night-status-feather-12"');
+    expect(ritualHtml).toContain('data-testid="phase2-night-status-scrim"');
     expect(ritualHtml).toContain('data-testid="phase2-night-bottom-feather"');
+    expect(ritualSrc).toContain('SmoothScrimGradient');
     expect(ritualSrc).toContain('textShadowColor');
-    expect(slumberHtml).toContain('data-testid="phase2-slumber-status-feather-12"');
+    expect(slumberHtml).toContain('data-testid="phase2-slumber-status-scrim"');
     expect(slumberHtml).toContain('data-testid="phase2-slumber-bottom-feather"');
 
     // [H-2] HanjiDreamPostcardSheet removes permanent double-border sealLandingRing (0 static outer ring around sealStampBox)
