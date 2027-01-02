@@ -2,6 +2,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { V5_GATE_CAPTIONS_KO } from '../../i18n/v5Copy';
+import { V5_GATE_MAILBOX_COPY, formatGateMailboxBadge } from '../../i18n/v5Phase5Copy';
 import { playFoley } from '../../audio/v5FoleyRegistry';
 import {
   ReanimatedView,
@@ -10,6 +11,7 @@ import {
   useSafeSharedValue,
 } from '../../ui/motion/reanimatedSafe';
 import { HANOK_LEXICON } from '../lexicon';
+import { triggerTactileHaptic } from '../motion/reanimatedExtras';
 import type { V5CompanionId, V5TripState } from '../types';
 import { getPropSource } from '../v5HanokAssets';
 
@@ -86,6 +88,8 @@ export interface GateDepartureActionProps {
   readonly companion: V5CompanionId;
   readonly destination: string;
   readonly initialTrip?: V5TripState;
+  readonly arrivedPostcardCount?: number;
+  readonly onOpenMailbox?: () => void;
   readonly onTripStarted?: (trip: V5TripState) => void;
 }
 
@@ -93,6 +97,8 @@ export function GateDepartureAction({
   companion,
   destination,
   initialTrip,
+  arrivedPostcardCount = 4,
+  onOpenMailbox,
   onTripStarted,
 }: GateDepartureActionProps) {
   const [state, setState] = useState<GateDepartureState>(() =>
@@ -100,6 +106,12 @@ export function GateDepartureAction({
   );
   const doorOpen = useSafeSharedValue(state.doubleDoorOpen ? 1 : 0);
   const notifiedTripRef = useRef<boolean>(Boolean(initialTrip?.active));
+
+  useEffect(() => {
+    if (initialTrip?.active && !state.trip.active) {
+      setState({ beat: 3, doubleDoorOpen: true, trip: initialTrip });
+    }
+  }, [initialTrip, state.trip.active]);
 
   useEffect(() => {
     doorOpen.value = safeWithTiming(state.doubleDoorOpen ? 1 : 0, { duration: 420 });
@@ -115,6 +127,7 @@ export function GateDepartureAction({
 
   const handleAdvance = useCallback(() => {
     const next = advanceGateDepartureBeat(state, Date.now());
+    void triggerTactileHaptic(next.beat >= 2 ? 'medium' : 'light');
     if (next.beat === 1) void playFoley('persimmon_cloth', { loop: false });
     if (next.beat === 2) void playFoley('wood_door_slide', { loop: false });
     setState(next);
@@ -136,13 +149,29 @@ export function GateDepartureAction({
 
   return (
     <View testID="gate-departure-action" style={styles.card}>
-      <Text
-        style={styles.title}
-        textBreakStrategy="balanced"
-        lineBreakStrategyIOS="hangul-word"
-      >
-        {HANOK_LEXICON.gateDepartureTitle}
-      </Text>
+      <View style={styles.headerRow}>
+        <Text
+          style={styles.title}
+          textBreakStrategy="balanced"
+          lineBreakStrategyIOS="hangul-word"
+        >
+          {HANOK_LEXICON.gateDepartureTitle}
+        </Text>
+        {onOpenMailbox ? (
+          <Pressable
+            testID="gate-mailbox-badge-btn"
+            accessibilityRole="button"
+            accessibilityLabel={V5_GATE_MAILBOX_COPY.chipA11y}
+            hitSlop={4}
+            onPress={onOpenMailbox}
+            style={styles.mailboxBadge}
+          >
+            <Text style={styles.mailboxBadgeText} maxFontSizeMultiplier={1.2}>
+              {formatGateMailboxBadge(arrivedPostcardCount)}
+            </Text>
+          </Pressable>
+        ) : null}
+      </View>
       <View style={styles.propStageRow}>
         <View style={styles.gateFrame}>
           <ReanimatedView testID="gate-door-left" style={[styles.doorLeaf, leftDoorStyle]}>
@@ -207,10 +236,33 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(139, 104, 71, 0.35)',
     gap: 6,
   },
+  headerRow: {
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
   title: {
     fontSize: 14,
     fontWeight: '700',
     color: '#3B2B1B',
+    flexShrink: 1,
+  },
+  mailboxBadge: {
+    minHeight: 30,
+    paddingHorizontal: 9,
+    borderRadius: 9,
+    backgroundColor: '#EFE4D0',
+    borderWidth: 1,
+    borderColor: '#9A744F',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  mailboxBadgeText: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#4A3623',
   },
   propStageRow: {
     flexDirection: 'row',

@@ -28,6 +28,11 @@ import {
   V5_SNACK_NAMES_KO,
   V5_WEATHER_MOODS_KO,
 } from '../i18n/v5Copy';
+import {
+  V5_ATTIC_SEAL_COPY,
+  V5_GATE_MAILBOX_COPY,
+  V5_ONBOARDING_COPY,
+} from '../i18n/v5Phase5Copy';
 import type { KeyValueStore } from '../raising';
 import { getEntitlementState, type EntitlementState } from './entitlements';
 import {
@@ -90,10 +95,45 @@ import {
 import {
   getPhase2SealByDay,
   resolvePostcardVisualForDay,
+  V5_PHASE2_OUTING_POSTCARDS,
 } from './v5Phase2Assets';
 import type { V5QaFocusPanel } from './v5QaDeepLink';
+import {
+  FirstTouchOnboarding,
+  isFirstTouchCompletedSync,
+  loadCompanionNicknameSync,
+  type FirstTouchStep,
+} from './onboarding/FirstTouchOnboarding';
+import { SarangGramophonePlayer } from './zones/SarangGramophonePlayer';
+import { YardAtmosphereCard } from './zones/YardAtmosphereCard';
+import {
+  JangdokFermentationCard,
+  createInitialJangdokState,
+  type JangdokFermentationState,
+} from './zones/JangdokFermentationCard';
+import { AtticSealAlbumModal, recordStampedSealId } from './zones/AtticSealAlbumModal';
+import { GateMailboxModal } from './zones/GateMailboxModal';
 
-type ActiveModalSheet = 'none' | 'sirutteok' | 'routine' | 'mixer' | 'story';
+type ActiveModalSheet = 'none' | 'sirutteok' | 'routine' | 'mixer' | 'story' | 'attic' | 'mailbox';
+
+const JANGDOK_STORAGE_KEY = 'v5_jangdok_state_v1' as const;
+
+function loadJangdokState(storage?: KeyValueStore): JangdokFermentationState {
+  if (storage) {
+    try {
+      const raw = storage.getString(JANGDOK_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as JangdokFermentationState;
+        if (parsed && parsed.crocks && parsed.crocks.yuja_tea && parsed.crocks.plum_syrup && parsed.crocks.doenjang) {
+          return parsed;
+        }
+      }
+    } catch {
+      // fallback to clean initial state
+    }
+  }
+  return createInitialJangdokState();
+}
 
 const WEATHER_DIAL_ITEMS: ReadonlyArray<{ readonly id: WeatherKind; readonly labelKo: string }> = [
   { id: 'clear', labelKo: HANOK_LEXICON.weatherClear },
@@ -139,8 +179,11 @@ export interface HanokEstateScreenProps {
   readonly initialFloorplanOpen?: boolean;
   readonly initialPreviewLockedZone?: HanokZoneId | null;
   readonly initialWeather?: WeatherKind;
+  readonly initialTimeOfDay?: 'morning' | 'day' | 'sunset' | 'night';
   readonly initialState?: V5SaveState;
   readonly initialPanel?: V5QaFocusPanel;
+  readonly enableFirstTouchOnboarding?: boolean;
+  readonly initialOnboardingStep?: FirstTouchStep;
   readonly storage?: KeyValueStore;
   readonly weatherCoords?: WeatherCoords | null;
   readonly fetchWeatherImpl?: MinimalFetchImpl;
@@ -148,6 +191,7 @@ export interface HanokEstateScreenProps {
   readonly entitlements?: EntitlementState;
   readonly onZoneChange?: (zone: HanokZoneId) => void;
   readonly onBackToClassic?: () => void;
+  readonly onOpenMonetizationPreview?: () => void;
   readonly renderZoneContent?: (zone: HanokZoneSpec) => ReactNode;
 }
 
@@ -156,8 +200,11 @@ export function HanokEstateScreen({
   initialFloorplanOpen = false,
   initialPreviewLockedZone = null,
   initialWeather = 'clear',
+  initialTimeOfDay,
   initialState,
   initialPanel = 'default',
+  enableFirstTouchOnboarding = true,
+  initialOnboardingStep = 'door',
   storage,
   weatherCoords = null,
   fetchWeatherImpl,
@@ -165,6 +212,7 @@ export function HanokEstateScreen({
   entitlements = getEntitlementState(),
   onZoneChange,
   onBackToClassic,
+  onOpenMonetizationPreview,
   renderZoneContent,
 }: HanokEstateScreenProps) {
   const insets = useSafeInsetsSafe();
@@ -185,6 +233,25 @@ export function HanokEstateScreen({
   const [pondRipples, setPondRipples] = useState<readonly PondRippleEvent[]>([]);
   const [eatTriggerSeq, setEatTriggerSeq] = useState(0);
   const [isCharacterEating, setIsCharacterEating] = useState(false);
+  const [windChimeTriggerSeq, setWindChimeTriggerSeq] = useState(0);
+  const [sarangFocusRunning, setSarangFocusRunning] = useState(false);
+  const [sarangFocusCompleted, setSarangFocusCompleted] = useState(false);
+  const [jangdokState, setJangdokState] = useState<JangdokFermentationState>(() =>
+    loadJangdokState(storage),
+  );
+  const [companionNickname, setCompanionNickname] = useState<string>(() =>
+    loadCompanionNicknameSync(storage),
+  );
+  const [onboardingOpen, setOnboardingOpen] = useState<boolean>(() =>
+    Boolean(
+      enableFirstTouchOnboarding &&
+        initialZone === 'maru' &&
+        initialPanel === 'default' &&
+        !initialFloorplanOpen &&
+        !initialPreviewLockedZone &&
+        !isFirstTouchCompletedSync(storage),
+    ),
+  );
   const burstIdRef = useRef(0);
   const rippleIdRef = useRef(0);
   const brushSeqRef = useRef(0);
@@ -231,6 +298,7 @@ export function HanokEstateScreen({
   manualWeatherPreviewRef.current = manualWeatherPreview;
 
   const displayWeather = getDisplayWeather(realWeather, manualWeatherPreview);
+  const currentTimeOfDay = initialTimeOfDay ?? resolveTimeOfDayFromHour(new Date().getHours());
 
   const pickNextTikiTakaWhisper = useCallback(
     (params: {
@@ -328,9 +396,25 @@ export function HanokEstateScreen({
   }, [activeSheet, dims.height, dims.width, scheduleTransientTimer, spawnTactileBurst]);
 
   const handleWindChimeRing = useCallback(() => {
+    setWindChimeTriggerSeq((seq) => seq + 1);
     spawnTactileBurst('chime', Math.max(24, dims.width - 44), Math.max(insets.top, 10) + 144, 1);
     setWhisper(LIVING_MOTION_COPY.windChimeWhisper);
   }, [dims.width, insets.top, spawnTactileBurst]);
+
+  const handleChangeJangdok = useCallback(
+    (next: JangdokFermentationState) => {
+      setJangdokState(next);
+      spawnTactileBurst('pat', Math.round(dims.width * 0.5), Math.round(dims.height * 0.56), 0.9);
+      if (storage) {
+        try {
+          storage.set(JANGDOK_STORAGE_KEY, JSON.stringify(next));
+        } catch {
+          // ignore storage write error
+        }
+      }
+    },
+    [dims.height, dims.width, spawnTactileBurst, storage],
+  );
 
   const handlePondSurfaceTap = useCallback(
     (x: number, y: number) => {
@@ -409,6 +493,30 @@ export function HanokEstateScreen({
     setActiveSheet('story');
   }, [activeStoryBeat, updateSaveState]);
 
+  const handleStampAtticSeal = useCallback(
+    (sealId: string) => {
+      updateSaveState((prev) => ({
+        ...prev,
+        stamps: recordStampedSealId(prev.stamps, sealId),
+      }));
+      setWhisper(V5_ATTIC_SEAL_COPY.stampedWhisper);
+    },
+    [updateSaveState],
+  );
+
+  const handleGateMailboxFarewell = useCallback(() => {
+    const trip = {
+      active: true,
+      destination: 'gyeongju',
+      companion: saveState.companion,
+      startedAtMs: Date.now(),
+    };
+    updateSaveState((prev) => ({ ...prev, trip }));
+    spawnTactileBurst('pat', Math.round(dims.width * 0.5), Math.round(dims.height * 0.52), 1.15);
+    setWhisper(V5_GATE_MAILBOX_COPY.farewellWhisper);
+    setActiveSheet('none');
+  }, [dims.height, dims.width, saveState.companion, spawnTactileBurst, updateSaveState]);
+
   const navigateTo = useCallback(
     (target: HanokZoneId) => {
       const outcome = resolveZoneNavigation(activeZone, target, entitlements);
@@ -470,6 +578,7 @@ export function HanokEstateScreen({
   const handleCompleteFocus = useCallback(
     (minutes: FocusPresetMinute) => {
       updateSaveState((prev) => completeFocusSession(prev, minutes, realWeather));
+      setSarangFocusCompleted(true);
       setWhisper(formatFocusCompletedWhisper(minutes));
     },
     [realWeather, updateSaveState],
@@ -500,7 +609,8 @@ export function HanokEstateScreen({
     (activeZone === 'yard' ||
       activeZone === 'kitchen' ||
       activeZone === 'gate' ||
-      activeZone === 'sarang');
+      activeZone === 'sarang' ||
+      activeZone === 'jars');
 
   // Grounding:
   // - Minimal-chrome zones (maru/jars/pond): push character naturally onto 3D floor plane.
@@ -523,14 +633,22 @@ export function HanokEstateScreen({
 
     if (zone.id === 'yard') {
       return (
-        <PersimmonRack
-          persimmon={saveState.persimmon}
-          realWeather={realWeather}
-          manualWeatherPreview={manualWeatherPreview}
-          onChangePersimmon={(nextPersimmon) =>
-            updateSaveState((prev) => ({ ...prev, persimmon: nextPersimmon }))
-          }
-        />
+        <View style={styles.zoneCardStack}>
+          <YardAtmosphereCard
+            displayWeather={displayWeather}
+            isManualPreview={manualWeatherPreview !== null}
+            timeOfDay={currentTimeOfDay}
+            onRingWindChime={handleWindChimeRing}
+          />
+          <PersimmonRack
+            persimmon={saveState.persimmon}
+            realWeather={realWeather}
+            manualWeatherPreview={manualWeatherPreview}
+            onChangePersimmon={(nextPersimmon) =>
+              updateSaveState((prev) => ({ ...prev, persimmon: nextPersimmon }))
+            }
+          />
+        </View>
       );
     }
 
@@ -539,6 +657,14 @@ export function HanokEstateScreen({
         <HoneySirutteokAction
           mode="kitchen_hearth"
           onBite={handleSirutteokBite}
+          onEmberBurst={(stage) => {
+            spawnTactileBurst(
+              'eat',
+              Math.round(dims.width * 0.5),
+              Math.round(dims.height * 0.5),
+              stage === 'bake' ? 1.25 : 1.05,
+            );
+          }}
           onComplete={() => setWhisper(HANOK_LEXICON.kitchenSnackWhisper)}
         />
       );
@@ -550,8 +676,16 @@ export function HanokEstateScreen({
           companion={saveState.companion}
           destination="gyeongju"
           initialTrip={saveState.trip}
+          arrivedPostcardCount={V5_PHASE2_OUTING_POSTCARDS.length}
+          onOpenMailbox={() => setActiveSheet('mailbox')}
           onTripStarted={(trip) => {
             updateSaveState((prev) => ({ ...prev, trip }));
+            spawnTactileBurst(
+              'pat',
+              Math.round(dims.width * 0.5),
+              Math.round(dims.height * 0.52),
+              1.1,
+            );
             setWhisper(HANOK_LEXICON.gateDepartedWhisper);
           }}
         />
@@ -560,15 +694,36 @@ export function HanokEstateScreen({
 
     if (zone.id === 'sarang') {
       return (
-        <SarangStudyDesk
-          trip={saveState.trip}
-          ambientStem={displayWeather}
-          onCompleteSession={handleCompleteFocus}
+        <View style={styles.zoneCardStack}>
+          <SarangStudyDesk
+            trip={saveState.trip}
+            ambientStem={displayWeather}
+            onRunningChange={setSarangFocusRunning}
+            onCompleteSession={handleCompleteFocus}
+          />
+          <SarangGramophonePlayer
+            entitlements={entitlements}
+            activeTrackId={selectedBgmTrackId}
+            focusRunning={sarangFocusRunning}
+            focusCompleted={sarangFocusCompleted}
+            onSelectTrack={handleSelectBgmTrack}
+            onOpenMonetizationPreview={onOpenMonetizationPreview}
+          />
+        </View>
+      );
+    }
+
+    if (zone.id === 'jars') {
+      return (
+        <JangdokFermentationCard
+          state={jangdokState}
+          onChangeState={handleChangeJangdok}
+          onPpogwinReact={setWhisper}
         />
       );
     }
 
-    // Minimal-chrome default maru / jars / pond: compact action chips only (>70% unobstructed 3D diorama!)
+    // Minimal-chrome default maru / pond: compact action chips only (>70% unobstructed 3D diorama!)
     return (
       <View testID="hanok-action-chips" style={styles.chipRow}>
         {zone.id === 'maru' && (
@@ -600,6 +755,18 @@ export function HanokEstateScreen({
           </>
         )}
         <Pressable
+          testID="hanok-open-attic-btn"
+          accessibilityRole="button"
+          accessibilityLabel={V5_ATTIC_SEAL_COPY.chipA11y}
+          hitSlop={4}
+          onPress={() => setActiveSheet('attic')}
+          style={styles.actionChip}
+        >
+          <Text style={styles.actionChipText} maxFontSizeMultiplier={1.4}>
+            {V5_ATTIC_SEAL_COPY.chipLabel}
+          </Text>
+        </Pressable>
+        <Pressable
           testID="hanok-open-story-btn"
           accessibilityRole="button"
           accessibilityLabel={HANOK_LEXICON.storyAdvanceA11y}
@@ -627,6 +794,7 @@ export function HanokEstateScreen({
       <View style={[styles.characterGroundSlot, { paddingTop: characterTopSpacer }]}>
         <DioramaCharacter
           characterId={zone.owner}
+          displayNameOverride={zone.owner === 'mongmang' ? companionNickname : null}
           viewportWidth={dims.width}
           whisperText={zoneWhisper}
           hideWhisper
@@ -675,8 +843,13 @@ export function HanokEstateScreen({
       {/* Zone interactive dock or minimal action chips */}
       <View style={styles.bottomDock}>{renderZoneBottomAction(zone)}</View>
 
-      {/* Secondary quick-open chips for sarang/yard/kitchen/gate so story & mixer remain 1 tap away */}
-      {!hasBlockingModal && (zone.id === 'sarang' || zone.id === 'yard' || zone.id === 'kitchen' || zone.id === 'gate') && (
+      {/* Secondary quick-open chips for sarang/yard/kitchen/gate/jars so story, mailbox & mixer remain 1 tap away */}
+      {!hasBlockingModal &&
+        (zone.id === 'sarang' ||
+          zone.id === 'yard' ||
+          zone.id === 'kitchen' ||
+          zone.id === 'gate' ||
+          zone.id === 'jars') && (
         <View style={styles.secondaryChipRow}>
           {zone.id === 'sarang' && (
             <Pressable
@@ -689,6 +862,20 @@ export function HanokEstateScreen({
             >
               <Text style={styles.actionChipText} maxFontSizeMultiplier={1.35}>
                 {HANOK_LEXICON.actionChipMixer}
+              </Text>
+            </Pressable>
+          )}
+          {zone.id === 'gate' && (
+            <Pressable
+              testID="gate-open-mailbox-btn"
+              accessibilityRole="button"
+              accessibilityLabel={V5_GATE_MAILBOX_COPY.chipA11y}
+              hitSlop={4}
+              onPress={() => setActiveSheet('mailbox')}
+              style={styles.actionChip}
+            >
+              <Text style={styles.actionChipText} maxFontSizeMultiplier={1.35}>
+                {V5_GATE_MAILBOX_COPY.chipLabel}
               </Text>
             </Pressable>
           )}
@@ -735,6 +922,7 @@ export function HanokEstateScreen({
         <SkiaWeatherLayer
           weather={displayWeather}
           isIndoor={currentSpec.isIndoor}
+          timeOfDay={currentTimeOfDay}
           lowTierGpu={lowTierGpu}
           viewportWidth={dims.width}
           viewportHeight={dims.height}
@@ -760,6 +948,7 @@ export function HanokEstateScreen({
           interactiveEnabled={!hasBlockingModal}
           bursts={tactileBursts}
           pondRipples={pondRipples}
+          windChimeTriggerSeq={windChimeTriggerSeq}
           onWindChimeRing={handleWindChimeRing}
           onPondSurfaceTap={handlePondSurfaceTap}
         />
@@ -935,6 +1124,25 @@ export function HanokEstateScreen({
               setPreviewLockedZone(null);
               setFloorplanOpen(false);
             }}
+            onOpenMonetizationPreview={onOpenMonetizationPreview}
+          />
+        )}
+
+        {/* Phase 5 Session 1: Attic 18-Seal Red Wax Stamp & Outing Postcard Modal */}
+        {activeSheet === 'attic' && (
+          <AtticSealAlbumModal
+            stampedSealIds={saveState.stamps}
+            onStampSeal={handleStampAtticSeal}
+            onClose={() => setActiveSheet('none')}
+          />
+        )}
+
+        {/* Phase 5 Session 1: Gate Outing Mailbox Modal */}
+        {activeSheet === 'mailbox' && (
+          <GateMailboxModal
+            trip={saveState.trip}
+            onSendNewOuting={handleGateMailboxFarewell}
+            onClose={() => setActiveSheet('none')}
           />
         )}
 
@@ -1183,6 +1391,7 @@ export function HanokEstateScreen({
                     onSelectTrack={handleSelectBgmTrack}
                     initialWeatherStems={activeWeatherStems}
                     onChangeWeatherStems={setActiveWeatherStems}
+                    onOpenMonetizationPreview={onOpenMonetizationPreview}
                   />
                 )}
                 {activeSheet === 'routine' && (
@@ -1210,6 +1419,22 @@ export function HanokEstateScreen({
             </View>
           </View>
         )}
+
+        {/* Phase 5 Session 1: First 60s Zero-Explanation Translucent Hanji First-Touch Onboarding */}
+        {onboardingOpen && !hasBlockingModal && activeZone === 'maru' ? (
+          <FirstTouchOnboarding
+            storage={storage}
+            initialStep={initialOnboardingStep}
+            onPetBurst={(x, y) => {
+              spawnTactileBurst('pat', x, y, 1.2);
+              setWhisper(V5_ONBOARDING_COPY.petCompleteWhisper);
+            }}
+            onComplete={({ nickname }) => {
+              setCompanionNickname(nickname);
+              setOnboardingOpen(false);
+            }}
+          />
+        ) : null}
 
         <SlidingDoorTransition
           active={doorActive}
@@ -1374,6 +1599,10 @@ const styles = StyleSheet.create({
   bottomDock: {
     width: '100%',
     alignItems: 'center',
+  },
+  zoneCardStack: {
+    width: '100%',
+    gap: 6,
   },
   chipRow: {
     flexDirection: 'row',
