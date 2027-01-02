@@ -1,11 +1,13 @@
 #!/usr/bin/env node
-// 몽망이 키우기 자체 호스팅 Cloudflare R2 OTA 퍼블리셔 CLI (v5.0 Phase 1.5 Round 2)
-// - `expo export` 산출물 → Expo Updates v1 매니페스트(또는 `--rollback` 지시) 생성 → 저장소 외부 RSA 개인키로 RSA-SHA256 서명
-// - `--dry-run` 모드: 실제 R2 업로드 0건, 로컬 서명·검증·매니페스트 빌드 라운드트립 검증
+// 몽망이 키우기 자체 호스팅 Cloudflare Workers KV / R2 듀얼 백엔드 OTA 퍼블리셔 CLI (v5.0 Phase 1.5b)
+// - `expo export` 산출물 → Expo Updates v1 매니페스트(또는 `--rollback-to-embedded` / `--rollback` 지시) 생성 → 저장소 외부 RSA 개인키로 RSA-SHA256 서명
+// - `--backend kv` (기본값 · 무카드 ₩0 · 25MiB/값): 에셋(raw/gzip/br + `.meta`) 선행 업로드 → KV 재읽기 해시 재검증 → `latest.json` 원자적 전환
+// - `--backend r2` (향후 옵트인 보존): R2 에셋 선행 업로드 → R2 재읽기 해시 재검증 → `latest.json` 원자적 전환
+// - `--wrangler-bin` 또는 `WRANGLER_BIN` 환경변수로 wrangler 바이너리 경로 지정 지원(기본 `wrangler`)
+// - `--dry-run` 모드: 실제 업로드 0건, 로컬 서명·검증·크기 한도·매니페스트 빌드 라운드트립 검증
 // - 개인키 격리: 저장소 내부 경로(심볼릭 링크 포함) 거부, stdout/stderr/리포트에 개인키 출력 0건
 // - [M3] --expo-config 기본 필수(SESSION_BACKUP_EXCLUDED 등 extra.expoClient 보존), 명시 opt-out(--allow-empty-expo-config) 시에만 생략 허용
 // - [M4] production 채널 *.workers.dev 차단(https://*.mongmang.ink만 허용), runtimeVersion '..' 및 선두 '.' 차단
-// - [L1] --rollback 지시 발행 지원, 실업로드 시 --seq 명시 필수 + R2 업로드 후 재읽기 SHA-256 해시 재검증 후 latest.json 원자 전환
 import { execFileSync } from 'node:child_process';
 import { createHash, createSign, createVerify, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
@@ -25,6 +27,13 @@ import {
 const DEFAULT_REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const OUR_DOMAIN_RE = /(?:^|\.)mongmang\.ink$/;
 const WORKERS_DEV_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.workers\.dev$/;
+const KV_NAMESPACE_ID_RE = /^[A-Za-z0-9_-]{8,64}$/;
+const R2_BUCKET_NAME_RE = /^[a-z0-9][a-z0-9-]{1,62}$/;
+const PLACEHOLDER_NAMESPACE_ID = 'REPLACE_WITH_KV_NAMESPACE_ID';
+
+/** Cloudflare Workers KV 단일 값 상한 (25 MiB) */
+export const KV_MAX_VALUE_BYTES = 25 * 1024 * 1024;
+const KV_READ_MAX_BUFFER = 32 * 1024 * 1024;
 
 const MIME_BY_EXT = {
   ttf: 'font/ttf',
@@ -52,6 +61,10 @@ export function contentTypeOf(ext) {
 
 export function sha256Base64Url(buf) {
   return createHash('sha256').update(buf).digest('base64url');
+}
+
+function etagOfBytes(buf) {
+  return createHash('sha256').update(buf).digest('hex').slice(0, 32);
 }
 
 /** 개인키 파일이 git 저장소 내부(심볼릭 링크 포함)에 있으면 즉시 차단 */
@@ -199,7 +212,60 @@ function worthCompressing(raw, packed) {
   return packed.byteLength < raw.byteLength * 0.9;
 }
 
-/** R2 업로드 대상 에셋 + 서명된 latest.json 번들을 메모리에서 생성 (디스크 키 잔존 0건) */
+/** Workers KV 에셋 메타데이터 객체 생성 (`HEAD` 전용 `.meta` 키 및 `--metadata` 공용) */
+export function buildKvAssetMetadata(obj) {
+  return {
+    contentType: obj.contentType,
+    size: obj.body.byteLength,
+    etag: obj.etag ?? etagOfBytes(obj.body),
+    ...(obj.contentEncoding ? { contentEncoding: obj.contentEncoding } : {}),
+  };
+}
+
+/**
+ * 릴리스 오브젝트 목록을 Workers KV 업로드 단위(에셋 본문 + `.meta` 키, 매니페스트)로 변환하고
+ * 25MiB/값 상한을 사전 검증한다.
+ */
+export function buildKvEntries(objects) {
+  const assetEntries = [];
+  const manifestEntries = [];
+  const encoder = new TextEncoder();
+
+  for (const obj of objects) {
+    if (obj.body.byteLength > KV_MAX_VALUE_BYTES) {
+      throw new Error(
+        `Workers KV 값 크기 상한(25MiB) 초과(${obj.key}): ${obj.body.byteLength} bytes > ${KV_MAX_VALUE_BYTES}`,
+      );
+    }
+    const metadata = buildKvAssetMetadata(obj);
+    if (obj.expectedHash !== null) {
+      const metaJson = JSON.stringify(metadata);
+      assetEntries.push({
+        key: obj.key,
+        metaKey: `${obj.key}.meta`,
+        expectedHash: obj.expectedHash,
+        contentEncoding: obj.contentEncoding ?? null,
+        body: obj.body,
+        metadata,
+        metaBody: encoder.encode(metaJson),
+      });
+    } else {
+      manifestEntries.push({
+        key: obj.key,
+        body: obj.body,
+        metadata,
+      });
+    }
+  }
+
+  return {
+    assetEntries,
+    manifestEntries,
+    totalKvKeyCount: assetEntries.length * 2 + manifestEntries.length,
+  };
+}
+
+/** KV/R2 공용 업로드 대상 에셋 + 서명된 latest.json 번들을 메모리에서 생성 (디스크 키 잔존 0건) */
 export async function createR2ReleaseBundle({
   distDir,
   platform,
@@ -241,6 +307,8 @@ export async function createR2ReleaseBundle({
       key: `assets/${file.hash}`,
       expectedHash: file.hash,
       body: file.body,
+      size: file.body.byteLength,
+      etag: etagOfBytes(file.body),
       contentType: file.contentType,
       cacheControl: ASSET_CACHE_CONTROL,
       contentEncoding: null,
@@ -254,10 +322,13 @@ export async function createR2ReleaseBundle({
       },
     });
     if (worthCompressing(file.body, br)) {
+      const brBytes = new Uint8Array(br);
       objects.push({
         key: `assets/${file.hash}.br`,
         expectedHash: file.hash,
-        body: new Uint8Array(br),
+        body: brBytes,
+        size: brBytes.byteLength,
+        etag: etagOfBytes(brBytes),
         contentType: file.contentType,
         cacheControl: ASSET_CACHE_CONTROL,
         contentEncoding: 'br',
@@ -266,10 +337,13 @@ export async function createR2ReleaseBundle({
 
     const gz = gzipSync(file.body, { level: 9 });
     if (worthCompressing(file.body, gz)) {
+      const gzBytes = new Uint8Array(gz);
       objects.push({
         key: `assets/${file.hash}.gz`,
         expectedHash: file.hash,
-        body: new Uint8Array(gz),
+        body: gzBytes,
+        size: gzBytes.byteLength,
+        etag: etagOfBytes(gzBytes),
         contentType: file.contentType,
         cacheControl: ASSET_CACHE_CONTROL,
         contentEncoding: 'gzip',
@@ -300,6 +374,8 @@ export async function createR2ReleaseBundle({
     key: manifestKey,
     expectedHash: null,
     body: recordBytes,
+    size: recordBytes.byteLength,
+    etag: etagOfBytes(recordBytes),
     contentType: 'application/json; charset=utf-8',
     cacheControl: 'private, max-age=0',
     contentEncoding: null,
@@ -326,7 +402,7 @@ export async function createR2ReleaseBundle({
   };
 }
 
-/** [L1] 비상 롤백 지시(rollBackToEmbedded) 서명 번들 생성 */
+/** [L1] 비상 롤백 지시(rollBackToEmbedded) 서명 번들 생성 (KV/R2 공용) */
 export function createR2RollbackBundle({
   platform,
   channel,
@@ -378,6 +454,8 @@ export function createR2RollbackBundle({
         key: manifestKey,
         expectedHash: null,
         body: recordBytes,
+        size: recordBytes.byteLength,
+        etag: etagOfBytes(recordBytes),
         contentType: 'application/json; charset=utf-8',
         cacheControl: 'private, max-age=0',
         contentEncoding: null,
@@ -401,6 +479,7 @@ export function createR2RollbackBundle({
 
 function parseCliArgs(argv) {
   const opts = {
+    backend: 'kv',
     dryRun: false,
     json: false,
     rollback: false,
@@ -413,7 +492,7 @@ function parseCliArgs(argv) {
     const arg = argv[i];
     if (arg === '--dry-run') opts.dryRun = true;
     else if (arg === '--json') opts.json = true;
-    else if (arg === '--rollback') opts.rollback = true;
+    else if (arg === '--rollback' || arg === '--rollback-to-embedded') opts.rollback = true;
     else if (arg === '--allow-empty-expo-config') opts.allowEmptyExpoConfig = true;
     else if (arg === '--help' || arg === '-h') opts.help = true;
     else if (arg.startsWith('--')) {
@@ -429,10 +508,99 @@ function parseCliArgs(argv) {
   return opts;
 }
 
+function resolveWranglerBin(opts) {
+  const bin = String(opts['wrangler-bin'] ?? process.env.WRANGLER_BIN ?? 'wrangler').trim();
+  if (!bin || bin.includes('\0')) {
+    throw new Error('유효한 wrangler 바이너리 경로가 필요하다');
+  }
+  return bin;
+}
+
+/**
+ * [Phase 1.5b] Workers KV 실업로드:
+ * 1) 에셋(raw/br/gz) + `.meta` 키 선행 업로드 (`--metadata` 병행)
+ * 2) KV 재읽기(`wrangler kv key get --remote`)로 SHA-256 해시(압축본은 해제 후 대조) 및 `.meta` 무결성 재검증
+ * 3) 전량 검증 통과 후 `latest.json` 원자적 전환
+ */
+function uploadToKvViaWrangler(namespaceId, objects, { wranglerBin }) {
+  if (!namespaceId || namespaceId === PLACEHOLDER_NAMESPACE_ID || !KV_NAMESPACE_ID_RE.test(namespaceId)) {
+    throw new Error(`유효한 --namespace-id가 필요하다(실업로드 --backend kv): ${String(namespaceId ?? '')}`);
+  }
+  const { assetEntries, manifestEntries } = buildKvEntries(objects);
+  const stageDir = mkdtempSync(path.join(tmpdir(), 'mong-ota-kv-stage-'));
+
+  try {
+    const putKvKey = (key, bodyBytes, tmpName, metadataObj) => {
+      const tmpFile = path.join(stageDir, tmpName);
+      writeFileSync(tmpFile, bodyBytes);
+      const args = [
+        'kv',
+        'key',
+        'put',
+        '--namespace-id',
+        namespaceId,
+        '--remote',
+        key,
+        '--path',
+        tmpFile,
+      ];
+      if (metadataObj) {
+        args.push('--metadata', JSON.stringify(metadataObj));
+      }
+      execFileSync(wranglerBin, args, { stdio: 'inherit' });
+    };
+
+    const getKvKeyBytes = (key) =>
+      execFileSync(wranglerBin, ['kv', 'key', 'get', '--namespace-id', namespaceId, '--remote', key], {
+        stdio: ['ignore', 'pipe', 'pipe'],
+        maxBuffer: KV_READ_MAX_BUFFER,
+      });
+
+    // 1) 에셋 본문 + `.meta` 키 선행 업로드
+    assetEntries.forEach((entry, idx) => {
+      putKvKey(entry.key, entry.body, `asset-${idx}.bin`, entry.metadata);
+      putKvKey(entry.metaKey, entry.metaBody, `asset-${idx}.meta.json`, null);
+    });
+
+    // 2) 업로드된 에셋 + `.meta` KV 재읽기 SHA-256 / 메타데이터 재검증
+    assetEntries.forEach((entry) => {
+      const fetched = getKvKeyBytes(entry.key);
+      let raw = fetched;
+      if (entry.contentEncoding === 'br') raw = brotliDecompressSync(fetched);
+      else if (entry.contentEncoding === 'gzip') raw = gunzipSync(fetched);
+      const actualHash = sha256Base64Url(raw);
+      if (actualHash !== entry.expectedHash) {
+        throw new Error(`KV 업로드 후 해시 불일치(${entry.key}): expected=${entry.expectedHash} actual=${actualHash}`);
+      }
+
+      const fetchedMetaRaw = getKvKeyBytes(entry.metaKey).toString('utf8');
+      let fetchedMeta;
+      try {
+        fetchedMeta = JSON.parse(fetchedMetaRaw);
+      } catch {
+        throw new Error(`KV 업로드 후 .meta JSON 파싱 실패(${entry.metaKey})`);
+      }
+      if (fetchedMeta?.size !== entry.metadata.size || fetchedMeta?.etag !== entry.metadata.etag) {
+        throw new Error(`KV 업로드 후 .meta 무결성 불일치(${entry.metaKey})`);
+      }
+    });
+
+    // 3) 모든 에셋 해시·메타 일치 확인 후 latest.json 원자 전환
+    manifestEntries.forEach((entry, idx) => {
+      putKvKey(entry.key, entry.body, `manifest-${idx}.json`, entry.metadata);
+    });
+  } finally {
+    rmSync(stageDir, { recursive: true, force: true });
+  }
+}
+
 /**
  * [L1] R2 실업로드 + 에셋 재읽기 SHA-256 검증(압축판은 해제 후 대조) 완료 뒤 latest.json 원자적 전환
  */
-function uploadToR2ViaWrangler(bucket, objects) {
+function uploadToR2ViaWrangler(bucket, objects, { wranglerBin }) {
+  if (!R2_BUCKET_NAME_RE.test(bucket)) {
+    throw new Error(`유효하지 않은 R2 버킷 이름: ${bucket}`);
+  }
   const stageDir = mkdtempSync(path.join(tmpdir(), 'mong-ota-r2-stage-'));
   try {
     const assetObjects = objects.filter((o) => o.expectedHash !== null);
@@ -457,7 +625,7 @@ function uploadToR2ViaWrangler(bucket, objects) {
       if (obj.contentEncoding) {
         args.push('--content-encoding', obj.contentEncoding);
       }
-      execFileSync('wrangler', args, { stdio: 'inherit' });
+      execFileSync(wranglerBin, args, { stdio: 'inherit' });
     };
 
     // 1) 에셋 먼저 업로드
@@ -466,7 +634,7 @@ function uploadToR2ViaWrangler(bucket, objects) {
     // 2) 업로드된 에셋을 R2에서 다시 읽어 SHA-256 해시 검증(압축판은 1회 해제)
     assetObjects.forEach((obj, idx) => {
       const verifyFile = path.join(stageDir, `verify-${idx}.bin`);
-      execFileSync('wrangler', ['r2', 'object', 'get', `${bucket}/${obj.key}`, '--file', verifyFile, '--remote'], {
+      execFileSync(wranglerBin, ['r2', 'object', 'get', `${bucket}/${obj.key}`, '--file', verifyFile, '--remote'], {
         stdio: 'pipe',
       });
       const fetched = readFileSync(verifyFile);
@@ -491,16 +659,23 @@ async function runCli(argv) {
   if (opts.help) {
     process.stdout.write(
       '사용법:\n' +
-        '  업데이트: node scripts/ota-publish-r2.mjs --dist <dir> --platform <android|ios> --channel <preview|production> --runtime-version <rv> --asset-base-url <https://...> --expo-config <expo-public.json> --seq <n> (--key <outside-repo.pem> | env MONG_OTA_PRIVATE_KEY_PEM) [--cert <public.pem>] [--bucket mongmang-ota] [--dry-run] [--json]\n' +
-        '  롤백:     node scripts/ota-publish-r2.mjs --rollback --platform <android|ios> --channel <preview|production> --runtime-version <rv> --seq <n> (--key <outside-repo.pem> | env MONG_OTA_PRIVATE_KEY_PEM) [--reason <text>] [--cert <public.pem>] [--bucket mongmang-ota] [--dry-run] [--json]\n',
+        '  업데이트(KV 기본): node scripts/ota-publish-r2.mjs [--backend kv|r2] [--namespace-id <kv-id> | --bucket mongmang-ota] [--wrangler-bin <path>] --dist <dir> --platform <android|ios> --channel <preview|production> --runtime-version <rv> --asset-base-url <https://...> --expo-config <expo-public.json> --seq <n> (--key <outside-repo.pem> | env MONG_OTA_PRIVATE_KEY_PEM) [--cert <public.pem>] [--dry-run] [--json]\n' +
+        '  롤백(KV/R2):       node scripts/ota-publish-r2.mjs [--backend kv|r2] [--namespace-id <kv-id> | --bucket mongmang-ota] [--wrangler-bin <path>] --rollback-to-embedded --platform <android|ios> --channel <preview|production> --runtime-version <rv> --seq <n> (--key <outside-repo.pem> | env MONG_OTA_PRIVATE_KEY_PEM) [--reason <text>] [--cert <public.pem>] [--dry-run] [--json]\n',
     );
     return;
+  }
+
+  const backend = String(opts.backend ?? 'kv').trim().toLowerCase();
+  if (backend !== 'kv' && backend !== 'r2') {
+    throw new Error(`지원하지 않는 백엔드: ${backend} (kv|r2만 허용)`);
   }
 
   const platform = opts.platform;
   const channel = opts.channel;
   const runtimeVersion = opts['runtime-version'];
   const seq = Number(opts.seq);
+  const wranglerBin = resolveWranglerBin(opts);
+  const namespaceId = opts['namespace-id'] ?? process.env.MONG_OTA_KV_NAMESPACE_ID ?? null;
 
   if (!opts.dryRun && !opts.seqExplicit) {
     throw new Error('실업로드 시 --seq <양의 정수>를 명시해야 한다(기본값 1 덮어쓰기 사고 방지)');
@@ -576,6 +751,9 @@ async function runCli(argv) {
     });
   }
 
+  // KV 백엔드 선택 시 --dry-run에서도 25MiB/값 상한 및 메타데이터 구성을 선검증한다
+  const kvPlan = backend === 'kv' ? buildKvEntries(bundle.objects) : null;
+
   if (opts['out-dir']) {
     const outPath = path.resolve(opts['out-dir']);
     mkdirSync(outPath, { recursive: true });
@@ -583,15 +761,26 @@ async function runCli(argv) {
   }
 
   if (!opts.dryRun) {
-    uploadToR2ViaWrangler(opts.bucket, bundle.objects);
+    if (backend === 'kv') {
+      uploadToKvViaWrangler(namespaceId, bundle.objects, { wranglerBin });
+    } else {
+      uploadToR2ViaWrangler(opts.bucket, bundle.objects, { wranglerBin });
+    }
   }
 
-  const output = { ...bundle.summary, dryRun: opts.dryRun, bucket: opts.bucket };
+  const output = {
+    ...bundle.summary,
+    backend,
+    dryRun: opts.dryRun,
+    ...(backend === 'kv'
+      ? { kvKeyCount: kvPlan.totalKvKeyCount, namespaceId }
+      : { bucket: opts.bucket }),
+  };
   if (opts.json) {
     process.stdout.write(`${JSON.stringify(output, null, 2)}\n`);
   } else {
     process.stdout.write(
-      `[ota-publish-r2] ${opts.dryRun ? 'DRY-RUN' : 'PUBLISHED'} ${output.kind} ${output.manifestKey} (id=${output.id}, seq=${output.seq}, assets=${output.assetCount}, objects=${output.r2ObjectCount})\n`,
+      `[ota-publish] ${opts.dryRun ? 'DRY-RUN' : 'PUBLISHED'} [${backend}] ${output.kind} ${output.manifestKey} (id=${output.id}, seq=${output.seq}, assets=${output.assetCount}, keys=${backend === 'kv' ? output.kvKeyCount : output.r2ObjectCount})\n`,
     );
   }
 }

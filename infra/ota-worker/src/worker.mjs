@@ -1,14 +1,14 @@
-// 몽망이 키우기 자체 호스팅 Cloudflare Workers + R2 Expo Updates v1 서버
+// 몽망이 키우기 자체 호스팅 Cloudflare Workers + KV/R2 듀얼 어댑터 Expo Updates v1 서버
 // 엔드포인트:
 //   GET /health                  (및 /healthz)
 //   GET /api/manifest            (및 /api/v1/ota/manifest — 기존 app.json URL 호환)
 //   GET /assets/<sha256-b64url>  (및 /api/v1/ota/assets/<sha256-b64url>)
 // 보안·개인정보 원칙:
-//   1. 개인키 미보유(오프라인 CLI 사전 서명 원문만 R2에서 서빙)
+//   1. 개인키 미보유(오프라인 CLI 사전 서명 원문만 KV/R2에서 서빙)
 //   2. 런타임 로깅 0건 · IP/기기식별자/EAS-Client-ID/UA 읽기·저장·반사 0건
 //   3. 서명 누락·형식 오류·keyId 누락/불일치·alg 불일치·바인딩 불일치 시 fail-closed 204 No Content
 //   4. [C1] 사전 압축(.br/.gz) 에셋 응답 시 encodeBody: 'manual' + no-transform으로 이중 압축 원천 차단
-//   5. [H2] Accept-Encoding 실제 허용(q > 0) 인코딩만 조회 · [M2] HEAD는 bucket.head() 사용(스트림 누수 0)
+//   5. [H2] Accept-Encoding 실제 허용(q > 0) 인코딩만 조회 · [M2/Zero-Leak] HEAD는 KV `.meta`/R2 `head()`만 조회(본문 무읽기)
 
 import {
   ASSET_CACHE_CONTROL,
@@ -23,6 +23,7 @@ import {
   signatureHeader,
   verifyReleaseBinding,
 } from './protocol.mjs';
+import { getStorageStatus, resolveStorage } from './storage.mjs';
 
 function jsonResponse(status, payload, extraHeaders = {}) {
   return new Response(JSON.stringify(payload), {
@@ -44,9 +45,9 @@ function noContentResponse() {
 }
 
 async function handleManifest(request, env) {
-  const bucket = env?.OTA_BUCKET;
-  if (!bucket) {
-    return jsonResponse(503, { error: { code: 'r2_binding_missing' } });
+  const storage = resolveStorage(env);
+  if (!storage) {
+    return jsonResponse(503, { error: { code: 'storage_binding_missing' } });
   }
 
   const allowedChannels = parseAllowedChannels(env?.ALLOWED_CHANNELS);
@@ -60,15 +61,15 @@ async function handleManifest(request, env) {
     return noContentResponse();
   }
 
-  const r2Key = `channels/${parsed.channel}/${parsed.platform}/${parsed.runtimeVersion}/latest.json`;
-  const obj = await bucket.get(r2Key);
-  if (!obj) {
+  const recordKey = `channels/${parsed.channel}/${parsed.platform}/${parsed.runtimeVersion}/latest.json`;
+  const rawRecord = await storage.getText(recordKey);
+  if (rawRecord === null) {
     return noContentResponse();
   }
 
   let record;
   try {
-    record = JSON.parse(await obj.text());
+    record = JSON.parse(rawRecord);
   } catch {
     return noContentResponse();
   }
@@ -142,9 +143,9 @@ async function handleManifest(request, env) {
 }
 
 async function handleAsset(request, env, rawHash) {
-  const bucket = env?.OTA_BUCKET;
-  if (!bucket) {
-    return jsonResponse(503, { error: { code: 'r2_binding_missing' } });
+  const storage = resolveStorage(env);
+  if (!storage) {
+    return jsonResponse(503, { error: { code: 'storage_binding_missing' } });
   }
   if (!ASSET_HASH_RE.test(rawHash)) {
     return jsonResponse(404, { error: { code: 'asset_not_found' } });
@@ -162,8 +163,8 @@ async function handleAsset(request, env, rawHash) {
   let hit = null;
   let chosenEncoding = null;
   for (const c of candidates) {
-    // [M2] HEAD 요청은 bucket.head()로 메타데이터만 조회해 R2 스트림 누수 방지
-    const obj = isHead && typeof bucket.head === 'function' ? await bucket.head(c.key) : await bucket.get(c.key);
+    // [M2/Zero-Leak] HEAD 요청은 KV `.meta` / R2 `head()`만 조회해 본문 읽기·스트림 누수 0건
+    const obj = isHead ? await storage.headAsset(c.key) : await storage.getAsset(c.key);
     if (obj) {
       hit = obj;
       chosenEncoding = c.encoding;
@@ -174,12 +175,8 @@ async function handleAsset(request, env, rawHash) {
     return jsonResponse(404, { error: { code: 'asset_not_found' } });
   }
 
-  if (isHead && hit.body && typeof hit.body.cancel === 'function') {
-    await hit.body.cancel();
-  }
-
   const headers = {
-    'content-type': hit.httpMetadata?.contentType ?? 'application/octet-stream',
+    'content-type': hit.contentType ?? 'application/octet-stream',
     'cache-control': ASSET_CACHE_CONTROL,
     vary: 'accept-encoding',
     'x-content-type-options': 'nosniff',
@@ -208,11 +205,12 @@ export default {
     const pathname = url.pathname;
 
     if (pathname === '/health' || pathname === '/healthz') {
+      const status = getStorageStatus(env);
       return jsonResponse(200, {
         ok: true,
         service: 'mongmang-ota-worker',
         protocolVersion: 1,
-        r2Bound: Boolean(env?.OTA_BUCKET),
+        ...status,
       });
     }
 

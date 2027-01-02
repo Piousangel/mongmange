@@ -1,5 +1,5 @@
-# 몽망이 키우기 자체 호스팅 원격 OTA Worker (Expo Updates Protocol v1 · Cloudflare Workers + R2)
-# - 외부 3P SaaS 비용 ₩0 · EAS 로그인 불필요 · 개인키 저장 0건 (오프라인 로컬 CLI 사전 서명 방식)
+# 몽망이 키우기 자체 호스팅 원격 OTA Worker (Expo Updates Protocol v1 · Cloudflare Workers + KV / R2 듀얼 어댑터)
+# - 외부 3P SaaS 비용 ₩0 · 무카드(Workers KV 활성 · 값 최대 25MiB) · EAS 로그인 불필요 · 개인키 저장 0건
 # - 기본 배포: *.workers.dev 우선 지원 (DNS 변경 불필요)
 # - 커스텀 도메인(ota.mongmang.ink): 승인 후 아래 [[routes]] 블록 주석 해제
 
@@ -15,12 +15,19 @@ enabled = false
 [vars]
 ALLOWED_CHANNELS = "preview,production"
 OTA_ALLOW_UNSIGNED = "false"
+OTA_STORAGE = "kv"
 
-# R2 버킷 바인딩 (실배포 승인 후 `wrangler r2 bucket create mongmang-ota` 실행)
-[[r2_buckets]]
-binding = "OTA_BUCKET"
-bucket_name = "mongmang-ota"
-preview_bucket_name = "mongmang-ota-preview"
+# Workers KV 네임스페이스 바인딩 (기본 활성 · 무카드 ₩0)
+# 실배포 승인 후 `wrangler kv namespace create OTA_KV` 발급 ID를 주입
+[[kv_namespaces]]
+binding = "OTA_KV"
+id = "REPLACE_WITH_KV_NAMESPACE_ID" # placeholder: 실배포 시 발급된 KV 네임스페이스 ID로 교체
+
+# [선택 · 향후 옵트인] R2 버킷 바인딩 (R2 미활성 계정의 code 10042 오류 원천 차단을 위해 기본 주석 처리)
+# [[r2_buckets]]
+# binding = "OTA_BUCKET"
+# bucket_name = "mongmang-ota"
+# preview_bucket_name = "mongmang-ota-preview"
 
 # [선택] 커스텀 도메인 연결 (DNS 준비 및 승인 완료 후 주석 해제)
 # [[routes]]
