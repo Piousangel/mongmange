@@ -1,0 +1,682 @@
+{
+  "schema_version": "5.0-v5-7zones-production-pack",
+  "item_id": "Item 840 Tier 3",
+  "built_at_kst": "2027-01-02T13:15:00+09:00",
+  "build_mode": "100% 0-GPU CPU-Only (python3 -B, PIL + NumPy + OpenCV, 0 Chromium, 0 external upload)",
+  "character_scale": {
+    "master_canvas_px": [
+      1080,
+      1920
+    ],
+    "viewport_width_ratio_min": 0.24,
+    "default_viewport_width_ratio": 0.26,
+    "viewport_width_ratio_max": 0.28,
+    "mongmangi_default_width_px": 280,
+    "hud_safe_top_px": [
+      0,
+      160
+    ],
+    "hud_safe_bottom_px": [
+      1740,
+      1920
+    ]
+  },
+  "art_lock": {
+    "01_mongmangi": {
+      "name_ko": "몽망이",
+      "resident_zone": "maru",
+      "traits": "black_wool_cat_white_eyes_pink_blush"
+    },
+    "02_poksom": {
+      "name_ko": "폭솜",
+      "resident_zone": "kitchen",
+      "viewer_left_ear_folded": true
+    },
+    "03_jolgu": {
+      "name_ko": "졸구",
+      "resident_zone": "sarang",
+      "closed_eyes_default": true
+    },
+    "04_ppogwin": {
+      "name_ko": "뽀귄",
+      "resident_zone": "jars",
+      "blush": 0
+    },
+    "05_dotolryeong": {
+      "name_ko": "도톨령",
+      "resident_zone": "yard",
+      "headgear": "chestnut_hand_crocheted_acorn_cap",
+      "palette_hex": [
+        "#8C5A37",
+        "#6D4326",
+        "#F6F2EB",
+        "#26211F"
+      ],
+      "arms": 0,
+      "blush": 0,
+      "sprout": 0
+    }
+  },
+  "summary": {
+    "zone_masters_count": 7,
+    "cutout_zones_count": 4,
+    "zone_layer_files_count": 15,
+    "interactive_props_count": 16,
+    "neutral_friend_sprites_count": 5,
+    "total_webp_assets": 36,
+    "runtime_webp_bytes": 3860892,
+    "runtime_webp_mb": 3.682,
+    "runtime_with_json_mb": 3.69,
+    "min_zone_psnr_db": 39.0,
+    "max_halo_light": 0.0,
+    "max_halo_dark": 0.0,
+    "indoor_rain_leak_pixels": 0,
+    "store_aab_cap_mb": 110.0
+  },
+  "auxiliary_files": {
+    "window_mask_polygons": {
+      "path": "window_mask_polygons.json",
+      "bytes": 8785,
+      "sha256": "72a18d001d5f02f24f136da40b3452170d01180af959a7ddda5fc21caee79f50"
+    },
+    "contact_sheet_7zones": {
+      "path": "V5-7ZONES-CONTACT-SHEET.png",
+      "dimensions": [
+        3200,
+        2400
+      ],
+      "bytes": 7911426,
+      "sha256": "baae745a3377004c562336fa87d6f97b1fd4d8f09427972184ed16cab911c374"
+    },
+    "contact_sheet_props_5friends": {
+      "path": "V5-PROPS-AND-5FRIENDS-CONTACT-SHEET.png",
+      "dimensions": [
+        2800,
+        2000
+      ],
+      "bytes": 1260499,
+      "sha256": "bb93b5c2a4c5a5f8ac9bdd4b846c661af799bbb439706768e6daf10507c13106"
+    }
+  },
+  "assets": [
+    {
+      "category": "zone_master",
+      "zone_id": "gate",
+      "path": "zones/gate/master_1080x1920.webp",
+      "format": "RGB WebP",
+      "dimensions": [
+        1080,
+        1920
+      ],
+      "quality": 86,
+      "bytes": 229356,
+      "psnr_db": 40.3,
+      "sha256": "3c1234f89ba30492bd2f982ae13b11f396014160a4ae32e70ea953ef5265f16a"
+    },
+    {
+      "category": "zone_layer_L0",
+      "zone_id": "gate",
+      "path": "zones/gate/L0_bg_exterior.webp",
+      "format": "RGB WebP",
+      "dimensions": [
+        1080,
+        1920
+      ],
+      "quality": 84,
+      "bytes": 207728,
+      "psnr_db": 39.53,
+      "sha256": "d4b9e07086abcb9d2e68785c12df991256a9a39b8ee848d4c98cfd35cadb2ec7"
+    },
+    {
+      "category": "zone_layer_L1",
+      "zone_id": "gate",
+      "path": "zones/gate/L1_mid_hanok_architecture.webp",
+      "format": "RGBA WebP",
+      "dimensions": [
+        1080,
+        1920
+      ],
+      "quality": 86,
+      "bytes": 230472,
+      "composite_psnr_db": 40.23,
+      "transparent_pixels": 230857,
+      "indoor_leak_pixels": 0,
+      "sha256": "3522b41c8da014bf7493705962f11454689f695e32b54140afc525b81b7b0169"
+    },
+    {
+      "category": "zone_master",
+      "zone_id": "yard",
+      "path": "zones/yard/master_1080x1920.webp",
+      "format": "RGB WebP",
+      "dimensions": [
+        1080,
+        1920
+      ],
+      "quality": 86,
+      "bytes": 345126,
+      "psnr_db": 39.0,
+      "sha256": "9dae98f8cf325bacab13c872fb299246e2641ab6a86f2568d473f12310fe2d15"
+    },
+    {
+      "category": "zone_master",
+      "zone_id": "maru",
+      "path": "zones/maru/master_1080x1920.webp",
+      "format": "RGB WebP",
+      "dimensions": [
+        1080,
+        1920
+      ],
+      "quality": 86,
+      "bytes": 197748,
+      "psnr_db": 40.5,
+      "sha256": "a814b91706a90410fe4f5705c231349320f1cad20151f1ec6b2c951fe76b5566"
+    },
+    {
+      "category": "zone_layer_L0",
+      "zone_id": "maru",
+      "path": "zones/maru/L0_bg_exterior.webp",
+      "format": "RGB WebP",
+      "dimensions": [
+        1080,
+        1920
+      ],
+      "quality": 84,
+      "bytes": 171868,
+      "psnr_db": 39.86,
+      "sha256": "0a9195e1fba047caa0364f1efa9ab5bd04773514ab06205836ebf993cebd16e0"
+    },
+    {
+      "category": "zone_layer_L1",
+      "zone_id": "maru",
+      "path": "zones/maru/L1_mid_hanok_architecture.webp",
+      "format": "RGBA WebP",
+      "dimensions": [
+        1080,
+        1920
+      ],
+      "quality": 86,
+      "bytes": 198460,
+      "composite_psnr_db": 40.44,
+      "transparent_pixels": 81656,
+      "indoor_leak_pixels": 0,
+      "sha256": "2cd20c578b572506127083af48955c72410d34112bdedbc9085b768e7e2bff4a"
+    },
+    {
+      "category": "zone_master",
+      "zone_id": "kitchen",
+      "path": "zones/kitchen/master_1080x1920.webp",
+      "format": "RGB WebP",
+      "dimensions": [
+        1080,
+        1920
+      ],
+      "quality": 86,
+      "bytes": 225830,
+      "psnr_db": 40.39,
+      "sha256": "90487223a7868610aa18aeb23364d889fb9e714688456ef799acd77b1cde5dd9"
+    },
+    {
+      "category": "zone_layer_L0",
+      "zone_id": "kitchen",
+      "path": "zones/kitchen/L0_bg_exterior.webp",
+      "format": "RGB WebP",
+      "dimensions": [
+        1080,
+        1920
+      ],
+      "quality": 84,
+      "bytes": 196130,
+      "psnr_db": 39.56,
+      "sha256": "e1752a005afb0f22e7a803efa59afbd4af0fb1c1b1c407ccd301f2969ce421f8"
+    },
+    {
+      "category": "zone_layer_L1",
+      "zone_id": "kitchen",
+      "path": "zones/kitchen/L1_mid_hanok_architecture.webp",
+      "format": "RGBA WebP",
+      "dimensions": [
+        1080,
+        1920
+      ],
+      "quality": 86,
+      "bytes": 224982,
+      "composite_psnr_db": 40.35,
+      "transparent_pixels": 13664,
+      "indoor_leak_pixels": 0,
+      "sha256": "16749e0c4e1bbfc1f39017ca4a72e81a19f06e92087e679adf40cc6b65d5063b"
+    },
+    {
+      "category": "zone_master",
+      "zone_id": "sarang",
+      "path": "zones/sarang/master_1080x1920.webp",
+      "format": "RGB WebP",
+      "dimensions": [
+        1080,
+        1920
+      ],
+      "quality": 86,
+      "bytes": 187354,
+      "psnr_db": 40.69,
+      "sha256": "c6bcc36025282f5638f5979155c721ef06c3299b6a68d3f05762cc9dbd1b23d2"
+    },
+    {
+      "category": "zone_layer_L0",
+      "zone_id": "sarang",
+      "path": "zones/sarang/L0_bg_exterior.webp",
+      "format": "RGB WebP",
+      "dimensions": [
+        1080,
+        1920
+      ],
+      "quality": 84,
+      "bytes": 161986,
+      "psnr_db": 40.01,
+      "sha256": "6a695f1498a818a6f3b03ebae85ea10ccbdbc316af207e454dbcad315a926b23"
+    },
+    {
+      "category": "zone_layer_L1",
+      "zone_id": "sarang",
+      "path": "zones/sarang/L1_mid_hanok_architecture.webp",
+      "format": "RGBA WebP",
+      "dimensions": [
+        1080,
+        1920
+      ],
+      "quality": 86,
+      "bytes": 188038,
+      "composite_psnr_db": 40.67,
+      "transparent_pixels": 31226,
+      "indoor_leak_pixels": 0,
+      "sha256": "db3deb9f2af2cee2200c33cb8ff5a8ca6e5be7e023099110f64410bd2cfb47fc"
+    },
+    {
+      "category": "zone_master",
+      "zone_id": "jars",
+      "path": "zones/jars/master_1080x1920.webp",
+      "format": "RGB WebP",
+      "dimensions": [
+        1080,
+        1920
+      ],
+      "quality": 86,
+      "bytes": 282498,
+      "psnr_db": 39.61,
+      "sha256": "509404f6dcc11ba598baef579ac00319cc767d57e1a7eb33444f9b6057f16dbb"
+    },
+    {
+      "category": "zone_master",
+      "zone_id": "pond",
+      "path": "zones/pond/master_1080x1920.webp",
+      "format": "RGB WebP",
+      "dimensions": [
+        1080,
+        1920
+      ],
+      "quality": 86,
+      "bytes": 295696,
+      "psnr_db": 39.42,
+      "sha256": "0fbfcc45072757ab23fcd65805251d99e98e7208a9412b044117470bfc929dc5"
+    },
+    {
+      "category": "interactive_prop",
+      "zone_ref": "maru",
+      "label_ko": "꿀시루떡 1/4 (3/3)",
+      "path": "props/tteok_stage_01.webp",
+      "format": "RGBA WebP",
+      "dimensions": [
+        512,
+        512
+      ],
+      "quality": 88,
+      "bytes": 29948,
+      "halo_light": 0.0,
+      "halo_dark": 0.0,
+      "sha256": "1f17893364b801795e848f9d0b13118e07903b6d5ee0218248774a2eda83944f"
+    },
+    {
+      "category": "interactive_prop",
+      "zone_ref": "maru",
+      "label_ko": "꿀시루떡 2/4 (2/3)",
+      "path": "props/tteok_stage_02.webp",
+      "format": "RGBA WebP",
+      "dimensions": [
+        512,
+        512
+      ],
+      "quality": 88,
+      "bytes": 29310,
+      "halo_light": 0.0,
+      "halo_dark": 0.0,
+      "sha256": "a5a2646b12260ef4cef28233b3c8c6dd72bc84fb054890621114d7048e6b918a"
+    },
+    {
+      "category": "interactive_prop",
+      "zone_ref": "maru",
+      "label_ko": "꿀시루떡 3/4 (1/3)",
+      "path": "props/tteok_stage_03.webp",
+      "format": "RGBA WebP",
+      "dimensions": [
+        512,
+        512
+      ],
+      "quality": 88,
+      "bytes": 24072,
+      "halo_light": 0.0,
+      "halo_dark": 0.0,
+      "sha256": "6b2722355604fdcdf7de9618d2400a1f02cd50333e9d89875998b07c1ff5b86b"
+    },
+    {
+      "category": "interactive_prop",
+      "zone_ref": "maru",
+      "label_ko": "꿀시루떡 4/4 (빈접시)",
+      "path": "props/tteok_stage_04.webp",
+      "format": "RGBA WebP",
+      "dimensions": [
+        512,
+        512
+      ],
+      "quality": 88,
+      "bytes": 18834,
+      "halo_light": 0.0,
+      "halo_dark": 0.0,
+      "sha256": "8d82290f3ba7352a83e7aa9b7d1ca70252a909e96aafc716325dcc649dadf95c"
+    },
+    {
+      "category": "interactive_prop",
+      "zone_ref": "yard",
+      "label_ko": "곶감 1/4 (생감)",
+      "path": "props/persimmon_stage_01.webp",
+      "format": "RGBA WebP",
+      "dimensions": [
+        512,
+        512
+      ],
+      "quality": 88,
+      "bytes": 17408,
+      "halo_light": 0.0,
+      "halo_dark": 0.0,
+      "sha256": "54fb73ab7a23a6bbd2301c14b46c342cedd61abc286661d94609836bd92b66af"
+    },
+    {
+      "category": "interactive_prop",
+      "zone_ref": "yard",
+      "label_ko": "곶감 2/4 (반건)",
+      "path": "props/persimmon_stage_02.webp",
+      "format": "RGBA WebP",
+      "dimensions": [
+        512,
+        512
+      ],
+      "quality": 88,
+      "bytes": 18764,
+      "halo_light": 0.0,
+      "halo_dark": 0.0,
+      "sha256": "f341867d12e8842206b42ca7b228a70a2a70260b1573e74a9da29576aec58367"
+    },
+    {
+      "category": "interactive_prop",
+      "zone_ref": "yard",
+      "label_ko": "곶감 3/4 (쫀득)",
+      "path": "props/persimmon_stage_03.webp",
+      "format": "RGBA WebP",
+      "dimensions": [
+        512,
+        512
+      ],
+      "quality": 88,
+      "bytes": 20834,
+      "halo_light": 0.0,
+      "halo_dark": 0.0,
+      "sha256": "af6d1126f897a03e5ec26b022c02102e7c8fc79151e64ffd1494d917862db77d"
+    },
+    {
+      "category": "interactive_prop",
+      "zone_ref": "yard",
+      "label_ko": "곶감 4/4 (완성)",
+      "path": "props/persimmon_stage_04.webp",
+      "format": "RGBA WebP",
+      "dimensions": [
+        512,
+        512
+      ],
+      "quality": 88,
+      "bytes": 26420,
+      "halo_light": 0.0,
+      "halo_dark": 0.0,
+      "sha256": "be90842bc107e6da582d680c0e7a0c4b4ac62100c0a7558db63a2afc6fff97f9"
+    },
+    {
+      "category": "interactive_prop",
+      "zone_ref": "sarang",
+      "label_ko": "뭉실단 축음기",
+      "path": "props/gramophone.webp",
+      "format": "RGBA WebP",
+      "dimensions": [
+        512,
+        512
+      ],
+      "quality": 88,
+      "bytes": 28774,
+      "halo_light": 0.0,
+      "halo_dark": 0.0,
+      "sha256": "709b0d6a8711cd911b943835b2bdd53dd1a5c19bbde7d1efdfeb34c0813a12fe"
+    },
+    {
+      "category": "interactive_prop",
+      "zone_ref": "yard",
+      "label_ko": "황동 풍경",
+      "path": "props/brass_wind_chime.webp",
+      "format": "RGBA WebP",
+      "dimensions": [
+        512,
+        512
+      ],
+      "quality": 88,
+      "bytes": 17166,
+      "halo_light": 0.0,
+      "halo_dark": 0.0,
+      "sha256": "a3d5f8f743ccd294ec30c9b234b22ad433eb294df52a3748b518430624c8c477"
+    },
+    {
+      "category": "interactive_prop",
+      "zone_ref": "gate",
+      "label_ko": "여행 보자기",
+      "path": "props/bojagi_bundle.webp",
+      "format": "RGBA WebP",
+      "dimensions": [
+        512,
+        512
+      ],
+      "quality": 88,
+      "bytes": 46006,
+      "halo_light": 0.0,
+      "halo_dark": 0.0,
+      "sha256": "e64f66303452a7ed8c76d7b5ac2e815cc3afaf3536198e8af4a4236b00623c26"
+    },
+    {
+      "category": "interactive_prop",
+      "zone_ref": "maru",
+      "label_ko": "나무 빗솔",
+      "path": "props/wooden_brush.webp",
+      "format": "RGBA WebP",
+      "dimensions": [
+        512,
+        512
+      ],
+      "quality": 88,
+      "bytes": 16774,
+      "halo_light": 0.0,
+      "halo_dark": 0.0,
+      "sha256": "60049b6db2f0a980e6d7e59ee82043c66b74b9194542f8dea9f80852e3dff76b"
+    },
+    {
+      "category": "interactive_prop",
+      "zone_ref": "gate",
+      "label_ko": "대문 왼쪽 짝",
+      "path": "props/gate_leaf_left.webp",
+      "format": "RGBA WebP",
+      "dimensions": [
+        512,
+        512
+      ],
+      "quality": 88,
+      "bytes": 26170,
+      "halo_light": 0.0,
+      "halo_dark": 0.0,
+      "sha256": "81323fa9866ca275d4521220a6fcc85c24a09e9d68e24f31e74c93b764da6662"
+    },
+    {
+      "category": "interactive_prop",
+      "zone_ref": "gate",
+      "label_ko": "대문 오른쪽 짝",
+      "path": "props/gate_leaf_right.webp",
+      "format": "RGBA WebP",
+      "dimensions": [
+        512,
+        512
+      ],
+      "quality": 88,
+      "bytes": 24574,
+      "halo_light": 0.0,
+      "halo_dark": 0.0,
+      "sha256": "330e0ec4f00852383700bfb715451ff5b052c188321f5a07c84745b2412a3392"
+    },
+    {
+      "category": "interactive_prop",
+      "zone_ref": "maru",
+      "label_ko": "오트밀 방석",
+      "path": "props/oatmeal_bangseok.webp",
+      "format": "RGBA WebP",
+      "dimensions": [
+        512,
+        512
+      ],
+      "quality": 88,
+      "bytes": 21390,
+      "halo_light": 0.0,
+      "halo_dark": 0.0,
+      "sha256": "f9d55911552520efafcbb235d1fda9d1544345cef954b2f815bd7990884c73c2"
+    },
+    {
+      "category": "interactive_prop",
+      "zone_ref": "maru",
+      "label_ko": "기둥 나무패",
+      "path": "props/pillar_routine_plaque.webp",
+      "format": "RGBA WebP",
+      "dimensions": [
+        512,
+        512
+      ],
+      "quality": 88,
+      "bytes": 17212,
+      "halo_light": 0.0,
+      "halo_dark": 0.0,
+      "sha256": "9cc41710b26caf0aa01d9a8e6bb1778992fc522d5460daa13cab78b04a4d7c75"
+    },
+    {
+      "category": "friend_sprite",
+      "character_ko": "몽망이",
+      "resident_zone": "maru",
+      "recommended_1080_bbox_px": [
+        280,
+        240
+      ],
+      "relative_scale_label": "1.00W",
+      "path": "sprites/01_mongmangi.webp",
+      "format": "RGBA WebP",
+      "dimensions": [
+        512,
+        512
+      ],
+      "quality": 88,
+      "bytes": 24920,
+      "halo_light": 0.0,
+      "halo_dark": 0.0,
+      "sha256": "9394fe5fc1b22cd63bf7c4ee6ee83f4726c8256c794a95884a8484b6955cc26a"
+    },
+    {
+      "category": "friend_sprite",
+      "character_ko": "폭솜",
+      "resident_zone": "kitchen",
+      "recommended_1080_bbox_px": [
+        260,
+        307
+      ],
+      "relative_scale_label": "1.28H",
+      "path": "sprites/02_poksom.webp",
+      "format": "RGBA WebP",
+      "dimensions": [
+        512,
+        512
+      ],
+      "quality": 88,
+      "bytes": 22302,
+      "halo_light": 0.0,
+      "halo_dark": 0.0,
+      "sha256": "6bc4eb7c50cfaeb770ac70dc1c4ede5893e5edfbaf3ae1bc7a11285265cb127f"
+    },
+    {
+      "category": "friend_sprite",
+      "character_ko": "졸구",
+      "resident_zone": "sarang",
+      "recommended_1080_bbox_px": [
+        248,
+        216
+      ],
+      "relative_scale_label": "0.90H",
+      "path": "sprites/03_jolgu.webp",
+      "format": "RGBA WebP",
+      "dimensions": [
+        512,
+        512
+      ],
+      "quality": 88,
+      "bytes": 29368,
+      "halo_light": 0.0,
+      "halo_dark": 0.0,
+      "sha256": "92569899532e80f3d3611c6e598c9d26028f07258555a67e480771fb535960d6"
+    },
+    {
+      "category": "friend_sprite",
+      "character_ko": "뽀귄",
+      "resident_zone": "jars",
+      "recommended_1080_bbox_px": [
+        246,
+        264
+      ],
+      "relative_scale_label": "1.10H",
+      "path": "sprites/04_ppogwin.webp",
+      "format": "RGBA WebP",
+      "dimensions": [
+        512,
+        512
+      ],
+      "quality": 88,
+      "bytes": 32080,
+      "halo_light": 0.0,
+      "halo_dark": 0.0,
+      "sha256": "89582e6bd24d4f4ec1cb252e750c9b7f23e3e5da580d5dcfcbf63ea9019cb9f7"
+    },
+    {
+      "category": "friend_sprite",
+      "character_ko": "도톨령",
+      "resident_zone": "yard",
+      "recommended_1080_bbox_px": [
+        184,
+        204
+      ],
+      "relative_scale_label": "0.85H",
+      "path": "sprites/05_dotolryeong.webp",
+      "format": "RGBA WebP",
+      "dimensions": [
+        512,
+        512
+      ],
+      "quality": 88,
+      "bytes": 25294,
+      "halo_light": 0.0,
+      "halo_dark": 0.0,
+      "sha256": "324e1adda1ea73c4570f07238cc159c58df4bba4b8a903b941aed3494fbc07ca"
+    }
+  ]
+}

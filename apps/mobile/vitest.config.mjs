@@ -22,7 +22,7 @@ export default defineConfig({
         if (id.endsWith('v5FoleyRegistry.ts')) {
           return code.replace(/require\((['"][^'"]+\.m4a['"])\)/g, '$1');
         }
-        if (id.endsWith('dioramaR4Assets.ts')) {
+        if (id.endsWith('dioramaR4Assets.ts') || id.endsWith('v5HanokAssets.ts')) {
           return code.replace(/require\((['"][^'"]+\.(?:webp|png|jpg)['"])\)/g, '{ uri: $1 }');
         }
         return null;

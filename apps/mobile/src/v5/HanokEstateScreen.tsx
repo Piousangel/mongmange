@@ -6,7 +6,7 @@
 // - H-07: Horizontal Gesture.Pan() swipe navigation + accessible edge buttons (L-02 disabled at gate/pond).
 // - M-01 / M-05: Preserves trip.active across remounts & wires 30-day advanceStory engine.
 import React, { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import type { KeyValueStore } from '../raising';
 import { getEntitlementState, type EntitlementState } from './entitlements';
 import {
@@ -45,6 +45,7 @@ import { SkiaWeatherLayer } from './components/SkiaWeatherLayer';
 import { SlidingDoorTransition } from './components/SlidingDoorTransition';
 import { SafeGestureDetector, createSafePanGesture } from './components/gestureSafe';
 import { useSafeInsetsSafe } from './components/safeAreaSafe';
+import { getZoneBackdropLayers, getZoneWeatherWindowRect } from './v5HanokAssets';
 import type { V5QaFocusPanel } from './v5QaDeepLink';
 
 const WEATHER_DIAL_ITEMS: ReadonlyArray<{ readonly id: WeatherKind; readonly labelKo: string }> = [
@@ -151,11 +152,13 @@ export function HanokEstateScreen({
     [activeZone, navigateTo],
   );
 
-  // H-07: Horizontal swipe left/right between adjacent Hanok rooms
+  // H-07 + C2: Horizontal swipe left/right between adjacent Hanok rooms (.runOnJS(true) + failOffsetY so ScrollView scrolls smoothly)
   const roomSwipeGesture = useMemo(
     () =>
       createSafePanGesture({
         minDistance: 24,
+        activeOffsetX: [-24, 24],
+        failOffsetY: [-18, 18],
         onEnd: (ev) => {
           if (ev.translationX >= 48) {
             handleStep('west');
@@ -182,6 +185,8 @@ export function HanokEstateScreen({
   }, [entitlements, saveState, updateSaveState]);
 
   const currentSpec = getHanokZone(activeZone);
+  const currentLayers = getZoneBackdropLayers(activeZone);
+  const zoneWindowRect = getZoneWeatherWindowRect(activeZone, dims.width, dims.height);
   const lockedSpec = previewLockedZone ? getHanokZone(previewLockedZone) : null;
   const isAtWestEdge = activeZone === HANOK_ZONE_ORDER[0];
   const isAtEastEdge = activeZone === HANOK_ZONE_ORDER[HANOK_ZONE_ORDER.length - 1];
@@ -200,6 +205,8 @@ export function HanokEstateScreen({
           characterId={zone.owner}
           viewportWidth={dims.width}
           whisperText={whisper ?? formatZoneDefaultWhisper(zone.labelKo)}
+          showBangseok={zone.id === 'maru'}
+          showBrushProp={zone.id === 'maru'}
           onPet={() => setWhisper(HANOK_LEXICON.petWhisper)}
           onBrush={() => setWhisper(HANOK_LEXICON.brushWhisper)}
         />
@@ -323,19 +330,48 @@ export function HanokEstateScreen({
   return (
     <SafeGestureDetector gesture={roomSwipeGesture}>
       <View testID="hanok-estate-screen" style={[styles.root, { backgroundColor: currentSpec.accentBg }]}>
+        {/* 3-Layer Hanok Sandwich for cutout zones (maru/kitchen/sarang/gate): L0 exterior -> SkiaWeatherLayer -> L1 opaque architecture cutout */}
+        {currentLayers.hasCutout && currentLayers.l0 ? (
+          <Image
+            testID="hanok-layer-l0"
+            source={currentLayers.l0}
+            resizeMode="cover"
+            style={styles.backdropLayerL0}
+          />
+        ) : (
+          <Image
+            testID="hanok-layer-master"
+            source={currentLayers.master}
+            resizeMode="cover"
+            style={styles.backdropLayerL0}
+          />
+        )}
+
         <SkiaWeatherLayer
           weather={displayWeather}
           isIndoor={currentSpec.isIndoor}
           lowTierGpu={lowTierGpu}
           viewportWidth={dims.width}
           viewportHeight={dims.height}
+          windowRect={currentSpec.isIndoor ? zoneWindowRect : undefined}
         />
 
-        <MiniFloorplan
-          activeZone={activeZone}
-          entitlements={entitlements}
-          onSelectZone={navigateTo}
-        />
+        {currentLayers.hasCutout && currentLayers.l1 ? (
+          <Image
+            testID="hanok-layer-l1"
+            source={currentLayers.l1}
+            resizeMode="cover"
+            style={styles.backdropLayerL1}
+          />
+        ) : null}
+
+        <View style={styles.floorplanLayer}>
+          <MiniFloorplan
+            activeZone={activeZone}
+            entitlements={entitlements}
+            onSelectZone={navigateTo}
+          />
+        </View>
 
         {/* Strictly 1 mounted zone at a time */}
         <View
@@ -441,6 +477,29 @@ const styles = StyleSheet.create({
   root: {
     flex: 1,
   },
+  backdropLayerL0: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    width: '100%',
+    height: '100%',
+    zIndex: 1,
+  },
+  backdropLayerL1: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    width: '100%',
+    height: '100%',
+    zIndex: 3,
+  },
+  floorplanLayer: {
+    zIndex: 12,
+  },
   stage: {
     flex: 1,
     justifyContent: 'space-between',
@@ -449,6 +508,11 @@ const styles = StyleSheet.create({
   },
   zoneHeader: {
     alignItems: 'center',
+    alignSelf: 'center',
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 14,
+    backgroundColor: 'rgba(251, 246, 236, 0.84)',
     gap: 2,
   },
   headerTopRow: {

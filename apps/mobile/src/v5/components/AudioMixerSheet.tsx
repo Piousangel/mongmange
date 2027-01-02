@@ -1,6 +1,6 @@
 // v5.0 Sarang Gramophone BGM & 5-Weather ASMR Mixer (H-02 continuous playback, M-03 all 6 tracks + 4-channel controls, H-06 >=44dp)
 import React, { useCallback, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { V5_BGM_TITLES_KO } from '../../i18n/v5Copy';
 import {
   V5_AUDIO_CODEC,
@@ -21,6 +21,7 @@ import {
   formatStemA11yLabel,
 } from '../lexicon';
 import type { WeatherKind } from '../types';
+import { getPropSource } from '../v5HanokAssets';
 import { useSafeInsetsSafe } from './safeAreaSafe';
 
 export interface V5BgmTrackSlot {
@@ -141,12 +142,22 @@ export function AudioMixerSheet({
       testID="audio-mixer-sheet"
       style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) }]}
     >
-      <Text style={styles.title}>{HANOK_LEXICON.audioMixerTitle}</Text>
-      <Text style={styles.subtitle}>
-        {entitlements.canUseMultiWeatherMixer
-          ? HANOK_LEXICON.mixerMultiHint
-          : HANOK_LEXICON.mixerSingleHint}
-      </Text>
+      <View style={styles.headerRow}>
+        <Image
+          testID="audio-mixer-prop-gramophone"
+          source={getPropSource('gramophone')}
+          resizeMode="contain"
+          style={styles.gramophoneImage}
+        />
+        <View style={styles.headerTextWrap}>
+          <Text style={styles.title}>{HANOK_LEXICON.audioMixerTitle}</Text>
+          <Text style={styles.subtitle}>
+            {entitlements.canUseMultiWeatherMixer
+              ? HANOK_LEXICON.mixerMultiHint
+              : HANOK_LEXICON.mixerSingleHint}
+          </Text>
+        </View>
+      </View>
 
       {/* M-03: All 6 BGM tracks visible without .slice(0,4) truncation */}
       <View style={styles.section}>
@@ -252,10 +263,23 @@ const styles = StyleSheet.create({
     paddingTop: 14,
     paddingHorizontal: 14,
     borderRadius: 16,
-    backgroundColor: 'rgba(251, 246, 236, 0.95)',
+    backgroundColor: 'rgba(251, 246, 236, 0.9)',
     borderWidth: 1,
     borderColor: 'rgba(139, 104, 71, 0.3)',
     gap: 10,
+  },
+  headerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  gramophoneImage: {
+    width: 48,
+    height: 48,
+  },
+  headerTextWrap: {
+    flex: 1,
+    gap: 2,
   },
   title: {
     fontSize: 15,

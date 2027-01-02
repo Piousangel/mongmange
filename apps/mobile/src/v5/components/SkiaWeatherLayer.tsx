@@ -288,7 +288,7 @@ const styles = StyleSheet.create({
     right: 0,
     bottom: 0,
     left: 0,
-    zIndex: 5,
+    zIndex: 2,
   },
   windowClip: {
     position: 'absolute',

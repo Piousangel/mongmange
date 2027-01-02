@@ -61,6 +61,7 @@ vi.mock('react-native', () => {
         children as React.ReactNode,
       );
   return {
+    Image: mk('img'),
     View: mk('div'),
     Text: mk('span'),
     TextInput: mk('input'),
@@ -124,13 +125,23 @@ describe('v5.0 Task 4 — 7-Zone Hanok Router, Mini-Floorplan & Sliding-Door Tra
     );
     const mountedZones = htmlMaru.match(/data-testid="hanok-zone-mounted-[a-z]+"/g) ?? [];
     expect(mountedZones).toEqual(['data-testid="hanok-zone-mounted-maru"']);
+    // 3-layer cutout sandwich for indoor maru: L0 -> SkiaWeatherLayer -> L1
+    expect(htmlMaru.indexOf('data-testid="hanok-layer-l0"')).toBeGreaterThan(-1);
+    expect(htmlMaru.indexOf('data-testid="skia-weather-layer"')).toBeGreaterThan(
+      htmlMaru.indexOf('data-testid="hanok-layer-l0"'),
+    );
+    expect(htmlMaru.indexOf('data-testid="hanok-layer-l1"')).toBeGreaterThan(
+      htmlMaru.indexOf('data-testid="skia-weather-layer"'),
+    );
 
-    // Switch to yard: strictly 1 mounted zone (yard) and maru unmounted
+    // Switch to yard: strictly 1 mounted zone (yard) and maru unmounted + exterior master backdrop
     const htmlYard = renderToStaticMarkup(
       React.createElement(HanokEstateScreen, { initialZone: 'yard', entitlements: freeEnt }),
     );
     const mountedYard = htmlYard.match(/data-testid="hanok-zone-mounted-[a-z]+"/g) ?? [];
     expect(mountedYard).toEqual(['data-testid="hanok-zone-mounted-yard"']);
+    expect(htmlYard).toContain('data-testid="hanok-layer-master"');
+    expect(htmlYard).not.toContain('data-testid="hanok-layer-l1"');
 
     // Adjacent west/east stepping
     expect(getAdjacentZone('maru', 'west')).toBe('yard');

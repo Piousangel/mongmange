@@ -1,6 +1,6 @@
 // v5.0 Wooden Double-Door Gate Departure Action (~3.4s total, M-01 clean side-effect & trip persistence)
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { V5_GATE_CAPTIONS_KO } from '../../i18n/v5Copy';
 import { playFoley } from '../../audio/v5FoleyRegistry';
 import {
@@ -11,6 +11,7 @@ import {
 } from '../../ui/motion/reanimatedSafe';
 import { HANOK_LEXICON } from '../lexicon';
 import type { V5CompanionId, V5TripState } from '../types';
+import { getPropSource } from '../v5HanokAssets';
 
 export type GateDepartureBeat = 0 | 1 | 2 | 3;
 
@@ -119,20 +120,46 @@ export function GateDepartureAction({
     setState(next);
   }, [state]);
 
-  const leftDoorStyle = useSafeAnimatedStyle(() => ({
-    transform: [{ translateX: doorOpen.value * -28 }],
-  }));
+  const leftDoorStyle = useSafeAnimatedStyle(() => {
+    'worklet';
+    return {
+      transform: [{ translateX: doorOpen.value * -28 }],
+    };
+  });
 
-  const rightDoorStyle = useSafeAnimatedStyle(() => ({
-    transform: [{ translateX: doorOpen.value * 28 }],
-  }));
+  const rightDoorStyle = useSafeAnimatedStyle(() => {
+    'worklet';
+    return {
+      transform: [{ translateX: doorOpen.value * 28 }],
+    };
+  });
 
   return (
     <View testID="gate-departure-action" style={styles.card}>
       <Text style={styles.title}>{HANOK_LEXICON.gateDepartureTitle}</Text>
-      <View style={styles.gateFrame}>
-        <ReanimatedView testID="gate-door-left" style={[styles.doorLeaf, leftDoorStyle]} />
-        <ReanimatedView testID="gate-door-right" style={[styles.doorLeaf, rightDoorStyle]} />
+      <View style={styles.propStageRow}>
+        <View style={styles.gateFrame}>
+          <ReanimatedView testID="gate-door-left" style={[styles.doorLeaf, leftDoorStyle]}>
+            <Image
+              source={getPropSource('gate_leaf_left')}
+              resizeMode="contain"
+              style={styles.doorImage}
+            />
+          </ReanimatedView>
+          <ReanimatedView testID="gate-door-right" style={[styles.doorLeaf, rightDoorStyle]}>
+            <Image
+              source={getPropSource('gate_leaf_right')}
+              resizeMode="contain"
+              style={styles.doorImage}
+            />
+          </ReanimatedView>
+        </View>
+        <Image
+          testID="gate-prop-bojagi-bundle"
+          source={getPropSource('bojagi_bundle')}
+          resizeMode="contain"
+          style={styles.bojagiImage}
+        />
       </View>
       <Text style={styles.caption}>
         {GATE_CAPTION_KO[state.beat]}
@@ -160,7 +187,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 14,
     borderRadius: 16,
-    backgroundColor: 'rgba(251, 246, 236, 0.92)',
+    backgroundColor: 'rgba(251, 246, 236, 0.88)',
     borderWidth: 1,
     borderColor: 'rgba(139, 104, 71, 0.3)',
     gap: 8,
@@ -170,23 +197,33 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#3B2B1B',
   },
+  propStageRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+  },
   gateFrame: {
-    width: 112,
-    height: 58,
+    width: 136,
+    height: 82,
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    gap: 2,
-    backgroundColor: '#D6E2E8',
-    borderRadius: 8,
+    backgroundColor: 'rgba(214, 226, 232, 0.55)',
+    borderRadius: 10,
     overflow: 'hidden',
   },
   doorLeaf: {
-    width: 52,
-    height: 56,
-    backgroundColor: '#7E5736',
-    borderWidth: 1,
-    borderColor: '#4A311D',
+    width: 64,
+    height: 78,
+  },
+  doorImage: {
+    width: '100%',
+    height: '100%',
+  },
+  bojagiImage: {
+    width: 58,
+    height: 58,
   },
   caption: {
     fontSize: 13,

@@ -47,6 +47,11 @@ export function SlidingDoorTransition({
   const safeDuration = clampDoorTransitionMs(durationMs);
   const halfDuration = Math.round(safeDuration / 2);
   const progress = useSafeSharedValue(active ? 1 : 0);
+  const halfWidthSv = useSafeSharedValue(halfWidth);
+
+  useEffect(() => {
+    halfWidthSv.value = halfWidth;
+  }, [halfWidth, halfWidthSv]);
 
   useEffect(() => {
     if (!active) {
@@ -69,15 +74,21 @@ export function SlidingDoorTransition({
     };
   }, [active, halfDuration, safeDuration, onTransitionComplete, progress]);
 
-  const leftLeafStyle = useSafeAnimatedStyle(() => ({
-    opacity: progress.value,
-    transform: [{ translateX: (1 - progress.value) * -halfWidth }],
-  }));
+  const leftLeafStyle = useSafeAnimatedStyle(() => {
+    'worklet';
+    return {
+      opacity: progress.value,
+      transform: [{ translateX: (1 - progress.value) * -halfWidthSv.value }],
+    };
+  });
 
-  const rightLeafStyle = useSafeAnimatedStyle(() => ({
-    opacity: progress.value,
-    transform: [{ translateX: (1 - progress.value) * halfWidth }],
-  }));
+  const rightLeafStyle = useSafeAnimatedStyle(() => {
+    'worklet';
+    return {
+      opacity: progress.value,
+      transform: [{ translateX: (1 - progress.value) * halfWidthSv.value }],
+    };
+  });
 
   if (!active) return null;
 

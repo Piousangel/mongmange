@@ -1,10 +1,11 @@
 // v5.0 Honey Sirutteok 4-Beat Eating Animation (~2.8s total)
 // Beat 0: plate lands (ceramic_clink) -> Beat 1: mongmang approaches -> Beat 2: bites shrink 1/3..empty (soft_nibble) -> Beat 3: satisfied pat & smile -> done
 import React, { useCallback, useEffect, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { V5_SIRUTTEOK_CAPTIONS_KO } from '../../i18n/v5Copy';
 import { playFoley, stopFoley } from '../../audio/v5FoleyRegistry';
 import { HANOK_LEXICON } from '../lexicon';
+import { getTteokStageSource } from '../v5HanokAssets';
 import {
   ReanimatedView,
   safeWithSpring,
@@ -66,7 +67,7 @@ export function HoneySirutteokAction({
   }, []);
 
   useEffect(() => {
-    const targetScale = beat === 0 ? 1 : beat === 1 ? 0.95 : beat === 2 ? 0.52 : beat === 3 ? 0.18 : 0;
+    const targetScale = beat === 0 ? 1 : beat === 1 ? 0.98 : beat === 2 ? 0.96 : beat === 3 ? 0.94 : 0.92;
     cakeScale.value = safeWithSpring(targetScale, { damping: 14, stiffness: 200 });
     if (beat === 'done') {
       onComplete?.();
@@ -94,15 +95,25 @@ export function HoneySirutteokAction({
     setBeat(next);
   }, [beat, triggerBeatFoley]);
 
-  const cakeAnimStyle = useSafeAnimatedStyle(() => ({
-    transform: [{ scale: cakeScale.value }],
-  }));
+  const cakeAnimStyle = useSafeAnimatedStyle(() => {
+    'worklet';
+    return {
+      transform: [{ scale: cakeScale.value }],
+    };
+  });
 
   return (
     <View testID="honey-sirutteok-action" style={styles.card}>
       <Text style={styles.title}>{HANOK_LEXICON.sirutteokTitle}</Text>
       <View style={styles.plate}>
-        <ReanimatedView testID="honey-sirutteok-portion" style={[styles.riceCake, cakeAnimStyle]} />
+        <ReanimatedView testID="honey-sirutteok-portion" style={[styles.tteokWrap, cakeAnimStyle]}>
+          <Image
+            testID="honey-sirutteok-prop-image"
+            source={getTteokStageSource(beat)}
+            resizeMode="contain"
+            style={styles.tteokImage}
+          />
+        </ReanimatedView>
       </View>
       <Text style={styles.caption}>
         {BEAT_CAPTION_KO[beat]}
@@ -129,7 +140,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 14,
     borderRadius: 16,
-    backgroundColor: 'rgba(251, 246, 236, 0.92)',
+    backgroundColor: 'rgba(251, 246, 236, 0.88)',
     borderWidth: 1,
     borderColor: 'rgba(139, 104, 71, 0.3)',
     gap: 8,
@@ -140,20 +151,20 @@ const styles = StyleSheet.create({
     color: '#3B2B1B',
   },
   plate: {
-    width: 84,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: '#C8A567',
+    width: 108,
+    height: 92,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  riceCake: {
-    width: 46,
-    height: 28,
-    borderRadius: 8,
-    backgroundColor: '#6D4326',
-    borderTopWidth: 5,
-    borderTopColor: '#E5B45B',
+  tteokWrap: {
+    width: 96,
+    height: 88,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  tteokImage: {
+    width: '100%',
+    height: '100%',
   },
   caption: {
     fontSize: 13,

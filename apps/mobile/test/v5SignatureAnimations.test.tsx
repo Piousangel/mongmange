@@ -49,6 +49,7 @@ vi.mock('react-native', () => {
         children as React.ReactNode,
       );
   return {
+    Image: mk('img'),
     View: mk('div'),
     Text: mk('span'),
     Pressable: mk('button'),

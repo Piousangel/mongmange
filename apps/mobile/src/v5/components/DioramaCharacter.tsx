@@ -1,6 +1,6 @@
-// v5.0 Miniature Diorama Character (24–28% Screen Width Scale, 1-Line <=14sp Whisper, 도톨령 Acorn Hat Canon, H-06/H-07)
+// v5.0 Miniature Diorama Character (24–28% Screen Width Scale, 1-Line <=14sp Whisper, Transparent 5-Friend Sprites + C1 Worklets)
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { playFoley } from '../../audio/v5FoleyRegistry';
 import { V5_CHARACTER_NAMES_KO } from '../../i18n/v5Copy';
 import { useLater } from '../../lib/useLater';
@@ -13,6 +13,7 @@ import {
 } from '../../ui/motion/reanimatedSafe';
 import { formatPetA11yLabel } from '../lexicon';
 import type { V5CharacterId } from '../types';
+import { getFriendSpriteSource, getPropSource } from '../v5HanokAssets';
 import { SafeGestureDetector, createSafePanGesture } from './gestureSafe';
 
 export const DIORAMA_SCALE_MIN_RATIO = 0.24 as const;
@@ -59,6 +60,8 @@ export interface DioramaCharacterProps {
   readonly viewportWidth?: number;
   readonly scaleRatio?: number;
   readonly whisperText?: string | null;
+  readonly showBangseok?: boolean;
+  readonly showBrushProp?: boolean;
   readonly onPet?: () => void;
   readonly onBrush?: () => void;
 }
@@ -68,12 +71,15 @@ export function DioramaCharacter({
   viewportWidth = 360,
   scaleRatio = DIORAMA_SCALE_DEFAULT_RATIO,
   whisperText = null,
+  showBangseok = false,
+  showBrushProp = false,
   onPet,
   onBrush,
 }: DioramaCharacterProps) {
   const charWidth = computeDioramaCharacterWidth(viewportWidth, scaleRatio);
   const charHeight = Math.round(charWidth * 1.15);
   const meta = CHARACTER_META[characterId];
+  const spriteSource = getFriendSpriteSource(characterId);
   const squash = useSafeSharedValue(1);
   const whisperOpacity = useSafeSharedValue(whisperText ? 1 : 0);
   const [activeWhisper, setActiveWhisper] = useState<string | null>(whisperText);
@@ -110,7 +116,7 @@ export function DioramaCharacter({
     }, 200);
   }, [later, onBrush, squash]);
 
-  // H-07: Continuous rub/pet & brush-drag gesture via react-native-gesture-handler
+  // H-07 + C2: Continuous rub/pet & brush-drag gesture via react-native-gesture-handler (.runOnJS(true))
   const rubAndBrushGesture = useMemo(
     () =>
       createSafePanGesture({
@@ -130,61 +136,90 @@ export function DioramaCharacter({
     [handleBrushLongPress, handlePetPress, squash],
   );
 
-  const bodyAnimStyle = useSafeAnimatedStyle(() => ({
-    transform: [{ scaleY: squash.value }, { scaleX: 2 - squash.value }],
-  }));
+  // C1: Explicit 'worklet'; directive required for Reanimated 4.7.1 + Worklets 0.13.0 on Bridgeless RN
+  // Art Lock: scaleX is strictly positive (never flipped horizontally, preserving Poksom's viewer-left folded ear)
+  const bodyAnimStyle = useSafeAnimatedStyle(() => {
+    'worklet';
+    const positiveScaleX = 2 - squash.value > 0.85 ? 2 - squash.value : 0.85;
+    return {
+      transform: [{ scaleY: squash.value }, { scaleX: positiveScaleX }],
+    };
+  });
 
-  const whisperAnimStyle = useSafeAnimatedStyle(() => ({
-    opacity: whisperOpacity.value,
-  }));
+  const whisperAnimStyle = useSafeAnimatedStyle(() => {
+    'worklet';
+    return {
+      opacity: whisperOpacity.value,
+    };
+  });
 
   return (
     <View style={styles.wrap}>
-      <SafeGestureDetector gesture={rubAndBrushGesture}>
-        <Pressable
-          testID={`diorama-character-${characterId}`}
-          accessibilityRole="button"
-          accessibilityLabel={formatPetA11yLabel(meta.labelKo)}
-          hitSlop={8}
-          onPress={handlePetPress}
-          onLongPress={handleBrushLongPress}
-          style={[styles.touchBox, { width: charWidth, height: charHeight }]}
-        >
-          <ReanimatedView
-            style={[
-              styles.avatarFigure,
-              {
-                width: charWidth,
-                height: charHeight,
-                backgroundColor: meta.bodyHex,
-              },
-              bodyAnimStyle,
-            ]}
+      <View style={styles.stageRow}>
+        <SafeGestureDetector gesture={rubAndBrushGesture}>
+          <Pressable
+            testID={`diorama-character-${characterId}`}
+            accessibilityRole="button"
+            accessibilityLabel={formatPetA11yLabel(meta.labelKo)}
+            hitSlop={8}
+            onPress={handlePetPress}
+            onLongPress={handleBrushLongPress}
+            style={[styles.touchBox, { width: charWidth, height: charHeight }]}
           >
-            {characterId === 'dotolryeong' && (
-              <View
-                testID="dotolryeong-acorn-hat"
+            {showBangseok && (
+              <Image
+                testID="diorama-prop-oatmeal-bangseok"
+                source={getPropSource('oatmeal_bangseok')}
+                resizeMode="contain"
                 style={[
-                  styles.acornHat,
-                  {
-                    backgroundColor: DOTOLRYEONG_VISUAL_CANON.hatPrimaryHex,
-                    borderBottomColor: DOTOLRYEONG_VISUAL_CANON.hatRimHex,
-                  },
+                  styles.bangseokImage,
+                  { width: Math.round(charWidth * 1.18), height: Math.round(charWidth * 0.48) },
                 ]}
-              >
-                <View
-                  style={[
-                    styles.acornHatRim,
-                    { backgroundColor: DOTOLRYEONG_VISUAL_CANON.hatRimHex },
-                  ]}
-                />
-              </View>
+              />
             )}
-          </ReanimatedView>
-        </Pressable>
-      </SafeGestureDetector>
 
-      {/* H-06: Name tag placed OUTSIDE clipped figure box with maxFontSizeMultiplier so 360dp x 2.0x never clips */}
+            <ReanimatedView
+              style={[
+                spriteSource ? styles.spriteFigure : styles.fallbackAvatarFigure,
+                {
+                  width: charWidth,
+                  height: charHeight,
+                  ...(spriteSource ? undefined : { backgroundColor: meta.bodyHex }),
+                },
+                bodyAnimStyle,
+              ]}
+            >
+              {spriteSource ? (
+                <Image
+                  testID={`diorama-sprite-${characterId}`}
+                  source={spriteSource}
+                  resizeMode="contain"
+                  style={styles.spriteImage}
+                />
+              ) : null}
+            </ReanimatedView>
+          </Pressable>
+        </SafeGestureDetector>
+
+        {showBrushProp && (
+          <Pressable
+            testID="diorama-prop-wooden-brush"
+            accessibilityRole="button"
+            accessibilityLabel={formatPetA11yLabel(meta.labelKo)}
+            hitSlop={6}
+            onPress={handleBrushLongPress}
+            style={styles.brushBadge}
+          >
+            <Image
+              source={getPropSource('wooden_brush')}
+              resizeMode="contain"
+              style={styles.brushImage}
+            />
+          </Pressable>
+        )}
+      </View>
+
+      {/* H-06: Name tag placed OUTSIDE figure box with maxFontSizeMultiplier so 360dp x 2.0x never clips */}
       <View testID="diorama-character-nametag" style={styles.nameTagPill}>
         <Text style={styles.nameTag} maxFontSizeMultiplier={1.25}>
           {meta.labelKo}
@@ -213,11 +248,29 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
   },
+  stageRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+    gap: 8,
+  },
   touchBox: {
     alignItems: 'center',
-    justifyContent: 'center',
+    justifyContent: 'flex-end',
   },
-  avatarFigure: {
+  bangseokImage: {
+    position: 'absolute',
+    bottom: -10,
+  },
+  spriteFigure: {
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+  },
+  spriteImage: {
+    width: '100%',
+    height: '100%',
+  },
+  fallbackAvatarFigure: {
     borderRadius: 28,
     alignItems: 'center',
     justifyContent: 'flex-end',
@@ -225,26 +278,26 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(74, 54, 35, 0.25)',
     overflow: 'hidden',
   },
-  acornHat: {
-    position: 'absolute',
-    top: 0,
-    left: 6,
-    right: 6,
-    height: 26,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    borderBottomWidth: 1,
-    justifyContent: 'flex-end',
+  brushBadge: {
+    minWidth: 44,
+    minHeight: 44,
+    padding: 4,
+    borderRadius: 22,
+    backgroundColor: 'rgba(251, 246, 236, 0.84)',
+    borderWidth: 1,
+    borderColor: 'rgba(139, 104, 71, 0.3)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  acornHatRim: {
-    width: '100%',
-    height: 4,
+  brushImage: {
+    width: 34,
+    height: 34,
   },
   nameTagPill: {
     paddingHorizontal: 10,
     paddingVertical: 3,
     borderRadius: 10,
-    backgroundColor: 'rgba(43, 38, 35, 0.72)',
+    backgroundColor: 'rgba(43, 38, 35, 0.78)',
   },
   nameTag: {
     fontSize: 12,
@@ -256,7 +309,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 4,
     borderRadius: 12,
-    backgroundColor: 'rgba(54, 41, 29, 0.72)',
+    backgroundColor: 'rgba(54, 41, 29, 0.8)',
   },
   whisperText: {
     fontSize: 13,

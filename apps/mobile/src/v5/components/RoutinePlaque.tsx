@@ -3,11 +3,12 @@
 // - M-02: rewardedTodayIds daily 1x guard prevents toggle-spam warmth farming.
 // - 0% harsh streak reset or punishment on missed days (warmthPoints are always preserved).
 import React, { useCallback, useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { V5_FIXED_ROUTINE_LABELS_KO } from '../../i18n/v5Copy';
 import { playFoley } from '../../audio/v5FoleyRegistry';
 import { HANOK_LEXICON } from '../lexicon';
 import type { V5RoutineState } from '../types';
+import { getPropSource } from '../v5HanokAssets';
 import { useSafeInsetsSafe } from './safeAreaSafe';
 
 export const MAX_CUSTOM_ROUTINES = 3 as const;
@@ -130,7 +131,15 @@ export function RoutinePlaque({ routines, onChangeRoutines }: RoutinePlaqueProps
       style={[styles.plaque, { paddingBottom: Math.max(12, Math.min(insets.bottom, 24)) }]}
     >
       <View style={styles.headerRow}>
-        <Text style={styles.title}>{HANOK_LEXICON.routinePlaqueTitle}</Text>
+        <View style={styles.titleRow}>
+          <Image
+            testID="routine-prop-pillar-plaque"
+            source={getPropSource('pillar_routine_plaque')}
+            resizeMode="contain"
+            style={styles.plaqueIcon}
+          />
+          <Text style={styles.title}>{HANOK_LEXICON.routinePlaqueTitle}</Text>
+        </View>
         <Text testID="routine-warmth-points" style={styles.warmthText}>
           {`${HANOK_LEXICON.warmthUnitPrefix}${routines.warmthPoints}`}
         </Text>
@@ -209,7 +218,7 @@ const styles = StyleSheet.create({
     width: '100%',
     padding: 12,
     borderRadius: 14,
-    backgroundColor: 'rgba(244, 232, 212, 0.94)',
+    backgroundColor: 'rgba(244, 232, 212, 0.9)',
     borderWidth: 1,
     borderColor: '#9A744F',
     gap: 8,
@@ -218,6 +227,17 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 8,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    flexShrink: 1,
+  },
+  plaqueIcon: {
+    width: 30,
+    height: 36,
   },
   title: {
     fontSize: 14,

@@ -1,10 +1,11 @@
 // v5.0 4-Stage Persimmon Drying Rack & Rain-Rescue Downward Swipe (H-05 daily 1x guard, H-06/H-07)
 import React, { useCallback, useMemo } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { V5_PERSIMMON_STAGE_LABELS_KO } from '../../i18n/v5Copy';
 import { playFoley } from '../../audio/v5FoleyRegistry';
 import { HANOK_LEXICON } from '../lexicon';
 import type { V5PersimmonState, WeatherKind } from '../types';
+import { getPersimmonStageSource, getPropSource } from '../v5HanokAssets';
 import { getPersimmonDryMultiplier } from '../weatherService';
 import { SafeGestureDetector, createSafePanGesture } from './gestureSafe';
 
@@ -107,11 +108,13 @@ export function PersimmonRack({
     onChangePersimmon(rescuePersimmonsFromRain(persimmon, isRaining, activeDayKey));
   }, [activeDayKey, canRescue, isRaining, onChangePersimmon, persimmon]);
 
-  // H-07: Downward swipe pulls hanging persimmons into basket during rain
+  // H-07 + C2: Downward swipe pulls hanging persimmons into basket during rain
   const rescueSwipeGesture = useMemo(
     () =>
       createSafePanGesture({
         minDistance: 12,
+        activeOffsetY: [16, 16],
+        failOffsetX: [-24, 24],
         onEnd: (ev) => {
           if (ev.translationY >= 36) {
             handleRainRescue();
@@ -125,6 +128,20 @@ export function PersimmonRack({
     <SafeGestureDetector gesture={rescueSwipeGesture}>
       <View testID="persimmon-rack" style={styles.card}>
         <Text style={styles.title}>{HANOK_LEXICON.persimmonTitle}</Text>
+        <View style={styles.propRow}>
+          <Image
+            testID="persimmon-stage-prop-image"
+            source={getPersimmonStageSource(persimmon.stage)}
+            resizeMode="contain"
+            style={styles.persimmonImage}
+          />
+          <Image
+            testID="yard-prop-brass-wind-chime"
+            source={getPropSource('brass_wind_chime')}
+            resizeMode="contain"
+            style={styles.chimeImage}
+          />
+        </View>
         <Text style={styles.stageText}>
           {PERSIMMON_STAGE_LABELS[persimmon.stage]} ({Math.round(persimmon.dryingProgress)}%)
         </Text>
@@ -154,10 +171,24 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 14,
     borderRadius: 16,
-    backgroundColor: 'rgba(251, 246, 236, 0.92)',
+    backgroundColor: 'rgba(251, 246, 236, 0.88)',
     borderWidth: 1,
     borderColor: 'rgba(139, 104, 71, 0.3)',
     gap: 8,
+  },
+  propRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+  },
+  persimmonImage: {
+    width: 84,
+    height: 84,
+  },
+  chimeImage: {
+    width: 56,
+    height: 68,
   },
   title: {
     fontSize: 14,
