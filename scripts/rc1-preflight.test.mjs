@@ -264,16 +264,23 @@ describe('위반 변이 탐지(그럴듯한 회귀를 놓치지 않는다)', () 
       const storeAssets = path.join(tmp, 'docs/release/store-assets');
       mkdirSync(mobileAssets, { recursive: true });
       mkdirSync(storeAssets, { recursive: true });
+      const appJson = readJson('apps/mobile/app.json');
+      const expo = appJson.expo;
+      const writeAsset = (rel, png) => {
+        const dest = path.resolve(tmp, 'apps/mobile', rel);
+        mkdirSync(path.dirname(dest), { recursive: true });
+        writeFileSync(dest, png);
+      };
       // RGBA(colorType 6) 1024×1024 iOS 아이콘 → Apple 제출 거절 위험 탐지
-      writeFileSync(path.join(mobileAssets, 'icon.png'), makeFakePng({ width: 1024, height: 1024, colorType: 6 }));
-      writeFileSync(path.join(mobileAssets, 'android-icon-foreground.png'), makeFakePng({ width: 1024, height: 1024, colorType: 6 }));
-      writeFileSync(path.join(mobileAssets, 'android-icon-background.png'), makeFakePng({ width: 1024, height: 1024, colorType: 6 }));
-      writeFileSync(path.join(mobileAssets, 'android-icon-monochrome.png'), makeFakePng({ width: 1024, height: 1024, colorType: 6 }));
-      writeFileSync(path.join(mobileAssets, 'favicon.png'), makeFakePng({ width: 48, height: 48, colorType: 6 }));
+      writeAsset(expo.icon, makeFakePng({ width: 1024, height: 1024, colorType: 6 }));
+      writeAsset(expo.android.adaptiveIcon.foregroundImage, makeFakePng({ width: 1024, height: 1024, colorType: 6 }));
+      writeAsset(expo.android.adaptiveIcon.backgroundImage, makeFakePng({ width: 1024, height: 1024, colorType: 6 }));
+      writeAsset(expo.android.adaptiveIcon.monochromeImage, makeFakePng({ width: 1024, height: 1024, colorType: 6 }));
+      writeAsset(expo.web.favicon, makeFakePng({ width: 48, height: 48, colorType: 6 }));
       writeFileSync(path.join(mobileAssets, 'notification-icon.png'), makeFakePng({ width: 96, height: 96, colorType: 6 }));
       writeFileSync(path.join(storeAssets, 'play-icon-512.png'), makeFakePng({ width: 256, height: 256, colorType: 2 }));
       // play-feature-1024x500.png 고의 누락
-      const r = checkStoreAssets(tmp, readJson('apps/mobile/app.json'));
+      const r = checkStoreAssets(tmp, appJson);
       assert.equal(r.ok, false);
       assert.ok(r.errors.some((e) => /알파 채널/.test(e)), r.errors.join('\n'));
       assert.ok(r.errors.some((e) => /256×256/.test(e)), r.errors.join('\n'));
