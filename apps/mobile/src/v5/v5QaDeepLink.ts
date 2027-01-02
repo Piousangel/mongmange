@@ -2,7 +2,15 @@
 import { isHanokZoneId } from './hanokZones';
 import type { HanokZoneId, WeatherKind } from './types';
 
-export type V5QaFocusPanel = 'default' | 'sirutteok' | 'gate' | 'persimmon' | 'sarang' | 'mixer' | 'routine';
+export type V5QaFocusPanel =
+  | 'default'
+  | 'sirutteok'
+  | 'gate'
+  | 'persimmon'
+  | 'sarang'
+  | 'mixer'
+  | 'routine'
+  | 'story';
 
 export interface V5QaDeepLinkParams {
   readonly view: 'v5_hanok';
@@ -12,6 +20,7 @@ export interface V5QaDeepLinkParams {
   readonly seasonPassActive: boolean;
   readonly tripActive: boolean;
   readonly lowTierGpu: boolean;
+  readonly showFloorplan: boolean;
   readonly previewLockedZone: HanokZoneId | null;
   readonly panel: V5QaFocusPanel;
 }
@@ -25,6 +34,7 @@ const VALID_PANELS = new Set<V5QaFocusPanel>([
   'sarang',
   'mixer',
   'routine',
+  'story',
 ]);
 
 export function parseV5QaDeepLink(rawUrl: string | null | undefined): V5QaDeepLinkParams | null {
@@ -55,7 +65,17 @@ export function parseV5QaDeepLink(rawUrl: string | null | undefined): V5QaDeepLi
   const rawLocked = q.get('previewLocked');
   const previewLockedZone: HanokZoneId | null = isHanokZoneId(rawLocked) ? rawLocked : null;
 
-  const rawPanel = q.get('panel') ?? q.get('action') ?? 'default';
+  // Support shorthand boolean panel flags (&mixer=1, &routine=1, &story=1) as well as &panel=...
+  const shorthandPanel: V5QaFocusPanel | null =
+    q.get('mixer') === '1'
+      ? 'mixer'
+      : q.get('routine') === '1'
+        ? 'routine'
+        : q.get('story') === '1'
+          ? 'story'
+          : null;
+
+  const rawPanel = shorthandPanel ?? q.get('panel') ?? q.get('action') ?? 'default';
   const panel: V5QaFocusPanel = VALID_PANELS.has(rawPanel as V5QaFocusPanel)
     ? (rawPanel as V5QaFocusPanel)
     : 'default';
@@ -68,6 +88,7 @@ export function parseV5QaDeepLink(rawUrl: string | null | undefined): V5QaDeepLi
     seasonPassActive: q.get('pass') === '1',
     tripActive: q.get('trip') === '1',
     lowTierGpu: q.get('lowTierGpu') === '1',
+    showFloorplan: q.get('floorplan') !== '0',
     previewLockedZone,
     panel,
   };

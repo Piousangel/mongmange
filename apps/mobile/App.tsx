@@ -7,6 +7,7 @@ import { useAppFonts } from './src/ui/type';
 import { useLocale } from './src/i18n/react';
 import { tIn } from './src/i18n';
 import { GameApp } from './src/game/GameApp';
+import { kv } from './src/game/storage';
 import { PARAMS, readParamsFrom, useDriveClock } from './src/render/clock';
 import { useSyncReduceMotion } from './src/render/reduceMotion';
 import { HomeScreen } from './src/screens/HomeScreen';
@@ -148,7 +149,7 @@ function Root() {
       {screen === 'stageA' && <StageARoute />}
       {screen === 'phase1' && <Phase1Route />}
       {screen === 'phase2' && <Phase2Route />}
-      {screen === 'v5' && <HanokEstateScreen />}
+      {screen === 'v5' && <HanokEstateScreen storage={kv} />}
       {screen === 'supporter' && __DEV__ && <SupporterSheet visible onClose={() => undefined} source="user_settings" />}
       {screen === 'cloud' && __DEV__ && <DevCloudBoard />}
       {screen === 'net' && __DEV__ && <DevNetBoard />}

@@ -1,4 +1,6 @@
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import path from 'node:path';
 import React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -64,6 +66,7 @@ vi.mock('react-native', () => {
   };
 });
 
+import { FEATURE_DEFAULTS } from '../src/features';
 import { getEntitlementState } from '../src/v5/entitlements';
 import { migrateV42ToV5 } from '../src/v5/migration';
 import {
@@ -210,9 +213,9 @@ describe('v5.0 Task 7 — Sarang Study Desk, Audio Mixer Stub, Routine Plaque & 
     expect(html).toContain('오늘의 온기');
   });
 
-  it('parses headless QA deep-link mongmangi://qa?view=v5_hanok cleanly for deterministic Stage 2 emulator capture', () => {
+  it('parses headless QA deep-link flags (floorplan/mixer/routine/story) and wires GameApp v5Hanok feature flag cleanly (H-03)', () => {
     const parsed = parseV5QaDeepLink(
-      'mongmangi://qa?view=v5_hanok&zone=sarang&weather=rain&key=1&pass=1&trip=1&lowTierGpu=1',
+      'mongmangi://qa?view=v5_hanok&zone=sarang&weather=rain&key=1&pass=1&trip=1&lowTierGpu=1&floorplan=1&mixer=1',
     );
     expect(parsed).not.toBeNull();
     expect(parsed?.zone).toBe('sarang');
@@ -221,9 +224,21 @@ describe('v5.0 Task 7 — Sarang Study Desk, Audio Mixer Stub, Routine Plaque & 
     expect(parsed?.seasonPassActive).toBe(true);
     expect(parsed?.tripActive).toBe(true);
     expect(parsed?.lowTierGpu).toBe(true);
+    expect(parsed?.showFloorplan).toBe(true);
+    expect(parsed?.panel).toBe('mixer');
+
+    expect(parseV5QaDeepLink('mongmangi://qa?view=v5_hanok&zone=maru&routine=1')?.panel).toBe('routine');
+    expect(parseV5QaDeepLink('mongmangi://qa?view=v5_hanok&zone=maru&story=1')?.panel).toBe('story');
 
     // Non-v5 QA URLs return null so existing v4.2c QA deep-links remain untouched
     expect(parseV5QaDeepLink('mongmangi://qa?view=maru&weather=clear')).toBeNull();
     expect(parseV5QaDeepLink(null)).toBeNull();
+
+    // H-03: Feature flag isolated default=false and wired into GameApp with MMKV kv persistence
+    expect(FEATURE_DEFAULTS.v5Hanok).toBe(false);
+    const gameAppSrc = readFileSync(path.resolve(__dirname, '../src/game/GameApp.tsx'), 'utf8');
+    expect(gameAppSrc).toContain("useFeature('v5Hanok')");
+    expect(gameAppSrc).toContain('HanokEstateScreen');
+    expect(gameAppSrc).toContain('gameapp-v5-hanok-host');
   });
 });
