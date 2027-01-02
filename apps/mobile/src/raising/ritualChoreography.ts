@@ -28,9 +28,9 @@ export type RitualPulseStyle = 'micro' | 'soft' | 'light' | 'medium';
 export type RitualAudioAssetKey =
   | 'kettle_tea'
   | 'pet_hum'
-  | 'seal_tak'
+  | 'jar_lid_pop'
   | 'ink_drop'
-  | 'stroke_attach'
+  | 'soft_wool_pat'
   | 'eaves_rain'
   | 'bamboo_wind';
 
@@ -68,7 +68,7 @@ export interface RitualChoreographySpec {
 
 export interface NightAmbienceSpec {
   readonly id: NightAmbienceMode;
-  readonly assetKey: Exclude<RitualAudioAssetKey, 'kettle_tea' | 'pet_hum' | 'seal_tak' | 'ink_drop' | 'stroke_attach'> | null;
+  readonly assetKey: Exclude<RitualAudioAssetKey, 'kettle_tea' | 'pet_hum' | 'jar_lid_pop' | 'ink_drop' | 'soft_wool_pat'> | null;
   readonly targetGain: number;
   readonly koLabel: string;
   readonly enLabel: string;
@@ -476,12 +476,12 @@ function loadOfflineAudioAsset(assetKey: RitualAudioAssetKey): unknown {
         return require('../../assets/sounds/asmr/asmr_kettle_tea.m4a');
       case 'pet_hum':
         return require('../../assets/sounds/pet_hum.wav');
-      case 'seal_tak':
-        return require('../../assets/sounds/seal_tak.wav');
+      case 'jar_lid_pop':
+        return null;
       case 'ink_drop':
         return require('../../assets/sounds/ink_drop.wav');
-      case 'stroke_attach':
-        return require('../../assets/sounds/stroke_attach.wav');
+      case 'soft_wool_pat':
+        return null;
       case 'eaves_rain':
         return require('../../assets/sounds/asmr/asmr_eaves_rain.m4a');
       case 'bamboo_wind':

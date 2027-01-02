@@ -470,7 +470,7 @@ export interface MidsSensorySyncSpec {
   readonly arcId: MidsStagingArcId;
   readonly phase5RitualId: RitualChoreographyId;
   readonly hapticPattern: 'single_micro' | 'double_grain' | 'triple_pour' | 'stone_drag' | 'seal_press' | 'breath_shift';
-  readonly audioAssetKey: 'kettle_tea' | 'pet_hum' | 'seal_tak' | 'ink_drop' | 'stroke_attach' | 'eaves_rain';
+  readonly audioAssetKey: 'kettle_tea' | 'pet_hum' | 'jar_lid_pop' | 'ink_drop' | 'soft_wool_pat' | 'eaves_rain';
   readonly singleTriggerOwner: 'choreographer' | 'phase2Sensory';
   readonly crisisStopMs: 0;
 }
@@ -500,7 +500,7 @@ export const MIDS_SENSORY_SYNC_MAP: Readonly<Record<MidsSensoryEventId, MidsSens
     arcId: 'scrollUnfold',
     phase5RitualId: 'hanji_line',
     hapticPattern: 'seal_press',
-    audioAssetKey: 'stroke_attach',
+    audioAssetKey: 'soft_wool_pat',
     singleTriggerOwner: 'choreographer',
     crisisStopMs: 0,
   },
@@ -518,7 +518,7 @@ export const MIDS_SENSORY_SYNC_MAP: Readonly<Record<MidsSensoryEventId, MidsSens
     arcId: 'sealStamp',
     phase5RitualId: 'bojagi_tie',
     hapticPattern: 'seal_press',
-    audioAssetKey: 'seal_tak',
+    audioAssetKey: 'jar_lid_pop',
     singleTriggerOwner: 'choreographer',
     crisisStopMs: 0,
   },

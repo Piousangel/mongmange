@@ -100,7 +100,7 @@
       "visualRipple": true,
       "audioProfile": {
         "id": "linen_cloth_fold",
-        "assetKey": "seal_tak",
+        "assetKey": "jar_lid_pop",
         "baseGain": 0.2,
         "maxDurationMs": 950,
         "synthBaseHz": 360,
@@ -177,7 +177,7 @@
       "visualRipple": true,
       "audioProfile": {
         "id": "hanji_brush_stroke",
-        "assetKey": "stroke_attach",
+        "assetKey": "soft_wool_pat",
         "baseGain": 0.2,
         "maxDurationMs": 900,
         "synthBaseHz": 240,

@@ -1,7 +1,8 @@
 // 이레 두루마리 공유(C7): 영상이 되면 영상, 아니면 이미지판(빌드 1 두루마리 PNG). 어떤 실패도 던지지 않는다.
 // 인코더는 네이티브 모듈(iOS AVAssetWriter / Android MediaCodec + MediaMuxer, D-20·DECISIONS 'C7')이 `registerIreEncoder`로
 // 등록한다 — 모듈은 C10 빌드 2 네이티브 묶음에서 만든다. 등록 전·웹에서는 늘 이미지판이다.
-import { IRE_OUTPUTS, ireAudioCues, type IreCueSound, type IreLoopSource, type IreShareSource, type IreStrings, type MongLook, type sim } from '@mong/core';
+import { IRE_OUTPUTS, ireAudioCues, type IreLoopSource, type IreShareSource, type IreStrings, type MongLook, type sim } from '@mong/core';
+import type { SoundId } from '../audio/soundMap';
 import { sharedName } from '../game/naming';
 import { isOn } from '../features';
 import { t } from '../i18n';
@@ -34,7 +35,7 @@ export interface IreVideoSpec {
   fps: number;
   frames: number;
   /** 빈 배열 = 무음(웹 루프). 소리 파일은 앱 SoundId와 같은 이름 */
-  audio: { t: number; sound: IreCueSound }[];
+  audio: { t: number; sound: SoundId }[];
   fileName: string;
   dir: string;
   metadata: typeof IRE_VIDEO_METADATA;
@@ -65,12 +66,16 @@ export function registeredIreEncoder(): IreEncoder | null {
 
 export function ireVideoSpec(p: Pick<IrePrepared, 'kind' | 'src'>): IreVideoSpec {
   const o = IRE_OUTPUTS[p.kind];
+  const rawCues = ireAudioCues(p.src, p.kind);
   return {
     width: o.width,
     height: o.height,
     fps: o.fps,
     frames: o.frames,
-    audio: ireAudioCues(p.src, p.kind),
+    audio: rawCues.map((c, idx) => ({
+      t: c.t,
+      sound: c.sound === 'ink_drop' ? 'ink_drop' : idx === rawCues.length - 1 ? 'pet_hum' : 'soft_wool_pat',
+    })),
     fileName: IRE_VIDEO_FILE[p.kind],
     dir: SHARE_DIR,
     metadata: IRE_VIDEO_METADATA,

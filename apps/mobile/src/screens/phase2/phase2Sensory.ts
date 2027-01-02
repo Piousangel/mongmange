@@ -156,7 +156,8 @@ function loadAmbientFoleySource(ambientId: Exclude<NightAmbientId, 'quiet'>): un
 function loadGestureToneSource(cue: Phase2HapticCue): unknown {
   try {
     if (cue === 'seal_stamp') {
-      return require('../../../assets/sounds/seal_tak.wav');
+      // v5.0: legacy synth WAV removed; silent until CC0 jar_lid_pop.m4a audition drops in
+      return null;
     }
     if (cue === 'ink_grind_light' || cue === 'ink_grind_medium' || cue === 'stone_select') {
       return require('../../../assets/sounds/ink_drop.wav');
