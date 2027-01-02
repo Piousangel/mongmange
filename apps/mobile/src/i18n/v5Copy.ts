@@ -1,13 +1,17 @@
 // v5.0 Centralized Easy Everyday Korean Copy (D-17 i18n externalization, zero obscure Hanja)
 // All v5 Korean copy lives inside src/i18n/ so future locale packs (en/ja/...) plug in cleanly.
-import type {
-  HanokZoneId,
-  StoryTags,
-  V5CharacterId,
-  V5CompanionId,
-  V5SnackId,
-  WeatherKind,
+import { LINK_PAGE_APP_TITLES } from './brand';
+import {
+  V5_HERO_ID,
+  type HanokZoneId,
+  type StoryTags,
+  type V5CharacterId,
+  type V5CompanionId,
+  type V5SnackId,
+  type WeatherKind,
 } from '../v5/types';
+
+const M_KO = LINK_PAGE_APP_TITLES[0]!.slice(0, 3);
 
 export const BANNED_OBSCURE_HANJA_TERMS = [
   '서실',
@@ -90,8 +94,8 @@ export const HANOK_LEXICON = {
   sirutteokDoneWhisper: '꿀시루떡을 맛있게 나눠 먹었어요.',
   gateDepartedWhisper: '나무 대문을 열고 즐거운 나들이를 떠났어요.',
   kitchenSnackWhisper: '따뜻한 아궁이 옆에서 간식을 나눴어요.',
-  focusAwayCaption: '몽망이가 나들이 간 사이 졸구가 곁에서 책을 읽고 있어요',
-  focusHomeCaption: '몽망이와 졸구가 사랑방 책상 곁을 함께 지켜요',
+  focusAwayCaption: `${M_KO}가 나들이 간 사이 졸구가 곁에서 책을 읽고 있어요`,
+  focusHomeCaption: `${M_KO}와 졸구가 사랑방 책상 곁을 함께 지켜요`,
 } as const;
 
 export const LEGACY_TERM_REPLACEMENTS: ReadonlyArray<readonly [RegExp, string]> = [
@@ -166,7 +170,7 @@ export const V5_ZONE_COPY_KO: Readonly<
 };
 
 export const V5_CHARACTER_NAMES_KO: Readonly<Record<V5CharacterId, string>> = {
-  mongmang: '몽망이',
+  [V5_HERO_ID]: M_KO,
   poksom: '폭솜',
   jolgu: '졸구',
   ppogwin: '뽀귄',
@@ -198,7 +202,7 @@ export const V5_WEATHER_MOODS_KO: Readonly<Record<WeatherKind, string>> = {
 
 export const V5_SIRUTTEOK_CAPTIONS_KO = {
   0: '놋접시에 따뜻한 꿀시루떡을 놓았어요',
-  1: '몽망이가 앞발을 들썩이며 다가와요',
+  1: `${M_KO}가 앞발을 들썩이며 다가와요`,
   2: '오물오물 꿀시루떡이 한입씩 줄어들어요',
   3: '배를 톡톡 두드리며 포근히 웃어요',
   done: '달콤한 간식을 맛있게 먹었어요',
@@ -255,17 +259,17 @@ function staticStoryCopy(
 }
 
 export const V5_STORY_BEATS_COPY: readonly V5StoryBeatCopy[] = [
-  staticStoryCopy(1, 1, 'maru', 'mongmang', '첫 등불이 켜진 마루', '오래 잠들어 있던 대청마루에 따뜻한 한지 등불이 켜졌어요. 몽망이가 천천히 기지개를 켜며 반가워해요.'),
+  staticStoryCopy(1, 1, 'maru', V5_HERO_ID, '첫 등불이 켜진 마루', `오래 잠들어 있던 대청마루에 따뜻한 한지 등불이 켜졌어요. ${M_KO}가 천천히 기지개를 켜며 반가워해요.`),
   staticStoryCopy(2, 1, 'kitchen', 'poksom', '폭솜의 첫 꿀시루떡', '부엌 아궁이에서 달큰한 꿀시루떡 김이 모락모락 올라와요. 폭솜이 접시를 건네며 한입 맛보래요.'),
   staticStoryCopy(3, 1, 'yard', 'dotolryeong', '처마 아래 첫 곶감줄', '밤색 도토리 모자를 쓴 도톨령이 처마에 주황 감을 매달았어요. 햇살과 바람이 감을 천천히 익혀 줄 거예요.'),
   staticStoryCopy(4, 1, 'yard', 'dotolryeong', '비 오는 날의 작은 소동', '처마 끝에서 빗방울이 떨어지자 도톨령이 바구니를 들고 서둘렀어요. 곶감을 걷어 두면 달콤한 재료가 남아요.'),
-  staticStoryCopy(5, 1, 'gate', 'mongmang', '대문 밖 첫 나들이', '나무 대문이 끼익 열리며 바깥 골목의 바람이 들어와요. 보자기를 챙겨 첫 나들이를 떠나 볼까요.'),
-  staticStoryCopy(6, 1, 'maru', 'mongmang', '기둥에 건 오늘의 온기', '대청마루 기둥에 나무 명패를 걸어 두었어요. 물 한 잔과 환기처럼 작은 하루 온기를 남겨 보세요.'),
+  staticStoryCopy(5, 1, 'gate', V5_HERO_ID, '대문 밖 첫 나들이', '나무 대문이 끼익 열리며 바깥 골목의 바람이 들어와요. 보자기를 챙겨 첫 나들이를 떠나 볼까요.'),
+  staticStoryCopy(6, 1, 'maru', V5_HERO_ID, '기둥에 건 오늘의 온기', '대청마루 기둥에 나무 명패를 걸어 두었어요. 물 한 잔과 환기처럼 작은 하루 온기를 남겨 보세요.'),
   {
     day: 7,
     act: 1,
     zone: 'maru',
-    speaker: 'mongmang',
+    speaker: V5_HERO_ID,
     titleKo: '일곱째 날의 작은 잔치',
     buildBodyKo: (tags) =>
       `${V5_COMPANION_NAMES_KO[tags.closestFriend]}가 ${V5_SNACK_NAMES_KO[tags.favoriteSnack]}을 들고 대청마루에 둘러앉았어요. 첫 일주일의 온기가 한옥 가득 퍼져요.`,
@@ -290,7 +294,7 @@ export const V5_STORY_BEATS_COPY: readonly V5StoryBeatCopy[] = [
   staticStoryCopy(17, 3, 'yard', 'dotolryeong', '하얀 분이 핀 곶감', '처마 아래 매달아 둔 감에 마침내 고운 하얀 분이 피었어요. 도톨령이 조심스레 바구니에 담아 부엌으로 보냈어요.'),
   staticStoryCopy(18, 3, 'kitchen', 'poksom', '우리 한옥만의 간식 도안', '폭솜이 곶감과 유자청을 섞어 새 간식을 쪄 보고 있어요. 따뜻한 김 사이로 고소한 냄새가 퍼져요.'),
   staticStoryCopy(19, 3, 'jars', 'ppogwin', '작은 방석과 한지 등 도면', '뽀귄이 장독대 옆 상자에서 맞춤 가구 도면을 꺼내 보였어요. 사랑방과 마루를 포근하게 꾸밀 수 있겠어요.'),
-  staticStoryCopy(20, 3, 'maru', 'mongmang', '오후 햇살 아래 낮잠', '대청마루에 길게 누운 햇살 위로 몽망이가 동그랗게 말려 잠들었어요. 다섯 친구도 숨소리를 낮춰 곁을 지켜요.'),
+  staticStoryCopy(20, 3, 'maru', V5_HERO_ID, '오후 햇살 아래 낮잠', `대청마루에 길게 누운 햇살 위로 ${M_KO}가 동그랗게 말려 잠들었어요. 다섯 친구도 숨소리를 낮춰 곁을 지켜요.`),
   {
     day: 21,
     act: 3,
@@ -300,19 +304,19 @@ export const V5_STORY_BEATS_COPY: readonly V5StoryBeatCopy[] = [
     buildBodyKo: (tags) =>
       `${V5_SNACK_NAMES_KO[tags.favoriteSnack]} 곁에 새 유자 곶감 간식상이 차려졌어요. ${V5_COMPANION_NAMES_KO[tags.closestFriend]}가 환하게 웃으며 엄지를 치켜세워요.`,
   },
-  staticStoryCopy(22, 4, 'pond', 'mongmang', '처음 열린 뒤뜰 연못길', '장독대 너머 쪽문이 열리며 대나무와 고요한 연못이 모습을 드러냈어요. 수면에 손끝을 대면 동그란 물결이 번져요.'),
+  staticStoryCopy(22, 4, 'pond', V5_HERO_ID, '처음 열린 뒤뜰 연못길', '장독대 너머 쪽문이 열리며 대나무와 고요한 연못이 모습을 드러냈어요. 수면에 손끝을 대면 동그란 물결이 번져요.'),
   staticStoryCopy(23, 4, 'pond', 'dotolryeong', '물안개와 반딧불이의 저녁', '뒤뜰 연못 위로 옅은 물안개가 흐르며 작은 불빛이 하나둘 떠올랐어요. 안개 낀 저녁엔 먼 길손이 찾아온대요.'),
   staticStoryCopy(24, 4, 'pond', 'bobusang', '안개 너머 떠돌이 보부상', '등짐을 멘 계절 보부상이 대나무 숲길로 조용히 걸어 들어왔어요. 달빛 잔치에 쓸 마지막 등불 심지를 건네주네요.'),
   staticStoryCopy(25, 4, 'sarang', 'jolgu', '회고 책자 묶기 준비', '졸구가 한 달간의 기억 도장과 쪽지를 한 권의 책으로 모으기 시작했어요. 차곡차곡 쌓인 날들이 따뜻해요.'),
   staticStoryCopy(26, 4, 'pond', 'bobusang', '보부상의 마지막 단서', '보부상이 남긴 작은 매듭을 풀자 서른째 날 달빛 잔치의 자리가 나타났어요. 이제 모든 준비가 끝나 가요.'),
   staticStoryCopy(27, 4, 'yard', 'dotolryeong', '마당에 거는 다섯 등불', '도톨령과 함께 처마 끝에 작은 한지 등불을 나란히 걸었어요. 바람이 불 때마다 황동 풍경이 맑게 울려요.'),
   staticStoryCopy(28, 4, 'kitchen', 'poksom', '잔치날 간식 미리 굽기', '부엌 아궁이가 어느 날보다 환하게 타오르며 맛있는 냄새를 피워요. 폭솜과 뽀귄이 잔치 그릇을 정성스레 닦아요.'),
-  staticStoryCopy(29, 4, 'maru', 'mongmang', '서른째 밤을 기다리며', '한옥의 일곱 방마다 따뜻한 불빛이 고르게 켜졌어요. 몽망이가 마루 끝에 앉아 내일 밤 달빛을 기다려요.'),
+  staticStoryCopy(29, 4, 'maru', V5_HERO_ID, '서른째 밤을 기다리며', `한옥의 일곱 방마다 따뜻한 불빛이 고르게 켜졌어요. ${M_KO}가 마루 끝에 앉아 내일 밤 달빛을 기다려요.`),
   {
     day: 30,
     act: 4,
     zone: 'pond',
-    speaker: 'mongmang',
+    speaker: V5_HERO_ID,
     titleKo: '서른째 날의 달빛 잔치',
     buildBodyKo: (tags) =>
       `${V5_WEATHER_MOODS_KO[tags.favoriteWeather]}의 기억을 안고 ${V5_COMPANION_NAMES_KO[tags.closestFriend]}와 ${V5_SNACK_NAMES_KO[tags.favoriteSnack]}을 나누며 달빛 잔치를 열었어요. 꺼져 있던 한옥이 이제 우리의 따뜻한 집이 되었어요.`,
@@ -334,7 +338,7 @@ export const V5_ACT1_SIDE_LOOPS_COPY: readonly V5StoryBeatCopy[] = [
     day: 7,
     act: 1,
     zone: 'maru',
-    speaker: 'mongmang',
+    speaker: V5_HERO_ID,
     titleKo: '대청마루의 평온한 오후',
     buildBodyKo: (tags) =>
       `${V5_COMPANION_NAMES_KO[tags.closestFriend]}가 ${V5_SNACK_NAMES_KO[tags.favoriteSnack]}을 나눠 먹자며 마루에 앉았어요. 오늘도 한옥은 서두르지 않고 따뜻하게 흘러가요.`,

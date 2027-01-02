@@ -1,7 +1,8 @@
 // v5.0 Core Types for Living 7-Zone Hanok Estate, Save Migration & 30-Day Story Engine
 
+export const V5_HERO_ID = 'mongmang' as const;
 export type V5CompanionId = 'poksom' | 'jolgu' | 'ppogwin' | 'dotolryeong';
-export type V5CharacterId = 'mongmang' | V5CompanionId | 'bobusang';
+export type V5CharacterId = typeof V5_HERO_ID | V5CompanionId | 'bobusang';
 export type V5SnackId = 'honey_sirutteok' | 'yuja_tea' | 'roasted_sweet_potato' | 'gotgam';
 export type WeatherKind = 'clear' | 'rain' | 'snow' | 'fog' | 'wind';
 export type HanokZoneId = 'gate' | 'yard' | 'maru' | 'kitchen' | 'sarang' | 'jars' | 'pond';
