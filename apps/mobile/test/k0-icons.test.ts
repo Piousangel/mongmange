@@ -13,16 +13,20 @@ const ihdr = (rel: string) => {
 };
 
 describe('k0-tail 앱 아이콘 규격', () => {
-  it('icon.png = 1024 정사각 불투명(RGB) — iOS는 알파를 받지 않는다', () => {
-    expect(app.icon).toBe('./assets/icon.png');
-    expect(ihdr('assets/icon.png')).toEqual({ w: 1024, h: 1024, color: 2 });
+  it('icon = 1024 정사각 불투명(RGB) — iOS는 알파를 받지 않는다', () => {
+    expect(app.icon).toBe('./assets/brand-v5/ios_appicon_1024.png');
+    expect(ihdr(app.icon)).toEqual({ w: 1024, h: 1024, color: 2 });
   });
 
-  it('Android 적응형 전경·단색 = 1024 RGBA, 바탕은 한지 단색 그대로', () => {
+  it('Android 적응형 전경·단색 = 1024 RGBA, 바탕 = 1024 RGB + 따뜻한 한옥 나무색(#4D372A)', () => {
     const a = app.android.adaptiveIcon;
+    expect(a.foregroundImage).toBe('./assets/brand-v5/android_adaptive_foreground.png');
+    expect(a.backgroundImage).toBe('./assets/brand-v5/android_adaptive_background.png');
+    expect(a.monochromeImage).toBe('./assets/brand-v5/android_adaptive_monochrome.png');
     expect(ihdr(a.foregroundImage)).toEqual({ w: 1024, h: 1024, color: 6 });
+    expect(ihdr(a.backgroundImage)).toEqual({ w: 1024, h: 1024, color: 2 });
     expect(ihdr(a.monochromeImage)).toEqual({ w: 1024, h: 1024, color: 6 });
-    expect(a.backgroundColor).toBe('#F9F3E8');
+    expect(a.backgroundColor).toBe('#4D372A');
   });
 
   it('알림 작은 아이콘: expo-notifications에 96px 흰 실루엣(RGBA)을 건다 — 없으면 Android가 앱 아이콘을 흰 네모로 그린다', () => {

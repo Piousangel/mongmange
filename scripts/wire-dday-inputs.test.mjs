@@ -43,6 +43,7 @@ function makeTempCopy(t) {
     'apps/mobile/plugins',
     'apps/mobile/targets/widget/expo-target.config.js',
     'apps/mobile/targets/widget/PrivacyInfo.xcprivacy',
+    'apps/mobile/assets/brand-v5',
     'apps/mobile/assets/icon.png',
     'apps/mobile/assets/android-icon-foreground.png',
     'apps/mobile/assets/android-icon-background.png',

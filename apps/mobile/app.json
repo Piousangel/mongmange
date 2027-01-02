@@ -5,7 +5,12 @@
     "scheme": "mongmangi",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/brand-v5/ios_appicon_1024.png",
+    "splash": {
+      "image": "./assets/brand-v5/splash_mark_1024.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#4D372A"
+    },
     "userInterfaceStyle": "light",
     "runtimeVersion": {
       "policy": "fingerprint"
@@ -19,6 +24,15 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.piousangel.mongmange",
+      "splash": {
+        "image": "./assets/brand-v5/splash_mark_1024.png",
+        "resizeMode": "contain",
+        "backgroundColor": "#4D372A",
+        "dark": {
+          "image": "./assets/brand-v5/splash_mark_1024.png",
+          "backgroundColor": "#4D372A"
+        }
+      },
       "infoPlist": {
         "CFBundleDevelopmentRegion": "en",
         "CFBundleLocalizations": [
@@ -58,10 +72,19 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#F9F3E8",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "backgroundColor": "#4D372A",
+        "foregroundImage": "./assets/brand-v5/android_adaptive_foreground.png",
+        "backgroundImage": "./assets/brand-v5/android_adaptive_background.png",
+        "monochromeImage": "./assets/brand-v5/android_adaptive_monochrome.png"
+      },
+      "splash": {
+        "image": "./assets/brand-v5/splash_mark_1024.png",
+        "resizeMode": "contain",
+        "backgroundColor": "#4D372A",
+        "dark": {
+          "image": "./assets/brand-v5/splash_mark_1024.png",
+          "backgroundColor": "#4D372A"
+        }
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.piousangel.mongmange",
@@ -105,6 +128,12 @@
       "./plugins/withInternalTest",
       "./plugins/withClosedTest",
       "./plugins/withLauncherName",
+      [
+        "./plugins/withBrandSplash",
+        {
+          "backgroundColor": "#4D372A"
+        }
+      ],
       [
         "expo-notifications",
         {
