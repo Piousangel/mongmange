@@ -120,7 +120,9 @@ import {
   CHARACTER_POSE_IDS,
   POSE_PROCEDURAL_FALLBACKS,
   V5_MULTI_POSE_SPRITE_SLOTS,
+  V5_MULTIPOSE_RUNTIME_SPEC,
   clearCharacterPosePackOverrides,
+  getUniqueCharacterPoseSources,
   hasDedicatedPoseSprite,
   registerCharacterPosePack,
   resolveCharacterPoseSlot,
@@ -205,8 +207,12 @@ describe('v5.0 Deepcraft Axis 1 — Living 60fps Motion, Tactile Juice & Multi-P
     expect(TAP_SQUASH_SCALE_Y).toBe(0.88);
   });
 
-  it('enforces multi-pose sprite slot architecture (idle|blink|happy|eat|nap|walk) with 1-line drop-in and ZERO scaleX: -1', () => {
+  it('binds all 18 Wave A multi-pose sprites (idle|blink|happy|eat|nap|walk) with baseline_y_px=464, anchor=0.5/0.90625, and ZERO scaleX: -1', () => {
     expect(CHARACTER_POSE_IDS).toEqual(['idle', 'blink', 'happy', 'eat', 'nap', 'walk']);
+    expect(V5_MULTIPOSE_RUNTIME_SPEC.baselineYPx).toBe(464);
+    expect(V5_MULTIPOSE_RUNTIME_SPEC.anchor).toEqual({ x: 0.5, y: 0.90625 });
+    expect(V5_MULTIPOSE_RUNTIME_SPEC.allowHorizontalFlip).toBe(false);
+    expect(V5_MULTIPOSE_RUNTIME_SPEC.spriteCount).toBe(18);
     expect(Object.keys(V5_MULTI_POSE_SPRITE_SLOTS)).toEqual([
       'mongmang',
       'poksom',
@@ -215,29 +221,56 @@ describe('v5.0 Deepcraft Axis 1 — Living 60fps Motion, Tactile Juice & Multi-P
       'dotolryeong',
     ]);
 
-    // Default single-sprite fallback resolves neutral source + positive procedural transform
+    // Wave A sprite counts per friend: mongmang=6, poksom/jolgu/ppogwin/dotolryeong=3 each (total 18 unique WebP)
+    expect(getUniqueCharacterPoseSources('mongmang')).toHaveLength(6);
+    expect(getUniqueCharacterPoseSources('poksom')).toHaveLength(3);
+    expect(getUniqueCharacterPoseSources('jolgu')).toHaveLength(3);
+    expect(getUniqueCharacterPoseSources('ppogwin')).toHaveLength(3);
+    expect(getUniqueCharacterPoseSources('dotolryeong')).toHaveLength(3);
+
+    // Every pose resolves cleanly with allowHorizontalFlip=false and locked baseline_y_px=464
     for (const friendId of ['mongmang', 'poksom', 'jolgu', 'ppogwin', 'dotolryeong'] as const) {
       for (const pose of CHARACTER_POSE_IDS) {
         const slot = resolveCharacterPoseSlot(friendId, pose);
         expect(slot.source).toBeTruthy();
         expect(slot.allowHorizontalFlip).toBe(false);
+        expect(slot.baselineYPx).toBe(464);
+        expect(slot.anchor).toEqual({ x: 0.5, y: 0.90625 });
         expect(slot.procedural.scaleX).toBeGreaterThan(0);
         expect(slot.procedural.scaleY).toBeGreaterThan(0);
         expect(Math.abs(slot.procedural.rotateDeg)).toBeLessThanOrEqual(EAR_TILT_MAX_DEG);
       }
-      expect(hasDedicatedPoseSprite(friendId, 'happy')).toBe(false);
+      expect(hasDedicatedPoseSprite(friendId, 'idle')).toBe(true);
+      expect(hasDedicatedPoseSprite(friendId, 'blink')).toBe(true);
+      expect(hasDedicatedPoseSprite(friendId, 'happy')).toBe(true);
+      expect(hasDedicatedPoseSprite(friendId, 'eat')).toBe(true);
+      expect(hasDedicatedPoseSprite(friendId, 'nap')).toBe(true);
     }
 
-    // 1-line drop-in pose pack immediately swaps dedicated sprite for Poksom & Mongmang
-    const mockHappySprite = 99901;
-    const mockNapSprite = 99902;
-    registerCharacterPosePack('poksom', { happy: mockHappySprite, nap: mockNapSprite });
-    expect(hasDedicatedPoseSprite('poksom', 'happy')).toBe(true);
-    const poksomHappy = resolveCharacterPoseSlot('poksom', 'happy');
-    expect(poksomHappy.isDedicatedSprite).toBe(true);
-    expect(poksomHappy.source).toBe(mockHappySprite);
-    expect(poksomHappy.allowHorizontalFlip).toBe(false);
-    expect(poksomHappy.procedural).toEqual(POSE_PROCEDURAL_FALLBACKS.idle);
+    // Mongmang has all 6 dedicated poses including curious_tilt for walk
+    expect(hasDedicatedPoseSprite('mongmang', 'walk')).toBe(true);
+    expect(hasDedicatedPoseSprite('poksom', 'walk')).toBe(false);
+
+    // 3-pose friend mappings: happy/eat share happy_react, blink/nap share cozy_blink (or cozy_sleep for jolgu)
+    expect(resolveCharacterPoseSlot('poksom', 'happy').source).toBe(
+      resolveCharacterPoseSlot('poksom', 'eat').source,
+    );
+    expect(resolveCharacterPoseSlot('poksom', 'blink').source).toBe(
+      resolveCharacterPoseSlot('poksom', 'nap').source,
+    );
+    expect(resolveCharacterPoseSlot('jolgu', 'blink').source).toBe(
+      resolveCharacterPoseSlot('jolgu', 'nap').source,
+    );
+
+    // Runtime 1-line override still swaps cleanly
+    const mockWalkSprite = 99901;
+    registerCharacterPosePack('poksom', { walk: mockWalkSprite });
+    expect(hasDedicatedPoseSprite('poksom', 'walk')).toBe(true);
+    const poksomWalk = resolveCharacterPoseSlot('poksom', 'walk');
+    expect(poksomWalk.isDedicatedSprite).toBe(true);
+    expect(poksomWalk.source).toBe(mockWalkSprite);
+    expect(poksomWalk.allowHorizontalFlip).toBe(false);
+    expect(poksomWalk.procedural).toEqual(POSE_PROCEDURAL_FALLBACKS.idle);
 
     // Static source scan: ZERO `scaleX: -1` anywhere under src/v5/motion or src/v5/components
     const scanDirs = [

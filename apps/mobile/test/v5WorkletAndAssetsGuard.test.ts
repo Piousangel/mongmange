@@ -234,4 +234,67 @@ describe('v5.0 Runtime Safety & 36-Asset Production Pack Guards (C1 · C2 · 3-L
     expect(getZoneWeatherWindowRect('jars', 360, 780)).toBeUndefined();
     expect(getZoneWeatherWindowRect('pond', 360, 780)).toBeUndefined();
   });
+
+  it('verifies Wave A 18/18 multi-pose WebP sprites SHA-256, static require bindings, baseline_y_px=464, allowHorizontalFlip=false, and zero QA sheets bundled', async () => {
+    const manifestPath = path.join(V5_ASSETS_DIR, 'MANIFEST-V5-5FRIENDS-MULTIPOSE.json');
+    expect(existsSync(manifestPath)).toBe(true);
+
+    // QA contact sheets & raw PNGs must NEVER be bundled into the app assets folder
+    expect(existsSync(path.join(V5_ASSETS_DIR, 'multipose', 'WAVE-A-MULTIPOSE-QA-SHEET.png'))).toBe(false);
+    expect(existsSync(path.join(V5_ASSETS_DIR, 'multipose', 'WAVE-A-BASELINE-STABILITY-SHEET.png'))).toBe(false);
+    expect(existsSync(path.join(V5_ASSETS_DIR, 'multipose', 'png_512'))).toBe(false);
+
+    const manifest = JSON.parse(readFileSync(manifestPath, 'utf8')) as {
+      readonly runtime_spec: {
+        readonly sprite_count: number;
+        readonly total_webp_bytes: number;
+        readonly baseline_y_px: number;
+        readonly anchor: { readonly x: number; readonly y: number };
+        readonly allowHorizontalFlip: boolean;
+      };
+      readonly sprites: ReadonlyArray<{
+        readonly char_id: string;
+        readonly pose_id: string;
+        readonly webp_path: string;
+        readonly webp_bytes: number;
+        readonly webp_sha256: string;
+        readonly baseline_y_px: number;
+        readonly anchor: { readonly x: number; readonly y: number };
+        readonly allowHorizontalFlip: boolean;
+      }>;
+    };
+
+    expect(manifest.runtime_spec.sprite_count).toBe(18);
+    expect(manifest.runtime_spec.baseline_y_px).toBe(464);
+    expect(manifest.runtime_spec.anchor).toEqual({ x: 0.5, y: 0.90625 });
+    expect(manifest.runtime_spec.allowHorizontalFlip).toBe(false);
+    expect(manifest.sprites).toHaveLength(18);
+
+    const poseSlotsSrc = readFileSync(path.join(V5_SRC_DIR, 'motion', 'characterPoseSlots.ts'), 'utf8');
+    let totalBytes = 0;
+
+    for (const sprite of manifest.sprites) {
+      const rel = sprite.webp_path.replace(/^mobile_webp\//, 'multipose/');
+      const fullPath = path.join(V5_ASSETS_DIR, rel);
+      expect(existsSync(fullPath), `missing multipose sprite ${rel}`).toBe(true);
+      const buf = readFileSync(fullPath);
+      expect(buf.length).toBe(sprite.webp_bytes);
+      const sha = createHash('sha256').update(buf).digest('hex');
+      expect(sha).toBe(sprite.webp_sha256);
+      expect(sprite.baseline_y_px).toBe(464);
+      expect(sprite.anchor).toEqual({ x: 0.5, y: 0.90625 });
+      expect(sprite.allowHorizontalFlip).toBe(false);
+      // Every single one of the 18 multipose WebP files must be statically required in characterPoseSlots.ts
+      expect(poseSlotsSrc).toContain(rel);
+      totalBytes += buf.length;
+    }
+
+    expect(totalBytes).toBe(manifest.runtime_spec.total_webp_bytes);
+    expect(totalBytes).toBe(426842);
+
+    // Ensure DioramaCharacter uses fadeDuration={0} for zero-flicker pose switching and never flips horizontally
+    const charSrc = readFileSync(path.join(V5_SRC_DIR, 'components', 'DioramaCharacter.tsx'), 'utf8');
+    expect(charSrc).toContain('fadeDuration={0}');
+    expect(charSrc).not.toMatch(/scaleX\s*:\s*-1/);
+  });
 });

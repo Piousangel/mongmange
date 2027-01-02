@@ -25,7 +25,8 @@ export default defineConfig({
         if (
           id.endsWith('dioramaR4Assets.ts') ||
           id.endsWith('v5HanokAssets.ts') ||
-          id.endsWith('v5Phase2Assets.ts')
+          id.endsWith('v5Phase2Assets.ts') ||
+          id.endsWith('characterPoseSlots.ts')
         ) {
           return code.replace(/require\((['"][^'"]+\.(?:webp|png|jpg)['"])\)/g, '{ uri: $1 }');
         }

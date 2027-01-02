@@ -10,7 +10,10 @@ import {
   useSafeSharedValue,
 } from '../../ui/motion/reanimatedSafe';
 import { formatPetA11yLabel } from '../lexicon';
-import { resolveCharacterPoseSlot } from '../motion/characterPoseSlots';
+import {
+  getUniqueCharacterPoseSources,
+  resolveCharacterPoseSlot,
+} from '../motion/characterPoseSlots';
 import { LIVING_MOTION_COPY } from '../motion/motionCopy';
 import { triggerTactileHaptic } from '../motion/reanimatedExtras';
 import { useLivingCharacterMotion } from '../motion/useLivingCharacterMotion';
@@ -243,8 +246,9 @@ export function DioramaCharacter({
     return null;
   }
 
-  // Multi-pose sprite slot resolution (1-line drop-in ready for 뭉실단-리드 pose packs; zero horizontal flip!)
+  // Wave A 18-pose sprite slot resolution (baseline_y_px=464, anchor=0.5/0.90625, zero horizontal flip!)
   const resolvedPose = resolveCharacterPoseSlot(spriteSpec.id, motion.pose);
+  const poseSources = getUniqueCharacterPoseSources(spriteSpec.id);
   const bangseokSize = Math.round(spriteBoxSize * 0.78);
 
   return (
@@ -296,12 +300,24 @@ export function DioramaCharacter({
                 motion.bodyAnimStyle,
               ]}
             >
-              <Image
-                testID={`diorama-sprite-${characterId}`}
-                source={resolvedPose.source}
-                resizeMode="contain"
-                style={styles.spriteImage}
-              />
+              {poseSources.map((src, idx) => {
+                const isActive = src === resolvedPose.source;
+                return (
+                  <Image
+                    key={`${characterId}-pose-${idx}`}
+                    testID={isActive ? `diorama-sprite-${characterId}` : undefined}
+                    source={src}
+                    fadeDuration={0}
+                    resizeMode="contain"
+                    accessibilityElementsHidden={!isActive}
+                    importantForAccessibility={isActive ? 'auto' : 'no'}
+                    style={[
+                      styles.spriteImageLayer,
+                      isActive ? styles.spriteLayerVisible : styles.spriteLayerHidden,
+                    ]}
+                  />
+                );
+              })}
               {/* Soft warm cheek/wink highlight on blink & happy poses */}
               <ReanimatedView
                 testID="diorama-wink-highlight"
@@ -415,9 +431,20 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
     overflow: 'visible',
   },
-  spriteImage: {
+  spriteImageLayer: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
     width: '100%',
     height: '100%',
+  },
+  spriteLayerVisible: {
+    opacity: 1,
+  },
+  spriteLayerHidden: {
+    opacity: 0,
   },
   winkHighlight: {
     position: 'absolute',
