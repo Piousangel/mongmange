@@ -50,6 +50,16 @@ import {
   mapPhaseBPointToCoverViewport,
 } from '../../ui/motion/dioramaR4Assets';
 import {
+  getPhaseCLivingDioramaLayers,
+  sharedPhaseCAssetCache,
+} from '../../ui/motion/phaseCLivingAssets';
+import {
+  resolveMaruActiveSceneSlot,
+  type AtticStageNumber,
+  type MaruReactionPose,
+  type MaruSeatedVisitor,
+} from '../../raising/v42Journey';
+import {
   safeCancelAnimation,
   safeWithSpring,
   useSafeSharedValue,
@@ -76,6 +86,20 @@ export interface MaruHomeViewProps {
   readonly lastNightStoneId?: 'ochre' | 'celadon' | 'vermilion' | 'indigo' | 'silver' | null;
   readonly weatherMood?: ManualWeatherMood;
   readonly isFirstVisit?: boolean;
+  readonly reactionPose?: MaruReactionPose;
+  readonly activeSeatedVisitor?: MaruSeatedVisitor;
+  readonly atticStage?: AtticStageNumber;
+  readonly ownerNickname?: string;
+  readonly longAbsenceLine?: string | null;
+  readonly visitorGiftToast?: string | null;
+  readonly showWeatherTooltip?: boolean;
+  readonly showCareTooltip?: boolean;
+  readonly showBojagiTooltip?: boolean;
+  readonly showNightTooltip?: boolean;
+  readonly day6Teaser?: boolean;
+  readonly day7RecapReady?: boolean;
+  readonly onOpenWeeklyRecap?: () => void;
+  readonly onDismissTooltip?: (key: 'weather' | 'care' | 'bojagi' | 'night') => void;
   readonly reduceMotion?: boolean;
   readonly quiet?: boolean;
   readonly quietRestMode?: boolean;
@@ -153,6 +177,23 @@ const WEATHER_ICON_NAME: Readonly<Record<ManualWeatherMood, MongmangOssIconName>
   breeze: 'wind',
 };
 
+const WEATHER_BADGE_KEY: Readonly<
+  Record<
+    ManualWeatherMood,
+    | 'v42.maru.weatherBadge.clear'
+    | 'v42.maru.weatherBadge.rain'
+    | 'v42.maru.weatherBadge.snow'
+    | 'v42.maru.weatherBadge.mist'
+    | 'v42.maru.weatherBadge.breeze'
+  >
+> = {
+  clear: 'v42.maru.weatherBadge.clear',
+  rain: 'v42.maru.weatherBadge.rain',
+  snow: 'v42.maru.weatherBadge.snow',
+  mist: 'v42.maru.weatherBadge.mist',
+  breeze: 'v42.maru.weatherBadge.breeze',
+};
+
 const WARMTH_SLOTS = Array.from({ length: HEART_WARMTH_MAX }, (_, idx) => idx);
 
 /** Resolves 3-TOD Maru stage ID: morning (06-16) / sunset (17-20) / night (21-05 or dark) / rain. */
@@ -208,6 +249,20 @@ export function MaruHomeView({
   lastNightStoneId = null,
   weatherMood = 'clear',
   isFirstVisit = false,
+  reactionPose = null,
+  activeSeatedVisitor,
+  atticStage = 1,
+  ownerNickname,
+  longAbsenceLine = null,
+  visitorGiftToast = null,
+  showWeatherTooltip = false,
+  showCareTooltip = false,
+  showBojagiTooltip = false,
+  showNightTooltip = false,
+  day6Teaser = false,
+  day7RecapReady = false,
+  onOpenWeeklyRecap,
+  onDismissTooltip,
   reduceMotion = false,
   quiet = false,
   quietRestMode = false,
@@ -317,7 +372,59 @@ export function MaruHomeView({
     return () => undefined;
   }, [carePulseKey, careSyncBox]);
 
-  const primaryVisitor = quiet ? null : (dayVisits.visitors[0] ?? null);
+  // C-05 Single source of truth: compute activePhaseCSlot FIRST, then expose visitor text ONLY when that visitor's scene is visibly mounted!
+  const maruStageId = resolveMaruStageId({
+    weatherMood,
+    themeMode: midsTheme.mode,
+    diurnalHourOrPhase,
+  });
+  const activeTod: 'morning' | 'sunset' | 'night' =
+    maruStageId === 'maru-night' ? 'night' : maruStageId === 'maru-sunset' ? 'sunset' : 'morning';
+  const candidateVisitor: MaruSeatedVisitor =
+    quiet || isFirstVisit || activeSeatedVisitor === null
+      ? null
+      : activeSeatedVisitor !== undefined
+        ? activeSeatedVisitor
+        : dayVisits.visitors[0] &&
+            (dayVisits.visitors[0].friendId === 'poksom' || dayVisits.visitors[0].friendId === 'jolgu')
+          ? dayVisits.visitors[0].friendId
+          : null;
+  const activePhaseCSlot = quiet
+    ? null
+    : resolveMaruActiveSceneSlot({
+        tod: activeTod,
+        weatherMood,
+        reactionPose,
+        activeSeatedVisitor: candidateVisitor,
+        atticStage,
+      });
+  const cachedPhaseCSlot = activePhaseCSlot ? sharedPhaseCAssetCache.get(activePhaseCSlot) : null;
+  const isVisitorSceneVisible =
+    !quiet &&
+    cachedPhaseCSlot !== null &&
+    cachedPhaseCSlot.mounted &&
+    (activePhaseCSlot === 'maru_visit_poksom_9x16' || activePhaseCSlot === 'maru_visit_jolgu_9x16');
+  const visibleVisitorId: MaruSeatedVisitor = !isVisitorSceneVisible
+    ? null
+    : activePhaseCSlot === 'maru_visit_poksom_9x16'
+      ? 'poksom'
+      : 'jolgu';
+
+  // M-E13: Keep Phase C asset cache bounded to the currently visible Maru scene slot
+  useEffect(() => {
+    sharedPhaseCAssetCache.retainOnly(activePhaseCSlot ? [activePhaseCSlot] : []);
+  }, [activePhaseCSlot]);
+
+  const primaryVisitor =
+    visibleVisitorId !== null
+      ? (dayVisits.visitors.find((v) => v.friendId === visibleVisitorId) ?? null)
+      : null;
+  const safeFeaturedDialogue =
+    featuredDialogue &&
+    (featuredDialogue.characterId === 'mongmang' ||
+      (visibleVisitorId !== null && featuredDialogue.characterId === visibleVisitorId))
+      ? featuredDialogue
+      : undefined;
   const weatherLabel = tIn(activeLocale, WEATHER_LABEL_KEY[weatherMood]);
 
   const welcomeKey = getReturnWelcomeKey(returnWelcome);
@@ -335,44 +442,102 @@ export function MaruHomeView({
         ? tIn(activeLocale, 'phase1.maru.visitorTag', {
             name: localizeCastName(primaryVisitor.friendId, activeLocale),
           })
-        : featuredDialogue
-          ? featuredDialogue.characterId === 'mongmang'
+        : safeFeaturedDialogue
+          ? safeFeaturedDialogue.characterId === 'mongmang'
             ? localizeCastName('mongmang', activeLocale)
             : tIn(activeLocale, 'phase1.maru.visitorTag', {
-                name: localizeCastName(featuredDialogue.characterId, activeLocale),
+                name: localizeCastName(safeFeaturedDialogue.characterId, activeLocale),
               })
-          : tIn(activeLocale, 'phase1.maru.quietTag');
+          : localizeCastName('mongmang', activeLocale);
 
   const nightStoneEchoLine =
     !quiet && !isFirstVisit && !activeReactionLine && !activeReturnWelcome && lastNightStoneId
       ? tIn(activeLocale, NIGHT_STONE_ECHO_KEY[lastNightStoneId])
       : null;
 
+  const defaultNickname = tIn(activeLocale, 'v42.onboarding.defaultNickname');
+  const trimmedOwnerNick = ownerNickname?.trim() ?? '';
+  const namedGreetingLine =
+    !quiet && trimmedOwnerNick.length > 0 && trimmedOwnerNick !== defaultNickname
+      ? tIn(activeLocale, 'v42.maru.welcomeNamed', { name: trimmedOwnerNick })
+      : null;
+
+  // P1-1 Contextual priority binding: Care Pose > Seated Neighbor > Weather (Rain/Snow/Mist/Breeze) > Sunset/Stage 3 > Default
+  const poseContextualLine =
+    !quiet && reactionPose === 'tea'
+      ? tIn(activeLocale, 'v42.maru.poseLine.tea')
+      : !quiet && reactionPose === 'pet'
+        ? tIn(activeLocale, 'v42.maru.poseLine.pet')
+        : !quiet && reactionPose === 'brush'
+          ? tIn(activeLocale, 'v42.maru.poseLine.brush')
+          : null;
+  const neighborContextualLine =
+    !quiet && visibleVisitorId === 'jolgu'
+      ? tIn(activeLocale, 'v42.maru.visitorLine.jolgu')
+      : !quiet && visibleVisitorId === 'poksom'
+        ? primaryVisitor
+          ? localizeVisitorGreeting(primaryVisitor.friendId, primaryVisitor.greetingLine, activeLocale)
+          : tIn(activeLocale, 'v42.maru.visitorLine.poksom')
+        : null;
+  const weatherContextualLine =
+    !quiet && weatherMood === 'rain'
+      ? tIn(activeLocale, 'v42.maru.weatherLine.rain')
+      : !quiet && weatherMood === 'snow'
+        ? tIn(activeLocale, 'v42.maru.weatherLine.snow')
+        : !quiet && weatherMood === 'mist'
+          ? tIn(activeLocale, 'v42.maru.weatherLine.mist')
+          : !quiet && weatherMood === 'breeze'
+            ? tIn(activeLocale, 'v42.maru.weatherLine.breeze')
+            : null;
+  const todContextualLine =
+    !quiet && maruStageId === 'maru-sunset'
+      ? tIn(activeLocale, 'v42.maru.todLine.sunset')
+      : !quiet && atticStage >= 3 && !activeReturnWelcome && !nightStoneEchoLine
+        ? tIn(activeLocale, 'v42.maru.stage3Line')
+        : null;
+
   const dialogueLine = quiet
     ? tIn(activeLocale, 'phase1.maru.quietLine')
     : isFirstVisit && !activeReactionLine
       ? tIn(activeLocale, 'phase1.maru.firstVisitWhisper')
       : activeReactionLine ??
+        visitorGiftToast ??
+        longAbsenceLine ??
+        poseContextualLine ??
+        neighborContextualLine ??
+        weatherContextualLine ??
+        todContextualLine ??
         activeReturnWelcome?.message ??
         nightStoneEchoLine ??
-        featuredDialogue?.text ??
-        (primaryVisitor
-          ? localizeVisitorGreeting(primaryVisitor.friendId, primaryVisitor.greetingLine, activeLocale)
-          : tIn(activeLocale, 'phase1.maru.quietLine'));
+        safeFeaturedDialogue?.text ??
+        namedGreetingLine ??
+        tIn(activeLocale, 'phase1.maru.quietLine');
 
-  // Resolve concise Season · Weather capsule copy (avoiding daytime "동지 · 밤" paradox)
+  // Resolve concise Season · Weather / Sunset capsule copy (P2-3: sync sunset TOD badge & icon)
+  const isSunsetClear = !quiet && maruStageId === 'maru-sunset' && weatherMood === 'clear';
   const termName = seasonalMoment
     ? activeLocale === 'en'
       ? seasonalMoment.solarTerm.enName
       : seasonalMoment.solarTerm.koName
     : null;
+  const sunsetLabel = tIn(activeLocale, 'v42.maru.todBadge.sunset');
   const capsuleLabel = quiet
     ? tIn(activeLocale, 'phase1.maru.quietTag')
-    : isFirstVisit
-      ? tIn(activeLocale, 'phase1.maru.firstMorningCapsule')
-      : termName
-        ? `${termName} · ${weatherLabel}`
-        : weatherLabel;
+    : weatherMood !== 'clear'
+      ? tIn(activeLocale, WEATHER_BADGE_KEY[weatherMood])
+      : isSunsetClear
+        ? termName
+          ? `${termName} · ${sunsetLabel}`
+          : sunsetLabel
+        : isFirstVisit
+          ? tIn(activeLocale, 'phase1.maru.firstMorningCapsule')
+          : termName
+            ? `${termName} · ${weatherLabel}`
+            : weatherLabel;
+
+  // P1-2: Auto-suppress 1-time coach tooltips once the corresponding weather/care state is already active
+  const effectiveShowWeatherTooltip = showWeatherTooltip && weatherMood === 'clear';
+  const effectiveShowCareTooltip = showCareTooltip && reactionPose === null;
 
   const seosilLabel =
     !quiet && unlockedSealCount > 0
@@ -465,18 +630,17 @@ export function MaruHomeView({
     }
   };
 
-  const maruStageId = resolveMaruStageId({
-    weatherMood,
-    themeMode: midsTheme.mode,
-    diurnalHourOrPhase,
-  });
+  const resolvedStageLayers =
+    activePhaseCSlot && cachedPhaseCSlot?.mounted
+      ? getPhaseCLivingDioramaLayers(activePhaseCSlot)
+      : getR4DioramaStageLayers(maruStageId);
 
   return (
     <View style={styles.root} testID="phase1-maru-home">
       <DioramaStageHost
         stageId={maruStageId}
         staticSource={getPhase1SceneSource('maru_friends')}
-        layeredSources={getR4DioramaStageLayers(maruStageId)}
+        layeredSources={resolvedStageLayers}
         sourceDimensions={PHASE_B_PORTRAIT_DIMENSIONS}
         parallaxXShared={parallaxXShared}
         parallaxYShared={parallaxYShared}
@@ -523,6 +687,34 @@ export function MaruHomeView({
           style={styles.topFeatherHost}
           testID="v41-maru-morning-top-scrim"
         />
+      )}
+
+      {/* v4.2 Sunset TOD contrast scrims (top + bottom): guarantee >= 4.5:1 HUD & dock readability over orange backlit shoji */}
+      {maruStageId === 'maru-sunset' && (
+        <>
+          <SmoothScrimGradient
+            direction="top-to-bottom"
+            color={MIDS_COLORS.dark.surface.nightStatusBarScrim.hex}
+            fromOpacity={0.46}
+            toOpacity={0}
+            stopCount={16}
+            width={viewportW}
+            height={Math.round(viewportH * 0.26)}
+            style={styles.topFeatherHost}
+            testID="v42-maru-sunset-scrim"
+          />
+          <SmoothScrimGradient
+            direction="bottom-to-top"
+            color={MIDS_COLORS.dark.surface.nightStatusBarScrim.hex}
+            fromOpacity={0.44}
+            toOpacity={0}
+            stopCount={16}
+            width={viewportW}
+            height={Math.round(viewportH * 0.28)}
+            style={styles.bottomFeatherHost}
+            testID="v42-maru-sunset-bottom-scrim"
+          />
+        </>
       )}
 
       {/* v4 Phase A: Continuous >=16-stop GPU SmoothScrimGradient edge scrims (0 stepped-View bands, 0px horizontal seam) */}
@@ -655,10 +847,14 @@ export function MaruHomeView({
                 testID="phase3-seasonal-meta-btn"
               >
                 <MongmangOssIcon
-                  name={WEATHER_ICON_NAME[weatherMood]}
+                  name={isSunsetClear ? 'sun' : WEATHER_ICON_NAME[weatherMood]}
                   weight="fill"
                   size={16}
-                  color={midsTheme.colors.accent.pine.hex}
+                  color={
+                    isSunsetClear
+                      ? midsTheme.colors.accent.ember.hex
+                      : midsTheme.colors.accent.pine.hex
+                  }
                   testID="v4-maru-weather-icon"
                 />
                 <KText style={styles.capsuleText} numberOfLines={1} testID="phase3-seasonal-meta">
@@ -754,6 +950,46 @@ export function MaruHomeView({
                 );
               })}
             </View>
+          )}
+
+          {/* Day 0 first-arrival 1-time weather coach tooltip */}
+          {!quiet && !weatherRibbonOpen && effectiveShowWeatherTooltip && (
+            <Pressable
+              onPress={() => {
+                onDismissTooltip?.('weather');
+                handleToggleWeatherCapsule();
+              }}
+              style={styles.v42TooltipPill}
+              accessibilityRole="button"
+              accessibilityLabel={tIn(activeLocale, 'v42.maru.tooltipWeather')}
+              testID="v42-tooltip-weather"
+            >
+              <KText style={styles.v42TooltipText} numberOfLines={1}>
+                {tIn(activeLocale, 'v42.maru.tooltipWeather')}
+              </KText>
+            </Pressable>
+          )}
+
+          {/* Day 6 weekly recap teaser or Day 7 recap trigger badge */}
+          {!quiet && !weatherRibbonOpen && day6Teaser && (
+            <View style={styles.v42TeaserPill} testID="v42-day6-teaser-badge">
+              <KText style={styles.v42TooltipText} numberOfLines={1}>
+                {tIn(activeLocale, 'v42.maru.day6Teaser')}
+              </KText>
+            </View>
+          )}
+          {!quiet && !weatherRibbonOpen && day7RecapReady && onOpenWeeklyRecap && (
+            <Pressable
+              onPress={onOpenWeeklyRecap}
+              style={styles.v42TeaserPill}
+              accessibilityRole="button"
+              accessibilityLabel={tIn(activeLocale, 'v42.maru.day7RecapBtn')}
+              testID="v42-day7-recap-btn"
+            >
+              <KText style={styles.v42RecapCtaText} numberOfLines={1}>
+                {tIn(activeLocale, 'v42.maru.day7RecapBtn')}
+              </KText>
+            </Pressable>
           )}
 
           {/* Transient 4.6s borderless seal unlock toast */}
@@ -854,6 +1090,71 @@ export function MaruHomeView({
             )}
           </Pressable>
 
+          {/* Day 0~5 sequential 1-time coach tooltips for Care, Bojagi, and Night tabs */}
+          {!quiet && effectiveShowCareTooltip && (
+            <Pressable
+              onPress={() => {
+                onDismissTooltip?.('care');
+                onOpenCare();
+              }}
+              style={styles.v42TooltipPillCenter}
+              accessibilityRole="button"
+              accessibilityLabel={tIn(activeLocale, 'v42.maru.tooltipCare')}
+              testID="v42-tooltip-care"
+            >
+              <KText style={styles.v42TooltipText} numberOfLines={1}>
+                {tIn(activeLocale, 'v42.maru.tooltipCare')}
+              </KText>
+            </Pressable>
+          )}
+          {!quiet && !effectiveShowCareTooltip && showBojagiTooltip && (
+            <Pressable
+              onPress={() => {
+                onDismissTooltip?.('bojagi');
+                onOpenOuting();
+              }}
+              style={styles.v42TooltipPillCenter}
+              accessibilityRole="button"
+              accessibilityLabel={tIn(activeLocale, 'v42.maru.tooltipBojagi')}
+              testID="v42-tooltip-bojagi"
+            >
+              <KText style={styles.v42TooltipText} numberOfLines={1}>
+                {tIn(activeLocale, 'v42.maru.tooltipBojagi')}
+              </KText>
+            </Pressable>
+          )}
+          {!quiet && !effectiveShowCareTooltip && showNightTooltip && onOpenNightRitual && (
+            <Pressable
+              onPress={() => {
+                onDismissTooltip?.('night');
+                onOpenNightRitual();
+              }}
+              style={styles.v42TooltipPillCenter}
+              accessibilityRole="button"
+              accessibilityLabel={tIn(activeLocale, 'v42.maru.tooltipNight')}
+              testID="v42-tooltip-night"
+            >
+              <KText style={styles.v42TooltipText} numberOfLines={1}>
+                {tIn(activeLocale, 'v42.maru.tooltipNight')}
+              </KText>
+            </Pressable>
+          )}
+
+          {/* Outing return arrival badge ("엽서 도착") when postcard is ready */}
+          {hasReadyOuting && (
+            <Pressable
+              onPress={onOpenOuting}
+              style={styles.v42TeaserPill}
+              accessibilityRole="button"
+              accessibilityLabel={tIn(activeLocale, 'v42.outing.returnBadge')}
+              testID="v42-maru-return-badge"
+            >
+              <KText style={styles.v42RecapCtaText} numberOfLines={1}>
+                {tIn(activeLocale, 'v42.outing.returnBadge')}
+              </KText>
+            </Pressable>
+          )}
+
           {/* Borderless floating 3-action dock (Care · Bojagi · Night Ink, zero dividers, Reanimated PlushPressable) */}
           <View style={styles.dockFloating} testID="phase1-maru-dock">
             <PlushPressable
@@ -863,6 +1164,7 @@ export function MaruHomeView({
                   audioEnabled,
                   hapticsEnabled: effectiveHaptics,
                 });
+                if (showCareTooltip) onDismissTooltip?.('care');
                 onOpenCare();
               }}
               themeMode={midsTheme.mode}
@@ -897,6 +1199,7 @@ export function MaruHomeView({
                   audioEnabled,
                   hapticsEnabled: effectiveHaptics,
                 });
+                if (showBojagiTooltip) onDismissTooltip?.('bojagi');
                 onOpenOuting();
               }}
               themeMode={midsTheme.mode}
@@ -934,6 +1237,7 @@ export function MaruHomeView({
                     audioEnabled,
                     hapticsEnabled: effectiveHaptics,
                   });
+                  if (showNightTooltip) onDismissTooltip?.('night');
                   onOpenNightRitual();
                 }}
                 themeMode={midsTheme.mode}
@@ -1235,6 +1539,45 @@ function buildMaruStyles(mode: MidsThemeMode) {
       borderRadius: MIDS_RADIUS.hair,
       backgroundColor: c.accent.vermilion.hex,
       transform: [{ rotate: '45deg' }],
+    },
+    v42TooltipPill: {
+      alignSelf: 'flex-start',
+      paddingHorizontal: MIDS_SPACING.sm,
+      paddingVertical: 6,
+      borderRadius: MIDS_RADIUS.pill,
+      borderWidth: 1,
+      borderColor: c.border.rim.hex,
+      backgroundColor: c.surface.overlay.hex,
+    },
+    v42TooltipPillCenter: {
+      alignSelf: 'center',
+      paddingHorizontal: MIDS_SPACING.sm,
+      paddingVertical: 6,
+      borderRadius: MIDS_RADIUS.pill,
+      borderWidth: 1,
+      borderColor: c.border.rim.hex,
+      backgroundColor: c.surface.overlay.hex,
+    },
+    v42TeaserPill: {
+      alignSelf: 'center',
+      paddingHorizontal: MIDS_SPACING.md,
+      paddingVertical: 6,
+      borderRadius: MIDS_RADIUS.pill,
+      borderWidth: 1,
+      borderColor: c.border.rim.hex,
+      backgroundColor: c.surface.overlay.hex,
+    },
+    v42TooltipText: {
+      fontFamily: SANS,
+      fontSize: 12,
+      fontWeight: '600',
+      color: c.ink.primary.hex,
+    },
+    v42RecapCtaText: {
+      fontFamily: SANS,
+      fontSize: 12,
+      fontWeight: '700',
+      color: c.accent.vermilion.hex,
     },
   });
 }

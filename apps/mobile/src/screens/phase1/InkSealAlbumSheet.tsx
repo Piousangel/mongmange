@@ -72,6 +72,7 @@ function makeAnimVal(initial: number): Animated.Value | null {
 
 export interface InkSealAlbumSheetProps {
   readonly embedded?: boolean;
+  readonly initialLockedSealHint?: boolean;
   readonly inkSeals: InkSealState;
   readonly locale?: Locale;
   readonly reduceMotion?: boolean;
@@ -84,6 +85,7 @@ export interface InkSealAlbumSheetProps {
 
 export function InkSealAlbumSheet({
   embedded = false,
+  initialLockedSealHint = false,
   inkSeals,
   locale,
   reduceMotion = false,
@@ -117,8 +119,11 @@ export function InkSealAlbumSheet({
   const unlockedCount = unlockedList.length;
   const totalCount = INK_SEALS_LIST.length;
 
+  const firstLockedSealId = INK_SEALS_LIST.find((s) => !inkSeals.unlockedAtById[s.id])?.id;
   const initialSelected: InkSealId =
-    inkSeals.lastUnlockedSealId ?? unlockedList[0]?.id ?? INK_SEALS_LIST[0]!.id;
+    initialLockedSealHint && firstLockedSealId
+      ? firstLockedSealId
+      : inkSeals.lastUnlockedSealId ?? unlockedList[0]?.id ?? INK_SEALS_LIST[0]!.id;
   const [selectedId, setSelectedId] = useState<InkSealId>(initialSelected);
   const [stampPulseKey, setStampPulseKey] = useState<number>(0);
   const detailOpacity = useRef<Animated.Value | null>(makeAnimVal(1));

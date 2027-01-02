@@ -671,7 +671,7 @@ describe('Mongmangi v4.1 Stage 1B — Axis 2: Phase B 14-WebP Full Pack, 3-TOD R
         onBackToMaru: () => undefined,
       }),
     );
-    expect(slumberHtml).toContain('mock://phase-b/maru-night/base');
+    expect(slumberHtml).toContain('data-testid="v4-stage-night-slumber-layer-0"');
 
     const seosilHtml = renderToStaticMarkup(
       React.createElement(SeosilDrawerSheet, {
@@ -1008,7 +1008,7 @@ describe('Mongmangi v4.1b — Cold-Eye QA Rework (P0-1..P0-5 & P1/P2 Polish)', (
     expect(MIDS_COLORS.light.border.lockedSeal.hex).toBe('#CFC3B3');
     expect(MIDS_COLORS.light.ink.lockedSeal.hex).toBe('#6B5E51');
 
-    // Archive: embedded mode hides duplicate standalone backup button; rain_eaves badge uses unified celadon #1F4A3B
+    // Archive: embedded mode hides duplicate standalone backup button; v4.2 replaces flat CSS hanja boxes with 3D mini wax seal thumbnails
     const archiveHtml = renderToStaticMarkup(
       React.createElement(HanjiMemoryArchiveSheet, {
         embedded: true,
@@ -1022,7 +1022,7 @@ describe('Mongmangi v4.1b — Cold-Eye QA Rework (P0-1..P0-5 & P1/P2 Polish)', (
       }),
     );
     expect(archiveHtml).not.toContain('data-testid="v3-archive-backup-toggle-btn"');
-    expect(archiveHtml).toContain('data-bg="#1F4A3B"');
+    expect(archiveHtml).toContain('data-testid="v42-archive-seal-thumb-');
   });
 
   it('[P1/P2] clips rain to left hanok window (width <= 45%), eliminates overlay circle/stick artifacts, boosts Maru whisper contrast, and separates brush_fur vs gentle_pet icons', () => {

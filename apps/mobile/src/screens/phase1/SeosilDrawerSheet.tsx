@@ -16,6 +16,8 @@ import {
 } from '../../design-system';
 import { getLocale, tIn, type Locale } from '../../i18n';
 import {
+  resolveAtticGrowthProgress,
+  type AtticStageNumber,
   type DreamPostcardShareHandlerReturn,
   type ExportHanjiBackupResult,
   type GrowthBranchId,
@@ -29,7 +31,9 @@ import {
   type ResolvedGrowthState,
   type RestoreHanjiBackupResult,
   type SelectedMungsilDialogue,
+  type V42OutingDestinationId,
 } from '../../raising';
+import type { PhaseBFriendPortraitId } from '../../ui/motion/dioramaR4Assets';
 import { HanjiDreamPostcardSheet } from '../../raising/HanjiDreamPostcardSheet';
 import { HanjiMemoryArchiveSheet } from '../../raising/HanjiMemoryArchiveSheet';
 import {
@@ -39,9 +43,11 @@ import {
   useSafeAnimatedStyle,
   useSafeSharedValue,
 } from '../../ui/motion/reanimatedSafe';
+import { useSafeWindowDimensions } from '../../ui/rnRuntimeSafe';
 import { KText, SANS } from '../../ui/type';
 import { MongmangOssIcon, type MongmangOssIconName } from '../../ui/v4/MongmangOssIcons';
 import { PlushPressable } from '../../ui/v4/PlushPressable';
+import { SmoothScrimGradient } from '../../ui/v4/SmoothScrimGradient';
 import { phase2Sensory } from '../phase2/phase2Sensory';
 import { GrowthBranchesView } from './GrowthBranchesView';
 import { InkSealAlbumSheet } from './InkSealAlbumSheet';
@@ -50,6 +56,8 @@ export type SeosilTabId = 'memory' | 'seals' | 'friends' | 'postcard';
 
 export interface SeosilDrawerSheetProps {
   readonly initialTab?: SeosilTabId;
+  readonly initialLockedSealHint?: boolean;
+  readonly atticStageOverride?: AtticStageNumber;
   readonly raisingState: Phase1RaisingState;
   readonly growth: ResolvedGrowthState;
   readonly nightEntries: readonly NightRitualEntry[];
@@ -57,6 +65,9 @@ export interface SeosilDrawerSheetProps {
   readonly tzOffsetMin: number;
   readonly weatherMood: ManualWeatherMood;
   readonly featuredDialogue?: SelectedMungsilDialogue | null;
+  readonly collectedV42Destinations?: readonly V42OutingDestinationId[];
+  readonly selectedDetailCastId?: PhaseBFriendPortraitId | null;
+  readonly onSelectDetailCastId?: (castId: PhaseBFriendPortraitId | null) => void;
   readonly unlockedSealCount: number;
   readonly totalSealCount: number;
   readonly latestUnlockedSeal?: InkSealSpec | null;
@@ -113,6 +124,8 @@ const SEOSIL_INDICATOR_SPRING = {
 
 export function SeosilDrawerSheet({
   initialTab = 'memory',
+  initialLockedSealHint = false,
+  atticStageOverride,
   raisingState,
   growth,
   nightEntries,
@@ -120,6 +133,9 @@ export function SeosilDrawerSheet({
   tzOffsetMin,
   weatherMood,
   featuredDialogue = null,
+  collectedV42Destinations = [],
+  selectedDetailCastId,
+  onSelectDetailCastId,
   unlockedSealCount,
   totalSealCount,
   latestUnlockedSeal = null,
@@ -149,6 +165,9 @@ export function SeosilDrawerSheet({
   );
   const [segmentBarWidth, setSegmentBarWidth] = useState<number>(0);
   const insets = useSafeAreaInsets();
+  const dims = useSafeWindowDimensions();
+  const viewportW = dims.width > 0 ? dims.width : 390;
+  const isLargeFont = dims.fontScale >= 1.5;
   const activeLocale = locale ?? getLocale();
   const midsTheme = getMidsTheme(themeMode);
   const styles = SEOSIL_STYLES_BY_THEME[midsTheme.mode];
@@ -180,7 +199,21 @@ export function SeosilDrawerSheet({
 
   const topPadding = Math.max(insets.top + 8, 44);
   const bottomPadding = Math.max(insets.bottom + 10, 24);
-  const stageLabel = tIn(activeLocale, STAGE_KEY[growth.stage]);
+  // P0-1 Single Source of Truth: unify Seosil header stage with v4.2 attic growth progression (Day 3 / 4 seals -> Stage 2, Day 7 -> Stage 3)
+  const atticStage =
+    atticStageOverride ??
+    resolveAtticGrowthProgress({
+      cumulativeDays: growth.cumulativeDays,
+      unlockedSealCount,
+    }).stage;
+  const stageLabel = tIn(
+    activeLocale,
+    atticStage === 3
+      ? 'phase1.maru.stage3'
+      : atticStage === 2
+        ? 'phase1.maru.stage2'
+        : STAGE_KEY[growth.stage],
+  );
   const displayDays = Math.max(1, growth.cumulativeDays);
   const visibleTabs = quiet ? SEOSIL_TABS.filter((tab) => tab.id !== 'postcard') : SEOSIL_TABS;
   const activeTabIndex = Math.max(
@@ -266,7 +299,12 @@ export function SeosilDrawerSheet({
             {tIn(activeLocale, 'phase1.seosil.title')}
           </KText>
           <View style={styles.summaryPill}>
-            <KText style={styles.summaryText} numberOfLines={1} testID="v3-seosil-summary">
+            <KText
+              style={styles.summaryText}
+              numberOfLines={isLargeFont ? 2 : 1}
+              maxFontSizeMultiplier={1.35}
+              testID="v3-seosil-summary"
+            >
               {tIn(activeLocale, 'phase1.seosil.summaryLine', {
                 stage: stageLabel,
                 days: displayDays,
@@ -303,21 +341,31 @@ export function SeosilDrawerSheet({
               accessibilityLabel={label}
               testID={tab.testID}
             >
-              <MongmangOssIcon
-                name={tab.iconName}
-                weight={isSelected ? 'fill' : 'regular'}
-                size={22}
-                color={
-                  isSelected
-                    ? midsTheme.colors.ink.primary.hex
-                    : midsTheme.colors.ink.muted.hex
-                }
-                testID={`v4-seosil-tab-icon-${tab.id}`}
-              />
+              <View
+                style={styles.segmentIconWrap}
+                collapsable={false}
+                testID={`v42-seosil-tab-icon-wrap-${tab.id}`}
+              >
+                <MongmangOssIcon
+                  name={tab.iconName}
+                  weight={isSelected ? 'fill' : 'regular'}
+                  size={22}
+                  color={
+                    isSelected
+                      ? midsTheme.colors.ink.primary.hex
+                      : midsTheme.colors.ink.muted.hex
+                  }
+                  testID={`v4-seosil-tab-icon-${tab.id}`}
+                />
+              </View>
               <View style={styles.segmentLabelRow}>
                 <KText
                   style={[styles.segmentText, isSelected && styles.segmentTextActive]}
                   numberOfLines={1}
+                  maxFontSizeMultiplier={1.35}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.8}
+                  testID={`v42-seosil-tab-label-${tab.id}`}
                 >
                   {label}
                 </KText>
@@ -366,6 +414,7 @@ export function SeosilDrawerSheet({
         {activeTab === 'seals' && (
           <InkSealAlbumSheet
             embedded
+            initialLockedSealHint={initialLockedSealHint}
             inkSeals={raisingState.inkSeals}
             locale={activeLocale}
             reduceMotion={reduceMotion}
@@ -383,6 +432,10 @@ export function SeosilDrawerSheet({
             growth={growth}
             friendVisits={raisingState.friendVisits}
             outingArchive={raisingState.outingArchive}
+            unlockedSealCount={unlockedSealCount}
+            atticStageOverride={atticStageOverride}
+            selectedDetailCastId={selectedDetailCastId}
+            onSelectDetailCastId={onSelectDetailCastId}
             quiet={quiet}
             reduceMotion={reduceMotion}
             audioEnabled={audioEnabled}
@@ -399,6 +452,7 @@ export function SeosilDrawerSheet({
           <HanjiDreamPostcardSheet
             embedded
             raisingState={raisingState}
+            collectedV42Destinations={collectedV42Destinations}
             nowMs={nowMs}
             tzOffsetMin={tzOffsetMin}
             weatherMood={weatherMood}
@@ -414,6 +468,18 @@ export function SeosilDrawerSheet({
             onBackToMaru={onClose}
           />
         )}
+        {/* P1-9 / R2-P2-3: Soft 44dp bottom fade above fixed footer prevents half-sliced text noise */}
+        <SmoothScrimGradient
+          direction="bottom-to-top"
+          color={midsTheme.colors.surface.paper.hex}
+          fromOpacity={1}
+          toOpacity={0}
+          stopCount={16}
+          width={viewportW}
+          height={44}
+          style={styles.contentBottomFade}
+          testID="v42-seosil-content-bottom-fade"
+        />
       </View>
 
       {/* Quiet bottom editorial utility strip: Replay First Scroll + Quiet Rest Toggle */}
@@ -546,24 +612,36 @@ function createSeosilStyles(mode: MidsThemeMode) {
     segmentRow: {
       position: 'relative',
       flexDirection: 'row',
-      alignItems: 'center',
+      alignItems: 'stretch',
       marginHorizontal: MIDS_SPACING.lg,
       paddingBottom: 6,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: c.border.hairline.hex,
+      overflow: 'visible',
     },
     segmentBtn: {
       flex: 1,
+      minWidth: 0,
       minHeight: MIDS_SPACING.touchMin + 6,
       justifyContent: 'center',
       alignItems: 'center',
       paddingTop: MIDS_SPACING.xxs,
+      overflow: 'visible',
     },
     segmentBtnContent: {
       flexDirection: 'column',
       alignItems: 'center',
       justifyContent: 'center',
       gap: 4,
+      overflow: 'visible',
+    },
+    segmentIconWrap: {
+      width: 24,
+      height: 24,
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexShrink: 0,
+      overflow: 'visible',
     },
     segmentLabelRow: {
       flexDirection: 'row',
@@ -596,6 +674,15 @@ function createSeosilStyles(mode: MidsThemeMode) {
     },
     contentHost: {
       flex: 1,
+      position: 'relative',
+    },
+    contentBottomFade: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      bottom: 0,
+      height: 44,
+      zIndex: 4,
     },
     footerStrip: {
       flexDirection: 'row',
@@ -604,8 +691,8 @@ function createSeosilStyles(mode: MidsThemeMode) {
       justifyContent: 'center',
       paddingHorizontal: MIDS_SPACING.lg,
       paddingTop: MIDS_SPACING.xs,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: c.border.hairline.hex,
+      borderTopWidth: 1,
+      borderTopColor: c.border.rule.hex,
       gap: MIDS_SPACING.md,
       backgroundColor: c.surface.paper.hex,
     },

@@ -3,30 +3,41 @@
 // - [M-1] tzOffsetMin · locale을 syncWidgetValue에 전달하고 useEffect 의존성을 안정화한다.
 // - [H-2] onOpenPostcard / onKeepPostcard 시 lastReceipt를 명시적으로 초기화해 스테일 영수증을 차단한다.
 // - [M-3] quiet(K3 위기/애도 가드)를 전 하위 뷰(Maru · Sheet · Outing · Growth)에 일관 전파한다.
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { MIDS_DURATIONS, getMidsTheme, type MidsThemeMode } from '../../design-system';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AppState, Pressable, Share, StyleSheet, View } from 'react-native';
+import { MIDS_COLORS, MIDS_DURATIONS, MIDS_RADIUS, MIDS_SPACING, getMidsTheme, type MidsThemeMode } from '../../design-system';
 import { getLocale, t, tIn, type Locale } from '../../i18n';
 import {
   INK_STONE_CATALOG,
   OUTING_DESTINATIONS,
   buildHanjiMemoryArchive,
+  buildLongAbsenceWarmGreeting,
   buildSafeNightRitualEntry,
+  buildWeeklyBojagiRecap,
+  buildWeeklyBojagiRecapSharePayload,
+  clampOutingRemainingMs,
+  createActionTapLock,
   createInitialFirstMeetingState,
   createRitualChoreographer,
+  getV42DestinationName,
   loadFirstMeetingStateSync,
   loadNightRitualEntriesSync,
+  loadV42JourneyStateSync,
   localEpochDay,
   replaceNightRitualEntriesSync,
   resolveAppliedPostcardSeal,
+  resolveAtticGrowthProgress,
   resolveDefaultStorage,
   resolveSeasonalMicroMoment,
+  resolveV42HardwareBackAction,
   restoreHanjiArchiveBackup,
   saveFirstMeetingStateSync,
   saveNightRitualEntrySync,
+  saveV42JourneyStateSync,
   toLocalDateKey,
   toRaisingWidgetSnapshot,
   usePhase1Raising,
+  type AtticStageNumber,
   type BojagiPropId,
   type DreamPostcardShareHandlerReturn,
   type ExportHanjiBackupResult,
@@ -39,9 +50,12 @@ import {
   type InkStoneId,
   type KeyValueStore,
   type ManualWeatherMood,
+  type MaruReactionPose,
+  type MaruSeatedVisitor,
   type MungsilVisitorId,
   type NightAmbientId,
   type NightRitualEntry,
+  type NotificationPermissionState,
   type OutingDestinationId,
   type OutingPostcardId,
   type OutingReturnReceipt,
@@ -53,12 +67,22 @@ import {
   type RitualChoreographer,
   type SealCornerPosition,
   type SleepTimerOption,
+  type V42JourneyPersistedState,
+  type V42OutingCompanionId,
+  type V42OutingDestinationId,
+  type V42SleepTimerOption,
+  type WeeklyBojagiRecapSharePayload,
 } from '../../raising';
 import { FirstMeetingScrollOverlay } from '../../raising/FirstMeetingScrollOverlay';
 import { HanjiDreamPostcardSheet } from '../../raising/HanjiDreamPostcardSheet';
 import { HanjiMemoryArchiveSheet } from '../../raising/HanjiMemoryArchiveSheet';
-import { prefetchR4DioramaAssets } from '../../ui/motion/dioramaR4Assets';
+import {
+  prefetchR4DioramaAssets,
+  type PhaseBFriendPortraitId,
+} from '../../ui/motion/dioramaR4Assets';
+import { sharedPhaseCAssetCache } from '../../ui/motion/phaseCLivingAssets';
 import { getSafeBackHandler, getSafePlatformOS } from '../../ui/rnRuntimeSafe';
+import { KText, SANS, SERIF } from '../../ui/type';
 import { syncWidgetValue } from '../../widget/sync';
 import {
   HanjiCrossfadeStage,
@@ -70,8 +94,10 @@ import { BojagiOutingView, OutingReturnPostcardView } from './BojagiOutingView';
 import { GrowthBranchesView } from './GrowthBranchesView';
 import { InkSealAlbumSheet } from './InkSealAlbumSheet';
 import { MaruHomeView, getReturnWelcomeKey } from './MaruHomeView';
+import { OutingEmptyAtticView } from './OutingEmptyAtticView';
 import { RefreshmentCareSheet } from './RefreshmentCareSheet';
 import { SeosilDrawerSheet, type SeosilTabId } from './SeosilDrawerSheet';
+import { WeeklyBojagiRecapSheet } from './WeeklyBojagiRecapSheet';
 import { prefetchPhaseArtworks } from './phase1Assets';
 import {
   localizeActionReaction,
@@ -84,11 +110,13 @@ export type Phase1ViewMode =
   | 'sheet'
   | 'seosil'
   | 'outing'
+  | 'empty_attic'
   | 'postcard'
   | 'growth'
   | 'seals'
   | 'archive'
   | 'dream_postcard'
+  | 'weekly_recap'
   | 'night_ritual'
   | 'night_slumber';
 
@@ -226,9 +254,20 @@ export interface Phase1RaisingShellProps {
   readonly store?: Phase1RaisingStore;
   readonly nightStorage?: KeyValueStore;
   readonly onboardingStorage?: KeyValueStore;
+  readonly v42JourneyStorage?: KeyValueStore;
+  readonly notificationPermission?: NotificationPermissionState;
   readonly enableOnboarding?: boolean;
   readonly initialView?: Phase1ViewMode;
+  readonly initialSeosilTab?: SeosilTabId;
+  readonly initialLockedSealHint?: boolean;
+  readonly initialStageCelebrationModal?: 2 | 3 | null;
   readonly initialDestination?: OutingDestinationId;
+  readonly initialV42Destination?: V42OutingDestinationId;
+  readonly initialCompanion?: V42OutingCompanionId;
+  readonly initialReactionPose?: MaruReactionPose;
+  readonly initialSeatedVisitor?: MaruSeatedVisitor;
+  readonly initialAtticStageOverride?: AtticStageNumber;
+  readonly initialKeyboardLiftPx?: number;
   readonly initialNightStone?: InkStoneId;
   readonly initialNightWhisper?: string;
   readonly initialShowK3?: boolean;
@@ -248,6 +287,7 @@ export interface Phase1RaisingShellProps {
   readonly nightRitualError?: boolean;
   readonly choreographer?: RitualChoreographer;
   readonly onSharePostcard?: (result: PostcardShareExportResult) => void;
+  readonly onShareWeeklyRecap?: (payload: WeeklyBojagiRecapSharePayload) => void;
   readonly onShareDreamPostcard?: (
     result: HanjiDreamPostcardResult,
   ) => DreamPostcardShareHandlerReturn;
@@ -266,9 +306,20 @@ export function Phase1RaisingShell({
   store,
   nightStorage,
   onboardingStorage,
+  v42JourneyStorage,
+  notificationPermission = 'undetermined',
   enableOnboarding = true,
   initialView = 'maru',
+  initialSeosilTab = 'memory',
+  initialLockedSealHint = false,
+  initialStageCelebrationModal = null,
   initialDestination = 'gyeongju',
+  initialV42Destination,
+  initialCompanion,
+  initialReactionPose = null,
+  initialSeatedVisitor,
+  initialAtticStageOverride,
+  initialKeyboardLiftPx = 0,
   initialNightStone = 'celadon',
   initialNightWhisper = '',
   initialShowK3 = false,
@@ -288,6 +339,7 @@ export function Phase1RaisingShell({
   nightRitualError = false,
   choreographer: injectedChoreographer,
   onSharePostcard,
+  onShareWeeklyRecap,
   onShareDreamPostcard,
   onInkSealUnlocked,
   onStampPostcard,
@@ -302,10 +354,23 @@ export function Phase1RaisingShell({
   const [reactionLine, setReactionLine] = useState<string | null>(null);
   const [lastReceipt, setLastReceipt] = useState<OutingReturnReceipt | null>(null);
   const [postcardDest, setPostcardDest] = useState<OutingDestinationId>(initialDestination);
+  const [postcardV42Dest, setPostcardV42Dest] = useState<V42OutingDestinationId>(
+    initialV42Destination ?? initialDestination,
+  );
   const [selectedStone, setSelectedStone] = useState<InkStoneId>(initialNightStone);
   const [nightQuietGuard, setNightQuietGuard] = useState<boolean>(initialShowK3);
   const [nightSleepTimer, setNightSleepTimer] = useState<SleepTimerOption>('off');
+  const [v42SleepTimer, setV42SleepTimer] = useState<V42SleepTimerOption>('off');
   const [localWeather, setLocalWeather] = useState<ManualWeatherMood>(weatherMood ?? 'clear');
+  const [reactionPose, setReactionPose] = useState<MaruReactionPose>(initialReactionPose);
+  const [stageCelebrationModal, setStageCelebrationModal] = useState<2 | 3 | null>(
+    initialStageCelebrationModal,
+  );
+  const [visitorTurnCount, setVisitorTurnCount] = useState<number>(0);
+  const [visitorGiftToast, setVisitorGiftToast] = useState<string | null>(null);
+  const [friendDetailCastId, setFriendDetailCastId] = useState<PhaseBFriendPortraitId | null>(null);
+  const reactionPoseTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const tapLockRef = useRef(createActionTapLock(320));
   const [recentDialogueIds, setRecentDialogueIds] = useState<readonly string[]>([]);
   const [dialogueSeed, setDialogueSeed] = useState<number>(0);
   const [dismissedWelcomeKey, setDismissedWelcomeKey] = useState<string | null>(null);
@@ -313,7 +378,7 @@ export function Phase1RaisingShell({
   const [carePulseKey, setCarePulseKey] = useState<number>(0);
   const [directPetCount, setDirectPetCount] = useState<number>(0);
   const [quietRestMode, setQuietRestMode] = useState<boolean>(false);
-  const [seosilInitialTab, setSeosilInitialTab] = useState<SeosilTabId>('memory');
+  const [seosilInitialTab, setSeosilInitialTab] = useState<SeosilTabId>(initialSeosilTab);
   const [replayOnboardingSession, setReplayOnboardingSession] = useState<{
     readonly key: number;
     readonly storage: KeyValueStore;
@@ -341,8 +406,16 @@ export function Phase1RaisingShell({
       : -(new Date(liveNowMs).getTimezoneOffset());
   const effectiveQuiet = quiet || nightQuietGuard;
 
+  // M-E13: Keep Phase C asset cache bounded when switching top-level views
   useEffect(() => {
     onActiveViewChange?.(view);
+    if (view === 'night_slumber') {
+      sharedPhaseCAssetCache.retainOnly(['maru_night_sleeping_9x16']);
+    } else if (view === 'empty_attic') {
+      sharedPhaseCAssetCache.retainOnly(['maru_empty_outing_9x16']);
+    } else if (view === 'night_ritual') {
+      sharedPhaseCAssetCache.retainOnly([]);
+    }
     return () => undefined;
   }, [view, onActiveViewChange]);
 
@@ -367,12 +440,24 @@ export function Phase1RaisingShell({
     return () => undefined;
   }, [effectiveQuiet, replayOnboardingSession]);
 
-  // [Wave 2A R2 M-3] Android hardware BackHandler: close replay or return from subviews to maru without exiting app
+  // [M-E09] Android hardware BackHandler: sequential LIFO dismiss (stage modal -> recap -> replay -> friend detail -> empty attic -> subview -> maru)
   const backStateRef = useRef<{
     readonly view: Phase1ViewMode;
     readonly replayOpen: boolean;
-  }>({ view, replayOpen: replayOnboardingSession !== null });
-  backStateRef.current = { view, replayOpen: replayOnboardingSession !== null };
+    readonly stageModalOpen: boolean;
+    readonly friendDetailOpen: boolean;
+  }>({
+    view,
+    replayOpen: replayOnboardingSession !== null,
+    stageModalOpen: stageCelebrationModal !== null,
+    friendDetailOpen: friendDetailCastId !== null,
+  });
+  backStateRef.current = {
+    view,
+    replayOpen: replayOnboardingSession !== null,
+    stageModalOpen: stageCelebrationModal !== null,
+    friendDetailOpen: friendDetailCastId !== null,
+  };
 
   useEffect(() => {
     if (getSafePlatformOS() !== 'android') {
@@ -383,10 +468,26 @@ export function Phase1RaisingShell({
       return () => undefined;
     }
     const sub = bh.addEventListener('hardwareBackPress', () => {
-      const action = resolvePhase1HardwareBackAction({
+      const action = resolveV42HardwareBackAction({
         view: backStateRef.current.view,
         replayOnboardingOpen: backStateRef.current.replayOpen,
+        stageModalOpen: backStateRef.current.stageModalOpen,
+        weeklyRecapOpen: backStateRef.current.view === 'weekly_recap',
+        friendDetailOpen: backStateRef.current.friendDetailOpen,
+        emptyAtticOpen: backStateRef.current.view === 'empty_attic',
       });
+      if (action === 'close_stage_modal') {
+        setStageCelebrationModal(null);
+        return true;
+      }
+      if (action === 'close_friend_detail') {
+        setFriendDetailCastId(null);
+        return true;
+      }
+      if (action === 'close_weekly_recap' || action === 'close_empty_attic') {
+        setView('maru');
+        return true;
+      }
       if (action === 'close_replay_onboarding') {
         setReplayOnboardingSession(null);
         return true;
@@ -395,6 +496,7 @@ export function Phase1RaisingShell({
         if (backStateRef.current.view === 'postcard') {
           setLastReceipt(null);
         }
+        setFriendDetailCastId(null);
         setView('maru');
         return true;
       }
@@ -407,6 +509,7 @@ export function Phase1RaisingShell({
 
   useEffect(
     () => () => {
+      if (reactionPoseTimerRef.current) clearTimeout(reactionPoseTimerRef.current);
       phase2Sensory.disposeAllOneshots();
       if (ownedChoreographerRef.current) {
         ownedChoreographerRef.current.dispose();
@@ -436,9 +539,44 @@ export function Phase1RaisingShell({
     () => onboardingStorage ?? resolveDefaultStorage(),
     [onboardingStorage],
   );
+  const resolvedV42Storage = useMemo(
+    () => v42JourneyStorage ?? onboardingStorage ?? resolveDefaultStorage(),
+    [v42JourneyStorage, onboardingStorage],
+  );
 
+  const initialFirstMeetingState = useMemo(
+    () => loadFirstMeetingStateSync(resolvedOnboardingStorage),
+    [resolvedOnboardingStorage],
+  );
   const [hasCompletedFirstMeeting, setHasCompletedFirstMeeting] = useState<boolean>(
-    () => loadFirstMeetingStateSync(resolvedOnboardingStorage).completed,
+    () => initialFirstMeetingState.completed,
+  );
+  const [hasInProgressFirstMeeting, setHasInProgressFirstMeeting] = useState<boolean>(
+    () => !initialFirstMeetingState.completed && initialFirstMeetingState.stepIndex > 0,
+  );
+  const [onboardingSessionLatched, setOnboardingSessionLatched] = useState<boolean>(
+    () => !initialFirstMeetingState.completed && initialFirstMeetingState.stepIndex > 0,
+  );
+  const [v42Journey, setV42Journey] = useState<V42JourneyPersistedState>(() => {
+    const loaded = loadV42JourneyStateSync(resolvedV42Storage, activeLocale);
+    if (initialV42Destination || initialCompanion) {
+      return {
+        ...loaded,
+        activeV42DestinationId: initialV42Destination ?? loaded.activeV42DestinationId,
+        selectedCompanion: initialCompanion ?? loaded.selectedCompanion,
+      };
+    }
+    return loaded;
+  });
+  const updateV42Journey = useCallback(
+    (updater: (prev: V42JourneyPersistedState) => V42JourneyPersistedState) => {
+      setV42Journey((prev) => {
+        const next = updater(prev);
+        saveV42JourneyStateSync(resolvedV42Storage, next);
+        return next;
+      });
+    },
+    [resolvedV42Storage],
   );
 
   const [nightEntries, setNightEntries] = useState<readonly NightRitualEntry[]>(() =>
@@ -463,10 +601,22 @@ export function Phase1RaisingShell({
     return null;
   });
 
+  // M-E02: Recalculate clock, TOD, midnight boundary, and day visits immediately on AppState === 'active'
   useEffect(() => {
     if (initialNowMs !== undefined) return;
     const id = setInterval(() => setLiveNowMs(Date.now()), 60_000);
-    return () => clearInterval(id);
+    const appSub =
+      typeof AppState?.addEventListener === 'function'
+        ? AppState.addEventListener('change', (nextState) => {
+            if (nextState === 'active') {
+              setLiveNowMs(Date.now());
+            }
+          })
+        : null;
+    return () => {
+      clearInterval(id);
+      appSub?.remove?.();
+    };
   }, [initialNowMs]);
 
   const raising = usePhase1Raising({
@@ -544,9 +694,24 @@ export function Phase1RaisingShell({
     }
   }, [view, recordNightSlumber, effectiveQuiet]);
 
+  const triggerCarePose = (pose: Exclude<MaruReactionPose, null>) => {
+    if (effectiveQuiet) return;
+    setReactionPose(pose);
+    if (reactionPoseTimerRef.current) clearTimeout(reactionPoseTimerRef.current);
+    reactionPoseTimerRef.current = setTimeout(() => {
+      setReactionPose(null);
+    }, MIDS_DURATIONS.carePoseHold);
+  };
+
   const handleSelectWeatherMood = (mood: ManualWeatherMood) => {
     const nowTs = actionNow();
     setLocalWeather(mood);
+    if (!v42Journey.maruTooltipsDismissed.weather) {
+      updateV42Journey((prev) => ({
+        ...prev,
+        maruTooltipsDismissed: { ...prev.maruTooltipsDismissed, weather: true },
+      }));
+    }
     onSelectWeatherMood?.(mood);
     const tr = raising.recordWeatherMood(mood, nowTs);
     if (
@@ -603,6 +768,7 @@ export function Phase1RaisingShell({
 
   const handleDirectPetMongmangi = () => {
     if (effectiveQuiet) return;
+    if (!tapLockRef.current.tryAcquire('pet:direct')) return;
     const nowTs = actionNow();
     const wasFirstVisit = !hasCompletedFirstMeeting;
     const prevSeals = raising.inkSeals;
@@ -618,6 +784,7 @@ export function Phase1RaisingShell({
 
   const handleFirstVisitTeaGreet = () => {
     if (effectiveQuiet) return;
+    if (!tapLockRef.current.tryAcquire('tea:first')) return;
     const nowTs = actionNow();
     activeChoreographer.triggerRitual('tea_pour', {
       quietMode: effectiveQuiet,
@@ -688,10 +855,69 @@ export function Phase1RaisingShell({
   const isFirstVisitOnMaru =
     enableOnboarding && !effectiveQuiet && !hasCompletedFirstMeeting && isFreshUser;
 
-  // [v3 M3-01] Cold boot opens living Hanok Maru immediately (0-step depth);
-  // FirstMeetingScrollOverlay is reserved exclusively for explicit replay from Seosil / Memory Archive.
+  // [C-01 / M-E06] Latch active onboarding session so Step 2 -> Step 3 never unmounts at 0ms and mid-onboarding resumes cleanly.
+  const firstMeetingSession = resolveFirstMeetingSessionState({
+    enableOnboarding,
+    effectiveQuiet,
+    view,
+    onboardingSessionOpen: !hasCompletedFirstMeeting,
+    latched: onboardingSessionLatched,
+    isFreshUser: isFreshUser || hasInProgressFirstMeeting,
+  });
+  useEffect(() => {
+    if (firstMeetingSession.nextLatched !== onboardingSessionLatched) {
+      setOnboardingSessionLatched(firstMeetingSession.nextLatched);
+    }
+  }, [firstMeetingSession.nextLatched, onboardingSessionLatched]);
+
   const showOnboardingOverlay =
-    !effectiveQuiet && view === 'maru' && replayOnboardingSession !== null;
+    !effectiveQuiet &&
+    view === 'maru' &&
+    (replayOnboardingSession !== null || firstMeetingSession.showOverlay);
+
+  const atticGrowth = useMemo(() => {
+    const computed = resolveAtticGrowthProgress({
+      cumulativeDays: raising.growth.cumulativeDays,
+      unlockedSealCount: raising.unlockedSealCount,
+    });
+    if (initialAtticStageOverride !== undefined) {
+      return {
+        ...computed,
+        stage: initialAtticStageOverride,
+        isDay7RecapReady: initialAtticStageOverride >= 3 || computed.isDay7RecapReady,
+      };
+    }
+    return computed;
+  }, [raising.growth.cumulativeDays, raising.unlockedSealCount, initialAtticStageOverride]);
+
+  // Day 3 (Stage 2) and Day 7 (Stage 3) 1-time celebration trigger
+  useEffect(() => {
+    if (effectiveQuiet || showOnboardingOverlay || view !== 'maru') return;
+    if (atticGrowth.stage === 3 && !v42Journey.celebratedStage3) {
+      setStageCelebrationModal(3);
+      updateV42Journey((prev) => ({ ...prev, celebratedStage2: true, celebratedStage3: true }));
+    } else if (atticGrowth.stage === 2 && !v42Journey.celebratedStage2) {
+      setStageCelebrationModal(2);
+      updateV42Journey((prev) => ({ ...prev, celebratedStage2: true }));
+    }
+  }, [
+    atticGrowth.stage,
+    effectiveQuiet,
+    showOnboardingOverlay,
+    view,
+    v42Journey.celebratedStage2,
+    v42Journey.celebratedStage3,
+    updateV42Journey,
+  ]);
+
+  const activeSeatedVisitor: MaruSeatedVisitor = useMemo(() => {
+    if (effectiveQuiet) return null;
+    if (initialSeatedVisitor !== undefined) return initialSeatedVisitor;
+    const first = raising.dayVisits.visitors[0];
+    if (!first) return null;
+    if (first.friendId === 'poksom' || first.friendId === 'jolgu') return first.friendId;
+    return null;
+  }, [effectiveQuiet, initialSeatedVisitor, raising.dayVisits.visitors]);
 
   // [Wave 2A R2 M-1] Auto-settle hanji ink seal unlock ribbon after calm viewing window (4.6s),
   // paused while FirstMeetingScrollOverlay is open so the first seal notice never evaporates behind the scroll.
@@ -732,9 +958,11 @@ export function Phase1RaisingShell({
   const handleFirstMeetingTea = (id: RefreshmentId, nowTs: number) => {
     setRefreshmentPulseKey((k) => k + 1);
     const prevSeals = raising.inkSeals;
-    const tr = raising.serveRefreshment(id, nowTs);
-    notifyNewlyUnlocked(prevSeals, tr.state.inkSeals);
-    if (tr.effect.type === 'actionApplied' && tr.effect.ok && tr.effect.result) {
+    const teaTr = raising.serveRefreshment(id, nowTs);
+    // P1-2: Ensure Step 3's announced First Season Breeze seal (초풍) is the lead newly unlocked seal on Maru arrival
+    const maruTr = raising.enterMaru(nowTs, activeWeather);
+    notifyNewlyUnlocked(prevSeals, maruTr.state.inkSeals ?? teaTr.state.inkSeals);
+    if (teaTr.effect.type === 'actionApplied' && teaTr.effect.ok && teaTr.effect.result) {
       setReactionLine(localizeActionReaction(id, activeLocale));
     }
   };
@@ -782,7 +1010,15 @@ export function Phase1RaisingShell({
   const actionNow = (): number => initialNowMs ?? Date.now();
 
   const handleServeRefreshment = (id: RefreshmentId) => {
+    if (!tapLockRef.current.tryAcquire(`serve:${id}`)) return;
     const nowTs = actionNow();
+    triggerCarePose('tea');
+    if (!v42Journey.maruTooltipsDismissed.care) {
+      updateV42Journey((prev) => ({
+        ...prev,
+        maruTooltipsDismissed: { ...prev.maruTooltipsDismissed, care: true },
+      }));
+    }
     activeChoreographer.triggerRitual('tea_pour', {
       quietMode: effectiveQuiet,
       reduceMotion: effectiveReduceMotion,
@@ -795,7 +1031,9 @@ export function Phase1RaisingShell({
     notifyNewlyUnlocked(prevSeals, tr.state.inkSeals);
     completeFirstMeetingInline(nowTs, false);
     if (tr.effect.type === 'actionApplied' && tr.effect.ok && tr.effect.result) {
-      const visitor = effectiveQuiet ? null : (raising.dayVisits.visitors[0] ?? null);
+      const visitor = effectiveQuiet || !activeSeatedVisitor
+        ? null
+        : (raising.dayVisits.visitors.find((v) => v.friendId === activeSeatedVisitor) ?? null);
       if (visitor) {
         setReactionLine(
           t('phase1.sheet.friendEcho', {
@@ -810,7 +1048,15 @@ export function Phase1RaisingShell({
   };
 
   const handleGentleCare = (id: GentleCareId) => {
+    if (!tapLockRef.current.tryAcquire(`care:${id}`)) return;
     const nowTs = actionNow();
+    triggerCarePose(id === 'brush_fur' ? 'brush' : 'pet');
+    if (!v42Journey.maruTooltipsDismissed.care) {
+      updateV42Journey((prev) => ({
+        ...prev,
+        maruTooltipsDismissed: { ...prev.maruTooltipsDismissed, care: true },
+      }));
+    }
     activeChoreographer.triggerRitual('brush_pet', {
       quietMode: effectiveQuiet,
       reduceMotion: effectiveReduceMotion,
@@ -829,12 +1075,29 @@ export function Phase1RaisingShell({
 
   const handleGreetVisitor = (friendId: MungsilVisitorId) => {
     if (effectiveQuiet) return;
+    if (!tapLockRef.current.tryAcquire(`greet:${friendId}`)) return;
     const prevSeals = raising.inkSeals;
     const tr = raising.greetVisitor(friendId, actionNow());
     notifyNewlyUnlocked(prevSeals, tr.state.inkSeals);
+    if (friendId === 'jolgu' && !v42Journey.jolguVisited) {
+      updateV42Journey((prev) => ({ ...prev, jolguVisited: true }));
+    }
     const friendName = localizeCastName(friendId, activeLocale);
+    const nextTurn = visitorTurnCount + 1;
+    setVisitorTurnCount(nextTurn);
     if (tr.effect.type === 'visitorGreeted' && tr.effect.result) {
-      setReactionLine(t('phase1.maru.helloDone', { name: friendName }));
+      if (nextTurn >= 2 && (friendId === 'poksom' || friendId === 'jolgu')) {
+        setVisitorGiftToast(tIn(activeLocale, 'v42.maru.visitorGiftToast', { name: friendName }));
+        setReactionLine(
+          tIn(
+            activeLocale,
+            friendId === 'poksom' ? 'v42.maru.visitorTurn2.poksom' : 'v42.maru.visitorTurn2.jolgu',
+          ),
+        );
+      } else {
+        setVisitorGiftToast(null);
+        setReactionLine(t('phase1.maru.helloDone', { name: friendName }));
+      }
     }
   };
 
@@ -843,31 +1106,57 @@ export function Phase1RaisingShell({
     propId: BojagiPropId,
     destinationId: OutingDestinationId,
   ) => {
+    if (!tapLockRef.current.tryAcquire('outing:depart')) return;
     const tr = raising.departOuting(snackId, propId, actionNow(), destinationId);
     if (tr.effect.type === 'outingDeparted' && tr.effect.ok) {
       setPostcardDest(destinationId);
+      setPostcardV42Dest(v42Journey.activeV42DestinationId ?? destinationId);
+      if (!v42Journey.maruTooltipsDismissed.bojagi) {
+        updateV42Journey((prev) => ({
+          ...prev,
+          maruTooltipsDismissed: { ...prev.maruTooltipsDismissed, bojagi: true },
+        }));
+      }
+      setView('empty_attic');
     }
   };
 
+  const persistClaimedV42Destination = (fallbackBaseDest: OutingDestinationId): V42OutingDestinationId => {
+    const resolvedV42Dest: V42OutingDestinationId =
+      v42Journey.activeV42DestinationId ?? fallbackBaseDest;
+    setPostcardV42Dest(resolvedV42Dest);
+    updateV42Journey((prev) => ({
+      ...prev,
+      collectedV42Destinations: prev.collectedV42Destinations.includes(resolvedV42Dest)
+        ? prev.collectedV42Destinations
+        : [...prev.collectedV42Destinations, resolvedV42Dest],
+    }));
+    return resolvedV42Dest;
+  };
+
   const handleClaimOuting = () => {
+    if (!tapLockRef.current.tryAcquire('outing:claim')) return;
     const prevSeals = raising.inkSeals;
     const tr = raising.claimOuting(actionNow());
     notifyNewlyUnlocked(prevSeals, tr.state.inkSeals);
     if (tr.effect.type === 'outingClaimed' && tr.effect.result.ok) {
       setLastReceipt(tr.effect.result.receipt);
       setPostcardDest(tr.effect.result.receipt.destinationId);
+      persistClaimedV42Destination(tr.effect.result.receipt.destinationId);
       setView('postcard');
     }
   };
 
   const handleWelcomeOutingNow = () => {
     if (effectiveQuiet) return;
+    if (!tapLockRef.current.tryAcquire('outing:welcome')) return;
     const prevSeals = raising.inkSeals;
     const tr = raising.welcomeOutingHome(actionNow());
     notifyNewlyUnlocked(prevSeals, tr.state.inkSeals);
     if (tr.effect.type === 'outingClaimed' && tr.effect.result.ok) {
       setLastReceipt(tr.effect.result.receipt);
       setPostcardDest(tr.effect.result.receipt.destinationId);
+      persistClaimedV42Destination(tr.effect.result.receipt.destinationId);
       setView('postcard');
     }
   };
@@ -876,6 +1165,7 @@ export function Phase1RaisingShell({
     const next = openArchivePostcardTransition(destId);
     setLastReceipt(next.lastReceipt);
     setPostcardDest(next.postcardDest);
+    setPostcardV42Dest(destId);
     setView(next.view);
   };
 
@@ -951,6 +1241,7 @@ export function Phase1RaisingShell({
     readonly grindStrokes: number;
     readonly whisperText: string;
   }) => {
+    if (!tapLockRef.current.tryAcquire('night:complete')) return;
     const nowTs = actionNow();
     const built = buildSafeNightRitualEntry({
       state: raising.state,
@@ -978,6 +1269,12 @@ export function Phase1RaisingShell({
     setSelectedStone(built.entry.stoneId);
     setNightEntry(built.entry);
     setNightEntries(loadNightRitualEntriesSync(resolvedNightStorage));
+    if (!v42Journey.maruTooltipsDismissed.night) {
+      updateV42Journey((prev) => ({
+        ...prev,
+        maruTooltipsDismissed: { ...prev.maruTooltipsDismissed, night: true },
+      }));
+    }
     const prevSeals = raising.inkSeals;
     const nightTr = raising.recordNightWarmth(nowTs);
     notifyNewlyUnlocked(prevSeals, nightTr.state.inkSeals);
@@ -1048,6 +1345,7 @@ export function Phase1RaisingShell({
 
   const stageKey = view === 'sheet' ? 'maru' : view;
   const resolvedDayThemeMode: MidsThemeMode = getMidsTheme(themeMode).mode;
+  const celebrationStyles = CELEBRATION_STYLES_BY_THEME[resolvedDayThemeMode];
   const shellBgHex = getMidsTheme(
     view === 'night_ritual' || view === 'night_slumber' ? nightThemeMode : resolvedDayThemeMode,
   ).colors.surface.paper.hex;
@@ -1055,6 +1353,42 @@ export function Phase1RaisingShell({
     const shifted = new Date(liveNowMs + resolvedTzOffsetMin * 60_000);
     return shifted.getUTCHours() + shifted.getUTCMinutes() / 60;
   }, [liveNowMs, resolvedTzOffsetMin]);
+  const longAbsenceLine = useMemo(
+    () =>
+      effectiveReturnWelcome
+        ? buildLongAbsenceWarmGreeting(
+            effectiveReturnWelcome.absenceDays,
+            activeLocale,
+            effectiveQuiet,
+          )
+        : null,
+    [effectiveReturnWelcome, activeLocale, effectiveQuiet],
+  );
+  const weeklyRecapData = useMemo(
+    () =>
+      buildWeeklyBojagiRecap({
+        raisingState: raising.state,
+        nightEntries,
+        collectedV42Destinations: v42Journey.collectedV42Destinations,
+        locale: activeLocale,
+      }),
+    [raising.state, nightEntries, v42Journey.collectedV42Destinations, activeLocale],
+  );
+  const handleShareWeeklyRecap = (payload: WeeklyBojagiRecapSharePayload) => {
+    if (effectiveQuiet) return;
+    const resolvedPayload =
+      payload ?? buildWeeklyBojagiRecapSharePayload(weeklyRecapData, v42Journey.ownerNickname, activeLocale);
+    if (onShareWeeklyRecap) {
+      onShareWeeklyRecap(resolvedPayload);
+      return;
+    }
+    if (typeof Share?.share === 'function') {
+      void Share.share({
+        title: resolvedPayload.title,
+        message: resolvedPayload.text,
+      }).catch(() => undefined);
+    }
+  };
 
   return (
     <View style={[styles.root, { backgroundColor: shellBgHex }]} testID="phase1-raising-shell">
@@ -1071,9 +1405,47 @@ export function Phase1RaisingShell({
               seasonalMoment={raising.seasonalMoment}
               featuredDialogue={raising.featuredDialogue}
               returnWelcome={effectiveReturnWelcome}
+              longAbsenceLine={longAbsenceLine}
+              visitorGiftToast={visitorGiftToast}
+              ownerNickname={v42Journey.ownerNickname}
               lastNightStoneId={nightEntry?.stoneId ?? null}
               weatherMood={activeWeather}
               isFirstVisit={isFirstVisitOnMaru}
+              reactionPose={reactionPose}
+              activeSeatedVisitor={activeSeatedVisitor}
+              atticStage={atticGrowth.stage}
+              showWeatherTooltip={
+                hasCompletedFirstMeeting &&
+                !v42Journey.maruTooltipsDismissed.weather &&
+                raising.growth.cumulativeDays <= 1
+              }
+              showCareTooltip={
+                hasCompletedFirstMeeting &&
+                !v42Journey.maruTooltipsDismissed.care &&
+                raising.growth.cumulativeDays <= 1
+              }
+              showBojagiTooltip={
+                hasCompletedFirstMeeting &&
+                v42Journey.maruTooltipsDismissed.care &&
+                !v42Journey.maruTooltipsDismissed.bojagi &&
+                raising.growth.cumulativeDays <= 2
+              }
+              showNightTooltip={
+                hasCompletedFirstMeeting &&
+                v42Journey.maruTooltipsDismissed.care &&
+                v42Journey.maruTooltipsDismissed.bojagi &&
+                !v42Journey.maruTooltipsDismissed.night &&
+                raising.growth.cumulativeDays <= 2
+              }
+              day6Teaser={atticGrowth.isDay6Teaser}
+              day7RecapReady={atticGrowth.isDay7RecapReady}
+              onOpenWeeklyRecap={() => setView('weekly_recap')}
+              onDismissTooltip={(key) =>
+                updateV42Journey((prev) => ({
+                  ...prev,
+                  maruTooltipsDismissed: { ...prev.maruTooltipsDismissed, [key]: true },
+                }))
+              }
               reduceMotion={effectiveReduceMotion}
               quiet={effectiveQuiet}
               quietRestMode={quietRestMode}
@@ -1088,7 +1460,13 @@ export function Phase1RaisingShell({
               locale={activeLocale}
               onOpenRefreshment={() => setView('sheet')}
               onOpenCare={() => setView('sheet')}
-              onOpenOuting={() => setView('outing')}
+              onOpenOuting={() => {
+                if (raising.outingStatus.phase === 'traveling') {
+                  setView('empty_attic');
+                  return;
+                }
+                setView('outing');
+              }}
               onOpenGrowth={() => {
                 setSeosilInitialTab('friends');
                 setView('seosil');
@@ -1141,6 +1519,17 @@ export function Phase1RaisingShell({
                 hapticsEnabled={effectiveHapticsEnabled}
                 themeMode={resolvedDayThemeMode}
                 now={firstMeetingClockNow}
+                initialNickname={v42Journey.ownerNickname}
+                onLanternLit={() => {
+                  if (!replayOnboardingSession) {
+                    updateV42Journey((prev) => ({ ...prev, lanternLit: true }));
+                  }
+                }}
+                onSaveNickname={(nick) => {
+                  if (!replayOnboardingSession) {
+                    updateV42Journey((prev) => ({ ...prev, ownerNickname: nick }));
+                  }
+                }}
                 onApplyFirstPet={
                   replayOnboardingSession ? handleReplayFirstMeetingPet : handleFirstMeetingPet
                 }
@@ -1150,9 +1539,10 @@ export function Phase1RaisingShell({
                 onComplete={() => {
                   if (replayOnboardingSession) {
                     setReplayOnboardingSession(null);
-                  } else {
-                    setHasCompletedFirstMeeting(true);
                   }
+                  setHasCompletedFirstMeeting(true);
+                  setHasInProgressFirstMeeting(false);
+                  setOnboardingSessionLatched(false);
                 }}
               />
             )}
@@ -1174,12 +1564,47 @@ export function Phase1RaisingShell({
                 onClose={() => setView('maru')}
               />
             )}
+            {stageCelebrationModal !== null && !effectiveQuiet && (
+              <View style={celebrationStyles.celebrationBackdrop} testID="v42-stage-celebration-modal">
+                <View style={celebrationStyles.celebrationCard}>
+                  <KText style={celebrationStyles.celebrationTitle} serif="title">
+                    {tIn(
+                      activeLocale,
+                      stageCelebrationModal === 3
+                        ? 'v42.growth.stage3CelebrationTitle'
+                        : 'v42.growth.stage2CelebrationTitle',
+                    )}
+                  </KText>
+                  <KText style={celebrationStyles.celebrationBody}>
+                    {tIn(
+                      activeLocale,
+                      stageCelebrationModal === 3
+                        ? 'v42.growth.stage3CelebrationBody'
+                        : 'v42.growth.stage2CelebrationBody',
+                    )}
+                  </KText>
+                  <Pressable
+                    onPress={() => setStageCelebrationModal(null)}
+                    style={celebrationStyles.celebrationBtn}
+                    accessibilityRole="button"
+                    accessibilityLabel={tIn(activeLocale, 'v42.growth.celebrationConfirm')}
+                    testID="v42-stage-celebration-confirm"
+                  >
+                    <KText style={celebrationStyles.celebrationBtnText}>
+                      {tIn(activeLocale, 'v42.growth.celebrationConfirm')}
+                    </KText>
+                  </Pressable>
+                </View>
+              </View>
+            )}
           </View>
         )}
 
         {view === 'seosil' && (
           <SeosilDrawerSheet
             initialTab={seosilInitialTab}
+            initialLockedSealHint={initialLockedSealHint}
+            atticStageOverride={initialAtticStageOverride}
             raisingState={raising.state}
             growth={raising.growth}
             nightEntries={nightEntries}
@@ -1187,6 +1612,9 @@ export function Phase1RaisingShell({
             tzOffsetMin={resolvedTzOffsetMin}
             weatherMood={activeWeather}
             featuredDialogue={raising.featuredDialogue}
+            collectedV42Destinations={v42Journey.collectedV42Destinations}
+            selectedDetailCastId={friendDetailCastId}
+            onSelectDetailCastId={setFriendDetailCastId}
             unlockedSealCount={raising.unlockedSealCount}
             totalSealCount={raising.totalSealCount}
             latestUnlockedSeal={raising.latestUnlockedSeal}
@@ -1211,7 +1639,10 @@ export function Phase1RaisingShell({
             onToggleQuietRest={() => setQuietRestMode((prev) => !prev)}
             onBackToClassic={handleBackToClassic}
             onCrisisTriggered={triggerNightCrisisGuard}
-            onClose={() => setView('maru')}
+            onClose={() => {
+              setFriendDetailCastId(null);
+              setView('maru');
+            }}
           />
         )}
 
@@ -1220,6 +1651,15 @@ export function Phase1RaisingShell({
             outingStatus={raising.outingStatus}
             outingArchive={raising.state.outingArchive}
             initialDestination={postcardDest}
+            cumulativeDays={raising.growth.cumulativeDays}
+            jolguVisited={v42Journey.jolguVisited}
+            selectedCompanion={v42Journey.selectedCompanion}
+            onSelectCompanion={(cid: V42OutingCompanionId) =>
+              updateV42Journey((prev) => ({ ...prev, selectedCompanion: cid }))
+            }
+            onSelectV42Destination={(destId: V42OutingDestinationId) =>
+              updateV42Journey((prev) => ({ ...prev, activeV42DestinationId: destId }))
+            }
             quiet={effectiveQuiet}
             quietRestMode={quietRestMode}
             reduceMotion={effectiveReduceMotion}
@@ -1237,10 +1677,51 @@ export function Phase1RaisingShell({
           />
         )}
 
+        {view === 'empty_attic' && (
+          <OutingEmptyAtticView
+            destinationName={getV42DestinationName(
+              v42Journey.activeV42DestinationId ?? postcardDest,
+              activeLocale,
+            )}
+            remainingMs={
+              raising.state.activeOuting
+                ? clampOutingRemainingMs({
+                    departedAtMs: raising.state.activeOuting.departedAtMs,
+                    returnAtMs: raising.state.activeOuting.returnAtMs,
+                    nowMs: liveNowMs,
+                  })
+                : raising.outingStatus.remainingMs
+            }
+            notificationPermission={notificationPermission}
+            quiet={effectiveQuiet}
+            reduceMotion={effectiveReduceMotion}
+            themeMode={resolvedDayThemeMode}
+            locale={activeLocale}
+            onClaimPostcard={handleClaimOuting}
+            onWelcomeHomeNow={handleWelcomeOutingNow}
+            onBackToMaru={() => setView('maru')}
+          />
+        )}
+
+        {view === 'weekly_recap' && !effectiveQuiet && (
+          <WeeklyBojagiRecapSheet
+            recap={weeklyRecapData}
+            ownerNickname={v42Journey.ownerNickname}
+            quiet={effectiveQuiet}
+            reduceMotion={effectiveReduceMotion}
+            themeMode={resolvedDayThemeMode}
+            locale={activeLocale}
+            onShareRecap={handleShareWeeklyRecap}
+            onClose={() => setView('maru')}
+          />
+        )}
+
         {view === 'postcard' && (
           <OutingReturnPostcardView
             receipt={lastReceipt}
             fallbackDestinationId={postcardDest}
+            v42DestinationId={postcardV42Dest}
+            selectedCompanion={v42Journey.selectedCompanion}
             quiet={effectiveQuiet}
             reduceMotion={effectiveReduceMotion}
             audioEnabled={effectiveAudioEnabled}
@@ -1304,6 +1785,7 @@ export function Phase1RaisingShell({
         {view === 'dream_postcard' && !effectiveQuiet && (
           <HanjiDreamPostcardSheet
             raisingState={raising.state}
+            collectedV42Destinations={v42Journey.collectedV42Destinations}
             nowMs={liveNowMs}
             tzOffsetMin={resolvedTzOffsetMin}
             weatherMood={activeWeather}
@@ -1325,6 +1807,10 @@ export function Phase1RaisingShell({
             growth={raising.growth}
             friendVisits={raising.state.friendVisits}
             outingArchive={raising.state.outingArchive}
+            unlockedSealCount={raising.unlockedSealCount}
+            atticStageOverride={initialAtticStageOverride}
+            selectedDetailCastId={friendDetailCastId}
+            onSelectDetailCastId={setFriendDetailCastId}
             quiet={effectiveQuiet}
             reduceMotion={effectiveReduceMotion}
             audioEnabled={effectiveAudioEnabled}
@@ -1343,6 +1829,11 @@ export function Phase1RaisingShell({
             selectedStone={selectedStone}
             initialWhisperText={initialNightWhisper}
             initialShowK3={initialShowK3}
+            initialKeyboardLiftPx={initialKeyboardLiftPx}
+            ownerNickname={v42Journey.ownerNickname}
+            nightEntries={nightEntries}
+            nowMs={liveNowMs}
+            tzOffsetMin={resolvedTzOffsetMin}
             quiet={effectiveQuiet}
             quietRestMode={quietRestMode}
             reduceMotion={effectiveReduceMotion}
@@ -1383,7 +1874,13 @@ export function Phase1RaisingShell({
             themeMode={nightThemeMode}
             choreographer={activeChoreographer}
             sleepTimer={nightSleepTimer}
+            v42SleepTimer={v42SleepTimer}
+            sleepVolume={v42Journey.sleepVolume}
             onSelectSleepTimer={setNightSleepTimer}
+            onSelectV42SleepTimer={setV42SleepTimer}
+            onChangeSleepVolume={(vol) =>
+              updateV42Journey((prev) => ({ ...prev, sleepVolume: vol }))
+            }
             locale={activeLocale}
             onSelectAmbient={handleSelectNightAmbient}
             onBackToMaru={() => setView('maru')}
@@ -1402,3 +1899,67 @@ const styles = StyleSheet.create({
     flex: 1,
   },
 });
+
+function buildCelebrationStyles(mode: MidsThemeMode) {
+  const c = MIDS_COLORS[mode];
+  return StyleSheet.create({
+    celebrationBackdrop: {
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+      zIndex: 28,
+      backgroundColor: c.surface.k3Backdrop.hex,
+      justifyContent: 'center',
+      alignItems: 'center',
+      paddingHorizontal: MIDS_SPACING.lg,
+    },
+    celebrationCard: {
+      width: '100%',
+      maxWidth: 340,
+      borderRadius: MIDS_RADIUS.sheet,
+      backgroundColor: c.surface.hanjiCard.hex,
+      borderWidth: 1,
+      borderColor: c.border.rim.hex,
+      padding: MIDS_SPACING.lg,
+      alignItems: 'center',
+      gap: MIDS_SPACING.sm,
+    },
+    celebrationTitle: {
+      fontFamily: SERIF,
+      fontSize: 18,
+      color: c.ink.primary.hex,
+      textAlign: 'center',
+    },
+    celebrationBody: {
+      fontFamily: SANS,
+      fontSize: 13,
+      lineHeight: 20,
+      color: c.ink.secondary.hex,
+      textAlign: 'center',
+    },
+    celebrationBtn: {
+      minHeight: MIDS_SPACING.touchMin,
+      paddingHorizontal: MIDS_SPACING.lg,
+      borderRadius: MIDS_RADIUS.pill,
+      backgroundColor: c.accent.apricot.hex,
+      justifyContent: 'center',
+      alignItems: 'center',
+      marginTop: 4,
+    },
+    celebrationBtnText: {
+      fontFamily: SANS,
+      fontSize: 13,
+      fontWeight: '700',
+      color: c.ink.onAccent.hex,
+    },
+  });
+}
+
+const CELEBRATION_STYLES_BY_THEME: Readonly<
+  Record<MidsThemeMode, ReturnType<typeof buildCelebrationStyles>>
+> = {
+  light: buildCelebrationStyles('light'),
+  dark: buildCelebrationStyles('dark'),
+};

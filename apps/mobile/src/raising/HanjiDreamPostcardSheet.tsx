@@ -6,7 +6,7 @@
 //   for 360dp / 2.0x fontScale, >= 44x44pt touch targets, React 19 StrictMode safe,
 //   single Phase 5 sensory sync (seal_stamp), and 0ms K3 109 halt & sheet close.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Animated, Easing, Image, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   MIDS_COLORS,
@@ -22,6 +22,13 @@ import { getLocale, tIn, type Locale } from '../i18n';
 import { getHanjiDepthStyles } from '../screens/phase2/AmbientCraftLayers';
 import { phase2Sensory } from '../screens/phase2/phase2Sensory';
 import { KText, SANS, SERIF, track } from '../ui/type';
+import { resolveV42PostcardSource } from '../ui/motion/phaseCLivingAssets';
+import {
+  V42_OUTING_DESTINATION_IDS,
+  getV42DestinationName,
+  getV42DestinationUnlockHint,
+  type V42OutingDestinationId,
+} from './v42Journey';
 import {
   DREAM_POSTCARD_WHISPERS,
   buildHanjiDreamPostcard,
@@ -44,6 +51,7 @@ import type { ManualWeatherMood } from './seasonalMoments';
 export interface HanjiDreamPostcardSheetProps {
   readonly embedded?: boolean;
   readonly raisingState: Phase1RaisingState;
+  readonly collectedV42Destinations?: readonly V42OutingDestinationId[];
   readonly nowMs?: number;
   readonly tzOffsetMin?: number;
   readonly weatherMood?: ManualWeatherMood;
@@ -68,6 +76,7 @@ function makeAnimVal(initial: number): Animated.Value | null {
 export function HanjiDreamPostcardSheet({
   embedded = false,
   raisingState,
+  collectedV42Destinations = [],
   nowMs,
   tzOffsetMin = 540,
   weatherMood = 'clear',
@@ -122,6 +131,7 @@ export function HanjiDreamPostcardSheet({
   const [fallbackNowMs] = useState<number>(() => Date.now());
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [fallbackPayload, setFallbackPayload] = useState<string | null>(null);
+  const [zoomedDestId, setZoomedDestId] = useState<V42OutingDestinationId | null>(null);
   const resolvedNowMs = nowMs ?? fallbackNowMs;
 
   const mountedRef = useRef<boolean>(true);
@@ -689,7 +699,7 @@ export function HanjiDreamPostcardSheet({
 
             {orderedUnlockedSeals.map((spec) => {
               const selected = !useDefaultMark && effectiveSelectedSealId === spec.id;
-              const label = `${spec.glyph} ${getInkSealTitle(spec, activeLocale)}`;
+              const label = `${getInkSealTitle(spec, activeLocale)} (${spec.glyph})`;
               return (
                 <Pressable
                   key={spec.id}
@@ -768,7 +778,98 @@ export function HanjiDreamPostcardSheet({
           </ScrollView>
         </View>
 
-        {/* 1-Tap Offline OS Share CTA + Safe Copy Fallback */}
+        {/* 8-Region Collected Postcard Gallery with tap-to-zoom 9:16 preview modal (thin bottom caption) */}
+        <View style={styles.controlSection} testID="v42-postcard-8region-gallery">
+          <KText style={styles.sectionLabel}>
+            {tIn(activeLocale, 'v42.seosil.postcardGalleryTitle')}
+          </KText>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.v42GalleryRow}
+          >
+            {V42_OUTING_DESTINATION_IDS.map((destId: V42OutingDestinationId) => {
+              const collected =
+                (raisingState.outingArchive.visitedDestinations as readonly string[]).includes(destId) ||
+                collectedV42Destinations.includes(destId);
+              const name = getV42DestinationName(destId, activeLocale);
+              const hint = getV42DestinationUnlockHint(destId, activeLocale);
+              return (
+                <Pressable
+                  key={destId}
+                  onPress={() => {
+                    if (!collected) return;
+                    phase2Sensory.triggerSensory('gentle_touch', sensoryOpts);
+                    setZoomedDestId(destId);
+                  }}
+                  style={[styles.v42GalleryCard, !collected && styles.v42GalleryCardLocked]}
+                  accessibilityRole="button"
+                  accessibilityState={{ disabled: !collected }}
+                  accessibilityLabel={name}
+                  testID={`v42-postcard-gallery-${destId}`}
+                >
+                  <Image
+                    source={resolveV42PostcardSource(destId)}
+                    style={[styles.v42GalleryImg, !collected && styles.v42GalleryImgLocked]}
+                    resizeMode="cover"
+                    accessibilityIgnoresInvertColors
+                  />
+                  <KText style={styles.v42GalleryName} numberOfLines={1}>
+                    {name}
+                  </KText>
+                  <KText style={styles.v42GalleryHint} numberOfLines={1}>
+                    {collected
+                      ? tIn(activeLocale, 'v42.seosil.postcardCollected')
+                      : hint || tIn(activeLocale, 'v42.seosil.postcardUncollected')}
+                  </KText>
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        </View>
+
+        {zoomedDestId && (
+          <View style={styles.v42ZoomBackdrop} testID="v42-postcard-zoom-modal">
+            <View style={styles.v42ZoomCard}>
+              <Image
+                source={resolveV42PostcardSource(zoomedDestId)}
+                style={styles.v42ZoomImg}
+                resizeMode="cover"
+                accessibilityIgnoresInvertColors
+              />
+              <View style={styles.v42ZoomThinBar}>
+                <KText style={styles.v42ZoomTitle} serif="title" numberOfLines={1}>
+                  {getV42DestinationName(zoomedDestId, activeLocale)}
+                </KText>
+                <View style={styles.v42ZoomActions}>
+                  <Pressable
+                    onPress={handleShare}
+                    style={styles.v42ZoomBtnPrimary}
+                    accessibilityRole="button"
+                    accessibilityLabel={tIn(activeLocale, 'v42.outing.share9x16')}
+                    testID="v42-postcard-zoom-share-btn"
+                  >
+                    <KText style={styles.v42ZoomBtnPrimaryText}>
+                      {tIn(activeLocale, 'v42.outing.share9x16')}
+                    </KText>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => setZoomedDestId(null)}
+                    style={styles.v42ZoomBtnClose}
+                    accessibilityRole="button"
+                    accessibilityLabel={tIn(activeLocale, 'v42.seosil.postcardZoomClose')}
+                    testID="v42-postcard-zoom-close-btn"
+                  >
+                    <KText style={styles.v42ZoomBtnCloseText}>
+                      {tIn(activeLocale, 'v42.seosil.postcardZoomClose')}
+                    </KText>
+                  </Pressable>
+                </View>
+              </View>
+            </View>
+          </View>
+        )}
+
         <View style={styles.actionSection}>
           <Pressable
             onPress={handleShare}
@@ -1073,6 +1174,111 @@ function buildPostcardStyles(mode: MidsThemeMode) {
       fontFamily: SANS,
       fontSize: 12,
       lineHeight: 18,
+      color: c.ink.primary.hex,
+    },
+    v42GalleryRow: {
+      gap: 10,
+      paddingVertical: 4,
+    },
+    v42GalleryCard: {
+      width: 92,
+      borderRadius: MIDS_RADIUS.card,
+      borderWidth: 1,
+      borderColor: c.border.rim.hex,
+      backgroundColor: c.surface.hanjiCard.hex,
+      padding: 6,
+      alignItems: 'center',
+      gap: 4,
+    },
+    v42GalleryCardLocked: {
+      opacity: 0.62,
+    },
+    v42GalleryImg: {
+      width: 78,
+      height: 112,
+      borderRadius: MIDS_RADIUS.chip,
+    },
+    v42GalleryImgLocked: {
+      opacity: 0.32,
+    },
+    v42GalleryName: {
+      fontFamily: SANS,
+      fontSize: 11,
+      fontWeight: '700',
+      color: c.ink.primary.hex,
+    },
+    v42GalleryHint: {
+      fontFamily: SANS,
+      fontSize: 10,
+      color: c.ink.secondary.hex,
+    },
+    v42ZoomBackdrop: {
+      borderRadius: MIDS_RADIUS.sheet,
+      borderWidth: 1,
+      borderColor: c.border.rim.hex,
+      backgroundColor: c.surface.hanjiCard.hex,
+      overflow: 'hidden',
+    },
+    v42ZoomCard: {
+      position: 'relative',
+      width: '100%',
+      aspectRatio: 9 / 16,
+    },
+    v42ZoomImg: {
+      width: '100%',
+      height: '100%',
+    },
+    v42ZoomThinBar: {
+      position: 'absolute',
+      left: MIDS_SPACING.sm,
+      right: MIDS_SPACING.sm,
+      bottom: MIDS_SPACING.sm,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: MIDS_SPACING.sm,
+      paddingVertical: 6,
+      borderRadius: MIDS_RADIUS.card,
+      backgroundColor: c.surface.floatingScrim.hex,
+      gap: MIDS_SPACING.xs,
+    },
+    v42ZoomTitle: {
+      flex: 1,
+      fontFamily: SERIF,
+      fontSize: 14,
+      color: c.ink.primary.hex,
+    },
+    v42ZoomActions: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    v42ZoomBtnPrimary: {
+      minHeight: 36,
+      paddingHorizontal: 10,
+      borderRadius: MIDS_RADIUS.pill,
+      backgroundColor: c.accent.apricot.hex,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    v42ZoomBtnPrimaryText: {
+      fontFamily: SANS,
+      fontSize: 11,
+      fontWeight: '700',
+      color: c.ink.onAccent.hex,
+    },
+    v42ZoomBtnClose: {
+      minHeight: 36,
+      paddingHorizontal: 10,
+      borderRadius: MIDS_RADIUS.pill,
+      backgroundColor: c.surface.inkwell.hex,
+      justifyContent: 'center',
+      alignItems: 'center',
+    },
+    v42ZoomBtnCloseText: {
+      fontFamily: SANS,
+      fontSize: 11,
+      fontWeight: '600',
       color: c.ink.primary.hex,
     },
   });

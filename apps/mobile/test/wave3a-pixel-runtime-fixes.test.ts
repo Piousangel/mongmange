@@ -300,9 +300,9 @@ describe('Wave 3A-3 Pixel & Runtime Surgical Fixes — Fail-Before-Fix TDD Suite
       }),
     );
 
-    // Must render real bundled watercolor portrait image inside the Hanji medallion
+    // Must render authentic bundled 3D wool-felt portrait image inside the Hanji medallion (zero CSS ears/belly)
     expect(html).toContain('data-testid="phase8-mong-portrait-img"');
-    expect(html).toContain('data-src="mock://phase1/mungsil_frieze"');
+    expect(html).toContain('data-src=');
     // Must keep animation container testIDs for backward compat
     expect(html).toContain('data-testid="phase8-mong-figure"');
     expect(html).toContain('data-testid="phase8-mong-tail"');

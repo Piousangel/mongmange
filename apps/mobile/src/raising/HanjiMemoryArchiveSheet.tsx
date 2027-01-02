@@ -5,6 +5,7 @@
 //   L-2 horizontal ScrollView filter bar for 360dp / large fontScale, Phase 5 audioEnabled/hapticsEnabled parity.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Image,
   Linking,
   Platform,
   Pressable,
@@ -31,6 +32,7 @@ import { getHanjiDepthStyles } from '../screens/phase2/AmbientCraftLayers';
 import { phase2Sensory } from '../screens/phase2/phase2Sensory';
 import { trackKeyboardLift } from '../ui/BottomSheet/keyboardLift';
 import { getSafeKeyboard, getSafeWindowDimensions } from '../ui/rnRuntimeSafe';
+import { resolvePhaseCSealMiniSourceByGlyph } from '../ui/motion/phaseCLivingAssets';
 import { KText, SANS, SERIF, track } from '../ui/type';
 import {
   exportHanjiArchiveBackup,
@@ -42,35 +44,7 @@ import {
   type ParseHanjiBackupResult,
   type RestoreHanjiBackupResult,
 } from './hanjiArchiveBackup';
-import {
-  HANJI_ARCHIVE_CATEGORIES,
-  HANJI_ARCHIVE_DEFAULT_PAGE_SIZE,
-  buildHanjiMemoryArchive,
-  type HanjiArchiveCategory,
-  type HanjiArchiveItem,
-} from './hanjiMemoryArchive';
-import { INK_SEALS_LIST, type InkSealPaletteToken } from './inkSeals';
-
-const SEAL_PALETTE_BY_GLYPH: Readonly<Record<string, InkSealPaletteToken>> = Object.fromEntries(
-  INK_SEALS_LIST.map((seal) => [seal.glyph, seal.paletteToken]),
-);
-
-function resolveArchiveSealBadgeBgHex(glyph: string, theme: MidsThemeBundle): string {
-  const token = SEAL_PALETTE_BY_GLYPH[glyph];
-  switch (token) {
-    case 'celadon':
-      return theme.stones.celadon.hex;
-    case 'sumi':
-      return theme.colors.ink.primary.hex;
-    case 'indigo':
-      return theme.stones.indigo.hex;
-    case 'amber':
-      return theme.stones.ochre.hex;
-    case 'vermilion':
-    default:
-      return theme.colors.accent.vermilion.hex;
-  }
-}
+import { type HanjiArchiveCategory, type HanjiArchiveItem, HANJI_ARCHIVE_CATEGORIES, HANJI_ARCHIVE_DEFAULT_PAGE_SIZE, buildHanjiMemoryArchive } from './hanjiMemoryArchive';
 
 function resolveArchiveItemAccentHex(
   subKind: HanjiArchiveItem['subKind'],
@@ -477,10 +451,11 @@ export function HanjiMemoryArchiveSheet({
           style={styles.scroll}
           contentContainerStyle={[
             styles.scrollContent,
-            { paddingBottom: Math.max(bottomOffset, 38) + 24 + keyboardLiftPx },
+            { paddingBottom: Math.max(bottomOffset, 38) + (embedded ? 96 : 24) + keyboardLiftPx },
           ]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
+          testID="v42-archive-scroll"
         >
         {!quiet && (
           <View style={styles.todaySeasonMat} testID="phase6-archive-today-season">
@@ -582,15 +557,15 @@ export function HanjiMemoryArchiveSheet({
                       </View>
                       {item.glyph && (
                         <View
-                          style={[
-                            styles.itemSealBadge,
-                            { backgroundColor: resolveArchiveSealBadgeBgHex(item.glyph, midsTheme) },
-                          ]}
-                          testID={`v41-archive-seal-badge-${item.id}`}
+                          style={styles.itemSealThumbWrap}
+                          testID={`v42-archive-seal-thumb-${item.id}`}
                         >
-                          <KText style={styles.itemSealGlyph} serif="title">
-                            {item.glyph}
-                          </KText>
+                          <Image
+                            source={resolvePhaseCSealMiniSourceByGlyph(item.glyph)}
+                            style={styles.itemSealThumbImg}
+                            resizeMode="cover"
+                            accessibilityIgnoresInvertColors
+                          />
                         </View>
                       )}
                     </View>
@@ -1117,19 +1092,19 @@ function buildArchiveStyles(mode: MidsThemeMode) {
       lineHeight: 18,
       color: c.ink.secondary.hex,
     },
-    itemSealBadge: {
-      width: 36,
-      height: 36,
+    itemSealThumbWrap: {
+      width: 40,
+      height: 40,
       alignSelf: 'center',
-      borderRadius: MIDS_RADIUS.sealInner,
-      backgroundColor: c.accent.vermilion.hex,
-      alignItems: 'center',
-      justifyContent: 'center',
+      borderRadius: MIDS_RADIUS.seal,
+      overflow: 'hidden',
+      borderWidth: 1,
+      borderColor: c.border.rim.hex,
+      backgroundColor: c.surface.hanjiCard.hex,
     },
-    itemSealGlyph: {
-      fontFamily: SERIF,
-      fontSize: 12,
-      color: c.ink.onAccent.hex,
+    itemSealThumbImg: {
+      width: '100%',
+      height: '100%',
     },
     loadMoreBtn: {
       minWidth: MIDS_SPACING.touchMin,

@@ -5,7 +5,7 @@
 // - 100% useNativeDriver: true, >= 48dp touch targets, AAA WCAG contrast, reduceMotion & quietMode
 //   compliant, 0ms K3 109 crisis halt, and complete Animated/timer cleanup on unmount.
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Image, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   MIDS_DURATIONS,
@@ -17,8 +17,25 @@ import {
   type MidsThemeMode,
 } from '../design-system';
 import { getLocale, tIn, type Locale } from '../i18n';
-import { getPhase1SceneSource } from '../screens/phase1/phase1Assets';
+import {
+  getPhaseBMaruSource,
+  resolvePhaseBFriendPortraitSource,
+} from '../ui/motion/dioramaR4Assets';
+import {
+  resolvePhaseCLivingAsset,
+  resolvePhaseCSealMiniSourceBySealId,
+} from '../ui/motion/phaseCLivingAssets';
+import {
+  getSafeExpoStatusBar,
+  getSafeStatusBar,
+  setSafeStatusBarStyle,
+} from '../ui/rnRuntimeSafe';
 import { KText, SANS, SERIF, track } from '../ui/type';
+import {
+  V42_NICKNAME_MAX_CHARS,
+  createActionTapLock,
+  sanitizeOwnerNickname,
+} from './v42Journey';
 import {
   FIRST_MEETING_STEP_IDS,
   computeFirstTeaPhysics,
@@ -78,6 +95,9 @@ export interface FirstMeetingScrollOverlayProps {
   readonly hapticsEnabled?: boolean;
   readonly themeMode?: MidsThemeMode;
   readonly now?: () => number;
+  readonly initialNickname?: string;
+  readonly onLanternLit?: () => void;
+  readonly onSaveNickname?: (nickname: string) => void;
   readonly onApplyFirstPet?: (nowMs: number) => void;
   readonly onApplyFirstTea?: (refreshmentId: RefreshmentId, nowMs: number) => void;
   readonly onComplete?: (state: FirstMeetingOnboardingState) => void;
@@ -105,14 +125,15 @@ export function FirstMeetingScrollOverlay({
   hapticsEnabled = true,
   themeMode = 'light',
   now,
+  initialNickname = '',
+  onLanternLit,
+  onSaveNickname,
   onApplyFirstPet,
   onApplyFirstTea,
   onComplete,
 }: FirstMeetingScrollOverlayProps) {
   const insets = useSafeAreaInsets();
   const midsTheme = getMidsTheme(themeMode);
-  const activePalette = FIRST_MEETING_PALETTES_BY_THEME[midsTheme.mode];
-  const styles = FIRST_MEETING_STYLES_BY_THEME[midsTheme.mode];
   const motionSpec = resolveMidsMotionSpec('scrollUnfold', { reduceMotion, quietMode: quiet });
   const pressedStyle = getMidsStateStyle('pressed', midsTheme.mode);
   const pressedMotionStyle = (pressed: boolean) =>
@@ -141,6 +162,11 @@ export function FirstMeetingScrollOverlay({
   const [petPhysics, setPetPhysics] = useState<FirstPetTactilePhysics | null>(null);
   const [petPulseKey, setPetPulseKey] = useState(0);
   const [teaPulseKey, setTeaPulseKey] = useState(0);
+  const [lanternLit, setLanternLit] = useState(false);
+  const [nicknameDraft, setNicknameDraft] = useState(initialNickname);
+  const tapLockRef = useRef(createActionTapLock(350));
+  const lanternTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const lanternGlowProg = useRef<Animated.Value | null>(makeAnimVal(0));
 
   const [ctrlBox] = useState<{ readonly controller: FirstMeetingController }>(() => {
     const controller = createFirstMeetingController({
@@ -160,7 +186,26 @@ export function FirstMeetingScrollOverlay({
   });
 
   const currentState = state ?? ctrlBox.controller.getState();
+  // P1-3: Step 1 starts in a genuinely dark 2300K attic theme until the hanji lantern is lit
+  const isDarkLanternStep = currentState.stepId === 'stretch_greet' && !lanternLit;
+  const effectiveThemeMode: MidsThemeMode = isDarkLanternStep ? 'dark' : midsTheme.mode;
+  const activePalette = FIRST_MEETING_PALETTES_BY_THEME[effectiveThemeMode];
+  const styles = FIRST_MEETING_STYLES_BY_THEME[effectiveThemeMode];
   const wasActiveSessionRef = useRef<boolean>(!quiet && !currentState.completed);
+  const SafeStatusBar = getSafeStatusBar();
+  const SafeExpoStatusBar = getSafeExpoStatusBar();
+
+  // R2-P1-1: Ensure pure-white status bar icons over Step 1 dark 2300K attic and restore dark icons afterward
+  useEffect(() => {
+    if (isDarkLanternStep && !quiet) {
+      setSafeStatusBarStyle('light-content', true);
+      return () => {
+        setSafeStatusBarStyle('dark-content', true);
+      };
+    }
+    setSafeStatusBarStyle('dark-content', true);
+    return () => undefined;
+  }, [isDarkLanternStep, quiet]);
 
   // Sync choreographer outside render body (React 19 StrictMode safe)
   useEffect(() => {
@@ -188,6 +233,10 @@ export function FirstMeetingScrollOverlay({
     const ctrl = ctrlBox.controller;
     ctrl.reactivate();
     return () => {
+      if (lanternTimerRef.current) {
+        clearTimeout(lanternTimerRef.current);
+        lanternTimerRef.current = null;
+      }
       ctrl.dispose();
     };
   }, [ctrlBox]);
@@ -511,6 +560,7 @@ export function FirstMeetingScrollOverlay({
   const teaSpec = computeFirstTeaPhysics(reduceMotion);
 
   const handleSkip = () => {
+    onSaveNickname?.(sanitizeOwnerNickname(nicknameDraft, activeLocale));
     ctrlBox.controller.skipToMaru({
       reduceMotion,
       quietMode: quiet,
@@ -520,6 +570,7 @@ export function FirstMeetingScrollOverlay({
   };
 
   const handlePetTouch = (touchX = PET_STAGE_BOUNDS.width * 0.5, touchY = PET_STAGE_BOUNDS.height * 0.5) => {
+    onSaveNickname?.(sanitizeOwnerNickname(nicknameDraft, activeLocale));
     const res = ctrlBox.controller.performFirstPet(touchX, touchY, PET_STAGE_BOUNDS, {
       reduceMotion,
       quietMode: quiet,
@@ -533,7 +584,21 @@ export function FirstMeetingScrollOverlay({
   };
 
   const handlePrimaryAction = () => {
+    if (!tapLockRef.current.tryAcquire(`onboarding:${currentState.stepId}`)) return;
     if (currentState.stepId === 'stretch_greet') {
+      setLanternLit(true);
+      onLanternLit?.();
+      const lVal = lanternGlowProg.current;
+      if (lVal && typeof Animated?.timing === 'function') {
+        const lanternAnim = Animated.timing(lVal, {
+          toValue: 1,
+          duration: reduceMotion ? MIDS_DURATIONS.reducedFade : MIDS_DURATIONS.lanternFadeIn,
+          easing: resolveMidsEasingFn('hanjiOut', Easing),
+          useNativeDriver: true,
+        });
+        ctrlBox.controller.registerStopHandle(() => lanternAnim.stop());
+        lanternAnim.start();
+      }
       const greetRes = ctrlBox.controller.advanceFromGreet({
         reduceMotion,
         quietMode: quiet,
@@ -734,7 +799,43 @@ export function FirstMeetingScrollOverlay({
       ? tIn(activeLocale, 'phase8.onboarding.petZoneA11y')
       : currentState.stepId === 'first_tea_to_maru'
         ? tIn(activeLocale, 'phase8.onboarding.teaOfferA11y')
-        : presentation.actionLabel;
+        : tIn(activeLocale, 'v42.onboarding.step1Action');
+
+  const v42StepTitle =
+    currentState.stepId === 'stretch_greet'
+      ? tIn(activeLocale, 'v42.onboarding.step1Title')
+      : currentState.stepId === 'first_pet'
+        ? tIn(activeLocale, 'v42.onboarding.step2Title')
+        : tIn(activeLocale, 'v42.onboarding.step3Title');
+
+  const v42StepBody =
+    currentState.stepId === 'stretch_greet'
+      ? lanternLit
+        ? tIn(activeLocale, 'v42.onboarding.step1Lit')
+        : tIn(activeLocale, 'v42.onboarding.step1Prompt')
+      : currentState.stepId === 'first_pet'
+        ? showReaction
+          ? presentation.reactionLine
+          : tIn(activeLocale, 'v42.onboarding.step2Body')
+        : showReaction
+          ? presentation.reactionLine
+          : presentation.body;
+
+  const v42StepAction =
+    currentState.stepId === 'stretch_greet'
+      ? tIn(activeLocale, 'v42.onboarding.step1Action')
+      : currentState.stepId === 'first_pet'
+        ? tIn(activeLocale, 'v42.onboarding.step2Action')
+        : tIn(activeLocale, 'v42.onboarding.step3Action');
+
+  const lanternGlowStyle = lanternGlowProg.current
+    ? {
+        opacity: lanternGlowProg.current.interpolate({
+          inputRange: [0, 1],
+          outputRange: [0.35, 1],
+        }),
+      }
+    : undefined;
 
   return (
     <AnimView
@@ -742,6 +843,12 @@ export function FirstMeetingScrollOverlay({
       accessibilityLabel={tIn(activeLocale, 'phase8.onboarding.scrollA11y')}
       testID="phase3-onboarding-overlay"
     >
+      {isDarkLanternStep && !quiet && SafeExpoStatusBar && (
+        <SafeExpoStatusBar style="light" />
+      )}
+      {isDarkLanternStep && !quiet && SafeStatusBar && (
+        <SafeStatusBar barStyle="light-content" translucent backgroundColor="transparent" />
+      )}
       <ScrollView
         style={styles.overlayScroll}
         contentContainerStyle={[
@@ -802,7 +909,7 @@ export function FirstMeetingScrollOverlay({
                 accessibilityLabel={tIn(activeLocale, 'phase8.onboarding.skipA11y')}
                 testID="phase3-onboarding-skip-btn"
               >
-                <KText style={styles.skipBtnText}>{presentation.skipLabel}</KText>
+                <KText style={styles.skipBtnText}>{tIn(activeLocale, 'v42.onboarding.skipShort')}</KText>
               </Pressable>
             </View>
 
@@ -871,32 +978,52 @@ export function FirstMeetingScrollOverlay({
               );
             })}
 
-            {/* Step 3 vermilion colophon seal impression placed cleanly outside medallion (0px portrait overlap) */}
+            {/* Step 3 3D mini wax seal colophon emblem (P2-1: zero flat CSS circle/box) */}
             {currentState.stepId === 'first_tea_to_maru' && (
               <AnimView
                 style={[styles.colophonSealWrap, colophonSealAnimStyle]}
                 pointerEvents="none"
                 testID="phase8-colophon-seal"
               >
-                <View style={styles.colophonSealInner}>
-                  <KText style={styles.colophonSealText} serif="title">
-                    {tIn(activeLocale, 'phase8.onboarding.sealColophon')}
-                  </KText>
-                </View>
+                <Image
+                  source={resolvePhaseCSealMiniSourceBySealId('seal_season_first_breeze')}
+                  style={styles.miniSealImg}
+                  resizeMode="cover"
+                  accessibilityIgnoresInvertColors
+                />
+                <KText style={styles.colophonSealText} serif="title">
+                  {tIn(activeLocale, 'phase8.onboarding.sealColophon')}
+                </KText>
               </AnimView>
             )}
 
-            {/* Step 3 refined celadon hanji tea medallion emblem placed cleanly outside portrait (0px overlap) */}
+            {/* Step 3 3D mini tea seal medallion (P2-1: unified 3D wax craft, preserves teaGlyph a11y) */}
             {currentState.stepId === 'first_tea_to_maru' && (
               <View style={styles.teaCupCluster} pointerEvents="none" testID="phase8-tea-cup-visual">
                 <View style={styles.teaSealMedallion}>
-                  <View style={styles.teaSealInner}>
-                    <KText style={styles.teaSealGlyph} serif="title">
-                      {tIn(activeLocale, 'phase8.onboarding.teaGlyph')}
-                    </KText>
-                  </View>
+                  <Image
+                    source={resolvePhaseCSealMiniSourceBySealId('seal_tea_first_cup')}
+                    style={styles.miniSealImg}
+                    resizeMode="cover"
+                    accessibilityIgnoresInvertColors
+                  />
+                  <KText style={styles.teaSealGlyph} serif="title">
+                    {tIn(activeLocale, 'phase8.onboarding.teaGlyph')}
+                  </KText>
                 </View>
               </View>
+            )}
+
+            {/* P1-3: Warm 2300K hanji lantern orb on Step 1 dark attic */}
+            {currentState.stepId === 'stretch_greet' && (
+              <AnimView
+                style={[styles.lanternOrbWrap, lanternGlowStyle]}
+                pointerEvents="none"
+                testID="v42-onboarding-lantern-orb"
+              >
+                <View style={styles.lanternOrbHalo} />
+                <View style={styles.lanternOrbCore} />
+              </AnimView>
             )}
 
             <Pressable
@@ -918,10 +1045,10 @@ export function FirstMeetingScrollOverlay({
               }
               testID="phase8-pet-touch-zone"
             >
-              {/* Soft Hanji sunlit aura */}
-              <View style={styles.stageWarmGlow} pointerEvents="none" />
+              {/* Soft Hanji sunlit aura (brightens warmly on Step 1 lantern lighting) */}
+              <AnimView style={[styles.stageWarmGlow, lanternGlowStyle]} pointerEvents="none" />
 
-              {/* Authentic bundled watercolor Mongmangi portrait inside Hanji medallion (0 CSS circles/ears) */}
+              {/* P1-3: Unified 3D wool-felt portraits across all 3 steps (zero 2D -> 3D discontinuity) */}
               <AnimView
                 style={[styles.mongPortraitWrap, { transform: mongBodyTransform }]}
                 pointerEvents="none"
@@ -929,8 +1056,14 @@ export function FirstMeetingScrollOverlay({
               >
                 <AnimView style={[styles.mongPortraitCrop, earTiltAnimStyle]}>
                   <Image
-                    source={getPhase1SceneSource('mungsil_frieze')}
-                    style={styles.mongPortraitImage}
+                    source={
+                      currentState.stepId === 'first_tea_to_maru'
+                        ? resolvePhaseCLivingAsset('maru_pose_happy_tea_9x16').source
+                        : currentState.stepId === 'first_pet'
+                          ? resolvePhaseBFriendPortraitSource('mongmang')
+                          : getPhaseBMaruSource('night')
+                    }
+                    style={styles.mongTeaPortraitImage}
                     resizeMode="cover"
                     accessibilityIgnoresInvertColors
                     testID="phase8-mong-portrait-img"
@@ -947,14 +1080,45 @@ export function FirstMeetingScrollOverlay({
             </Pressable>
           </View>
 
-          {/* Poetic serif title + calm body + live tactile reaction */}
-          <View style={styles.copyBlock}>
+          {/* Poetic serif title + calm body + live tactile reaction + v4.2 Day 0 3-step extensions */}
+          <View
+            style={styles.copyBlock}
+            testID={
+              currentState.stepId === 'stretch_greet'
+                ? 'v42-onboarding-step-lantern'
+                : currentState.stepId === 'first_pet'
+                  ? 'v42-onboarding-step-nickname'
+                  : 'v42-onboarding-step-tea-rule'
+            }
+          >
             <KText style={styles.titleText} serif="title" testID="phase8-step-title">
-              {presentation.title}
+              {v42StepTitle}
             </KText>
             <KText style={styles.bodyText} testID="phase8-step-body">
-              {showReaction ? presentation.reactionLine : presentation.body}
+              {v42StepBody}
             </KText>
+            {currentState.stepId === 'first_pet' && (
+              <TextInput
+                value={nicknameDraft}
+                onChangeText={(txt) => setNicknameDraft(Array.from(txt).slice(0, V42_NICKNAME_MAX_CHARS).join(''))}
+                maxLength={V42_NICKNAME_MAX_CHARS}
+                placeholder={tIn(activeLocale, 'v42.onboarding.nicknamePlaceholder')}
+                placeholderTextColor={activePalette.inkSub}
+                accessibilityLabel={tIn(activeLocale, 'v42.onboarding.nicknameA11y')}
+                style={styles.nicknameInput}
+                testID="v42-onboarding-nickname-input"
+              />
+            )}
+            {currentState.stepId === 'first_tea_to_maru' && (
+              <View style={styles.v42RuleBox}>
+                <KText style={styles.v42RuleText} serif="title">
+                  {tIn(activeLocale, 'v42.onboarding.step3Rule')}
+                </KText>
+                <KText style={styles.v42SealAwardText}>
+                  {tIn(activeLocale, 'v42.onboarding.step3SealAward')}
+                </KText>
+              </View>
+            )}
             <KText style={styles.promptSubText} testID="phase8-step-prompt">
               {presentation.promptLabel}
             </KText>
@@ -978,7 +1142,7 @@ export function FirstMeetingScrollOverlay({
               accessibilityLabel={primaryA11yLabel}
               testID="phase8-step-primary-btn"
             >
-              <KText style={styles.primaryBtnText}>{presentation.actionLabel}</KText>
+              <KText style={styles.primaryBtnText}>{v42StepAction}</KText>
             </Pressable>
           </View>
         </View>
@@ -1078,6 +1242,38 @@ function createFirstMeetingStyles(mode: MidsThemeMode) {
     inkDotPassed: {
       backgroundColor: palette.inkSub,
     },
+    nicknameInput: {
+      width: '100%',
+      minHeight: 44,
+      borderRadius: MIDS_RADIUS.chip,
+      borderWidth: 1,
+      borderColor: palette.stageBorder,
+      backgroundColor: palette.hanjiStage,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      fontFamily: SANS,
+      fontSize: 14,
+      color: palette.ink,
+      textAlign: 'center',
+    },
+    v42RuleBox: {
+      alignItems: 'center',
+      gap: 4,
+      paddingVertical: 4,
+    },
+    v42RuleText: {
+      fontFamily: SERIF,
+      fontSize: 14,
+      color: palette.ink,
+      textAlign: 'center',
+    },
+    v42SealAwardText: {
+      fontFamily: SANS,
+      fontSize: 12,
+      fontWeight: '700',
+      color: palette.sealCta,
+      textAlign: 'center',
+    },
     inkDotActive: {
       width: 18,
       backgroundColor: palette.sealCta,
@@ -1164,6 +1360,13 @@ function createFirstMeetingStyles(mode: MidsThemeMode) {
       width: 820,
       height: 230,
     },
+    mongTeaPortraitImage: {
+      position: 'absolute',
+      left: 0,
+      top: 0,
+      width: '100%',
+      height: '100%',
+    },
     mongTailFlourish: {
       position: 'absolute',
       right: 12,
@@ -1187,31 +1390,29 @@ function createFirstMeetingStyles(mode: MidsThemeMode) {
     },
     colophonSealWrap: {
       position: 'absolute',
-      top: 6,
-      left: 12,
-      width: 34,
-      height: 34,
-      borderRadius: MIDS_RADIUS.seal,
-      padding: 2,
-      backgroundColor: palette.sealCta,
+      top: 4,
+      left: 10,
+      width: 40,
+      height: 40,
+      borderRadius: MIDS_RADIUS.pill,
+      overflow: 'hidden',
       justifyContent: 'center',
       alignItems: 'center',
       zIndex: 4,
     },
-    colophonSealInner: {
+    miniSealImg: {
       width: '100%',
       height: '100%',
-      borderWidth: 1,
-      borderColor: palette.ctaText,
-      borderRadius: MIDS_RADIUS.sealInner,
-      justifyContent: 'center',
-      alignItems: 'center',
+      borderRadius: MIDS_RADIUS.pill,
     },
     colophonSealText: {
+      position: 'absolute',
+      bottom: 2,
       fontFamily: SERIF,
-      fontSize: 10,
+      fontSize: 9,
       fontWeight: '700',
       color: palette.ctaText,
+      opacity: 0,
     },
     teaCupCluster: {
       position: 'absolute',
@@ -1223,26 +1424,41 @@ function createFirstMeetingStyles(mode: MidsThemeMode) {
     teaSealMedallion: {
       width: 42,
       height: 42,
-      borderRadius: 21,
-      padding: 3,
-      backgroundColor: palette.teaCta,
-      justifyContent: 'center',
-      alignItems: 'center',
-    },
-    teaSealInner: {
-      width: '100%',
-      height: '100%',
-      borderRadius: 18,
-      borderWidth: 1,
-      borderColor: palette.ctaText,
+      borderRadius: MIDS_RADIUS.pill,
+      overflow: 'hidden',
       justifyContent: 'center',
       alignItems: 'center',
     },
     teaSealGlyph: {
+      position: 'absolute',
       fontFamily: SERIF,
-      fontSize: 15,
+      fontSize: 11,
       fontWeight: '700',
       color: palette.ctaText,
+      opacity: 0,
+    },
+    lanternOrbWrap: {
+      position: 'absolute',
+      top: 6,
+      right: 14,
+      width: 44,
+      height: 44,
+      alignItems: 'center',
+      justifyContent: 'center',
+      zIndex: 5,
+    },
+    lanternOrbHalo: {
+      position: 'absolute',
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      backgroundColor: palette.stageWarmGlow,
+    },
+    lanternOrbCore: {
+      width: 20,
+      height: 24,
+      borderRadius: 10,
+      backgroundColor: palette.inkRipple,
     },
     copyBlock: {
       alignItems: 'center',

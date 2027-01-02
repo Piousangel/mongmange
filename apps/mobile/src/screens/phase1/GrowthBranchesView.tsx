@@ -20,7 +20,10 @@ import {
 import { getLocale, t, tIn, type Locale } from '../../i18n';
 import {
   GROWTH_BRANCH_LIST,
+  MUNGSIL_CAST,
   MUNGSIL_VISITORS,
+  resolveAtticGrowthProgress,
+  type AtticStageNumber,
   type FriendVisitLedger,
   type GrowthBranchId,
   type MungsilVisitorId,
@@ -31,13 +34,16 @@ import {
   resolvePhaseBFriendPortraitSource,
   type PhaseBFriendPortraitId,
 } from '../../ui/motion/dioramaR4Assets';
+import { useSafeWindowDimensions } from '../../ui/rnRuntimeSafe';
 import { KText, SANS, SERIF, track } from '../../ui/type';
+import { TraditionalKnotEmblem } from '../../ui/v4/TraditionalKnotEmblem';
 import { getHanjiDepthStyles } from '../phase2/AmbientCraftLayers';
 import { phase2Sensory } from '../phase2/phase2Sensory';
 import {
   localizeBranchDecorations,
   localizeCastName,
   localizeGrowthTitle,
+  localizeRefreshmentName,
   localizeVisitorRole,
   localizeVisitorSignatureLine,
 } from './phase1LocaleText';
@@ -108,6 +114,10 @@ export interface GrowthBranchesViewProps {
   readonly growth: ResolvedGrowthState;
   readonly friendVisits: FriendVisitLedger;
   readonly outingArchive: OutingArchive;
+  readonly unlockedSealCount?: number;
+  readonly atticStageOverride?: AtticStageNumber;
+  readonly selectedDetailCastId?: PhaseBFriendPortraitId | null;
+  readonly onSelectDetailCastId?: (castId: PhaseBFriendPortraitId | null) => void;
   readonly initialGreetedFriendId?: MungsilVisitorId | null;
   readonly quiet?: boolean;
   readonly reduceMotion?: boolean;
@@ -155,6 +165,10 @@ export function GrowthBranchesView({
   growth,
   friendVisits,
   outingArchive,
+  unlockedSealCount = 0,
+  atticStageOverride,
+  selectedDetailCastId: controlledDetailCastId,
+  onSelectDetailCastId,
   initialGreetedFriendId = null,
   quiet = false,
   reduceMotion = false,
@@ -167,6 +181,19 @@ export function GrowthBranchesView({
   onBackToMaru,
 }: GrowthBranchesViewProps) {
   const insets = useSafeAreaInsets();
+  const [localDetailCastId, setLocalDetailCastId] = useState<PhaseBFriendPortraitId | null>(null);
+  const selectedDetailCastId =
+    controlledDetailCastId !== undefined ? controlledDetailCastId : localDetailCastId;
+  const setSelectedDetailCastId = (
+    next: PhaseBFriendPortraitId | null | ((prev: PhaseBFriendPortraitId | null) => PhaseBFriendPortraitId | null),
+  ) => {
+    const resolved = typeof next === 'function' ? next(selectedDetailCastId) : next;
+    if (onSelectDetailCastId) {
+      onSelectDetailCastId(resolved);
+    } else {
+      setLocalDetailCastId(resolved);
+    }
+  };
   const [greetedEcho, setGreetedEcho] = useState<{
     readonly friendId: MungsilVisitorId;
     readonly count: number;
@@ -289,6 +316,8 @@ export function GrowthBranchesView({
           }
       : undefined;
   const activeLocale = locale ?? getLocale();
+  const dims = useSafeWindowDimensions();
+  const isLargeFont = dims.fontScale >= 1.5;
   const midsTheme = getMidsTheme(themeMode);
   const styles = GROWTH_STYLES_BY_THEME[midsTheme.mode];
   const depthStyles = getHanjiDepthStyles(midsTheme.mode);
@@ -305,9 +334,38 @@ export function GrowthBranchesView({
   const topOffset = Math.max(insets.top + 10, 58);
   const bottomOffset = Math.max(insets.bottom + 14, 38);
 
-  const stageLabel = t(STAGE_KEY[growth.stage]);
+  const computedAtticProgress = resolveAtticGrowthProgress({
+    cumulativeDays: growth.cumulativeDays,
+    unlockedSealCount,
+  });
+  const atticProgress =
+    atticStageOverride !== undefined
+      ? {
+          ...computedAtticProgress,
+          stage: atticStageOverride,
+          progressRatio: atticStageOverride === 3 ? 1 : computedAtticProgress.progressRatio,
+        }
+      : computedAtticProgress;
+  const stageLabel = t(
+    atticProgress.stage === 3
+      ? 'phase1.maru.stage3'
+      : atticProgress.stage === 2
+        ? 'phase1.maru.stage2'
+        : STAGE_KEY[growth.stage],
+  );
   const displayDays = Math.max(1, growth.cumulativeDays);
   const roleTitle = localizeGrowthTitle(growth, activeLocale);
+  const stageNextLabel =
+    atticProgress.stage === 1
+      ? tIn(activeLocale, 'v42.seosil.stageNextStage2', {
+          days: atticProgress.remainingDaysToNext,
+          seals: atticProgress.remainingSealsToStage2,
+        })
+      : atticProgress.stage === 2
+        ? tIn(activeLocale, 'v42.seosil.stageNextStage3', {
+            days: atticProgress.remainingDaysToNext,
+          })
+        : tIn(activeLocale, 'v42.seosil.stageMaxReached');
 
   return (
     <View style={styles.root} testID="phase1-growth-view">
@@ -344,51 +402,147 @@ export function GrowthBranchesView({
 
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomOffset }]}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: embedded ? bottomOffset + 56 : bottomOffset },
+        ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Phase B Art-Lock Mongmangi companion portrait + 5-friend frieze header (0 raw internal aliases) */}
+        {/* v4.2 Attic Stage Progress Card (replaces duplicate large Mongmangi portrait) + 5-friend interactive strip */}
         <View style={styles.friezeFrame} testID="phase1-growth-master-frieze">
-          <View style={styles.companionPortraitRow}>
-            <View style={styles.companionPortraitWrap} testID="v41-friend-portrait-mongmang">
-              <Image
-                source={resolvePhaseBFriendPortraitSource('mongmang')}
-                style={styles.portraitImg}
-                resizeMode="cover"
-                accessibilityIgnoresInvertColors
+          <View style={styles.stageProgressCard} testID="v42-attic-stage-progress">
+            <KText
+              style={styles.stageProgressTitle}
+              serif="title"
+              numberOfLines={isLargeFont ? 2 : 1}
+              maxFontSizeMultiplier={1.45}
+              testID="v42-stage-progress-title"
+            >
+              {tIn(activeLocale, 'v42.seosil.stageProgressTitle', {
+                stage: atticProgress.stage,
+                role: roleTitle,
+              })}
+            </KText>
+            <View style={styles.stageBarTrack}>
+              <View
+                style={[
+                  styles.stageBarFill,
+                  { width: `${Math.max(12, Math.round(atticProgress.progressRatio * 100))}%` },
+                ]}
               />
             </View>
-            <View style={styles.companionPortraitMeta}>
-              <KText style={styles.companionPortraitName} serif="title" numberOfLines={1}>
-                {localizeCastName('mongmang', activeLocale)}
-              </KText>
-              <KText style={styles.companionPortraitRole} numberOfLines={1}>
-                {roleTitle}
-              </KText>
-            </View>
+            <KText
+              style={styles.stageProgressSub}
+              numberOfLines={isLargeFont ? 2 : 1}
+              maxFontSizeMultiplier={1.45}
+            >
+              {stageNextLabel}
+            </KText>
           </View>
+
           <View style={styles.galleryStrip} testID="v41-friends-3d-gallery">
-            {GALLERY_CAST_IDS.map((castId) => (
-              <View
-                key={castId}
-                style={styles.galleryCell}
-                testID={`v41-gallery-portrait-${castId}`}
-              >
-                <View style={styles.galleryThumbWrap}>
-                  <Image
-                    source={resolvePhaseBFriendPortraitSource(castId)}
-                    style={styles.portraitImg}
-                    resizeMode="cover"
-                    accessibilityIgnoresInvertColors
-                  />
-                </View>
-                <KText style={styles.galleryName} numberOfLines={1}>
-                  {localizeCastName(castId, activeLocale)}
-                </KText>
-              </View>
-            ))}
+            {GALLERY_CAST_IDS.map((castId) => {
+              const selected = selectedDetailCastId === castId;
+              return (
+                <Pressable
+                  key={castId}
+                  onPress={() => {
+                    phase2Sensory.triggerSensory('gentle_touch', {
+                      quiet,
+                      audioEnabled,
+                      hapticsEnabled: effectiveHaptics,
+                    });
+                    setSelectedDetailCastId((prev) => (prev === castId ? null : castId));
+                  }}
+                  style={styles.galleryCell}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  accessibilityLabel={localizeCastName(castId, activeLocale)}
+                  testID={`v41-gallery-portrait-${castId}`}
+                >
+                  <View
+                    style={[
+                      styles.galleryThumbWrap,
+                      selected && styles.galleryThumbWrapSelected,
+                    ]}
+                    testID={castId === 'mongmang' ? 'v41-friend-portrait-mongmang' : undefined}
+                  >
+                    <Image
+                      source={resolvePhaseBFriendPortraitSource(castId)}
+                      style={styles.portraitImg}
+                      resizeMode="cover"
+                      accessibilityIgnoresInvertColors
+                    />
+                  </View>
+                  <KText
+                    style={styles.galleryName}
+                    numberOfLines={1}
+                    maxFontSizeMultiplier={1.35}
+                  >
+                    {localizeCastName(castId, activeLocale)}
+                  </KText>
+                </Pressable>
+              );
+            })}
           </View>
-          <KText style={styles.invariantLine} numberOfLines={1} testID="phase1-body-invariant-note">
+
+          {!quiet && selectedDetailCastId && (() => {
+            const spec = MUNGSIL_CAST[selectedDetailCastId];
+            const detailName = localizeCastName(selectedDetailCastId, activeLocale);
+            const detailFav = localizeRefreshmentName(spec.favoriteRefreshment, activeLocale);
+            const detailQuote =
+              selectedDetailCastId === 'mongmang'
+                ? spec.signatureLines[0]!
+                : localizeVisitorSignatureLine(selectedDetailCastId, 0, activeLocale);
+            const detailIntimacy =
+              selectedDetailCastId === 'mongmang'
+                ? Math.min(5, Math.max(1, atticProgress.stage + 1))
+                : (friendVisits.intimacyByFriend[selectedDetailCastId] ?? 0);
+            return (
+              <View style={styles.friendDetailSheet} testID="v42-friend-detail-sheet">
+                <View style={styles.friendDetailHeader}>
+                  <KText style={styles.friendName} serif="title">
+                    {detailName}
+                  </KText>
+                  <Pressable
+                    onPress={() => setSelectedDetailCastId(null)}
+                    accessibilityRole="button"
+                    accessibilityLabel={tIn(activeLocale, 'v42.seosil.friendDetailClose')}
+                    testID="v42-friend-detail-close"
+                  >
+                    <KText style={styles.stageHintText}>
+                      {tIn(activeLocale, 'v42.seosil.friendDetailClose')}
+                    </KText>
+                  </Pressable>
+                </View>
+                <KText style={styles.friendEchoText} serif="title">
+                  {detailQuote}
+                </KText>
+                <KText style={styles.branchDecos}>
+                  {tIn(activeLocale, 'v42.seosil.friendDetailFavorite', { treat: detailFav })}
+                </KText>
+                <View style={styles.intimacyDotRow}>
+                  {INTIMACY_DOTS.map((d) => (
+                    <View
+                      key={d}
+                      style={[
+                        styles.intimacyDot,
+                        d < Math.min(5, detailIntimacy)
+                          ? styles.intimacyDotFilled
+                          : styles.intimacyDotEmpty,
+                      ]}
+                    />
+                  ))}
+                </View>
+              </View>
+            );
+          })()}
+
+          <KText
+            style={styles.invariantLine}
+            numberOfLines={isLargeFont ? 2 : 1}
+            testID="phase1-body-invariant-note"
+          >
             {quiet ? t('phase1.maru.quietLine') : t('phase1.growth.bodyInvariant')}
           </KText>
         </View>
@@ -413,12 +567,27 @@ export function GrowthBranchesView({
               return (
                 <View
                   key={branch.id}
-                  style={styles.branchGridCell}
+                  style={[styles.branchGridCell, isLargeFont && styles.branchGridCellStacked]}
                   testID={`phase1-branch-${branch.id}`}
                 >
                   <View style={styles.branchDotTitleRow}>
+                    <View
+                      style={styles.knotMiniThumbWrap}
+                      testID={`v42-knot-thumb-${branch.id}`}
+                    >
+                      <TraditionalKnotEmblem
+                        branchId={branch.id}
+                        themeMode={midsTheme.mode}
+                        size={30}
+                      />
+                    </View>
                     <View style={[styles.pigmentDot, { backgroundColor: pigmentHex }]} />
-                    <KText style={styles.branchName} serif="title" numberOfLines={1}>
+                    <KText
+                      style={styles.branchName}
+                      serif="title"
+                      numberOfLines={isLargeFont ? 2 : 1}
+                      maxFontSizeMultiplier={1.4}
+                    >
                       {t(BRANCH_SHORT_KEY[branch.id])}
                     </KText>
                   </View>
@@ -445,10 +614,18 @@ export function GrowthBranchesView({
                     >
                       <KText style={styles.switchBtnText}>{t('phase1.growth.switchBtn')}</KText>
                     </Pressable>
+                  ) : atticProgress.stage >= 2 ? (
+                    <KText
+                      style={styles.stageHintText}
+                      numberOfLines={isLargeFont ? 2 : 1}
+                      testID={`phase1-branch-unlocked-hint-${branch.id}`}
+                    >
+                      {tIn(activeLocale, 'v42.seosil.knotUnlockedTag')}
+                    </KText>
                   ) : (
                     <KText
                       style={styles.stageHintText}
-                      numberOfLines={1}
+                      numberOfLines={isLargeFont ? 2 : 1}
                       testID={`phase1-branch-stage-hint-${branch.id}`}
                     >
                       {tIn(activeLocale, 'phase1.growth.stage2UnlockHint')}
@@ -737,6 +914,9 @@ function createGrowthStyles(mode: MidsThemeMode) {
       gap: 4,
       paddingVertical: 4,
     },
+    branchGridCellStacked: {
+      width: '100%',
+    },
     branchDotTitleRow: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -796,39 +976,67 @@ function createGrowthStyles(mode: MidsThemeMode) {
       paddingLeft: 4,
       gap: 10,
     },
-    companionPortraitRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 12,
-      paddingHorizontal: 4,
-      paddingBottom: 6,
-    },
-    companionPortraitWrap: {
-      width: 60,
-      height: 60,
-      borderRadius: MIDS_RADIUS.squircle,
-      borderCurve: 'continuous',
+    stageProgressCard: {
+      width: '100%',
+      borderRadius: MIDS_RADIUS.card,
       borderWidth: 1,
       borderColor: colors.border.rim.hex,
-      overflow: 'hidden',
-      elevation: 0,
-      flexShrink: 0,
+      backgroundColor: colors.surface.hanjiCard.hex,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      gap: 6,
     },
-    companionPortraitMeta: {
-      flex: 1,
-      minWidth: 0,
-      gap: 2,
-    },
-    companionPortraitName: {
+    stageProgressTitle: {
       fontFamily: SERIF,
-      fontSize: 15,
+      fontSize: 14,
       color: colors.ink.primary.hex,
-      letterSpacing: track.serif(15),
+      letterSpacing: track.serif(14),
     },
-    companionPortraitRole: {
+    stageBarTrack: {
+      width: '100%',
+      height: 8,
+      borderRadius: MIDS_RADIUS.pill,
+      backgroundColor: colors.surface.inkwell.hex,
+      overflow: 'hidden',
+    },
+    stageBarFill: {
+      height: '100%',
+      borderRadius: MIDS_RADIUS.pill,
+      backgroundColor: colors.accent.apricot.hex,
+    },
+    stageProgressSub: {
       fontFamily: SANS,
-      fontSize: 12,
+      fontSize: 11,
+      fontWeight: '600',
       color: colors.ink.secondary.hex,
+    },
+    galleryThumbWrapSelected: {
+      borderWidth: 2,
+      borderColor: colors.accent.vermilion.hex,
+    },
+    friendDetailSheet: {
+      width: '100%',
+      borderRadius: MIDS_RADIUS.card,
+      borderWidth: 1,
+      borderColor: colors.border.rim.hex,
+      backgroundColor: colors.surface.hanjiCard.hex,
+      paddingHorizontal: 14,
+      paddingVertical: 12,
+      gap: 6,
+    },
+    friendDetailHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+    },
+    knotMiniThumbWrap: {
+      width: 30,
+      height: 30,
+      borderRadius: MIDS_RADIUS.seal,
+      alignItems: 'center',
+      justifyContent: 'center',
+      overflow: 'visible',
+      flexShrink: 0,
     },
     friendPortraitWrap: {
       width: 52,

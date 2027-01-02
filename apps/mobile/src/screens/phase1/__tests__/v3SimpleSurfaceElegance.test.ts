@@ -229,10 +229,24 @@ describe('Track v3-A — Simple Surface, Organic Depth & Elegant UI/UX', () => {
       }),
     );
 
-    // Living Maru renders immediately without blocking 3-step scroll modal
+    // v4.2 Day 0: Cold boot opens 3-step First Meeting ritual automatically; enableOnboarding={false} opens Maru directly
     expect(coldBootHtml).toContain('data-testid="phase1-maru-home"');
-    expect(coldBootHtml).not.toContain('data-testid="phase3-onboarding-overlay"');
-    expect(coldBootHtml).toContain('data-testid="v3-first-visit-whisper"');
+    expect(coldBootHtml).toContain('data-testid="phase3-onboarding-overlay"');
+    expect(coldBootHtml).toContain('data-testid="phase3-onboarding-skip-btn"');
+
+    const maruDirectHtml = renderToStaticMarkup(
+      React.createElement(Phase1RaisingShell, {
+        store,
+        onboardingStorage: onboardingKv,
+        enableOnboarding: false,
+        initialView: 'maru',
+        initialNowMs: nowMs,
+        tzOffsetMin: 540,
+        locale: 'ko',
+      }),
+    );
+    expect(maruDirectHtml).toContain('data-testid="phase1-maru-home"');
+    expect(maruDirectHtml).not.toContain('data-testid="phase3-onboarding-overlay"');
 
     // First direct pet gesture completes first meeting organically & unlocks first seals
     const petPress = capturedHandlers.get('phase7-maru-pet-pressable');
