@@ -1167,9 +1167,9 @@ describe('Phase 8 Round 2 QA Regression Suite (2H / 4M / 3L)', () => {
         expect(html).toContain('data-testid="phase8-colophon-seal"');
         expect(html).toContain('data-testid="phase8-tea-cup-visual"');
         expect(html).toContain('\u8336');
-        // Celadon tea medallion renders cleanly with zero floating empty bar divs (||) above it
+        // v4.2b P2-1: 3D mini wax tea seal renders cleanly with zero floating empty bar divs (||) above it
         expect(html).toContain(
-          '<div data-testid="phase8-tea-cup-visual"><div><div><span>\u8336</span></div></div></div>',
+          '<div data-testid="phase8-tea-cup-visual"><div><img',
         );
         expect(html).not.toContain('rgba(248, 198, 118');
         expect(html).not.toContain('rgba(227, 191, 133');

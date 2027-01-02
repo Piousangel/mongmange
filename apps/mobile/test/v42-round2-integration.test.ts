@@ -951,11 +951,11 @@ describe('Round 2 High/Medium/Low Fixes (H-01 ~ H-08, M-01 ~ M-05, L-01 ~ L-03)'
       (el) => typeof el.props.testID === 'string' && el.props.testID.startsWith('v42-knot-thumb-'),
     );
     expect(knotThumbWraps).toHaveLength(4);
-    const knotSources = knotThumbWraps.map((w) => {
-      const img = findElement(w, (e) => String(e.type) === 'Image');
-      return JSON.stringify(img?.props.source);
+    const knotBranchIds = knotThumbWraps.map((w) => {
+      const emblem = findElement(w, (e) => typeof e.props.branchId === 'string');
+      return emblem?.props.branchId;
     });
-    expect(new Set(knotSources).size).toBe(4);
+    expect(new Set(knotBranchIds).size).toBe(4);
 
     // M-01, M-02, M-03, M-05 source wiring checks
     const shellSrc = readFileSync(path.join(MOBILE_ROOT, 'src/screens/phase1/Phase1RaisingShell.tsx'), 'utf8');

@@ -259,6 +259,8 @@ export interface Phase1RaisingShellProps {
   readonly enableOnboarding?: boolean;
   readonly initialView?: Phase1ViewMode;
   readonly initialSeosilTab?: SeosilTabId;
+  readonly initialLockedSealHint?: boolean;
+  readonly initialStageCelebrationModal?: 2 | 3 | null;
   readonly initialDestination?: OutingDestinationId;
   readonly initialV42Destination?: V42OutingDestinationId;
   readonly initialCompanion?: V42OutingCompanionId;
@@ -309,6 +311,8 @@ export function Phase1RaisingShell({
   enableOnboarding = true,
   initialView = 'maru',
   initialSeosilTab = 'memory',
+  initialLockedSealHint = false,
+  initialStageCelebrationModal = null,
   initialDestination = 'gyeongju',
   initialV42Destination,
   initialCompanion,
@@ -359,7 +363,9 @@ export function Phase1RaisingShell({
   const [v42SleepTimer, setV42SleepTimer] = useState<V42SleepTimerOption>('off');
   const [localWeather, setLocalWeather] = useState<ManualWeatherMood>(weatherMood ?? 'clear');
   const [reactionPose, setReactionPose] = useState<MaruReactionPose>(initialReactionPose);
-  const [stageCelebrationModal, setStageCelebrationModal] = useState<2 | 3 | null>(null);
+  const [stageCelebrationModal, setStageCelebrationModal] = useState<2 | 3 | null>(
+    initialStageCelebrationModal,
+  );
   const [visitorTurnCount, setVisitorTurnCount] = useState<number>(0);
   const [visitorGiftToast, setVisitorGiftToast] = useState<string | null>(null);
   const [friendDetailCastId, setFriendDetailCastId] = useState<PhaseBFriendPortraitId | null>(null);
@@ -952,9 +958,11 @@ export function Phase1RaisingShell({
   const handleFirstMeetingTea = (id: RefreshmentId, nowTs: number) => {
     setRefreshmentPulseKey((k) => k + 1);
     const prevSeals = raising.inkSeals;
-    const tr = raising.serveRefreshment(id, nowTs);
-    notifyNewlyUnlocked(prevSeals, tr.state.inkSeals);
-    if (tr.effect.type === 'actionApplied' && tr.effect.ok && tr.effect.result) {
+    const teaTr = raising.serveRefreshment(id, nowTs);
+    // P1-2: Ensure Step 3's announced First Season Breeze seal (초풍) is the lead newly unlocked seal on Maru arrival
+    const maruTr = raising.enterMaru(nowTs, activeWeather);
+    notifyNewlyUnlocked(prevSeals, maruTr.state.inkSeals ?? teaTr.state.inkSeals);
+    if (teaTr.effect.type === 'actionApplied' && teaTr.effect.ok && teaTr.effect.result) {
       setReactionLine(localizeActionReaction(id, activeLocale));
     }
   };
@@ -1595,6 +1603,8 @@ export function Phase1RaisingShell({
         {view === 'seosil' && (
           <SeosilDrawerSheet
             initialTab={seosilInitialTab}
+            initialLockedSealHint={initialLockedSealHint}
+            atticStageOverride={initialAtticStageOverride}
             raisingState={raising.state}
             growth={raising.growth}
             nightEntries={nightEntries}
@@ -1798,6 +1808,7 @@ export function Phase1RaisingShell({
             friendVisits={raising.state.friendVisits}
             outingArchive={raising.state.outingArchive}
             unlockedSealCount={raising.unlockedSealCount}
+            atticStageOverride={initialAtticStageOverride}
             selectedDetailCastId={friendDetailCastId}
             onSelectDetailCastId={setFriendDetailCastId}
             quiet={effectiveQuiet}

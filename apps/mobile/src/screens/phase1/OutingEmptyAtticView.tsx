@@ -24,6 +24,7 @@ import {
   getPhaseCLivingDioramaLayers,
   sharedPhaseCAssetCache,
 } from '../../ui/motion/phaseCLivingAssets';
+import { getSafeStatusBar } from '../../ui/rnRuntimeSafe';
 import { KText, SANS, SERIF, track } from '../../ui/type';
 import { MongmangOssIcon } from '../../ui/v4/MongmangOssIcons';
 import { SmoothScrimGradient } from '../../ui/v4/SmoothScrimGradient';
@@ -75,9 +76,13 @@ export function OutingEmptyAtticView({
   const notifBanner = resolveNotificationFallbackBanner(notificationPermission, activeLocale);
   const emptyAsset = sharedPhaseCAssetCache.get('maru_empty_outing_9x16');
   const isReadyToClaim = remainingMs <= 0;
+  const SafeStatusBar = getSafeStatusBar();
 
   return (
     <View style={styles.root} testID="v42-empty-outing-attic">
+      {SafeStatusBar && (
+        <SafeStatusBar barStyle="light-content" translucent backgroundColor="transparent" />
+      )}
       <DioramaStageHost
         stageId="bojagi-outing"
         staticSource={emptyAsset.source}
@@ -92,11 +97,11 @@ export function OutingEmptyAtticView({
       <SmoothScrimGradient
         direction="top-to-bottom"
         color={MIDS_COLORS.dark.surface.nightStatusBarScrim.hex}
-        fromOpacity={0.44}
+        fromOpacity={0.68}
         toOpacity={0}
         stopCount={16}
         width={viewportW}
-        height={Math.round(viewportH * 0.24)}
+        height={Math.round(viewportH * 0.26)}
         style={styles.topScrim}
         testID="v42-empty-outing-top-scrim"
       />

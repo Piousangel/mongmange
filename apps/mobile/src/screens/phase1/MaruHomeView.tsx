@@ -462,6 +462,40 @@ export function MaruHomeView({
       ? tIn(activeLocale, 'v42.maru.welcomeNamed', { name: trimmedOwnerNick })
       : null;
 
+  // P1-1 Contextual priority binding: Care Pose > Seated Neighbor > Weather (Rain/Snow/Mist/Breeze) > Sunset/Stage 3 > Default
+  const poseContextualLine =
+    !quiet && reactionPose === 'tea'
+      ? tIn(activeLocale, 'v42.maru.poseLine.tea')
+      : !quiet && reactionPose === 'pet'
+        ? tIn(activeLocale, 'v42.maru.poseLine.pet')
+        : !quiet && reactionPose === 'brush'
+          ? tIn(activeLocale, 'v42.maru.poseLine.brush')
+          : null;
+  const neighborContextualLine =
+    !quiet && visibleVisitorId === 'jolgu'
+      ? tIn(activeLocale, 'v42.maru.visitorLine.jolgu')
+      : !quiet && visibleVisitorId === 'poksom'
+        ? primaryVisitor
+          ? localizeVisitorGreeting(primaryVisitor.friendId, primaryVisitor.greetingLine, activeLocale)
+          : tIn(activeLocale, 'v42.maru.visitorLine.poksom')
+        : null;
+  const weatherContextualLine =
+    !quiet && weatherMood === 'rain'
+      ? tIn(activeLocale, 'v42.maru.weatherLine.rain')
+      : !quiet && weatherMood === 'snow'
+        ? tIn(activeLocale, 'v42.maru.weatherLine.snow')
+        : !quiet && weatherMood === 'mist'
+          ? tIn(activeLocale, 'v42.maru.weatherLine.mist')
+          : !quiet && weatherMood === 'breeze'
+            ? tIn(activeLocale, 'v42.maru.weatherLine.breeze')
+            : null;
+  const todContextualLine =
+    !quiet && maruStageId === 'maru-sunset'
+      ? tIn(activeLocale, 'v42.maru.todLine.sunset')
+      : !quiet && atticStage >= 3 && !activeReturnWelcome && !nightStoneEchoLine
+        ? tIn(activeLocale, 'v42.maru.stage3Line')
+        : null;
+
   const dialogueLine = quiet
     ? tIn(activeLocale, 'phase1.maru.quietLine')
     : isFirstVisit && !activeReactionLine
@@ -469,28 +503,41 @@ export function MaruHomeView({
       : activeReactionLine ??
         visitorGiftToast ??
         longAbsenceLine ??
+        poseContextualLine ??
+        neighborContextualLine ??
+        weatherContextualLine ??
+        todContextualLine ??
         activeReturnWelcome?.message ??
         nightStoneEchoLine ??
         safeFeaturedDialogue?.text ??
-        (primaryVisitor
-          ? localizeVisitorGreeting(primaryVisitor.friendId, primaryVisitor.greetingLine, activeLocale)
-          : namedGreetingLine ?? tIn(activeLocale, 'phase1.maru.quietLine'));
+        namedGreetingLine ??
+        tIn(activeLocale, 'phase1.maru.quietLine');
 
-  // Resolve concise Season · Weather capsule copy (avoiding daytime "동지 · 밤" paradox)
+  // Resolve concise Season · Weather / Sunset capsule copy (P2-3: sync sunset TOD badge & icon)
+  const isSunsetClear = !quiet && maruStageId === 'maru-sunset' && weatherMood === 'clear';
   const termName = seasonalMoment
     ? activeLocale === 'en'
       ? seasonalMoment.solarTerm.enName
       : seasonalMoment.solarTerm.koName
     : null;
+  const sunsetLabel = tIn(activeLocale, 'v42.maru.todBadge.sunset');
   const capsuleLabel = quiet
     ? tIn(activeLocale, 'phase1.maru.quietTag')
     : weatherMood !== 'clear'
       ? tIn(activeLocale, WEATHER_BADGE_KEY[weatherMood])
-      : isFirstVisit
-        ? tIn(activeLocale, 'phase1.maru.firstMorningCapsule')
-        : termName
-          ? `${termName} · ${weatherLabel}`
-          : weatherLabel;
+      : isSunsetClear
+        ? termName
+          ? `${termName} · ${sunsetLabel}`
+          : sunsetLabel
+        : isFirstVisit
+          ? tIn(activeLocale, 'phase1.maru.firstMorningCapsule')
+          : termName
+            ? `${termName} · ${weatherLabel}`
+            : weatherLabel;
+
+  // P1-2: Auto-suppress 1-time coach tooltips once the corresponding weather/care state is already active
+  const effectiveShowWeatherTooltip = showWeatherTooltip && weatherMood === 'clear';
+  const effectiveShowCareTooltip = showCareTooltip && reactionPose === null;
 
   const seosilLabel =
     !quiet && unlockedSealCount > 0
@@ -800,10 +847,14 @@ export function MaruHomeView({
                 testID="phase3-seasonal-meta-btn"
               >
                 <MongmangOssIcon
-                  name={WEATHER_ICON_NAME[weatherMood]}
+                  name={isSunsetClear ? 'sun' : WEATHER_ICON_NAME[weatherMood]}
                   weight="fill"
                   size={16}
-                  color={midsTheme.colors.accent.pine.hex}
+                  color={
+                    isSunsetClear
+                      ? midsTheme.colors.accent.ember.hex
+                      : midsTheme.colors.accent.pine.hex
+                  }
                   testID="v4-maru-weather-icon"
                 />
                 <KText style={styles.capsuleText} numberOfLines={1} testID="phase3-seasonal-meta">
@@ -902,7 +953,7 @@ export function MaruHomeView({
           )}
 
           {/* Day 0 first-arrival 1-time weather coach tooltip */}
-          {!quiet && !weatherRibbonOpen && showWeatherTooltip && (
+          {!quiet && !weatherRibbonOpen && effectiveShowWeatherTooltip && (
             <Pressable
               onPress={() => {
                 onDismissTooltip?.('weather');
@@ -1040,7 +1091,7 @@ export function MaruHomeView({
           </Pressable>
 
           {/* Day 0~5 sequential 1-time coach tooltips for Care, Bojagi, and Night tabs */}
-          {!quiet && showCareTooltip && (
+          {!quiet && effectiveShowCareTooltip && (
             <Pressable
               onPress={() => {
                 onDismissTooltip?.('care');
@@ -1056,7 +1107,7 @@ export function MaruHomeView({
               </KText>
             </Pressable>
           )}
-          {!quiet && !showCareTooltip && showBojagiTooltip && (
+          {!quiet && !effectiveShowCareTooltip && showBojagiTooltip && (
             <Pressable
               onPress={() => {
                 onDismissTooltip?.('bojagi');
@@ -1072,7 +1123,7 @@ export function MaruHomeView({
               </KText>
             </Pressable>
           )}
-          {!quiet && !showCareTooltip && showNightTooltip && onOpenNightRitual && (
+          {!quiet && !effectiveShowCareTooltip && showNightTooltip && onOpenNightRitual && (
             <Pressable
               onPress={() => {
                 onDismissTooltip?.('night');

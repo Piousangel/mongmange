@@ -17,8 +17,14 @@ import {
   type MidsThemeMode,
 } from '../design-system';
 import { getLocale, tIn, type Locale } from '../i18n';
-import { getPhase1SceneSource } from '../screens/phase1/phase1Assets';
-import { resolvePhaseCLivingAsset } from '../ui/motion/phaseCLivingAssets';
+import {
+  getPhaseBMaruSource,
+  resolvePhaseBFriendPortraitSource,
+} from '../ui/motion/dioramaR4Assets';
+import {
+  resolvePhaseCLivingAsset,
+  resolvePhaseCSealMiniSourceBySealId,
+} from '../ui/motion/phaseCLivingAssets';
 import { KText, SANS, SERIF, track } from '../ui/type';
 import {
   V42_NICKNAME_MAX_CHARS,
@@ -123,8 +129,6 @@ export function FirstMeetingScrollOverlay({
 }: FirstMeetingScrollOverlayProps) {
   const insets = useSafeAreaInsets();
   const midsTheme = getMidsTheme(themeMode);
-  const activePalette = FIRST_MEETING_PALETTES_BY_THEME[midsTheme.mode];
-  const styles = FIRST_MEETING_STYLES_BY_THEME[midsTheme.mode];
   const motionSpec = resolveMidsMotionSpec('scrollUnfold', { reduceMotion, quietMode: quiet });
   const pressedStyle = getMidsStateStyle('pressed', midsTheme.mode);
   const pressedMotionStyle = (pressed: boolean) =>
@@ -177,6 +181,11 @@ export function FirstMeetingScrollOverlay({
   });
 
   const currentState = state ?? ctrlBox.controller.getState();
+  // P1-3: Step 1 starts in a genuinely dark 2300K attic theme until the hanji lantern is lit
+  const isDarkLanternStep = currentState.stepId === 'stretch_greet' && !lanternLit;
+  const effectiveThemeMode: MidsThemeMode = isDarkLanternStep ? 'dark' : midsTheme.mode;
+  const activePalette = FIRST_MEETING_PALETTES_BY_THEME[effectiveThemeMode];
+  const styles = FIRST_MEETING_STYLES_BY_THEME[effectiveThemeMode];
   const wasActiveSessionRef = useRef<boolean>(!quiet && !currentState.completed);
 
   // Sync choreographer outside render body (React 19 StrictMode safe)
@@ -944,32 +953,52 @@ export function FirstMeetingScrollOverlay({
               );
             })}
 
-            {/* Step 3 vermilion colophon seal impression placed cleanly outside medallion (0px portrait overlap) */}
+            {/* Step 3 3D mini wax seal colophon emblem (P2-1: zero flat CSS circle/box) */}
             {currentState.stepId === 'first_tea_to_maru' && (
               <AnimView
                 style={[styles.colophonSealWrap, colophonSealAnimStyle]}
                 pointerEvents="none"
                 testID="phase8-colophon-seal"
               >
-                <View style={styles.colophonSealInner}>
-                  <KText style={styles.colophonSealText} serif="title">
-                    {tIn(activeLocale, 'phase8.onboarding.sealColophon')}
-                  </KText>
-                </View>
+                <Image
+                  source={resolvePhaseCSealMiniSourceBySealId('seal_season_first_breeze')}
+                  style={styles.miniSealImg}
+                  resizeMode="cover"
+                  accessibilityIgnoresInvertColors
+                />
+                <KText style={styles.colophonSealText} serif="title">
+                  {tIn(activeLocale, 'phase8.onboarding.sealColophon')}
+                </KText>
               </AnimView>
             )}
 
-            {/* Step 3 refined celadon hanji tea medallion emblem placed cleanly outside portrait (0px overlap) */}
+            {/* Step 3 3D mini tea seal medallion (P2-1: unified 3D wax craft, preserves teaGlyph a11y) */}
             {currentState.stepId === 'first_tea_to_maru' && (
               <View style={styles.teaCupCluster} pointerEvents="none" testID="phase8-tea-cup-visual">
                 <View style={styles.teaSealMedallion}>
-                  <View style={styles.teaSealInner}>
-                    <KText style={styles.teaSealGlyph} serif="title">
-                      {tIn(activeLocale, 'phase8.onboarding.teaGlyph')}
-                    </KText>
-                  </View>
+                  <Image
+                    source={resolvePhaseCSealMiniSourceBySealId('seal_tea_first_cup')}
+                    style={styles.miniSealImg}
+                    resizeMode="cover"
+                    accessibilityIgnoresInvertColors
+                  />
+                  <KText style={styles.teaSealGlyph} serif="title">
+                    {tIn(activeLocale, 'phase8.onboarding.teaGlyph')}
+                  </KText>
                 </View>
               </View>
+            )}
+
+            {/* P1-3: Warm 2300K hanji lantern orb on Step 1 dark attic */}
+            {currentState.stepId === 'stretch_greet' && (
+              <AnimView
+                style={[styles.lanternOrbWrap, lanternGlowStyle]}
+                pointerEvents="none"
+                testID="v42-onboarding-lantern-orb"
+              >
+                <View style={styles.lanternOrbHalo} />
+                <View style={styles.lanternOrbCore} />
+              </AnimView>
             )}
 
             <Pressable
@@ -994,7 +1023,7 @@ export function FirstMeetingScrollOverlay({
               {/* Soft Hanji sunlit aura (brightens warmly on Step 1 lantern lighting) */}
               <AnimView style={[styles.stageWarmGlow, lanternGlowStyle]} pointerEvents="none" />
 
-              {/* Authentic bundled Phase C / Phase 1 portrait inside Hanji medallion */}
+              {/* P1-3: Unified 3D wool-felt portraits across all 3 steps (zero 2D -> 3D discontinuity) */}
               <AnimView
                 style={[styles.mongPortraitWrap, { transform: mongBodyTransform }]}
                 pointerEvents="none"
@@ -1005,13 +1034,11 @@ export function FirstMeetingScrollOverlay({
                     source={
                       currentState.stepId === 'first_tea_to_maru'
                         ? resolvePhaseCLivingAsset('maru_pose_happy_tea_9x16').source
-                        : getPhase1SceneSource('mungsil_frieze')
+                        : currentState.stepId === 'first_pet'
+                          ? resolvePhaseBFriendPortraitSource('mongmang')
+                          : getPhaseBMaruSource('night')
                     }
-                    style={
-                      currentState.stepId === 'first_tea_to_maru'
-                        ? styles.mongTeaPortraitImage
-                        : styles.mongPortraitImage
-                    }
+                    style={styles.mongTeaPortraitImage}
                     resizeMode="cover"
                     accessibilityIgnoresInvertColors
                     testID="phase8-mong-portrait-img"
@@ -1338,31 +1365,29 @@ function createFirstMeetingStyles(mode: MidsThemeMode) {
     },
     colophonSealWrap: {
       position: 'absolute',
-      top: 6,
-      left: 12,
-      width: 34,
-      height: 34,
-      borderRadius: MIDS_RADIUS.seal,
-      padding: 2,
-      backgroundColor: palette.sealCta,
+      top: 4,
+      left: 10,
+      width: 40,
+      height: 40,
+      borderRadius: MIDS_RADIUS.pill,
+      overflow: 'hidden',
       justifyContent: 'center',
       alignItems: 'center',
       zIndex: 4,
     },
-    colophonSealInner: {
+    miniSealImg: {
       width: '100%',
       height: '100%',
-      borderWidth: 1,
-      borderColor: palette.ctaText,
-      borderRadius: MIDS_RADIUS.sealInner,
-      justifyContent: 'center',
-      alignItems: 'center',
+      borderRadius: MIDS_RADIUS.pill,
     },
     colophonSealText: {
+      position: 'absolute',
+      bottom: 2,
       fontFamily: SERIF,
-      fontSize: 10,
+      fontSize: 9,
       fontWeight: '700',
       color: palette.ctaText,
+      opacity: 0,
     },
     teaCupCluster: {
       position: 'absolute',
@@ -1374,26 +1399,41 @@ function createFirstMeetingStyles(mode: MidsThemeMode) {
     teaSealMedallion: {
       width: 42,
       height: 42,
-      borderRadius: 21,
-      padding: 3,
-      backgroundColor: palette.teaCta,
-      justifyContent: 'center',
-      alignItems: 'center',
-    },
-    teaSealInner: {
-      width: '100%',
-      height: '100%',
-      borderRadius: 18,
-      borderWidth: 1,
-      borderColor: palette.ctaText,
+      borderRadius: MIDS_RADIUS.pill,
+      overflow: 'hidden',
       justifyContent: 'center',
       alignItems: 'center',
     },
     teaSealGlyph: {
+      position: 'absolute',
       fontFamily: SERIF,
-      fontSize: 15,
+      fontSize: 11,
       fontWeight: '700',
       color: palette.ctaText,
+      opacity: 0,
+    },
+    lanternOrbWrap: {
+      position: 'absolute',
+      top: 6,
+      right: 14,
+      width: 44,
+      height: 44,
+      alignItems: 'center',
+      justifyContent: 'center',
+      zIndex: 5,
+    },
+    lanternOrbHalo: {
+      position: 'absolute',
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      backgroundColor: palette.stageWarmGlow,
+    },
+    lanternOrbCore: {
+      width: 20,
+      height: 24,
+      borderRadius: 10,
+      backgroundColor: palette.inkRipple,
     },
     copyBlock: {
       alignItems: 'center',

@@ -5,6 +5,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppFonts } from './src/ui/type';
 import { useLocale } from './src/i18n/react';
+import { tIn } from './src/i18n';
 import { GameApp } from './src/game/GameApp';
 import { PARAMS, readParamsFrom, useDriveClock } from './src/render/clock';
 import { useSyncReduceMotion } from './src/render/reduceMotion';
@@ -22,10 +23,14 @@ import {
   OUTING_DURATION_MS,
   V42_OUTING_DESTINATIONS,
   createInitialFirstMeetingState,
+  createInitialV42JourneyState,
   createPhase1RaisingStore,
   isInkStoneId,
   parseV42QaDeepLink,
   saveFirstMeetingStateSync,
+  saveNightRitualEntrySync,
+  saveV42JourneyStateSync,
+  toLocalDateKey,
   type InkStoneId,
   type KeyValueStore,
   type OutingDestinationId,
@@ -149,7 +154,7 @@ function QaCaptureRoute({ params }: { readonly params: V42QaDeepLinkParams }) {
   const fixedNowMs = Date.UTC(2027, 0, 8, hourUtc, 0, 0);
   const baseDest: OutingDestinationId = V42_OUTING_DESTINATIONS[params.postcard].baseDestinationId;
 
-  const [{ store, onboardingKv, nightKv }] = useState(() => {
+  const [{ store, onboardingKv, nightKv, v42Kv }] = useState(() => {
     const mkMem = (): KeyValueStore => {
       const m = new Map<string, string>();
       return {
@@ -165,6 +170,7 @@ function QaCaptureRoute({ params }: { readonly params: V42QaDeepLinkParams }) {
     const kv = mkMem();
     const obKv = mkMem();
     const nKv = mkMem();
+    const jKv = mkMem();
     const s = createPhase1RaisingStore({ storage: kv, now: () => fixedNowMs });
     if (params.onboarding) {
       const stepIds = ['stretch_greet', 'first_pet', 'first_tea_to_maru'] as const;
@@ -184,7 +190,7 @@ function QaCaptureRoute({ params }: { readonly params: V42QaDeepLinkParams }) {
       });
       const dayMs = 86_400_000;
       const totalDays = params.stage === 3 ? 7 : params.stage === 2 ? 3 : 1;
-      const originMs = fixedNowMs - (totalDays - 1) * dayMs;
+      const originMs = fixedNowMs - (totalDays - 1) * dayMs - params.absenceDays * dayMs;
       for (let d = 0; d < totalDays; d += 1) {
         const ts = originMs + d * dayMs;
         s.dispatch({ type: 'serveRefreshment', refreshmentId: 'yuja_tea', nowMs: ts });
@@ -194,6 +200,40 @@ function QaCaptureRoute({ params }: { readonly params: V42QaDeepLinkParams }) {
       if (params.stage >= 2) {
         s.dispatch({ type: 'greetVisitor', friendId: 'jolgu', nowMs: originMs + dayMs });
       }
+      // P1-2: Dismiss historical seal unlock toast & completed 1-time tooltips on non-fresh captures
+      const isFreshMorningTooltipCapture =
+        params.view === 'maru' &&
+        params.weather === 'clear' &&
+        params.tod === 'morning' &&
+        params.pose === null &&
+        params.visitor === null &&
+        params.stage === 1 &&
+        params.absenceDays === 0;
+      if (!isFreshMorningTooltipCapture) {
+        s.dispatch({ type: 'dismissSealNotice' });
+      } else {
+        s.dispatch({ type: 'enterMaru', nowMs: fixedNowMs, weather: 'clear' });
+      }
+      saveV42JourneyStateSync(jKv, {
+        ...createInitialV42JourneyState('ko'),
+        lanternLit: true,
+        maruTooltipsDismissed: {
+          weather: !isFreshMorningTooltipCapture,
+          care: !isFreshMorningTooltipCapture,
+          bojagi: !isFreshMorningTooltipCapture,
+          night: !isFreshMorningTooltipCapture,
+        },
+        celebratedStage2: params.stageModal !== 2 && params.stage >= 2,
+        celebratedStage3: params.stageModal !== 3 && params.stage >= 3,
+        jolguVisited: params.stage >= 2,
+        selectedCompanion: params.companion,
+        activeV42DestinationId: params.postcard,
+        collectedV42Destinations:
+          params.view === 'seosil' || params.view === 'weekly_recap' || params.view === 'postcard'
+            ? ['gyeongju', params.postcard]
+            : [],
+      });
+
       if (params.view === 'empty_attic' || params.empty) {
         s.dispatch({
           type: 'departOuting',
@@ -212,9 +252,24 @@ function QaCaptureRoute({ params }: { readonly params: V42QaDeepLinkParams }) {
           nowMs: outStart,
         });
         s.dispatch({ type: 'claimOuting', nowMs: outStart + OUTING_DURATION_MS });
+        s.dispatch({ type: 'dismissSealNotice' });
+      }
+
+      // P2-5: Seed a real night whisper entry on weekly_recap / night views so recap shows >= 1 night line excerpt
+      if (params.view === 'weekly_recap' || params.recap || params.view === 'night_slumber') {
+        saveNightRitualEntrySync(nKv, {
+          dateKey: toLocalDateKey(fixedNowMs - dayMs, 540),
+          stoneId: 'celadon',
+          grindStrokes: 2,
+          whisperText: tIn('ko', 'v42.maru.todLine.sunset'),
+          ambientId: 'quiet',
+          linkedFriendId: 'poksom',
+          linkedDestinationId: baseDest,
+          createdAtMs: fixedNowMs - dayMs,
+        });
       }
     }
-    return { store: s, onboardingKv: obKv, nightKv: nKv };
+    return { store: s, onboardingKv: obKv, nightKv: nKv, v42Kv: jKv };
   });
 
   return (
@@ -223,9 +278,13 @@ function QaCaptureRoute({ params }: { readonly params: V42QaDeepLinkParams }) {
       store={store}
       onboardingStorage={onboardingKv}
       nightStorage={nightKv}
+      v42JourneyStorage={v42Kv}
+      notificationPermission={params.notifDenied ? 'denied' : 'granted'}
       enableOnboarding={params.onboarding}
       initialView={params.view}
       initialSeosilTab={params.seosilTab}
+      initialLockedSealHint={params.lockedHint}
+      initialStageCelebrationModal={params.stageModal}
       initialDestination={baseDest}
       initialV42Destination={params.postcard}
       initialCompanion={params.companion}

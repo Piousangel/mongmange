@@ -364,7 +364,7 @@ describe('v4.2 Axis 1 — Phase C-1/C-2 28-Slot Contract, Mount Script, M-E13 Ca
       }),
     );
     expect(rainHtml).toContain('data-testid="phase2-maru-weather-rain"');
-    expect(rainHtml).toContain('data-testid="v42-outer-window-rain-glow"');
+    expect(rainHtml).not.toContain('data-testid="v42-outer-window-rain-glow"');
   });
 });
 

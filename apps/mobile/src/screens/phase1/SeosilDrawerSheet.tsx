@@ -2,7 +2,7 @@
 // - Consolidates Memory Archive, Ink Seal Album, Mungsil Cast & Growth, and Dream Postcard into one serene hub.
 // - 100% MIDS tokens, zero box-in-box borders, zero hardcoded colors/durations, >= 44dp touch targets, KO/EN parity.
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   MIDS_COLORS,
@@ -16,6 +16,8 @@ import {
 } from '../../design-system';
 import { getLocale, tIn, type Locale } from '../../i18n';
 import {
+  resolveAtticGrowthProgress,
+  type AtticStageNumber,
   type DreamPostcardShareHandlerReturn,
   type ExportHanjiBackupResult,
   type GrowthBranchId,
@@ -44,6 +46,7 @@ import {
 import { KText, SANS } from '../../ui/type';
 import { MongmangOssIcon, type MongmangOssIconName } from '../../ui/v4/MongmangOssIcons';
 import { PlushPressable } from '../../ui/v4/PlushPressable';
+import { SmoothScrimGradient } from '../../ui/v4/SmoothScrimGradient';
 import { phase2Sensory } from '../phase2/phase2Sensory';
 import { GrowthBranchesView } from './GrowthBranchesView';
 import { InkSealAlbumSheet } from './InkSealAlbumSheet';
@@ -52,6 +55,8 @@ export type SeosilTabId = 'memory' | 'seals' | 'friends' | 'postcard';
 
 export interface SeosilDrawerSheetProps {
   readonly initialTab?: SeosilTabId;
+  readonly initialLockedSealHint?: boolean;
+  readonly atticStageOverride?: AtticStageNumber;
   readonly raisingState: Phase1RaisingState;
   readonly growth: ResolvedGrowthState;
   readonly nightEntries: readonly NightRitualEntry[];
@@ -118,6 +123,8 @@ const SEOSIL_INDICATOR_SPRING = {
 
 export function SeosilDrawerSheet({
   initialTab = 'memory',
+  initialLockedSealHint = false,
+  atticStageOverride,
   raisingState,
   growth,
   nightEntries,
@@ -157,6 +164,8 @@ export function SeosilDrawerSheet({
   );
   const [segmentBarWidth, setSegmentBarWidth] = useState<number>(0);
   const insets = useSafeAreaInsets();
+  const dims = useWindowDimensions();
+  const viewportW = dims.width > 0 ? dims.width : 390;
   const activeLocale = locale ?? getLocale();
   const midsTheme = getMidsTheme(themeMode);
   const styles = SEOSIL_STYLES_BY_THEME[midsTheme.mode];
@@ -188,7 +197,21 @@ export function SeosilDrawerSheet({
 
   const topPadding = Math.max(insets.top + 8, 44);
   const bottomPadding = Math.max(insets.bottom + 10, 24);
-  const stageLabel = tIn(activeLocale, STAGE_KEY[growth.stage]);
+  // P0-1 Single Source of Truth: unify Seosil header stage with v4.2 attic growth progression (Day 3 / 4 seals -> Stage 2, Day 7 -> Stage 3)
+  const atticStage =
+    atticStageOverride ??
+    resolveAtticGrowthProgress({
+      cumulativeDays: growth.cumulativeDays,
+      unlockedSealCount,
+    }).stage;
+  const stageLabel = tIn(
+    activeLocale,
+    atticStage === 3
+      ? 'phase1.maru.stage3'
+      : atticStage === 2
+        ? 'phase1.maru.stage2'
+        : STAGE_KEY[growth.stage],
+  );
   const displayDays = Math.max(1, growth.cumulativeDays);
   const visibleTabs = quiet ? SEOSIL_TABS.filter((tab) => tab.id !== 'postcard') : SEOSIL_TABS;
   const activeTabIndex = Math.max(
@@ -374,6 +397,7 @@ export function SeosilDrawerSheet({
         {activeTab === 'seals' && (
           <InkSealAlbumSheet
             embedded
+            initialLockedSealHint={initialLockedSealHint}
             inkSeals={raisingState.inkSeals}
             locale={activeLocale}
             reduceMotion={reduceMotion}
@@ -392,6 +416,7 @@ export function SeosilDrawerSheet({
             friendVisits={raisingState.friendVisits}
             outingArchive={raisingState.outingArchive}
             unlockedSealCount={unlockedSealCount}
+            atticStageOverride={atticStageOverride}
             selectedDetailCastId={selectedDetailCastId}
             onSelectDetailCastId={onSelectDetailCastId}
             quiet={quiet}
@@ -426,6 +451,18 @@ export function SeosilDrawerSheet({
             onBackToMaru={onClose}
           />
         )}
+        {/* P1-9: Soft bottom fade above fixed footer prevents half-sliced text noise */}
+        <SmoothScrimGradient
+          direction="bottom-to-top"
+          color={midsTheme.colors.surface.paper.hex}
+          fromOpacity={0.96}
+          toOpacity={0}
+          stopCount={16}
+          width={viewportW}
+          height={28}
+          style={styles.contentBottomFade}
+          testID="v42-seosil-content-bottom-fade"
+        />
       </View>
 
       {/* Quiet bottom editorial utility strip: Replay First Scroll + Quiet Rest Toggle */}
@@ -608,6 +645,15 @@ function createSeosilStyles(mode: MidsThemeMode) {
     },
     contentHost: {
       flex: 1,
+      position: 'relative',
+    },
+    contentBottomFade: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      bottom: 0,
+      height: 28,
+      zIndex: 4,
     },
     footerStrip: {
       flexDirection: 'row',
@@ -616,8 +662,8 @@ function createSeosilStyles(mode: MidsThemeMode) {
       justifyContent: 'center',
       paddingHorizontal: MIDS_SPACING.lg,
       paddingTop: MIDS_SPACING.xs,
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: c.border.hairline.hex,
+      borderTopWidth: 1,
+      borderTopColor: c.border.rule.hex,
       gap: MIDS_SPACING.md,
       backgroundColor: c.surface.paper.hex,
     },

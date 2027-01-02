@@ -398,9 +398,8 @@ export function MaruAmbientCraftLayer({
 
       {!quiet && weatherMood === 'rain' && (
         <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="phase2-maru-weather-rain">
-          {/* Seamless edge-to-edge feathered rain mist veil (0px indoor rain streaks; real 3D lighting from maru_rain_9x16) */}
+          {/* Seamless edge-to-edge feathered rain mist veil (0px indoor streaks; 0px rectangular box cut; 3D rain baked into maru_rain_9x16) */}
           {renderEdgeToEdgeVeil('phase2-maru-rain-veil', ambientColors.rainVeil.hex, [0.24, 0.18, 0.12, 0.08])}
-          {/* Subtle outer-window glass condensation sheen strictly confined inside left hanok window (0px indoor/character intrusion) */}
           <View
             pointerEvents="none"
             style={[
@@ -413,23 +412,14 @@ export function MaruAmbientCraftLayer({
               },
             ]}
             testID="phase2-maru-rain-courtyard-clip"
-          >
-            <AnimView
-              style={[
-                styles.outerWindowCondensation,
-                { backgroundColor: ambientColors.rainVeil.hex },
-                mote1Style,
-              ]}
-              testID="v42-outer-window-rain-glow"
-            />
-          </View>
+          />
         </View>
       )}
 
       {!quiet && weatherMood === 'snow' && (
         <View pointerEvents="none" style={StyleSheet.absoluteFill} testID="phase2-maru-weather-snow">
-          {renderEdgeToEdgeVeil('phase2-maru-snow-veil', ambientColors.snowVeil.hex, [0.26, 0.19, 0.13, 0.07])}
-          {/* Subtle outer-window winter frost glow strictly confined inside left hanok window (0px indoor/character intrusion) */}
+          {/* Seamless edge-to-edge winter veil only (P1-4: zero rectangular frost overlay cut over Mongmangi ear) */}
+          {renderEdgeToEdgeVeil('phase2-maru-snow-veil', ambientColors.snowVeil.hex, [0.22, 0.16, 0.1, 0.05])}
           <View
             pointerEvents="none"
             style={[
@@ -442,16 +432,7 @@ export function MaruAmbientCraftLayer({
               },
             ]}
             testID="phase2-maru-snow-courtyard-clip"
-          >
-            <AnimView
-              style={[
-                styles.outerWindowCondensation,
-                { backgroundColor: ambientColors.snowFlakeSoft.hex },
-                mote2Style,
-              ]}
-              testID="v42-outer-window-snow-glow"
-            />
-          </View>
+          />
         </View>
       )}
 

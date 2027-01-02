@@ -23,6 +23,7 @@ import {
   MUNGSIL_CAST,
   MUNGSIL_VISITORS,
   resolveAtticGrowthProgress,
+  type AtticStageNumber,
   type FriendVisitLedger,
   type GrowthBranchId,
   type MungsilVisitorId,
@@ -33,11 +34,8 @@ import {
   resolvePhaseBFriendPortraitSource,
   type PhaseBFriendPortraitId,
 } from '../../ui/motion/dioramaR4Assets';
-import {
-  sharedPhaseCAssetCache,
-  type PhaseCSealMiniSlotId,
-} from '../../ui/motion/phaseCLivingAssets';
 import { KText, SANS, SERIF, track } from '../../ui/type';
+import { TraditionalKnotEmblem } from '../../ui/v4/TraditionalKnotEmblem';
 import { getHanjiDepthStyles } from '../phase2/AmbientCraftLayers';
 import { phase2Sensory } from '../phase2/phase2Sensory';
 import {
@@ -116,6 +114,7 @@ export interface GrowthBranchesViewProps {
   readonly friendVisits: FriendVisitLedger;
   readonly outingArchive: OutingArchive;
   readonly unlockedSealCount?: number;
+  readonly atticStageOverride?: AtticStageNumber;
   readonly selectedDetailCastId?: PhaseBFriendPortraitId | null;
   readonly onSelectDetailCastId?: (castId: PhaseBFriendPortraitId | null) => void;
   readonly initialGreetedFriendId?: MungsilVisitorId | null;
@@ -166,6 +165,7 @@ export function GrowthBranchesView({
   friendVisits,
   outingArchive,
   unlockedSealCount = 0,
+  atticStageOverride,
   selectedDetailCastId: controlledDetailCastId,
   onSelectDetailCastId,
   initialGreetedFriendId = null,
@@ -331,13 +331,27 @@ export function GrowthBranchesView({
   const topOffset = Math.max(insets.top + 10, 58);
   const bottomOffset = Math.max(insets.bottom + 14, 38);
 
-  const stageLabel = t(STAGE_KEY[growth.stage]);
-  const displayDays = Math.max(1, growth.cumulativeDays);
-  const roleTitle = localizeGrowthTitle(growth, activeLocale);
-  const atticProgress = resolveAtticGrowthProgress({
+  const computedAtticProgress = resolveAtticGrowthProgress({
     cumulativeDays: growth.cumulativeDays,
     unlockedSealCount,
   });
+  const atticProgress =
+    atticStageOverride !== undefined
+      ? {
+          ...computedAtticProgress,
+          stage: atticStageOverride,
+          progressRatio: atticStageOverride === 3 ? 1 : computedAtticProgress.progressRatio,
+        }
+      : computedAtticProgress;
+  const stageLabel = t(
+    atticProgress.stage === 3
+      ? 'phase1.maru.stage3'
+      : atticProgress.stage === 2
+        ? 'phase1.maru.stage2'
+        : STAGE_KEY[growth.stage],
+  );
+  const displayDays = Math.max(1, growth.cumulativeDays);
+  const roleTitle = localizeGrowthTitle(growth, activeLocale);
   const stageNextLabel =
     atticProgress.stage === 1
       ? tIn(activeLocale, 'v42.seosil.stageNextStage2', {
@@ -349,12 +363,6 @@ export function GrowthBranchesView({
             days: atticProgress.remainingDaysToNext,
           })
         : tIn(activeLocale, 'v42.seosil.stageMaxReached');
-  const knotSlotByBranch: Readonly<Record<GrowthBranchId, PhaseCSealMiniSlotId>> = {
-    amber_teahouse: 'seal_mini_04',
-    celadon_wanderer: 'seal_mini_07',
-    plum_poet: 'seal_mini_01',
-    indigo_stargazer: 'seal_mini_10',
-  };
 
   return (
     <View style={styles.root} testID="phase1-growth-view">
@@ -391,7 +399,10 @@ export function GrowthBranchesView({
 
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={[styles.scrollContent, { paddingBottom: bottomOffset }]}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: embedded ? bottomOffset + 56 : bottomOffset },
+        ]}
         showsVerticalScrollIndicator={false}
       >
         {/* v4.2 Attic Stage Progress Card (replaces duplicate large Mongmangi portrait) + 5-friend interactive strip */}
@@ -543,11 +554,10 @@ export function GrowthBranchesView({
                       style={styles.knotMiniThumbWrap}
                       testID={`v42-knot-thumb-${branch.id}`}
                     >
-                      <Image
-                        source={sharedPhaseCAssetCache.get(knotSlotByBranch[branch.id]).source}
-                        style={styles.portraitImg}
-                        resizeMode="cover"
-                        accessibilityIgnoresInvertColors
+                      <TraditionalKnotEmblem
+                        branchId={branch.id}
+                        themeMode={midsTheme.mode}
+                        size={30}
                       />
                     </View>
                     <View style={[styles.pigmentDot, { backgroundColor: pigmentHex }]} />
@@ -578,6 +588,14 @@ export function GrowthBranchesView({
                     >
                       <KText style={styles.switchBtnText}>{t('phase1.growth.switchBtn')}</KText>
                     </Pressable>
+                  ) : atticProgress.stage >= 2 ? (
+                    <KText
+                      style={styles.stageHintText}
+                      numberOfLines={1}
+                      testID={`phase1-branch-unlocked-hint-${branch.id}`}
+                    >
+                      {tIn(activeLocale, 'v42.seosil.knotUnlockedTag')}
+                    </KText>
                   ) : (
                     <KText
                       style={styles.stageHintText}

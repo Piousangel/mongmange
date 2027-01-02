@@ -446,34 +446,42 @@ export function NightHanjiSlumberView({
           </View>
         )}
 
-        {/* v4.2 tactile sleep sound volume control */}
-        {!quiet && (
-          <View style={styles.volumeRow} testID="v42-slumber-volume-slider">
-            <KText style={styles.volumeLabel}>{tIn(activeLocale, 'v42.slumber.volumeLabel')}</KText>
-            <View style={styles.volumeSteps}>
-              {VOLUME_STEPS.map((vol) => {
-                const filled = activeVolume >= vol - 0.05;
-                const pct = Math.round(vol * 100);
-                return (
-                  <Pressable
-                    key={vol}
-                    onPress={() => {
-                      setLocalVolume(vol);
-                      onChangeSleepVolume?.(vol);
-                      activeChoreographer.setMasterVolume(vol);
-                      nightSoundscape.setMasterVolume(vol);
-                    }}
-                    style={[styles.volumeStepBtn, filled && styles.volumeStepBtnActive]}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: filled }}
-                    accessibilityLabel={tIn(activeLocale, 'v42.slumber.volumeA11y', { percent: pct })}
-                    testID={`v42-volume-step-${pct}`}
-                  />
-                );
-              })}
+        {/* v4.2 tactile sleep sound volume control (P2-4: dimmed/disabled when ambientId === 'quiet') */}
+        {!quiet && (() => {
+          const isMutedQuiet = entry.ambientId === 'quiet';
+          return (
+            <View
+              style={[styles.volumeRow, isMutedQuiet && styles.volumeRowMuted]}
+              testID={isMutedQuiet ? 'v42-slumber-volume-muted' : 'v42-slumber-volume-slider'}
+            >
+              <KText style={styles.volumeLabel}>{tIn(activeLocale, 'v42.slumber.volumeLabel')}</KText>
+              <View style={styles.volumeSteps}>
+                {VOLUME_STEPS.map((vol) => {
+                  const filled = !isMutedQuiet && activeVolume >= vol - 0.05;
+                  const pct = Math.round(vol * 100);
+                  return (
+                    <Pressable
+                      key={vol}
+                      disabled={isMutedQuiet}
+                      onPress={() => {
+                        if (isMutedQuiet) return;
+                        setLocalVolume(vol);
+                        onChangeSleepVolume?.(vol);
+                        activeChoreographer.setMasterVolume(vol);
+                        nightSoundscape.setMasterVolume(vol);
+                      }}
+                      style={[styles.volumeStepBtn, filled && styles.volumeStepBtnActive]}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: filled, disabled: isMutedQuiet }}
+                      accessibilityLabel={tIn(activeLocale, 'v42.slumber.volumeA11y', { percent: pct })}
+                      testID={`v42-volume-step-${pct}`}
+                    />
+                  );
+                })}
+              </View>
             </View>
-          </View>
-        )}
+          );
+        })()}
 
         <KText
           style={styles.whisperLine}
@@ -816,6 +824,9 @@ function buildSlumberStyles(mode: MidsThemeMode) {
       borderRadius: MIDS_RADIUS.pill,
       backgroundColor: c.surface.floatingScrim.hex,
       gap: MIDS_SPACING.sm,
+    },
+    volumeRowMuted: {
+      opacity: st.disabled.opacity,
     },
     volumeLabel: {
       fontFamily: SANS,

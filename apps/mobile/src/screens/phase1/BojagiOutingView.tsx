@@ -22,7 +22,6 @@ import {
   getMidsTheme,
   resolveMidsEasingFn,
   resolveMidsMotionSpec,
-  type MidsThemeBundle,
   type MidsThemeMode,
 } from '../../design-system';
 import { getLocale, t, tIn, type Locale } from '../../i18n';
@@ -72,7 +71,10 @@ import {
   PHASE_B_PORTRAIT_DIMENSIONS,
   getR4DioramaStageLayers,
 } from '../../ui/motion/dioramaR4Assets';
-import { resolveV42PostcardSource } from '../../ui/motion/phaseCLivingAssets';
+import {
+  resolvePhaseCSealMiniSourceByGlyph,
+  resolveV42PostcardSource,
+} from '../../ui/motion/phaseCLivingAssets';
 import { getSafeStatusBar } from '../../ui/rnRuntimeSafe';
 import { KText, SANS, SERIF, track } from '../../ui/type';
 import { MongmangOssIcon } from '../../ui/v4/MongmangOssIcons';
@@ -124,17 +126,6 @@ const DEST_LABEL_KEYS: Readonly<
   andong: 'phase1.outing.dest.andong',
   jeju: 'phase1.outing.dest.jeju',
 };
-
-function resolveDestinationPigmentHex(destId: OutingDestinationId, theme: MidsThemeBundle): string {
-  switch (destId) {
-    case 'gyeongju':
-      return theme.stones.indigo.hex;
-    case 'andong':
-      return theme.stones.celadon.hex;
-    case 'jeju':
-      return theme.colors.accent.vermilion.hex;
-  }
-}
 
 function makeAnimVal(initial: number): Animated.Value | null {
   if (typeof Animated?.Value !== 'function') return null;
@@ -432,7 +423,6 @@ export function BojagiOutingView({
   const propName = localizePropName(propId, activeLocale);
   const selectedDestMeta = localizeDestinationMeta(selectedDest, activeLocale);
   const outingSubjectName = localizeCastName('mongmang', activeLocale);
-  const selectedDestPigment = resolveDestinationPigmentHex(selectedDest, midsTheme);
   const selectedDestVisited = outingArchive.visitedDestinations.includes(selectedDest);
 
   const SafeStatusBar = getSafeStatusBar();
@@ -521,8 +511,8 @@ export function BojagiOutingView({
 
       {/* 하단 비-폼 행선지 선택 띠 + 보자기 꾸림 요약 + 대사 띠 + 주홍 출발 낙관 (bottom >= 38px) */}
       <View style={[styles.bottomArea, { bottom: bottomOffset }]} testID="phase1-outing-bottom">
-        {/* v4.2 8-Destination horizontal strip (3 base + 5 Day 2~6 progressive unlocks) */}
-        <View style={[styles.ribbonOuter, depthStyles.dockOuter]}>
+        {/* v4.2 8-Destination horizontal strip (3 base + 5 Day 2~6 progressive unlocks + P2-2 8곳 scroll hint) */}
+        <View style={[styles.ribbonOuter, depthStyles.dockOuter, styles.destStripOuter]}>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -572,14 +562,26 @@ export function BojagiOutingView({
               );
             })}
           </ScrollView>
+          <View pointerEvents="none" style={styles.destScrollHintPill} testID="v42-outing-dest-scroll-hint">
+            <KText style={styles.destScrollHintText} numberOfLines={1}>
+              {tIn(activeLocale, 'v42.outing.destCountHint')}
+            </KText>
+            <MongmangOssIcon
+              name="caret-right"
+              size={12}
+              color={midsTheme.colors.ink.secondary.hex}
+            />
+          </View>
         </View>
 
-        {/* v4.2 Companion choice row (Solo / Poksom / Jolgu / Ppogwin / Dotolryeong) */}
+        {/* v4.2 Companion choice row (Solo / Poksom / Jolgu / Ppogwin / Dotolryeong + P1-6 WCAG AA pill contrast) */}
         {!quiet && !isTraveling && !isReady && (
           <View style={styles.companionPickerRow} testID="v42-companion-picker">
-            <KText style={styles.companionHeadingText}>
-              {tIn(activeLocale, 'v42.outing.companionHeading')}
-            </KText>
+            <View style={styles.companionHeadingPill} testID="v42-companion-heading-pill">
+              <KText style={styles.companionHeadingText}>
+                {tIn(activeLocale, 'v42.outing.companionHeading')}
+              </KText>
+            </View>
             {V42_OUTING_COMPANION_IDS.map((cid) => {
               const selected = activeCompanion === cid;
               const label =
@@ -632,18 +634,17 @@ export function BojagiOutingView({
             testID="phase1-outing-dest-meta"
           >
             <View
-              style={[styles.destGlyphBadge, { borderColor: selectedDestPigment }]}
+              style={styles.destMiniSealBadge}
+              accessible
+              accessibilityLabel={V42_OUTING_DESTINATIONS[selectedV42Dest].glyph}
               testID={`phase1-outing-dest-glyph-${selectedDest}`}
             >
-              <View style={[styles.destGlyphBadgeInner, { borderColor: selectedDestPigment }]}>
-                <KText
-                  style={[styles.destGlyphText, { color: selectedDestPigment }]}
-                  serif="title"
-                  numberOfLines={1}
-                >
-                  {V42_OUTING_DESTINATIONS[selectedV42Dest].glyph}
-                </KText>
-              </View>
+              <Image
+                source={resolvePhaseCSealMiniSourceByGlyph(V42_OUTING_DESTINATIONS[selectedV42Dest].glyph)}
+                style={styles.destMiniSealImg}
+                resizeMode="cover"
+                accessibilityIgnoresInvertColors
+              />
             </View>
             <View style={styles.destMetaTextCol}>
               <View style={styles.destMetaTopRow}>
@@ -1032,13 +1033,24 @@ export function OutingReturnPostcardView({
             <KText style={styles.postcardRegionText} numberOfLines={1}>
               {headerRegionText}
             </KText>
-            <KText style={styles.postcardCompanionText} serif="title" numberOfLines={1} testID="phase1-postcard-companion">
-              {t('phase1.postcard.companionLine', {
-                friend: companionDisplayName
-                  ? `${soloSubjectName} · ${companionDisplayName}`
-                  : soloSubjectName,
-                dest: headerDestLabel,
-              })}
+            <KText
+              style={styles.postcardCompanionText}
+              serif="title"
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.82}
+              testID="phase1-postcard-companion"
+            >
+              {companionDisplayName
+                ? tIn(activeLocale, 'v42.outing.postcardHeaderWithCompanion', {
+                    dest: headerDestLabel,
+                    mong: soloSubjectName,
+                    friend: companionDisplayName,
+                  })
+                : t('phase1.postcard.companionLine', {
+                    friend: soloSubjectName,
+                    dest: headerDestLabel,
+                  })}
             </KText>
           </View>
           {companionDisplayName && (
@@ -1784,12 +1796,54 @@ function createBojagiStyles(mode: MidsThemeMode) {
       paddingVertical: 8,
       gap: 3,
     },
+    destStripOuter: {
+      position: 'relative',
+    },
+    destScrollHintPill: {
+      position: 'absolute',
+      right: 6,
+      top: 10,
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 2,
+      paddingHorizontal: 7,
+      paddingVertical: 3,
+      borderRadius: MIDS_RADIUS.pill,
+      backgroundColor: colors.surface.overlay.hex,
+      borderWidth: 1,
+      borderColor: colors.border.rim.hex,
+    },
+    destScrollHintText: {
+      fontFamily: SANS,
+      fontSize: 10,
+      fontWeight: '700',
+      color: colors.ink.primary.hex,
+    },
+    destMiniSealBadge: {
+      width: 36,
+      height: 36,
+      borderRadius: MIDS_RADIUS.pill,
+      overflow: 'hidden',
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    destMiniSealImg: {
+      width: '100%',
+      height: '100%',
+    },
+    companionHeadingPill: {
+      paddingHorizontal: 10,
+      paddingVertical: 5,
+      borderRadius: MIDS_RADIUS.pill,
+      backgroundColor: colors.surface.floatingScrim.hex,
+      borderWidth: 1,
+      borderColor: colors.border.rim.hex,
+    },
     companionHeadingText: {
       fontFamily: SANS,
       fontSize: 11,
       fontWeight: '700',
-      color: colors.ink.secondary.hex,
-      marginRight: 4,
+      color: colors.ink.primary.hex,
     },
     companionMiniStamp: {
       paddingHorizontal: 8,

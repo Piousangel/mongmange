@@ -451,7 +451,7 @@ export function HanjiMemoryArchiveSheet({
           style={styles.scroll}
           contentContainerStyle={[
             styles.scrollContent,
-            { paddingBottom: Math.max(bottomOffset, 38) + 24 + keyboardLiftPx },
+            { paddingBottom: Math.max(bottomOffset, 38) + (embedded ? 72 : 24) + keyboardLiftPx },
           ]}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}

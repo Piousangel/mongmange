@@ -858,15 +858,19 @@ export interface V42QaDeepLinkParams {
   readonly pose: MaruReactionPose;
   readonly visitor: MaruSeatedVisitor;
   readonly stage: AtticStageNumber;
+  readonly stageModal: 2 | 3 | null;
   readonly onboarding: boolean;
   readonly onboardingStep: 0 | 1 | 2;
   readonly seosilTab: 'memory' | 'seals' | 'friends' | 'postcard';
+  readonly lockedHint: boolean;
   readonly kbd: number;
   readonly recap: boolean;
   readonly k3: boolean;
   readonly empty: boolean;
   readonly postcard: V42OutingDestinationId;
   readonly companion: V42OutingCompanionId;
+  readonly notifDenied: boolean;
+  readonly absenceDays: number;
 }
 
 const VALID_QA_VIEWS = new Set<V42QaDeepLinkParams['view']>([
@@ -906,7 +910,15 @@ export function parseV42QaDeepLink(rawUrl: string | null | undefined): V42QaDeep
   const rawRecap = q.get('recap') === '1';
   const rawEmpty = q.get('empty') === '1';
   const rawK3 = q.get('k3') === '1';
-  const rawView = q.get('view') ?? (rawRecap ? 'weekly_recap' : rawEmpty ? 'empty_attic' : rawK3 ? 'night_ritual' : 'maru');
+  const rawViewParam = q.get('view');
+  const normalizedViewParam =
+    rawViewParam === 'night'
+      ? 'night_ritual'
+      : rawViewParam === 'slumber'
+        ? 'night_slumber'
+        : rawViewParam;
+  const rawView =
+    normalizedViewParam ?? (rawRecap ? 'weekly_recap' : rawEmpty ? 'empty_attic' : rawK3 ? 'night_ritual' : 'maru');
   const view: V42QaDeepLinkParams['view'] = VALID_QA_VIEWS.has(rawView as V42QaDeepLinkParams['view'])
     ? (rawView as V42QaDeepLinkParams['view'])
     : 'maru';
@@ -931,16 +943,22 @@ export function parseV42QaDeepLink(rawUrl: string | null | undefined): V42QaDeep
   const rawStage = Number(q.get('stage') ?? '1');
   const stage: AtticStageNumber = rawStage === 3 ? 3 : rawStage === 2 ? 2 : 1;
 
+  const rawStageModal = Number(q.get('stageModal') ?? '0');
+  const stageModal: 2 | 3 | null = rawStageModal === 3 ? 3 : rawStageModal === 2 ? 2 : null;
+
   const rawOnboarding = q.get('onboarding');
   const onboarding = rawOnboarding === '1' || rawOnboarding === '0' || rawOnboarding === '2' || rawOnboarding === 'true';
   const onboardingStep: 0 | 1 | 2 = rawOnboarding === '2' ? 2 : rawOnboarding === '1' ? 1 : 0;
 
-  const rawTab = q.get('seosilTab') ?? 'memory';
+  const rawTabParam = q.get('seosilTab') ?? 'memory';
+  const rawTab = rawTabParam === 'postcards' ? 'postcard' : rawTabParam;
   const seosilTab: V42QaDeepLinkParams['seosilTab'] = VALID_SEOSIL_TABS.has(
     rawTab as V42QaDeepLinkParams['seosilTab'],
   )
     ? (rawTab as V42QaDeepLinkParams['seosilTab'])
     : 'memory';
+
+  const lockedHint = q.get('lockedHint') === '1';
 
   const rawKbd = Number(q.get('kbd') ?? '0');
   const kbd = Number.isFinite(rawKbd) && rawKbd > 0 ? Math.min(480, Math.round(rawKbd)) : 0;
@@ -955,6 +973,10 @@ export function parseV42QaDeepLink(rawUrl: string | null | undefined): V42QaDeep
     ? rawCompanion
     : 'solo';
 
+  const notifDenied = q.get('notif') === 'denied';
+  const rawAbsence = Number(q.get('absence') ?? '0');
+  const absenceDays = Number.isFinite(rawAbsence) && rawAbsence > 0 ? Math.floor(rawAbsence) : 0;
+
   return {
     view,
     weather,
@@ -962,14 +984,18 @@ export function parseV42QaDeepLink(rawUrl: string | null | undefined): V42QaDeep
     pose,
     visitor,
     stage,
+    stageModal,
     onboarding,
     onboardingStep,
     seosilTab,
+    lockedHint,
     kbd,
     recap: rawRecap,
     k3: rawK3,
     empty: rawEmpty,
     postcard,
     companion,
+    notifDenied,
+    absenceDays,
   };
 }
