@@ -21,6 +21,8 @@ vi.mock('react-native', () => {
           'data-testid': testID as string | undefined,
           'data-selected': a11yState?.selected !== undefined ? String(a11yState.selected) : undefined,
           'data-disabled': a11yState?.disabled !== undefined ? String(a11yState.disabled) : undefined,
+          'data-break-strategy': rest.textBreakStrategy as string | undefined,
+          'data-ios-break': rest.lineBreakStrategyIOS as string | undefined,
           style: Array.isArray(style) ? Object.assign({}, ...style.filter(Boolean)) : (style as React.CSSProperties),
         },
         children as React.ReactNode,
@@ -502,5 +504,40 @@ describe('v5.0 Phase 2 Commit 1 (item:879) — Sarang Gramophone 6-Track Hanok B
       rmSync(tmpStage, { recursive: true, force: true });
       rmSync(tmpMissingSource, { recursive: true, force: true });
     }
+  });
+
+  it('Cold-Eye p2-02 P1: compacts AudioMixerSheet vertical layout for 0px bottom channel clipping and separates locked pass badge to prevent mid-word hangul wrapping', () => {
+    const freeEnt = getEntitlementState({ seasonPassActive: false });
+    const html = renderToStaticMarkup(
+      React.createElement(AudioMixerSheet, {
+        entitlements: freeEnt,
+      }),
+    );
+
+    // Locked BGM 5 ("뒤뜰 대나무 바람과 연못") must NOT concatenate " · 패스" into the same Text node (which caused "바/람과" wrap)
+    expect(html).not.toContain('뒤뜰 대나무 바람과 연못 · 패스');
+    const bgm5Match = html.match(/<button[^>]*data-testid="mixer-bgm-bgm_05_backyard_bamboo"[^>]*>.*?<\/button>/);
+    expect(bgm5Match).not.toBeNull();
+    expect(bgm5Match![0]).toContain('뒤뜰 대나무 바람과 연못');
+    expect(bgm5Match![0]).toContain('data-testid="mixer-bgm-pass-badge-bgm_05_backyard_bamboo"');
+    expect(bgm5Match![0]).toContain('data-break-strategy="balanced"');
+    expect(bgm5Match![0]).toContain('data-ios-break="hangul-word"');
+
+    // Sheet must use compact vertical gap (<= 6px) and compact channel/stem control heights (<= 38px + hitSlop) so all 4 channel rows fit without 37px bottom cut
+    const sheetMatch = html.match(/<div[^>]*data-testid="audio-mixer-sheet"[^>]*>/);
+    expect(sheetMatch).not.toBeNull();
+    const gapMatch = sheetMatch![0].match(/gap:(\d+)px/);
+    expect(gapMatch).not.toBeNull();
+    expect(Number(gapMatch![1])).toBeLessThanOrEqual(6);
+
+    const chBtnMatch = html.match(/<button[^>]*data-testid="mixer-channel-bgm-down"[^>]*>/);
+    expect(chBtnMatch).not.toBeNull();
+    const chMinHMatch = chBtnMatch![0].match(/min-height:(\d+)px/);
+    expect(chMinHMatch).not.toBeNull();
+    expect(Number(chMinHMatch![1])).toBeLessThanOrEqual(38);
+
+    // HanokEstateScreen must give the mixer sheet container expanded maxHeight (>= 92%)
+    const estateSrc = readFileSync(path.join(MOBILE_ROOT, 'src/v5/HanokEstateScreen.tsx'), 'utf8');
+    expect(estateSrc).toMatch(/sheetContainerMixer:\s*\{[^}]*maxHeight:\s*'9[2-8]%'/s);
   });
 });

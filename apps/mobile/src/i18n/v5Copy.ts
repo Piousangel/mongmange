@@ -163,8 +163,24 @@ export const LEGACY_TERM_REPLACEMENTS: ReadonlyArray<readonly [RegExp, string]> 
   [/보자기\s*여정/g, HANOK_LEXICON.outingJourney],
 ];
 
+export function hasKoreanBatchim(word: string): boolean {
+  const trimmed = word.trim();
+  if (!trimmed) return false;
+  const code = trimmed.charCodeAt(trimmed.length - 1);
+  if (code < 0xac00 || code > 0xd7a3) return false;
+  return (code - 0xac00) % 28 !== 0;
+}
+
+export function withKoreanParticle(
+  word: string,
+  withBatchim: string,
+  withoutBatchim: string,
+): string {
+  return `${word}${hasKoreanBatchim(word) ? withBatchim : withoutBatchim}`;
+}
+
 export function formatKeyPreviewDescription(zoneLabelKo: string): string {
-  return `${zoneLabelKo}은 ₩4,900 한옥 온채 열쇠로 평생 열어 둘 수 있어요.`;
+  return `${withKoreanParticle(zoneLabelKo, '은', '는')} ₩4,900 한옥 온채 열쇠로 평생 열어 둘 수 있어요.`;
 }
 
 export function formatZoneFloorplanA11y(zoneLabelKo: string, unlocked: boolean): string {
@@ -405,7 +421,7 @@ export const V5_STORY_BEATS_COPY: readonly V5StoryBeatCopy[] = [
     speaker: V5_HERO_ID,
     titleKo: '일곱째 날의 작은 잔치',
     buildBodyKo: (tags) =>
-      `${V5_COMPANION_NAMES_KO[tags.closestFriend]}가 ${V5_SNACK_NAMES_KO[tags.favoriteSnack]}을 들고 대청마루에 둘러앉았어요. 첫 일주일의 온기가 한옥 가득 퍼져요.`,
+      `${withKoreanParticle(V5_COMPANION_NAMES_KO[tags.closestFriend], '이', '가')} ${withKoreanParticle(V5_SNACK_NAMES_KO[tags.favoriteSnack], '을', '를')} 들고 대청마루에 둘러앉았어요.\n첫 일주일의 온기가 한옥 가득 퍼져요.`,
   },
   staticStoryCopy(8, 2, 'sarang', 'jolgu', '먼지 털어낸 사랑방 축음기', '졸구가 사랑방 구석에서 낡은 축음기를 꺼내 바늘을 얹었어요. 잔잔한 음악과 함께 오래된 편지 한 귀퉁이가 떨어졌어요.'),
   staticStoryCopy(9, 2, 'sarang', 'jolgu', '첫 번째 편지 조각', '집중 책상 위 모래시계가 다 흐르자 첫 번째 편지 조각이 맞춰졌어요. 이 한옥이 예전엔 다섯 친구의 아지트였대요.'),
@@ -416,7 +432,7 @@ export const V5_STORY_BEATS_COPY: readonly V5StoryBeatCopy[] = [
     speaker: 'jolgu',
     titleKo: '두 번째 편지와 좋아하는 간식',
     buildBodyKo: (tags) =>
-      `${V5_COMPANION_NAMES_KO[tags.closestFriend]}가 챙겨 온 ${V5_SNACK_NAMES_KO[tags.favoriteSnack]} 향기 사이로 두 번째 편지가 열렸어요. ${V5_WEATHER_MOODS_KO[tags.favoriteWeather]}에 다시 모이자는 약속이 적혀 있어요.`,
+      `${withKoreanParticle(V5_COMPANION_NAMES_KO[tags.closestFriend], '이', '가')} 챙겨 온 ${V5_SNACK_NAMES_KO[tags.favoriteSnack]} 향기 사이로 두 번째 편지가 열렸어요.\n${V5_WEATHER_MOODS_KO[tags.favoriteWeather]}에 다시 모이자는 약속이 적혀 있어요.`,
   },
   staticStoryCopy(11, 2, 'kitchen', 'poksom', '아궁이 불꽃과 옛 주전자', '폭솜이 아궁이에 장작을 넣다 낡은 주전자 밑에서 작은 열쇠 무늬를 찾았어요. 따뜻한 차 한 잔과 함께 기억이 더 선명해져요.'),
   staticStoryCopy(12, 2, 'sarang', 'jolgu', '세 번째 편지 조각', '사랑방 이야기책 갈피에서 세 번째 편지 조각이 나왔어요. 다섯 친구가 함께 심은 유자나무 이야기가 담겨 있어요.'),
@@ -435,7 +451,7 @@ export const V5_STORY_BEATS_COPY: readonly V5StoryBeatCopy[] = [
     speaker: 'poksom',
     titleKo: '시그니처 간식 첫 시식',
     buildBodyKo: (tags) =>
-      `${V5_SNACK_NAMES_KO[tags.favoriteSnack]} 곁에 새 유자 곶감 간식상이 차려졌어요. ${V5_COMPANION_NAMES_KO[tags.closestFriend]}가 환하게 웃으며 엄지를 치켜세워요.`,
+      `${V5_SNACK_NAMES_KO[tags.favoriteSnack]} 곁에 새 유자 곶감 간식상이 차려졌어요.\n${withKoreanParticle(V5_COMPANION_NAMES_KO[tags.closestFriend], '이', '가')} 환하게 웃으며 엄지를 치켜세워요.`,
   },
   staticStoryCopy(22, 4, 'pond', V5_HERO_ID, '처음 열린 뒤뜰 연못길', '장독대 너머 쪽문이 열리며 대나무와 고요한 연못이 모습을 드러냈어요. 수면에 손끝을 대면 동그란 물결이 번져요.'),
   staticStoryCopy(23, 4, 'pond', 'dotolryeong', '물안개와 반딧불이의 저녁', '뒤뜰 연못 위로 옅은 물안개가 흐르며 작은 불빛이 하나둘 떠올랐어요. 안개 낀 저녁엔 먼 길손이 찾아온대요.'),
@@ -452,7 +468,7 @@ export const V5_STORY_BEATS_COPY: readonly V5StoryBeatCopy[] = [
     speaker: V5_HERO_ID,
     titleKo: '서른째 날의 달빛 잔치',
     buildBodyKo: (tags) =>
-      `${V5_WEATHER_MOODS_KO[tags.favoriteWeather]}의 기억을 안고 ${V5_COMPANION_NAMES_KO[tags.closestFriend]}와 ${V5_SNACK_NAMES_KO[tags.favoriteSnack]}을 나누며 달빛 잔치를 열었어요. 꺼져 있던 한옥이 이제 우리의 따뜻한 집이 되었어요.`,
+      `${V5_WEATHER_MOODS_KO[tags.favoriteWeather]}의 기억을 안고 ${withKoreanParticle(V5_COMPANION_NAMES_KO[tags.closestFriend], '과', '와')} ${withKoreanParticle(V5_SNACK_NAMES_KO[tags.favoriteSnack], '을', '를')} 나누며 달빛 잔치를 열었어요.\n꺼져 있던 한옥이 이제 우리의 따뜻한 집이 되었어요.`,
   },
 ];
 
@@ -474,7 +490,7 @@ export const V5_ACT1_SIDE_LOOPS_COPY: readonly V5StoryBeatCopy[] = [
     speaker: V5_HERO_ID,
     titleKo: '대청마루의 평온한 오후',
     buildBodyKo: (tags) =>
-      `${V5_COMPANION_NAMES_KO[tags.closestFriend]}가 ${V5_SNACK_NAMES_KO[tags.favoriteSnack]}을 나눠 먹자며 마루에 앉았어요. 오늘도 한옥은 서두르지 않고 따뜻하게 흘러가요.`,
+      `${withKoreanParticle(V5_COMPANION_NAMES_KO[tags.closestFriend], '이', '가')} ${withKoreanParticle(V5_SNACK_NAMES_KO[tags.favoriteSnack], '을', '를')} 나눠 먹자며 마루에 앉았어요.\n오늘도 한옥은 서두르지 않고 따뜻하게 흘러가요.`,
   },
   {
     day: 7,

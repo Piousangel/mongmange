@@ -417,4 +417,123 @@ describe('v5.0 Phase 2 Commit 2 (item:885) — Memory Seals #13~#18 & Gate Outin
     expect(freeSynced).toBe(day10Seed);
     expect(freeSynced.stamps).not.toContain('seal_13_hotteok_steam');
   });
+
+  it('Cold-Eye p2-03 P0: fits full 9:16 outing postcard with explicit <=240px height cap, exact 9:16 portrait dimensions, rounded bordered frame, and >=90% modal maxHeight (0px bottom clip)', () => {
+    const keyEnt = getEntitlementState({ hanokKey: true });
+    for (const day of [10, 14, 18, 30] as const) {
+      const state = {
+        ...migrateV42ToV5({ dayCount: day }),
+        storyProgress: {
+          currentDay: day,
+          completedBeatIds: [],
+          seenBobusangVisit: true,
+          lastAdvanceMs: 0,
+        },
+      };
+      const html = renderToStaticMarkup(
+        React.createElement(HanokEstateScreen, {
+          initialZone: 'maru',
+          initialPanel: 'story',
+          initialState: state,
+          entitlements: keyEnt,
+        }),
+      );
+
+      // Modal card must give >= 90% vertical height budget so seal + 9:16 postcard render without clipping
+      const modalCardMatch = html.match(/<div[^>]*data-testid="hanok-story-card"[^>]*>/);
+      expect(modalCardMatch).not.toBeNull();
+      const maxHMatch = modalCardMatch![0].match(/max-height:(\d+)%/);
+      expect(maxHMatch, 'hanok-story-card must declare percentage max-height').not.toBeNull();
+      expect(Number(maxHMatch![1])).toBeGreaterThanOrEqual(90);
+
+      // Postcard image must declare explicit compact height (200..240px) & exact 9:16 width with resizeMode="contain"
+      const imgMatch = html.match(/<img[^>]*data-testid="story-outing-postcard-image"[^>]*>/);
+      expect(imgMatch).not.toBeNull();
+      const imgTag = imgMatch![0];
+      const hMatch = imgTag.match(/(?:^|[;"])height:(\d+)px/);
+      const wMatch = imgTag.match(/(?:^|[;"])width:(\d+)px/);
+      expect(hMatch, 'story-outing-postcard-image must have explicit height').not.toBeNull();
+      expect(wMatch, 'story-outing-postcard-image must have explicit width').not.toBeNull();
+      const h = Number(hMatch![1]);
+      const w = Number(wMatch![1]);
+      expect(h).toBeGreaterThanOrEqual(200);
+      expect(h).toBeLessThanOrEqual(240);
+      expect(Math.abs(w / h - 9 / 16)).toBeLessThan(0.01);
+      expect(imgTag).toContain('data-resize-mode="contain"');
+      expect(imgTag).toContain('align-self:center');
+
+      // Rounded bordered frame wraps all 4 corners cleanly
+      const frameMatch = html.match(/<div[^>]*data-testid="story-outing-postcard-frame"[^>]*>/);
+      expect(frameMatch, 'story-outing-postcard-frame must wrap postcard image').not.toBeNull();
+      expect(frameMatch![0]).toContain('border-radius:');
+      expect(frameMatch![0]).toContain('border-width:');
+    }
+  });
+
+  it('Cold-Eye p2-03 P1: enforces Korean batchim particle agreement (이/가, 을/를, 과/와, 은/는) across all 30 story beats, side-loops, and zone descriptions (0 typos like 폭솜가)', async () => {
+    const copyMod = (await import('../src/i18n/v5Copy')) as unknown as {
+      hasKoreanBatchim?: (word: string) => boolean;
+      withKoreanParticle?: (word: string, withBatchim: string, withoutBatchim: string) => string;
+      V5_STORY_BEATS_COPY: ReadonlyArray<{ readonly day: number; readonly buildBodyKo: (tags: {
+        closestFriend: 'poksom' | 'jolgu' | 'ppogwin' | 'dotolryeong';
+        favoriteSnack: 'honey_sirutteok' | 'yuja_tea' | 'roasted_sweet_potato' | 'gotgam';
+        favoriteWeather: 'clear' | 'rain' | 'snow' | 'fog' | 'wind';
+        focusHours: number;
+        completedTrips: readonly string[];
+      }) => string }>;
+      V5_ACT1_SIDE_LOOPS_COPY: ReadonlyArray<{ readonly buildBodyKo: (tags: {
+        closestFriend: 'poksom' | 'jolgu' | 'ppogwin' | 'dotolryeong';
+        favoriteSnack: 'honey_sirutteok' | 'yuja_tea' | 'roasted_sweet_potato' | 'gotgam';
+        favoriteWeather: 'clear' | 'rain' | 'snow' | 'fog' | 'wind';
+        focusHours: number;
+        completedTrips: readonly string[];
+      }) => string }>;
+      formatKeyPreviewDescription: (zoneLabelKo: string) => string;
+      HANOK_LEXICON: Record<string, string>;
+    };
+
+    expect(typeof copyMod.hasKoreanBatchim).toBe('function');
+    expect(typeof copyMod.withKoreanParticle).toBe('function');
+    expect(copyMod.withKoreanParticle!('폭솜', '이', '가')).toBe('폭솜이');
+    expect(copyMod.withKoreanParticle!('도톨령', '이', '가')).toBe('도톨령이');
+    expect(copyMod.withKoreanParticle!('뽀귄', '이', '가')).toBe('뽀귄이');
+    expect(copyMod.withKoreanParticle!('졸구', '이', '가')).toBe('졸구가');
+    expect(copyMod.withKoreanParticle!('몽망이', '이', '가')).toBe('몽망이가');
+    expect(copyMod.withKoreanParticle!('유자차', '을', '를')).toBe('유자차를');
+    expect(copyMod.withKoreanParticle!('꿀시루떡', '을', '를')).toBe('꿀시루떡을');
+
+    const badParticleRe = /폭솜가|뽀귄가|도톨령가|졸구이|폭솜와|뽀귄와|도톨령와|졸구과|유자차을|군고구마을|꿀시루떡를|곶감를/;
+    const friends = ['poksom', 'jolgu', 'ppogwin', 'dotolryeong'] as const;
+    const snacks = ['honey_sirutteok', 'yuja_tea', 'roasted_sweet_potato', 'gotgam'] as const;
+    const weathers = ['clear', 'rain', 'snow', 'fog', 'wind'] as const;
+
+    for (const friend of friends) {
+      for (const snack of snacks) {
+        const tags = {
+          closestFriend: friend,
+          favoriteSnack: snack,
+          favoriteWeather: weathers[0],
+          focusHours: 2,
+          completedTrips: [] as readonly string[],
+        };
+        for (const beat of copyMod.V5_STORY_BEATS_COPY) {
+          const text = beat.buildBodyKo(tags);
+          expect(text, `Day ${beat.day} (${friend}/${snack}) had invalid Korean particle: ${text}`).not.toMatch(
+            badParticleRe,
+          );
+        }
+        for (const loop of copyMod.V5_ACT1_SIDE_LOOPS_COPY) {
+          const text = loop.buildBodyKo(tags);
+          expect(text, `SideLoop (${friend}/${snack}) had invalid Korean particle: ${text}`).not.toMatch(
+            badParticleRe,
+          );
+        }
+      }
+    }
+
+    // Zone key preview descriptions must also obey 은/는
+    expect(copyMod.formatKeyPreviewDescription(copyMod.HANOK_LEXICON.zoneMaru!)).toContain('대청마루는');
+    expect(copyMod.formatKeyPreviewDescription(copyMod.HANOK_LEXICON.zoneKitchen!)).toContain('부엌과 아궁이는');
+    expect(copyMod.formatKeyPreviewDescription(copyMod.HANOK_LEXICON.zoneJars!)).toContain('장독대와 텃밭은');
+  });
 });

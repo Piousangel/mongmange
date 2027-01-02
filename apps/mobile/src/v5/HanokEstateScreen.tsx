@@ -734,10 +734,10 @@ export function HanokEstateScreen({
             style={[
               styles.sheetBackdrop,
               {
-                paddingTop: Math.max(insets.top, 16) + 12,
-                paddingBottom: Math.max(insets.bottom, 20) + 12,
-                paddingLeft: Math.max(insets.left, 16),
-                paddingRight: Math.max(insets.right, 16),
+                paddingTop: Math.max(insets.top, 12) + 8,
+                paddingBottom: Math.max(insets.bottom, 16) + 8,
+                paddingLeft: Math.max(insets.left, 14),
+                paddingRight: Math.max(insets.right, 14),
               },
             ]}
           >
@@ -830,7 +830,10 @@ export function HanokEstateScreen({
                     testID={`story-outing-postcard-${activeStoryPostcard.id}`}
                     style={styles.storyPostcardCard}
                   >
-                    <View style={styles.storyPostcardFrame}>
+                    <View
+                      testID="story-outing-postcard-frame"
+                      style={styles.storyPostcardFrame}
+                    >
                       <Image
                         testID="story-outing-postcard-image"
                         source={activeStoryPostcard.source}
@@ -838,18 +841,22 @@ export function HanokEstateScreen({
                         style={styles.storyPostcardImage}
                       />
                     </View>
-                    <Text style={styles.storySealBadge} maxFontSizeMultiplier={1.3}>
-                      {HANOK_LEXICON.outingPostcardHeading}
-                    </Text>
+                    <View style={styles.storyPostcardHeaderRow}>
+                      <Text style={styles.storySealBadge} maxFontSizeMultiplier={1.25}>
+                        {HANOK_LEXICON.outingPostcardHeading}
+                      </Text>
+                      <Text
+                        style={styles.storySealTitle}
+                        maxFontSizeMultiplier={1.25}
+                        textBreakStrategy="balanced"
+                        lineBreakStrategyIOS="hangul-word"
+                      >
+                        {activeStoryPostcard.titleKo}
+                      </Text>
+                    </View>
                     <Text
-                      style={styles.storySealTitle}
-                      textBreakStrategy="balanced"
-                      lineBreakStrategyIOS="hangul-word"
-                    >
-                      {activeStoryPostcard.titleKo}
-                    </Text>
-                    <Text
-                      style={styles.storySealLine}
+                      style={[styles.storySealLine, styles.storyPostcardCaption]}
+                      maxFontSizeMultiplier={1.25}
                       textBreakStrategy="balanced"
                       lineBreakStrategyIOS="hangul-word"
                     >
@@ -919,8 +926,14 @@ export function HanokEstateScreen({
             style={[
               styles.sheetBackdropBottom,
               {
-                paddingTop: Math.max(insets.top, 20) + 12,
-                paddingBottom: Math.max(insets.bottom, 24) + 12,
+                paddingTop:
+                  activeSheet === 'mixer'
+                    ? Math.max(insets.top, 12) + 6
+                    : Math.max(insets.top, 20) + 12,
+                paddingBottom:
+                  activeSheet === 'mixer'
+                    ? Math.max(insets.bottom, 20) + 8
+                    : Math.max(insets.bottom, 24) + 12,
                 paddingLeft: Math.max(insets.left, 12),
                 paddingRight: Math.max(insets.right, 12),
               },
@@ -929,6 +942,7 @@ export function HanokEstateScreen({
             <View
               style={[
                 styles.sheetContainer,
+                activeSheet === 'mixer' && styles.sheetContainerMixer,
                 activeSheet === 'sirutteok' && styles.sheetContainerCompact,
               ]}
             >
@@ -1238,7 +1252,10 @@ const styles = StyleSheet.create({
   },
   sheetContainer: {
     maxHeight: '84%',
-    gap: 8,
+    gap: 6,
+  },
+  sheetContainerMixer: {
+    maxHeight: '96%',
   },
   sheetContainerCompact: {
     maxHeight: '42%',
@@ -1247,7 +1264,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
   },
   sheetScrollContent: {
-    paddingBottom: 24,
+    paddingBottom: 6,
   },
   sheetHeaderRow: {
     flexDirection: 'row',
@@ -1270,13 +1287,14 @@ const styles = StyleSheet.create({
     color: '#3B2B1B',
   },
   storyModalCard: {
-    maxHeight: '78%',
-    padding: 18,
+    maxHeight: '94%',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
     borderRadius: 20,
     backgroundColor: '#FBF6EC',
     borderWidth: 1,
     borderColor: '#9A744F',
-    gap: 12,
+    gap: 8,
   },
   storyBadge: {
     fontSize: 12,
@@ -1284,8 +1302,8 @@ const styles = StyleSheet.create({
     color: '#7A3E1D',
   },
   storyScroll: {
-    gap: 10,
-    paddingBottom: 4,
+    gap: 8,
+    paddingBottom: 2,
   },
   memoryTagRow: {
     flexDirection: 'row',
@@ -1293,8 +1311,8 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   memoryTagChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
     borderRadius: 10,
     backgroundColor: '#EFE4D0',
     borderWidth: 1,
@@ -1306,28 +1324,28 @@ const styles = StyleSheet.create({
     color: '#4A3623',
   },
   storyTitle: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '700',
     color: '#3B2B1B',
   },
   storyBody: {
-    fontSize: 14,
-    lineHeight: 22,
+    fontSize: 13.5,
+    lineHeight: 20,
     color: '#4A3623',
   },
   storySealRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
-    padding: 10,
+    gap: 8,
+    padding: 8,
     borderRadius: 14,
     backgroundColor: '#F3EAD9',
     borderWidth: 1,
     borderColor: '#D4C2A8',
   },
   storySealImage: {
-    width: 60,
-    height: 60,
+    width: 52,
+    height: 52,
   },
   storySealMeta: {
     flex: 1,
@@ -1339,36 +1357,54 @@ const styles = StyleSheet.create({
     color: '#7A3E1D',
   },
   storySealTitle: {
-    fontSize: 14,
+    fontSize: 13.5,
     fontWeight: '700',
     color: '#3B2B1B',
   },
   storySealLine: {
-    fontSize: 12,
-    lineHeight: 18,
+    fontSize: 11.5,
+    lineHeight: 16.5,
     color: '#5C4430',
   },
   storyPostcardCard: {
-    gap: 6,
-    padding: 10,
+    gap: 4,
+    padding: 8,
     borderRadius: 14,
     backgroundColor: '#F3EAD9',
     borderWidth: 1,
     borderColor: '#D4C2A8',
+    alignItems: 'center',
   },
   storyPostcardFrame: {
-    width: '100%',
+    width: 126,
+    height: 224,
+    aspectRatio: 9 / 16,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(139, 104, 71, 0.35)',
+    backgroundColor: '#EFE4D0',
+    overflow: 'hidden',
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: 4,
+    alignSelf: 'center',
   },
   storyPostcardImage: {
-    width: 198,
-    maxWidth: '100%',
+    width: 126,
+    height: 224,
     aspectRatio: 9 / 16,
-    maxHeight: 360,
+    maxHeight: 224,
     borderRadius: 12,
     alignSelf: 'center',
+  },
+  storyPostcardHeaderRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  storyPostcardCaption: {
+    textAlign: 'center',
   },
   storyFallbackPreviewWrap: {
     width: '100%',

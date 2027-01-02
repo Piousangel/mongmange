@@ -184,10 +184,12 @@ export function AudioMixerSheet({
     setMixer(setChannelVolume(channel, Math.round((current.volume + delta) * 10) / 10));
   }, []);
 
+  const passBadgeLabel = HANOK_LEXICON.passBadgeSuffix.replace(/^[\s·]+/, '');
+
   return (
     <View
       testID="audio-mixer-sheet"
-      style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) }]}
+      style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 14) }]}
     >
       <View style={styles.headerRow}>
         <Image
@@ -230,11 +232,11 @@ export function AudioMixerSheet({
             testID="mixer-bgm-stop"
             accessibilityRole="button"
             accessibilityLabel={HANOK_LEXICON.mixerBgmStopA11y}
-            hitSlop={4}
+            hitSlop={5}
             onPress={handleStopTrack}
             style={styles.bgmStopBtn}
           >
-            <Text style={styles.bgmStopBtnText} maxFontSizeMultiplier={1.3}>
+            <Text style={styles.bgmStopBtnText} maxFontSizeMultiplier={1.25}>
               {HANOK_LEXICON.mixerBgmStopLabel}
             </Text>
           </Pressable>
@@ -250,7 +252,9 @@ export function AudioMixerSheet({
               key={track.id}
               testID={`mixer-bgm-${track.id}`}
               accessibilityRole="button"
-              accessibilityLabel={track.titleKo}
+              accessibilityLabel={
+                locked ? `${track.titleKo}${HANOK_LEXICON.passBadgeSuffix}` : track.titleKo
+              }
               accessibilityState={{ selected: active, disabled: locked }}
               hitSlop={4}
               onPress={() => handleSelectTrack(track)}
@@ -258,13 +262,21 @@ export function AudioMixerSheet({
             >
               <Text
                 style={[styles.rowText, active && styles.rowTextActive, locked && styles.rowTextLocked]}
-                maxFontSizeMultiplier={1.3}
+                maxFontSizeMultiplier={1.25}
                 textBreakStrategy="balanced"
                 lineBreakStrategyIOS="hangul-word"
               >
                 {track.titleKo}
-                {locked ? HANOK_LEXICON.passBadgeSuffix : ''}
               </Text>
+              {locked ? (
+                <Text
+                  testID={`mixer-bgm-pass-badge-${track.id}`}
+                  style={styles.passBadgeText}
+                  maxFontSizeMultiplier={1.2}
+                >
+                  {passBadgeLabel}
+                </Text>
+              ) : null}
             </Pressable>
           );
         })}
@@ -384,39 +396,39 @@ export function AudioMixerSheet({
 const styles = StyleSheet.create({
   sheet: {
     width: '100%',
-    paddingTop: 12,
-    paddingHorizontal: 14,
+    paddingTop: 10,
+    paddingHorizontal: 12,
     borderRadius: 16,
     backgroundColor: '#FBF6EC',
     borderWidth: 1,
     borderColor: 'rgba(139, 104, 71, 0.3)',
-    gap: 10,
+    gap: 6,
   },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
   },
   gramophoneImage: {
-    width: 44,
-    height: 44,
+    width: 36,
+    height: 36,
   },
   headerTextWrap: {
     flex: 1,
-    gap: 2,
+    gap: 1,
   },
   title: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '700',
     color: '#3B2B1B',
   },
   subtitle: {
-    fontSize: 12,
-    lineHeight: 17,
+    fontSize: 11,
+    lineHeight: 15,
     color: '#5C4430',
   },
   sectionHeading: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '700',
     color: '#4A3623',
   },
@@ -427,7 +439,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   bgmStopBtn: {
-    minHeight: 44,
+    minHeight: 34,
     paddingHorizontal: 10,
     borderRadius: 8,
     backgroundColor: '#EFE4D0',
@@ -437,25 +449,27 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   bgmStopBtnText: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '600',
     color: '#3B2B1B',
   },
   bgmGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 6,
+    justifyContent: 'space-between',
+    gap: 5,
   },
   bgmCell: {
-    width: '48%',
-    minHeight: 44,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    width: '48.8%',
+    minHeight: 38,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
     borderRadius: 10,
     backgroundColor: '#F3EAD9',
     borderWidth: 1,
     borderColor: 'rgba(139, 104, 71, 0.25)',
     justifyContent: 'center',
+    gap: 1,
   },
   rowBtnActive: {
     backgroundColor: '#5B4028',
@@ -466,7 +480,8 @@ const styles = StyleSheet.create({
     borderColor: '#B6A48E',
   },
   rowText: {
-    fontSize: 12,
+    fontSize: 11.5,
+    lineHeight: 15,
     fontWeight: '600',
     color: '#3B2B1B',
   },
@@ -476,8 +491,14 @@ const styles = StyleSheet.create({
   rowTextLocked: {
     color: '#584533',
   },
+  passBadgeText: {
+    fontSize: 10,
+    lineHeight: 13,
+    fontWeight: '700',
+    color: '#6E553E',
+  },
   stemVolumeSection: {
-    gap: 6,
+    gap: 4,
     paddingTop: 4,
     borderTopWidth: 1,
     borderTopColor: 'rgba(139, 104, 71, 0.2)',
@@ -485,13 +506,13 @@ const styles = StyleSheet.create({
   stemVolRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 5,
   },
   stemToggleBtn: {
-    minWidth: 78,
-    minHeight: 44,
+    minWidth: 74,
+    minHeight: 36,
     paddingHorizontal: 8,
-    borderRadius: 10,
+    borderRadius: 9,
     borderWidth: 1,
     borderColor: 'rgba(139, 104, 71, 0.35)',
     backgroundColor: '#FBF6EC',
@@ -512,7 +533,7 @@ const styles = StyleSheet.create({
   },
   sliderTrack: {
     flex: 1,
-    height: 8,
+    height: 7,
     borderRadius: 4,
     backgroundColor: '#E4D8C5',
     overflow: 'hidden',
@@ -523,8 +544,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#7A5638',
   },
   channelList: {
-    gap: 6,
-    paddingTop: 6,
+    gap: 4,
+    paddingTop: 4,
     borderTopWidth: 1,
     borderTopColor: 'rgba(139, 104, 71, 0.2)',
   },
@@ -532,10 +553,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 6,
+    gap: 5,
   },
   channelLabel: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '600',
     color: '#4A3623',
     flexShrink: 1,
@@ -543,11 +564,11 @@ const styles = StyleSheet.create({
   channelControls: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 4,
   },
   miniVolBtn: {
-    minWidth: 44,
-    minHeight: 44,
+    minWidth: 38,
+    minHeight: 36,
     borderRadius: 8,
     backgroundColor: '#EFE4D0',
     borderWidth: 1,
@@ -556,7 +577,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   volBtnText: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '700',
     color: '#3B2B1B',
   },
@@ -568,7 +589,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   muteBtn: {
-    minHeight: 44,
+    minHeight: 36,
     paddingHorizontal: 10,
     borderRadius: 8,
     backgroundColor: '#5B4028',
@@ -581,7 +602,7 @@ const styles = StyleSheet.create({
     borderColor: '#B6A48E',
   },
   muteBtnText: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '600',
     color: '#FBF6EC',
   },
