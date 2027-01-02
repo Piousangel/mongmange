@@ -9,3 +9,9 @@ docs/spike/render-02/*-360.webm
 private-key.pem
 *.private.pem
 *-private-key.pem
+*.ota-key.pem
+*ota-private*.pem
+secrets/
+.wrangler/
+.dev.vars
+.dev.vars.*
