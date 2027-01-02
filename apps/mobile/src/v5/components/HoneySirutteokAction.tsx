@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { V5_SIRUTTEOK_CAPTIONS_KO } from '../../i18n/v5Copy';
-import { playFoley } from '../../audio/v5FoleyRegistry';
+import { playFoley, stopFoley } from '../../audio/v5FoleyRegistry';
 import { HANOK_LEXICON } from '../lexicon';
 import {
   ReanimatedView,
@@ -51,10 +51,18 @@ export function HoneySirutteokAction({
   const cakeScale = useSafeSharedValue(initialBeat === 'done' ? 0 : 1);
 
   const triggerBeatFoley = useCallback((next: HoneySirutteokBeat) => {
-    if (next === 0) void playFoley('ceramic_clink');
-    else if (next === 1) void playFoley('soft_wool_pat');
-    else if (next === 2) void playFoley('soft_nibble');
-    else if (next === 3) void playFoley('gentle_purr_loop');
+    if (next === 0) void playFoley('ceramic_clink', { loop: false });
+    else if (next === 1) void playFoley('soft_wool_pat', { loop: false });
+    else if (next === 2) void playFoley('soft_nibble', { loop: false });
+    // C-03: Never start an untracked infinite purr loop on beat 3 — play finite oneshot and clean up on unmount
+    else if (next === 3) void playFoley('gentle_purr_loop', { loop: false });
+    else if (next === 'done') stopFoley('gentle_purr_loop');
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      stopFoley('gentle_purr_loop');
+    };
   }, []);
 
   useEffect(() => {
@@ -75,6 +83,12 @@ export function HoneySirutteokAction({
   }, [autoPlay, beat, cakeScale, onComplete, triggerBeatFoley]);
 
   const handleStep = useCallback(() => {
+    if (beat === 'done') {
+      // L-01: Clean restart on done rather than redundant no-op
+      setBeat(0);
+      triggerBeatFoley(0);
+      return;
+    }
     const next = advanceHoneySirutteokBeat(beat);
     triggerBeatFoley(next);
     setBeat(next);
@@ -90,15 +104,17 @@ export function HoneySirutteokAction({
       <View style={styles.plate}>
         <ReanimatedView testID="honey-sirutteok-portion" style={[styles.riceCake, cakeAnimStyle]} />
       </View>
-      <Text style={styles.caption} numberOfLines={1}>
+      <Text style={styles.caption}>
         {BEAT_CAPTION_KO[beat]}
       </Text>
       <Pressable
         testID="honey-sirutteok-step-btn"
         accessibilityRole="button"
         accessibilityLabel={HANOK_LEXICON.sirutteokStepA11y}
+        accessibilityState={{ disabled: false }}
+        hitSlop={6}
         onPress={handleStep}
-        style={styles.button}
+        style={[styles.button, beat === 'done' && styles.buttonDone]}
       >
         <Text style={styles.buttonText}>
           {beat === 'done' ? HANOK_LEXICON.sirutteokDoneLabel : HANOK_LEXICON.sirutteokMoreLabel}
@@ -144,11 +160,14 @@ const styles = StyleSheet.create({
     color: '#5C4430',
   },
   button: {
-    minHeight: 36,
-    paddingHorizontal: 14,
+    minHeight: 44,
+    paddingHorizontal: 16,
     borderRadius: 10,
     backgroundColor: '#5B4028',
     justifyContent: 'center',
+  },
+  buttonDone: {
+    backgroundColor: '#7A5E42',
   },
   buttonText: {
     fontSize: 12,
