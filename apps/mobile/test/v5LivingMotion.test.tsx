@@ -62,6 +62,13 @@ vi.mock('../src/ui/v4/skiaRuntimeSafe', () => ({
     Rect: ({ children }: Record<string, unknown>) =>
       React.createElement('div', { 'data-skia': 'rect' }, children as React.ReactNode),
     LinearGradient: () => React.createElement('div', { 'data-skia': 'gradient' }),
+    RadialGradient: ({ c, r, colors }: Record<string, unknown>) =>
+      React.createElement('div', {
+        'data-skia': 'radial-gradient',
+        'data-center': JSON.stringify(c),
+        'data-radius': String(r),
+        'data-colors': JSON.stringify(colors),
+      }),
     Path: ({ path, style, color }: Record<string, unknown>) =>
       React.createElement('div', {
         'data-skia': 'path',
@@ -151,6 +158,7 @@ import {
   computeDoorParallaxOffset,
 } from '../src/v5/components/SlidingDoorTransition';
 import {
+  LANTERN_GLOW_MARU_COLORS,
   LANTERN_GLOW_OPACITY_MAX,
   LANTERN_GLOW_OPACITY_MIN,
   LANTERN_GLOW_ZONES,
@@ -162,6 +170,7 @@ import {
   computeBurstParticles,
   computeKitchenEmberParticles,
   computeKitchenSteamWisps,
+  computeLanternRadialGlowSpec,
   computePondRippleRings,
   isLanternGlowZone,
 } from '../src/v5/components/TactileJuiceLayer';
@@ -404,11 +413,20 @@ describe('v5.0 Deepcraft Axis 1 — Living 60fps Motion, Tactile Juice & Multi-P
 
     const keyEnt = getEntitlementState({ hanokKey: true });
 
-    // Maru: indoor hanji lantern glow + live ground shadow
+    // Maru: borderless Skia RadialGradient lantern glow anchored at floor lantern (x≈91%, y≈60%, edge alpha 0.0)
+    const maruLantern = computeLanternRadialGlowSpec('maru', 412, 915);
+    expect(maruLantern).not.toBeNull();
+    expect(maruLantern!.cx).toBeCloseTo(412 * 0.91, 0);
+    expect(maruLantern!.cy).toBeCloseTo(915 * 0.60, 0);
+    expect(maruLantern!.colors).toEqual(LANTERN_GLOW_MARU_COLORS);
+    expect(maruLantern!.colors[2]).toContain('0.0)');
+
     const maruHtml = renderToStaticMarkup(
       React.createElement(HanokEstateScreen, { initialZone: 'maru', entitlements: keyEnt }),
     );
     expect(maruHtml).toContain('data-testid="hanji-lantern-glow-maru"');
+    expect(maruHtml).toContain('data-skia="radial-gradient"');
+    expect(maruHtml).not.toContain('border-radius:98px');
     expect(maruHtml).toContain('data-testid="diorama-ground-shadow"');
     expect(maruHtml).toContain('data-testid="diorama-wink-highlight"');
 

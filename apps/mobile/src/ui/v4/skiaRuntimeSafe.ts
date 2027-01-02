@@ -24,6 +24,12 @@ export interface SkiaRuntimeLike {
     readonly colors: readonly string[];
     readonly positions?: readonly number[];
   }>;
+  readonly RadialGradient?: ComponentType<{
+    readonly c: unknown;
+    readonly r: number;
+    readonly colors: readonly string[];
+    readonly positions?: readonly number[];
+  }>;
   readonly Path: ComponentType<{
     readonly path: string;
     readonly color: string;

@@ -61,6 +61,61 @@ export const LANTERN_GLOW_OPACITY_MIN = 0.16 as const;
 export const LANTERN_GLOW_OPACITY_MAX = 0.28 as const;
 export const LANTERN_GLOW_CYCLE_MS = 3600 as const;
 
+export interface LanternRadialGlowSpec {
+  readonly cx: number;
+  readonly cy: number;
+  readonly radius: number;
+  readonly colors: readonly [string, string, string];
+  readonly positions: readonly [number, number, number];
+}
+
+export const LANTERN_GLOW_MARU_COLORS: readonly [string, string, string] = [
+  'rgba(255, 214, 138, 0.22)',
+  'rgba(255, 214, 138, 0.06)',
+  'rgba(255, 214, 138, 0.0)',
+] as const;
+
+export const LANTERN_GLOW_KITCHEN_COLORS: readonly [string, string, string] = [
+  'rgba(255, 178, 102, 0.22)',
+  'rgba(255, 178, 102, 0.06)',
+  'rgba(255, 178, 102, 0.0)',
+] as const;
+
+export function computeLanternRadialGlowSpec(
+  zoneId: HanokZoneId,
+  viewportWidth: number,
+  viewportHeight: number,
+): LanternRadialGlowSpec | null {
+  if (!isLanternGlowZone(zoneId) || viewportWidth <= 0 || viewportHeight <= 0) return null;
+  const radius = Math.round(Math.min(viewportWidth, viewportHeight) * 0.42);
+  if (zoneId === 'kitchen') {
+    return {
+      cx: Math.round(viewportWidth * 0.36 * 10) / 10,
+      cy: Math.round(viewportHeight * 0.66 * 10) / 10,
+      radius,
+      colors: LANTERN_GLOW_KITCHEN_COLORS,
+      positions: [0, 0.52, 1],
+    };
+  }
+  if (zoneId === 'sarang') {
+    return {
+      cx: Math.round(viewportWidth * 0.24 * 10) / 10,
+      cy: Math.round(viewportHeight * 0.56 * 10) / 10,
+      radius,
+      colors: LANTERN_GLOW_MARU_COLORS,
+      positions: [0, 0.52, 1],
+    };
+  }
+  // maru: anchored directly onto the right-hand hanji floor lantern (x ≈ 91%, y ≈ 60%)
+  return {
+    cx: Math.round(viewportWidth * 0.91 * 10) / 10,
+    cy: Math.round(viewportHeight * 0.60 * 10) / 10,
+    radius,
+    colors: LANTERN_GLOW_MARU_COLORS,
+    positions: [0, 0.52, 1],
+  };
+}
+
 /** Damped pendulum swing angles (degrees) for Yard brass wind chime */
 export const WIND_CHIME_PENDULUM_SEQUENCE_DEG: readonly number[] = [
   16, -11.5, 7.5, -4.2, 1.8, 0,
@@ -402,10 +457,13 @@ export function TactileJuiceLayer({
   );
 
   // C1 Bridgeless Worklet Animated Styles (explicit 'worklet'; directive)
+  // Maps lanternPulse [0.16..0.28] to smooth [0.74..1.0] breath multiplier over borderless RadialGradient
   const lanternGlowStyle = useSafeAnimatedStyle(() => {
     'worklet';
+    const span = 0.12;
+    const norm = Math.max(0, Math.min(1, (lanternPulse.value - 0.16) / span));
     return {
-      opacity: lanternPulse.value,
+      opacity: 0.74 + norm * 0.26,
     };
   });
 
@@ -446,23 +504,35 @@ export function TactileJuiceLayer({
     allRippleRings.push(...computePondRippleRings(rp, tickNow));
   }
 
+  const lanternGlowSpec = showLanternGlow
+    ? computeLanternRadialGlowSpec(zoneId, viewportWidth, viewportHeight)
+    : null;
+  const canRenderLanternRadial = Boolean(
+    lanternGlowSpec && skia && typeof skia.RadialGradient === 'function',
+  );
+
   return (
     <>
-      {/* Indoor Hanji Lantern Soft Warm Glow (maru / sarang / kitchen) */}
+      {/* Indoor Hanji Lantern Borderless Skia RadialGradient Glow (maru / sarang / kitchen) */}
       {showLanternGlow ? (
         <ReanimatedView
           testID={`hanji-lantern-glow-${zoneId}`}
           pointerEvents="none"
-          style={[
-            styles.lanternGlow,
-            zoneId === 'kitchen'
-              ? styles.lanternGlowKitchen
-              : zoneId === 'sarang'
-                ? styles.lanternGlowSarang
-                : styles.lanternGlowMaru,
-            lanternGlowStyle,
-          ]}
-        />
+          style={[styles.lanternGlowOverlay, lanternGlowStyle]}
+        >
+          {canRenderLanternRadial && skia && skia.RadialGradient && lanternGlowSpec ? (
+            <skia.Canvas style={styles.canvas} pointerEvents="none">
+              <skia.Rect x={0} y={0} width={viewportWidth} height={viewportHeight}>
+                <skia.RadialGradient
+                  c={skia.vec(lanternGlowSpec.cx, lanternGlowSpec.cy)}
+                  r={lanternGlowSpec.radius}
+                  colors={lanternGlowSpec.colors}
+                  positions={lanternGlowSpec.positions}
+                />
+              </skia.Rect>
+            </skia.Canvas>
+          ) : null}
+        </ReanimatedView>
       ) : null}
 
       {/* Pond Water Touch Band (behind character & chips so it never intercepts character/UI taps) */}
@@ -563,26 +633,13 @@ export function TactileJuiceLayer({
 }
 
 const styles = StyleSheet.create({
-  lanternGlow: {
+  lanternGlowOverlay: {
     position: 'absolute',
-    width: 196,
-    height: 196,
-    borderRadius: 98,
-    backgroundColor: '#FFD68A',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
     zIndex: 4,
-  },
-  lanternGlowMaru: {
-    top: '18%',
-    right: '10%',
-  },
-  lanternGlowSarang: {
-    top: '22%',
-    left: '14%',
-  },
-  lanternGlowKitchen: {
-    top: '48%',
-    left: '16%',
-    backgroundColor: '#FFA95C',
   },
   pondTouchBand: {
     position: 'absolute',
