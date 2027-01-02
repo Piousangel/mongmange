@@ -19,6 +19,8 @@ const path = require('node:path');
 const { internalTestMode, closedTestMode } = require('./buildMode');
 
 const OUR_DOMAIN = 'mongmang.ink';
+const DEFAULT_PRODUCTION_OTA_URL = 'https://ota.mongmang.ink/api/v1/ota/manifest';
+const DEFAULT_PREVIEW_OTA_URL = 'https://mongmang-ota-worker.piousangel.workers.dev/api/manifest';
 const WORKERS_DEV_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.workers\.dev$/;
 const CHANNEL_RE = /^[a-z0-9][a-z0-9-]{0,31}$/;
 const PRIVATE_KEY_RE = /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/;
@@ -94,6 +96,8 @@ function withSelfHostedUpdates(config, props = {}) {
 
   if (env.MONG_OTA_URL !== undefined && String(env.MONG_OTA_URL).trim() !== '') {
     updates.url = String(env.MONG_OTA_URL).trim();
+  } else if (channel === 'preview' && updates.url === DEFAULT_PRODUCTION_OTA_URL) {
+    updates.url = DEFAULT_PREVIEW_OTA_URL;
   }
 
   let url;

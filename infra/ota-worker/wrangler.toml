@@ -17,11 +17,10 @@ ALLOWED_CHANNELS = "preview,production"
 OTA_ALLOW_UNSIGNED = "false"
 OTA_STORAGE = "kv"
 
-# Workers KV 네임스페이스 바인딩 (기본 활성 · 무카드 ₩0)
-# 실배포 승인 후 `wrangler kv namespace create OTA_KV` 발급 ID를 주입
+# Workers KV 네임스페이스 바인딩 (기본 활성 · 무카드 ₩0 · title: mongmang-ota-kv)
 [[kv_namespaces]]
 binding = "OTA_KV"
-id = "REPLACE_WITH_KV_NAMESPACE_ID" # placeholder: 실배포 시 발급된 KV 네임스페이스 ID로 교체
+id = "799b87c736ad4cf0925a79c90c299764"
 
 # [선택 · 향후 옵트인] R2 버킷 바인딩 (R2 미활성 계정의 code 10042 오류 원천 차단을 위해 기본 주석 처리)
 # [[r2_buckets]]

@@ -886,5 +886,19 @@ describe('Phase 1.5b 퍼블리셔 CLI(--backend kv) & 클라이언트 preview/pr
         projectRoot: dir,
       }),
     ).toThrow(/updates\.url/);
+
+    // 실제 저장소의 apps/mobile/certs/ota-preview.pem + MONG_OTA_READY=1 MONG_OTA_CHANNEL=preview 활성화 검증
+    const livePreviewCfg = withSelfHostedUpdates(appJson, {
+      env: { MONG_OTA_READY: '1', MONG_OTA_CHANNEL: 'preview' },
+      projectRoot: mobileRoot,
+    });
+    expect(livePreviewCfg.updates).toMatchObject({
+      enabled: true,
+      url: 'https://mongmang-ota-worker.piousangel.workers.dev/api/manifest',
+      checkAutomatically: 'ON_LOAD',
+      fallbackToCacheTimeout: 0,
+      codeSigningCertificate: './certs/ota-preview.pem',
+      codeSigningMetadata: { keyid: 'preview', alg: 'rsa-v1_5-sha256' },
+    });
   });
 });
