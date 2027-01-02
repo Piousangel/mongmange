@@ -7,6 +7,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { generateEphemeralCodeSigningCert } from './helpers/ephemeralX509';
 
 type Updates = {
   url?: string;
@@ -32,8 +33,8 @@ describe('app.json 자체 OTA 설정', () => {
     expect(app.updates?.url).toBe('https://ota.mongmang.ink/api/v1/ota/manifest');
     expect(raw).not.toMatch(/u\.expo\.dev|expo\.io\/@/);
   });
-  it('평소 확인은 JS(둘째 실행부터), 네이티브는 오류 복구 때만(ERROR_RECOVERY_ONLY), 시작을 기다리지 않음, bsdiff 패치 끔, 런타임 = fingerprint', () => {
-    expect(app.updates).toMatchObject({ checkAutomatically: 'ERROR_RECOVERY_ONLY', fallbackToCacheTimeout: 0, enableBsdiffPatchSupport: false });
+  it('평소 확인은 JS(둘째 실행부터), 네이티브는 오류 복구 때만(ON_ERROR_RECOVERY → ERROR_RECOVERY_ONLY), 시작을 기다리지 않음, bsdiff 패치 끔, 런타임 = fingerprint', () => {
+    expect(app.updates).toMatchObject({ checkAutomatically: 'ON_ERROR_RECOVERY', fallbackToCacheTimeout: 0, enableBsdiffPatchSupport: false });
     expect(app.runtimeVersion).toEqual({ policy: 'fingerprint' });
   });
   it('서명 설정은 app.json에 두지 않는다(채널별로 플러그인이 넣음), 가드는 아직 준비 전(ready false), 채널은 빌드 프로필 env', () => {
@@ -63,7 +64,10 @@ describe('withSelfHostedUpdates 가드', () => {
   const withCert = (...channels: string[]) => {
     const dir = mkdtempSync(join(tmpdir(), 'mong-ota-app-'));
     mkdirSync(join(dir, 'certs'));
-    for (const c of channels) writeFileSync(join(dir, 'certs', `ota-${c}.pem`), '-----BEGIN CERTIFICATE-----\n');
+    for (const c of channels) {
+      const { certificatePem } = generateEphemeralCodeSigningCert({ commonName: `mongmangE OTA ${c}` });
+      writeFileSync(join(dir, 'certs', `ota-${c}.pem`), certificatePem);
+    }
     return dir;
   };
   const easEnv = (profile: string, channel?: string) => ({ EAS_BUILD: 'true', EAS_BUILD_PROFILE: profile, ...(channel ? { MONG_OTA_CHANNEL: channel } : {}) });
@@ -79,18 +83,20 @@ describe('withSelfHostedUpdates 가드', () => {
     expect(out.updates).toMatchObject({ enabled: true, codeSigningCertificate: './certs/ota-production.pem', codeSigningMetadata: { keyid: 'production', alg: 'rsa-v1_5-sha256' } });
     expect(out.updates?.requestHeaders?.['expo-channel-name']).toBe('production');
   });
-  it('fail-closed: 로컬 출시 구성(EAS 아님)에서도 조건이 하나라도 빠지면 OTA 자체를 끈다(enabled false, 서명·URL만 남은 바이너리 없음)', () => {
-    const cases: Array<[Record<string, string>, boolean, string]> = [
-      [{}, true, withCert('production')], // 채널 없음
-      [{ MONG_OTA_CHANNEL: 'production' }, true, withCert()], // 인증서 없음
+  it('fail-closed: ready false·개발 빌드에서는 OTA를 끄고, ready true(로컬 포함)에서 채널·인증서가 빠지면 즉시 차단한다', () => {
+    const disabledCases: Array<[Record<string, string>, boolean, string]> = [
       [{ MONG_OTA_CHANNEL: 'production' }, false, withCert('production')], // 준비 전
+      [{}, false, withCert()], // 준비 전·채널 없음
       [easEnv('development', 'production'), true, withCert()], // 개발 빌드
     ];
-    for (const [env, ready, projectRoot] of cases) {
+    for (const [env, ready, projectRoot] of disabledCases) {
       const out = plugin(app, { ready, env, projectRoot });
       expect(out.updates?.enabled, JSON.stringify(env)).toBe(false);
       expect(out.updates?.codeSigningCertificate).toBeUndefined();
     }
+    // Phase 1.5 fail-closed: ready: true인데 채널 또는 인증서 누락 시 EAS 여부와 무관하게 빌드 에러로 차단
+    expect(() => plugin(app, { ready: true, env: {}, projectRoot: withCert('production') })).toThrow(/MONG_OTA_CHANNEL/);
+    expect(() => plugin(app, { ready: true, env: { MONG_OTA_CHANNEL: 'production' }, projectRoot: withCert() })).toThrow(/ota-production\.pem/);
   });
   it('설치 id·오류 텍스트·실패 id 헤더는 어떤 구성에서도 상수로 덮는다', () => {
     for (const [env, ready] of [[{}, false], [easEnv('preview', 'preview'), true]] as const) {
@@ -98,19 +104,25 @@ describe('withSelfHostedUpdates 가드', () => {
       expect(out.updates?.requestHeaders).toMatchObject({ 'EAS-Client-ID': '00000000-0000-0000-0000-000000000000', 'Expo-Fatal-Error': '-', 'Expo-Recent-Failed-Update-IDs': '' });
     }
   });
-  it('가드는 checkAutomatically·fallbackToCacheTimeout을 덮어쓰지 않는다(app.json 값 그대로, 어떤 구성에서도)', () => {
-    const cases: Array<[Record<string, string>, boolean, string]> = [
+  it('production·비활성 구성은 checkAutomatically를 유지하고, preview 활성(ready: true)은 ON_LOAD + fallbackToCacheTimeout 0을 적용한다', () => {
+    const preservedCases: Array<[Record<string, string>, boolean, string]> = [
       [{}, false, withCert()],
-      [easEnv('preview', 'preview'), true, withCert('preview')],
       [easEnv('production', 'production'), true, withCert('production')],
-      [{ MONG_OTA_CHANNEL: 'production' }, true, withCert()],
+      [{ MONG_OTA_CHANNEL: 'production' }, false, withCert()],
     ];
-    for (const value of ['NEVER', 'ERROR_RECOVERY_ONLY']) {
-      for (const [env, ready, projectRoot] of cases) {
+    for (const value of ['NEVER', 'ON_ERROR_RECOVERY']) {
+      for (const [env, ready, projectRoot] of preservedCases) {
         const out = plugin({ ...app, updates: { ...app.updates, checkAutomatically: value } }, { ready, env, projectRoot });
         expect(out.updates?.checkAutomatically, `${value} ${JSON.stringify(env)}`).toBe(value);
         expect(out.updates?.fallbackToCacheTimeout).toBe(0);
       }
+      const previewOut = plugin(
+        { ...app, updates: { ...app.updates, checkAutomatically: value } },
+        { ready: true, env: easEnv('preview', 'preview'), projectRoot: withCert('preview') },
+      );
+      expect(previewOut.updates?.enabled).toBe(true);
+      expect(previewOut.updates?.checkAutomatically).toBe('ON_LOAD');
+      expect(previewOut.updates?.fallbackToCacheTimeout).toBe(0);
     }
   });
   it('업데이트 주소가 우리 도메인이 아니면(Expo·http·비슷한 이름) 늘 멈춘다', () => {
@@ -150,21 +162,42 @@ describe('설치 id 덮어쓰기가 실제로 먹는가 — 설치된 expo-updat
 });
 
 describe('런타임 버전(fingerprint)이 채널·서명 설정에 흔들리지 않는다(리뷰 H1)', () => {
-  it('fingerprint.config.js는 플러그인이 넣는 네 칸만 뺀다 — checkAutomatically는 남아 런타임 해시에 들어간다(값을 바꾸면 새 런타임)', () => {
-    const json = JSON.stringify({ name: 'x', updates: { url: 'u', requestHeaders: { a: '1' }, codeSigningCertificate: 'c', codeSigningMetadata: {}, enabled: false, checkAutomatically: 'ERROR_RECOVERY_ONLY' } });
-    expect(JSON.parse(fpConfig.fileHookTransform({ type: 'contents', id: 'expoConfig' }, json) as string)).toEqual({ name: 'x', updates: { url: 'u', checkAutomatically: 'ERROR_RECOVERY_ONLY' } });
+  it('fingerprint.config.js는 빌드별 OTA 설정 6칸(requestHeaders·서명·enabled·url·checkAutomatically)만 뺀다(나머지 네이티브/런타임 설정은 유지)', () => {
+    const json = JSON.stringify({
+      name: 'x',
+      updates: {
+        url: 'u',
+        requestHeaders: { a: '1' },
+        codeSigningCertificate: 'c',
+        codeSigningMetadata: {},
+        enabled: false,
+        checkAutomatically: 'ON_ERROR_RECOVERY',
+        fallbackToCacheTimeout: 0,
+      },
+    });
+    expect(JSON.parse(fpConfig.fileHookTransform({ type: 'contents', id: 'expoConfig' }, json) as string)).toEqual({
+      name: 'x',
+      updates: { fallbackToCacheTimeout: 0 },
+    });
     expect(fpConfig.fileHookTransform({ type: 'contents', id: 'other' }, json)).toBe(json);
   });
-  it('실제 runtimeversion:resolve — 채널 env 없음·preview·production에서 플랫폼별 값이 같다', () => {
-    const resolve = (platform: string, channel?: string) => {
+  it('실제 runtimeversion:resolve — 채널 env 없음·preview·production·preview+MONG_OTA_URL에서 플랫폼별 값이 같다', () => {
+    const resolve = (platform: string, channel?: string, url?: string) => {
       const env = { ...process.env };
       delete env.MONG_OTA_CHANNEL;
+      delete env.MONG_OTA_URL;
       if (channel) env.MONG_OTA_CHANNEL = channel;
+      if (url) env.MONG_OTA_URL = url;
       const out = execFileSync('npx', ['expo-updates', 'runtimeversion:resolve', '--platform', platform], { cwd: root, env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
       return (JSON.parse(out) as { runtimeVersion: string }).runtimeVersion;
     };
     for (const platform of ['android', 'ios']) {
-      const vals = [undefined, 'preview', 'production'].map((c) => resolve(platform, c));
+      const vals = [
+        resolve(platform, undefined),
+        resolve(platform, 'preview'),
+        resolve(platform, 'production'),
+        resolve(platform, 'preview', 'https://mongmang-ota-worker.example-acct.workers.dev/api/manifest'),
+      ];
       expect(vals[0], platform).toMatch(/^[0-9a-f]{40}$/);
       expect(new Set(vals).size, `${platform}: ${vals.join(' / ')}`).toBe(1);
     }

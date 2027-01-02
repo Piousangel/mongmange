@@ -12,7 +12,7 @@
     },
     "updates": {
       "url": "https://ota.mongmang.ink/api/v1/ota/manifest",
-      "checkAutomatically": "ERROR_RECOVERY_ONLY",
+      "checkAutomatically": "ON_ERROR_RECOVERY",
       "fallbackToCacheTimeout": 0,
       "enableBsdiffPatchSupport": false
     },

@@ -1,0 +1,34 @@
+# 몽망이 키우기 자체 호스팅 원격 OTA Worker (Expo Updates Protocol v1 · Cloudflare Workers + KV / R2 듀얼 어댑터)
+# - 외부 3P SaaS 비용 ₩0 · 무카드(Workers KV 활성 · 값 최대 25MiB) · EAS 로그인 불필요 · 개인키 저장 0건
+# - 기본 배포: *.workers.dev 우선 지원 (DNS 변경 불필요)
+# - 커스텀 도메인(ota.mongmang.ink): 승인 후 아래 [[routes]] 블록 주석 해제
+
+name = "mongmang-ota-worker"
+main = "src/worker.mjs"
+compatibility_date = "2026-09-01"
+workers_dev = true
+
+# 개인정보 보호: Workers Observability / 요청 헤더 로깅 비활성화 (IP·기기식별자·설치ID 저장 0건)
+[observability]
+enabled = false
+
+[vars]
+ALLOWED_CHANNELS = "preview,production"
+OTA_ALLOW_UNSIGNED = "false"
+OTA_STORAGE = "kv"
+
+# Workers KV 네임스페이스 바인딩 (기본 활성 · 무카드 ₩0 · title: mongmang-ota-kv)
+[[kv_namespaces]]
+binding = "OTA_KV"
+id = "799b87c736ad4cf0925a79c90c299764"
+
+# [선택 · 향후 옵트인] R2 버킷 바인딩 (R2 미활성 계정의 code 10042 오류 원천 차단을 위해 기본 주석 처리)
+# [[r2_buckets]]
+# binding = "OTA_BUCKET"
+# bucket_name = "mongmang-ota"
+# preview_bucket_name = "mongmang-ota-preview"
+
+# [선택] 커스텀 도메인 연결 (DNS 준비 및 승인 완료 후 주석 해제)
+# [[routes]]
+# pattern = "ota.mongmang.ink/*"
+# custom_domain = true

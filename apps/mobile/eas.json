@@ -17,7 +17,8 @@
     "preview": {
       "distribution": "internal",
       "env": {
-        "MONG_OTA_CHANNEL": "preview"
+        "MONG_OTA_CHANNEL": "preview",
+        "MONG_OTA_URL": "https://mongmang-ota-worker.piousangel.workers.dev/api/manifest"
       }
     },
     "internal-test": {
