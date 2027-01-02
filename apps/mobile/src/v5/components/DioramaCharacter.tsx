@@ -76,6 +76,7 @@ export interface DioramaTactileBurstPayload {
 
 export interface DioramaCharacterProps {
   readonly characterId: V5CharacterId;
+  readonly displayNameOverride?: string | null;
   readonly viewportWidth?: number;
   readonly scaleRatio?: number;
   readonly whisperText?: string | null;
@@ -92,6 +93,7 @@ export interface DioramaCharacterProps {
 
 export function DioramaCharacter({
   characterId,
+  displayNameOverride = null,
   viewportWidth = 360,
   scaleRatio = DIORAMA_SCALE_DEFAULT_RATIO,
   whisperText = null,
@@ -106,7 +108,12 @@ export function DioramaCharacter({
   onNapStateChange,
 }: DioramaCharacterProps) {
   const spriteSpec = getFriendSpriteSpec(characterId);
-  const meta = CHARACTER_META[characterId];
+  const baseMeta = CHARACTER_META[characterId];
+  const resolvedLabelKo =
+    typeof displayNameOverride === 'string' && displayNameOverride.trim().length > 0
+      ? displayNameOverride.trim()
+      : baseMeta.labelKo;
+  const meta = { labelKo: resolvedLabelKo };
   const spriteBoxSize = spriteSpec
     ? computeCalibratedSpriteSize(viewportWidth, spriteSpec.id, scaleRatio)
     : 120;
