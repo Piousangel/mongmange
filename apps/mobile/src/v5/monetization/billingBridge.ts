@@ -3,6 +3,7 @@
 // - Graceful 100% offline / SDK-missing / disconnected fallback (0 crashes, clear Korean feedback).
 // - Apple Guideline 3.1.1 restorePurchases() support with explicit restored / empty / offline states.
 // - Fail-closed security invariant: production runtime NEVER honors local preview unlock overrides.
+import * as ReactNative from 'react-native';
 import {
   BILLING_PROVIDER_CONTRACT,
   getEntitlementState,
@@ -137,11 +138,7 @@ function detectRuntimeEnv(override?: 'development' | 'test' | 'production'): 'de
 function detectPlatform(override?: BillingPlatform): BillingPlatform {
   if (override) return override;
   try {
-    // Indirect dynamic lookup so non-RN Node test environments never fail at import time
-    const rnModName = ['react', 'native'].join('-');
-    const req = typeof require === 'function' ? require : null;
-    if (!req) return 'unknown';
-    const rn = req(rnModName) as { readonly Platform?: { readonly OS?: string } };
+    const rn = ReactNative as { readonly Platform?: { readonly OS?: string } };
     const os = rn?.Platform?.OS;
     if (os === 'ios' || os === 'android' || os === 'web') return os;
     return 'unknown';
@@ -154,16 +151,17 @@ function defaultLoadRevenueCatSdk(): RevenueCatPurchasesLike | null {
   // 1) Optional runtime global hook injected by host app when native SDK is linked
   const g = globalThis as {
     readonly __MONG_REVENUECAT_SDK__?: RevenueCatPurchasesLike | null;
+    readonly require?: (id: string) => unknown;
   };
   if (g.__MONG_REVENUECAT_SDK__ && typeof g.__MONG_REVENUECAT_SDK__.getCustomerInfo === 'function') {
     return g.__MONG_REVENUECAT_SDK__;
   }
 
-  // 2) Indirect dynamic require (avoids Metro static missing-module error when SDK is not installed)
+  // 2) Metro-safe indirect lookup via globalThis.require when running in CJS/Node hosts
   try {
-    if (typeof require !== 'function') return null;
+    if (typeof g.require !== 'function') return null;
     const pkgName = ['react', 'native', 'purchases'].join('-');
-    const mod = require(pkgName) as {
+    const mod = g.require(pkgName) as {
       readonly default?: RevenueCatPurchasesLike;
       readonly getCustomerInfo?: RevenueCatPurchasesLike['getCustomerInfo'];
     };
