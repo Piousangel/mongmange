@@ -414,13 +414,23 @@ describe('v5.0 Phase 2 Commit 1 (item:879) — Sarang Gramophone 6-Track Hanok B
     expect(existsSync(scriptPath)).toBe(true);
 
     const mod = (await import(scriptPath)) as {
-      verifyV5CdnAudio: (opts?: { rootDir?: string }) => {
+      DEFAULT_SOURCE_DIR: string;
+      buildCdnManifestPayload: () => {
+        readonly usesPlayAssetDelivery: boolean;
+        readonly totalBytes: number;
+        readonly tracks: readonly {
+          readonly id: string;
+          readonly sha256: string;
+          readonly sizeBytes: number;
+        }[];
+      };
+      verifyV5CdnAudio: (opts?: { rootDir?: string; sourceDir?: string }) => {
         readonly ok: boolean;
         readonly freeTotalBytes: number;
         readonly passTotalBytes: number;
         readonly errors: readonly string[];
       };
-      stageV5CdnAudio: (opts: { rootDir?: string; outDir: string }) => {
+      stageV5CdnAudio: (opts: { rootDir?: string; sourceDir?: string; outDir: string }) => {
         readonly ok: boolean;
         readonly stagedFiles: readonly string[];
         readonly manifestFile: string;
@@ -444,25 +454,53 @@ describe('v5.0 Phase 2 Commit 1 (item:879) — Sarang Gramophone 6-Track Hanok B
     expect(verification.freeTotalBytes).toBe(5_085_922);
     expect(verification.passTotalBytes).toBe(5_188_525);
 
+    const manifestPayload = mod.buildCdnManifestPayload();
+    expect(manifestPayload.usesPlayAssetDelivery).toBe(false);
+    expect(manifestPayload.totalBytes).toBe(5_188_525);
+    expect(manifestPayload.tracks.map((t) => t.id)).toEqual([...V5_BGM_PASS_TRACK_IDS]);
+
+    // Fail-closed guards must run deterministically in both local and CI environments
+    expect(() =>
+      mod.stageV5CdnAudio({
+        rootDir: REPO_ROOT,
+        outDir: path.join(REPO_ROOT, 'apps/mobile/assets/sounds/v5/bgm'),
+      }),
+    ).toThrow(/CDN 스테이징 출력 경로는 앱 번들/);
+
     const tmpStage = mkdtempSync(path.join(os.tmpdir(), 'mongmang-v5-cdn-stage-'));
+    const tmpMissingSource = mkdtempSync(path.join(os.tmpdir(), 'mongmang-v5-cdn-empty-src-'));
     try {
-      const staged = mod.stageV5CdnAudio({ rootDir: REPO_ROOT, outDir: tmpStage });
-      expect(staged.ok).toBe(true);
-      expect(staged.stagedFiles).toHaveLength(3);
-      expect(existsSync(staged.manifestFile)).toBe(true);
-      const manifestJson = JSON.parse(readFileSync(staged.manifestFile, 'utf8')) as {
-        tracks: Array<{ id: string; sha256: string; sizeBytes: number }>;
-      };
-      expect(manifestJson.tracks.map((t) => t.id)).toEqual([...V5_BGM_PASS_TRACK_IDS]);
-      for (const t of manifestJson.tracks) {
-        const stagedPath = path.join(tmpStage, 'bgm', `${t.id}.m4a`);
-        expect(existsSync(stagedPath)).toBe(true);
-        const buf = readFileSync(stagedPath);
-        expect(buf.length).toBe(t.sizeBytes);
-        expect(createHash('sha256').update(buf).digest('hex')).toBe(t.sha256);
+      expect(() =>
+        mod.stageV5CdnAudio({
+          rootDir: REPO_ROOT,
+          sourceDir: tmpMissingSource,
+          outDir: tmpStage,
+        }),
+      ).toThrow(/패스 원본 오디오 누락/);
+
+      const hasLocalPassAudioSources = V5_BGM_PASS_TRACK_IDS.every((id) =>
+        existsSync(path.join(mod.DEFAULT_SOURCE_DIR, 'final', `${id}.m4a`)),
+      );
+      if (hasLocalPassAudioSources) {
+        const staged = mod.stageV5CdnAudio({ rootDir: REPO_ROOT, outDir: tmpStage });
+        expect(staged.ok).toBe(true);
+        expect(staged.stagedFiles).toHaveLength(3);
+        expect(existsSync(staged.manifestFile)).toBe(true);
+        const manifestJson = JSON.parse(readFileSync(staged.manifestFile, 'utf8')) as {
+          tracks: Array<{ id: string; sha256: string; sizeBytes: number }>;
+        };
+        expect(manifestJson.tracks.map((t) => t.id)).toEqual([...V5_BGM_PASS_TRACK_IDS]);
+        for (const t of manifestJson.tracks) {
+          const stagedPath = path.join(tmpStage, 'bgm', `${t.id}.m4a`);
+          expect(existsSync(stagedPath)).toBe(true);
+          const buf = readFileSync(stagedPath);
+          expect(buf.length).toBe(t.sizeBytes);
+          expect(createHash('sha256').update(buf).digest('hex')).toBe(t.sha256);
+        }
       }
     } finally {
       rmSync(tmpStage, { recursive: true, force: true });
+      rmSync(tmpMissingSource, { recursive: true, force: true });
     }
   });
 });

@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const DEFAULT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const DEFAULT_SOURCE_DIR = '/Users/hyunseok/Developer/youtube-team/deliverables/mongmang-v5-hanok-bgm';
+export const DEFAULT_SOURCE_DIR = '/Users/hyunseok/Developer/youtube-team/deliverables/mongmang-v5-hanok-bgm';
 const CDN_BASE_URL = 'https://cdn.mongmang.ink/v5/packs';
 const FREE_BUDGET_BYTES = Math.floor(6.5 * 1024 * 1024);
 
