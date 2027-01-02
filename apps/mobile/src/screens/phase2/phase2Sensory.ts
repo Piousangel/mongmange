@@ -156,8 +156,8 @@ function loadAmbientFoleySource(ambientId: Exclude<NightAmbientId, 'quiet'>): un
 function loadGestureToneSource(cue: Phase2HapticCue): unknown {
   try {
     if (cue === 'seal_stamp') {
-      // v5.0: legacy synth WAV removed; silent until CC0 jar_lid_pop.m4a audition drops in
-      return null;
+      // v5.0: CC0 real ceramic/onggi lid lift foley (AAC-LC .m4a)
+      return require('../../../assets/sounds/v5/jar_lid_pop.m4a');
     }
     if (cue === 'ink_grind_light' || cue === 'ink_grind_medium' || cue === 'stone_select') {
       return require('../../../assets/sounds/ink_drop.wav');

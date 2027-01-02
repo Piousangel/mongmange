@@ -477,11 +477,11 @@ function loadOfflineAudioAsset(assetKey: RitualAudioAssetKey): unknown {
       case 'pet_hum':
         return require('../../assets/sounds/pet_hum.wav');
       case 'jar_lid_pop':
-        return null;
+        return require('../../assets/sounds/v5/jar_lid_pop.m4a');
       case 'ink_drop':
         return require('../../assets/sounds/ink_drop.wav');
       case 'soft_wool_pat':
-        return null;
+        return require('../../assets/sounds/v5/soft_wool_pat.m4a');
       case 'eaves_rain':
         return require('../../assets/sounds/asmr/asmr_eaves_rain.m4a');
       case 'bamboo_wind':

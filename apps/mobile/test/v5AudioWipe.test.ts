@@ -1,9 +1,10 @@
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   BANNED_LEGACY_SOUNDS,
   IOS_AUDIO_SESSION_POLICY,
+  V5_AUDIO_BITRATE_KBPS,
   V5_AUDIO_CODEC,
   V5_AUDIO_EXT,
   V5_AUDIO_SAMPLE_RATE_HZ,
@@ -22,6 +23,7 @@ import {
 
 const MOBILE_ROOT = path.resolve(__dirname, '..');
 const SOUNDS_DIR = path.join(MOBILE_ROOT, 'assets/sounds');
+const V5_SOUNDS_DIR = path.join(SOUNDS_DIR, 'v5');
 const SRC_DIR = path.join(MOBILE_ROOT, 'src');
 const FOLEY_REGISTRY_PATH = path.join(SRC_DIR, 'audio/v5FoleyRegistry.ts');
 
@@ -35,7 +37,7 @@ function walkSourceFiles(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-describe('v5.0 Task 1 — Legacy Synth WAV Wipe & Clean Foley Registry', () => {
+describe('v5.0 Task 1 — Legacy Synth WAV Wipe & 12-Pack CC0 Foley Registry', () => {
   beforeEach(() => {
     resetMixerState();
     setFoleyRuntimeAdapters(null);
@@ -76,10 +78,11 @@ describe('v5.0 Task 1 — Legacy Synth WAV Wipe & Clean Foley Registry', () => {
     expect(hits).toEqual([]);
   });
 
-  it('defines all 12 soft foley slots on universal AAC-LC (.m4a) 48kHz -16 LUFS contract', () => {
+  it('bundles and binds 12/12 real-world CC0 AAC-LC (.m4a, 48kHz 96kbps -16 LUFS) foley files with provenance metadata', () => {
     expect(V5_AUDIO_CODEC).toBe('aac-lc');
     expect(V5_AUDIO_EXT).toBe('.m4a');
     expect(V5_AUDIO_SAMPLE_RATE_HZ).toBe(48_000);
+    expect(V5_AUDIO_BITRATE_KBPS).toBe(96);
     expect(V5_AUDIO_TARGET_LUFS).toBe(-16);
 
     expect(V5_FOLEY_IDS).toEqual([
@@ -99,30 +102,43 @@ describe('v5.0 Task 1 — Legacy Synth WAV Wipe & Clean Foley Registry', () => {
 
     for (const id of V5_FOLEY_IDS) {
       const slot = V5_FOLEY_SLOTS[id];
+      const diskPath = path.join(V5_SOUNDS_DIR, `${id}.m4a`);
+      expect(existsSync(diskPath), `${id}.m4a must exist on disk`).toBe(true);
+      expect(statSync(diskPath).size, `${id}.m4a must be non-empty`).toBeGreaterThan(2_000);
+
       expect(slot.id).toBe(id);
       expect(slot.codec).toBe('aac-lc');
       expect(slot.fileName).toBe(`${id}.m4a`);
-      expect(slot.fileName.endsWith('.m4a')).toBe(true);
+      expect(slot.asset).toBeTruthy();
+      expect(slot.provenance.licenseVerified).toMatch(/CC0|Public Domain/i);
+      expect(slot.provenance.sourceWavSha256).toMatch(/^[a-f0-9]{64}$/);
+      expect(slot.provenance.integratedLufs).toBeGreaterThanOrEqual(-17);
+      expect(slot.provenance.integratedLufs).toBeLessThanOrEqual(-15);
     }
   });
 
-  it('resolves playFoley cleanly to false (never throws) while CC0 audition .m4a assets are pending, with haptic fallback', async () => {
+  it('resolves playFoley cleanly (never throws) with haptic fallback even if an asset slot is null or runtime is headless', async () => {
     const hapticSpy = vi.fn();
     setFoleyRuntimeAdapters({ triggerHaptic: hapticSpy });
 
+    // Headless Node without expo-audio still resolves cleanly to boolean + triggers haptic
     const played = await playFoley('soft_nibble');
     expect(typeof played).toBe('boolean');
     expect(played).toBe(false);
     expect(hapticSpy).toHaveBeenCalledTimes(1);
+
+    // Explicit null runtime override still resolves cleanly to false
+    registerFoleyAssetForRuntime('soft_nibble', null);
+    expect(await playFoley('soft_nibble')).toBe(false);
+    expect(hapticSpy).toHaveBeenCalledTimes(2);
   });
 
-  it('respects 4-channel (bgm/weather/sfx/haptics) mute & volume guards independently', async () => {
+  it('respects 4-channel (bgm/weather/sfx/haptics) mute & volume guards independently with real bound .m4a assets', async () => {
     const playSpy = vi.fn(() => true);
     const hapticSpy = vi.fn();
     setFoleyRuntimeAdapters({ playAsset: playSpy, triggerHaptic: hapticSpy });
-    registerFoleyAssetForRuntime('soft_nibble', 9901);
 
-    // Unmuted: plays audio + haptic
+    // Unmuted: plays real bound .m4a asset + haptic
     expect(await playFoley('soft_nibble', { volume: 0.8 })).toBe(true);
     expect(playSpy).toHaveBeenCalledTimes(1);
     expect(hapticSpy).toHaveBeenCalledTimes(1);
