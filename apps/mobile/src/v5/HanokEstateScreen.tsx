@@ -16,6 +16,14 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import {
+  canPlayBgmTrack,
+  getActiveBgmTrackId,
+  playBgmTrack,
+  stopBgmTrack,
+  type V5BgmTrackId,
+} from '../audio/v5BgmRegistry';
+import { stopAllAmbientStems } from '../audio/v5FoleyRegistry';
+import {
   V5_COMPANION_NAMES_KO,
   V5_SNACK_NAMES_KO,
   V5_WEATHER_MOODS_KO,
@@ -85,6 +93,30 @@ function resolveInitialSheet(panel: V5QaFocusPanel): ActiveModalSheet {
   return 'none';
 }
 
+/**
+ * Releases persistent Hanok BGM & ambient weather stems when leaving HanokEstateScreen (M-1).
+ */
+export function disposeHanokEstateAudio(): void {
+  stopBgmTrack();
+  stopAllAmbientStems();
+}
+
+/**
+ * Ensures any visible milestone story beat's memorySealId is consistently recorded in `state.stamps`
+ * as soon as the story modal opens, while ignoring Act I side-loops and avoiding redundant copies (L-2).
+ */
+export function syncVisibleStoryBeatSeal(
+  state: V5SaveState,
+  beat: StoryBeat | null,
+): V5SaveState {
+  if (!beat || beat.isSideLoop || !beat.memorySealId) return state;
+  if (state.stamps.includes(beat.memorySealId)) return state;
+  return {
+    ...state,
+    stamps: [...state.stamps, beat.memorySealId],
+  };
+}
+
 export interface HanokEstateScreenProps {
   readonly initialZone?: HanokZoneId;
   readonly initialFloorplanOpen?: boolean;
@@ -133,16 +165,43 @@ export function HanokEstateScreen({
   const [doorActive, setDoorActive] = useState(false);
   const [realWeather, setRealWeather] = useState<WeatherKind>(initialWeather);
   const [manualWeatherPreview, setManualWeatherPreview] = useState<WeatherKind | null>(null);
-  const [saveState, setSaveState] = useState<V5SaveState>(
-    () => initialState ?? loadOrMigrateV5State(storage),
+  const [selectedBgmTrackId, setSelectedBgmTrackId] = useState<V5BgmTrackId | null>(() =>
+    getActiveBgmTrackId(),
   );
-  const [activeStoryBeat, setActiveStoryBeat] = useState<StoryBeat | null>(() => {
-    const initialSeed = initialState ?? loadOrMigrateV5State(storage);
-    return advanceStory(initialSeed, Date.now(), entitlements).beat;
+  const [activeWeatherStems, setActiveWeatherStems] = useState<readonly WeatherKind[]>(() => [
+    initialWeather,
+  ]);
+  const [initialStoryBootstrap] = useState(() => {
+    const seed = initialState ?? loadOrMigrateV5State(storage);
+    const beat = advanceStory(seed, Date.now(), entitlements).beat;
+    const syncedSeed =
+      resolveInitialSheet(initialPanel) === 'story'
+        ? syncVisibleStoryBeatSeal(seed, beat)
+        : seed;
+    return { seed: syncedSeed, beat, needsInitialStampPersist: syncedSeed !== seed };
   });
+  const [saveState, setSaveState] = useState<V5SaveState>(initialStoryBootstrap.seed);
+  const [activeStoryBeat, setActiveStoryBeat] = useState<StoryBeat | null>(
+    initialStoryBootstrap.beat,
+  );
   const [whisper, setWhisper] = useState<string | null>(null);
 
   const displayWeather = getDisplayWeather(realWeather, manualWeatherPreview);
+
+  // M-1: Hoisted Hanok audio lifecycle — BGM & weather stems keep playing across sheet close & room walks,
+  // and dispose cleanly ONLY when unmounting HanokEstateScreen (e.g. returning to Classic mode).
+  useEffect(() => {
+    return () => {
+      disposeHanokEstateAudio();
+    };
+  }, []);
+
+  // L-2: Persist initial story-modal milestone seal sync when opened directly via initialPanel='story'
+  useEffect(() => {
+    if (initialStoryBootstrap.needsInitialStampPersist && storage) {
+      saveV5State(storage, initialStoryBootstrap.seed);
+    }
+  }, [initialStoryBootstrap, storage]);
 
   // H-05: Sync keyless Open-Meteo real weather when city coordinates are provided
   useEffect(() => {
@@ -160,12 +219,32 @@ export function HanokEstateScreen({
     (updater: (prev: V5SaveState) => V5SaveState) => {
       setSaveState((prev) => {
         const next = updater(prev);
+        if (next === prev) return prev;
         if (storage) saveV5State(storage, next);
         return next;
       });
     },
     [storage],
   );
+
+  const handleSelectBgmTrack = useCallback(
+    (trackId: V5BgmTrackId | null) => {
+      if (trackId === null) {
+        stopBgmTrack();
+        setSelectedBgmTrackId(null);
+        return;
+      }
+      if (!canPlayBgmTrack(trackId, entitlements)) return;
+      setSelectedBgmTrackId(trackId);
+      void playBgmTrack(trackId, entitlements);
+    },
+    [entitlements],
+  );
+
+  const handleOpenStory = useCallback(() => {
+    updateSaveState((prev) => syncVisibleStoryBeatSeal(prev, activeStoryBeat));
+    setActiveSheet('story');
+  }, [activeStoryBeat, updateSaveState]);
 
   const navigateTo = useCallback(
     (target: HanokZoneId) => {
@@ -357,7 +436,7 @@ export function HanokEstateScreen({
           accessibilityRole="button"
           accessibilityLabel={HANOK_LEXICON.storyAdvanceA11y}
           hitSlop={4}
-          onPress={() => setActiveSheet('story')}
+          onPress={handleOpenStory}
           style={styles.actionChip}
         >
           <Text style={styles.actionChipText} maxFontSizeMultiplier={1.4}>
@@ -429,7 +508,7 @@ export function HanokEstateScreen({
             accessibilityRole="button"
             accessibilityLabel={HANOK_LEXICON.storyAdvanceA11y}
             hitSlop={4}
-            onPress={() => setActiveSheet('story')}
+            onPress={handleOpenStory}
             style={styles.actionChip}
           >
             <Text style={styles.actionChipText} maxFontSizeMultiplier={1.35}>
@@ -751,11 +830,14 @@ export function HanokEstateScreen({
                     testID={`story-outing-postcard-${activeStoryPostcard.id}`}
                     style={styles.storyPostcardCard}
                   >
-                    <Image
-                      source={activeStoryPostcard.source}
-                      resizeMode="cover"
-                      style={styles.storyPostcardImage}
-                    />
+                    <View style={styles.storyPostcardFrame}>
+                      <Image
+                        testID="story-outing-postcard-image"
+                        source={activeStoryPostcard.source}
+                        resizeMode="contain"
+                        style={styles.storyPostcardImage}
+                      />
+                    </View>
                     <Text style={styles.storySealBadge} maxFontSizeMultiplier={1.3}>
                       {HANOK_LEXICON.outingPostcardHeading}
                     </Text>
@@ -870,7 +952,13 @@ export function HanokEstateScreen({
                 contentContainerStyle={styles.sheetScrollContent}
               >
                 {activeSheet === 'mixer' && (
-                  <AudioMixerSheet entitlements={entitlements} initialWeatherStems={[displayWeather]} />
+                  <AudioMixerSheet
+                    entitlements={entitlements}
+                    selectedTrackId={selectedBgmTrackId}
+                    onSelectTrack={handleSelectBgmTrack}
+                    initialWeatherStems={activeWeatherStems}
+                    onChangeWeatherStems={setActiveWeatherStems}
+                  />
                 )}
                 {activeSheet === 'routine' && (
                   <RoutinePlaque
@@ -1268,10 +1356,19 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#D4C2A8',
   },
-  storyPostcardImage: {
+  storyPostcardFrame: {
     width: '100%',
-    height: 180,
-    borderRadius: 10,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 4,
+  },
+  storyPostcardImage: {
+    width: 198,
+    maxWidth: '100%',
+    aspectRatio: 9 / 16,
+    maxHeight: 360,
+    borderRadius: 12,
+    alignSelf: 'center',
   },
   storyFallbackPreviewWrap: {
     width: '100%',

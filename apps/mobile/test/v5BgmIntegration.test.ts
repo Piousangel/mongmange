@@ -1,16 +1,39 @@
 import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
+import React from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('react-native', () => ({
-  Image: 'img',
-  View: 'div',
-  Text: 'span',
-  Pressable: 'button',
-  StyleSheet: { create: <T,>(s: T) => s },
-}));
+const { renderToStaticMarkup } = createRequire(import.meta.url)('react-dom/server') as {
+  renderToStaticMarkup: (element: React.ReactElement) => string;
+};
+
+vi.mock('react-native', () => {
+  const mk =
+    (tag: string) =>
+    ({ children, testID, style, ...rest }: Record<string, unknown>) => {
+      const a11yState = rest.accessibilityState as { selected?: boolean; disabled?: boolean } | undefined;
+      return React.createElement(
+        tag,
+        {
+          'data-testid': testID as string | undefined,
+          'data-selected': a11yState?.selected !== undefined ? String(a11yState.selected) : undefined,
+          'data-disabled': a11yState?.disabled !== undefined ? String(a11yState.disabled) : undefined,
+          style: Array.isArray(style) ? Object.assign({}, ...style.filter(Boolean)) : (style as React.CSSProperties),
+        },
+        children as React.ReactNode,
+      );
+    };
+  return {
+    Image: mk('img'),
+    View: mk('div'),
+    Text: mk('span'),
+    Pressable: mk('button'),
+    StyleSheet: { create: <T,>(s: T) => s },
+  };
+});
 
 vi.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 44, bottom: 34, left: 0, right: 0 }),
@@ -39,7 +62,7 @@ import {
 } from '../src/audio/v5FoleyRegistry';
 import { V5_STATIC_CDN_SLOTS, getEntitlementState } from '../src/v5/entitlements';
 import { containsObscureHanja } from '../src/v5/lexicon';
-import { V5_BGM_TRACKS } from '../src/v5/components/AudioMixerSheet';
+import { AudioMixerSheet, V5_BGM_TRACKS } from '../src/v5/components/AudioMixerSheet';
 
 const MOBILE_ROOT = path.resolve(__dirname, '..');
 const REPO_ROOT = path.resolve(MOBILE_ROOT, '../..');
@@ -272,11 +295,109 @@ describe('v5.0 Phase 2 Commit 1 (item:879) — Sarang Gramophone 6-Track Hanok B
     expect(getActiveBgmTrackId()).toBeNull();
     expect(events).toEqual(['create:1', 'dispose:1', 'create:2', 'dispose:2', 'create:3', 'dispose:3']);
 
-    // AudioMixerSheet must bind canon tracks and call stopBgmTrack on unmount
+    // AudioMixerSheet must bind canon tracks and NEVER stop BGM/stems on sheet unmount (M-1)
     const mixerSrc = readFileSync(path.join(MOBILE_ROOT, 'src/v5/components/AudioMixerSheet.tsx'), 'utf8');
     expect(mixerSrc).toContain('playBgmTrack');
     expect(mixerSrc).toContain('stopBgmTrack');
     expect(V5_BGM_TRACKS.map((t) => t.id)).toEqual([...V5_BGM_TRACK_IDS]);
+  });
+
+  it('M-1: keeps BGM & ambient stems playing after AudioMixerSheet closes, syncs active track on reopen, and cleans up ONLY on HanokEstateScreen unmount', async () => {
+    const freeEnt = getEntitlementState({});
+    let livePlayers = 0;
+
+    setBgmRuntimeAdapters({
+      configureAudioSession: async () => true,
+      createManagedPlayer: () => {
+        livePlayers += 1;
+        return {
+          setVolume: () => undefined,
+          dispose: () => {
+            livePlayers -= 1;
+          },
+        };
+      },
+    });
+
+    // 1) User starts track 2 in Sarangbang gramophone
+    expect(await playBgmTrack('bgm_02_eaves_rain_tea', freeEnt)).toBe(true);
+    expect(getActiveBgmTrackId()).toBe('bgm_02_eaves_rain_tea');
+    expect(livePlayers).toBe(1);
+
+    // 2) AudioMixerSheet MUST NOT dispose BGM/ambient stems in its own unmount useEffect
+    const mixerSrc = readFileSync(path.join(MOBILE_ROOT, 'src/v5/components/AudioMixerSheet.tsx'), 'utf8');
+    expect(mixerSrc).not.toMatch(/useEffect\s*\([\s\S]*?stopBgmTrack\s*\(/);
+    expect(mixerSrc).not.toMatch(/useEffect\s*\([\s\S]*?stopAllAmbientStems\s*\(/);
+
+    // 3) HanokEstateScreen MUST hoist selectedBgmTrackId + unmount cleanup (stopBgmTrack + stopAllAmbientStems)
+    const estateSrc = readFileSync(path.join(MOBILE_ROOT, 'src/v5/HanokEstateScreen.tsx'), 'utf8');
+    expect(estateSrc).toContain('selectedBgmTrackId');
+    expect(estateSrc).toContain('disposeHanokEstateAudio');
+    expect(estateSrc).toContain('stopBgmTrack');
+    expect(estateSrc).toContain('stopAllAmbientStems');
+
+    // 4) Reopening AudioMixerSheet while bgm_02 is playing MUST highlight bgm_02 (not reset to bgm_01!)
+    const reopenHtml = renderToStaticMarkup(
+      React.createElement(AudioMixerSheet, {
+        entitlements: freeEnt,
+      }),
+    );
+    expect(reopenHtml).toMatch(/data-testid="mixer-bgm-bgm_02_eaves_rain_tea"[^>]*data-selected="true"/);
+    expect(reopenHtml).toMatch(/data-testid="mixer-bgm-bgm_01_daecheong_morning"[^>]*data-selected="false"/);
+    expect(reopenHtml).toContain('data-testid="mixer-bgm-stop"');
+
+    // 5) BGM stays alive while roaming other rooms until explicit stop or leaving HanokEstateScreen
+    expect(getActiveBgmTrackId()).toBe('bgm_02_eaves_rain_tea');
+    expect(livePlayers).toBe(1);
+    expect(stopBgmTrack()).toBe(true);
+    expect(livePlayers).toBe(0);
+    expect(getActiveBgmTrackId()).toBeNull();
+  });
+
+  it('L-1: re-syncs mixer mute/volume changes made during async player creation and aborts stale session before creating player', async () => {
+    const freeEnt = getEntitlementState({});
+    let resolveSession!: (v: boolean) => void;
+    let resolvePlayer!: (h: { setVolume: (v: number) => void; dispose: () => void }) => void;
+    const setVolumeCalls: number[] = [];
+    let createCalls = 0;
+
+    setBgmRuntimeAdapters({
+      configureAudioSession: () =>
+        new Promise<boolean>((resolve) => {
+          resolveSession = resolve;
+        }),
+      createManagedPlayer: () => {
+        createCalls += 1;
+        return new Promise((resolve) => {
+          resolvePlayer = resolve;
+        });
+      },
+    });
+
+    // Case A: User mutes bgm channel while native player creation is still awaiting
+    const playPromise = playBgmTrack('bgm_01_daecheong_morning', freeEnt);
+    resolveSession(true);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(createCalls).toBe(1);
+
+    setChannelMuted('bgm', true);
+    resolvePlayer({
+      setVolume: (v) => setVolumeCalls.push(v),
+      dispose: () => undefined,
+    });
+    expect(await playPromise).toBe(true);
+    expect(setVolumeCalls[setVolumeCalls.length - 1]).toBe(0);
+
+    // Case B: Rapid stop/switch while configureAudioSession is pending must NOT invoke createManagedPlayer
+    resetBgmPlaybackState();
+    resetMixerState();
+    createCalls = 0;
+    const stalePromise = playBgmTrack('bgm_02_eaves_rain_tea', freeEnt);
+    stopBgmTrack();
+    resolveSession(true);
+    expect(await stalePromise).toBe(false);
+    expect(createCalls).toBe(0);
   });
 
   it('uses 100% Easy Everyday Korean titles (0 obscure Hanja, 0 exclamation marks) across all 6 BGM tracks', () => {
@@ -304,7 +425,18 @@ describe('v5.0 Phase 2 Commit 1 (item:879) — Sarang Gramophone 6-Track Hanok B
         readonly stagedFiles: readonly string[];
         readonly manifestFile: string;
       };
+      isInsideForbiddenBundleRoot?: (outDir: string, rootDir?: string) => boolean;
     };
+
+    // L-3: Boundary check must block apps/mobile/assets and its descendants, but allow sibling apps/mobile/assets-cdn-stage
+    expect(typeof mod.isInsideForbiddenBundleRoot).toBe('function');
+    expect(mod.isInsideForbiddenBundleRoot!(path.join(REPO_ROOT, 'apps/mobile/assets'), REPO_ROOT)).toBe(true);
+    expect(
+      mod.isInsideForbiddenBundleRoot!(path.join(REPO_ROOT, 'apps/mobile/assets/sounds/v5/bgm'), REPO_ROOT),
+    ).toBe(true);
+    expect(
+      mod.isInsideForbiddenBundleRoot!(path.join(REPO_ROOT, 'apps/mobile/assets-cdn-stage'), REPO_ROOT),
+    ).toBe(false);
 
     const verification = mod.verifyV5CdnAudio({ rootDir: REPO_ROOT });
     expect(verification.errors).toEqual([]);

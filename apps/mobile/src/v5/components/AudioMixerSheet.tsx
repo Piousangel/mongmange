@@ -1,9 +1,10 @@
 // v5.0 Sarang Gramophone BGM & 5-Weather Individual ASMR Volume Mixer (H-02 · M-03 · Phase 1c P1-7)
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   V5_BGM_CATALOG,
   canPlayBgmTrack,
+  getActiveBgmTrackId,
   playBgmTrack,
   stopBgmTrack,
   type V5BgmTrackId,
@@ -15,7 +16,6 @@ import {
   setChannelMuted,
   setChannelVolume,
   startAmbientStem,
-  stopAllAmbientStems,
   stopAmbientStem,
   type V5AudioChannel,
   type V5MixerState,
@@ -87,17 +87,24 @@ export function toggleWeatherAsmrStem(
 
 export interface AudioMixerSheetProps {
   readonly entitlements: EntitlementState;
+  readonly selectedTrackId?: V5BgmTrackId | null;
+  readonly onSelectTrack?: (trackId: V5BgmTrackId | null) => void;
   readonly initialWeatherStems?: readonly WeatherKind[];
   readonly onChangeWeatherStems?: (stems: readonly WeatherKind[]) => void;
 }
 
 export function AudioMixerSheet({
   entitlements,
+  selectedTrackId: controlledTrackId,
+  onSelectTrack,
   initialWeatherStems = ['clear'],
   onChangeWeatherStems,
 }: AudioMixerSheetProps) {
   const insets = useSafeInsetsSafe();
-  const [selectedTrackId, setSelectedTrackId] = useState<V5BgmTrackId>(V5_BGM_TRACKS[0]!.id);
+  const [internalTrackId, setInternalTrackId] = useState<V5BgmTrackId | null>(() =>
+    getActiveBgmTrackId(),
+  );
+  const selectedTrackId = controlledTrackId !== undefined ? controlledTrackId : internalTrackId;
   const [activeStems, setActiveStems] = useState<readonly WeatherKind[]>(initialWeatherStems);
   const [stemVolumes, setStemVolumes] = useState<Record<WeatherKind, number>>({
     clear: 0.7,
@@ -108,22 +115,39 @@ export function AudioMixerSheet({
   });
   const [mixer, setMixer] = useState<V5MixerState>(() => getMixerState());
 
-  // Clean up all continuous ambient stems and active BGM loop player on unmount (H-02 · item:879)
-  useEffect(() => {
-    return () => {
-      stopAllAmbientStems();
-      stopBgmTrack();
-    };
-  }, []);
+  // Persistent audio lifecycle (M-1): closing the sheet does NOT stop BGM or ambient stems.
+  // Automatic cleanup is hoisted to HanokEstateScreen unmount; users may stop explicitly below.
+  const handleStopTrack = useCallback(() => {
+    void playFoley('soft_wool_pat', { loop: false });
+    if (onSelectTrack) {
+      onSelectTrack(null);
+      return;
+    }
+    stopBgmTrack();
+    setInternalTrackId(null);
+  }, [onSelectTrack]);
 
   const handleSelectTrack = useCallback(
     (track: V5BgmTrackSlot) => {
       if (!canPlayBgmTrack(track.id, entitlements)) return;
       void playFoley('wind_chime_brass', { loop: false });
-      setSelectedTrackId(track.id);
+      if (selectedTrackId === track.id) {
+        if (onSelectTrack) {
+          onSelectTrack(null);
+        } else {
+          stopBgmTrack();
+          setInternalTrackId(null);
+        }
+        return;
+      }
+      if (onSelectTrack) {
+        onSelectTrack(track.id);
+        return;
+      }
+      setInternalTrackId(track.id);
       void playBgmTrack(track.id, entitlements);
     },
-    [entitlements],
+    [entitlements, onSelectTrack, selectedTrackId],
   );
 
   const handleToggleStem = useCallback(
@@ -192,7 +216,31 @@ export function AudioMixerSheet({
         </View>
       </View>
 
-      {/* Compact 2-column grid displays all 6 BGM tracks with zero vertical truncation */}
+      {/* Compact 2-column grid displays all 6 BGM tracks with explicit stop control (M-1) */}
+      <View style={styles.bgmHeaderRow}>
+        <Text
+          style={styles.sectionHeading}
+          textBreakStrategy="balanced"
+          lineBreakStrategyIOS="hangul-word"
+        >
+          {HANOK_LEXICON.mixerBgmSectionTitle}
+        </Text>
+        {selectedTrackId !== null && (
+          <Pressable
+            testID="mixer-bgm-stop"
+            accessibilityRole="button"
+            accessibilityLabel={HANOK_LEXICON.mixerBgmStopA11y}
+            hitSlop={4}
+            onPress={handleStopTrack}
+            style={styles.bgmStopBtn}
+          >
+            <Text style={styles.bgmStopBtnText} maxFontSizeMultiplier={1.3}>
+              {HANOK_LEXICON.mixerBgmStopLabel}
+            </Text>
+          </Pressable>
+        )}
+      </View>
+
       <View style={styles.bgmGrid}>
         {V5_BGM_TRACKS.map((track) => {
           const locked = track.tier === 'season_pass' && !entitlements.hasFullBgmCatalog;
@@ -371,6 +419,27 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     color: '#4A3623',
+  },
+  bgmHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  bgmStopBtn: {
+    minHeight: 44,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    backgroundColor: '#EFE4D0',
+    borderWidth: 1,
+    borderColor: '#9A744F',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  bgmStopBtnText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#3B2B1B',
   },
   bgmGrid: {
     flexDirection: 'row',

@@ -182,13 +182,19 @@ export function verifyV5CdnAudio({ rootDir = DEFAULT_ROOT, sourceDir = DEFAULT_S
   };
 }
 
+export function isInsideForbiddenBundleRoot(outDir, rootDir = DEFAULT_ROOT) {
+  const absOut = path.resolve(outDir);
+  const forbiddenBundleRoot = path.resolve(rootDir, 'apps/mobile/assets');
+  return absOut === forbiddenBundleRoot || absOut.startsWith(`${forbiddenBundleRoot}${path.sep}`);
+}
+
 export function stageV5CdnAudio({ rootDir = DEFAULT_ROOT, sourceDir = DEFAULT_SOURCE_DIR, outDir }) {
   if (!outDir) {
     throw new Error('stageV5CdnAudio requires outDir');
   }
   const absOut = path.resolve(outDir);
   const forbiddenBundleRoot = path.resolve(rootDir, 'apps/mobile/assets');
-  if (absOut.startsWith(forbiddenBundleRoot)) {
+  if (isInsideForbiddenBundleRoot(absOut, rootDir)) {
     throw new Error(`CDN 스테이징 출력 경로는 앱 번들(${forbiddenBundleRoot}) 바깥이어야 합니다`);
   }
 

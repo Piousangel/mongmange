@@ -350,7 +350,7 @@ export function resetBgmPlaybackState(): void {
 
 async function createNativeBgmPlayer(
   source: BgmAudioSourceInput,
-  opts: { readonly volume: number; readonly loop: boolean },
+  opts: { readonly volume: number; readonly loop: boolean; readonly isStale?: () => boolean },
 ): Promise<ManagedAudioPlayerHandle | null> {
   if (customBgmAdapters?.configureAudioSession) {
     await customBgmAdapters.configureAudioSession();
@@ -358,9 +358,16 @@ async function createNativeBgmPlayer(
     await configureIosAudioSession();
   }
 
+  // Early generation guard right after async audio-session configuration (L-1):
+  // skips creating & immediately disposing a native player on rapid track taps or stop.
+  if (opts.isStale?.()) return null;
+
   if (customBgmAdapters?.createManagedPlayer) {
     try {
-      return await customBgmAdapters.createManagedPlayer(source, opts);
+      return await customBgmAdapters.createManagedPlayer(source, {
+        volume: opts.volume,
+        loop: opts.loop,
+      });
     } catch {
       return null;
     }
@@ -429,6 +436,7 @@ export async function playBgmTrack(
   const handle = await createNativeBgmPlayer(source, {
     volume: effectiveVolume,
     loop: true,
+    isStale: () => myGeneration !== playGeneration,
   });
   if (!handle) return false;
 
@@ -443,5 +451,11 @@ export async function playBgmTrack(
   }
 
   activeBgm = { trackId, handle, baseVolume };
+  // Re-sync latest mixer mute/volume in case channel state changed while awaiting player creation (L-1)
+  try {
+    handle.setVolume(computeEffectiveBgmVolume(baseVolume));
+  } catch {
+    // ignore already-released player
+  }
   return true;
 }

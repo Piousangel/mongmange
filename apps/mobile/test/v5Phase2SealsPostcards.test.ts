@@ -59,11 +59,12 @@ vi.mock('react-native-safe-area-context', () => ({
 vi.mock('react-native', () => {
   const mk =
     (tag: string) =>
-    ({ children, testID, style }: Record<string, unknown>) =>
+    ({ children, testID, style, ...rest }: Record<string, unknown>) =>
       React.createElement(
         tag,
         {
           'data-testid': testID as string | undefined,
+          'data-resize-mode': rest.resizeMode as string | undefined,
           style: Array.isArray(style) ? Object.assign({}, ...style.filter(Boolean)) : (style as React.CSSProperties),
         },
         children as React.ReactNode,
@@ -348,5 +349,72 @@ describe('v5.0 Phase 2 Commit 2 (item:885) — Memory Seals #13~#18 & Gate Outin
     expect(day30Html).toContain('data-testid="story-outing-postcard-postcard_day30_moonlight_banquet"');
     expect(day30Html).toContain('다섯 별 귤탑');
     expect(day30Html).toContain('서른 날 달빛 잔치');
+  });
+
+  it('M-2: renders all 4 delivered 9:16 vertical outing postcards with non-cropped portrait framing (aspectRatio 9/16 + resizeMode="contain", zero height:180 cover crop)', () => {
+    const keyEnt = getEntitlementState({ hanokKey: true });
+
+    for (const day of [10, 14, 18, 30] as const) {
+      const state = {
+        ...migrateV42ToV5({ dayCount: day }),
+        storyProgress: {
+          currentDay: day,
+          completedBeatIds: [],
+          seenBobusangVisit: true,
+          lastAdvanceMs: 0,
+        },
+      };
+      const html = renderToStaticMarkup(
+        React.createElement(HanokEstateScreen, {
+          initialZone: 'maru',
+          initialPanel: 'story',
+          initialState: state,
+          entitlements: keyEnt,
+        }),
+      );
+
+      // Must render dedicated portrait postcard image with resizeMode="contain" & 9:16 aspectRatio (0px crop!)
+      const imgMatch = html.match(/<img[^>]*data-testid="story-outing-postcard-image"[^>]*>/);
+      expect(imgMatch, `Day ${day} must expose story-outing-postcard-image`).not.toBeNull();
+      const imgTag = imgMatch![0];
+      expect(imgTag).toContain('data-resize-mode="contain"');
+      expect(imgTag).not.toContain('data-resize-mode="cover"');
+      expect(imgTag).not.toContain('height:180px');
+      expect(imgTag).toContain('aspect-ratio:0.5625');
+    }
+  });
+
+  it('L-2: syncVisibleStoryBeatSeal records milestone memorySealId consistently when story modal opens and ignores Act I side-loops', async () => {
+    const estateMod = (await import('../src/v5/HanokEstateScreen')) as unknown as {
+      syncVisibleStoryBeatSeal?: (
+        state: ReturnType<typeof migrateV42ToV5>,
+        beat: ReturnType<typeof advanceStory>['beat'],
+      ) => ReturnType<typeof migrateV42ToV5>;
+    };
+    expect(typeof estateMod.syncVisibleStoryBeatSeal).toBe('function');
+
+    const keyEnt = getEntitlementState({ hanokKey: true });
+    const freeEnt = getEntitlementState({ hanokKey: false });
+    const day10Seed = {
+      ...migrateV42ToV5({ dayCount: 10 }),
+      storyProgress: {
+        currentDay: 10,
+        completedBeatIds: [],
+        seenBobusangVisit: true,
+        lastAdvanceMs: 0,
+      },
+    };
+
+    const keyBeat = advanceStory(day10Seed, Date.UTC(2027, 0, 20), keyEnt).beat;
+    const synced = estateMod.syncVisibleStoryBeatSeal!(day10Seed, keyBeat);
+    expect(synced.stamps).toContain('seal_13_hotteok_steam');
+    // Idempotent when already unlocked (returns same state reference -> zero redundant writes)
+    expect(estateMod.syncVisibleStoryBeatSeal!(synced, keyBeat)).toBe(synced);
+
+    // Free Act I side-loop must NOT grant Act II-IV seal
+    const freeBeat = advanceStory(day10Seed, Date.UTC(2027, 0, 20), freeEnt).beat;
+    const freeSynced = estateMod.syncVisibleStoryBeatSeal!(day10Seed, freeBeat);
+    expect(freeSynced).toBe(day10Seed);
+    expect(freeSynced.stamps).not.toContain('seal_13_hotteok_steam');
   });
 });
