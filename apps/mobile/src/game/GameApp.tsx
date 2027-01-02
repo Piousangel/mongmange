@@ -251,7 +251,13 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
   const inkChoiceOn = useFeature('inkChoice');
   const namingOn = useFeature('naming');
   const v5HanokOn = useFeature('v5Hanok');
-  const [v5HanokOpen, setV5HanokOpen] = useState(false);
+  const [v5HanokOpen, setV5HanokOpen] = useState(() => {
+    if (__DEV__ && Platform.OS === 'web' && typeof window !== 'undefined') {
+      const demo = new URLSearchParams(window.location.search).get('demo');
+      if (demo) return false;
+    }
+    return v5HanokOn;
+  });
   // M2 이름 짓기 창. then = 닫힌 뒤 이어서 할 일(A 시점: 이름 → 인장 '탁' → 잠, D-20 개정 줄)
   const [nameSheet, setNameSheet] = useState<{ mode: NameSheetMode; then: 'sleep' | null } | null>(null);
   const { width, height } = useWindowDimensions();
@@ -303,8 +309,9 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
       const demo = new URLSearchParams(window.location.search).get('demo');
       if (demo) return false;
     }
-    return true;
+    return !v5HanokOn;
   });
+  const v5HanokActive = v5HanokOn && v5HanokOpen && !snap.futureSave;
   const [phase1InitialView, setPhase1InitialView] = useState<Phase1ViewMode>('maru');
   const [phase1ActiveView, setPhase1ActiveView] = useState<Phase1ViewMode>('maru');
   const [phase1CrisisTriggered, setPhase1CrisisTriggered] = useState(false);
@@ -985,7 +992,7 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
   // ── 환경음: 낮 = 종이 공기, 밤·아침 물 = 밤 물소리(조수가 다 찬 2400ms 뒤). 엔진이 원하는 환경음을 기억한다 ──
   const prevKind = useRef<Kind>('intro');
   useEffect(() => {
-    if (phase1Open) {
+    if (phase1Open || v5HanokActive) {
       sound.stop('paperAir');
       sound.stop('nightAmbience');
       return;
@@ -1008,7 +1015,7 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
     return () => {
       if (t) clearTimeout(t);
     };
-  }, [kind, developed, phase1Open]);
+  }, [kind, developed, phase1Open, v5HanokActive]);
 
   // 낮 홈을 벗어나면(밤·아침·긋기 전환) 누르고 있던 문지르기·갈기 루프 소리가 남지 않게 멈춘다
   useEffect(() => {
@@ -1027,15 +1034,18 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
     darkFullCover: noteOpen && noteViewerOpen,
   });
   // Dark attic / night sky views (night_ritual, night_slumber, empty_attic, outing, postcard) use light status bar text for CR >= 7:1.
-  const statusBarStyle = phase1Open
-    ? phase1ActiveView === 'night_ritual' ||
-      phase1ActiveView === 'night_slumber' ||
-      phase1ActiveView === 'empty_attic' ||
-      phase1ActiveView === 'outing' ||
-      phase1ActiveView === 'postcard'
-      ? 'light'
-      : 'dark'
-    : baseStatusBarStyle;
+  // v5.0 Hanok Estate default home preserves 'dark' status bar style on warm hanji/daecheongmaru chrome.
+  const statusBarStyle = v5HanokActive
+    ? 'dark'
+    : phase1Open
+      ? phase1ActiveView === 'night_ritual' ||
+        phase1ActiveView === 'night_slumber' ||
+        phase1ActiveView === 'empty_attic' ||
+        phase1ActiveView === 'outing' ||
+        phase1ActiveView === 'postcard'
+        ? 'light'
+        : 'dark'
+      : baseStatusBarStyle;
   useEffect(() => {
     if (phase1Open) {
       setPhase1ActiveView(phase1InitialView);
@@ -1113,7 +1123,7 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
   }, [firstDayNotif]);
 
   // 알림 사전 문구는 Modal이 아닌 덮개 View라 Android 하드웨어 뒤로 가기를 직접 받아 닫는다
-  const notifPromptShown = notifPrompt && kind === 'day' && nameSheet === null && !crisisSession.noteOpen && !noteOpen && !crisisSheetOpen && !wordSheet.open && !inkSheetOpen && cloudOpen === false && !dataOpen && !metricsOpen && !release;
+  const notifPromptShown = notifPrompt && !phase1Open && !v5HanokActive && kind === 'day' && nameSheet === null && !crisisSession.noteOpen && !noteOpen && !crisisSheetOpen && !wordSheet.open && !inkSheetOpen && cloudOpen === false && !dataOpen && !metricsOpen && !release;
   useEffect(() => {
     if (Platform.OS !== 'android' || !notifPromptShown) return;
     const sub = BackHandler.addEventListener('hardwareBackPress', () => {
@@ -1329,7 +1339,7 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
       </View>
     );
   }
-  if (!phase1Open) {
+  if (!phase1Open && !v5HanokActive) {
   if (kind === 'intro') {
     body = (
       <IntroScreen
@@ -1567,7 +1577,7 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
 
   return (
     <View style={[styles.fill, { backgroundColor: PALETTE.day.bg }]}>
-      {!phase1Open && body}
+      {!phase1Open && !v5HanokActive && body}
       {release && <WaterRelease key={release.key} strokeId={release.strokeId} motion={release.motion} />}
       {full && (
         <>
@@ -1839,6 +1849,7 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
         state &&
         !stageAOpen &&
         !phase1Open &&
+        !v5HanokActive &&
         !noteOpen &&
         !wordSheet.open &&
         !inkSheetOpen &&
@@ -1906,7 +1917,7 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
             )}
           </View>
         )}
-      {v5HanokOn && v5HanokOpen && !snap.futureSave && (
+      {v5HanokActive && (
         <View style={styles.stageAHost} testID="gameapp-v5-hanok-host">
           <HanokEstateScreen
             storage={kv}

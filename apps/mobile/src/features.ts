@@ -100,8 +100,8 @@ export const FEATURE_DEFAULTS = {
    * 원격 플래그 키가 아니다(서버·계약·세이브 스키마 무변경).
    */
   supporterStore: false,
-  // ── v5.0 Living 7-Zone Hanok Estate (Phase 1 rollout flag, default OFF to keep v4.2c 100% intact) ──
-  v5Hanok: false,
+  // ── v5.0 Living 7-Zone Hanok Estate (default ON: default launcher home opens v5.0 Daecheongmaru) ──
+  v5Hanok: true,
 } as const;
 
 export type FeatureId = keyof typeof FEATURE_DEFAULTS;
