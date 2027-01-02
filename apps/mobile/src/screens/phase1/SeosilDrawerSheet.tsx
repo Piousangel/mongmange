@@ -2,7 +2,7 @@
 // - Consolidates Memory Archive, Ink Seal Album, Mungsil Cast & Growth, and Dream Postcard into one serene hub.
 // - 100% MIDS tokens, zero box-in-box borders, zero hardcoded colors/durations, >= 44dp touch targets, KO/EN parity.
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View, useWindowDimensions, type LayoutChangeEvent } from 'react-native';
+import { Pressable, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   MIDS_COLORS,
@@ -43,6 +43,7 @@ import {
   useSafeAnimatedStyle,
   useSafeSharedValue,
 } from '../../ui/motion/reanimatedSafe';
+import { useSafeWindowDimensions } from '../../ui/rnRuntimeSafe';
 import { KText, SANS } from '../../ui/type';
 import { MongmangOssIcon, type MongmangOssIconName } from '../../ui/v4/MongmangOssIcons';
 import { PlushPressable } from '../../ui/v4/PlushPressable';
@@ -164,8 +165,9 @@ export function SeosilDrawerSheet({
   );
   const [segmentBarWidth, setSegmentBarWidth] = useState<number>(0);
   const insets = useSafeAreaInsets();
-  const dims = useWindowDimensions();
+  const dims = useSafeWindowDimensions();
   const viewportW = dims.width > 0 ? dims.width : 390;
+  const isLargeFont = dims.fontScale >= 1.5;
   const activeLocale = locale ?? getLocale();
   const midsTheme = getMidsTheme(themeMode);
   const styles = SEOSIL_STYLES_BY_THEME[midsTheme.mode];
@@ -297,7 +299,12 @@ export function SeosilDrawerSheet({
             {tIn(activeLocale, 'phase1.seosil.title')}
           </KText>
           <View style={styles.summaryPill}>
-            <KText style={styles.summaryText} numberOfLines={1} testID="v3-seosil-summary">
+            <KText
+              style={styles.summaryText}
+              numberOfLines={isLargeFont ? 2 : 1}
+              maxFontSizeMultiplier={1.35}
+              testID="v3-seosil-summary"
+            >
               {tIn(activeLocale, 'phase1.seosil.summaryLine', {
                 stage: stageLabel,
                 days: displayDays,
@@ -334,21 +341,31 @@ export function SeosilDrawerSheet({
               accessibilityLabel={label}
               testID={tab.testID}
             >
-              <MongmangOssIcon
-                name={tab.iconName}
-                weight={isSelected ? 'fill' : 'regular'}
-                size={22}
-                color={
-                  isSelected
-                    ? midsTheme.colors.ink.primary.hex
-                    : midsTheme.colors.ink.muted.hex
-                }
-                testID={`v4-seosil-tab-icon-${tab.id}`}
-              />
+              <View
+                style={styles.segmentIconWrap}
+                collapsable={false}
+                testID={`v42-seosil-tab-icon-wrap-${tab.id}`}
+              >
+                <MongmangOssIcon
+                  name={tab.iconName}
+                  weight={isSelected ? 'fill' : 'regular'}
+                  size={22}
+                  color={
+                    isSelected
+                      ? midsTheme.colors.ink.primary.hex
+                      : midsTheme.colors.ink.muted.hex
+                  }
+                  testID={`v4-seosil-tab-icon-${tab.id}`}
+                />
+              </View>
               <View style={styles.segmentLabelRow}>
                 <KText
                   style={[styles.segmentText, isSelected && styles.segmentTextActive]}
                   numberOfLines={1}
+                  maxFontSizeMultiplier={1.35}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.8}
+                  testID={`v42-seosil-tab-label-${tab.id}`}
                 >
                   {label}
                 </KText>
@@ -451,15 +468,15 @@ export function SeosilDrawerSheet({
             onBackToMaru={onClose}
           />
         )}
-        {/* P1-9: Soft bottom fade above fixed footer prevents half-sliced text noise */}
+        {/* P1-9 / R2-P2-3: Soft 44dp bottom fade above fixed footer prevents half-sliced text noise */}
         <SmoothScrimGradient
           direction="bottom-to-top"
           color={midsTheme.colors.surface.paper.hex}
-          fromOpacity={0.96}
+          fromOpacity={1}
           toOpacity={0}
           stopCount={16}
           width={viewportW}
-          height={28}
+          height={44}
           style={styles.contentBottomFade}
           testID="v42-seosil-content-bottom-fade"
         />
@@ -595,24 +612,36 @@ function createSeosilStyles(mode: MidsThemeMode) {
     segmentRow: {
       position: 'relative',
       flexDirection: 'row',
-      alignItems: 'center',
+      alignItems: 'stretch',
       marginHorizontal: MIDS_SPACING.lg,
       paddingBottom: 6,
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: c.border.hairline.hex,
+      overflow: 'visible',
     },
     segmentBtn: {
       flex: 1,
+      minWidth: 0,
       minHeight: MIDS_SPACING.touchMin + 6,
       justifyContent: 'center',
       alignItems: 'center',
       paddingTop: MIDS_SPACING.xxs,
+      overflow: 'visible',
     },
     segmentBtnContent: {
       flexDirection: 'column',
       alignItems: 'center',
       justifyContent: 'center',
       gap: 4,
+      overflow: 'visible',
+    },
+    segmentIconWrap: {
+      width: 24,
+      height: 24,
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexShrink: 0,
+      overflow: 'visible',
     },
     segmentLabelRow: {
       flexDirection: 'row',
@@ -652,7 +681,7 @@ function createSeosilStyles(mode: MidsThemeMode) {
       left: 0,
       right: 0,
       bottom: 0,
-      height: 28,
+      height: 44,
       zIndex: 4,
     },
     footerStrip: {

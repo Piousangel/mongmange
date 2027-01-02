@@ -2,6 +2,7 @@
 // - Renders Phase C empty outing attic diorama (with Phase B 3D WebP fallback), clock-clamped HH:MM timer,
 //   gentle "postcard will arrive" note, and non-pushy M-E07 in-app banner when notification permission is denied.
 // - 100% MIDS tokens, zero raw colors/durations, zero Hangul literals (i18n-static compliant).
+import { useEffect } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -24,7 +25,11 @@ import {
   getPhaseCLivingDioramaLayers,
   sharedPhaseCAssetCache,
 } from '../../ui/motion/phaseCLivingAssets';
-import { getSafeStatusBar } from '../../ui/rnRuntimeSafe';
+import {
+  getSafeExpoStatusBar,
+  getSafeStatusBar,
+  setSafeStatusBarStyle,
+} from '../../ui/rnRuntimeSafe';
 import { KText, SANS, SERIF, track } from '../../ui/type';
 import { MongmangOssIcon } from '../../ui/v4/MongmangOssIcons';
 import { SmoothScrimGradient } from '../../ui/v4/SmoothScrimGradient';
@@ -77,9 +82,19 @@ export function OutingEmptyAtticView({
   const emptyAsset = sharedPhaseCAssetCache.get('maru_empty_outing_9x16');
   const isReadyToClaim = remainingMs <= 0;
   const SafeStatusBar = getSafeStatusBar();
+  const SafeExpoStatusBar = getSafeExpoStatusBar();
+
+  // R2-P1-1: Ensure pure-white Android edge-to-edge status bar icons over dark empty attic (CR >= 10:1)
+  useEffect(() => {
+    setSafeStatusBarStyle('light-content', true);
+    return () => {
+      setSafeStatusBarStyle('dark-content', true);
+    };
+  }, []);
 
   return (
     <View style={styles.root} testID="v42-empty-outing-attic">
+      {SafeExpoStatusBar && <SafeExpoStatusBar style="light" />}
       {SafeStatusBar && (
         <SafeStatusBar barStyle="light-content" translucent backgroundColor="transparent" />
       )}

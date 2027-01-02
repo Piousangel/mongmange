@@ -25,6 +25,11 @@ import {
   resolvePhaseCLivingAsset,
   resolvePhaseCSealMiniSourceBySealId,
 } from '../ui/motion/phaseCLivingAssets';
+import {
+  getSafeExpoStatusBar,
+  getSafeStatusBar,
+  setSafeStatusBarStyle,
+} from '../ui/rnRuntimeSafe';
 import { KText, SANS, SERIF, track } from '../ui/type';
 import {
   V42_NICKNAME_MAX_CHARS,
@@ -187,6 +192,20 @@ export function FirstMeetingScrollOverlay({
   const activePalette = FIRST_MEETING_PALETTES_BY_THEME[effectiveThemeMode];
   const styles = FIRST_MEETING_STYLES_BY_THEME[effectiveThemeMode];
   const wasActiveSessionRef = useRef<boolean>(!quiet && !currentState.completed);
+  const SafeStatusBar = getSafeStatusBar();
+  const SafeExpoStatusBar = getSafeExpoStatusBar();
+
+  // R2-P1-1: Ensure pure-white status bar icons over Step 1 dark 2300K attic and restore dark icons afterward
+  useEffect(() => {
+    if (isDarkLanternStep && !quiet) {
+      setSafeStatusBarStyle('light-content', true);
+      return () => {
+        setSafeStatusBarStyle('dark-content', true);
+      };
+    }
+    setSafeStatusBarStyle('dark-content', true);
+    return () => undefined;
+  }, [isDarkLanternStep, quiet]);
 
   // Sync choreographer outside render body (React 19 StrictMode safe)
   useEffect(() => {
@@ -824,6 +843,12 @@ export function FirstMeetingScrollOverlay({
       accessibilityLabel={tIn(activeLocale, 'phase8.onboarding.scrollA11y')}
       testID="phase3-onboarding-overlay"
     >
+      {isDarkLanternStep && !quiet && SafeExpoStatusBar && (
+        <SafeExpoStatusBar style="light" />
+      )}
+      {isDarkLanternStep && !quiet && SafeStatusBar && (
+        <SafeStatusBar barStyle="light-content" translucent backgroundColor="transparent" />
+      )}
       <ScrollView
         style={styles.overlayScroll}
         contentContainerStyle={[

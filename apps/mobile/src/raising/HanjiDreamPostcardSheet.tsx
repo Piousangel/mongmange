@@ -699,7 +699,7 @@ export function HanjiDreamPostcardSheet({
 
             {orderedUnlockedSeals.map((spec) => {
               const selected = !useDefaultMark && effectiveSelectedSealId === spec.id;
-              const label = `${spec.glyph} ${getInkSealTitle(spec, activeLocale)}`;
+              const label = `${getInkSealTitle(spec, activeLocale)} (${spec.glyph})`;
               return (
                 <Pressable
                   key={spec.id}

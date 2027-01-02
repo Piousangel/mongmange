@@ -19,7 +19,7 @@ import { getSkiaRuntime } from './skiaRuntimeSafe';
 export const SMOOTH_SCRIM_MIN_STOPS = 16 as const;
 export const SMOOTH_SCRIM_MAX_DELTA = 0.058 as const;
 
-export type SmoothScrimDirection = 'top-to-bottom' | 'bottom-to-top';
+export type SmoothScrimDirection = 'top-to-bottom' | 'bottom-to-top' | 'right-to-left';
 
 export interface SmoothScrimStop {
   readonly position: number;
@@ -113,7 +113,12 @@ export function buildCssSmoothScrimGradient(
   direction: SmoothScrimDirection,
   stops: readonly SmoothScrimStop[],
 ): string {
-  const dir = direction === 'bottom-to-top' ? 'to top' : 'to bottom';
+  const dir =
+    direction === 'bottom-to-top'
+      ? 'to top'
+      : direction === 'right-to-left'
+        ? 'to left'
+        : 'to bottom';
   const stopList = stops
     .map((s) => `${s.color} ${(s.position * 100).toFixed(1)}%`)
     .join(', ');
@@ -189,8 +194,18 @@ export function SmoothScrimGradient({
   const skiaRuntime = getSkiaRuntime();
   if (skiaRuntime && renderW > 0 && renderH > 0) {
     const { Canvas, Rect, LinearGradient, vec } = skiaRuntime;
-    const startPt = direction === 'bottom-to-top' ? vec(0, renderH) : vec(0, 0);
-    const endPt = direction === 'bottom-to-top' ? vec(0, 0) : vec(0, renderH);
+    const startPt =
+      direction === 'bottom-to-top'
+        ? vec(0, renderH)
+        : direction === 'right-to-left'
+          ? vec(renderW, 0)
+          : vec(0, 0);
+    const endPt =
+      direction === 'bottom-to-top'
+        ? vec(0, 0)
+        : direction === 'right-to-left'
+          ? vec(0, 0)
+          : vec(0, renderH);
     const colors = stops.map((s) => s.color);
     const positions = stops.map((s) => s.position);
 

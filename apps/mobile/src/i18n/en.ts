@@ -1389,7 +1389,7 @@ export const en: Messages = {
   'phase9.postcard.surfaceLight': 'Daylight Paper',
   'phase9.postcard.surfaceDark': 'Moonlit Ink',
   'phase9.postcard.sealSection': 'Gathered Ink Seals',
-  'phase9.postcard.defaultMarkChip': '{glyph} Hanji Mark',
+  'phase9.postcard.defaultMarkChip': 'Hanji Mark ({glyph})',
   'phase9.postcard.whisperSection': 'Warm Mungsil Whisper',
   'phase9.postcard.replayEnvelope': 'Unfold Envelope Again',
   'phase9.postcard.replayEnvelopeA11y': 'Replay hanji envelope unfold preview',

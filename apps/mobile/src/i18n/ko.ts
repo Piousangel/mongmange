@@ -1389,7 +1389,7 @@ export const ko = {
   'phase9.postcard.surfaceLight': '낮 한지',
   'phase9.postcard.surfaceDark': '달빛 먹지',
   'phase9.postcard.sealSection': '모인 낙관 도장',
-  'phase9.postcard.defaultMarkChip': '{glyph} 한지 방점',
+  'phase9.postcard.defaultMarkChip': '한지 방점 ({glyph})',
   'phase9.postcard.whisperSection': '뭉실단 따뜻한 한 마디',
   'phase9.postcard.replayEnvelope': '봉투 다시 펼치기',
   'phase9.postcard.replayEnvelopeA11y': '한지 봉투 펼침 연출 다시 보기',

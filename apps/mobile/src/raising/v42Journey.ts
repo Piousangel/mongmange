@@ -947,8 +947,20 @@ export function parseV42QaDeepLink(rawUrl: string | null | undefined): V42QaDeep
   const stageModal: 2 | 3 | null = rawStageModal === 3 ? 3 : rawStageModal === 2 ? 2 : null;
 
   const rawOnboarding = q.get('onboarding');
+  const rawStep = q.get('step');
   const onboarding = rawOnboarding === '1' || rawOnboarding === '0' || rawOnboarding === '2' || rawOnboarding === 'true';
-  const onboardingStep: 0 | 1 | 2 = rawOnboarding === '2' ? 2 : rawOnboarding === '1' ? 1 : 0;
+  const onboardingStep: 0 | 1 | 2 =
+    rawStep === '2'
+      ? 2
+      : rawStep === '1'
+        ? 1
+        : rawStep === '0'
+          ? 0
+          : rawOnboarding === '2'
+            ? 2
+            : rawOnboarding === '1'
+              ? 1
+              : 0;
 
   const rawTabParam = q.get('seosilTab') ?? 'memory';
   const rawTab = rawTabParam === 'postcards' ? 'postcard' : rawTabParam;
@@ -998,4 +1010,22 @@ export function parseV42QaDeepLink(rawUrl: string | null | undefined): V42QaDeep
     notifDenied,
     absenceDays,
   };
+}
+
+/** R2-P1-1: Single source of truth for light/dark Expo StatusBar icons across all QA capture routes. */
+export function resolveQaCaptureStatusBarStyle(
+  params: V42QaDeepLinkParams,
+): 'light' | 'dark' {
+  if (
+    params.view === 'night_ritual' ||
+    params.view === 'night_slumber' ||
+    params.view === 'empty_attic' ||
+    params.view === 'outing' ||
+    params.view === 'postcard' ||
+    params.tod === 'night' ||
+    (params.onboarding && params.onboardingStep === 0)
+  ) {
+    return 'light';
+  }
+  return 'dark';
 }

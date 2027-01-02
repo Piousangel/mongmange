@@ -745,7 +745,7 @@ export function NightInkstoneRitualView({
 
         <KText
           style={[styles.eveningContextText, { color: theme.colors.ink.secondary.hex }]}
-          numberOfLines={1}
+          numberOfLines={2}
           testID="phase2-evening-context"
         >
           {eveningPrompt}

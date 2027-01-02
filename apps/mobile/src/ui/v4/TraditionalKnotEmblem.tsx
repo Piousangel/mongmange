@@ -1,11 +1,11 @@
-// Mongmangi v4.2b — 4-Color Traditional Korean Maedeup (Ornament Knot) Vector Emblem (P1-8).
+// Mongmangi v4.2c — 4-Color Traditional Korean Maedeup (Ornament Knot) Native Vector Emblem (P1-8 / R2-P0-1).
 // - Renders 4 distinct traditional knot silhouettes (Amber Teahouse · Celadon Wanderer · Plum Poet · Indigo Stargazer)
-//   using MIDS pigment tokens via Skia runtime (with crisp native View geometric fallback when Skia is unavailable).
+//   using MIDS pigment tokens with pure centered native RN Views (0 Skia Canvas TextureView contention at 2.0x,
+//   0px edge clipping, 100% deterministic centering at 1.0x and 2.0x).
 // - Zero raw hex/rgba, zero magic durations, zero Hangul literals (MIDS & i18n-static compliant).
 import { StyleSheet, View } from 'react-native';
 import { MIDS_RADIUS, getMidsTheme, type MidsThemeMode } from '../../design-system';
 import type { GrowthBranchId } from '../../raising/growthBranching';
-import { getSkiaRuntime } from './skiaRuntimeSafe';
 
 export interface TraditionalKnotEmblemProps {
   readonly branchId: GrowthBranchId;
@@ -13,21 +13,6 @@ export interface TraditionalKnotEmblemProps {
   readonly size?: number;
   readonly testID?: string;
 }
-
-const KNOT_PATHS: Readonly<Record<GrowthBranchId, string>> = {
-  // Maehwa (Amber Teahouse) 4-petal traditional maedeup knot + twin tassels (filled 32x32)
-  amber_teahouse:
-    'M16 3 C18.8 3 20.5 6.4 18.4 9.5 C21.5 7.4 25 9.1 25 12 C25 14.9 21.5 16.6 18.4 14.5 C20.5 17.6 18.8 21 16 21 C13.2 21 11.5 17.6 13.6 14.5 C10.5 16.6 7 14.9 7 12 C7 9.1 10.5 7.4 13.6 9.5 C11.5 6.4 13.2 3 16 3 Z M13 22 L15 22 L14 29 L12 29 Z M17 22 L19 22 L20 29 L18 29 Z',
-  // Gukhwa (Celadon Wanderer) woven diamond chrysanthemum knot + twin tassels (filled 32x32)
-  celadon_wanderer:
-    'M16 3 L25 12 L16 21 L7 12 Z M16 7.5 L11.5 12 L16 16.5 L20.5 12 Z M13.5 22 L15.5 22 L14.5 29 L12.5 29 Z M16.5 22 L18.5 22 L19.5 29 L17.5 29 Z',
-  // Nabi (Plum Poet) traditional butterfly maedeup knot + central tassel (filled 32x32)
-  plum_poet:
-    'M16 11 C12 5 5 7 5 12.5 C5 17 11 18.5 16 15.5 C21 18.5 27 17 27 12.5 C27 7 20 5 16 11 Z M12.5 18.5 C13.5 22 18.5 22 19.5 18.5 L17.5 29 L14.5 29 Z',
-  // Byeol (Indigo Stargazer) 8-point lantern star knot + dual cords (filled 32x32)
-  indigo_stargazer:
-    'M16 3 L18.8 9.2 L25.5 9.2 L20.2 13.4 L22.2 20 L16 16 L9.8 20 L11.8 13.4 L6.5 9.2 L13.2 9.2 Z M13 21.5 L15 21.5 L14 29 L12 29 Z M17 21.5 L19 21.5 L20 29 L18 29 Z',
-};
 
 function resolveKnotColors(branchId: GrowthBranchId, themeMode: MidsThemeMode) {
   const theme = getMidsTheme(themeMode);
@@ -62,62 +47,84 @@ function resolveKnotColors(branchId: GrowthBranchId, themeMode: MidsThemeMode) {
 export function TraditionalKnotEmblem({
   branchId,
   themeMode = 'light',
-  size = 32,
+  size = 30,
   testID,
 }: TraditionalKnotEmblemProps) {
   const palette = resolveKnotColors(branchId, themeMode);
-  const skia = getSkiaRuntime();
   const resolvedTestId = testID ?? `v42-knot-emblem-${branchId}`;
-
-  if (skia && skia.Canvas && skia.Path) {
-    const { Canvas, Path } = skia;
-    return (
-      <View
-        style={[
-          styles.wrap,
-          {
-            width: size,
-            height: size,
-            backgroundColor: palette.bg,
-            borderColor: palette.primary,
-          },
-        ]}
-        testID={resolvedTestId}
-      >
-        <Canvas style={{ width: size, height: size }}>
-          <Path
-            path={KNOT_PATHS[branchId]}
-            color={palette.primary}
-            transform={[{ scale: size / 32 }]}
-          />
-        </Canvas>
-      </View>
-    );
-  }
+  const safeSize = Number.isFinite(size) && size > 0 ? size : 30;
+  const glyphTestId = `v42-knot-glyph-${branchId}`;
 
   return (
     <View
       style={[
         styles.wrap,
         {
-          width: size,
-          height: size,
+          width: safeSize,
+          height: safeSize,
           backgroundColor: palette.bg,
           borderColor: palette.primary,
         },
       ]}
       testID={resolvedTestId}
     >
-      <View
-        style={[
-          styles.fallbackDiamond,
-          {
-            borderColor: palette.primary,
-            backgroundColor: palette.accent,
-          },
-        ]}
-      />
-      <View style={[styles.fallbackCord, { backgroundColor: palette.primary }]} />
+      <View style={styles.glyphStage} testID={glyphTestId}>
+        {branchId === 'amber_teahouse' && (
+          <View style={styles.amberCluster}>
+            <View style={styles.amberRow}>
+              <View style={[styles.amberPetal, { backgroundColor: palette.primary }]} />
+              <View style={[styles.amberPetal, { backgroundColor: palette.primary }]} />
+            </View>
+            <View style={styles.amberRow}>
+              <View style={[styles.amberPetal, { backgroundColor: palette.primary }]} />
+              <View style={[styles.amberPetal, { backgroundColor: palette.primary }]} />
+            </View>
+            <View style={[styles.tasselShort, { backgroundColor: palette.accent }]} />
+          </View>
+        )}
+
+        {branchId === 'celadon_wanderer' && (
+          <View style={styles.centeredStack}>
+            <View
+              style={[
+                styles.celadonOuterDiamond,
+                { borderColor: palette.primary, backgroundColor: palette.bg },
+              ]}
+            >
+              <View style={[styles.celadonInnerDot, { backgroundColor: palette.accent }]} />
+            </View>
+            <View style={[styles.tasselShort, { backgroundColor: palette.primary }]} />
+          </View>
+        )}
+
+        {branchId === 'plum_poet' && (
+          <View style={styles.centeredStack}>
+            <View style={styles.plumWingRow}>
+              <View style={[styles.plumWing, { backgroundColor: palette.primary }]} />
+              <View style={[styles.plumCore, { backgroundColor: palette.accent }]} />
+              <View style={[styles.plumWing, { backgroundColor: palette.primary }]} />
+            </View>
+            <View style={[styles.tasselShort, { backgroundColor: palette.primary }]} />
+          </View>
+        )}
+
+        {branchId === 'indigo_stargazer' && (
+          <View style={styles.centeredStack}>
+            <View style={styles.starStage}>
+              <View style={[styles.starSquare, { backgroundColor: palette.primary }]} />
+              <View
+                style={[
+                  styles.starSquare,
+                  styles.starRotated,
+                  { backgroundColor: palette.primary },
+                ]}
+              />
+              <View style={[styles.starCore, { backgroundColor: palette.bg }]} />
+            </View>
+            <View style={[styles.tasselShort, { backgroundColor: palette.primary }]} />
+          </View>
+        )}
+      </View>
     </View>
   );
 }
@@ -126,21 +133,90 @@ const styles = StyleSheet.create({
   wrap: {
     borderRadius: MIDS_RADIUS.seal,
     borderWidth: 1.5,
+    padding: 0,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
+    flexShrink: 0,
   },
-  fallbackDiamond: {
+  glyphStage: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  centeredStack: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+  },
+  amberCluster: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 1.5,
+  },
+  amberRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 1.5,
+  },
+  amberPetal: {
+    width: 5.5,
+    height: 5.5,
+    borderRadius: MIDS_RADIUS.pill,
+  },
+  celadonOuterDiamond: {
     width: 11,
     height: 11,
-    borderRadius: 3,
-    borderWidth: 1.5,
+    borderRadius: 2,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
     transform: [{ rotate: '45deg' }],
   },
-  fallbackCord: {
+  celadonInnerDot: {
+    width: 4,
+    height: 4,
+    borderRadius: 1,
+  },
+  plumWingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 1,
+  },
+  plumWing: {
+    width: 6,
+    height: 9,
+    borderRadius: MIDS_RADIUS.pill,
+  },
+  plumCore: {
+    width: 3,
+    height: 6,
+    borderRadius: MIDS_RADIUS.pill,
+  },
+  starStage: {
+    width: 12,
+    height: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  starSquare: {
+    position: 'absolute',
+    width: 9,
+    height: 9,
+    borderRadius: 1.5,
+  },
+  starRotated: {
+    transform: [{ rotate: '45deg' }],
+  },
+  starCore: {
+    width: 3.5,
+    height: 3.5,
+    borderRadius: MIDS_RADIUS.pill,
+  },
+  tasselShort: {
     width: 2,
-    height: 7,
-    marginTop: 1,
+    height: 4,
     borderRadius: 1,
   },
 });

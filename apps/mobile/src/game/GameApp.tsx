@@ -1023,10 +1023,11 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
     lightFullCover: nameSheet !== null || wordSheet.cover || (noteOpen && noteTagOpen),
     darkFullCover: noteOpen && noteViewerOpen,
   });
-  // Dark attic / night sky views (night_ritual, night_slumber, outing, postcard) use light status bar text for CR >= 7:1.
+  // Dark attic / night sky views (night_ritual, night_slumber, empty_attic, outing, postcard) use light status bar text for CR >= 7:1.
   const statusBarStyle = phase1Open
     ? phase1ActiveView === 'night_ritual' ||
       phase1ActiveView === 'night_slumber' ||
+      phase1ActiveView === 'empty_attic' ||
       phase1ActiveView === 'outing' ||
       phase1ActiveView === 'postcard'
       ? 'light'

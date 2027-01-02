@@ -562,6 +562,17 @@ export function BojagiOutingView({
               );
             })}
           </ScrollView>
+          <SmoothScrimGradient
+            direction="right-to-left"
+            color={midsTheme.colors.surface.floatingScrim.hex}
+            fromOpacity={0.96}
+            toOpacity={0}
+            stopCount={16}
+            width={88}
+            height={48}
+            style={styles.destScrollFade}
+            testID="v42-outing-dest-scroll-fade"
+          />
           <View pointerEvents="none" style={styles.destScrollHintPill} testID="v42-outing-dest-scroll-hint">
             <KText style={styles.destScrollHintText} numberOfLines={1}>
               {tIn(activeLocale, 'v42.outing.destCountHint')}
@@ -1403,6 +1414,7 @@ function createBojagiStyles(mode: MidsThemeMode) {
     destRow: {
       flexDirection: 'row',
       alignItems: 'center',
+      paddingRight: 72,
     },
     destSlotWrap: {
       flex: 1,
@@ -1798,11 +1810,21 @@ function createBojagiStyles(mode: MidsThemeMode) {
     },
     destStripOuter: {
       position: 'relative',
+      overflow: 'hidden',
+    },
+    destScrollFade: {
+      position: 'absolute',
+      right: 0,
+      top: 0,
+      bottom: 0,
+      width: 88,
+      zIndex: 2,
     },
     destScrollHintPill: {
       position: 'absolute',
       right: 6,
       top: 10,
+      zIndex: 3,
       flexDirection: 'row',
       alignItems: 'center',
       gap: 2,

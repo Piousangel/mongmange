@@ -34,6 +34,7 @@ import {
   resolvePhaseBFriendPortraitSource,
   type PhaseBFriendPortraitId,
 } from '../../ui/motion/dioramaR4Assets';
+import { useSafeWindowDimensions } from '../../ui/rnRuntimeSafe';
 import { KText, SANS, SERIF, track } from '../../ui/type';
 import { TraditionalKnotEmblem } from '../../ui/v4/TraditionalKnotEmblem';
 import { getHanjiDepthStyles } from '../phase2/AmbientCraftLayers';
@@ -315,6 +316,8 @@ export function GrowthBranchesView({
           }
       : undefined;
   const activeLocale = locale ?? getLocale();
+  const dims = useSafeWindowDimensions();
+  const isLargeFont = dims.fontScale >= 1.5;
   const midsTheme = getMidsTheme(themeMode);
   const styles = GROWTH_STYLES_BY_THEME[midsTheme.mode];
   const depthStyles = getHanjiDepthStyles(midsTheme.mode);
@@ -408,7 +411,13 @@ export function GrowthBranchesView({
         {/* v4.2 Attic Stage Progress Card (replaces duplicate large Mongmangi portrait) + 5-friend interactive strip */}
         <View style={styles.friezeFrame} testID="phase1-growth-master-frieze">
           <View style={styles.stageProgressCard} testID="v42-attic-stage-progress">
-            <KText style={styles.stageProgressTitle} serif="title" numberOfLines={1}>
+            <KText
+              style={styles.stageProgressTitle}
+              serif="title"
+              numberOfLines={isLargeFont ? 2 : 1}
+              maxFontSizeMultiplier={1.45}
+              testID="v42-stage-progress-title"
+            >
               {tIn(activeLocale, 'v42.seosil.stageProgressTitle', {
                 stage: atticProgress.stage,
                 role: roleTitle,
@@ -422,7 +431,11 @@ export function GrowthBranchesView({
                 ]}
               />
             </View>
-            <KText style={styles.stageProgressSub} numberOfLines={1}>
+            <KText
+              style={styles.stageProgressSub}
+              numberOfLines={isLargeFont ? 2 : 1}
+              maxFontSizeMultiplier={1.45}
+            >
               {stageNextLabel}
             </KText>
           </View>
@@ -461,7 +474,11 @@ export function GrowthBranchesView({
                       accessibilityIgnoresInvertColors
                     />
                   </View>
-                  <KText style={styles.galleryName} numberOfLines={1}>
+                  <KText
+                    style={styles.galleryName}
+                    numberOfLines={1}
+                    maxFontSizeMultiplier={1.35}
+                  >
                     {localizeCastName(castId, activeLocale)}
                   </KText>
                 </Pressable>
@@ -521,7 +538,11 @@ export function GrowthBranchesView({
             );
           })()}
 
-          <KText style={styles.invariantLine} numberOfLines={1} testID="phase1-body-invariant-note">
+          <KText
+            style={styles.invariantLine}
+            numberOfLines={isLargeFont ? 2 : 1}
+            testID="phase1-body-invariant-note"
+          >
             {quiet ? t('phase1.maru.quietLine') : t('phase1.growth.bodyInvariant')}
           </KText>
         </View>
@@ -546,7 +567,7 @@ export function GrowthBranchesView({
               return (
                 <View
                   key={branch.id}
-                  style={styles.branchGridCell}
+                  style={[styles.branchGridCell, isLargeFont && styles.branchGridCellStacked]}
                   testID={`phase1-branch-${branch.id}`}
                 >
                   <View style={styles.branchDotTitleRow}>
@@ -561,7 +582,12 @@ export function GrowthBranchesView({
                       />
                     </View>
                     <View style={[styles.pigmentDot, { backgroundColor: pigmentHex }]} />
-                    <KText style={styles.branchName} serif="title" numberOfLines={1}>
+                    <KText
+                      style={styles.branchName}
+                      serif="title"
+                      numberOfLines={isLargeFont ? 2 : 1}
+                      maxFontSizeMultiplier={1.4}
+                    >
                       {t(BRANCH_SHORT_KEY[branch.id])}
                     </KText>
                   </View>
@@ -591,7 +617,7 @@ export function GrowthBranchesView({
                   ) : atticProgress.stage >= 2 ? (
                     <KText
                       style={styles.stageHintText}
-                      numberOfLines={1}
+                      numberOfLines={isLargeFont ? 2 : 1}
                       testID={`phase1-branch-unlocked-hint-${branch.id}`}
                     >
                       {tIn(activeLocale, 'v42.seosil.knotUnlockedTag')}
@@ -599,7 +625,7 @@ export function GrowthBranchesView({
                   ) : (
                     <KText
                       style={styles.stageHintText}
-                      numberOfLines={1}
+                      numberOfLines={isLargeFont ? 2 : 1}
                       testID={`phase1-branch-stage-hint-${branch.id}`}
                     >
                       {tIn(activeLocale, 'phase1.growth.stage2UnlockHint')}
@@ -888,6 +914,9 @@ function createGrowthStyles(mode: MidsThemeMode) {
       gap: 4,
       paddingVertical: 4,
     },
+    branchGridCellStacked: {
+      width: '100%',
+    },
     branchDotTitleRow: {
       flexDirection: 'row',
       alignItems: 'center',
@@ -1001,12 +1030,12 @@ function createGrowthStyles(mode: MidsThemeMode) {
       justifyContent: 'space-between',
     },
     knotMiniThumbWrap: {
-      width: 24,
-      height: 24,
+      width: 30,
+      height: 30,
       borderRadius: MIDS_RADIUS.seal,
-      overflow: 'hidden',
-      borderWidth: 1,
-      borderColor: colors.border.rim.hex,
+      alignItems: 'center',
+      justifyContent: 'center',
+      overflow: 'visible',
       flexShrink: 0,
     },
     friendPortraitWrap: {

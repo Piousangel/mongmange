@@ -27,6 +27,7 @@ import {
   createPhase1RaisingStore,
   isInkStoneId,
   parseV42QaDeepLink,
+  resolveQaCaptureStatusBarStyle,
   saveFirstMeetingStateSync,
   saveNightRitualEntrySync,
   saveV42JourneyStateSync,
@@ -105,13 +106,7 @@ function Root() {
     return (
       <GestureHandlerRootView style={styles.root}>
         <QaCaptureRoute params={qaLink} />
-        <StatusBar
-          style={
-            qaLink.view === 'night_ritual' || qaLink.view === 'night_slumber' || qaLink.tod === 'night'
-              ? 'light'
-              : 'dark'
-          }
-        />
+        <StatusBar style={resolveQaCaptureStatusBarStyle(qaLink)} />
       </GestureHandlerRootView>
     );
   }
