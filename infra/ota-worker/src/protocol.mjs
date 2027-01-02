@@ -5,9 +5,12 @@
 export const PLATFORMS = Object.freeze(['android', 'ios']);
 export const DEFAULT_ALLOWED_CHANNELS = Object.freeze(['preview', 'production']);
 export const CHANNEL_RE = /^[a-z0-9][a-z0-9-]{0,31}$/;
-export const RUNTIME_VERSION_RE = /^[A-Za-z0-9._+()-]{1,128}$/;
+// [M4] 첫 글자를 영숫자로 제한하고 '..' 경로 세그먼트를 금지
+export const RUNTIME_VERSION_RE = /^[A-Za-z0-9][A-Za-z0-9._+()-]{0,127}$/;
 export const ASSET_HASH_RE = /^[A-Za-z0-9_-]{43}$/;
 export const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// [M1] 단일행 표준 Base64 서명 패턴(개행·비-ASCII 주입으로 인한 SFV 500 크래시 차단)
+export const BASE64_SIGNATURE_RE = /^[A-Za-z0-9+/]+={0,2}$/;
 export const SIGNING_ALG = 'rsa-v1_5-sha256';
 
 /** 매니페스트·204 공통 헤더 (expo-server-defined-headers · expo-manifest-filters 영구 미전송) */
@@ -18,8 +21,12 @@ export const COMMON_HEADERS = Object.freeze({
   'x-content-type-options': 'nosniff',
 });
 
-/** 콘텐츠 해시 불변 에셋 캐시 헤더 */
-export const ASSET_CACHE_CONTROL = 'public, max-age=31536000, immutable';
+/** [C1] 콘텐츠 해시 불변 에셋 캐시 헤더 (no-transform으로 중간 프록시 재압축·변형 차단) */
+export const ASSET_CACHE_CONTROL = 'public, max-age=31536000, immutable, no-transform';
+
+export function isValidRuntimeVersion(rv) {
+  return typeof rv === 'string' && RUNTIME_VERSION_RE.test(rv) && !rv.includes('..');
+}
 
 export function parseAllowedChannels(raw) {
   if (!raw || typeof raw !== 'string') return new Set(DEFAULT_ALLOWED_CHANNELS);
@@ -81,7 +88,6 @@ export function parseSfvDictionary(raw) {
     } else {
       result[key] = true;
     }
-    // 파라미터(;...) 건너뜀
     while (i < n && raw[i] !== ',') i++;
     if (i < n && raw[i] === ',') i++;
   }
@@ -114,19 +120,44 @@ export function negotiateAccept(accept) {
   return best ? best.format : null;
 }
 
-/** Accept-Encoding 우선순위 선택 (br > gzip > raw) */
-export function pickEncoding(acceptEncoding) {
-  if (!acceptEncoding) return null;
-  const accepted = new Set();
+/**
+ * [H2] RFC 9110 Accept-Encoding 정밀 협상:
+ * - q > 0으로 명시 허용된 인코딩만 반환(br 단독 요청이나 gzip;q=0 시 gzip 절대 포함 금지)
+ * - q 내림차순 정렬, 동률 시 br > gzip 우선
+ */
+export function negotiateEncodings(acceptEncoding) {
+  if (!acceptEncoding || typeof acceptEncoding !== 'string') return [];
+  const explicit = new Map();
+  let wildcardQ = 0;
+
   for (const raw of acceptEncoding.split(',')) {
     const [name, ...params] = raw.split(';').map((s) => s.trim().toLowerCase());
+    if (!name) continue;
     const qp = params.find((p) => p.startsWith('q='));
-    if (qp && !(Number(qp.slice(2)) > 0)) continue;
-    if (name) accepted.add(name);
+    const q = qp ? Number(qp.slice(2)) : 1;
+    if (!Number.isFinite(q) || q < 0 || q > 1) continue;
+    if (name === '*') {
+      wildcardQ = q;
+    } else if (name === 'br' || name === 'gzip') {
+      explicit.set(name, q);
+    }
   }
-  if (accepted.has('br')) return 'br';
-  if (accepted.has('gzip')) return 'gzip';
-  return null;
+
+  const scored = [];
+  for (const enc of ['br', 'gzip']) {
+    const q = explicit.has(enc) ? explicit.get(enc) : wildcardQ;
+    if (q > 0) scored.push({ enc, q });
+  }
+  scored.sort((a, b) => {
+    if (b.q !== a.q) return b.q - a.q;
+    return a.enc === 'br' ? -1 : 1;
+  });
+  return scored.map((s) => s.enc);
+}
+
+/** 최고 우선순위 압축 인코딩 1종 반환 (하위 호환) */
+export function pickEncoding(acceptEncoding) {
+  return negotiateEncodings(acceptEncoding)[0] ?? null;
 }
 
 function readHeader(headers, name) {
@@ -149,7 +180,7 @@ export function parseManifestRequest(headers, allowedChannels = new Set(DEFAULT_
     return { ok: false, status: 400, code: 'invalid_platform' };
   }
   const runtimeVersion = readHeader(headers, 'expo-runtime-version');
-  if (!runtimeVersion || !RUNTIME_VERSION_RE.test(runtimeVersion)) {
+  if (!isValidRuntimeVersion(runtimeVersion)) {
     return { ok: false, status: 400, code: 'invalid_runtime_version' };
   }
   const rawChannel = readHeader(headers, 'expo-channel-name');
@@ -191,12 +222,17 @@ export function parseManifestRequest(headers, allowedChannels = new Set(DEFAULT_
   };
 }
 
-/** R2에 저장된 latest.json 레코드가 요청 (채널·플랫폼·런타임)과 서명 원문에 정확히 바인딩되어 있는지 검증 */
+/**
+ * [M1] R2 latest.json 레코드가 요청 (채널·플랫폼·런타임)과 서명 원문에 정확히 바인딩되어 있는지 엄격 검증
+ * - seq 양의 정수 강제
+ * - rollback 시 parameters.commitTime ISO 타임스탬프 강제
+ */
 export function verifyReleaseBinding(record, target) {
   if (!record || typeof record !== 'object') return false;
   if (record.channel !== target.channel) return false;
   if (record.platform !== target.platform) return false;
   if (record.runtimeVersion !== target.runtimeVersion) return false;
+  if (!Number.isInteger(record.seq) || record.seq < 1) return false;
   if (typeof record.body !== 'string' || record.body.length === 0) return false;
   if (record.kind !== 'update' && record.kind !== 'rollback') return false;
 
@@ -219,6 +255,9 @@ export function verifyReleaseBinding(record, target) {
 
   // rollback directive
   if (parsed.type !== 'rollBackToEmbedded') return false;
+  if (typeof parsed.parameters?.commitTime !== 'string' || !Number.isFinite(Date.parse(parsed.parameters.commitTime))) {
+    return false;
+  }
   if (parsed.extra?.channel !== target.channel) return false;
   if (String(record.seq) !== parsed.extra?.seq) return false;
   return true;

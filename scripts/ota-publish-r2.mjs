@@ -1,26 +1,30 @@
 #!/usr/bin/env node
-// 몽망이 키우기 자체 호스팅 Cloudflare R2 OTA 퍼블리셔 CLI (v5.0 Phase 1.5)
-// - `expo export` 산출물 → Expo Updates v1 매니페스트 생성 → gitignored 로컬 RSA 개인키로 RSA-SHA256 서명
+// 몽망이 키우기 자체 호스팅 Cloudflare R2 OTA 퍼블리셔 CLI (v5.0 Phase 1.5 Round 2)
+// - `expo export` 산출물 → Expo Updates v1 매니페스트(또는 `--rollback` 지시) 생성 → 저장소 외부 RSA 개인키로 RSA-SHA256 서명
 // - `--dry-run` 모드: 실제 R2 업로드 0건, 로컬 서명·검증·매니페스트 빌드 라운드트립 검증
 // - 개인키 격리: 저장소 내부 경로(심볼릭 링크 포함) 거부, stdout/stderr/리포트에 개인키 출력 0건
+// - [M3] --expo-config 기본 필수(SESSION_BACKUP_EXCLUDED 등 extra.expoClient 보존), 명시 opt-out(--allow-empty-expo-config) 시에만 생략 허용
+// - [M4] production 채널 *.workers.dev 차단(https://*.mongmang.ink만 허용), runtimeVersion '..' 및 선두 '.' 차단
+// - [L1] --rollback 지시 발행 지원, 실업로드 시 --seq 명시 필수 + R2 업로드 후 재읽기 SHA-256 해시 재검증 후 latest.json 원자 전환
 import { execFileSync } from 'node:child_process';
 import { createHash, createSign, createVerify, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { brotliCompressSync, constants as zlibConstants, gzipSync } from 'node:zlib';
+import { brotliCompressSync, brotliDecompressSync, constants as zlibConstants, gunzipSync, gzipSync } from 'node:zlib';
 import {
   ASSET_CACHE_CONTROL,
   CHANNEL_RE,
+  isValidRuntimeVersion,
   PLATFORMS,
-  RUNTIME_VERSION_RE,
   SIGNING_ALG,
   signatureHeader,
 } from '../infra/ota-worker/src/protocol.mjs';
 
 const DEFAULT_REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const ALLOWED_HOSTS_RE = /(?:^|\.)mongmang\.ink$|^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.workers\.dev$/;
+const OUR_DOMAIN_RE = /(?:^|\.)mongmang\.ink$/;
+const WORKERS_DEV_RE = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.workers\.dev$/;
 
 const MIME_BY_EXT = {
   ttf: 'font/ttf',
@@ -62,6 +66,17 @@ export function assertPrivateKeyOutsideRepo(keyPath, repoRoot = DEFAULT_REPO_ROO
   const rel = path.relative(toReal(repoRoot), toReal(keyPath));
   if (rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel))) {
     throw new Error(`보안 차단: 개인키 경로가 저장소 내부에 있다(${keyPath}) — 저장소 외부 시크릿 경로만 허용`);
+  }
+}
+
+function assertAllowedAssetBaseUrl(assetBaseUrl, channel) {
+  const parsedUrl = new URL(assetBaseUrl);
+  const isOurDomain = OUR_DOMAIN_RE.test(parsedUrl.hostname);
+  const isPreviewWorkersDev = channel === 'preview' && WORKERS_DEV_RE.test(parsedUrl.hostname);
+  if (parsedUrl.protocol !== 'https:' || !(isOurDomain || isPreviewWorkersDev)) {
+    throw new Error(
+      `assetBaseUrl은 https://*.mongmang.ink${channel === 'preview' ? ' (preview는 https://*.workers.dev 포함)' : ''}만 허용: ${assetBaseUrl}`,
+    );
   }
 }
 
@@ -122,16 +137,13 @@ export function buildOtaManifest({
   launch,
   assets,
   assetBaseUrl,
-  expoClient,
+  expoClient = undefined,
 }) {
   if (!CHANNEL_RE.test(channel)) throw new Error(`유효하지 않은 채널: ${channel}`);
-  if (!RUNTIME_VERSION_RE.test(runtimeVersion)) throw new Error(`유효하지 않은 runtimeVersion: ${runtimeVersion}`);
+  if (!isValidRuntimeVersion(runtimeVersion)) throw new Error(`유효하지 않은 runtimeVersion: ${runtimeVersion}`);
   if (!Number.isInteger(seq) || seq < 1) throw new Error(`seq는 1 이상의 정수여야 한다: ${seq}`);
 
-  const parsedUrl = new URL(assetBaseUrl);
-  if (parsedUrl.protocol !== 'https:' || !ALLOWED_HOSTS_RE.test(parsedUrl.hostname)) {
-    throw new Error(`assetBaseUrl은 https://*.mongmang.ink 또는 https://*.workers.dev만 허용: ${assetBaseUrl}`);
-  }
+  assertAllowedAssetBaseUrl(assetBaseUrl, channel);
   const base = assetBaseUrl.replace(/\/+$/, '');
 
   const toAssetEntry = (item) => ({
@@ -227,6 +239,7 @@ export async function createR2ReleaseBundle({
   for (const file of allFiles) {
     objects.push({
       key: `assets/${file.hash}`,
+      expectedHash: file.hash,
       body: file.body,
       contentType: file.contentType,
       cacheControl: ASSET_CACHE_CONTROL,
@@ -243,6 +256,7 @@ export async function createR2ReleaseBundle({
     if (worthCompressing(file.body, br)) {
       objects.push({
         key: `assets/${file.hash}.br`,
+        expectedHash: file.hash,
         body: new Uint8Array(br),
         contentType: file.contentType,
         cacheControl: ASSET_CACHE_CONTROL,
@@ -254,6 +268,7 @@ export async function createR2ReleaseBundle({
     if (worthCompressing(file.body, gz)) {
       objects.push({
         key: `assets/${file.hash}.gz`,
+        expectedHash: file.hash,
         body: new Uint8Array(gz),
         contentType: file.contentType,
         cacheControl: ASSET_CACHE_CONTROL,
@@ -283,6 +298,7 @@ export async function createR2ReleaseBundle({
   const recordBytes = new TextEncoder().encode(JSON.stringify(releaseRecord, null, 2));
   objects.push({
     key: manifestKey,
+    expectedHash: null,
     body: recordBytes,
     contentType: 'application/json; charset=utf-8',
     cacheControl: 'private, max-age=0',
@@ -295,6 +311,7 @@ export async function createR2ReleaseBundle({
     releaseRecord,
     objects,
     summary: {
+      kind: 'update',
       channel,
       platform,
       runtimeVersion,
@@ -309,17 +326,101 @@ export async function createR2ReleaseBundle({
   };
 }
 
+/** [L1] 비상 롤백 지시(rollBackToEmbedded) 서명 번들 생성 */
+export function createR2RollbackBundle({
+  platform,
+  channel,
+  runtimeVersion,
+  seq,
+  privateKeyPem,
+  certificatePem,
+  reason = '',
+  now = new Date(),
+  id = randomUUID(),
+}) {
+  if (!PLATFORMS.includes(platform)) throw new Error(`지원하지 않는 플랫폼: ${platform}`);
+  if (!CHANNEL_RE.test(channel)) throw new Error(`유효하지 않은 채널: ${channel}`);
+  if (!isValidRuntimeVersion(runtimeVersion)) throw new Error(`유효하지 않은 runtimeVersion: ${runtimeVersion}`);
+  if (!Number.isInteger(seq) || seq < 1) throw new Error(`seq는 1 이상의 정수여야 한다: ${seq}`);
+
+  const commitTime = now.toISOString();
+  const body = JSON.stringify({
+    type: 'rollBackToEmbedded',
+    parameters: { commitTime },
+    extra: { seq: String(seq), channel },
+  });
+  const signed = signManifestBody(body, { privateKeyPem, keyId: channel, certificatePem });
+  const manifestKey = `channels/${channel}/${platform}/${runtimeVersion}/latest.json`;
+  const releaseRecord = {
+    schemaVersion: 1,
+    kind: 'rollback',
+    id,
+    channel,
+    platform,
+    runtimeVersion,
+    seq,
+    createdAt: commitTime,
+    reason: String(reason).slice(0, 200),
+    body,
+    signature: signed.signature,
+    keyId: signed.keyId,
+    alg: signed.alg,
+    expoSignatureHeader: signed.expoSignatureHeader,
+    assetHashes: [],
+  };
+  const recordBytes = new TextEncoder().encode(JSON.stringify(releaseRecord, null, 2));
+
+  return {
+    manifestKey,
+    releaseRecord,
+    objects: [
+      {
+        key: manifestKey,
+        expectedHash: null,
+        body: recordBytes,
+        contentType: 'application/json; charset=utf-8',
+        cacheControl: 'private, max-age=0',
+        contentEncoding: null,
+      },
+    ],
+    summary: {
+      kind: 'rollback',
+      channel,
+      platform,
+      runtimeVersion,
+      id,
+      seq,
+      manifestKey,
+      assetCount: 0,
+      r2ObjectCount: 1,
+      totalBytes: recordBytes.byteLength,
+      expoSignatureHeader: signed.expoSignatureHeader,
+    },
+  };
+}
+
 function parseCliArgs(argv) {
-  const opts = { dryRun: false, json: false, bucket: 'mongmang-ota', seq: 1 };
+  const opts = {
+    dryRun: false,
+    json: false,
+    rollback: false,
+    allowEmptyExpoConfig: false,
+    bucket: 'mongmang-ota',
+    seqExplicit: false,
+    seq: 1,
+  };
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
     if (arg === '--dry-run') opts.dryRun = true;
     else if (arg === '--json') opts.json = true;
+    else if (arg === '--rollback') opts.rollback = true;
+    else if (arg === '--allow-empty-expo-config') opts.allowEmptyExpoConfig = true;
     else if (arg === '--help' || arg === '-h') opts.help = true;
     else if (arg.startsWith('--')) {
       const key = arg.slice(2);
       const val = argv[++i];
       if (val === undefined) throw new Error(`옵션 값 누락: ${arg}`);
+      if (key === 'seq') opts.seqExplicit = true;
       opts[key] = val;
     } else {
       throw new Error(`알 수 없는 인자: ${arg}`);
@@ -328,12 +429,17 @@ function parseCliArgs(argv) {
   return opts;
 }
 
+/**
+ * [L1] R2 실업로드 + 에셋 재읽기 SHA-256 검증(압축판은 해제 후 대조) 완료 뒤 latest.json 원자적 전환
+ */
 function uploadToR2ViaWrangler(bucket, objects) {
   const stageDir = mkdtempSync(path.join(tmpdir(), 'mong-ota-r2-stage-'));
   try {
-    for (let i = 0; i < objects.length; i++) {
-      const obj = objects[i];
-      const tmpFile = path.join(stageDir, `obj-${i}.bin`);
+    const assetObjects = objects.filter((o) => o.expectedHash !== null);
+    const manifestObjects = objects.filter((o) => o.expectedHash === null);
+
+    const putOne = (obj, idx) => {
+      const tmpFile = path.join(stageDir, `put-${idx}.bin`);
       writeFileSync(tmpFile, obj.body);
       const args = [
         'r2',
@@ -352,7 +458,29 @@ function uploadToR2ViaWrangler(bucket, objects) {
         args.push('--content-encoding', obj.contentEncoding);
       }
       execFileSync('wrangler', args, { stdio: 'inherit' });
-    }
+    };
+
+    // 1) 에셋 먼저 업로드
+    assetObjects.forEach((obj, idx) => putOne(obj, idx));
+
+    // 2) 업로드된 에셋을 R2에서 다시 읽어 SHA-256 해시 검증(압축판은 1회 해제)
+    assetObjects.forEach((obj, idx) => {
+      const verifyFile = path.join(stageDir, `verify-${idx}.bin`);
+      execFileSync('wrangler', ['r2', 'object', 'get', `${bucket}/${obj.key}`, '--file', verifyFile, '--remote'], {
+        stdio: 'pipe',
+      });
+      const fetched = readFileSync(verifyFile);
+      let raw = fetched;
+      if (obj.contentEncoding === 'br') raw = brotliDecompressSync(fetched);
+      else if (obj.contentEncoding === 'gzip') raw = gunzipSync(fetched);
+      const actualHash = sha256Base64Url(raw);
+      if (actualHash !== obj.expectedHash) {
+        throw new Error(`R2 업로드 후 해시 불일치(${obj.key}): expected=${obj.expectedHash} actual=${actualHash}`);
+      }
+    });
+
+    // 3) 모든 에셋 해시 일치 확인 후 latest.json 원자 전환
+    manifestObjects.forEach((obj, idx) => putOne(obj, assetObjects.length + idx));
   } finally {
     rmSync(stageDir, { recursive: true, force: true });
   }
@@ -362,20 +490,23 @@ async function runCli(argv) {
   const opts = parseCliArgs(argv);
   if (opts.help) {
     process.stdout.write(
-      '사용법: node scripts/ota-publish-r2.mjs --dist <dir> --platform <android|ios> --channel <preview|production> --runtime-version <rv> --asset-base-url <https://...> (--key <outside-repo.pem> | env MONG_OTA_PRIVATE_KEY_PEM) [--cert <public.pem>] [--bucket mongmang-ota] [--seq 1] [--dry-run] [--json]\n',
+      '사용법:\n' +
+        '  업데이트: node scripts/ota-publish-r2.mjs --dist <dir> --platform <android|ios> --channel <preview|production> --runtime-version <rv> --asset-base-url <https://...> --expo-config <expo-public.json> --seq <n> (--key <outside-repo.pem> | env MONG_OTA_PRIVATE_KEY_PEM) [--cert <public.pem>] [--bucket mongmang-ota] [--dry-run] [--json]\n' +
+        '  롤백:     node scripts/ota-publish-r2.mjs --rollback --platform <android|ios> --channel <preview|production> --runtime-version <rv> --seq <n> (--key <outside-repo.pem> | env MONG_OTA_PRIVATE_KEY_PEM) [--reason <text>] [--cert <public.pem>] [--bucket mongmang-ota] [--dry-run] [--json]\n',
     );
     return;
   }
 
-  const distDir = opts.dist;
   const platform = opts.platform;
   const channel = opts.channel;
   const runtimeVersion = opts['runtime-version'];
-  const assetBaseUrl = opts['asset-base-url'];
   const seq = Number(opts.seq);
 
-  if (!distDir || !platform || !channel || !runtimeVersion || !assetBaseUrl) {
-    throw new Error('필수 옵션 누락: --dist, --platform, --channel, --runtime-version, --asset-base-url');
+  if (!opts.dryRun && !opts.seqExplicit) {
+    throw new Error('실업로드 시 --seq <양의 정수>를 명시해야 한다(기본값 1 덮어쓰기 사고 방지)');
+  }
+  if (!platform || !channel || !runtimeVersion) {
+    throw new Error('필수 옵션 누락: --platform, --channel, --runtime-version');
   }
 
   let privateKeyPem;
@@ -401,19 +532,49 @@ async function runCli(argv) {
     certificatePem = readFileSync(defaultCert, 'utf8');
   }
 
-  const expoClient = opts['expo-config'] ? JSON.parse(readFileSync(opts['expo-config'], 'utf8')) : undefined;
+  let bundle;
+  if (opts.rollback) {
+    bundle = createR2RollbackBundle({
+      platform,
+      channel,
+      runtimeVersion,
+      seq,
+      privateKeyPem,
+      certificatePem,
+      reason: opts.reason ?? '',
+    });
+  } else {
+    const distDir = opts.dist;
+    const assetBaseUrl = opts['asset-base-url'];
+    if (!distDir || !assetBaseUrl) {
+      throw new Error('필수 옵션 누락: --dist, --asset-base-url');
+    }
+    // [M3] extra.expoClient(SESSION_BACKUP_EXCLUDED 등) 유실 방지를 위해 --expo-config 기본 필수
+    let expoClient;
+    if (opts['expo-config']) {
+      const parsedCfg = JSON.parse(readFileSync(opts['expo-config'], 'utf8'));
+      if (!parsedCfg || typeof parsedCfg !== 'object' || Array.isArray(parsedCfg)) {
+        throw new Error('--expo-config JSON은 객체여야 한다');
+      }
+      expoClient = parsedCfg;
+    } else if (!opts.allowEmptyExpoConfig) {
+      throw new Error(
+        '--expo-config <expo-public.json>가 필요하다(OTA 적용 후 Constants.expoConfig.extra.mongSessionBackupExcluded 유실 방지). 테스트에서만 --allow-empty-expo-config 허용',
+      );
+    }
 
-  const bundle = await createR2ReleaseBundle({
-    distDir,
-    platform,
-    channel,
-    runtimeVersion,
-    seq,
-    assetBaseUrl,
-    privateKeyPem,
-    certificatePem,
-    expoClient,
-  });
+    bundle = await createR2ReleaseBundle({
+      distDir,
+      platform,
+      channel,
+      runtimeVersion,
+      seq,
+      assetBaseUrl,
+      privateKeyPem,
+      certificatePem,
+      expoClient,
+    });
+  }
 
   if (opts['out-dir']) {
     const outPath = path.resolve(opts['out-dir']);
@@ -430,7 +591,7 @@ async function runCli(argv) {
     process.stdout.write(`${JSON.stringify(output, null, 2)}\n`);
   } else {
     process.stdout.write(
-      `[ota-publish-r2] ${opts.dryRun ? 'DRY-RUN' : 'PUBLISHED'} ${output.manifestKey} (id=${output.id}, seq=${output.seq}, assets=${output.assetCount}, objects=${output.r2ObjectCount})\n`,
+      `[ota-publish-r2] ${opts.dryRun ? 'DRY-RUN' : 'PUBLISHED'} ${output.kind} ${output.manifestKey} (id=${output.id}, seq=${output.seq}, assets=${output.assetCount}, objects=${output.r2ObjectCount})\n`,
     );
   }
 }

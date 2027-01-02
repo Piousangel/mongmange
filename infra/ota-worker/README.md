@@ -8,7 +8,7 @@
 |---|---|---|
 | `/health` (`/healthz`) | `GET`, `HEAD` | Worker 상태 및 `OTA_BUCKET` R2 바인딩 확인 (`cache-control: no-store`) |
 | `/api/manifest` (`/api/v1/ota/manifest`) | `GET`, `HEAD` | Expo Updates v1 매니페스트/지시 서빙 (`multipart/mixed` 또는 `application/expo+json`, `expo-signature` RSA-SHA256) |
-| `/assets/<sha256-b64url>` (`/api/v1/ota/assets/<sha256-b64url>`) | `GET`, `HEAD` | 콘텐츠 해시 불변 에셋 스트리밍 (`Cache-Control: public, max-age=31536000, immutable`, `br`/`gzip` 협상) |
+| `/assets/<sha256-b64url>` (`/api/v1/ota/assets/<sha256-b64url>`) | `GET`, `HEAD` | 콘텐츠 해시 불변 에셋 스트리밍 (`Cache-Control: public, max-age=31536000, immutable, no-transform`, `encodeBody: 'manual'`, `Accept-Encoding` `q` 정밀 협상, `HEAD`는 `bucket.head()` 사용) |
 
 ## R2 객체 레이아웃 (`OTA_BUCKET`)
 
@@ -17,10 +17,10 @@
 
 ## 개인정보 보호 & Fail-Closed
 
-- `observability.enabled = false` + 코드 내 `console.*` 0건.
+- `observability.enabled = false` + 코드 내 런타임 로깅 0건.
 - `EAS-Client-ID`, `CF-Connecting-IP`, `X-Forwarded-For`, `User-Agent`, `Expo-Fatal-Error`, `Expo-Extra-Params`를 읽지 않고 저장·로깅·반사하지 않습니다.
 - `expo-server-defined-headers` / `expo-manifest-filters`를 절대 전송하지 않습니다.
-- 미서명 매니페스트, `keyid` 불일치, `(channel, platform, runtimeVersion, seq)` 바인딩 불일치 시 `204 No Content`로 fail-closed 처리합니다.
+- 미서명·비정상 Base64 서명·`keyId` 누락/불일치·`alg` 불일치·`(channel, platform, runtimeVersion, seq)` 바인딩 불일치 시 `204 No Content`로 fail-closed 처리합니다.
 
 ## 배포 절차 (승인 후 실행)
 
@@ -40,13 +40,29 @@
      --certificate-validity-duration-years 10 \
      --certificate-common-name "mongmangE OTA preview"
    ```
-4. 로컬 퍼블리시 (`--dry-run` 선검증 후 실업로드):
+4. 공개 Expo 설정 추출 & 로컬 퍼블리시 (`--expo-config` 필수 · `--dry-run` 선검증 후 `--seq` 명시 실업로드):
    ```sh
+   cd apps/mobile
+   npx expo export --platform android --platform ios --output-dir /tmp/ota-export
+   MONG_OTA_CHANNEL=preview npx expo config --type public --json > /tmp/expo-public.json
+   RV_ANDROID=$(MONG_OTA_CHANNEL=preview npx expo-updates runtimeversion:resolve --platform android | node -e "console.log(JSON.parse(require('fs').readFileSync(0,'utf8')).runtimeVersion)")
+
+   cd ../..
    node scripts/ota-publish-r2.mjs \
      --dist /tmp/ota-export --platform android --channel preview \
-     --runtime-version <fingerprint> \
+     --runtime-version "$RV_ANDROID" \
      --asset-base-url https://mongmang-ota-worker.<account>.workers.dev/assets \
+     --expo-config /tmp/expo-public.json \
      --key ~/mongmang-ota-secrets/preview/private-key.pem \
      --cert apps/mobile/certs/ota-preview.pem \
-     --dry-run --json
+     --seq 1 --dry-run --json
+   ```
+5. 비상 롤백 지시(`rollBackToEmbedded`) 발행:
+   ```sh
+   node scripts/ota-publish-r2.mjs --rollback \
+     --platform android --channel preview \
+     --runtime-version "$RV_ANDROID" --seq 2 \
+     --reason "rollback-to-embedded" \
+     --key ~/mongmang-ota-secrets/preview/private-key.pem \
+     --cert apps/mobile/certs/ota-preview.pem
    ```

@@ -6,16 +6,19 @@
 // 보안·개인정보 원칙:
 //   1. 개인키 미보유(오프라인 CLI 사전 서명 원문만 R2에서 서빙)
 //   2. 런타임 로깅 0건 · IP/기기식별자/EAS-Client-ID/UA 읽기·저장·반사 0건
-//   3. 서명 누락·keyid 불일치·바인딩 불일치 시 fail-closed 204 No Content
+//   3. 서명 누락·형식 오류·keyId 누락/불일치·alg 불일치·바인딩 불일치 시 fail-closed 204 No Content
+//   4. [C1] 사전 압축(.br/.gz) 에셋 응답 시 encodeBody: 'manual' + no-transform으로 이중 압축 원천 차단
+//   5. [H2] Accept-Encoding 실제 허용(q > 0) 인코딩만 조회 · [M2] HEAD는 bucket.head() 사용(스트림 누수 0)
 
 import {
   ASSET_CACHE_CONTROL,
   ASSET_HASH_RE,
+  BASE64_SIGNATURE_RE,
   buildMultipartResponse,
   COMMON_HEADERS,
+  negotiateEncodings,
   parseAllowedChannels,
   parseManifestRequest,
-  pickEncoding,
   SIGNING_ALG,
   signatureHeader,
   verifyReleaseBinding,
@@ -74,19 +77,32 @@ async function handleManifest(request, env) {
     return noContentResponse();
   }
 
-  // Fail-closed 서명 검증: 기본값은 서명 필수. keyid 불일치 또는 미서명 레코드는 204로 차단
+  // [M1] Fail-closed 서명·keyId·alg 엄격 검증(폴백 금지, 비정상 시 500 대신 204 차단)
   const allowUnsigned = env?.OTA_ALLOW_UNSIGNED === 'true';
-  const hasSignature = typeof record.signature === 'string' && record.signature.length > 0;
-  if (!hasSignature && (!allowUnsigned || parsed.expectSignature !== null)) {
+  const rawSig = typeof record.signature === 'string' ? record.signature : '';
+  const hasRawSig = rawSig.length > 0;
+  if (hasRawSig && !BASE64_SIGNATURE_RE.test(rawSig)) {
+    return noContentResponse();
+  }
+  if (!hasRawSig && (!allowUnsigned || parsed.expectSignature !== null)) {
     return noContentResponse();
   }
 
-  const keyId = typeof record.keyId === 'string' && record.keyId.length > 0 ? record.keyId : parsed.channel;
-  if (keyId !== parsed.channel) {
-    return noContentResponse();
-  }
-  if (parsed.expectSignature?.keyid && parsed.expectSignature.keyid !== keyId) {
-    return noContentResponse();
+  let sigHeader = null;
+  if (hasRawSig) {
+    if (typeof record.keyId !== 'string' || record.keyId !== parsed.channel) {
+      return noContentResponse();
+    }
+    if (record.alg !== SIGNING_ALG) {
+      return noContentResponse();
+    }
+    if (parsed.expectSignature?.keyid && parsed.expectSignature.keyid !== record.keyId) {
+      return noContentResponse();
+    }
+    if (parsed.expectSignature?.alg && parsed.expectSignature.alg !== record.alg) {
+      return noContentResponse();
+    }
+    sigHeader = signatureHeader(rawSig, record.keyId, record.alg);
   }
 
   // 이미 최신 판 실행 중이거나 이미 내장 번들(롤백 완료)이면 204 No Content
@@ -101,9 +117,6 @@ async function handleManifest(request, env) {
   ) {
     return noContentResponse();
   }
-
-  const alg = typeof record.alg === 'string' && record.alg.length > 0 ? record.alg : SIGNING_ALG;
-  const sigHeader = hasSignature ? signatureHeader(record.signature, keyId, alg) : null;
 
   if (parsed.format === 'json') {
     if (record.kind === 'rollback') {
@@ -137,16 +150,20 @@ async function handleAsset(request, env, rawHash) {
     return jsonResponse(404, { error: { code: 'asset_not_found' } });
   }
 
-  const preferred = pickEncoding(request.headers.get('accept-encoding'));
-  const candidates = [];
-  if (preferred === 'br') candidates.push({ key: `assets/${rawHash}.br`, encoding: 'br' });
-  if (preferred === 'br' || preferred === 'gzip') candidates.push({ key: `assets/${rawHash}.gz`, encoding: 'gzip' });
+  // [H2] 실제 허용(q > 0)된 인코딩만 우선순위대로 조회(br 단독/gzip;q=0에 .gz 절대 금지)
+  const allowedEncodings = negotiateEncodings(request.headers.get('accept-encoding'));
+  const candidates = allowedEncodings.map((enc) => ({
+    key: enc === 'br' ? `assets/${rawHash}.br` : `assets/${rawHash}.gz`,
+    encoding: enc,
+  }));
   candidates.push({ key: `assets/${rawHash}`, encoding: null });
 
+  const isHead = request.method === 'HEAD';
   let hit = null;
   let chosenEncoding = null;
   for (const c of candidates) {
-    const obj = await bucket.get(c.key);
+    // [M2] HEAD 요청은 bucket.head()로 메타데이터만 조회해 R2 스트림 누수 방지
+    const obj = isHead && typeof bucket.head === 'function' ? await bucket.head(c.key) : await bucket.get(c.key);
     if (obj) {
       hit = obj;
       chosenEncoding = c.encoding;
@@ -157,6 +174,10 @@ async function handleAsset(request, env, rawHash) {
     return jsonResponse(404, { error: { code: 'asset_not_found' } });
   }
 
+  if (isHead && hit.body && typeof hit.body.cancel === 'function') {
+    await hit.body.cancel();
+  }
+
   const headers = {
     'content-type': hit.httpMetadata?.contentType ?? 'application/octet-stream',
     'cache-control': ASSET_CACHE_CONTROL,
@@ -165,9 +186,16 @@ async function handleAsset(request, env, rawHash) {
   };
   if (typeof hit.size === 'number') headers['content-length'] = String(hit.size);
   if (hit.etag) headers.etag = `"${String(hit.etag).replace(/"/g, '')}"`;
-  if (chosenEncoding) headers['content-encoding'] = chosenEncoding;
 
-  return new Response(request.method === 'HEAD' ? null : hit.body, { status: 200, headers });
+  /** @type {ResponseInit & { encodeBody?: 'manual' | 'automatic' }} */
+  const init = { status: 200, headers };
+  if (chosenEncoding) {
+    headers['content-encoding'] = chosenEncoding;
+    // [C1] Cloudflare Workers(workerd) 사전 압축 본문 이중 압축 원천 차단
+    init.encodeBody = 'manual';
+  }
+
+  return new Response(isHead ? null : hit.body, init);
 }
 
 export default {

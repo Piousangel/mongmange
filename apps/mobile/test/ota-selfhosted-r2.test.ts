@@ -8,10 +8,12 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, 
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
+import { brotliDecompressSync, gunzipSync } from 'node:zlib';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { parseSfvDictionary, signatureHeader } from '../../../infra/ota-worker/src/protocol.mjs';
 import worker from '../../../infra/ota-worker/src/worker.mjs';
 import { assertPrivateKeyOutsideRepo, createR2ReleaseBundle } from '../../../scripts/ota-publish-r2.mjs';
+import { generateEphemeralCodeSigningCert } from './helpers/ephemeralX509';
 
 const req = createRequire(import.meta.url);
 const mobileRoot = resolve(__dirname, '..');
@@ -158,7 +160,8 @@ describe('Phase 1.5 클라이언트 OTA fail-closed 가드(withSelfHostedUpdates
     const dir = makeTempDir('mong-ota-cert-');
     mkdirSync(join(dir, 'certs'), { recursive: true });
     for (const ch of channels) {
-      writeFileSync(join(dir, 'certs', `ota-${ch}.pem`), '-----BEGIN CERTIFICATE-----\nMIIBTESTCERT\n');
+      const { certificatePem } = generateEphemeralCodeSigningCert({ commonName: `mongmangE OTA ${ch}` });
+      writeFileSync(join(dir, 'certs', `ota-${ch}.pem`), certificatePem);
     }
     return dir;
   }
@@ -452,7 +455,7 @@ describe('Phase 1.5 Cloudflare Worker Expo Updates v1 + R2 서빙 + 개인정보
       env,
     );
     expect(assetRes.status).toBe(200);
-    expect(assetRes.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+    expect(assetRes.headers.get('cache-control')).toBe('public, max-age=31536000, immutable, no-transform');
     expect(assetRes.headers.get('x-content-type-options')).toBe('nosniff');
     expect(assetRes.headers.get('vary')).toBe('accept-encoding');
 
@@ -567,6 +570,7 @@ describe('Phase 1.5 퍼블리셔 CLI(--dry-run) 라운드트립 & 키 격리 검
         rv,
         '--asset-base-url',
         'https://mongmang-ota-worker.example.workers.dev/assets',
+        '--allow-empty-expo-config',
         '--dry-run',
         '--json',
       ],
@@ -629,7 +633,7 @@ describe('Phase 1.5 퍼블리셔 CLI(--dry-run) 라운드트립 & 키 격리 검
     );
     expect(brRes.status).toBe(200);
     expect(brRes.headers.get('content-encoding')).toBe('br');
-    expect(brRes.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+    expect(brRes.headers.get('cache-control')).toBe('public, max-age=31536000, immutable, no-transform');
 
     // 2) 미서명 레코드는 fail-closed 204 차단
     const unsignedBucket = createMockR2Bucket();
@@ -759,5 +763,411 @@ describe('Phase 1.5 퍼블리셔 CLI(--dry-run) 라운드트립 & 키 격리 검
     const protocolSrc = readFileSync(join(repoRoot, 'infra/ota-worker/src/protocol.mjs'), 'utf8');
     expect(workerSrc).not.toMatch(/\bconsole\./);
     expect(protocolSrc).not.toMatch(/\bconsole\./);
+  });
+});
+
+describe('Round 2 독립 리뷰(C1/C2/H1/H2/M1-M4/L1-L2) 적대적 회귀 가드', () => {
+  it('[C1] 사전 압축(.br/.gz) R2 에셋 응답은 encodeBody: "manual" + no-transform을 강제해 이중 압축을 원천 방지하고 1회 해제로 원본 SHA-256과 일치한다', async () => {
+    const exportDir = makeFakeExpoExport();
+    const { privateKey, certificatePem } = generateEphemeralCodeSigningCert({ commonName: 'mongmangE OTA preview' });
+    const rv = 'a1'.repeat(20);
+    const bundle = await createR2ReleaseBundle({
+      distDir: exportDir,
+      platform: 'android',
+      channel: 'preview',
+      runtimeVersion: rv,
+      seq: 1,
+      assetBaseUrl: 'https://mongmang-ota-worker.example.workers.dev/assets',
+      privateKeyPem: privateKey,
+      certificatePem,
+    });
+    const bucket = createMockR2Bucket();
+    for (const obj of bundle.objects) bucket.putObject(obj.key, obj.body, obj.contentType);
+    const env = { OTA_BUCKET: bucket, ALLOWED_CHANNELS: 'preview,production' };
+    const launchHash = bundle.releaseRecord.assetHashes[0];
+
+    const capturedInits: Array<Record<string, unknown> | undefined> = [];
+    const OriginalResponse = globalThis.Response;
+    class SpyResponse extends OriginalResponse {
+      constructor(body?: BodyInit | null, init?: ResponseInit) {
+        super(body, init);
+        capturedInits.push(init as Record<string, unknown> | undefined);
+      }
+    }
+    vi.stubGlobal('Response', SpyResponse);
+    try {
+      const brRes = await worker.fetch(
+        new Request(`https://ota.mongmang.ink/assets/${launchHash}`, { headers: { 'accept-encoding': 'br' } }),
+        env,
+      );
+      expect(brRes.status).toBe(200);
+      expect(brRes.headers.get('content-encoding')).toBe('br');
+      expect(brRes.headers.get('cache-control')).toBe('public, max-age=31536000, immutable, no-transform');
+      expect(capturedInits.at(-1)?.encodeBody).toBe('manual');
+
+      // 1회 brotli 해제 → 원본 SHA-256 base64url과 정확히 일치
+      const compressedBytes = Buffer.from(await brRes.arrayBuffer());
+      const rawOnce = brotliDecompressSync(compressedBytes);
+      expect(createHash('sha256').update(rawOnce).digest('base64url')).toBe(launchHash);
+
+      const gzRes = await worker.fetch(
+        new Request(`https://ota.mongmang.ink/assets/${launchHash}`, { headers: { 'accept-encoding': 'gzip' } }),
+        env,
+      );
+      expect(gzRes.status).toBe(200);
+      expect(gzRes.headers.get('content-encoding')).toBe('gzip');
+      expect(capturedInits.at(-1)?.encodeBody).toBe('manual');
+      const rawGz = gunzipSync(Buffer.from(await gzRes.arrayBuffer()));
+      expect(createHash('sha256').update(rawGz).digest('base64url')).toBe(launchHash);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('[C2] fingerprint.config.js는 ready:false·production·preview(ON_LOAD)·preview(MONG_OTA_URL) 4가지 조합 모두 동일한 expoConfig 해시를 산출한다', () => {
+    const fpConfig = req('../fingerprint.config.js') as {
+      fileHookTransform: (s: { type: string; id?: string }, c: string) => string;
+    };
+    const dir = makeTempDir('mong-ota-fp-');
+    mkdirSync(join(dir, 'certs'), { recursive: true });
+    for (const ch of ['preview', 'production']) {
+      writeFileSync(join(dir, 'certs', `ota-${ch}.pem`), generateEphemeralCodeSigningCert({ commonName: `OTA ${ch}` }).certificatePem);
+    }
+
+    const variants = [
+      withSelfHostedUpdates(appJson, { ready: false, env: {}, projectRoot: dir }),
+      withSelfHostedUpdates(appJson, { ready: true, env: { MONG_OTA_CHANNEL: 'production' }, projectRoot: dir }),
+      withSelfHostedUpdates(appJson, { ready: true, env: { MONG_OTA_CHANNEL: 'preview' }, projectRoot: dir }),
+      withSelfHostedUpdates(appJson, {
+        ready: true,
+        env: {
+          MONG_OTA_CHANNEL: 'preview',
+          MONG_OTA_URL: 'https://mongmang-ota-worker.example-acct.workers.dev/api/manifest',
+        },
+        projectRoot: dir,
+      }),
+    ];
+    const digests = variants.map((cfg) => {
+      const transformed = fpConfig.fileHookTransform({ type: 'contents', id: 'expoConfig' }, JSON.stringify(cfg));
+      return createHash('sha1').update(transformed).digest('hex');
+    });
+    expect(new Set(digests).size).toBe(1);
+  });
+
+  it('[H1] withSelfHostedUpdates X.509 검증 fail-closed: END CERTIFICATE 누락 잘린 PEM · 만료 인증서 · Code Signing EKU 없는 인증서를 무조건 차단한다', () => {
+    const dir = makeTempDir('mong-ota-h1-');
+    mkdirSync(join(dir, 'certs'), { recursive: true });
+
+    // 1) END CERTIFICATE 누락된 잘린 PEM → 차단
+    writeFileSync(join(dir, 'certs', 'ota-preview.pem'), '-----BEGIN CERTIFICATE-----\nTRUNCATED_GARBAGE\n');
+    expect(() =>
+      withSelfHostedUpdates(appJson, { ready: true, env: { MONG_OTA_CHANNEL: 'preview' }, projectRoot: dir }),
+    ).toThrow(/인증서|X\.509|PEM/);
+
+    // 2) 만료된 X.509 인증서 → 차단
+    const expired = generateEphemeralCodeSigningCert({
+      notBefore: new Date('2020-01-01T00:00:00Z'),
+      notAfter: new Date('2021-01-01T00:00:00Z'),
+      includeCodeSigningEku: true,
+    });
+    writeFileSync(join(dir, 'certs', 'ota-preview.pem'), expired.certificatePem);
+    expect(() =>
+      withSelfHostedUpdates(appJson, { ready: true, env: { MONG_OTA_CHANNEL: 'preview' }, projectRoot: dir }),
+    ).toThrow(/만료/);
+
+    // 3) Code Signing EKU(1.3.6.1.5.5.7.3.3)가 없는 일반 TLS 인증서 → 차단
+    const tlsOnly = generateEphemeralCodeSigningCert({ includeCodeSigningEku: false });
+    writeFileSync(join(dir, 'certs', 'ota-preview.pem'), tlsOnly.certificatePem);
+    expect(() =>
+      withSelfHostedUpdates(appJson, { ready: true, env: { MONG_OTA_CHANNEL: 'preview' }, projectRoot: dir }),
+    ).toThrow(/Code Signing|EKU|1\.3\.6\.1\.5\.5\.7\.3\.3/);
+  });
+
+  it('[H2] Accept-Encoding 정합성: br 단독 또는 gzip;q=0 클라이언트에 .gz를 절대 서빙하지 않고, q 우선순위를 정확히 따른다', async () => {
+    const rawBody = new TextEncoder().encode('hello-asset-payload');
+    const hash = createHash('sha256').update(rawBody).digest('base64url');
+    const bucket = createMockR2Bucket();
+    bucket.putObject(`assets/${hash}`, rawBody, 'application/javascript');
+    bucket.putObject(`assets/${hash}.gz`, new Uint8Array([0x1f, 0x8b, 0x08]), 'application/javascript');
+    // 주의: .br 없음! .gz와 원본만 존재
+    const env = { OTA_BUCKET: bucket };
+
+    // 1) br 단독 요청 → .gz 금지, 원본 반환
+    const brOnly = await worker.fetch(
+      new Request(`https://ota.mongmang.ink/assets/${hash}`, { headers: { 'accept-encoding': 'br' } }),
+      env,
+    );
+    expect(brOnly.status).toBe(200);
+    expect(brOnly.headers.get('content-encoding')).toBeNull();
+
+    // 2) br, gzip;q=0 요청 → .gz 금지, 원본 반환
+    const brNoGzip = await worker.fetch(
+      new Request(`https://ota.mongmang.ink/assets/${hash}`, { headers: { 'accept-encoding': 'br, gzip;q=0' } }),
+      env,
+    );
+    expect(brNoGzip.status).toBe(200);
+    expect(brNoGzip.headers.get('content-encoding')).toBeNull();
+
+    // 3) .br도 추가 후 gzip;q=1.0, br;q=0.5 → q 높은 gzip 선택
+    bucket.putObject(`assets/${hash}.br`, new Uint8Array([0x01, 0x02]), 'application/javascript');
+    const preferGzip = await worker.fetch(
+      new Request(`https://ota.mongmang.ink/assets/${hash}`, { headers: { 'accept-encoding': 'gzip;q=1.0, br;q=0.5' } }),
+      env,
+    );
+    expect(preferGzip.status).toBe(200);
+    expect(preferGzip.headers.get('content-encoding')).toBe('gzip');
+  });
+
+  it('[M1] R2 레코드 fail-closed: 개행/비-ASCII 서명·keyId 누락·alg 불일치·비정수 seq·commitTime 누락 롤백 모두 500/200 대신 204 차단', async () => {
+    const exportDir = makeFakeExpoExport();
+    const { privateKey, certificatePem } = generateEphemeralCodeSigningCert();
+    const rv = 'b2'.repeat(20);
+    const bundle = await createR2ReleaseBundle({
+      distDir: exportDir,
+      platform: 'android',
+      channel: 'preview',
+      runtimeVersion: rv,
+      seq: 1,
+      assetBaseUrl: 'https://ota.mongmang.ink/assets',
+      privateKeyPem: privateKey,
+      certificatePem,
+    });
+
+    const badRecords: Array<[string, Record<string, unknown>]> = [
+      ['newline-in-signature', { ...bundle.releaseRecord, signature: `${bundle.releaseRecord.signature}\nINJECTED` }],
+      ['missing-keyId', { ...bundle.releaseRecord, keyId: undefined }],
+      ['wrong-alg', { ...bundle.releaseRecord, alg: 'rsa-pss-sha512' }],
+      ['zero-seq', { ...bundle.releaseRecord, seq: 0 }],
+      [
+        'rollback-missing-commitTime',
+        {
+          schemaVersion: 1,
+          kind: 'rollback',
+          id: '44444444-4444-4444-8444-444444444444',
+          channel: 'preview',
+          platform: 'android',
+          runtimeVersion: rv,
+          seq: 2,
+          createdAt: '2027-01-02T10:00:00.000Z',
+          body: JSON.stringify({ type: 'rollBackToEmbedded', parameters: {}, extra: { seq: '2', channel: 'preview' } }),
+          signature: bundle.releaseRecord.signature,
+          keyId: 'preview',
+          alg: 'rsa-v1_5-sha256',
+        },
+      ],
+    ];
+
+    for (const [label, rec] of badRecords) {
+      const bucket = createMockR2Bucket();
+      bucket.putObject(bundle.manifestKey, JSON.stringify(rec), 'application/json');
+      const res = await worker.fetch(
+        new Request('https://ota.mongmang.ink/api/manifest', {
+          headers: {
+            'expo-protocol-version': '1',
+            'expo-platform': 'android',
+            'expo-runtime-version': rv,
+            'expo-channel-name': 'preview',
+            'expo-expect-signature': 'sig, keyid="preview", alg="rsa-v1_5-sha256"',
+          },
+        }),
+        { OTA_BUCKET: bucket, ALLOWED_CHANNELS: 'preview,production' },
+      );
+      expect(res.status, label).toBe(204);
+    }
+  });
+
+  it('[M2] HEAD /assets/<hash>는 bucket.head()만 호출하고 bucket.get() 스트림을 열지 않는다', async () => {
+    const rawBody = new TextEncoder().encode('head-test-asset');
+    const hash = createHash('sha256').update(rawBody).digest('base64url');
+    const inner = createMockR2Bucket();
+    inner.putObject(`assets/${hash}`, rawBody, 'application/javascript');
+    let getCalled = 0;
+    let headCalled = 0;
+    const trackedBucket = {
+      async get(key: string) {
+        getCalled++;
+        return inner.get(key);
+      },
+      async head(key: string) {
+        headCalled++;
+        return inner.head(key);
+      },
+    };
+
+    const res = await worker.fetch(new Request(`https://ota.mongmang.ink/assets/${hash}`, { method: 'HEAD' }), {
+      OTA_BUCKET: trackedBucket,
+    });
+    expect(res.status).toBe(200);
+    expect(headCalled).toBe(1);
+    expect(getCalled).toBe(0);
+  });
+
+  it('[M3] 퍼블리셔 CLI는 --expo-config 누락 시 기본 차단하고, 전달 시 extra.expoClient.extra.mongSessionBackupExcluded를 매니페스트에 보존한다', () => {
+    const exportDir = makeFakeExpoExport();
+    const { privateKey, certificatePem } = generateEphemeralCodeSigningCert();
+    const rv = 'c3'.repeat(20);
+
+    // 1) --expo-config 누락 시 기본 차단
+    expect(() =>
+      execFileSync(
+        'node',
+        [
+          join(repoRoot, 'scripts/ota-publish-r2.mjs'),
+          '--dist',
+          exportDir,
+          '--platform',
+          'android',
+          '--channel',
+          'preview',
+          '--runtime-version',
+          rv,
+          '--asset-base-url',
+          'https://mongmang-ota-worker.example.workers.dev/assets',
+          '--dry-run',
+          '--json',
+        ],
+        {
+          cwd: repoRoot,
+          encoding: 'utf8',
+          stdio: 'pipe',
+          env: { ...process.env, MONG_OTA_PRIVATE_KEY_PEM: privateKey, MONG_OTA_PUBLIC_CERT_PEM: certificatePem },
+        },
+      ),
+    ).toThrow();
+
+    // 2) --expo-config 전달 시 mongSessionBackupExcluded 보존
+    const cfgPath = join(exportDir, 'expo-public.json');
+    const outDir = join(exportDir, 'out');
+    writeFileSync(cfgPath, JSON.stringify({ name: 'mongmangE', extra: { mongSessionBackupExcluded: true } }));
+    execFileSync(
+      'node',
+      [
+        join(repoRoot, 'scripts/ota-publish-r2.mjs'),
+        '--dist',
+        exportDir,
+        '--platform',
+        'android',
+        '--channel',
+        'preview',
+        '--runtime-version',
+        rv,
+        '--asset-base-url',
+        'https://mongmang-ota-worker.example.workers.dev/assets',
+        '--expo-config',
+        cfgPath,
+        '--out-dir',
+        outDir,
+        '--dry-run',
+        '--json',
+      ],
+      {
+        cwd: repoRoot,
+        encoding: 'utf8',
+        env: { ...process.env, MONG_OTA_PRIVATE_KEY_PEM: privateKey, MONG_OTA_PUBLIC_CERT_PEM: certificatePem },
+      },
+    );
+    const latest = JSON.parse(readFileSync(join(outDir, 'latest.json'), 'utf8')) as { body: string };
+    const parsedManifest = JSON.parse(latest.body) as { extra: { expoClient?: { extra?: { mongSessionBackupExcluded?: boolean } } } };
+    expect(parsedManifest.extra.expoClient?.extra?.mongSessionBackupExcluded).toBe(true);
+  });
+
+  it('[M4] production 채널 workers.dev assetBaseUrl 차단 + expo-runtime-version "."/".." 경로 세그먼트 400 거부', async () => {
+    const exportDir = makeFakeExpoExport();
+    const { privateKey, certificatePem } = generateEphemeralCodeSigningCert();
+    const rv = 'd4'.repeat(20);
+
+    await expect(
+      createR2ReleaseBundle({
+        distDir: exportDir,
+        platform: 'android',
+        channel: 'production',
+        runtimeVersion: rv,
+        seq: 1,
+        assetBaseUrl: 'https://mongmang-ota-worker.example.workers.dev/assets',
+        privateKeyPem: privateKey,
+        certificatePem,
+      }),
+    ).rejects.toThrow(/mongmang\.ink|assetBaseUrl/);
+
+    const bucket = createMockR2Bucket();
+    for (const badRv of ['.', '..', 'abc..def', '.hidden']) {
+      const res = await worker.fetch(
+        new Request('https://ota.mongmang.ink/api/manifest', {
+          headers: {
+            'expo-protocol-version': '1',
+            'expo-platform': 'android',
+            'expo-runtime-version': badRv,
+            'expo-channel-name': 'preview',
+          },
+        }),
+        { OTA_BUCKET: bucket, ALLOWED_CHANNELS: 'preview,production' },
+      );
+      expect(res.status, badRv).toBe(400);
+    }
+  });
+
+  it('[L1/L2] 퍼블리셔 --rollback 서명 라운드트립 + app.json ON_ERROR_RECOVERY → @expo/config-plugins ERROR_RECOVERY_ONLY 매핑', async () => {
+    const outDir = makeTempDir('mong-ota-rb-');
+    const { privateKey, certificatePem } = generateEphemeralCodeSigningCert();
+    const rv = 'e5'.repeat(20);
+
+    const stdout = execFileSync(
+      'node',
+      [
+        join(repoRoot, 'scripts/ota-publish-r2.mjs'),
+        '--rollback',
+        '--platform',
+        'ios',
+        '--channel',
+        'preview',
+        '--runtime-version',
+        rv,
+        '--seq',
+        '4',
+        '--reason',
+        'emergency-rollback-test',
+        '--out-dir',
+        outDir,
+        '--dry-run',
+        '--json',
+      ],
+      {
+        cwd: repoRoot,
+        encoding: 'utf8',
+        env: { ...process.env, MONG_OTA_PRIVATE_KEY_PEM: privateKey, MONG_OTA_PUBLIC_CERT_PEM: certificatePem },
+      },
+    );
+    const summary = JSON.parse(stdout) as { kind: string; seq: number; dryRun: boolean };
+    expect(summary.kind).toBe('rollback');
+    expect(summary.seq).toBe(4);
+    expect(summary.dryRun).toBe(true);
+
+    // Worker가 롤백 레코드를 multipart directive로 서빙하고 RSA-SHA256 서명 검증 통과
+    const bucket = createMockR2Bucket();
+    bucket.putObject(`channels/preview/ios/${rv}/latest.json`, readFileSync(join(outDir, 'latest.json'), 'utf8'), 'application/json');
+    const rbRes = await worker.fetch(
+      new Request('https://ota.mongmang.ink/api/manifest', {
+        headers: {
+          'expo-protocol-version': '1',
+          'expo-platform': 'ios',
+          'expo-runtime-version': rv,
+          'expo-channel-name': 'preview',
+          accept: 'multipart/mixed',
+        },
+      }),
+      { OTA_BUCKET: bucket, ALLOWED_CHANNELS: 'preview,production' },
+    );
+    expect(rbRes.status).toBe(200);
+    const part = parseFirstMultipartPart(rbRes.headers.get('content-type')!, await rbRes.text());
+    const sig = parseSfvDictionary(part.headers['expo-signature']!);
+    expect(createVerify('RSA-SHA256').update(part.body, 'utf8').verify(certificatePem, String(sig.sig), 'base64')).toBe(true);
+
+    // [L2] app.json checkAutomatically === 'ON_ERROR_RECOVERY' → @expo/config-plugins 매핑 검증
+    const updatesPluginUtils = req('@expo/config-plugins/build/utils/Updates.js') as {
+      getUpdatesCheckOnLaunch: (c: Record<string, unknown>, v: string) => string;
+    };
+    const rawApp = (JSON.parse(readFileSync(join(mobileRoot, 'app.json'), 'utf8')) as { expo: Record<string, unknown> }).expo;
+    expect((rawApp.updates as { checkAutomatically?: string }).checkAutomatically).toBe('ON_ERROR_RECOVERY');
+    expect(updatesPluginUtils.getUpdatesCheckOnLaunch(rawApp, '58.0.22')).toBe('ERROR_RECOVERY_ONLY');
   });
 });

@@ -7,7 +7,9 @@
 // 버린 안: ⓐ 채널 헤더를 config 밖 네이티브 mod로 직접 쓰기 — 서명 설정·enabled까지 mod로 옮겨야 해 expo-updates 플러그인을 다시 구현하게 된다.
 // ⓑ 채널마다 런타임을 다르게 두고 CLI가 채널별로 계산 — preview에서 확인한 같은 번들을 production에 내는 길(republish)이 런타임 불일치로 막힌다.
 // 시험: apps/mobile/test/ota-config.test.ts '채널 env 셋에서 런타임이 같다'(실제 runtimeversion:resolve).
-const BUILD_SPECIFIC_UPDATES_KEYS = ['requestHeaders', 'codeSigningCertificate', 'codeSigningMetadata', 'enabled'];
+// [Round 2 C2] preview(ON_LOAD + MONG_OTA_URL *.workers.dev)와 production(ON_ERROR_RECOVERY + ota.mongmang.ink) 간
+// JS ↔ 네이티브 ABI 호환성은 동일하므로 url·checkAutomatically도 빌드별 OTA 설정 키로 함께 제외한다.
+const BUILD_SPECIFIC_UPDATES_KEYS = ['requestHeaders', 'codeSigningCertificate', 'codeSigningMetadata', 'enabled', 'url', 'checkAutomatically'];
 
 function stripBuildSpecific(json) {
   const config = JSON.parse(json);
