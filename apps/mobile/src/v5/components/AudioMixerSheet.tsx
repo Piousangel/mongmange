@@ -1,7 +1,13 @@
 // v5.0 Sarang Gramophone BGM & 5-Weather Individual ASMR Volume Mixer (H-02 · M-03 · Phase 1c P1-7)
 import React, { useCallback, useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
-import { V5_BGM_TITLES_KO } from '../../i18n/v5Copy';
+import {
+  V5_BGM_CATALOG,
+  canPlayBgmTrack,
+  playBgmTrack,
+  stopBgmTrack,
+  type V5BgmTrackId,
+} from '../../audio/v5BgmRegistry';
 import {
   V5_AUDIO_CODEC,
   getMixerState,
@@ -25,11 +31,12 @@ import { getPropSource } from '../v5HanokAssets';
 import { useSafeInsetsSafe } from './safeAreaSafe';
 
 export interface V5BgmTrackSlot {
-  readonly id: string;
+  readonly id: V5BgmTrackId;
   readonly titleKo: string;
-  readonly fileName: `${string}.m4a`;
+  readonly fileName: `${V5BgmTrackId}.m4a`;
   readonly codec: typeof V5_AUDIO_CODEC;
   readonly tier: 'free' | 'season_pass';
+  readonly delivery: 'bundled' | 'cdn_on_demand';
 }
 
 export interface V5WeatherAsmrStemSlot {
@@ -39,14 +46,14 @@ export interface V5WeatherAsmrStemSlot {
   readonly codec: typeof V5_AUDIO_CODEC;
 }
 
-export const V5_BGM_TRACKS: readonly V5BgmTrackSlot[] = [
-  { id: 'hanok_morning_lofi', titleKo: V5_BGM_TITLES_KO.hanok_morning_lofi, fileName: 'hanok_morning_lofi.m4a', codec: V5_AUDIO_CODEC, tier: 'free' },
-  { id: 'eaves_sunlight_guitar', titleKo: V5_BGM_TITLES_KO.eaves_sunlight_guitar, fileName: 'eaves_sunlight_guitar.m4a', codec: V5_AUDIO_CODEC, tier: 'free' },
-  { id: 'sarang_lamp_piano', titleKo: V5_BGM_TITLES_KO.sarang_lamp_piano, fileName: 'sarang_lamp_piano.m4a', codec: V5_AUDIO_CODEC, tier: 'free' },
-  { id: 'winter_ondol_waltz', titleKo: V5_BGM_TITLES_KO.winter_ondol_waltz, fileName: 'winter_ondol_waltz.m4a', codec: V5_AUDIO_CODEC, tier: 'season_pass' },
-  { id: 'bamboo_mist_flute', titleKo: V5_BGM_TITLES_KO.bamboo_mist_flute, fileName: 'bamboo_mist_flute.m4a', codec: V5_AUDIO_CODEC, tier: 'season_pass' },
-  { id: 'moonlight_pond_echo', titleKo: V5_BGM_TITLES_KO.moonlight_pond_echo, fileName: 'moonlight_pond_echo.m4a', codec: V5_AUDIO_CODEC, tier: 'season_pass' },
-] as const;
+export const V5_BGM_TRACKS: readonly V5BgmTrackSlot[] = V5_BGM_CATALOG.map((track) => ({
+  id: track.id,
+  titleKo: track.titleKo,
+  fileName: track.fileName,
+  codec: track.codec,
+  tier: track.tier,
+  delivery: track.delivery,
+}));
 
 export const V5_WEATHER_ASMR_STEMS: readonly V5WeatherAsmrStemSlot[] = [
   { id: 'clear', labelKo: HANOK_LEXICON.weatherClear, fileName: 'asmr_clear_birds.m4a', codec: V5_AUDIO_CODEC },
@@ -90,7 +97,7 @@ export function AudioMixerSheet({
   onChangeWeatherStems,
 }: AudioMixerSheetProps) {
   const insets = useSafeInsetsSafe();
-  const [selectedTrackId, setSelectedTrackId] = useState<string>(V5_BGM_TRACKS[0]!.id);
+  const [selectedTrackId, setSelectedTrackId] = useState<V5BgmTrackId>(V5_BGM_TRACKS[0]!.id);
   const [activeStems, setActiveStems] = useState<readonly WeatherKind[]>(initialWeatherStems);
   const [stemVolumes, setStemVolumes] = useState<Record<WeatherKind, number>>({
     clear: 0.7,
@@ -101,20 +108,22 @@ export function AudioMixerSheet({
   });
   const [mixer, setMixer] = useState<V5MixerState>(() => getMixerState());
 
-  // Clean up all continuous ambient stems on unmount (H-02)
+  // Clean up all continuous ambient stems and active BGM loop player on unmount (H-02 · item:879)
   useEffect(() => {
     return () => {
       stopAllAmbientStems();
+      stopBgmTrack();
     };
   }, []);
 
   const handleSelectTrack = useCallback(
     (track: V5BgmTrackSlot) => {
-      if (track.tier === 'season_pass' && !entitlements.hasFullBgmCatalog) return;
+      if (!canPlayBgmTrack(track.id, entitlements)) return;
       void playFoley('wind_chime_brass', { loop: false });
       setSelectedTrackId(track.id);
+      void playBgmTrack(track.id, entitlements);
     },
-    [entitlements.hasFullBgmCatalog],
+    [entitlements],
   );
 
   const handleToggleStem = useCallback(

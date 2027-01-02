@@ -347,6 +347,25 @@ let audioSessionConfigured = false;
 
 const activeLoopPlayers = new Map<V5FoleyId, { handle: ManagedAudioPlayerHandle; baseVolume: number }>();
 const activeAmbientPlayers = new Map<V5AmbientStemId, { handle: ManagedAudioPlayerHandle; baseVolume: number }>();
+const mixerStateListeners = new Set<(state: V5MixerState) => void>();
+
+export function subscribeMixerState(listener: (state: V5MixerState) => void): () => void {
+  mixerStateListeners.add(listener);
+  return () => {
+    mixerStateListeners.delete(listener);
+  };
+}
+
+function notifyMixerStateListeners(): void {
+  const snapshot = getMixerState();
+  for (const listener of mixerStateListeners) {
+    try {
+      listener(snapshot);
+    } catch {
+      // ignore listener errors
+    }
+  }
+}
 
 function clampUnit(v: number): number {
   if (!Number.isFinite(v)) return 0;
@@ -370,6 +389,7 @@ function syncActivePlayerVolumes(): void {
       // ignore already-released player
     }
   }
+  notifyMixerStateListeners();
 }
 
 export function getMixerState(): V5MixerState {
@@ -458,6 +478,7 @@ export function resetMixerState(): void {
   };
   runtimeAssetOverrides.clear();
   audioSessionConfigured = false;
+  notifyMixerStateListeners();
 }
 
 export function registerFoleyAssetForRuntime(id: V5FoleyId, asset: V5FoleyAssetRef): void {

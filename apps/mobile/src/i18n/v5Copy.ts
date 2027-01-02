@@ -289,12 +289,12 @@ export const V5_PERSIMMON_STAGE_LABELS_KO = {
 } as const;
 
 export const V5_BGM_TITLES_KO = {
-  hanok_morning_lofi: '아침 대청마루 로파이',
-  eaves_sunlight_guitar: '처마 끝 햇살 기타',
-  sarang_lamp_piano: '사랑방 등불 피아노',
-  winter_ondol_waltz: '겨울 아궁이 왈츠',
-  bamboo_mist_flute: '대숲 물안개 산책',
-  moonlight_pond_echo: '달빛 연못 잔향',
+  bgm_01_daecheong_morning: '대청마루 아침 햇살',
+  bgm_02_eaves_rain_tea: '처마 끝 빗소리와 유자차',
+  bgm_03_sarangbang_focus: '사랑방 등불 집중 시간',
+  bgm_04_agungi_winter_hearth: '겨울 아궁이 온돌 밤',
+  bgm_05_backyard_bamboo: '뒤뜰 대나무 바람과 연못',
+  bgm_06_moonlight_feast: '달빛 한옥의 밤',
 } as const;
 
 export const V5_FIXED_ROUTINE_LABELS_KO = {

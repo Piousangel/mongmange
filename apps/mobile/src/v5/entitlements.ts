@@ -197,7 +197,7 @@ export const V5_STATIC_CDN_SLOTS = {
       packId: 'mungsil-bgm-season-pack',
       kind: 'bgm_bundle',
       manifestPath: '/bgm/v5-mungsil-ost-manifest.json',
-      estimatedSizeMb: 9.5,
+      estimatedSizeMb: 4.95,
       requiresEntitlement: 'season_pass',
     },
     {
