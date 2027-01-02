@@ -146,7 +146,7 @@ describe('v5.0 Task 1 + R2 — Legacy Synth WAV Wipe, 12-Pack CC0 Foley, Loop Cl
     // stopAllFoley clears multiple active loops cleanly
     await playFoley('gentle_purr_loop', { loop: true });
     await playFoley('firewood_crackle_loop', { loop: true });
-    expect(getActiveLoopFoleyIds().sort()).toEqual(['firewood_crackle_loop', 'gentle_purr_loop']);
+    expect([...getActiveLoopFoleyIds()].sort()).toEqual(['firewood_crackle_loop', 'gentle_purr_loop']);
     expect(stopAllFoley()).toBe(2);
     expect(getActiveLoopFoleyIds()).toEqual([]);
     expect(disposedIds).toEqual([1, 2, 3, 4]);
@@ -174,7 +174,7 @@ describe('v5.0 Task 1 + R2 — Legacy Synth WAV Wipe, 12-Pack CC0 Foley, Loop Cl
 
     expect(await startAmbientStem('rain')).toBe(true);
     expect(await startAmbientStem('wind')).toBe(true);
-    expect(getActiveAmbientStems().sort()).toEqual(['rain', 'wind']);
+    expect([...getActiveAmbientStems()].sort()).toEqual(['rain', 'wind']);
 
     // Muting weather channel immediately drops active ambient stem volume to 0
     setChannelMuted('weather', true);
