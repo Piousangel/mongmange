@@ -71,10 +71,146 @@ vi.mock('react-native', () => {
     TextInput: mk('input'),
     Pressable: mk('button'),
     ScrollView: mk('div'),
-    StyleSheet: { create: <T,>(s: T) => s, absoluteFillObject: {} },
+    StatusBar: () => null,
+    Platform: { OS: 'android', select: (m: Record<string, unknown>) => m.android ?? m.default },
+    AppState: { currentState: 'active', addEventListener: () => ({ remove: () => undefined }) },
+    AccessibilityInfo: {
+      isScreenReaderEnabled: async () => false,
+      isReduceMotionEnabled: async () => false,
+      addEventListener: () => ({ remove: () => undefined }),
+      announceForAccessibility: () => undefined,
+    },
+    BackHandler: { addEventListener: () => ({ remove: () => undefined }) },
+    Share: { share: async () => ({ action: 'sharedAction' }), dismissedAction: 'dismissedAction' },
+    PixelRatio: { get: () => 3, getFontScale: () => 1, roundToNearestPixel: (n: number) => n },
+    Dimensions: { get: () => ({ width: 390, height: 844, scale: 3, fontScale: 1 }) },
+    StyleSheet: { create: <T,>(s: T) => s, absoluteFillObject: {}, absoluteFill: {}, hairlineWidth: 1 },
     useWindowDimensions: () => ({ width: 390, height: 844, scale: 3, fontScale: 1 }),
   };
 });
+
+vi.mock('@shopify/react-native-skia', () => ({
+  Skia: {
+    RuntimeEffect: { Make: () => ({}) },
+    Path: { Make: () => ({}) },
+    Paint: () => ({}),
+    Color: () => 0,
+  },
+}));
+vi.mock('react-native-reanimated', () => ({
+  default: { View: ({ children }: Record<string, unknown>) => React.createElement('div', null, children as React.ReactNode) },
+  makeMutable: <T,>(v: T) => ({ value: v }),
+  useSharedValue: <T,>(v: T) => ({ value: v }),
+  useAnimatedStyle: (fn: () => Record<string, unknown>) => fn(),
+  withSpring: <T,>(v: T) => v,
+  withTiming: <T,>(v: T) => v,
+  withRepeat: <T,>(v: T) => v,
+  cancelAnimation: () => undefined,
+}));
+vi.mock('react-native-gesture-handler', () => ({
+  GestureDetector: ({ children }: Record<string, unknown>) => React.createElement(React.Fragment, null, children as React.ReactNode),
+  Gesture: { Pan: () => ({ minDistance: () => ({ activeOffsetX: () => ({ failOffsetY: () => ({ runOnJS: () => ({ onEnd: () => ({}) }) }) }) }) }) },
+}));
+vi.mock('../src/raising', () => ({
+  ritualChoreographer: {
+    setQuietMode: () => undefined,
+    stopAll: () => undefined,
+    onCrisisGuardTriggered: () => undefined,
+  },
+}));
+
+vi.mock('../src/game/storage', () => {
+  const map = new Map<string, string>();
+  return {
+    kv: {
+      getString: (k: string) => map.get(k),
+      set: (k: string, v: string) => {
+        map.set(k, v);
+      },
+      remove: (k: string) => {
+        map.delete(k);
+      },
+    },
+  };
+});
+
+vi.mock('../src/audio/sound', () => ({
+  sound: {
+    play: () => undefined,
+    playAudioOnly: () => undefined,
+    playMelody: () => undefined,
+    stop: () => undefined,
+    resume: () => undefined,
+    suspend: () => undefined,
+    setHapticsQuiet: () => undefined,
+  },
+  useSoundSettings: () => undefined,
+}));
+
+vi.mock('../src/feedback/haptics', () => ({
+  haptics: { setEnabled: () => undefined, setQuiet: () => undefined },
+  triggerHaptic: () => undefined,
+}));
+
+vi.mock('../src/game/notify', () => ({
+  cancelMealNudge: async () => undefined,
+  cancelMorning: async () => undefined,
+  openSettings: () => undefined,
+  permission: async () => 'undetermined',
+  requestPermission: async () => 'undetermined',
+  scheduleMorning: async () => undefined,
+}));
+
+vi.mock('../src/game/review', () => ({ requestReview: async () => undefined }));
+vi.mock('../src/widget/sync', () => ({ syncWidgetValue: () => undefined }));
+vi.mock('../src/cloud', () => ({ useCloudDeps: () => null }));
+vi.mock('../src/net/NetBridge', () => ({ recordNotifOk: () => undefined }));
+vi.mock('../src/screens/phase2/phase2Sensory', () => ({
+  phase2Sensory: { disposeAllOneshots: () => undefined },
+}));
+vi.mock('../src/screens/GameHome', () => ({ GameHome: () => React.createElement('div', { 'data-testid': 'mock-game-home' }) }));
+vi.mock('../src/screens/IntroScreen', () => ({ IntroScreen: () => React.createElement('div', { 'data-testid': 'mock-intro-screen' }) }));
+vi.mock('../src/screens/MorningScreen', () => ({ MorningScreen: () => null }));
+vi.mock('../src/screens/NoteSheet', () => ({ NoteSheet: () => null }));
+vi.mock('../src/screens/SupporterSheet', () => ({ SupporterSheet: () => null }));
+vi.mock('../src/screens/day/BreatheCareSheet', () => ({ BreatheCareSheet: () => null }));
+vi.mock('../src/screens/day/MoodInkSheet', () => ({ MoodInkSheet: () => null }));
+vi.mock('../src/screens/day/WalkMungsilSheet', () => ({ WalkMungsilSheet: () => null }));
+vi.mock('../src/screens/stageA/StageAShell', () => ({ StageAShell: () => null }));
+vi.mock('../src/screens/phase1/Phase1RaisingShell', () => ({
+  Phase1RaisingShell: () => React.createElement('div', { 'data-testid': 'mock-phase1-shell' }),
+}));
+vi.mock('../src/screens/CloudSheet', () => ({ CloudSheetHost: () => null, cloudRowState: () => 'off' }));
+vi.mock('../src/screens/MyDataSheet', () => ({ MyDataSheet: () => null }));
+vi.mock('../src/screens/MetricsSheet', () => ({ MetricsSheet: () => null }));
+vi.mock('../src/screens/NameSheet', () => ({ NameSheet: () => null }));
+vi.mock('../src/screens/StrokeScreen', () => ({ StrokeScreen: () => null }));
+vi.mock('../src/screens/V3Sheets', () => ({ InkstoneSheet: () => null, WordSheet: () => null }));
+vi.mock('../src/screens/CrisisSheet', () => ({ CrisisContactsSheet: () => null, CrisisNote: () => null }));
+vi.mock('../src/render/WaterRelease', () => ({ WaterRelease: () => null }));
+vi.mock('../src/game/DevPanel', () => ({ DevPanel: () => null }));
+vi.mock('../src/screens/NameTag', () => ({ bornDate: () => '' }));
+vi.mock('../src/ui/type', () => ({
+  KText: ({ children }: Record<string, unknown>) => React.createElement('span', null, children as React.ReactNode),
+  SERIF: 'serif',
+  SANS: 'sans',
+  track: { serif: () => 0 },
+}));
+vi.mock('../src/screens/ui', () => ({
+  SANS: 'sans',
+  SERIF: 'serif',
+  layout: () => ({ cx: 195, wpx: 120, objectsY: 700, oyFor: () => 400 }),
+  styles: { line: {} },
+}));
+vi.mock('../src/render/reduceMotion', () => ({
+  isReduceMotion: () => false,
+  useReduceMotion: () => false,
+  useSyncReduceMotion: () => undefined,
+}));
+vi.mock('../src/v5/components/gestureSafe', () => ({
+  SafeGestureDetector: ({ children }: Record<string, unknown>) => React.createElement(React.Fragment, null, children as React.ReactNode),
+  createSafePanGesture: () => ({}),
+}));
 
 import { FEATURE_DEFAULTS } from '../src/features';
 import { getEntitlementState } from '../src/v5/entitlements';
@@ -244,11 +380,20 @@ describe('v5.0 Task 7 — Sarang Study Desk, Audio Mixer Stub, Routine Plaque & 
     expect(parseV5QaDeepLink('mongmangi://qa?view=maru&weather=clear')).toBeNull();
     expect(parseV5QaDeepLink(null)).toBeNull();
 
-    // H-03: Feature flag isolated default=false and wired into GameApp with MMKV kv persistence
-    expect(FEATURE_DEFAULTS.v5Hanok).toBe(false);
+    // H-03 + v5.0 default home OTA: Feature flag default=true and wired into GameApp with MMKV kv persistence
+    expect(FEATURE_DEFAULTS.v5Hanok).toBe(true);
     const gameAppSrc = readFileSync(path.resolve(__dirname, '../src/game/GameApp.tsx'), 'utf8');
     expect(gameAppSrc).toContain("useFeature('v5Hanok')");
     expect(gameAppSrc).toContain('HanokEstateScreen');
     expect(gameAppSrc).toContain('gameapp-v5-hanok-host');
+  });
+
+  it('mounts GameApp with zero deep-link directly into gameapp-v5-hanok-host (v5.0 대청마루) without phase1 overlay', async () => {
+    (globalThis as { __DEV__?: boolean }).__DEV__ = false;
+    const { GameApp } = await import('../src/game/GameApp');
+    const html = renderToStaticMarkup(React.createElement(GameApp, { onSpike: () => undefined }));
+    expect(html).toContain('data-testid="gameapp-v5-hanok-host"');
+    expect(html).not.toContain('data-testid="gameapp-phase1-host"');
+    expect(html).not.toContain('data-testid="mock-intro-screen"');
   });
 });
