@@ -1,0 +1,172 @@
+{
+  "postcards": [
+    {
+      "id": "postcard_gyeongju",
+      "dayHint": 3,
+      "region": "경주",
+      "senderFriendId": "dotolryeong",
+      "title": "돌담 너머 볕이 고운 경주 산책",
+      "handwrittenNote": "둥근 언덕을 따라 걷다 보니 바람이 솔잎 냄새를 길게 실어 날라 주었어요. 햇볕에 데워진 기와 지붕을 올려다보며 대청마루 생각이 나서 천천히 발걸음을 옮겼어요. 돌아가는 길에 둥근 도토리 껍질 하나를 보자기에 곱게 싸 두었어요.",
+      "keepsakeTag": "솔바람 도토리 껍질",
+      "assetFallbackKey": "fallback_postcard_gyeongju_gate_yard",
+      "weather": "clear",
+      "hapticPreset": "wax_stamp"
+    },
+    {
+      "id": "postcard_andong_hahoe",
+      "dayHint": 5,
+      "region": "안동 하회",
+      "senderFriendId": "ppogwin",
+      "title": "강물이 느리게 돌아가는 안동 하회",
+      "handwrittenNote": "아침 물안개가 강둑을 부드럽게 감싸 안는 모습을 한참 동안 구경했어요. 모래밭 위로 번지는 햇살이 따뜻해서 잠시 신발을 벗고 강바람 소리를 들었어요. 강가에서 주운 매끈한 조약돌에 오늘의 맑은 공기를 담아 보내요.",
+      "keepsakeTag": "물안개 강변 조약돌",
+      "assetFallbackKey": "fallback_postcard_andong_hahoe_fog",
+      "weather": "fog",
+      "hapticPreset": "wax_stamp"
+    },
+    {
+      "id": "postcard_jeju_camellia",
+      "dayHint": 7,
+      "region": "제주 동백",
+      "senderFriendId": "poksom",
+      "title": "붉은 꽃잎이 톡 떨어지는 제주 동백",
+      "handwrittenNote": "돌담 아래로 붉은 동백꽃이 송이째 내려앉은 오솔길을 천천히 걸었어요. 바다에서 불어오는 짭조름한 바람 사이로 달큼한 꽃향기가 스쳐 지나가 기분이 환해졌어요. 햇볕에 곱게 말린 동백 꽃잎 한 장을 편지 사이에 끼워 보내요.",
+      "keepsakeTag": "말린 동백 꽃잎 한 장",
+      "assetFallbackKey": "fallback_postcard_jeju_camellia_yard",
+      "weather": "wind",
+      "hapticPreset": "wax_stamp"
+    },
+    {
+      "id": "postcard_damyang_bamboo",
+      "dayHint": 9,
+      "region": "담양 대숲",
+      "senderFriendId": "jolgu",
+      "title": "대잎이 사각거리는 담양 대숲",
+      "handwrittenNote": "키 큰 대나무 사이로 초록빛 그늘이 깊게 내려와 걷기만 해도 숨결이 차분해졌어요. 비가 갓 지나간 대숲에서 맑은 풀내음이 올라와 나무 의자에 앉아 잠시 눈을 감고 쉬었어요. 대나무 마디 사이로 지나가던 시원한 바람 소리를 종이에 적어 보내요.",
+      "keepsakeTag": "푸른 대잎 책갈피",
+      "assetFallbackKey": "fallback_postcard_damyang_bamboo_rain",
+      "weather": "rain",
+      "hapticPreset": "chime_gentle"
+    },
+    {
+      "id": "postcard_jeonju_hanok",
+      "dayHint": 11,
+      "region": "전주 한옥",
+      "senderFriendId": "mongmangi",
+      "title": "처마가 나란히 이어진 전주 한옥",
+      "handwrittenNote": "비 오는 골목을 따라 걷는데 기와마다 빗방울이 똑똑 떨어지는 박자가 우리 집 처마랑 꼭 닮아 있었어요. 골목 어귀 찻집에서 구수한 둥굴레차 향기가 새어 나와 발걸음이 저절로 느려졌어요. 따뜻한 한지 봉투에 고운 골목의 저녁빛을 고스란히 접어 보내요.",
+      "keepsakeTag": "수제 닥나무 한지 쪽지",
+      "assetFallbackKey": "fallback_postcard_jeonju_hanok_maru",
+      "weather": "rain",
+      "hapticPreset": "soft_purr"
+    },
+    {
+      "id": "postcard_gangneung_sea",
+      "dayHint": 13,
+      "region": "강릉 바다",
+      "senderFriendId": "ppogwin",
+      "title": "솔숲 너머로 열리는 강릉 바다",
+      "handwrittenNote": "소나무 숲길을 빠져나오자마자 푸른 파도가 하얀 거품을 밀어 올리며 반갑게 인사했어요. 맑은 바닷바람을 맞으며 모래사장에 작은 발자국을 나란히 찍고 왔어요. 파도 소리가 들리는 듯한 하얀 조개껍데기 하나를 주머니에 챙겨 두었어요.",
+      "keepsakeTag": "파도 품은 흰 조개껍데기",
+      "assetFallbackKey": "fallback_postcard_gangneung_sea_clear",
+      "weather": "clear",
+      "hapticPreset": "chime_gentle"
+    },
+    {
+      "id": "postcard_seorak_maple",
+      "dayHint": 15,
+      "region": "설악 단풍",
+      "senderFriendId": "dotolryeong",
+      "title": "붉고 노란 물결의 설악 단풍",
+      "handwrittenNote": "산등성이마다 노란 은행잎과 붉은 단풍이 겹겹이 물들어 발걸음마다 바스락 소리가 났어요. 서늘한 계곡 물소리를 들으며 잠시 바위에 앉아 곶감 한 조각을 나누어 먹었어요. 가장 선명하게 물든 아기 단풍잎을 다락 공책용으로 눌러 두었어요.",
+      "keepsakeTag": "붉은 설악 아기 단풍잎",
+      "assetFallbackKey": "fallback_postcard_seorak_maple_attic",
+      "weather": "wind",
+      "hapticPreset": "wax_stamp"
+    },
+    {
+      "id": "postcard_namhae_yuja",
+      "dayHint": 17,
+      "region": "남해 유자",
+      "senderFriendId": "poksom",
+      "title": "노란 향기가 번지는 남해 유자",
+      "handwrittenNote": "다랑논 너머 바다가 보이는 언덕에 노란 유자가 등불처럼 주렁주렁 매달려 있었어요. 바람이 스칠 때마다 상큼하고 달콤한 과일 냄새가 코끝에 닿아 웃음이 저절로 났어요. 장독대 항아리에 담글 잘 익은 유자 세 알을 보자기에 곱게 묶어 두었어요.",
+      "keepsakeTag": "향긋한 남해 유자 껍질",
+      "assetFallbackKey": "fallback_postcard_namhae_yuja_jangdok",
+      "weather": "clear",
+      "hapticPreset": "warm_tap"
+    },
+    {
+      "id": "postcard_tongyeong_night_sea",
+      "dayHint": 19,
+      "region": "통영 밤바다",
+      "senderFriendId": "jolgu",
+      "title": "등불이 물결에 번지는 통영 밤바다",
+      "handwrittenNote": "저녁 물안개가 잔잔히 내려앉자 포구 불빛이 검은 바다 위로 금빛 길처럼 길게 흔들렸어요. 작은 배들이 천천히 닻을 내리는 소리를 들으며 난간에 기대어 오래 숨을 골랐어요. 잔잔한 밤물결의 온기를 담아 사랑방에 돌아갈 날을 기다려요.",
+      "keepsakeTag": "밤포구 금빛 물결 엽서",
+      "assetFallbackKey": "fallback_postcard_tongyeong_night_fog",
+      "weather": "fog",
+      "hapticPreset": "soft_purr"
+    },
+    {
+      "id": "postcard_boseong_tea",
+      "dayHint": 21,
+      "region": "보성 차밭",
+      "senderFriendId": "mongmangi",
+      "title": "초록 이랑이 굽이치는 보성 차밭",
+      "handwrittenNote": "언덕을 따라 둥글게 이어진 차밭 사이로 이른 아침 이슬 냄새가 맑게 피어올랐어요. 손끝으로 어린 찻잎을 살짝 스치자 은은하고 고소한 풀향기가 오래 남았어요. 부엌 주전자에 띄워 함께 마실 햇찻잎 한 봉지를 정성스레 챙겨 두었어요.",
+      "keepsakeTag": "햇찻잎 작은 종이봉투",
+      "assetFallbackKey": "fallback_postcard_boseong_tea_kitchen",
+      "weather": "fog",
+      "hapticPreset": "warm_tap"
+    },
+    {
+      "id": "postcard_suncheon_reed",
+      "dayHint": 23,
+      "region": "순천 갈대",
+      "senderFriendId": "dotolryeong",
+      "title": "황금빛 바람이 눕는 순천 갈대",
+      "handwrittenNote": "나무 다리를 따라 걷는 동안 키 큰 갈대들이 바람에 몸을 기울이며 사각사각 노래를 불렀어요. 해 질 녘 주황빛 햇살이 갈대 이삭 끝에 걸려 온 들판이 부드러운 담요처럼 보였어요. 늦가을의 포근한 색을 오래 간직하려고 갈대 이삭 하나를 꽂아 두었어요.",
+      "keepsakeTag": "노을빛 갈대 이삭 하나",
+      "assetFallbackKey": "fallback_postcard_suncheon_reed_wind",
+      "weather": "wind",
+      "hapticPreset": "chime_gentle"
+    },
+    {
+      "id": "postcard_buyeo_lotus",
+      "dayHint": 25,
+      "region": "부여 연꽃",
+      "senderFriendId": "jolgu",
+      "title": "연못 위로 고요가 퍼지는 부여 연꽃",
+      "handwrittenNote": "넓은 연못가에 서 있으니 둥근 연잎 위로 맑은 물방울이 구슬처럼 또르르 굴러다녔어요. 연꽃 향기가 옅게 번지는 정자에 앉아 아무 서두름 없이 한참 동안 하늘을 보았어요. 말린 연잎 차 한 줌을 챙겼으니 사랑방에서 따뜻하게 우려 나누어요.",
+      "keepsakeTag": "말린 연잎 차 한 줌",
+      "assetFallbackKey": "fallback_postcard_buyeo_lotus_sarang",
+      "weather": "clear",
+      "hapticPreset": "soft_purr"
+    },
+    {
+      "id": "postcard_pyeongchang_snowflower",
+      "dayHint": 27,
+      "region": "평창 눈꽃",
+      "senderFriendId": "ppogwin",
+      "title": "나뭇가지마다 피어난 평창 눈꽃",
+      "handwrittenNote": "하얀 눈이 소나무 가지마다 솜처럼 소복이 내려앉아 숲 전체가 반짝이는 겨울 정원 같았어요. 발목까지 푹신한 눈밭을 뽀드득 걸으며 차갑지만 상쾌한 산공기를 가득 마셨어요. 붉어진 뺨을 데워 주던 따끈한 옥수수차 냄새가 아직 목도리에 남아 있어요.",
+      "keepsakeTag": "눈꽃 솔방울 작은 매듭",
+      "assetFallbackKey": "fallback_postcard_pyeongchang_snow",
+      "weather": "snow",
+      "hapticPreset": "wax_stamp"
+    },
+    {
+      "id": "postcard_hanok_onchae_return",
+      "dayHint": 30,
+      "region": "한옥 온채 귀가",
+      "senderFriendId": "mongmangi",
+      "title": "결국 가장 따뜻한 한옥 온채 귀가",
+      "handwrittenNote": "열세 고장의 바람과 빛을 두루 만나고 돌아오니 저 멀리 우리 한옥 대문의 주황빛 등불이 먼저 반겨 주었어요. 문턱을 넘자 익숙한 소나무 마루 냄새와 아궁이 온기가 발끝부터 부드럽게 감싸 안았어요. 멀리 다녀와도 늘 돌아올 집과 기다리는 다섯 친구가 있어 오늘도 마음 놓여요.",
+      "keepsakeTag": "온채 대문 주황 등불 도장",
+      "assetFallbackKey": "fallback_postcard_hanok_onchae_maru",
+      "weather": "clear",
+      "hapticPreset": "wax_stamp"
+    }
+  ]
+}

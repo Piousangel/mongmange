@@ -1,0 +1,691 @@
+{
+  "friendNamesKo": {
+    "mongmangi": "몽망이",
+    "dotolryeong": "도톨령",
+    "poksom": "폭솜",
+    "jolgu": "졸구",
+    "ppogwin": "뽀귄"
+  },
+  "zoneNamesKo": {
+    "daecheongmaru": "대청마루",
+    "sarangbang": "사랑방",
+    "kitchen": "부엌",
+    "yard": "앞마당",
+    "jangdok": "장독대",
+    "attic": "다락방",
+    "gate": "대문"
+  },
+  "weatherNamesKo": {
+    "clear": "맑음",
+    "rain": "비",
+    "snow": "눈",
+    "fog": "안개",
+    "wind": "바람"
+  },
+  "timeNamesKo": {
+    "morning": "아침",
+    "afternoon": "낮",
+    "evening": "저녁",
+    "night": "밤"
+  },
+  "particles": {
+    "eun": "은",
+    "neun": "는",
+    "i": "이",
+    "ga": "가",
+    "eul": "을",
+    "reul": "를",
+    "gwa": "과",
+    "wa": "와",
+    "euro": "으로",
+    "ro": "로",
+    "a": "아",
+    "ya": "야"
+  },
+  "acts": [
+    {
+      "act": 1,
+      "titleKo": "만남의 마루",
+      "dayRange": [1, 7],
+      "isFreeAct": true,
+      "summaryKo": "처음 문턱을 넘은 날부터 대청마루의 나무결과 다섯 친구의 숨결에 천천히 익숙해지는 첫 일주일."
+    },
+    {
+      "act": 2,
+      "titleKo": "비 오는 처마",
+      "dayRange": [8, 14],
+      "isFreeAct": false,
+      "summaryKo": "처마 끝 빗방울 소리에 귀 기울이며 젖은 흙내와 아궁이 불빛을 함께 나누는 둘째 주."
+    },
+    {
+      "act": 3,
+      "titleKo": "깊은 가을 다락",
+      "dayRange": [15, 22],
+      "isFreeAct": false,
+      "summaryKo": "다락방 작은 창으로 감잎 바람과 오래된 종이 향기가 스며들며 추억을 차곡차곡 접어 두는 셋째 주."
+    },
+    {
+      "act": 4,
+      "titleKo": "눈 내리는 온채",
+      "dayRange": [23, 30],
+      "isFreeAct": false,
+      "summaryKo": "하얀 눈이 기와를 덮는 동안 한옥 온채의 모든 방에 둥근 등불과 다섯 친구의 웃음이 차오르는 마지막 주."
+    }
+  ],
+  "entries": [
+    {
+      "id": "chronicle_day_01",
+      "day": 1,
+      "act": 1,
+      "actTitleKo": "만남의 마루",
+      "isFreeAct": true,
+      "zoneId": "daecheongmaru",
+      "featuredFriendId": "mongmangi",
+      "weather": "clear",
+      "timeOfDay": "morning",
+      "hapticPreset": "warm_tap",
+      "title": "마루 끝에 내려앉은 첫 햇살",
+      "body": "오래 비어 있던 대청마루에 아침 햇살이 네모나게 내려앉자 몽망이가 앞발로 나무 바닥을 살며시 두드렸어요. 햇볕에 데워진 소나무 결에서 은은한 송진 냄새가 올라오고, 마루 아래로 지나는 바람이 조용한 인사처럼 발등을 스쳤어요. 서두르지 않아도 이 집은 언제나 그 자리에 열려 있어요.",
+      "sensory": {
+        "sound": "마루 판자를 두드리는 가벼운 발소리",
+        "scent": "햇볕에 데워진 소나무 송진 향기",
+        "warmth": "네모난 창빛이 발등에 얹어 주는 부드러운 온기"
+      },
+      "closingWhisper": "첫날은 그저 마루에 앉아 숨 한 번 고르는 것만으로 충분해요."
+    },
+    {
+      "id": "chronicle_day_02",
+      "day": 2,
+      "act": 1,
+      "actTitleKo": "만남의 마루",
+      "isFreeAct": true,
+      "zoneId": "kitchen",
+      "featuredFriendId": "poksom",
+      "weather": "clear",
+      "timeOfDay": "morning",
+      "hapticPreset": "soft_purr",
+      "title": "부엌 시루에서 피어난 첫 김",
+      "body": "폭솜이 접힌 왼쪽 귀를 까딱이며 무쇠 솥뚜껑을 살짝 열자 하얀 김이 천장 들보까지 부드럽게 솟아올랐어요. 갓 찐 쌀가루와 꿀 냄새가 문지방을 넘어 마루까지 퍼지자 몽망이가 코끝을 쫑긋이며 부엌 문가에 앉았어요. 따뜻한 떡 한 조각을 나누어 쥐니 손바닥 가운데가 금세 포근해졌어요.",
+      "sensory": {
+        "sound": "무쇠 솥 안에서 김이 보글보글 오르는 소리",
+        "scent": "갓 찐 쌀가루와 달큼한 밤꿀 내음",
+        "warmth": "손바닥에 둥글게 감기는 시루떡의 따스함"
+      },
+      "closingWhisper": "갓 지은 김 한 모금이 하루의 긴장을 천천히 풀어 주어요."
+    },
+    {
+      "id": "chronicle_day_03",
+      "day": 3,
+      "act": 1,
+      "actTitleKo": "만남의 마루",
+      "isFreeAct": true,
+      "zoneId": "yard",
+      "featuredFriendId": "dotolryeong",
+      "weather": "wind",
+      "timeOfDay": "afternoon",
+      "hapticPreset": "chime_gentle",
+      "title": "댓돌 앞을 쓰는 싸리비 소리",
+      "body": "도톨령이 키보다 큰 싸리비를 꼭 쥐고 앞마당 흙길의 마른 잎을 사각사각 한곳에 모았어요. 마당 구석 소나무에서 실려 온 솔잎 향기가 바람을 타고 댓돌까지 번지고, 처마 끝 풍경이 맑게 한 번 울렸어요. 깔끔해진 마당을 바라보며 도톨령이 주머니 속 반들반들한 도토리 하나를 슬쩍 건네주었어요.",
+      "sensory": {
+        "sound": "마당 흙 위를 스치는 싸리비의 사각거림",
+        "scent": "바람에 실려 온 푸른 솔잎과 마른 흙내",
+        "warmth": "오후 햇볕이 데워 둔 댓돌 돌면의 미지근한 기운"
+      },
+      "closingWhisper": "하루에 한 뼘만 쓸어 두어도 마당은 금세 환해져요.",
+      "postcardId": "postcard_gyeongju"
+    },
+    {
+      "id": "chronicle_day_04",
+      "day": 4,
+      "act": 1,
+      "actTitleKo": "만남의 마루",
+      "isFreeAct": true,
+      "zoneId": "sarangbang",
+      "featuredFriendId": "jolgu",
+      "weather": "clear",
+      "timeOfDay": "afternoon",
+      "hapticPreset": "soft_purr",
+      "title": "사랑방 장판 위의 느린 숨결",
+      "body": "졸구가 사랑방 아랫목 솜이불을 턱까지 끌어올린 채 한지 책장을 천천히 한 장 넘겼어요. 창호지를 통과한 오후 빛이 방바닥에 노랗게 고이고, 오래된 종이와 묵향 사이로 고른 숨소리가 잔잔히 깔렸어요. 아무것도 하지 않고 옆에 기대어 있어도 마음이 편안해지는 오후였어요.",
+      "sensory": {
+        "sound": "한지 책장이 바스락 넘어가며 잦아드는 숨소리",
+        "scent": "오래 말린 닥나무 종이와 옅은 먹물 향",
+        "warmth": "등줄기를 천천히 데워 주는 아랫목 장판의 온기"
+      },
+      "closingWhisper": "잠깐 눈을 감고 쉬어 가는 시간도 소중한 하루의 조각이에요."
+    },
+    {
+      "id": "chronicle_day_05",
+      "day": 5,
+      "act": 1,
+      "actTitleKo": "만남의 마루",
+      "isFreeAct": true,
+      "zoneId": "gate",
+      "featuredFriendId": "ppogwin",
+      "weather": "clear",
+      "timeOfDay": "morning",
+      "hapticPreset": "wax_stamp",
+      "title": "대문 우편함에서 꺼낸 첫 안부",
+      "body": "뽀귄이 아장아장 걸어 나가 나무 대문 옆 우편함 뚜껑을 톡 열어 보았어요. 안에는 돌담 너머 마을에서 날아온 두툼한 종이 엽서가 놓여 있었고, 들풀 이슬 냄새가 종이 모서리에 그대로 남아 있었어요. 뽀귄이 날개를 파닥이며 마루로 달려오자 몽망이가 반갑게 꼬리를 흔들며 맞이했어요.",
+      "sensory": {
+        "sound": "나무 우편함 뚜껑이 톡 닫히는 경쾌한 울림",
+        "scent": "아침 이슬을 머금은 들풀과 두꺼운 종이 내음",
+        "warmth": "마중 나온 친구의 코끝에서 전해지는 포근한 체온"
+      },
+      "closingWhisper": "대문 너머의 소식도 결국 따뜻한 집으로 돌아와 머물러요.",
+      "postcardId": "postcard_andong_hahoe"
+    },
+    {
+      "id": "chronicle_day_06",
+      "day": 6,
+      "act": 1,
+      "actTitleKo": "만남의 마루",
+      "isFreeAct": true,
+      "zoneId": "jangdok",
+      "featuredFriendId": "mongmangi",
+      "weather": "fog",
+      "timeOfDay": "morning",
+      "hapticPreset": "warm_tap",
+      "title": "장독대 옹기 뚜껑 위의 이슬",
+      "body": "이른 아침 물안개가 장독대 돌담을 감싸자 옹기 뚜껑마다 맑은 물방울이 동글동글 맺혔어요. 몽망이가 면 수건을 물고 와 가장 큰 장독을 천천히 닦아 내자 흙으로 구운 항아리에서 고소한 된장과 유자청 향기가 은근히 새어 나왔어요. 서두르지 않고 기다려야 깊은 맛이 난다는 걸 항아리들이 조용히 알려 주었어요.",
+      "sensory": {
+        "sound": "면 수건이 옹기 표면을 부드럽게 문지르는 마찰음",
+        "scent": "익어 가는 유자청과 흙항아리의 구수한 내음",
+        "warmth": "안개 사이로 막 얼굴을 내민 아침 해의 얇은 온기"
+      },
+      "closingWhisper": "천천히 익어 가는 시간에는 어떤 재촉도 필요 없어요."
+    },
+    {
+      "id": "chronicle_day_07",
+      "day": 7,
+      "act": 1,
+      "actTitleKo": "만남의 마루",
+      "isFreeAct": true,
+      "zoneId": "daecheongmaru",
+      "featuredFriendId": "mongmangi",
+      "weather": "clear",
+      "timeOfDay": "evening",
+      "hapticPreset": "wax_stamp",
+      "title": "일곱 번째 저녁의 마루 등불",
+      "body": "해가 서쪽 기와 너머로 붉게 기울자 다섯 친구가 대청마루에 둘러앉아 작은 한지 등불을 밝혔어요. 뽀귄은 유자차를 따르고 폭솜은 따뜻한 꿀시루떡을 나누며 지난 일주일의 소소한 이야기를 꺼냈어요. 마루 기둥마다 주황빛 그림자가 길게 드리우자 온 집이 비로소 하나의 가족처럼 숨 쉬기 시작했어요.",
+      "sensory": {
+        "sound": "찻잔이 나무 쟁반에 닿는 나지막한 달그락 소리",
+        "scent": "노을빛 바람에 섞인 따뜻한 유자차와 나무 기둥 향",
+        "warmth": "다섯 친구가 무릎을 맞대고 나눈 둥근 등불의 온기"
+      },
+      "closingWhisper": "함께 앉아 찻잔을 나누는 저녁이면 언제든 다시 시작할 수 있어요.",
+      "postcardId": "postcard_jeju_camellia"
+    },
+    {
+      "id": "chronicle_day_08",
+      "day": 8,
+      "act": 2,
+      "actTitleKo": "비 오는 처마",
+      "isFreeAct": false,
+      "zoneId": "yard",
+      "featuredFriendId": "dotolryeong",
+      "weather": "rain",
+      "timeOfDay": "morning",
+      "hapticPreset": "chime_gentle",
+      "title": "처마 끝에서 시작된 빗방울 박자",
+      "body": "밤사이 먹구름은 낮게 내려앉더니 아침부터 기와 끝을 타고 맑은 빗방울이 또르르 떨어지기 시작했어요. 도톨령이 처마 아래 물받이 돌을 가지런히 놓자 빗물이 돌 위에 닿을 때마다 맑은 가락이 울려 퍼졌어요. 비에 젖은 앞마당 흙에서 깊고 싱그러운 비 냄새가 피어올라 숨을 크게 들이쉬게 되었어요.",
+      "sensory": {
+        "sound": "기와 끝에서 돌 위로 떨어지는 빗방울의 맑은 박자",
+        "scent": "첫비에 촉촉이 젖어 올라오는 앞마당 흙내음",
+        "warmth": "비바람을 막아 주는 깊은 처마 아래의 아늑한 공기"
+      },
+      "closingWhisper": "비가 오는 날에는 비 소리를 배경 삼아 천천히 쉬어 가요."
+    },
+    {
+      "id": "chronicle_day_09",
+      "day": 9,
+      "act": 2,
+      "actTitleKo": "비 오는 처마",
+      "isFreeAct": false,
+      "zoneId": "kitchen",
+      "featuredFriendId": "poksom",
+      "weather": "rain",
+      "timeOfDay": "afternoon",
+      "hapticPreset": "warm_tap",
+      "title": "빗소리에 맞춰 굽는 아궁이 군고구마",
+      "body": "빗줄기가 굵어지자 폭솜이 부엌 아궁이 불씨를 살려 젖은 짚 대신 마른 참나무 장작을 차분히 넣었어요. 탁탁 장작 타는 소리가 바깥 빗소리와 어우러지며 고구마 껍질이 노릇하게 익어 가는 달콤한 냄새가 방 안을 채웠어요. 호호 불어 쪼갠 노란 속살에서 김이 오르자 빗속의 서늘함이 말끔히 녹아내렸어요.",
+      "sensory": {
+        "sound": "아궁이 장작이 탁탁 튀는 소리와 창밖 빗소리의 화음",
+        "scent": "노릇하게 구워진 군고구마와 참나무 숯의 구수한 향",
+        "warmth": "불빛이 뺨까지 부드럽게 닿는 아궁이 앞의 복사열"
+      },
+      "closingWhisper": "밖이 젖어 있을수록 집 안의 온기는 더 또렷하게 느껴져요.",
+      "postcardId": "postcard_damyang_bamboo"
+    },
+    {
+      "id": "chronicle_day_10",
+      "day": 10,
+      "act": 2,
+      "actTitleKo": "비 오는 처마",
+      "isFreeAct": false,
+      "zoneId": "daecheongmaru",
+      "featuredFriendId": "mongmangi",
+      "weather": "rain",
+      "timeOfDay": "afternoon",
+      "hapticPreset": "soft_purr",
+      "title": "처마 아래 나란히 걸어 둔 비옷",
+      "body": "잠깐 마당을 다녀온 몽망이와 뽀귄이 처마 못에 작은 비옷 두 벌을 나란히 걸어 두었어요. 옷자락 끝에서 뚝뚝 떨어지는 물방울이 마당 돌바닥에 작은 동그라미를 그리고, 마루 안쪽에는 마른 수건의 보송한 비누 냄새가 맴돌았어요. 젖은 털을 천천히 닦아 주며 둘은 빗물 웅덩이에 비친 구름을 오래 바라보았어요.",
+      "sensory": {
+        "sound": "비옷 자락에서 빗방울이 돌바닥으로 뚝뚝 떨어지는 소리",
+        "scent": "햇볕에 잘 말려 둔 마른 면 수건의 보송한 향기",
+        "warmth": "수건으로 털을 감싸 닦아 줄 때 번지는 부드러운 온기"
+      },
+      "closingWhisper": "조금 젖더라도 닦아 줄 수건과 기다려 주는 마루가 있어요."
+    },
+    {
+      "id": "chronicle_day_11",
+      "day": 11,
+      "act": 2,
+      "actTitleKo": "비 오는 처마",
+      "isFreeAct": false,
+      "zoneId": "sarangbang",
+      "featuredFriendId": "jolgu",
+      "weather": "rain",
+      "timeOfDay": "evening",
+      "hapticPreset": "soft_purr",
+      "title": "창호지 너머 빗소리와 작은 촛불",
+      "body": "해 질 무렵까지 가랑비가 이어지자 졸구가 사랑방 낮은 책상 위에 작은 밀랍 초 하나를 켰어요. 빗소리가 창호지 문을 부드럽게 두드리는 동안 촛불 끝이 고요히 흔들리며 은은한 벌꿀 냄새를 퍼뜨렸어요. 졸구는 하품을 한 번 하고는 오늘은 쪽지를 한 줄만 적어도 넉넉하다고 웃었어요.",
+      "sensory": {
+        "sound": "창호지 문살에 가랑비가 스치는 보드라운 빗소리",
+        "scent": "타오르는 밀랍 초에서 퍼지는 은은한 벌꿀 향",
+        "warmth": "책상 위 촛불이 손끝까지 건네는 고요한 빛과 열기"
+      },
+      "closingWhisper": "비 오는 저녁에는 한 줄의 기록만으로도 마음이 가벼워져요.",
+      "postcardId": "postcard_jeonju_hanok"
+    },
+    {
+      "id": "chronicle_day_12",
+      "day": 12,
+      "act": 2,
+      "actTitleKo": "비 오는 처마",
+      "isFreeAct": false,
+      "zoneId": "jangdok",
+      "featuredFriendId": "ppogwin",
+      "weather": "fog",
+      "timeOfDay": "morning",
+      "hapticPreset": "chime_gentle",
+      "title": "비 갠 뒤 장독대 위의 하얀 물안개",
+      "body": "새벽비가 멎고 나자 장독대 뒤편 대나무 숲에서 솜사탕 같은 하얀 물안개가 천천히 흘러내렸어요. 뽀귄이 장독대 돌계단에 앉아 대잎에서 굴러떨어지는 맑은 물방울 소리를 손가락으로 세어 보았어요. 축축한 대나무 향기 사이로 햇살 한 줄기가 안개를 뚫고 들어와 항아리 어깨를 따뜻하게 비추었어요.",
+      "sensory": {
+        "sound": "대나무 잎에서 맑은 빗방울이 또르르 굴러떨어지는 소리",
+        "scent": "비 갠 뒤 대숲에서 밀려오는 시원한 풀과 대나무 향",
+        "warmth": "안개를 뚫고 항아리 어깨에 닿은 첫 햇살의 온기"
+      },
+      "closingWhisper": "짙은 안개도 해가 조금만 비추면 천천히 길을 열어 주어요."
+    },
+    {
+      "id": "chronicle_day_13",
+      "day": 13,
+      "act": 2,
+      "actTitleKo": "비 오는 처마",
+      "isFreeAct": false,
+      "zoneId": "gate",
+      "featuredFriendId": "dotolryeong",
+      "weather": "wind",
+      "timeOfDay": "afternoon",
+      "hapticPreset": "warm_tap",
+      "title": "비 그친 대문 앞의 물웅덩이 거울",
+      "body": "대문 앞 돌길에 고인 맑은 웅덩이 위로 파란 하늘과 흰 구름 조각이 거울처럼 또렷하게 비쳤어요. 도톨령이 웅덩이를 피해 나뭇잎 배 한 척을 띄우자 산들바람이 수면을 간질이며 배를 대문 안쪽으로 살며시 밀어 넣었어요. 젖은 소나무 문짝에서 나는 묵직한 나무 냄새가 맑은 공기와 어우러져 기분이 상쾌해졌어요.",
+      "sensory": {
+        "sound": "산들바람이 물웅덩이 수면을 잔잔히 흔드는 물결 소리",
+        "scent": "비에 젖었다 마르는 대문 소나무 문짝의 묵직한 나무 향",
+        "warmth": "바람이 지나간 뒤 뺨에 닿는 맑고 개운한 오후 볕"
+      },
+      "closingWhisper": "잠시 고였던 빗물도 하늘을 비추는 예쁜 거울이 되어 주어요.",
+      "postcardId": "postcard_gangneung_sea"
+    },
+    {
+      "id": "chronicle_day_14",
+      "day": 14,
+      "act": 2,
+      "actTitleKo": "비 오는 처마",
+      "isFreeAct": false,
+      "zoneId": "daecheongmaru",
+      "featuredFriendId": "poksom",
+      "weather": "clear",
+      "timeOfDay": "evening",
+      "hapticPreset": "wax_stamp",
+      "title": "처마 밑 보자기에 묶은 빗속 추억",
+      "body": "일주일의 비가 완전히 개자 폭솜이 곱게 다린 무명 보자기에 말린 솔잎과 빗방울 그림 쪽지를 정성껏 묶었어요. 저녁 노을이 처마 밑으로 낮게 들어오면서 마루 전체가 따뜻한 살구빛으로 물들고, 주전자에서는 은은한 생강차 향기가 피어올랐어요. 몽망이와 친구들은 비가 데려다준 차분한 숨결을 오래 기억하기로 했어요.",
+      "sensory": {
+        "sound": "무명 보자기 매듭을 단단히 묶을 때 들리는 사각한 천 소리",
+        "scent": "주전자에서 피어오르는 알싸하고 달큼한 생강차 향",
+        "warmth": "처마 아래까지 낮게 들어온 살구빛 저녁 볕의 포근함"
+      },
+      "closingWhisper": "비 오는 날을 함께 건넌 덕분에 집 안의 온기가 한 층 깊어졌어요."
+    },
+    {
+      "id": "chronicle_day_15",
+      "day": 15,
+      "act": 3,
+      "actTitleKo": "깊은 가을 다락",
+      "isFreeAct": false,
+      "zoneId": "attic",
+      "featuredFriendId": "jolgu",
+      "weather": "wind",
+      "timeOfDay": "afternoon",
+      "hapticPreset": "warm_tap",
+      "title": "다락방 작은 나무 계단을 오르는 날",
+      "body": "가을바람이 선선해진 오후, 졸구가 오래 닫혀 있던 다락방 나무 사다리를 조심스레 내려놓았어요. 삐걱거리는 나무 계단을 한 칸씩 올라가자 둥근 다락 창으로 붉은 감나무 가지가 한눈에 들어왔어요. 먼지를 털어 낸 옛 나무 상자에서 삼나무 향기와 포근한 목화솜 냄새가 반갑게 번져 나왔어요.",
+      "sensory": {
+        "sound": "다락방 나무 계단이 발걸음에 맞춰 삐걱거리는 정겨운 소리",
+        "scent": "옛 나무 상자에서 피어오르는 삼나무와 마른 목화솜 향",
+        "warmth": "둥근 다락 창을 타고 들어와 바닥에 고이는 가을 햇살"
+      },
+      "closingWhisper": "오래 잊고 지낸 다락방에도 여전히 따뜻한 이야기가 기다리고 있어요.",
+      "postcardId": "postcard_seorak_maple"
+    },
+    {
+      "id": "chronicle_day_16",
+      "day": 16,
+      "act": 3,
+      "actTitleKo": "깊은 가을 다락",
+      "isFreeAct": false,
+      "zoneId": "yard",
+      "featuredFriendId": "dotolryeong",
+      "weather": "clear",
+      "timeOfDay": "morning",
+      "hapticPreset": "chime_gentle",
+      "title": "처마에 매단 주황빛 감타래",
+      "body": "맑은 가을 아침, 도톨령이 껍질을 곱게 깎은 감을 새끼줄에 꿰어 처마 밑에 길게 걸었어요. 선선한 바람이 불 때마다 감타래가 나란히 흔들리며 달콤한 과일 냄새가 앞마당 구석구석까지 흘러갔어요. 몽망이는 댓돌에 턱을 괴고 주황빛 감들이 햇볕을 받아 반짝이는 모습을 한참 동안 구경했어요.",
+      "sensory": {
+        "sound": "가을바람에 감타래 새끼줄이 부드럽게 스치는 소리",
+        "scent": "껍질 벗긴 단감에서 배어 나오는 달콤한 가을 과일 향",
+        "warmth": "처마 아래 줄지어 선 감들을 감싸는 투명한 가을 햇볕"
+      },
+      "closingWhisper": "햇볕과 바람이 번갈아 들러 주니 서두르지 않아도 달콤하게 익어요."
+    },
+    {
+      "id": "chronicle_day_17",
+      "day": 17,
+      "act": 3,
+      "actTitleKo": "깊은 가을 다락",
+      "isFreeAct": false,
+      "zoneId": "attic",
+      "featuredFriendId": "poksom",
+      "weather": "clear",
+      "timeOfDay": "afternoon",
+      "hapticPreset": "soft_purr",
+      "title": "다락방에서 꺼낸 누비 조각보",
+      "body": "폭솜이 다락방 구석 반짇고리에서 색색의 천 조각을 꺼내어 한 땀 한 땀 작은 무릎담요를 기웠어요. 바늘이 솜 사이를 지나가는 나지막한 소리가 들릴 때마다 몽망이는 곁에서 천천히 눈을 깜박였어요. 햇볕에 한 번 톡톡 털어 낸 조각보에서 은은한 국화 말린 향기가 남아 다락 전체가 포근해졌어요.",
+      "sensory": {
+        "sound": "바늘과 무명실이 도톰한 솜을 통과하는 사각한 바느질 소리",
+        "scent": "천 사이에 넣어 두었던 마른 들국화의 은은한 꽃내음",
+        "warmth": "무릎 위로 부드럽게 내려앉는 누비 조각보의 두툼한 감촉"
+      },
+      "closingWhisper": "서로 다른 조각들이 모여 더 따뜻한 한 장의 이불이 되어요.",
+      "postcardId": "postcard_namhae_yuja"
+    },
+    {
+      "id": "chronicle_day_18",
+      "day": 18,
+      "act": 3,
+      "actTitleKo": "깊은 가을 다락",
+      "isFreeAct": false,
+      "zoneId": "jangdok",
+      "featuredFriendId": "ppogwin",
+      "weather": "wind",
+      "timeOfDay": "afternoon",
+      "hapticPreset": "warm_tap",
+      "title": "가을바람에 익어 가는 유자 항아리",
+      "body": "뽀귄이 장독대 가장 햇볕이 잘 드는 자리에 노란 유자청 항아리를 옮겨 놓고 뚜껑을 살짝 확인했어요. 얇게 썬 유자 껍질과 꿀이 어우러진 상큼한 냄새가 가을바람을 타고 담장 너머까지 날아갔어요. 나뭇잎이 돌담 위로 흩날리는 소리를 들으며 뽀귄은 겨울날 나눠 마실 찻잔 수를 손꼽아 보았어요.",
+      "sensory": {
+        "sound": "장독대 돌담 위로 마른 은행잎이 바스락 구르는 소리",
+        "scent": "꿀에 잠긴 노란 유자 껍질의 상큼하고 진한 과실 향",
+        "warmth": "오후 햇볕을 듬뿍 머금은 둥근 옹기 배의 미지근한 온기"
+      },
+      "closingWhisper": "다가올 추운 날을 위해 미리 담아 둔 달콤함이 마음을 든든하게 해요."
+    },
+    {
+      "id": "chronicle_day_19",
+      "day": 19,
+      "act": 3,
+      "actTitleKo": "깊은 가을 다락",
+      "isFreeAct": false,
+      "zoneId": "sarangbang",
+      "featuredFriendId": "jolgu",
+      "weather": "fog",
+      "timeOfDay": "evening",
+      "hapticPreset": "chime_gentle",
+      "title": "축음기 바늘 끝에서 흐르는 가을 가락",
+      "body": "저녁 안개가 마당을 감싸자 졸구가 사랑방 한쪽의 오래된 축음기 태엽을 천천히 감았어요. 바늘이 판 위에 내려앉으며 미세한 지지직 소리와 함께 부드러운 가야금 선율이 방 안 가득 번졌어요. 따뜻한 보리차 향기가 천천히 피어오르는 가운데 다섯 친구는 말없이 가락에 몸을 맡겼어요.",
+      "sensory": {
+        "sound": "축음기 바늘의 정겨운 잡음 너머로 흐르는 잔잔한 현악 가락",
+        "scent": "주전자에서 갓 따라 낸 구수한 볶은 보리차 향기",
+        "warmth": "저녁 안개를 문밖에 두고 모여 앉은 사랑방의 오붓한 온기"
+      },
+      "closingWhisper": "음악 한 곡이 흐르는 동안에는 어떤 걱정도 문밖에서 쉬어 가요.",
+      "postcardId": "postcard_tongyeong_night_sea"
+    },
+    {
+      "id": "chronicle_day_20",
+      "day": 20,
+      "act": 3,
+      "actTitleKo": "깊은 가을 다락",
+      "isFreeAct": false,
+      "zoneId": "attic",
+      "featuredFriendId": "mongmangi",
+      "weather": "clear",
+      "timeOfDay": "night",
+      "hapticPreset": "soft_purr",
+      "title": "다락 창문으로 세어 보는 가을 별자리",
+      "body": "밤하늘이 유난히 맑아 몽망이와 친구들이 다락방 창가에 솜방석을 깔고 나란히 엎드렸어요. 기와 지붕 너머로 반짝이는 별빛이 창틀에 은빛으로 내려앉고, 멀리서 풀벌레 우는 소리가 자장가처럼 들려왔어요. 서로 어깨를 기댄 채 따뜻한 무릎담요를 나눠 덮으니 밤공기마저 부드럽게 느껴졌어요.",
+      "sensory": {
+        "sound": "담장 너머 풀숲에서 잔잔히 이어지는 가을 풀벌레 울음",
+        "scent": "서늘한 밤공기에 실려 온 마른 풀과 맑은 이슬 냄새",
+        "warmth": "한 장의 무릎담요 아래 맞닿은 친구들의 포근한 어깨"
+      },
+      "closingWhisper": "깜깜한 밤에도 올려다보면 작은 별들이 늘 제자리를 지키고 있어요."
+    },
+    {
+      "id": "chronicle_day_21",
+      "day": 21,
+      "act": 3,
+      "actTitleKo": "깊은 가을 다락",
+      "isFreeAct": false,
+      "zoneId": "kitchen",
+      "featuredFriendId": "poksom",
+      "weather": "wind",
+      "timeOfDay": "evening",
+      "hapticPreset": "warm_tap",
+      "title": "가을밤 솥단지에서 익는 대추차",
+      "body": "바람이 제법 차가워진 저녁, 폭솜이 부엌 솥에 붉은 대추와 배 조각을 넣고 약한 불로 오래 달였어요. 솥뚜껑 틈으로 달큼하고 깊은 대추 향이 집 안 곳곳으로 퍼져 나가자 다락에 있던 친구들도 하나둘 부엌으로 내려왔어요. 두 손으로 찻잔을 감싸 쥐자 손끝의 찬 기운이 사르르 풀려 나갔어요.",
+      "sensory": {
+        "sound": "약한 불 위에서 대추차가 보글보글 천천히 끓는 소리",
+        "scent": "오래 달인 붉은 대추와 잘 익은 배의 달큼한 과실 향",
+        "warmth": "두 손바닥을 둥글게 감싸 안아 주는 뜨거운 찻잔의 온기"
+      },
+      "closingWhisper": "찬 바람이 불기 시작할 때 마시는 따뜻한 차 한 잔이 최고의 선물이어요.",
+      "postcardId": "postcard_boseong_tea"
+    },
+    {
+      "id": "chronicle_day_22",
+      "day": 22,
+      "act": 3,
+      "actTitleKo": "깊은 가을 다락",
+      "isFreeAct": false,
+      "zoneId": "attic",
+      "featuredFriendId": "dotolryeong",
+      "weather": "wind",
+      "timeOfDay": "afternoon",
+      "hapticPreset": "wax_stamp",
+      "title": "다락방 서랍에 넣은 마지막 단풍 책갈피",
+      "body": "도톨령이 앞마당에서 가장 붉게 물든 단풍잎 다섯 장을 골라 다락방 두꺼운 공책 사이에 조심스레 끼워 넣었어요. 창밖으로 마지막 가을바람이 처마를 스쳐 지나가고, 다락 서랍 안에는 마른 잎과 오래된 연필 나무 향기가 차분히 남았어요. 깊었던 가을을 예쁘게 접어 두니 이제 겨울을 맞을 준비가 다 끝났어요.",
+      "sensory": {
+        "sound": "두꺼운 공책 표지가 탁 닫히며 단풍잎을 감싸는 소리",
+        "scent": "마른 단풍잎과 깎아 둔 흑연 연필의 고요한 나무 향",
+        "warmth": "가을 추억을 고이 접어 넣어 둔 다락방의 아늑한 정적"
+      },
+      "closingWhisper": "지나간 계절도 책갈피처럼 끼워 두면 언제든 다시 펼쳐 볼 수 있어요."
+    },
+    {
+      "id": "chronicle_day_23",
+      "day": 23,
+      "act": 4,
+      "actTitleKo": "눈 내리는 온채",
+      "isFreeAct": false,
+      "zoneId": "yard",
+      "featuredFriendId": "ppogwin",
+      "weather": "snow",
+      "timeOfDay": "morning",
+      "hapticPreset": "chime_gentle",
+      "title": "기와 지붕 위로 내린 올겨울 첫눈",
+      "body": "아침 문을 열자 소리도 없이 하얀 첫눈이 검은 기와 지붕과 마당 댓돌을 소복이 덮고 있었어요. 뽀귄이 들뜬 걸음으로 마당 한가운데를 밟자 뽀드득 맑은 눈 밟히는 소리가 조용한 집 안에 울려 퍼졌어요. 차갑지만 맑은 눈 냄새 속에서 다섯 친구의 하얀 입김이 동그랗게 피어올랐어요.",
+      "sensory": {
+        "sound": "소복이 쌓인 첫눈을 밟을 때 나는 뽀드득 맑은 소리",
+        "scent": "차가운 겨울 하늘에서 막 내려온 깨끗한 눈 내음",
+        "warmth": "하얀 입김을 마주 보며 웃을 때 뺨에 번지는 붉은 온기"
+      },
+      "closingWhisper": "세상이 하얗게 덮여도 우리 집 안의 발자국은 늘 따뜻하게 이어져요.",
+      "postcardId": "postcard_suncheon_reed"
+    },
+    {
+      "id": "chronicle_day_24",
+      "day": 24,
+      "act": 4,
+      "actTitleKo": "눈 내리는 온채",
+      "isFreeAct": false,
+      "zoneId": "kitchen",
+      "featuredFriendId": "poksom",
+      "weather": "snow",
+      "timeOfDay": "evening",
+      "hapticPreset": "warm_tap",
+      "title": "함박눈 저녁의 동그란 호떡 굽기",
+      "body": "창밖에 함박눈이 펑펑 내리는 저녁, 폭솜이 번철에 기름을 살짝 두르고 계피 설탕을 넣은 호떡을 노릇하게 눌렀어요. 지글지글 고소한 소리와 함께 달콤한 흑설탕과 계피 향기가 부엌에서 대청마루까지 길게 이어졌어요. 한지 봉투에 하나씩 받아 든 친구들은 첫 한입에 모두 눈을 동그랗게 뜨고 웃었어요.",
+      "sensory": {
+        "sound": "달군 번철 위에서 호떡 반죽이 지글지글 익는 소리",
+        "scent": "녹아내린 흑설탕과 향긋한 계피 가루의 달콤한 내음",
+        "warmth": "한지 봉투 너머로 손가락 끝까지 뜨끈하게 전해지는 열기"
+      },
+      "closingWhisper": "달콤하고 뜨거운 간식 하나면 긴 겨울밤도 금세 포근해져요."
+    },
+    {
+      "id": "chronicle_day_25",
+      "day": 25,
+      "act": 4,
+      "actTitleKo": "눈 내리는 온채",
+      "isFreeAct": false,
+      "zoneId": "sarangbang",
+      "featuredFriendId": "jolgu",
+      "weather": "snow",
+      "timeOfDay": "night",
+      "hapticPreset": "soft_purr",
+      "title": "사랑방 이불산 아래 모인 발끝들",
+      "body": "눈보라가 잦아든 고요한 밤, 졸구가 사랑방 한가운데 가장 두꺼운 솜이불을 펴고 이불산을 만들었어요. 다섯 친구가 동그랗게 발끝을 집어넣자 이불 아래로 온돌의 훈훈한 열기가 부드럽게 차올랐어요. 귤 껍질 까는 상큼한 향기가 퍼지는 가운데 밤은 아무런 걱정 없이 깊어 갔어요.",
+      "sensory": {
+        "sound": "솜이불이 사락거리며 귤 껍질이 톡 뜯어지는 가벼운 소리",
+        "scent": "방 안 가득 번지는 새콤달콤한 겨울 귤 껍질 향기",
+        "warmth": "온돌 바닥과 두꺼운 솜이불 사이에 고인 포근한 열기"
+      },
+      "closingWhisper": "발끝이 따뜻하면 마음도 저절로 동그랗게 말려 편안해져요.",
+      "postcardId": "postcard_buyeo_lotus"
+    },
+    {
+      "id": "chronicle_day_26",
+      "day": 26,
+      "act": 4,
+      "actTitleKo": "눈 내리는 온채",
+      "isFreeAct": false,
+      "zoneId": "gate",
+      "featuredFriendId": "dotolryeong",
+      "weather": "snow",
+      "timeOfDay": "afternoon",
+      "hapticPreset": "wax_stamp",
+      "title": "대문 앞 눈길에 세운 작은 등불",
+      "body": "도톨령이 대문 앞 눈을 조심스레 쓸어 길을 내고 돌기둥 위에 붉은 한지 등을 걸었어요. 혹시 먼 길을 걷다 늦게 돌아오는 날에도 대문이 한눈에 보이도록 불빛을 넉넉히 밝혀 두었거든요. 차가운 눈송이가 등불 주변에서 반짝이며 녹는 모습을 보며 도톨령이 고개를 끄덕였어요.",
+      "sensory": {
+        "sound": "나무 삽이 눈을 밀어내며 돌길에 스치는 나지막한 소리",
+        "scent": "차가운 겨울 솔바람과 등불 종이의 은근한 마른 냄새",
+        "warmth": "눈길 끝에서 변함없이 길을 비춰 주는 주황빛 문등"
+      },
+      "closingWhisper": "언제 돌아와도 대문 앞 등불은 늘 같은 자리에서 반겨 주어요."
+    },
+    {
+      "id": "chronicle_day_27",
+      "day": 27,
+      "act": 4,
+      "actTitleKo": "눈 내리는 온채",
+      "isFreeAct": false,
+      "zoneId": "jangdok",
+      "featuredFriendId": "ppogwin",
+      "weather": "clear",
+      "timeOfDay": "morning",
+      "hapticPreset": "warm_tap",
+      "title": "하얀 눈모자를 쓴 장독대 아침",
+      "body": "눈이 그친 맑은 아침, 장독대 항아리마다 동그란 하얀 눈모자가 가지런히 올라앉았어요. 뽀귄이 가장 작은 항아리 뚜껑의 눈을 살살 털어 내고 겨우내 아껴 둔 유자청을 한 숟가락 크게 떠냈어요. 맑은 겨울 햇살이 눈 위에 반사되어 반짝이는 사이, 달콤한 유자 향기가 코끝을 기분 좋게 간질였어요.",
+      "sensory": {
+        "sound": "장갑 낀 손으로 항아리 눈모자를 톡톡 털어 내는 소리",
+        "scent": "겨울 햇살 아래 뚜껑을 연 진한 꿀유자청 향기",
+        "warmth": "하얀 눈밭을 환하게 데워 주는 맑고 눈부신 아침 해"
+      },
+      "closingWhisper": "조금 느리게 익혀 온 시간일수록 겨울 아침에 더 깊은 빛을 내어요.",
+      "postcardId": "postcard_pyeongchang_snowflower"
+    },
+    {
+      "id": "chronicle_day_28",
+      "day": 28,
+      "act": 4,
+      "actTitleKo": "눈 내리는 온채",
+      "isFreeAct": false,
+      "zoneId": "attic",
+      "featuredFriendId": "mongmangi",
+      "weather": "fog",
+      "timeOfDay": "afternoon",
+      "hapticPreset": "wax_stamp",
+      "title": "다락방에 펼친 스물여덟 날의 엽서들",
+      "body": "겨울 안개가 낮게 깔린 오후, 몽망이가 다락방 나무 바닥에 그동안 모은 나들이 엽서와 쪽지를 하나씩 펼쳤어요. 바다 냄새가 남은 종이부터 단풍잎이 붙은 봉투까지 만질 때마다 그날의 공기가 생생하게 떠올랐어요. 폭솜과 졸구도 옆에 앉아 손끝으로 엽서 모서리를 쓰다듬으며 잔잔히 웃었어요.",
+      "sensory": {
+        "sound": "두툼한 엽서 종이들이 나무 바닥에 차곡차곡 놓이는 소리",
+        "scent": "여러 고장의 바람과 풀내음이 겹겹이 밴 엽서 다발 향기",
+        "warmth": "함께 꺼내 보는 추억마다 가슴 안쪽에서 번지는 잔잔한 온기"
+      },
+      "closingWhisper": "지나온 날들은 사라지지 않고 차곡차곡 우리 집의 온기가 되어요."
+    },
+    {
+      "id": "chronicle_day_29",
+      "day": 29,
+      "act": 4,
+      "actTitleKo": "눈 내리는 온채",
+      "isFreeAct": false,
+      "zoneId": "daecheongmaru",
+      "featuredFriendId": "mongmangi",
+      "weather": "snow",
+      "timeOfDay": "evening",
+      "hapticPreset": "chime_gentle",
+      "title": "온채 기둥마다 거는 작은 종이 등불",
+      "body": "스물아홉 번째 저녁, 다섯 친구는 내일 열릴 작은 잔치를 위해 대청마루 기둥마다 한지 등불을 매달았어요. 처마 밖으로는 잔눈이 조용히 날리고, 마루 안쪽에는 솔잎과 귤껍질을 엮어 만든 장식에서 상쾌한 향기가 피어올랐어요. 불이 하나씩 켜질 때마다 한옥 온채의 일곱 방이 모두 부드러운 금빛으로 이어졌어요.",
+      "sensory": {
+        "sound": "한지 등불 끈을 기둥에 묶을 때 처마 풍경이 맑게 울리는 소리",
+        "scent": "푸른 솔잎과 말린 귤껍질이 어우러진 상쾌한 겨울 장식 향",
+        "warmth": "일곱 방을 하나로 이어 주는 주황빛 한지 등불들의 온기"
+      },
+      "closingWhisper": "기다리는 마음이 더해지면 내일 아침은 오늘보다 더 포근해져요."
+    },
+    {
+      "id": "chronicle_day_30",
+      "day": 30,
+      "act": 4,
+      "actTitleKo": "눈 내리는 온채",
+      "isFreeAct": false,
+      "zoneId": "daecheongmaru",
+      "featuredFriendId": "mongmangi",
+      "weather": "clear",
+      "timeOfDay": "night",
+      "hapticPreset": "wax_stamp",
+      "title": "눈 내리는 온채의 서른 번째 달빛 잔치",
+      "body": "서른 번째 밤, 눈이 갠 하늘에 둥근 보름달이 떠오르자 몽망이와 도톨령, 폭솜, 졸구, 뽀귄이 대청마루에 한 상 가득 모였어요. 따뜻한 유자차와 꿀시루떡, 곶감 향기가 마루를 감싸고, 웃음소리가 고요한 눈밭 위로 부드럽게 퍼져 나갔어요. 서른 날의 이야기는 끝이 아니라 언제든 다시 문을 열고 들어올 수 있는 우리 집의 새로운 아침이에요.",
+      "sensory": {
+        "sound": "보름달 아래 다섯 친구의 잔잔한 웃음과 찻잔 부딪히는 소리",
+        "scent": "꿀시루떡과 유자차와 곶감이 한데 어우러진 달콤한 잔치 향",
+        "warmth": "한옥 온채 일곱 방에 가득 차오른 변함없는 집의 온기"
+      },
+      "closingWhisper": "언제 돌아와도 한옥 온채의 불빛과 다섯 친구는 늘 여기 있어요.",
+      "postcardId": "postcard_hanok_onchae_return"
+    }
+  ]
+}
