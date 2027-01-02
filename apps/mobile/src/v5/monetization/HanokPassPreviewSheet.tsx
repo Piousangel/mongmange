@@ -360,9 +360,14 @@ export function HanokPassPreviewSheet({
 
 const styles = StyleSheet.create({
   backdrop: {
-    flex: 1,
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
     backgroundColor: 'rgba(35, 24, 17, 0.54)',
     justifyContent: 'center',
+    zIndex: 45,
   },
   hanjiCard: {
     flex: 1,

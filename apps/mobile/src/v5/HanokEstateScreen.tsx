@@ -113,8 +113,17 @@ import {
 } from './zones/JangdokFermentationCard';
 import { AtticSealAlbumModal, recordStampedSealId } from './zones/AtticSealAlbumModal';
 import { GateMailboxModal } from './zones/GateMailboxModal';
+import { HanokPassPreviewSheet } from './monetization/HanokPassPreviewSheet';
 
-type ActiveModalSheet = 'none' | 'sirutteok' | 'routine' | 'mixer' | 'story' | 'attic' | 'mailbox';
+type ActiveModalSheet =
+  | 'none'
+  | 'sirutteok'
+  | 'routine'
+  | 'mixer'
+  | 'story'
+  | 'attic'
+  | 'mailbox'
+  | 'monetization';
 
 const JANGDOK_STORAGE_KEY = 'v5_jangdok_state_v1' as const;
 
@@ -182,6 +191,7 @@ export interface HanokEstateScreenProps {
   readonly initialTimeOfDay?: 'morning' | 'day' | 'sunset' | 'night';
   readonly initialState?: V5SaveState;
   readonly initialPanel?: V5QaFocusPanel;
+  readonly initialMonetizationPreviewOpen?: boolean;
   readonly enableFirstTouchOnboarding?: boolean;
   readonly initialOnboardingStep?: FirstTouchStep;
   readonly storage?: KeyValueStore;
@@ -203,6 +213,7 @@ export function HanokEstateScreen({
   initialTimeOfDay,
   initialState,
   initialPanel = 'default',
+  initialMonetizationPreviewOpen = false,
   enableFirstTouchOnboarding = true,
   initialOnboardingStep = 'door',
   storage,
@@ -224,8 +235,12 @@ export function HanokEstateScreen({
   const [previewLockedZone, setPreviewLockedZone] = useState<HanokZoneId | null>(
     initialPreviewLockedZone,
   );
+  const [resolvedEntitlements, setResolvedEntitlements] = useState<EntitlementState>(entitlements);
+  useEffect(() => {
+    setResolvedEntitlements(entitlements);
+  }, [entitlements]);
   const [activeSheet, setActiveSheet] = useState<ActiveModalSheet>(() =>
-    resolveInitialSheet(initialPanel),
+    initialMonetizationPreviewOpen ? 'monetization' : resolveInitialSheet(initialPanel),
   );
   const [doorActive, setDoorActive] = useState(false);
   const [doorDirection, setDoorDirection] = useState<'west' | 'east'>('east');
@@ -249,6 +264,7 @@ export function HanokEstateScreen({
         initialPanel === 'default' &&
         !initialFloorplanOpen &&
         !initialPreviewLockedZone &&
+        !initialMonetizationPreviewOpen &&
         !isFirstTouchCompletedSync(storage),
     ),
   );
@@ -481,12 +497,19 @@ export function HanokEstateScreen({
         setSelectedBgmTrackId(null);
         return;
       }
-      if (!canPlayBgmTrack(trackId, entitlements)) return;
+      if (!canPlayBgmTrack(trackId, resolvedEntitlements)) return;
       setSelectedBgmTrackId(trackId);
-      void playBgmTrack(trackId, entitlements);
+      void playBgmTrack(trackId, resolvedEntitlements);
     },
-    [entitlements],
+    [resolvedEntitlements],
   );
+
+  const handleOpenMonetizationPreview = useCallback(() => {
+    setPreviewLockedZone(null);
+    setFloorplanOpen(false);
+    setActiveSheet('monetization');
+    onOpenMonetizationPreview?.();
+  }, [onOpenMonetizationPreview]);
 
   const handleOpenStory = useCallback(() => {
     updateSaveState((prev) => syncVisibleStoryBeatSeal(prev, activeStoryBeat));
@@ -519,7 +542,7 @@ export function HanokEstateScreen({
 
   const navigateTo = useCallback(
     (target: HanokZoneId) => {
-      const outcome = resolveZoneNavigation(activeZone, target, entitlements);
+      const outcome = resolveZoneNavigation(activeZone, target, resolvedEntitlements);
       setPreviewLockedZone(outcome.previewLockedZone);
       if (outcome.previewLockedZone) {
         setFloorplanOpen(true);
@@ -546,7 +569,7 @@ export function HanokEstateScreen({
         setFloorplanOpen(false);
       }
     },
-    [activeZone, displayWeather, entitlements, onZoneChange, pickNextTikiTakaWhisper],
+    [activeZone, displayWeather, resolvedEntitlements, onZoneChange, pickNextTikiTakaWhisper],
   );
 
   const handleStep = useCallback(
@@ -585,10 +608,10 @@ export function HanokEstateScreen({
   );
 
   const handleAdvanceStory = useCallback(() => {
-    const res = advanceStory(saveState, Date.now(), entitlements);
+    const res = advanceStory(saveState, Date.now(), resolvedEntitlements);
     setActiveStoryBeat(res.beat);
     updateSaveState(() => res.nextState);
-  }, [entitlements, saveState, updateSaveState]);
+  }, [resolvedEntitlements, saveState, updateSaveState]);
 
   const currentSpec = getHanokZone(activeZone);
   const currentLayers = getZoneBackdropLayers(activeZone);
@@ -702,12 +725,12 @@ export function HanokEstateScreen({
             onCompleteSession={handleCompleteFocus}
           />
           <SarangGramophonePlayer
-            entitlements={entitlements}
+            entitlements={resolvedEntitlements}
             activeTrackId={selectedBgmTrackId}
             focusRunning={sarangFocusRunning}
             focusCompleted={sarangFocusCompleted}
             onSelectTrack={handleSelectBgmTrack}
-            onOpenMonetizationPreview={onOpenMonetizationPreview}
+            onOpenMonetizationPreview={handleOpenMonetizationPreview}
           />
         </View>
       );
@@ -1113,7 +1136,7 @@ export function HanokEstateScreen({
         {floorplanOpen && (
           <MiniFloorplanModal
             activeZone={activeZone}
-            entitlements={entitlements}
+            entitlements={resolvedEntitlements}
             previewLockedZone={previewLockedZone}
             onSelectZone={navigateTo}
             onDismissLockedPreview={() => {
@@ -1124,7 +1147,17 @@ export function HanokEstateScreen({
               setPreviewLockedZone(null);
               setFloorplanOpen(false);
             }}
-            onOpenMonetizationPreview={onOpenMonetizationPreview}
+            onOpenMonetizationPreview={handleOpenMonetizationPreview}
+          />
+        )}
+
+        {/* Phase 5 S1+S2: Integrated Hanok Pass Preview Sheet (Restore, LegalInfoModal, Forever-Free) */}
+        {activeSheet === 'monetization' && (
+          <HanokPassPreviewSheet
+            visible
+            entitlements={resolvedEntitlements}
+            onClose={() => setActiveSheet('none')}
+            onEntitlementsUpdated={(next) => setResolvedEntitlements(next)}
           />
         )}
 
@@ -1386,12 +1419,12 @@ export function HanokEstateScreen({
               >
                 {activeSheet === 'mixer' && (
                   <AudioMixerSheet
-                    entitlements={entitlements}
+                    entitlements={resolvedEntitlements}
                     selectedTrackId={selectedBgmTrackId}
                     onSelectTrack={handleSelectBgmTrack}
                     initialWeatherStems={activeWeatherStems}
                     onChangeWeatherStems={setActiveWeatherStems}
-                    onOpenMonetizationPreview={onOpenMonetizationPreview}
+                    onOpenMonetizationPreview={handleOpenMonetizationPreview}
                   />
                 )}
                 {activeSheet === 'routine' && (

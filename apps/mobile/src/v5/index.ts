@@ -26,3 +26,5 @@ export * from './zones/YardAtmosphereCard';
 export * from './zones/JangdokFermentationCard';
 export * from './zones/AtticSealAlbumModal';
 export * from './zones/GateMailboxModal';
+export * from './monetization';
+export * from './legal';

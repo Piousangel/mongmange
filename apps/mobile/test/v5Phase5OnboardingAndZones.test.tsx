@@ -95,11 +95,16 @@ vi.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 44, bottom: 32, left: 0, right: 0 }),
 }));
 
+const capturedPressHandlers = new Map<string, () => void>();
+
 vi.mock('react-native', () => {
   const mk =
     (tag: string) =>
-    ({ children, testID, style, value, ...rest }: Record<string, unknown>) =>
-      React.createElement(
+    ({ children, testID, style, value, onPress, ...rest }: Record<string, unknown>) => {
+      if (typeof testID === 'string' && typeof onPress === 'function') {
+        capturedPressHandlers.set(testID, onPress as () => void);
+      }
+      return React.createElement(
         tag,
         {
           'data-testid': testID as string | undefined,
@@ -111,6 +116,7 @@ vi.mock('react-native', () => {
         },
         children as React.ReactNode,
       );
+    };
   return {
     Image: mk('img'),
     View: mk('div'),
@@ -129,6 +135,7 @@ import { V5_ONBOARDING_COPY } from '../src/i18n/v5Phase5Copy';
 import { getEntitlementState } from '../src/v5/entitlements';
 import { containsObscureHanja } from '../src/v5/lexicon';
 import { HanokEstateScreen } from '../src/v5/HanokEstateScreen';
+import { HanokPassPreviewSheet } from '../src/v5/monetization/HanokPassPreviewSheet';
 import { AudioMixerSheet } from '../src/v5/components/AudioMixerSheet';
 import {
   HoneySirutteokAction,
@@ -592,5 +599,82 @@ describe('v5.0 Phase 5 Session 1 — First 60s Zero-Explanation Onboarding & 7-Z
         expect(/[가-힣]/.test(stripped), `Hardcoded Hangul in ${entry}`).toBe(false);
       }
     }
+  });
+
+  it('S1+S2 integration: connects HanokEstateScreen monetization triggers to HanokPassPreviewSheet, cleanly unmounts on close, and preserves forever-free zones', () => {
+    const freeEnt = getEntitlementState({ hanokKey: false, seasonPassActive: false });
+    const onOpenSpy = vi.fn();
+
+    // 1) Sarangbang default state: sheet unmounted, forever-free focus timer & 3 free BGM tracks preserved
+    capturedPressHandlers.clear();
+    const sarangClosedHtml = renderToStaticMarkup(
+      React.createElement(HanokEstateScreen, {
+        initialZone: 'sarang',
+        entitlements: freeEnt,
+        enableFirstTouchOnboarding: false,
+        onOpenMonetizationPreview: onOpenSpy,
+      }),
+    );
+    expect(sarangClosedHtml).not.toContain('data-testid="hanok-pass-preview-sheet"');
+    expect(sarangClosedHtml).toContain('data-testid="sarang-study-desk"');
+    expect(sarangClosedHtml).toContain('data-testid="sarang-lp-track-1"');
+    expect(sarangClosedHtml).toContain('data-testid="sarang-lp-track-2"');
+    expect(sarangClosedHtml).toContain('data-testid="sarang-lp-track-3"');
+    expect(sarangClosedHtml).toContain('data-testid="hanok-open-story-btn"');
+
+    // Tapping locked track 4 on Sarangbang gramophone invokes wired monetization slot
+    expect(capturedPressHandlers.has('sarang-lp-track-4')).toBe(true);
+    capturedPressHandlers.get('sarang-lp-track-4')?.();
+    expect(onOpenSpy).toHaveBeenCalledTimes(1);
+
+    // 2) MiniFloorplan locked-zone Hanok Key preview also exposes the wired monetization trigger
+    capturedPressHandlers.clear();
+    const lockedPreviewHtml = renderToStaticMarkup(
+      React.createElement(HanokEstateScreen, {
+        initialZone: 'maru',
+        initialPreviewLockedZone: 'yard',
+        entitlements: freeEnt,
+        enableFirstTouchOnboarding: false,
+        onOpenMonetizationPreview: onOpenSpy,
+      }),
+    );
+    expect(lockedPreviewHtml).toContain('data-testid="hanok-key-preview-open-monetization"');
+    capturedPressHandlers.get('hanok-key-preview-open-monetization')?.();
+    expect(onOpenSpy).toHaveBeenCalledTimes(2);
+
+    // 3) Open HanokPassPreviewSheet inside HanokEstateScreen: restore, legal buttons, and forever-free promise visible; diorama bottom nav cleanly hidden
+    capturedPressHandlers.clear();
+    const openSheetHtml = renderToStaticMarkup(
+      React.createElement(HanokEstateScreen, {
+        initialZone: 'sarang',
+        initialMonetizationPreviewOpen: true,
+        entitlements: freeEnt,
+        enableFirstTouchOnboarding: false,
+      }),
+    );
+    expect(openSheetHtml).toContain('data-testid="hanok-pass-preview-sheet"');
+    expect(openSheetHtml).toContain('data-testid="hanok-pass-restore-btn"');
+    expect(openSheetHtml).toContain('구매 복원');
+    expect(openSheetHtml).toContain('data-testid="hanok-pass-terms-btn"');
+    expect(openSheetHtml).toContain('data-testid="hanok-pass-privacy-btn"');
+    expect(openSheetHtml).toContain('data-testid="hanok-pass-free-forever"');
+    expect(openSheetHtml).toContain('사랑방 집중 타이머');
+    expect(openSheetHtml).toContain('무료 한옥 배경음악 3곡');
+    expect(openSheetHtml).toContain('1막(Act I) 기본 체험');
+    expect(openSheetHtml).toContain('data-testid="hanok-pass-close-btn"');
+    expect(openSheetHtml).toContain('data-testid="hanok-pass-continue-free-btn"');
+    expect(openSheetHtml).not.toContain('data-testid="hanok-step-west"');
+    expect(capturedPressHandlers.has('hanok-pass-close-btn')).toBe(true);
+    expect(capturedPressHandlers.has('hanok-pass-continue-free-btn')).toBe(true);
+
+    // 4) Closing HanokPassPreviewSheet cleanly unmounts it (0 bytes rendered when visible=false)
+    const unmountedSheetHtml = renderToStaticMarkup(
+      React.createElement(HanokPassPreviewSheet, {
+        visible: false,
+        entitlements: freeEnt,
+        onClose: () => undefined,
+      }),
+    );
+    expect(unmountedSheetHtml).toBe('');
   });
 });

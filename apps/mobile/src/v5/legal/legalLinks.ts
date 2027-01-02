@@ -1,7 +1,7 @@
 // v5.0 Phase 5 약관 · 개인정보처리방침 · 고객지원 링크 및 오프라인 핵심 조항 요약
 // - 이용약관(https://mongmang.ink/terms), 개인정보처리방침(https://mongmang.ink/privacy), 고객지원(hello@mongmang.ink)
 // - 오프라인 환경에서도 수집 항목 최소화 · 구독 해지 · 환불 안내 핵심 조항을 바로 열람 가능
-import { Linking } from 'react-native';
+import * as ReactNative from 'react-native';
 
 export type LegalDocumentTab = 'terms' | 'privacy';
 
@@ -130,7 +130,17 @@ export async function openLegalUrl(
       feedbackKo: '안전한 공식 안내 주소만 열 수 있어요.',
     };
   }
-  const openFn: ExternalUrlOpener = opener ?? ((target) => Linking.openURL(target));
+  const openFn: ExternalUrlOpener =
+    opener ??
+    ((target) => {
+      const linking = (
+        ReactNative as { Linking?: { openURL?: (u: string) => Promise<unknown> } }
+      ).Linking;
+      if (!linking?.openURL) {
+        return Promise.reject(new Error('linking_unavailable'));
+      }
+      return linking.openURL(target);
+    });
   try {
     await openFn(url);
     return {
