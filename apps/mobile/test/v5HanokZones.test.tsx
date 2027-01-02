@@ -28,11 +28,19 @@ vi.mock('../src/ui/motion/reanimatedSafe', () => ({
   safeCancelAnimation: () => undefined,
 }));
 
-vi.mock('../src/audio/v5FoleyRegistry', () => ({
-  playFoley: vi.fn(async (id: string) => {
-    foleyCalls.push(id);
-    return false;
-  }),
+vi.mock('../src/audio/v5FoleyRegistry', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/audio/v5FoleyRegistry')>();
+  return {
+    ...actual,
+    playFoley: vi.fn(async (id: string) => {
+      foleyCalls.push(id);
+      return false;
+    }),
+  };
+});
+
+vi.mock('../src/ui/v4/skiaRuntimeSafe', () => ({
+  getSkiaRuntime: () => null,
 }));
 
 vi.mock('react-native-safe-area-context', () => ({
@@ -57,7 +65,7 @@ vi.mock('react-native', () => {
     Text: mk('span'),
     Pressable: mk('button'),
     ScrollView: mk('div'),
-    StyleSheet: { create: <T,>(s: T) => s },
+    StyleSheet: { create: <T,>(s: T) => s, absoluteFillObject: {} },
     useWindowDimensions: () => ({ width: 390, height: 844, scale: 3, fontScale: 1 }),
   };
 });

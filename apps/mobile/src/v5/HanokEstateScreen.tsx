@@ -2,8 +2,9 @@
 // - Strictly 1 mounted zone at a time (RAM/Skia budget + 0% indoor rain leak guarantee).
 // - West <-> East navigation + MiniFloorplan jump + 320–420ms SlidingDoorTransition.
 // - Full iOS Dynamic Island & Home Indicator SafeArea handling.
+// - Wires SkiaWeatherLayer (exterior-only masking), 26% DioramaCharacter, signature animations, Sarang desk/mixer, and RoutinePlaque.
 import React, { useCallback, useState, type ReactNode } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { getEntitlementState, type EntitlementState } from './entitlements';
 import {
   getAdjacentZone,
@@ -12,14 +13,28 @@ import {
   type HanokZoneSpec,
 } from './hanokZones';
 import { HANOK_LEXICON } from './lexicon';
-import type { HanokZoneId } from './types';
+import { migrateV42ToV5 } from './migration';
+import type { HanokZoneId, V5SaveState, WeatherKind } from './types';
+import { AudioMixerSheet } from './components/AudioMixerSheet';
+import { DioramaCharacter } from './components/DioramaCharacter';
+import { GateDepartureAction } from './components/GateDepartureAction';
+import { HoneySirutteokAction } from './components/HoneySirutteokAction';
 import { MiniFloorplan } from './components/MiniFloorplan';
+import { PersimmonRack } from './components/PersimmonRack';
+import { RoutinePlaque } from './components/RoutinePlaque';
+import { SarangStudyDesk, completeFocusSession, type FocusPresetMinute } from './components/SarangStudyDesk';
+import { SkiaWeatherLayer } from './components/SkiaWeatherLayer';
 import { SlidingDoorTransition } from './components/SlidingDoorTransition';
 import { useSafeInsetsSafe } from './components/safeAreaSafe';
+import type { V5QaFocusPanel } from './v5QaDeepLink';
 
 export interface HanokEstateScreenProps {
   readonly initialZone?: HanokZoneId;
   readonly initialPreviewLockedZone?: HanokZoneId | null;
+  readonly initialWeather?: WeatherKind;
+  readonly initialState?: V5SaveState;
+  readonly initialPanel?: V5QaFocusPanel;
+  readonly lowTierGpu?: boolean;
   readonly entitlements?: EntitlementState;
   readonly onZoneChange?: (zone: HanokZoneId) => void;
   readonly renderZoneContent?: (zone: HanokZoneSpec) => ReactNode;
@@ -28,16 +43,23 @@ export interface HanokEstateScreenProps {
 export function HanokEstateScreen({
   initialZone = 'maru',
   initialPreviewLockedZone = null,
+  initialWeather = 'clear',
+  initialState,
+  initialPanel = 'default',
+  lowTierGpu = false,
   entitlements = getEntitlementState(),
   onZoneChange,
   renderZoneContent,
 }: HanokEstateScreenProps) {
   const insets = useSafeInsetsSafe();
+  const dims = useWindowDimensions();
   const [activeZone, setActiveZone] = useState<HanokZoneId>(initialZone);
   const [previewLockedZone, setPreviewLockedZone] = useState<HanokZoneId | null>(
     initialPreviewLockedZone,
   );
   const [doorActive, setDoorActive] = useState(false);
+  const [saveState, setSaveState] = useState<V5SaveState>(() => initialState ?? migrateV42ToV5(null));
+  const [whisper, setWhisper] = useState<string | null>(null);
 
   const navigateTo = useCallback(
     (target: HanokZoneId) => {
@@ -46,6 +68,7 @@ export function HanokEstateScreen({
       if (outcome.shouldSlideDoor) {
         setDoorActive(true);
         setActiveZone(outcome.activeZone);
+        setWhisper(null);
         onZoneChange?.(outcome.activeZone);
       }
     },
@@ -60,11 +83,113 @@ export function HanokEstateScreen({
     [activeZone, navigateTo],
   );
 
+  const handleCompleteFocus = useCallback(
+    (minutes: FocusPresetMinute) => {
+      setSaveState((prev) => completeFocusSession(prev, minutes, initialWeather));
+      setWhisper(`${minutes}분 집중을 마쳐 한옥 온기가 쌓였어요.`);
+    },
+    [initialWeather],
+  );
+
   const currentSpec = getHanokZone(activeZone);
   const lockedSpec = previewLockedZone ? getHanokZone(previewLockedZone) : null;
 
+  const renderDefaultZone = (zone: HanokZoneSpec): ReactNode => {
+    const showMixer = initialPanel === 'mixer';
+    const showRoutine = initialPanel === 'routine';
+    const showSirutteok = initialPanel === 'sirutteok';
+
+    return (
+      <ScrollView
+        contentContainerStyle={styles.zoneScrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        <DioramaCharacter
+          characterId={zone.owner}
+          viewportWidth={dims.width}
+          whisperText={whisper ?? `${zone.labelKo}에 따뜻한 공기가 머물러요.`}
+          onPet={() => setWhisper('따뜻한 손길에 기분이 좋아졌어요.')}
+          onBrush={() => setWhisper('고운 털결을 천천히 빗어 주었어요.')}
+        />
+
+        {zone.id === 'maru' && (
+          <View style={styles.zoneStack}>
+            {(showSirutteok || !showRoutine) && (
+              <HoneySirutteokAction onComplete={() => setWhisper('꿀시루떡을 맛있게 나눠 먹었어요.')} />
+            )}
+            <RoutinePlaque
+              routines={saveState.routines}
+              onChangeRoutines={(nextRoutines) =>
+                setSaveState((prev) => ({ ...prev, routines: nextRoutines }))
+              }
+            />
+          </View>
+        )}
+
+        {zone.id === 'yard' && (
+          <PersimmonRack
+            persimmon={saveState.persimmon}
+            realWeather={initialWeather}
+            manualWeatherPreview={null}
+            onChangePersimmon={(nextPersimmon) =>
+              setSaveState((prev) => ({ ...prev, persimmon: nextPersimmon }))
+            }
+          />
+        )}
+
+        {zone.id === 'gate' && (
+          <GateDepartureAction
+            companion={saveState.companion}
+            destination="gyeongju"
+            onTripStarted={(trip) => {
+              setSaveState((prev) => ({ ...prev, trip }));
+              setWhisper('나무 대문을 열고 즐거운 나들이를 떠났어요.');
+            }}
+          />
+        )}
+
+        {zone.id === 'kitchen' && (
+          <HoneySirutteokAction onComplete={() => setWhisper('따뜻한 아궁이 옆에서 간식을 나눴어요.')} />
+        )}
+
+        {zone.id === 'sarang' && (
+          <View style={styles.zoneStack}>
+            {!showMixer && (
+              <SarangStudyDesk trip={saveState.trip} onCompleteSession={handleCompleteFocus} />
+            )}
+            <AudioMixerSheet entitlements={entitlements} initialWeatherStems={[initialWeather]} />
+          </View>
+        )}
+
+        {zone.id === 'jars' && (
+          <View testID="hanok-zone-jars-card" style={styles.defaultRoomCard}>
+            <Text style={styles.roomHint} numberOfLines={1}>
+              옹기 뚜껑 아래 유자청이 천천히 익어 가고 있어요
+            </Text>
+          </View>
+        )}
+
+        {zone.id === 'pond' && (
+          <View testID="hanok-zone-pond-card" style={styles.defaultRoomCard}>
+            <Text style={styles.roomHint} numberOfLines={1}>
+              고요한 연못 수면 위로 대나무 그림자가 흔들려요
+            </Text>
+          </View>
+        )}
+      </ScrollView>
+    );
+  };
+
   return (
     <View testID="hanok-estate-screen" style={[styles.root, { backgroundColor: currentSpec.accentBg }]}>
+      <SkiaWeatherLayer
+        weather={initialWeather}
+        isIndoor={currentSpec.isIndoor}
+        lowTierGpu={lowTierGpu}
+        viewportWidth={dims.width}
+        viewportHeight={dims.height}
+      />
+
       <MiniFloorplan
         activeZone={activeZone}
         entitlements={entitlements}
@@ -92,15 +217,7 @@ export function HanokEstateScreen({
         </View>
 
         <View style={styles.zoneBody}>
-          {renderZoneContent ? (
-            renderZoneContent(currentSpec)
-          ) : (
-            <View testID={`hanok-zone-placeholder-${currentSpec.id}`} style={styles.defaultRoomCard}>
-              <Text style={styles.roomHint} numberOfLines={1}>
-                {currentSpec.isIndoor ? '따뜻한 실내 한옥 공간이에요' : '바람과 계절이 머무는 바깥 공간이에요'}
-              </Text>
-            </View>
-          )}
+          {renderZoneContent ? renderZoneContent(currentSpec) : renderDefaultZone(currentSpec)}
         </View>
 
         <View style={styles.edgeNavRow}>
@@ -163,7 +280,8 @@ const styles = StyleSheet.create({
   stage: {
     flex: 1,
     justifyContent: 'space-between',
-    paddingTop: 12,
+    paddingTop: 10,
+    zIndex: 10,
   },
   zoneHeader: {
     alignItems: 'center',
@@ -181,6 +299,16 @@ const styles = StyleSheet.create({
   zoneBody: {
     flex: 1,
     justifyContent: 'center',
+    paddingVertical: 8,
+  },
+  zoneScrollContent: {
+    alignItems: 'center',
+    gap: 12,
+    paddingBottom: 8,
+  },
+  zoneStack: {
+    width: '100%',
+    gap: 10,
   },
   defaultRoomCard: {
     alignSelf: 'center',

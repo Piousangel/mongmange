@@ -39,6 +39,13 @@ import {
 } from './src/raising';
 import type { AlbumSubTab } from './src/screens/stageA/DreamAlbumStageAScreen';
 import type { ArtStyleId, PostcardId } from './src/data/worldBible';
+import {
+  HanokEstateScreen,
+  getEntitlementState,
+  migrateV42ToV5,
+  parseV5QaDeepLink,
+  type V5QaDeepLinkParams,
+} from './src/v5';
 import { NetBridge } from './src/net/NetBridge';
 import { LinkReceiver } from './src/net/LinkReceiver';
 import { registerIreEncoder } from './src/share/ireVideo';
@@ -76,6 +83,7 @@ function Root() {
   const insets = useSafeAreaInsets();
   const [spike, setSpike] = useState<string | null>(null);
   const [qaLink, setQaLink] = useState<V42QaDeepLinkParams | null>(null);
+  const [v5QaLink, setV5QaLink] = useState<V5QaDeepLinkParams | null>(null);
   const [appStatusBar, setAppStatusBar] = useState<'light' | 'dark'>('dark');
 
   // H-07: Headless QA deep-link listener (mongmangi://qa?...) — zero visible dev chrome
@@ -83,8 +91,17 @@ function Root() {
     let active = true;
     const handleUrl = (url: string | null | undefined) => {
       if (!active) return;
+      const parsedV5 = parseV5QaDeepLink(url);
+      if (parsedV5) {
+        setV5QaLink(parsedV5);
+        setQaLink(null);
+        return;
+      }
       const parsed = parseV42QaDeepLink(url);
-      if (parsed) setQaLink(parsed);
+      if (parsed) {
+        setV5QaLink(null);
+        setQaLink(parsed);
+      }
     };
     if (typeof Linking?.getInitialURL === 'function') {
       void Linking.getInitialURL().then(handleUrl).catch(() => undefined);
@@ -102,6 +119,14 @@ function Root() {
   const screen = spike ? readParamsFrom(spike).screen : Platform.OS === 'web' ? PARAMS.screen : 'app';
   const p = spike ? readParamsFrom(spike) : PARAMS;
   if (!fontsReady) return <GestureHandlerRootView style={[styles.root, { backgroundColor: '#EFE8DA' }]} />;
+  if (v5QaLink) {
+    return (
+      <GestureHandlerRootView style={styles.root}>
+        <V5QaCaptureRoute params={v5QaLink} />
+        <StatusBar style="dark" />
+      </GestureHandlerRootView>
+    );
+  }
   if (qaLink) {
     return (
       <GestureHandlerRootView style={styles.root}>
@@ -123,6 +148,7 @@ function Root() {
       {screen === 'stageA' && <StageARoute />}
       {screen === 'phase1' && <Phase1Route />}
       {screen === 'phase2' && <Phase2Route />}
+      {screen === 'v5' && <HanokEstateScreen />}
       {screen === 'supporter' && __DEV__ && <SupporterSheet visible onClose={() => undefined} source="user_settings" />}
       {screen === 'cloud' && __DEV__ && <DevCloudBoard />}
       {screen === 'net' && __DEV__ && <DevNetBoard />}
@@ -143,6 +169,38 @@ const styles = StyleSheet.create({
   back: { position: 'absolute', left: 8, bottom: 8, minHeight: 36, paddingHorizontal: 10, justifyContent: 'center', borderRadius: 8, backgroundColor: 'rgba(0,0,0,0.5)' },
   backText: { color: '#fff', fontSize: 12 },
 });
+
+function V5QaCaptureRoute({ params }: { readonly params: V5QaDeepLinkParams }) {
+  const entitlements = getEntitlementState({
+    hanokKey: params.hanokKey,
+    seasonPassActive: params.seasonPassActive,
+  });
+  const baseState = migrateV42ToV5(null);
+  const seededState = params.tripActive
+    ? {
+        ...baseState,
+        trip: {
+          active: true,
+          destination: 'gyeongju',
+          companion: 'poksom' as const,
+          startedAtMs: Date.UTC(2027, 0, 2, 10, 0, 0),
+        },
+      }
+    : baseState;
+
+  return (
+    <HanokEstateScreen
+      key={JSON.stringify(params)}
+      initialZone={params.zone}
+      initialPreviewLockedZone={params.previewLockedZone}
+      initialWeather={params.weather}
+      initialState={seededState}
+      initialPanel={params.panel}
+      lowTierGpu={params.lowTierGpu}
+      entitlements={entitlements}
+    />
+  );
+}
 
 function QaCaptureRoute({ params }: { readonly params: V42QaDeepLinkParams }) {
   const hourUtc = params.tod === 'sunset' ? 9 : params.tod === 'night' ? 13 : 1; // 18:00 / 22:00 / 10:00 KST
