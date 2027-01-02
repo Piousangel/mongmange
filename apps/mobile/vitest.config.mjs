@@ -22,7 +22,11 @@ export default defineConfig({
         if (id.endsWith('v5FoleyRegistry.ts') || id.endsWith('v5BgmRegistry.ts')) {
           return code.replace(/require\((['"][^'"]+\.m4a['"])\)/g, '$1');
         }
-        if (id.endsWith('dioramaR4Assets.ts') || id.endsWith('v5HanokAssets.ts')) {
+        if (
+          id.endsWith('dioramaR4Assets.ts') ||
+          id.endsWith('v5HanokAssets.ts') ||
+          id.endsWith('v5Phase2Assets.ts')
+        ) {
           return code.replace(/require\((['"][^'"]+\.(?:webp|png|jpg)['"])\)/g, '{ uri: $1 }');
         }
         return null;

@@ -8,6 +8,12 @@ import {
   V5_WEATHER_MOODS_KO,
 } from '../i18n/v5Copy';
 import type { HanokZoneId, StoryTags, V5CharacterId } from './types';
+import {
+  getOutingPostcardSlotByDay,
+  getPhase2SealByDay,
+  type V5OutingPostcardSlotId,
+  type V5Phase2SealId,
+} from './v5Phase2Assets';
 
 export interface StoryBeatTemplate {
   readonly id: string;
@@ -17,21 +23,29 @@ export interface StoryBeatTemplate {
   readonly speaker: V5CharacterId;
   readonly titleKo: string;
   readonly buildBodyKo: (tags: StoryTags) => string;
+  readonly memorySealId?: V5Phase2SealId;
+  readonly outingPostcardId?: V5OutingPostcardSlotId;
 }
 
 export const COMPANION_NAME_KO = V5_COMPANION_NAMES_KO;
 export const SNACK_NAME_KO = V5_SNACK_NAMES_KO;
 export const WEATHER_MOOD_KO = V5_WEATHER_MOODS_KO;
 
-export const STORY_BEATS_30D: readonly StoryBeatTemplate[] = V5_STORY_BEATS_COPY.map((entry) => ({
-  id: `v5_day_${String(entry.day).padStart(2, '0')}`,
-  day: entry.day,
-  act: entry.act,
-  zone: entry.zone,
-  speaker: entry.speaker,
-  titleKo: entry.titleKo,
-  buildBodyKo: entry.buildBodyKo,
-}));
+export const STORY_BEATS_30D: readonly StoryBeatTemplate[] = V5_STORY_BEATS_COPY.map((entry) => {
+  const seal = getPhase2SealByDay(entry.day);
+  const postcard = getOutingPostcardSlotByDay(entry.day);
+  return {
+    id: `v5_day_${String(entry.day).padStart(2, '0')}`,
+    day: entry.day,
+    act: entry.act,
+    zone: entry.zone,
+    speaker: entry.speaker,
+    titleKo: entry.titleKo,
+    buildBodyKo: entry.buildBodyKo,
+    ...(seal ? { memorySealId: seal.id } : {}),
+    ...(postcard ? { outingPostcardId: postcard.id } : {}),
+  };
+});
 
 export const DAY_26_DOTOLRYEONG_FALLBACK: StoryBeatTemplate = {
   id: 'v5_day_26_dotol_fallback',

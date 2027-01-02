@@ -1,0 +1,369 @@
+{
+  "schema_version": "5.2-mongmang-phase2-seals-postcards",
+  "pack_id": "V5-PHASE2-SEALS-POSTCARDS-PACK",
+  "generated_at_kst": "2027-01-02T16:55:00+09:00",
+  "target_consumer": "bot:모바일앱-리드",
+  "compute_mode": "100% 0-GPU CPU-only (PIL + NumPy + OpenCV, python3 -B)",
+  "language_policy": "쉬운 우리말 100% (한자 0개)",
+  "art_lock_policy": {
+    "allowHorizontalFlip": false,
+    "poksom_left_ear_folded_forever": true,
+    "mongmangi_chalk_white_dot_eyes_zero_pupils": true,
+    "jolgu_closed_eyes_default": true,
+    "ppogwin_zero_cheek_blush": true,
+    "dotolryeong_chestnut_acorn_cap_zero_arms_zero_blush_zero_sprout": true
+  },
+  "mobile_runtime_webp_total_bytes": 1132468,
+  "mobile_runtime_webp_total_kb": 1105.93,
+  "memory_seals": [
+    {
+      "slot": 13,
+      "id": "seal_13_hotteok_steam",
+      "title_ko": "호떡 김",
+      "act": "Act II",
+      "day": 10,
+      "unlock_zone": "maru",
+      "episode_ref": "EP10",
+      "motif_ko": "김이 모락모락 오르는 따뜻한 호떡",
+      "album_line_ko": "따끈한 호떡 김이 모락모락 오르자, 눈 내리는 마루 끝에서 몽망이랑 도톨령이 나란히 고소한 향기를 나눠 맡았어.",
+      "dimensions": [
+        512,
+        512
+      ],
+      "allowHorizontalFlip": false,
+      "diameter_pct": 82.03,
+      "min_margin_px": 46,
+      "halo_light": 0.0,
+      "halo_dark": 0.0,
+      "halo_magenta": 0.0,
+      "halo_max": 0.0,
+      "png_path": "seals_png/seal_13_hotteok_steam.png",
+      "png_bytes": 258592,
+      "png_sha256": "69078371bcb7bfac7c70e308c2b70e377c0187d6878f385e2a05d538c78e7b97",
+      "webp_path": "mobile_webp/seals/seal_13_hotteok_steam.webp",
+      "webp_bytes": 31022,
+      "webp_quality": 90,
+      "webp_sha256": "95ffd285caf7c798697d38feeeffbffeafdb066532bf6309c0dd8777d602e4f6"
+    },
+    {
+      "slot": 14,
+      "id": "seal_14_velvet_ribbon",
+      "title_ko": "매듭 리본",
+      "act": "Act II",
+      "day": 14,
+      "unlock_zone": "kitchen",
+      "episode_ref": "EP11",
+      "motif_ko": "왼쪽 귀가 접힌 토끼 실루엣과 리본 매듭",
+      "album_line_ko": "달콤한 알맹이보다 포근히 감긴 폭솜이 더 좋았나 봐. 리본 매듭 풀릴 때까지 마루가 고소한 냄새로 가득했어.",
+      "dimensions": [
+        512,
+        512
+      ],
+      "allowHorizontalFlip": false,
+      "diameter_pct": 82.03,
+      "min_margin_px": 46,
+      "halo_light": 0.0,
+      "halo_dark": 0.0,
+      "halo_magenta": 0.0,
+      "halo_max": 0.0,
+      "png_path": "seals_png/seal_14_velvet_ribbon.png",
+      "png_bytes": 254541,
+      "png_sha256": "7c520cea67ee81955b83a25143a2c4df786952392564a049aaa3ebaef2ac4644",
+      "webp_path": "mobile_webp/seals/seal_14_velvet_ribbon.webp",
+      "webp_bytes": 29700,
+      "webp_quality": 90,
+      "webp_sha256": "fc39067e057b5289a3766aff698fe785c7af61a63bfaeb26a2f39017bc2add45"
+    },
+    {
+      "slot": 15,
+      "id": "seal_15_chestnut_acorn",
+      "title_ko": "밤색 도토리",
+      "act": "Act III",
+      "day": 18,
+      "unlock_zone": "yard",
+      "episode_ref": "EP12",
+      "motif_ko": "벚꽃잎 두 장이 감싸고 있는 밤색 손뜨개 도토리 모자",
+      "album_line_ko": "도톨령 모자에서 꽃잎이랑 쪽지가 우르르 쏟아졌는데도, 졸구는 눈도 안 뜨고 꽃잎 이불 덮고 그대로 잠들었어.",
+      "dimensions": [
+        512,
+        512
+      ],
+      "allowHorizontalFlip": false,
+      "diameter_pct": 82.03,
+      "min_margin_px": 46,
+      "halo_light": 0.0,
+      "halo_dark": 0.0,
+      "halo_magenta": 0.0,
+      "halo_max": 0.0,
+      "png_path": "seals_png/seal_15_chestnut_acorn.png",
+      "png_bytes": 254354,
+      "png_sha256": "a9a11d9f537b4032fb037f98eefe4d2e1ea5c3ded5dd4fdc162ebdf5da83448d",
+      "webp_path": "mobile_webp/seals/seal_15_chestnut_acorn.webp",
+      "webp_bytes": 30218,
+      "webp_quality": 90,
+      "webp_sha256": "e6a9f41a4f2bc2def49cb25f594a8ef48484219acb1e11962441ac744cf2e504"
+    },
+    {
+      "slot": 16,
+      "id": "seal_16_warm_teacup",
+      "title_ko": "따끈한 찻잔",
+      "act": "Act III",
+      "day": 21,
+      "unlock_zone": "maru",
+      "episode_ref": "EP13",
+      "motif_ko": "물결 김이 피어오르는 둥근 찻잔",
+      "album_line_ko": "김 모락모락 나는 찻잔 옆 한 뼘 자리를 두고 슬쩍슬쩍 밀어내더니, 결국 볼을 맞대고 나란히 녹아 버렸네.",
+      "dimensions": [
+        512,
+        512
+      ],
+      "allowHorizontalFlip": false,
+      "diameter_pct": 81.84,
+      "min_margin_px": 46,
+      "halo_light": 0.0,
+      "halo_dark": 0.0,
+      "halo_magenta": 0.0,
+      "halo_max": 0.0,
+      "png_path": "seals_png/seal_16_warm_teacup.png",
+      "png_bytes": 247038,
+      "png_sha256": "3857ea3cb1a8e4993b679bea95b4ea7e5c1f2f4a809e1540920a21e1fa9247b5",
+      "webp_path": "mobile_webp/seals/seal_16_warm_teacup.webp",
+      "webp_bytes": 27404,
+      "webp_quality": 90,
+      "webp_sha256": "4559d6e0880d7248163c92cf40864ff21fdd4e593d25a1c4397706cbb79d3100"
+    },
+    {
+      "slot": 17,
+      "id": "seal_17_cozy_blanket_hill",
+      "title_ko": "포근한 이불산",
+      "act": "Act IV",
+      "day": 25,
+      "unlock_zone": "sarang",
+      "episode_ref": "EP14",
+      "motif_ko": "초승달 아래 둥근 이불 언덕 속 잠든 친구",
+      "album_line_ko": "아침 종소리가 울려도 이불 언덕이 너무 무거웠나 봐. 깨우러 갔던 폭솜까지 쏙 들어가서 귀 끝만 빼꼼 나왔어.",
+      "dimensions": [
+        512,
+        512
+      ],
+      "allowHorizontalFlip": false,
+      "diameter_pct": 82.03,
+      "min_margin_px": 46,
+      "halo_light": 0.0,
+      "halo_dark": 0.0,
+      "halo_magenta": 0.0,
+      "halo_max": 0.0,
+      "png_path": "seals_png/seal_17_cozy_blanket_hill.png",
+      "png_bytes": 266016,
+      "png_sha256": "1e18cdc69654ff7cee0ecd31b3a0032ce762cac9e4f2fa3dc6c1c0cf635f9c42",
+      "webp_path": "mobile_webp/seals/seal_17_cozy_blanket_hill.webp",
+      "webp_bytes": 31490,
+      "webp_quality": 90,
+      "webp_sha256": "48edd6e2ea1a8c33b84e4a3636819cc5f694f031e80512c22b7538d9de5a5124"
+    },
+    {
+      "slot": 18,
+      "id": "seal_18_five_star_tangerine",
+      "title_ko": "다섯 별 귤탑",
+      "act": "Act IV",
+      "day": 30,
+      "unlock_zone": "maru+pond",
+      "episode_ref": "EP15",
+      "motif_ko": "작은 별 아래 차곡차곡 쌓인 다섯 개의 귤탑",
+      "album_line_ko": "작은 재채기 한 번에 다섯 친구가 떼구르르 굴렀는데, 맨 위 귤 하나만 도톨령 모자에 쏙 들어갔지 뭐야. 서른 날의 웃음이 한가득이야.",
+      "dimensions": [
+        512,
+        512
+      ],
+      "allowHorizontalFlip": false,
+      "diameter_pct": 82.03,
+      "min_margin_px": 46,
+      "halo_light": 0.0,
+      "halo_dark": 0.0,
+      "halo_magenta": 0.0,
+      "halo_max": 0.0,
+      "png_path": "seals_png/seal_18_five_star_tangerine.png",
+      "png_bytes": 257968,
+      "png_sha256": "8585dcfc913e2c30db5f80712431921ba48bf67362cdfc340733c5acf60218b7",
+      "webp_path": "mobile_webp/seals/seal_18_five_star_tangerine.webp",
+      "webp_bytes": 30308,
+      "webp_quality": 90,
+      "webp_sha256": "e5cacfa337ea33e98768d64fd70aa3dfc5c1fc633307307d6033d3d1d9ed544d"
+    }
+  ],
+  "gate_outing_postcards": [
+    {
+      "id": "postcard_day10_ondol_hotteok",
+      "day": 10,
+      "act": "Act II",
+      "title_ko": "겨울 마루 호떡 나들이",
+      "route": "maru->gate",
+      "weather_triggers": [
+        "snow",
+        "clear"
+      ],
+      "characters": [
+        "01_mongmangi",
+        "05_dotolryeong"
+      ],
+      "companion_seal_id": "seal_13_hotteok_steam",
+      "caption_ko": "눈 내리는 겨울 대청마루 끝에서 따끈한 호떡을 사이에 둔 몽망이와 도톨령",
+      "dimensions": [
+        1080,
+        1920
+      ],
+      "aspect_ratio": "9:16",
+      "aspect_ratio_delta": 0.0,
+      "allowHorizontalFlip": false,
+      "hud_safe_margins_px": {
+        "top": 160,
+        "bottom": 180
+      },
+      "png_path": "postcards_png/postcard_day10_ondol_hotteok.png",
+      "png_bytes": 2654543,
+      "png_sha256": "bf0dccc897385bf7a5f2e4f4017e197bf3adc8fead902b7cf4606ac45be619a4",
+      "webp_path": "mobile_webp/postcards/postcard_day10_ondol_hotteok.webp",
+      "webp_bytes": 214838,
+      "webp_quality": 88,
+      "psnr_db": 41.37,
+      "webp_sha256": "8d78fb4aa89e98278548d9e72f6b0238943090f3dc69673fc6a0d402658bd381"
+    },
+    {
+      "id": "postcard_day14_velvet_ribbon_gate",
+      "day": 14,
+      "act": "Act II",
+      "title_ko": "벨벳 리본 달콤 나들이",
+      "route": "kitchen->gate",
+      "weather_triggers": [
+        "snow",
+        "clear"
+      ],
+      "characters": [
+        "02_poksom",
+        "01_mongmangi"
+      ],
+      "companion_seal_id": "seal_14_velvet_ribbon",
+      "caption_ko": "눈 쌓인 돌담길 대문 앞에서 리본 보자기를 멘 폭솜과 나란히 걷는 몽망이",
+      "dimensions": [
+        1080,
+        1920
+      ],
+      "aspect_ratio": "9:16",
+      "aspect_ratio_delta": 0.0,
+      "allowHorizontalFlip": false,
+      "hud_safe_margins_px": {
+        "top": 160,
+        "bottom": 180
+      },
+      "png_path": "postcards_png/postcard_day14_velvet_ribbon_gate.png",
+      "png_bytes": 2710237,
+      "png_sha256": "c85d787ce0cd5ae80ab745752cd9f226891d7ef561e86b53bc737c71555583be",
+      "webp_path": "mobile_webp/postcards/postcard_day14_velvet_ribbon_gate.webp",
+      "webp_bytes": 218010,
+      "webp_quality": 88,
+      "psnr_db": 41.41,
+      "webp_sha256": "bfb45f6bf525f0a7000cbdea7e6d35db093ccdcb201e152e5fb6af7440ad4960"
+    },
+    {
+      "id": "postcard_day18_spring_cherry_wall",
+      "day": 18,
+      "act": "Act III",
+      "title_ko": "봄 벚꽃 담장 나들이",
+      "route": "yard->gate",
+      "weather_triggers": [
+        "wind",
+        "clear"
+      ],
+      "characters": [
+        "05_dotolryeong",
+        "03_jolgu"
+      ],
+      "companion_seal_id": "seal_15_chestnut_acorn",
+      "caption_ko": "벚꽃잎이 흩날리는 한옥 흙담길에서 코끝에 꽃잎을 얹은 졸구와 도톨령",
+      "dimensions": [
+        1080,
+        1920
+      ],
+      "aspect_ratio": "9:16",
+      "aspect_ratio_delta": 0.0,
+      "allowHorizontalFlip": false,
+      "hud_safe_margins_px": {
+        "top": 160,
+        "bottom": 180
+      },
+      "png_path": "postcards_png/postcard_day18_spring_cherry_wall.png",
+      "png_bytes": 3009991,
+      "png_sha256": "954de4f7c888633ef0de9bddd00a6202bbb16db685655d1d6abde30dc97c2708",
+      "webp_path": "mobile_webp/postcards/postcard_day18_spring_cherry_wall.webp",
+      "webp_bytes": 294104,
+      "webp_quality": 88,
+      "psnr_db": 40.8,
+      "webp_sha256": "8a91608c84764435a852dcca1751f822030bb026a6ba14704548755fb7192aaf"
+    },
+    {
+      "id": "postcard_day30_moonlight_banquet",
+      "day": 30,
+      "act": "Act IV",
+      "title_ko": "서른 날 달빛 잔치",
+      "route": "maru+pond",
+      "weather_triggers": [
+        "clear",
+        "fog"
+      ],
+      "characters": [
+        "01_mongmangi",
+        "02_poksom",
+        "03_jolgu",
+        "04_ppogwin",
+        "05_dotolryeong"
+      ],
+      "companion_seal_id": "seal_18_five_star_tangerine",
+      "caption_ko": "보름달과 한지등 아래 다섯 친구가 귤 바구니를 둘러싸고 모인 서른 날의 잔치",
+      "dimensions": [
+        1080,
+        1920
+      ],
+      "aspect_ratio": "9:16",
+      "aspect_ratio_delta": 0.0,
+      "allowHorizontalFlip": false,
+      "hud_safe_margins_px": {
+        "top": 160,
+        "bottom": 180
+      },
+      "png_path": "postcards_png/postcard_day30_moonlight_banquet.png",
+      "png_bytes": 2970880,
+      "png_sha256": "97e000706cc04a3e1b3de8509b6684c10a7c3b32eafffd5e6ef63381041b800e",
+      "webp_path": "mobile_webp/postcards/postcard_day30_moonlight_banquet.webp",
+      "webp_bytes": 225374,
+      "webp_quality": 88,
+      "psnr_db": 40.97,
+      "webp_sha256": "7f50d041d6b798177e8faf3196aa80f36a5d0904dff3ab2b4b8bbafbb0150b92"
+    }
+  ],
+  "stage4_deferred_postcards": {
+    "note_ko": "Day 21 (유자차 온기 나들이) 엽서와 Day 25 (안개 아침 연못 나들이) 엽서는 Stage 4 (EP13/EP14) 단계에서 제작될 예정이며, 짝꿍 기억 도장 #16 (따끈한 찻잔)과 #17 (포근한 이불산)은 이번 팩에 먼저 포함했습니다.",
+    "scheduled_items": [
+      {
+        "day": 21,
+        "title_ko": "유자차 온기 나들이",
+        "scheduled_stage": "Stage 4 (EP13)",
+        "companion_seal_already_delivered": "seal_16_warm_teacup"
+      },
+      {
+        "day": 25,
+        "title_ko": "안개 아침 연못 나들이",
+        "scheduled_stage": "Stage 4 (EP14)",
+        "companion_seal_already_delivered": "seal_17_cozy_blanket_hill"
+      }
+    ]
+  },
+  "qa_contact_sheet": {
+    "path": "V5-PHASE2-SEALS-POSTCARDS-CONTACT-SHEET.png",
+    "dimensions": [
+      2800,
+      2400
+    ],
+    "bytes": 5037076,
+    "sha256": "a8f578addb70c57268b0d96ac1a2822ed3f6a930f0818e7401112ebb85c7a87e"
+  }
+}

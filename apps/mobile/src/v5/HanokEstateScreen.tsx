@@ -62,6 +62,10 @@ import {
   getZoneGroundAnchorRatio,
   getZoneWeatherWindowRect,
 } from './v5HanokAssets';
+import {
+  getPhase2SealByDay,
+  resolvePostcardVisualForDay,
+} from './v5Phase2Assets';
 import type { V5QaFocusPanel } from './v5QaDeepLink';
 
 type ActiveModalSheet = 'none' | 'sirutteok' | 'routine' | 'mixer' | 'story';
@@ -228,6 +232,14 @@ export function HanokEstateScreen({
   const currentSpec = getHanokZone(activeZone);
   const currentLayers = getZoneBackdropLayers(activeZone);
   const zoneWindowRect = getZoneWeatherWindowRect(activeZone, dims.width, dims.height);
+  const activeStorySeal =
+    activeStoryBeat && !activeStoryBeat.isSideLoop
+      ? getPhase2SealByDay(activeStoryBeat.day)
+      : null;
+  const activeStoryPostcard =
+    activeStoryBeat && !activeStoryBeat.isSideLoop
+      ? resolvePostcardVisualForDay(activeStoryBeat.day)
+      : null;
   const isAtWestEdge = activeZone === HANOK_ZONE_ORDER[0];
   const isAtEastEdge = activeZone === HANOK_ZONE_ORDER[HANOK_ZONE_ORDER.length - 1];
   const hasBlockingModal = floorplanOpen || activeSheet !== 'none';
@@ -701,6 +713,105 @@ export function HanokEstateScreen({
                 >
                   {activeStoryBeat.bodyKo}
                 </Text>
+
+                {activeStorySeal ? (
+                  <View
+                    testID={`story-memory-seal-${activeStorySeal.id}`}
+                    style={styles.storySealRow}
+                  >
+                    <Image
+                      source={activeStorySeal.source}
+                      resizeMode="contain"
+                      style={styles.storySealImage}
+                    />
+                    <View style={styles.storySealMeta}>
+                      <Text style={styles.storySealBadge} maxFontSizeMultiplier={1.3}>
+                        {HANOK_LEXICON.memorySeal}
+                      </Text>
+                      <Text
+                        style={styles.storySealTitle}
+                        textBreakStrategy="balanced"
+                        lineBreakStrategyIOS="hangul-word"
+                      >
+                        {activeStorySeal.titleKo}
+                      </Text>
+                      <Text
+                        style={styles.storySealLine}
+                        textBreakStrategy="balanced"
+                        lineBreakStrategyIOS="hangul-word"
+                      >
+                        {activeStorySeal.albumLineKo}
+                      </Text>
+                    </View>
+                  </View>
+                ) : null}
+
+                {activeStoryPostcard?.kind === 'postcard' ? (
+                  <View
+                    testID={`story-outing-postcard-${activeStoryPostcard.id}`}
+                    style={styles.storyPostcardCard}
+                  >
+                    <Image
+                      source={activeStoryPostcard.source}
+                      resizeMode="cover"
+                      style={styles.storyPostcardImage}
+                    />
+                    <Text style={styles.storySealBadge} maxFontSizeMultiplier={1.3}>
+                      {HANOK_LEXICON.outingPostcardHeading}
+                    </Text>
+                    <Text
+                      style={styles.storySealTitle}
+                      textBreakStrategy="balanced"
+                      lineBreakStrategyIOS="hangul-word"
+                    >
+                      {activeStoryPostcard.titleKo}
+                    </Text>
+                    <Text
+                      style={styles.storySealLine}
+                      textBreakStrategy="balanced"
+                      lineBreakStrategyIOS="hangul-word"
+                    >
+                      {activeStoryPostcard.captionKo}
+                    </Text>
+                  </View>
+                ) : null}
+
+                {activeStoryPostcard?.kind === 'seal_preview_fallback' ? (
+                  <View
+                    testID={`story-postcard-fallback-day${activeStoryPostcard.day}`}
+                    style={styles.storyPostcardCard}
+                  >
+                    <View style={styles.storyFallbackPreviewWrap}>
+                      <Image
+                        source={activeStoryPostcard.fallbackZoneBackdrop}
+                        resizeMode="cover"
+                        style={styles.storyFallbackBackdrop}
+                      />
+                      <Image
+                        source={activeStoryPostcard.sealSource}
+                        resizeMode="contain"
+                        style={styles.storyFallbackSeal}
+                      />
+                    </View>
+                    <Text style={styles.storySealBadge} maxFontSizeMultiplier={1.3}>
+                      {HANOK_LEXICON.outingPostcardHeading}
+                    </Text>
+                    <Text
+                      style={styles.storySealTitle}
+                      textBreakStrategy="balanced"
+                      lineBreakStrategyIOS="hangul-word"
+                    >
+                      {activeStoryPostcard.titleKo}
+                    </Text>
+                    <Text
+                      style={styles.storySealLine}
+                      textBreakStrategy="balanced"
+                      lineBreakStrategyIOS="hangul-word"
+                    >
+                      {activeStoryPostcard.fallbackCaptionKo}
+                    </Text>
+                  </View>
+                ) : null}
               </ScrollView>
 
               <Pressable
@@ -1115,6 +1226,74 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 22,
     color: '#4A3623',
+  },
+  storySealRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    padding: 10,
+    borderRadius: 14,
+    backgroundColor: '#F3EAD9',
+    borderWidth: 1,
+    borderColor: '#D4C2A8',
+  },
+  storySealImage: {
+    width: 60,
+    height: 60,
+  },
+  storySealMeta: {
+    flex: 1,
+    gap: 2,
+  },
+  storySealBadge: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#7A3E1D',
+  },
+  storySealTitle: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: '#3B2B1B',
+  },
+  storySealLine: {
+    fontSize: 12,
+    lineHeight: 18,
+    color: '#5C4430',
+  },
+  storyPostcardCard: {
+    gap: 6,
+    padding: 10,
+    borderRadius: 14,
+    backgroundColor: '#F3EAD9',
+    borderWidth: 1,
+    borderColor: '#D4C2A8',
+  },
+  storyPostcardImage: {
+    width: '100%',
+    height: 180,
+    borderRadius: 10,
+  },
+  storyFallbackPreviewWrap: {
+    width: '100%',
+    height: 120,
+    borderRadius: 10,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  storyFallbackBackdrop: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    width: '100%',
+    height: '100%',
+    opacity: 0.45,
+  },
+  storyFallbackSeal: {
+    width: 72,
+    height: 72,
   },
   storyAdvanceBtn: {
     minHeight: 44,

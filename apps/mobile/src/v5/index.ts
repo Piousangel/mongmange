@@ -8,6 +8,7 @@ export * from './hanokZones';
 export * from './weatherService';
 export * from './v5QaDeepLink';
 export * from './v5HanokAssets';
+export * from './v5Phase2Assets';
 export * from './HanokEstateScreen';
 export * from './components/MiniFloorplan';
 export * from './components/SlidingDoorTransition';

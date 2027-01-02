@@ -142,6 +142,7 @@ export const HANOK_LEXICON = {
   v5HanokEntryA11y: '7구역 한옥 온채로 들어가기',
   v5BackToClassicLabel: '돌아가기',
   v5BackToClassicA11y: '이전 화면으로 돌아가기',
+  outingPostcardHeading: '대문 나들이 엽서',
 } as const;
 
 export const LEGACY_TERM_REPLACEMENTS: ReadonlyArray<readonly [RegExp, string]> = [
@@ -302,6 +303,69 @@ export const V5_FIXED_ROUTINE_LABELS_KO = {
   open_window: '창문 열어 환기하기',
   short_walk: '잠깐 바깥 바람 쐬기',
   mind_line: '마음 한 줄 남기기',
+} as const;
+
+export const V5_PHASE2_SEALS_COPY_KO = {
+  seal_13_hotteok_steam: {
+    titleKo: '호떡 김',
+    motifKo: '김이 모락모락 오르는 따뜻한 호떡',
+    albumLineKo: `따끈한 호떡 김이 모락모락 오르자, 눈 내리는 마루 끝에서 ${M_KO}랑 도톨령이 나란히 고소한 향기를 나눠 맡았어.`,
+  },
+  seal_14_velvet_ribbon: {
+    titleKo: '매듭 리본',
+    motifKo: '왼쪽 귀가 접힌 토끼 실루엣과 리본 매듭',
+    albumLineKo: '달콤한 알맹이보다 포근히 감긴 폭솜이 더 좋았나 봐. 리본 매듭 풀릴 때까지 마루가 고소한 냄새로 가득했어.',
+  },
+  seal_15_chestnut_acorn: {
+    titleKo: '밤색 도토리',
+    motifKo: '벚꽃잎 두 장이 감싸고 있는 밤색 손뜨개 도토리 모자',
+    albumLineKo: '도톨령 모자에서 꽃잎이랑 쪽지가 우르르 쏟아졌는데도, 졸구는 눈도 안 뜨고 꽃잎 이불 덮고 그대로 잠들었어.',
+  },
+  seal_16_warm_teacup: {
+    titleKo: '따끈한 찻잔',
+    motifKo: '물결 김이 피어오르는 둥근 찻잔',
+    albumLineKo: '김 모락모락 나는 찻잔 옆 한 뼘 자리를 두고 슬쩍슬쩍 밀어내더니, 결국 볼을 맞대고 나란히 녹아 버렸네.',
+  },
+  seal_17_cozy_blanket_hill: {
+    titleKo: '포근한 이불산',
+    motifKo: '초승달 아래 둥근 이불 언덕 속 잠든 친구',
+    albumLineKo: '아침 종소리가 울려도 이불 언덕이 너무 무거웠나 봐. 깨우러 갔던 폭솜까지 쏙 들어가서 귀 끝만 빼꼼 나왔어.',
+  },
+  seal_18_five_star_tangerine: {
+    titleKo: '다섯 별 귤탑',
+    motifKo: '작은 별 아래 차곡차곡 쌓인 다섯 개의 귤탑',
+    albumLineKo: '작은 재채기 한 번에 다섯 친구가 떼구르르 굴렀는데, 맨 위 귤 하나만 도톨령 모자에 쏙 들어갔지 뭐야. 서른 날의 웃음이 한가득이야.',
+  },
+} as const;
+
+export const V5_PHASE2_POSTCARDS_COPY_KO = {
+  postcard_day10_ondol_hotteok: {
+    titleKo: '겨울 마루 호떡 나들이',
+    captionKo: `눈 내리는 겨울 대청마루 끝에서 따끈한 호떡을 사이에 둔 ${M_KO}와 도톨령`,
+  },
+  postcard_day14_velvet_ribbon_gate: {
+    titleKo: '벨벳 리본 달콤 나들이',
+    captionKo: `눈 쌓인 돌담길 대문 앞에서 리본 보자기를 멘 폭솜과 나란히 걷는 ${M_KO}`,
+  },
+  postcard_day18_spring_cherry_wall: {
+    titleKo: '봄 벚꽃 담장 나들이',
+    captionKo: '벚꽃잎이 흩날리는 한옥 흙담길에서 코끝에 꽃잎을 얹은 졸구와 도톨령',
+  },
+  postcard_day30_moonlight_banquet: {
+    titleKo: '서른 날 달빛 잔치',
+    captionKo: '보름달과 한지등 아래 다섯 친구가 귤 바구니를 둘러싸고 모인 서른 날의 잔치',
+  },
+} as const;
+
+export const V5_DEFERRED_POSTCARDS_COPY_KO = {
+  postcard_day21_yuja_tea_warmth: {
+    titleKo: '유자차 온기 나들이',
+    fallbackCaptionKo: '따끈한 찻잔 기억 도장이 먼저 도착했어요. 나들이 엽서는 다음 이야기에서 이어서 열려요.',
+  },
+  postcard_day25_mist_pond_morning: {
+    titleKo: '안개 아침 연못 나들이',
+    fallbackCaptionKo: '포근한 이불산 기억 도장이 먼저 도착했어요. 나들이 엽서는 다음 이야기에서 이어서 열려요.',
+  },
 } as const;
 
 export interface V5StoryBeatCopy {

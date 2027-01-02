@@ -86,11 +86,18 @@ export function advanceStory(
     bodyKo: template.buildBodyKo(state.storyTags),
     isSideLoop: false,
     isFallbackRoute: useDotolFallback,
+    ...(template.memorySealId ? { memorySealId: template.memorySealId } : {}),
+    ...(template.outingPostcardId ? { outingPostcardId: template.outingPostcardId } : {}),
   };
 
   const completedBeatIds = state.storyProgress.completedBeatIds.includes(beat.id)
     ? state.storyProgress.completedBeatIds
     : [...state.storyProgress.completedBeatIds, beat.id];
+
+  const nextStamps =
+    beat.memorySealId && !state.stamps.includes(beat.memorySealId)
+      ? [...state.stamps, beat.memorySealId]
+      : state.stamps;
 
   const nextDay = Math.min(30, targetDay + 1);
 
@@ -98,6 +105,7 @@ export function advanceStory(
     beat,
     nextState: {
       ...state,
+      stamps: nextStamps,
       dayCount: Math.max(state.dayCount, targetDay),
       storyProgress: {
         ...state.storyProgress,
