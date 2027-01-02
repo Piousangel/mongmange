@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -151,7 +151,7 @@ describe('Wave B Store-Grade Brand Icons & Splash (#4D372A)', () => {
     expect(expo.plugins).toContainEqual(['./plugins/withBrandSplash', { backgroundColor: SPLASH_BG }]);
   });
 
-  it('withBrandSplash writes #4D372A light/night colors and Android 12+ values-v31/styles.xml idempotently', async () => {
+  it('withBrandSplash writes #4D372A light/night colors, Android 12+ values-v31/styles.xml, and overwrites all 5-density + existing drawable-*/splashscreen_logo.png (0 Expo placeholders)', async () => {
     const req = createRequire(import.meta.url);
     const withBrandSplash = req('../plugins/withBrandSplash.js') as ((
       c: Record<string, unknown>,
@@ -167,11 +167,21 @@ describe('Wave B Store-Grade Brand Icons & Splash (#4D372A)', () => {
     }) & {
       _test: {
         DEFAULT_SPLASH_BG: string;
-        resolveSplashColor: (c: Record<string, unknown>, p?: Record<string, unknown>) => string;
+        ANDROID_SPLASH_CANVAS_DP: number;
+        ANDROID_SPLASH_MARK_DP: number;
+        ANDROID_SPLASH_DENSITIES: ReadonlyArray<{ key: string; dir: string; multiplier: number }>;
+        applyAndroidSplashLogoDrawables: (
+          projectRoot: string,
+          platformProjectRoot: string,
+          splashImageRel: string,
+          opts?: { imageUtils?: unknown },
+        ) => Promise<string[]>;
       };
     };
 
     expect(withBrandSplash._test.DEFAULT_SPLASH_BG).toBe(SPLASH_BG);
+    expect(withBrandSplash._test.ANDROID_SPLASH_CANVAS_DP).toBe(288);
+    expect(withBrandSplash._test.ANDROID_SPLASH_MARK_DP).toBe(240);
     expect(() => withBrandSplash({}, { backgroundColor: 'not-a-color' })).toThrow(/#RRGGBB/);
 
     const out = withBrandSplash(appJson.expo, { backgroundColor: SPLASH_BG });
@@ -184,6 +194,24 @@ describe('Wave B Store-Grade Brand Icons & Splash (#4D372A)', () => {
         introspect: false,
       };
       const emptyColors = () => ({ resources: {} });
+
+      // Seed fake default Expo wireframe placeholder PNGs in all 5 densities + night/base drawable dirs
+      const placeholderBytes = Buffer.from('FAKE_EXPO_WIREFRAME_PLACEHOLDER_GRID');
+      const placeholderSha = createHash('sha256').update(placeholderBytes).digest('hex');
+      const seededDirs = [
+        'drawable-mdpi',
+        'drawable-hdpi',
+        'drawable-xhdpi',
+        'drawable-xxhdpi',
+        'drawable-xxxhdpi',
+        'drawable-night-xhdpi',
+        'drawable',
+      ];
+      for (const dir of seededDirs) {
+        const fullDir = path.join(tmpAndroid, 'app/src/main/res', dir);
+        mkdirSync(fullDir, { recursive: true });
+        writeFileSync(path.join(fullDir, 'splashscreen_logo.png'), placeholderBytes);
+      }
 
       const lightColors = await out.mods!.android!.colors!({
         ...out,
@@ -205,7 +233,7 @@ describe('Wave B Store-Grade Brand Icons & Splash (#4D372A)', () => {
         _: SPLASH_BG,
       });
 
-      // Run Android 12+ values-v31/styles.xml mod twice to verify idempotency
+      // Run Android dangerous mod twice to verify idempotency for both styles.xml and 5-density drawables
       await out.mods!.android!.dangerous!({
         ...out,
         modResults: {},
@@ -226,8 +254,48 @@ describe('Wave B Store-Grade Brand Icons & Splash (#4D372A)', () => {
       expect(xml).toContain('name="android:windowSplashScreenIconBackgroundColor">@color/splashscreen_background</item>');
       expect(xml).toContain('name="android:windowSplashScreenAnimatedIcon">@drawable/splashscreen_logo</item>');
       expect(xml).toContain('name="android:windowBackground">@drawable/ic_launcher_background</item>');
-      // Idempotency: each attribute appears exactly once
       expect(xml.match(/android:windowSplashScreenBackground/g)).toHaveLength(1);
+
+      // Verify all 5 canonical densities were overwritten with real RGBA PNGs of exact 288dp-scaled dimensions
+      const expectedDims: Record<string, number> = {
+        'drawable-mdpi': 288,
+        'drawable-hdpi': 432,
+        'drawable-xhdpi': 576,
+        'drawable-xxhdpi': 864,
+        'drawable-xxxhdpi': 1152,
+        'drawable-night-xhdpi': 576,
+        drawable: 1152,
+      };
+      for (const [dir, expectedSize] of Object.entries(expectedDims)) {
+        const logoPath = path.join(tmpAndroid, 'app/src/main/res', dir, 'splashscreen_logo.png');
+        expect(existsSync(logoPath), `missing ${dir}/splashscreen_logo.png`).toBe(true);
+        const buf = readFileSync(logoPath);
+        const sha = createHash('sha256').update(buf).digest('hex');
+        expect(sha, `${dir} still has placeholder bytes`).not.toBe(placeholderSha);
+        const meta = parsePngMeta(buf);
+        expect(meta.width, `${dir} width`).toBe(expectedSize);
+        expect(meta.height, `${dir} height`).toBe(expectedSize);
+        expect(meta.colorType, `${dir} RGBA`).toBe(6);
+      }
+
+      // Verify fallback path (imageUtils: null) also overwrites all 5 densities with valid brand PNGs
+      const tmpFallback = mkdtempSync(path.join(tmpdir(), 'mong-brand-splash-fb-'));
+      try {
+        const written = await withBrandSplash._test.applyAndroidSplashLogoDrawables(
+          MOBILE_ROOT,
+          tmpFallback,
+          './assets/brand-v5/splash_mark_1024.png',
+          { imageUtils: null },
+        );
+        expect(written).toHaveLength(5);
+        for (const p of written) {
+          const meta = parsePngMeta(readFileSync(p));
+          expect(meta.width).toBeGreaterThanOrEqual(288);
+          expect(meta.width).toBe(meta.height);
+        }
+      } finally {
+        rmSync(tmpFallback, { recursive: true, force: true });
+      }
     } finally {
       rmSync(tmpAndroid, { recursive: true, force: true });
     }
