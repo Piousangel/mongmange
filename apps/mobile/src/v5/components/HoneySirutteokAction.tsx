@@ -2,7 +2,7 @@
 // Beat 0: plate lands (ceramic_clink) -> Beat 1: mongmang approaches -> Beat 2: bites shrink 1/3..empty (soft_nibble) -> Beat 3: satisfied pat & smile -> done
 import React, { useCallback, useEffect, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
-import { V5_SIRUTTEOK_CAPTIONS_KO } from '../../i18n/v5Copy';
+import { V5_KITCHEN_HEARTH_CAPTIONS_KO, V5_SIRUTTEOK_CAPTIONS_KO } from '../../i18n/v5Copy';
 import { playFoley, stopFoley } from '../../audio/v5FoleyRegistry';
 import { HANOK_LEXICON } from '../lexicon';
 import { getTteokStageSource } from '../v5HanokAssets';
@@ -35,34 +35,51 @@ export function advanceHoneySirutteokBeat(current: HoneySirutteokBeat): HoneySir
   return 'done';
 }
 
+export type HoneySirutteokMode = 'maru_share' | 'kitchen_hearth';
+
 const BEAT_CAPTION_KO: Readonly<Record<HoneySirutteokBeat, string>> = V5_SIRUTTEOK_CAPTIONS_KO;
+const KITCHEN_BEAT_CAPTION_KO: Readonly<Record<HoneySirutteokBeat, string>> = V5_KITCHEN_HEARTH_CAPTIONS_KO;
 
 export interface HoneySirutteokActionProps {
   readonly initialBeat?: HoneySirutteokBeat;
   readonly autoPlay?: boolean;
+  readonly mode?: HoneySirutteokMode;
   readonly onComplete?: () => void;
 }
 
 export function HoneySirutteokAction({
   initialBeat = 0,
   autoPlay = false,
+  mode = 'maru_share',
   onComplete,
 }: HoneySirutteokActionProps) {
   const [beat, setBeat] = useState<HoneySirutteokBeat>(initialBeat);
   const cakeScale = useSafeSharedValue(initialBeat === 'done' ? 0 : 1);
+  const isKitchen = mode === 'kitchen_hearth';
 
-  const triggerBeatFoley = useCallback((next: HoneySirutteokBeat) => {
-    if (next === 0) void playFoley('ceramic_clink', { loop: false });
-    else if (next === 1) void playFoley('soft_wool_pat', { loop: false });
-    else if (next === 2) void playFoley('soft_nibble', { loop: false });
-    // C-03: Never start an untracked infinite purr loop on beat 3 — play finite oneshot and clean up on unmount
-    else if (next === 3) void playFoley('gentle_purr_loop', { loop: false });
-    else if (next === 'done') stopFoley('gentle_purr_loop');
-  }, []);
+  const triggerBeatFoley = useCallback(
+    (next: HoneySirutteokBeat) => {
+      if (isKitchen) {
+        if (next === 0 || next === 1) void playFoley('firewood_crackle_loop', { loop: false });
+        else if (next === 2) void playFoley('kettle_pour', { loop: false });
+        else if (next === 3) void playFoley('ceramic_clink', { loop: false });
+        else if (next === 'done') stopFoley('firewood_crackle_loop');
+        return;
+      }
+      if (next === 0) void playFoley('ceramic_clink', { loop: false });
+      else if (next === 1) void playFoley('soft_wool_pat', { loop: false });
+      else if (next === 2) void playFoley('soft_nibble', { loop: false });
+      // C-03: Never start an untracked infinite purr loop on beat 3 — play finite oneshot and clean up on unmount
+      else if (next === 3) void playFoley('gentle_purr_loop', { loop: false });
+      else if (next === 'done') stopFoley('gentle_purr_loop');
+    },
+    [isKitchen],
+  );
 
   useEffect(() => {
     return () => {
       stopFoley('gentle_purr_loop');
+      stopFoley('firewood_crackle_loop');
     };
   }, []);
 
@@ -102,33 +119,55 @@ export function HoneySirutteokAction({
     };
   });
 
+  const titleKo = isKitchen ? HANOK_LEXICON.kitchenHearthTitle : HANOK_LEXICON.sirutteokTitle;
+  const captionKo = isKitchen ? KITCHEN_BEAT_CAPTION_KO[beat] : BEAT_CAPTION_KO[beat];
+  const stepA11y = isKitchen ? HANOK_LEXICON.kitchenHearthStepA11y : HANOK_LEXICON.sirutteokStepA11y;
+  const ctaLabel =
+    beat === 'done'
+      ? isKitchen
+        ? HANOK_LEXICON.kitchenHearthDoneLabel
+        : HANOK_LEXICON.sirutteokDoneLabel
+      : isKitchen
+        ? HANOK_LEXICON.kitchenHearthMoreLabel
+        : HANOK_LEXICON.sirutteokMoreLabel;
+
   return (
-    <View testID="honey-sirutteok-action" style={styles.card}>
-      <Text style={styles.title}>{HANOK_LEXICON.sirutteokTitle}</Text>
+    <View testID={isKitchen ? 'kitchen-hearth-action' : 'honey-sirutteok-action'} style={styles.card}>
+      <Text
+        style={styles.title}
+        textBreakStrategy="balanced"
+        lineBreakStrategyIOS="hangul-word"
+      >
+        {titleKo}
+      </Text>
       <View style={styles.plate}>
         <ReanimatedView testID="honey-sirutteok-portion" style={[styles.tteokWrap, cakeAnimStyle]}>
           <Image
             testID="honey-sirutteok-prop-image"
-            source={getTteokStageSource(beat)}
+            source={getTteokStageSource(isKitchen ? (beat === 'done' ? 0 : (Math.max(0, 3 - beat) as 0 | 1 | 2 | 3)) : beat)}
             resizeMode="contain"
             style={styles.tteokImage}
           />
         </ReanimatedView>
       </View>
-      <Text style={styles.caption}>
-        {BEAT_CAPTION_KO[beat]}
+      <Text
+        style={styles.caption}
+        textBreakStrategy="balanced"
+        lineBreakStrategyIOS="hangul-word"
+      >
+        {captionKo}
       </Text>
       <Pressable
         testID="honey-sirutteok-step-btn"
         accessibilityRole="button"
-        accessibilityLabel={HANOK_LEXICON.sirutteokStepA11y}
+        accessibilityLabel={stepA11y}
         accessibilityState={{ disabled: false }}
         hitSlop={6}
         onPress={handleStep}
         style={[styles.button, beat === 'done' && styles.buttonDone]}
       >
-        <Text style={styles.buttonText}>
-          {beat === 'done' ? HANOK_LEXICON.sirutteokDoneLabel : HANOK_LEXICON.sirutteokMoreLabel}
+        <Text style={styles.buttonText} maxFontSizeMultiplier={1.4}>
+          {ctaLabel}
         </Text>
       </Pressable>
     </View>

@@ -67,6 +67,7 @@ vi.mock('react-native', () => {
     TextInput: mk('input'),
     Pressable: mk('button'),
     ScrollView: mk('div'),
+    StatusBar: mk('meta'),
     StyleSheet: { create: <T,>(s: T) => s, absoluteFillObject: {} },
     useWindowDimensions: () => ({ width: 412, height: 915, scale: 3, fontScale: 1 }),
   };
@@ -220,14 +221,24 @@ describe('v5.0 Task 4 — 7-Zone Hanok Router, Mini-Floorplan & Sliding-Door Tra
     expect(fpHtml).toContain('min-height:44px');
   });
 
-  it('wires L-02 edge-zone disabled nav buttons, H-05 manual weather dial, and M-05 story card in HanokEstateScreen', () => {
+  it('wires L-02 high-contrast edge-zone disabled nav buttons, H-05 manual weather dial, and M-05 story modal in HanokEstateScreen', () => {
     const freeEnt = getEntitlementState({ hanokKey: false });
     const gateHtml = renderToStaticMarkup(
       React.createElement(HanokEstateScreen, { initialZone: 'gate', entitlements: freeEnt }),
     );
     expect(gateHtml).toContain('data-testid="hanok-weather-dial"');
-    expect(gateHtml).toContain('data-testid="hanok-story-card"');
+    expect(gateHtml).toContain('data-testid="hanok-open-story-btn"');
     expect(gateHtml).toContain('data-testid="hanok-step-west"');
-    expect(gateHtml).toContain('opacity:0.4');
+    expect(gateHtml).toContain('#E6DDD0');
+
+    const storyModalHtml = renderToStaticMarkup(
+      React.createElement(HanokEstateScreen, {
+        initialZone: 'maru',
+        initialPanel: 'story',
+        entitlements: freeEnt,
+      }),
+    );
+    expect(storyModalHtml).toContain('data-testid="hanok-story-modal"');
+    expect(storyModalHtml).toContain('data-testid="hanok-story-card"');
   });
 });

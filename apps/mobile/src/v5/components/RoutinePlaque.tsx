@@ -1,7 +1,4 @@
-// v5.0 Daecheongmaru Pillar Wooden Routine Plaque — '오늘의 온기'
-// - 4 fixed gentle daily habits + up to 3 user custom routines (with live add UI).
-// - M-02: rewardedTodayIds daily 1x guard prevents toggle-spam warmth farming.
-// - 0% harsh streak reset or punishment on missed days (warmthPoints are always preserved).
+// v5.0 Daecheongmaru Pillar Wooden Routine Plaque — '오늘의 온기' (Phase 1c P1-7: 4 Fixed + 3 Custom + 0% Punishment Banner)
 import React, { useCallback, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { V5_FIXED_ROUTINE_LABELS_KO } from '../../i18n/v5Copy';
@@ -128,7 +125,7 @@ export function RoutinePlaque({ routines, onChangeRoutines }: RoutinePlaqueProps
   return (
     <View
       testID="routine-plaque"
-      style={[styles.plaque, { paddingBottom: Math.max(12, Math.min(insets.bottom, 24)) }]}
+      style={[styles.plaque, { paddingBottom: Math.max(14, Math.min(insets.bottom, 24)) }]}
     >
       <View style={styles.headerRow}>
         <View style={styles.titleRow}>
@@ -138,14 +135,32 @@ export function RoutinePlaque({ routines, onChangeRoutines }: RoutinePlaqueProps
             resizeMode="contain"
             style={styles.plaqueIcon}
           />
-          <Text style={styles.title}>{HANOK_LEXICON.routinePlaqueTitle}</Text>
+          <Text
+            style={styles.title}
+            textBreakStrategy="balanced"
+            lineBreakStrategyIOS="hangul-word"
+          >
+            {HANOK_LEXICON.routinePlaqueTitle}
+          </Text>
         </View>
         <Text testID="routine-warmth-points" style={styles.warmthText}>
           {`${HANOK_LEXICON.warmthUnitPrefix}${routines.warmthPoints}`}
         </Text>
       </View>
 
-      <View style={styles.list}>
+      {/* P1-7: Explicit 0% harsh streak-reset reassurance banner always visible above list */}
+      <View testID="routine-no-punishment-banner" style={styles.reassuranceBanner}>
+        <Text
+          style={styles.reassuranceText}
+          textBreakStrategy="balanced"
+          lineBreakStrategyIOS="hangul-word"
+        >
+          {HANOK_LEXICON.routineNoPunishmentBanner}
+        </Text>
+      </View>
+
+      {/* 4 Fixed routines in compact 2x2 grid so all 4 + custom section fit cleanly with 0px clipping */}
+      <View style={styles.fixedGrid}>
         {FIXED_ROUTINE_ITEMS.map((item) => {
           const done = routines.fixedCompletedIds.includes(item.id);
           return (
@@ -157,15 +172,27 @@ export function RoutinePlaque({ routines, onChangeRoutines }: RoutinePlaqueProps
               accessibilityState={{ selected: done }}
               hitSlop={4}
               onPress={() => handleToggleFixed(item.id)}
-              style={[styles.itemRow, done && styles.itemRowDone]}
+              style={[styles.fixedCell, done && styles.itemRowDone]}
             >
-              <Text style={[styles.itemText, done && styles.itemTextDone]}>
+              <Text
+                style={[styles.itemText, done && styles.itemTextDone]}
+                maxFontSizeMultiplier={1.35}
+                textBreakStrategy="balanced"
+                lineBreakStrategyIOS="hangul-word"
+              >
                 {done ? '● ' : '○ '}
                 {item.labelKo}
               </Text>
             </Pressable>
           );
         })}
+      </View>
+
+      {/* Custom routines (up to 3) + live add input */}
+      <View style={styles.customSection}>
+        <Text style={styles.customHeader}>
+          {`${HANOK_LEXICON.routineCustomHeaderPrefix}(${routines.customRoutines.length}/${MAX_CUSTOM_ROUTINES})`}
+        </Text>
 
         {routines.customRoutines.slice(0, MAX_CUSTOM_ROUTINES).map((item) => (
           <Pressable
@@ -178,37 +205,41 @@ export function RoutinePlaque({ routines, onChangeRoutines }: RoutinePlaqueProps
             onPress={() => handleToggleCustom(item.id)}
             style={[styles.itemRow, item.completedToday && styles.itemRowDone]}
           >
-            <Text style={[styles.itemText, item.completedToday && styles.itemTextDone]}>
+            <Text
+              style={[styles.itemText, item.completedToday && styles.itemTextDone]}
+              textBreakStrategy="balanced"
+              lineBreakStrategyIOS="hangul-word"
+            >
               {item.completedToday ? '● ' : '○ '}
               {item.label}
             </Text>
           </Pressable>
         ))}
-      </View>
 
-      {canAddMore && (
-        <View style={styles.addRow}>
-          <TextInput
-            testID="routine-custom-input"
-            value={draftLabel}
-            onChangeText={setDraftLabel}
-            placeholder={HANOK_LEXICON.routineCustomPlaceholder}
-            placeholderTextColor="#8B755E"
-            maxLength={24}
-            style={styles.input}
-          />
-          <Pressable
-            testID="routine-custom-add-btn"
-            accessibilityRole="button"
-            accessibilityLabel={HANOK_LEXICON.routineCustomAddA11y}
-            hitSlop={4}
-            onPress={handleAddCustom}
-            style={styles.addBtn}
-          >
-            <Text style={styles.addBtnText}>{HANOK_LEXICON.routineCustomAddLabel}</Text>
-          </Pressable>
-        </View>
-      )}
+        {canAddMore && (
+          <View style={styles.addRow}>
+            <TextInput
+              testID="routine-custom-input"
+              value={draftLabel}
+              onChangeText={setDraftLabel}
+              placeholder={HANOK_LEXICON.routineCustomPlaceholder}
+              placeholderTextColor="#6E5944"
+              maxLength={24}
+              style={styles.input}
+            />
+            <Pressable
+              testID="routine-custom-add-btn"
+              accessibilityRole="button"
+              accessibilityLabel={HANOK_LEXICON.routineCustomAddA11y}
+              hitSlop={4}
+              onPress={handleAddCustom}
+              style={styles.addBtn}
+            >
+              <Text style={styles.addBtnText}>{HANOK_LEXICON.routineCustomAddLabel}</Text>
+            </Pressable>
+          </View>
+        )}
+      </View>
     </View>
   );
 }
@@ -217,8 +248,8 @@ const styles = StyleSheet.create({
   plaque: {
     width: '100%',
     padding: 12,
-    borderRadius: 14,
-    backgroundColor: 'rgba(244, 232, 212, 0.9)',
+    borderRadius: 16,
+    backgroundColor: 'rgba(248, 240, 226, 0.96)',
     borderWidth: 1,
     borderColor: '#9A744F',
     gap: 8,
@@ -236,27 +267,65 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   plaqueIcon: {
-    width: 30,
-    height: 36,
+    width: 28,
+    height: 34,
   },
   title: {
-    fontSize: 14,
+    fontSize: 15,
     fontWeight: '700',
     color: '#3B2B1B',
   },
   warmthText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#7A3E1D',
+  },
+  reassuranceBanner: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: 10,
+    backgroundColor: '#EFE4D0',
+    borderWidth: 1,
+    borderColor: 'rgba(139, 104, 71, 0.28)',
+  },
+  reassuranceText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#8C4A22',
+    color: '#4A3623',
+    textAlign: 'center',
   },
-  list: {
+  fixedGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: 6,
+  },
+  fixedCell: {
+    width: '48%',
+    minHeight: 44,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    borderRadius: 10,
+    backgroundColor: '#FBF6EC',
+    borderWidth: 1,
+    borderColor: 'rgba(139, 104, 71, 0.25)',
+    justifyContent: 'center',
+  },
+  customSection: {
+    gap: 6,
+    paddingTop: 4,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(139, 104, 71, 0.2)',
+  },
+  customHeader: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#4A3623',
   },
   itemRow: {
     minHeight: 44,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    borderRadius: 8,
+    borderRadius: 10,
     backgroundColor: '#FBF6EC',
     justifyContent: 'center',
   },
@@ -264,12 +333,12 @@ const styles = StyleSheet.create({
     backgroundColor: '#E5D5BC',
   },
   itemText: {
-    fontSize: 13,
-    color: '#4A3623',
+    fontSize: 12,
+    color: '#3B2B1B',
   },
   itemTextDone: {
     color: '#3B2B1B',
-    fontWeight: '600',
+    fontWeight: '700',
   },
   addRow: {
     flexDirection: 'row',
@@ -282,7 +351,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 10,
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: 'rgba(139, 104, 71, 0.35)',
+    borderColor: 'rgba(139, 104, 71, 0.4)',
     backgroundColor: '#FBF6EC',
     color: '#3B2B1B',
     fontSize: 12,

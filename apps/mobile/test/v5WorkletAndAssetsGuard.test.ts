@@ -149,7 +149,7 @@ describe('v5.0 Runtime Safety & 36-Asset Production Pack Guards (C1 · C2 · 3-L
     // Art Lock: Poksom / friend sprites must NEVER be horizontally flipped via scaleX: -1
     const charSrc = readFileSync(path.join(V5_SRC_DIR, 'components', 'DioramaCharacter.tsx'), 'utf8');
     expect(charSrc).not.toMatch(/scaleX\s*:\s*-1/);
-    expect(charSrc).toContain('getFriendSpriteSource');
+    expect(charSrc).toContain('getFriendSpriteSpec');
   });
 
   it('C2 runtime & 36-asset runtime helpers: configureSafePanGesture invokes runOnJS(true) and cover projection clamps inside viewport', async () => {

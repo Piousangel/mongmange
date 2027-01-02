@@ -127,7 +127,13 @@ export function PersimmonRack({
   return (
     <SafeGestureDetector gesture={rescueSwipeGesture}>
       <View testID="persimmon-rack" style={styles.card}>
-        <Text style={styles.title}>{HANOK_LEXICON.persimmonTitle}</Text>
+        <Text
+          style={styles.title}
+          textBreakStrategy="balanced"
+          lineBreakStrategyIOS="hangul-word"
+        >
+          {HANOK_LEXICON.persimmonTitle}
+        </Text>
         <View style={styles.propRow}>
           <Image
             testID="persimmon-stage-prop-image"
@@ -142,7 +148,11 @@ export function PersimmonRack({
             style={styles.chimeImage}
           />
         </View>
-        <Text style={styles.stageText}>
+        <Text
+          style={styles.stageText}
+          textBreakStrategy="balanced"
+          lineBreakStrategyIOS="hangul-word"
+        >
           {PERSIMMON_STAGE_LABELS[persimmon.stage]} ({Math.round(persimmon.dryingProgress)}%)
         </Text>
         {canRescue ? (
@@ -154,12 +164,26 @@ export function PersimmonRack({
             onPress={handleRainRescue}
             style={styles.rescueBtn}
           >
-            <Text style={styles.rescueText}>{HANOK_LEXICON.persimmonRescueLabel}</Text>
+            <Text style={styles.rescueText} maxFontSizeMultiplier={1.4}>
+              {HANOK_LEXICON.persimmonRescueLabel}
+            </Text>
           </Pressable>
         ) : alreadyRescuedToday && isRaining ? (
-          <Text style={styles.hint}>{HANOK_LEXICON.persimmonRescuedToday}</Text>
+          <Text
+            style={styles.hint}
+            textBreakStrategy="balanced"
+            lineBreakStrategyIOS="hangul-word"
+          >
+            {HANOK_LEXICON.persimmonRescuedToday}
+          </Text>
         ) : (
-          <Text style={styles.hint}>{HANOK_LEXICON.persimmonDryHint}</Text>
+          <Text
+            style={styles.hint}
+            textBreakStrategy="balanced"
+            lineBreakStrategyIOS="hangul-word"
+          >
+            {HANOK_LEXICON.persimmonDryHint}
+          </Text>
         )}
       </View>
     </SafeGestureDetector>
@@ -183,12 +207,12 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   persimmonImage: {
-    width: 84,
-    height: 84,
+    width: 68,
+    height: 68,
   },
   chimeImage: {
-    width: 56,
-    height: 68,
+    width: 48,
+    height: 58,
   },
   title: {
     fontSize: 14,

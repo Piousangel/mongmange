@@ -136,7 +136,13 @@ export function GateDepartureAction({
 
   return (
     <View testID="gate-departure-action" style={styles.card}>
-      <Text style={styles.title}>{HANOK_LEXICON.gateDepartureTitle}</Text>
+      <Text
+        style={styles.title}
+        textBreakStrategy="balanced"
+        lineBreakStrategyIOS="hangul-word"
+      >
+        {HANOK_LEXICON.gateDepartureTitle}
+      </Text>
       <View style={styles.propStageRow}>
         <View style={styles.gateFrame}>
           <ReanimatedView testID="gate-door-left" style={[styles.doorLeaf, leftDoorStyle]}>
@@ -161,7 +167,11 @@ export function GateDepartureAction({
           style={styles.bojagiImage}
         />
       </View>
-      <Text style={styles.caption}>
+      <Text
+        style={styles.caption}
+        textBreakStrategy="balanced"
+        lineBreakStrategyIOS="hangul-word"
+      >
         {GATE_CAPTION_KO[state.beat]}
       </Text>
       <Pressable
@@ -174,7 +184,10 @@ export function GateDepartureAction({
         onPress={handleAdvance}
         style={[styles.button, state.trip.active && styles.buttonDisabled]}
       >
-        <Text style={styles.buttonText}>
+        <Text
+          style={[styles.buttonText, state.trip.active && styles.buttonTextDisabled]}
+          maxFontSizeMultiplier={1.4}
+        >
           {state.trip.active ? HANOK_LEXICON.gateDepartureActiveLabel : HANOK_LEXICON.gateDepartureIdleLabel}
         </Text>
       </Pressable>
@@ -209,8 +222,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
-    backgroundColor: 'rgba(214, 226, 232, 0.55)',
-    borderRadius: 10,
+    backgroundColor: 'transparent',
     overflow: 'hidden',
   },
   doorLeaf: {
@@ -227,6 +239,7 @@ const styles = StyleSheet.create({
   },
   caption: {
     fontSize: 13,
+    lineHeight: 19,
     color: '#5C4430',
     textAlign: 'center',
   },
@@ -238,11 +251,16 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   buttonDisabled: {
-    opacity: 0.6,
+    backgroundColor: '#E6DDD0',
+    borderWidth: 1,
+    borderColor: '#B6A48E',
   },
   buttonText: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: '600',
     color: '#FBF6EC',
+  },
+  buttonTextDisabled: {
+    color: '#584533',
   },
 });

@@ -21,6 +21,7 @@ export interface V5QaDeepLinkParams {
   readonly tripActive: boolean;
   readonly lowTierGpu: boolean;
   readonly showFloorplan: boolean;
+  readonly openFloorplanModal: boolean;
   readonly previewLockedZone: HanokZoneId | null;
   readonly panel: V5QaFocusPanel;
 }
@@ -89,6 +90,7 @@ export function parseV5QaDeepLink(rawUrl: string | null | undefined): V5QaDeepLi
     tripActive: q.get('trip') === '1',
     lowTierGpu: q.get('lowTierGpu') === '1',
     showFloorplan: q.get('floorplan') !== '0',
+    openFloorplanModal: q.get('floorplan') === '1',
     previewLockedZone,
     panel,
   };

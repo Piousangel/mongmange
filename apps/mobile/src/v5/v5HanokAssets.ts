@@ -47,6 +47,8 @@ export interface FriendSpriteAssetSpec {
   readonly id: V5SpriteFriendId;
   readonly source: ImageSourcePropType;
   readonly relativeHeightRatio: number;
+  /** Exact PIL-measured opaque silhouette width / 512px canvas ratio for 24-28% visible-pixel calibration */
+  readonly visibleWidthRatio: number;
   /** Art Lock: Poksom viewer-left folded ear & 5-friend canon NEVER allow horizontal flip */
   readonly allowHorizontalFlip: false;
 }
@@ -136,33 +138,68 @@ export const V5_FRIEND_SPRITES: Readonly<Record<V5SpriteFriendId, FriendSpriteAs
     id: 'mongmang',
     source: require('../../assets/v5-hanok/sprites/01_mongmangi.webp') as ImageSourcePropType,
     relativeHeightRatio: 1.0,
+    visibleWidthRatio: 0.668,
     allowHorizontalFlip: false,
   },
   poksom: {
     id: 'poksom',
     source: require('../../assets/v5-hanok/sprites/02_poksom.webp') as ImageSourcePropType,
     relativeHeightRatio: 1.28,
+    visibleWidthRatio: 0.59,
     allowHorizontalFlip: false,
   },
   jolgu: {
     id: 'jolgu',
     source: require('../../assets/v5-hanok/sprites/03_jolgu.webp') as ImageSourcePropType,
     relativeHeightRatio: 0.9,
+    visibleWidthRatio: 0.906,
     allowHorizontalFlip: false,
   },
   ppogwin: {
     id: 'ppogwin',
     source: require('../../assets/v5-hanok/sprites/04_ppogwin.webp') as ImageSourcePropType,
     relativeHeightRatio: 1.1,
+    visibleWidthRatio: 0.76,
     allowHorizontalFlip: false,
   },
   dotolryeong: {
     id: 'dotolryeong',
     source: require('../../assets/v5-hanok/sprites/05_dotolryeong.webp') as ImageSourcePropType,
     relativeHeightRatio: 0.85,
+    visibleWidthRatio: 0.609,
     allowHorizontalFlip: false,
   },
 };
+
+/** Floor-plane grounding anchor (fraction from viewport top to character feet) per Hanok zone */
+export const V5_ZONE_GROUND_ANCHOR_RATIO: Readonly<Record<HanokZoneId, number>> = {
+  gate: 0.57,
+  yard: 0.56,
+  maru: 0.58,
+  kitchen: 0.57,
+  sarang: 0.58,
+  jars: 0.57,
+  pond: 0.6,
+};
+
+export function getZoneGroundAnchorRatio(zoneId: HanokZoneId): number {
+  return V5_ZONE_GROUND_ANCHOR_RATIO[zoneId] ?? 0.58;
+}
+
+/**
+ * Computes the square sprite container size so that the ACTUAL visible opaque pixels of the character
+ * hit `targetVisibleRatio` (strictly clamped to 24-28% of viewportWidth) despite transparent sprite padding.
+ */
+export function computeCalibratedSpriteSize(
+  viewportWidth: number,
+  characterId: V5SpriteFriendId,
+  targetVisibleRatio = 0.26,
+): number {
+  const safeViewport = Number.isFinite(viewportWidth) && viewportWidth > 0 ? viewportWidth : 360;
+  const clamped = Math.max(0.24, Math.min(0.28, Number.isFinite(targetVisibleRatio) ? targetVisibleRatio : 0.26));
+  const spec = V5_FRIEND_SPRITES[characterId];
+  return Math.round((safeViewport * clamped) / spec.visibleWidthRatio);
+}
 
 export function getZoneBackdropLayers(zoneId: HanokZoneId): ZoneBackdropAssetSpec {
   return V5_ZONE_BACKDROPS[zoneId];

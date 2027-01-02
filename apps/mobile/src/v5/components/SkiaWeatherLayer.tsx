@@ -1,4 +1,4 @@
-// v5.0 Exterior-Only Skia Weather Layer (C-02: 0x0 Canvas Guard, Physical Window Clipping, Stroked Paths, Low-RAM Mist Downgrade)
+// v5.0 Exterior-Only Skia Weather Layer (C-02 + Phase 1c P2: 0px Indoor Leak, Vivid Window Rain, Zero Vertical Fog Capsules + Pond Ripples)
 import React, { useCallback, useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { getSkiaRuntime } from '../../ui/v4/skiaRuntimeSafe';
@@ -44,25 +44,25 @@ export interface SkiaWeatherPlanInput {
 
 const BASE_PARTICLE_COUNT: Readonly<Record<WeatherKind, number>> = {
   clear: 12,
-  rain: 28,
+  rain: 42,
   snow: 24,
   fog: 10,
   wind: 16,
 };
 
 const WEATHER_COLOR: Readonly<Record<WeatherKind, string>> = {
-  clear: 'rgba(255, 241, 200, 0.45)',
-  rain: 'rgba(182, 208, 226, 0.72)',
-  snow: 'rgba(255, 255, 255, 0.85)',
-  fog: 'rgba(235, 238, 232, 0.42)',
+  clear: 'rgba(255, 241, 200, 0.48)',
+  rain: 'rgba(232, 244, 255, 0.88)',
+  snow: 'rgba(255, 255, 255, 0.88)',
+  fog: 'rgba(238, 244, 240, 0.24)',
   wind: 'rgba(209, 149, 86, 0.62)',
 };
 
 const WEATHER_STROKE_WIDTH: Readonly<Record<WeatherKind, number>> = {
   clear: 2.0,
-  rain: 1.8,
+  rain: 2.1,
   snow: 3.0,
-  fog: 4.0,
+  fog: 2.5,
   wind: 2.2,
 };
 
@@ -102,15 +102,22 @@ export function computeSkiaWeatherRenderPlan(input: SkiaWeatherPlanInput): SkiaW
   const spanW = windowRect ? windowRect.width : w;
   const spanH = windowRect ? windowRect.height : h;
 
-  const length = input.weather === 'rain' ? 16 : input.weather === 'wind' ? 14 : 6;
-  const slantX = input.weather === 'rain' ? -4 : input.weather === 'wind' ? 12 : 0;
+  // Phase 1c P2: Fog renders strictly HORIZONTAL low water-mist streaks (length=0, slantX>0) — ZERO vertical capsules!
+  const length =
+    input.weather === 'rain' ? 20 : input.weather === 'wind' ? 14 : input.weather === 'fog' ? 0 : 6;
+  const slantX =
+    input.weather === 'rain' ? -6 : input.weather === 'wind' ? 12 : input.weather === 'fog' ? 42 : 0;
   const strokeWidth = WEATHER_STROKE_WIDTH[input.weather];
 
   // Safe inner bounds so BOTH start (x,y) AND end (x+slantX, y+length) stay strictly inside windowRect (0px leak!)
   const minX = originX + Math.max(0, -slantX) + 1;
   const maxX = Math.max(minX, originX + spanW - Math.max(0, slantX) - 1);
-  const minY = originY + 1;
-  const maxY = Math.max(minY, originY + spanH - length - 1);
+  // Keep exterior fog mist gently along the lower pond water band (58%..82% height), never over upper bamboo or deck edges
+  const minY = input.weather === 'fog' && !windowRect ? Math.round(h * 0.58) : originY + 1;
+  const maxY =
+    input.weather === 'fog' && !windowRect
+      ? Math.max(minY, Math.round(h * 0.82))
+      : Math.max(minY, originY + spanH - length - 1);
 
   const particles: WeatherParticleSpec[] = [];
   for (let i = 0; i < count; i++) {
@@ -209,17 +216,40 @@ export function SkiaWeatherLayer({
       );
     });
 
+    // Subtle concentric elliptical pond ripples in exterior fog mode (zero vertical capsules!)
+    const pondRipples =
+      weather === 'fog' && !isIndoor && !lowTierGpu
+        ? [
+            { id: 'r1', cx: canvasW * 0.44, cy: canvasH * 0.72, rx: 32, ry: 7 },
+            { id: 'r2', cx: canvasW * 0.64, cy: canvasH * 0.76, rx: 24, ry: 5 },
+          ].map((rp) => (
+            <skia.Path
+              key={rp.id}
+              path={`M ${(rp.cx - rp.rx).toFixed(1)} ${rp.cy.toFixed(1)} Q ${rp.cx.toFixed(1)} ${(rp.cy - rp.ry).toFixed(1)} ${(rp.cx + rp.rx).toFixed(1)} ${rp.cy.toFixed(1)} Q ${rp.cx.toFixed(1)} ${(rp.cy + rp.ry).toFixed(1)} ${(rp.cx - rp.rx).toFixed(1)} ${rp.cy.toFixed(1)}`}
+              color="rgba(225, 240, 236, 0.34)"
+              style="stroke"
+              strokeWidth={1.6}
+              strokeCap="round"
+            />
+          ))
+        : null;
+
     const mistOverlay = plan.renderAtmosphericMist ? (
-      <skia.Rect x={0} y={0} width={canvasW} height={canvasH}>
+      <skia.Rect
+        x={0}
+        y={weather === 'fog' && !isIndoor ? Math.round(canvasH * 0.48) : 0}
+        width={canvasW}
+        height={weather === 'fog' && !isIndoor ? Math.round(canvasH * 0.42) : canvasH}
+      >
         <skia.LinearGradient
           start={skia.vec(0, 0)}
-          end={skia.vec(0, canvasH)}
+          end={skia.vec(0, weather === 'fog' && !isIndoor ? Math.round(canvasH * 0.42) : canvasH)}
           colors={
             weather === 'fog'
-              ? ['rgba(235, 238, 232, 0.36)', 'rgba(235, 238, 232, 0.08)']
+              ? ['rgba(235, 242, 238, 0.0)', 'rgba(235, 242, 238, 0.28)']
               : weather === 'rain'
-                ? ['rgba(140, 165, 185, 0.16)', 'rgba(140, 165, 185, 0.02)']
-                : ['rgba(255, 240, 198, 0.18)', 'rgba(255, 240, 198, 0.0)']
+                ? ['rgba(165, 190, 212, 0.10)', 'rgba(165, 190, 212, 0.02)']
+                : ['rgba(255, 240, 198, 0.16)', 'rgba(255, 240, 198, 0.0)']
           }
         />
       </skia.Rect>
@@ -234,6 +264,7 @@ export function SkiaWeatherLayer({
       ) : (
         <>
           {mistOverlay}
+          {pondRipples}
           {paths}
         </>
       );

@@ -189,7 +189,12 @@ export function SarangStudyDesk({
         </Text>
       </View>
 
-      <Text testID="sarang-study-companion" style={styles.caption}>
+      <Text
+        testID="sarang-study-companion"
+        style={styles.caption}
+        textBreakStrategy="balanced"
+        lineBreakStrategyIOS="hangul-word"
+      >
         {companion.captionKo}
       </Text>
 
@@ -238,12 +243,23 @@ export function SarangStudyDesk({
           onPress={handleFinishNow}
           style={[styles.secondaryBtn, !readyToClaim && styles.secondaryBtnDisabled]}
         >
-          <Text style={styles.secondaryText}>{HANOK_LEXICON.focusCreditLabel}</Text>
+          <Text
+            style={[styles.secondaryText, !readyToClaim && styles.secondaryTextDisabled]}
+            maxFontSizeMultiplier={1.4}
+          >
+            {HANOK_LEXICON.focusCreditLabel}
+          </Text>
         </Pressable>
       </View>
 
       {!readyToClaim && (
-        <Text style={styles.waitHint}>{HANOK_LEXICON.focusWaitHint}</Text>
+        <Text
+          style={styles.waitHint}
+          textBreakStrategy="balanced"
+          lineBreakStrategyIOS="hangul-word"
+        >
+          {HANOK_LEXICON.focusWaitHint}
+        </Text>
       )}
     </View>
   );
@@ -333,15 +349,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     borderRadius: 10,
     backgroundColor: '#EFE4D0',
+    borderWidth: 1,
+    borderColor: '#C5B39B',
     alignItems: 'center',
     justifyContent: 'center',
   },
   secondaryBtnDisabled: {
-    opacity: 0.45,
+    backgroundColor: '#E6DDD0',
+    borderColor: '#B6A48E',
   },
   secondaryText: {
     fontSize: 12,
     fontWeight: '600',
     color: '#3B2B1B',
+  },
+  secondaryTextDisabled: {
+    color: '#584533',
   },
 });

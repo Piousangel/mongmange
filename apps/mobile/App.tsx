@@ -193,6 +193,7 @@ function V5QaCaptureRoute({ params }: { readonly params: V5QaDeepLinkParams }) {
     <HanokEstateScreen
       key={JSON.stringify(params)}
       initialZone={params.zone}
+      initialFloorplanOpen={params.openFloorplanModal}
       initialPreviewLockedZone={params.previewLockedZone}
       initialWeather={params.weather}
       initialState={seededState}

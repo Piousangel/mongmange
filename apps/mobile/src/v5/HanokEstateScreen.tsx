@@ -1,12 +1,25 @@
-// v5.0 7-Zone Living Hanok Estate Router Screen
+// v5.0 7-Zone Living Hanok Estate Router Screen (Phase 1c Minimal-Chrome Diorama + Dimmed Scrollable Sheets)
 // - Strictly 1 mounted zone at a time (RAM/Skia budget + 0% indoor rain leak guarantee).
-// - C-01: Live MMKV persistence via loadOrMigrateV5State / saveV5State.
-// - H-05: Live Open-Meteo fetchRealWeather + manual 5-weather preview dial (economy isolated via getEffectiveEconomyWeather).
-// - H-06: >=44dp touch targets, Dynamic Island & Home Indicator SafeArea, 360dp x 2.0x wrap-safe layout.
-// - H-07: Horizontal Gesture.Pan() swipe navigation + accessible edge buttons (L-02 disabled at gate/pond).
-// - M-01 / M-05: Preserves trip.active across remounts & wires 30-day advanceStory engine.
+// - 3-Layer Hanok Sandwich for cutout zones (maru/kitchen/sarang/gate): L0 -> SkiaWeatherLayer -> L1.
+// - Minimal-chrome default view (>70% unobstructed 3D Hanok diorama), grounded 24-28% visible-pixel character, zero solid placeholders.
+// - Scrollable dimmed-backdrop modals/sheets for 7-zone Mini Floorplan, 30-day Memory-Tag Story, Audio Mixer, Routine Plaque, and Sirutteok.
+// - WCAG >= 3.5:1 disabled contrast, Korean word-break strategy, dark-content StatusBar, and 0px clipping at 1.0x & 2.0x font_scale.
 import React, { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import {
+  Image,
+  Pressable,
+  ScrollView,
+  StatusBar,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
+import {
+  V5_COMPANION_NAMES_KO,
+  V5_SNACK_NAMES_KO,
+  V5_WEATHER_MOODS_KO,
+} from '../i18n/v5Copy';
 import type { KeyValueStore } from '../raising';
 import { getEntitlementState, type EntitlementState } from './entitlements';
 import {
@@ -19,7 +32,6 @@ import {
 import {
   HANOK_LEXICON,
   formatFocusCompletedWhisper,
-  formatKeyPreviewDescription,
   formatStoryDayHeading,
   formatWeatherDialA11y,
   formatZoneDefaultWhisper,
@@ -37,7 +49,7 @@ import { AudioMixerSheet } from './components/AudioMixerSheet';
 import { DioramaCharacter } from './components/DioramaCharacter';
 import { GateDepartureAction } from './components/GateDepartureAction';
 import { HoneySirutteokAction } from './components/HoneySirutteokAction';
-import { MiniFloorplan } from './components/MiniFloorplan';
+import { MiniFloorplanModal } from './components/MiniFloorplan';
 import { PersimmonRack } from './components/PersimmonRack';
 import { RoutinePlaque } from './components/RoutinePlaque';
 import { SarangStudyDesk, completeFocusSession, type FocusPresetMinute } from './components/SarangStudyDesk';
@@ -45,8 +57,14 @@ import { SkiaWeatherLayer } from './components/SkiaWeatherLayer';
 import { SlidingDoorTransition } from './components/SlidingDoorTransition';
 import { SafeGestureDetector, createSafePanGesture } from './components/gestureSafe';
 import { useSafeInsetsSafe } from './components/safeAreaSafe';
-import { getZoneBackdropLayers, getZoneWeatherWindowRect } from './v5HanokAssets';
+import {
+  getZoneBackdropLayers,
+  getZoneGroundAnchorRatio,
+  getZoneWeatherWindowRect,
+} from './v5HanokAssets';
 import type { V5QaFocusPanel } from './v5QaDeepLink';
+
+type ActiveModalSheet = 'none' | 'sirutteok' | 'routine' | 'mixer' | 'story';
 
 const WEATHER_DIAL_ITEMS: ReadonlyArray<{ readonly id: WeatherKind; readonly labelKo: string }> = [
   { id: 'clear', labelKo: HANOK_LEXICON.weatherClear },
@@ -56,8 +74,16 @@ const WEATHER_DIAL_ITEMS: ReadonlyArray<{ readonly id: WeatherKind; readonly lab
   { id: 'wind', labelKo: HANOK_LEXICON.weatherWind },
 ];
 
+function resolveInitialSheet(panel: V5QaFocusPanel): ActiveModalSheet {
+  if (panel === 'story' || panel === 'mixer' || panel === 'routine' || panel === 'sirutteok') {
+    return panel;
+  }
+  return 'none';
+}
+
 export interface HanokEstateScreenProps {
   readonly initialZone?: HanokZoneId;
+  readonly initialFloorplanOpen?: boolean;
   readonly initialPreviewLockedZone?: HanokZoneId | null;
   readonly initialWeather?: WeatherKind;
   readonly initialState?: V5SaveState;
@@ -74,6 +100,7 @@ export interface HanokEstateScreenProps {
 
 export function HanokEstateScreen({
   initialZone = 'maru',
+  initialFloorplanOpen = false,
   initialPreviewLockedZone = null,
   initialWeather = 'clear',
   initialState,
@@ -90,8 +117,14 @@ export function HanokEstateScreen({
   const insets = useSafeInsetsSafe();
   const dims = useWindowDimensions();
   const [activeZone, setActiveZone] = useState<HanokZoneId>(initialZone);
+  const [floorplanOpen, setFloorplanOpen] = useState<boolean>(
+    Boolean(initialFloorplanOpen || initialPreviewLockedZone),
+  );
   const [previewLockedZone, setPreviewLockedZone] = useState<HanokZoneId | null>(
     initialPreviewLockedZone,
+  );
+  const [activeSheet, setActiveSheet] = useState<ActiveModalSheet>(() =>
+    resolveInitialSheet(initialPanel),
   );
   const [doorActive, setDoorActive] = useState(false);
   const [realWeather, setRealWeather] = useState<WeatherKind>(initialWeather);
@@ -134,11 +167,19 @@ export function HanokEstateScreen({
     (target: HanokZoneId) => {
       const outcome = resolveZoneNavigation(activeZone, target, entitlements);
       setPreviewLockedZone(outcome.previewLockedZone);
+      if (outcome.previewLockedZone) {
+        setFloorplanOpen(true);
+        return;
+      }
       if (outcome.shouldSlideDoor) {
+        setFloorplanOpen(false);
+        setActiveSheet('none');
         setDoorActive(true);
         setActiveZone(outcome.activeZone);
         setWhisper(null);
         onZoneChange?.(outcome.activeZone);
+      } else {
+        setFloorplanOpen(false);
       }
     },
     [activeZone, entitlements, onZoneChange],
@@ -152,7 +193,7 @@ export function HanokEstateScreen({
     [activeZone, navigateTo],
   );
 
-  // H-07 + C2: Horizontal swipe left/right between adjacent Hanok rooms (.runOnJS(true) + failOffsetY so ScrollView scrolls smoothly)
+  // H-07 + C2: Horizontal swipe left/right between adjacent Hanok rooms (.runOnJS(true) + failOffsetY)
   const roomSwipeGesture = useMemo(
     () =>
       createSafePanGesture({
@@ -187,150 +228,196 @@ export function HanokEstateScreen({
   const currentSpec = getHanokZone(activeZone);
   const currentLayers = getZoneBackdropLayers(activeZone);
   const zoneWindowRect = getZoneWeatherWindowRect(activeZone, dims.width, dims.height);
-  const lockedSpec = previewLockedZone ? getHanokZone(previewLockedZone) : null;
   const isAtWestEdge = activeZone === HANOK_ZONE_ORDER[0];
   const isAtEastEdge = activeZone === HANOK_ZONE_ORDER[HANOK_ZONE_ORDER.length - 1];
+  const hasBlockingModal = floorplanOpen || activeSheet !== 'none';
 
-  const renderDefaultZone = (zone: HanokZoneSpec): ReactNode => {
-    const showMixer = initialPanel === 'mixer';
-    const showRoutine = initialPanel === 'routine';
-    const showSirutteok = initialPanel === 'sirutteok';
+  // Grounding: compute vertical spacer so characters sit naturally on each zone's 3D floor/path (never ceiling rafters)
+  const groundAnchorY = Math.round(dims.height * getZoneGroundAnchorRatio(activeZone));
+  const stageTopAllowance = Math.max(insets.top, 10) + 104;
+  const characterTopSpacer = Math.max(24, Math.round((groundAnchorY - stageTopAllowance) * 0.42));
 
+  const zoneWhisper =
+    whisper ??
+    (currentSpec.id === 'jars'
+      ? HANOK_LEXICON.jarsDefaultHint
+      : currentSpec.id === 'pond'
+        ? HANOK_LEXICON.pondDefaultHint
+        : formatZoneDefaultWhisper(currentSpec.labelKo));
+
+  const renderZoneBottomAction = (zone: HanokZoneSpec): ReactNode => {
+    // When a fullscreen dimmed modal is open, keep underlying interactive cards unmounted -> 0px CTA bleed-through!
+    if (hasBlockingModal) return null;
+
+    if (zone.id === 'yard') {
+      return (
+        <PersimmonRack
+          persimmon={saveState.persimmon}
+          realWeather={realWeather}
+          manualWeatherPreview={manualWeatherPreview}
+          onChangePersimmon={(nextPersimmon) =>
+            updateSaveState((prev) => ({ ...prev, persimmon: nextPersimmon }))
+          }
+        />
+      );
+    }
+
+    if (zone.id === 'kitchen') {
+      return (
+        <HoneySirutteokAction
+          mode="kitchen_hearth"
+          onComplete={() => setWhisper(HANOK_LEXICON.kitchenSnackWhisper)}
+        />
+      );
+    }
+
+    if (zone.id === 'gate') {
+      return (
+        <GateDepartureAction
+          companion={saveState.companion}
+          destination="gyeongju"
+          initialTrip={saveState.trip}
+          onTripStarted={(trip) => {
+            updateSaveState((prev) => ({ ...prev, trip }));
+            setWhisper(HANOK_LEXICON.gateDepartedWhisper);
+          }}
+        />
+      );
+    }
+
+    if (zone.id === 'sarang') {
+      return (
+        <SarangStudyDesk
+          trip={saveState.trip}
+          ambientStem={displayWeather}
+          onCompleteSession={handleCompleteFocus}
+        />
+      );
+    }
+
+    // Minimal-chrome default maru / jars / pond: compact action chips only (>70% unobstructed 3D diorama!)
     return (
-      <ScrollView
-        contentContainerStyle={styles.zoneScrollContent}
-        showsVerticalScrollIndicator={false}
-      >
+      <View testID="hanok-action-chips" style={styles.chipRow}>
+        {zone.id === 'maru' && (
+          <>
+            <Pressable
+              testID="hanok-open-sirutteok-btn"
+              accessibilityRole="button"
+              accessibilityLabel={HANOK_LEXICON.sirutteokTitle}
+              hitSlop={4}
+              onPress={() => setActiveSheet('sirutteok')}
+              style={styles.actionChipPrimary}
+            >
+              <Text style={styles.actionChipPrimaryText} maxFontSizeMultiplier={1.4}>
+                {HANOK_LEXICON.actionChipSirutteok}
+              </Text>
+            </Pressable>
+            <Pressable
+              testID="hanok-open-routine-btn"
+              accessibilityRole="button"
+              accessibilityLabel={HANOK_LEXICON.routinePlaqueTitle}
+              hitSlop={4}
+              onPress={() => setActiveSheet('routine')}
+              style={styles.actionChip}
+            >
+              <Text style={styles.actionChipText} maxFontSizeMultiplier={1.4}>
+                {HANOK_LEXICON.actionChipRoutine}
+              </Text>
+            </Pressable>
+          </>
+        )}
+        <Pressable
+          testID="hanok-open-story-btn"
+          accessibilityRole="button"
+          accessibilityLabel={HANOK_LEXICON.storyAdvanceA11y}
+          hitSlop={4}
+          onPress={() => setActiveSheet('story')}
+          style={styles.actionChip}
+        >
+          <Text style={styles.actionChipText} maxFontSizeMultiplier={1.4}>
+            {HANOK_LEXICON.actionChipStory}
+          </Text>
+        </Pressable>
+      </View>
+    );
+  };
+
+  const renderDefaultZone = (zone: HanokZoneSpec): ReactNode => (
+    <ScrollView
+      contentContainerStyle={styles.zoneScrollContent}
+      showsVerticalScrollIndicator={false}
+    >
+      {/* Grounded 3D character plane: sits on room floor/stone path, never ceiling rafters */}
+      <View style={[styles.characterGroundSlot, { paddingTop: characterTopSpacer }]}>
         <DioramaCharacter
           characterId={zone.owner}
           viewportWidth={dims.width}
-          whisperText={whisper ?? formatZoneDefaultWhisper(zone.labelKo)}
+          whisperText={zoneWhisper}
+          hideWhisper
           showBangseok={zone.id === 'maru'}
           showBrushProp={zone.id === 'maru'}
           onPet={() => setWhisper(HANOK_LEXICON.petWhisper)}
           onBrush={() => setWhisper(HANOK_LEXICON.brushWhisper)}
         />
+      </View>
 
-        {/* H-05: Compact manual weather preview dial (visual/ASMR only; economy obeys realWeather) */}
-        <View testID="hanok-weather-dial" style={styles.weatherDialRow}>
-          {WEATHER_DIAL_ITEMS.map((item) => {
-            const selected = displayWeather === item.id;
-            return (
-              <Pressable
-                key={item.id}
-                testID={`weather-dial-${item.id}`}
-                accessibilityRole="button"
-                accessibilityLabel={formatWeatherDialA11y(item.labelKo)}
-                accessibilityState={{ selected }}
-                hitSlop={4}
-                onPress={() => setManualWeatherPreview(item.id)}
-                style={[styles.weatherChip, selected && styles.weatherChipActive]}
-              >
-                <Text style={[styles.weatherChipText, selected && styles.weatherChipTextActive]}>
-                  {item.labelKo}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+      {/* Bottom 1-line whisper bar (<= 14sp) */}
+      <View testID="hanok-whisper-bar" style={styles.whisperBar}>
+        <Text
+          numberOfLines={1}
+          maxFontSizeMultiplier={1.35}
+          textBreakStrategy="balanced"
+          lineBreakStrategyIOS="hangul-word"
+          style={styles.whisperBarText}
+        >
+          {zoneWhisper}
+        </Text>
+      </View>
 
-        {/* M-05: 30-day memory-tag offline story card wired directly into HanokEstateScreen */}
-        {activeStoryBeat && (
-          <View testID="hanok-story-card" style={styles.storyCard}>
-            <Text style={styles.storyTitle}>
-              {formatStoryDayHeading(activeStoryBeat.day, activeStoryBeat.titleKo)}
-            </Text>
-            <Text style={styles.storyBody}>{activeStoryBeat.bodyKo}</Text>
+      {/* Zone interactive dock or minimal action chips */}
+      <View style={styles.bottomDock}>{renderZoneBottomAction(zone)}</View>
+
+      {/* Secondary quick-open chips for sarang/yard/kitchen/gate so story & mixer remain 1 tap away */}
+      {!hasBlockingModal && (zone.id === 'sarang' || zone.id === 'yard' || zone.id === 'kitchen' || zone.id === 'gate') && (
+        <View style={styles.secondaryChipRow}>
+          {zone.id === 'sarang' && (
             <Pressable
-              testID="hanok-story-advance-btn"
+              testID="hanok-open-mixer-btn"
               accessibilityRole="button"
-              accessibilityLabel={HANOK_LEXICON.storyAdvanceA11y}
+              accessibilityLabel={HANOK_LEXICON.audioMixerTitle}
               hitSlop={4}
-              onPress={handleAdvanceStory}
-              style={styles.storyBtn}
+              onPress={() => setActiveSheet('mixer')}
+              style={styles.actionChip}
             >
-              <Text style={styles.storyBtnText}>{HANOK_LEXICON.storyAdvanceLabel}</Text>
+              <Text style={styles.actionChipText} maxFontSizeMultiplier={1.35}>
+                {HANOK_LEXICON.actionChipMixer}
+              </Text>
             </Pressable>
-          </View>
-        )}
-
-        {zone.id === 'maru' && (
-          <View style={styles.zoneStack}>
-            {(showSirutteok || !showRoutine) && (
-              <HoneySirutteokAction onComplete={() => setWhisper(HANOK_LEXICON.sirutteokDoneWhisper)} />
-            )}
-            <RoutinePlaque
-              routines={saveState.routines}
-              onChangeRoutines={(nextRoutines) =>
-                updateSaveState((prev) => ({ ...prev, routines: nextRoutines }))
-              }
-            />
-          </View>
-        )}
-
-        {zone.id === 'yard' && (
-          <PersimmonRack
-            persimmon={saveState.persimmon}
-            realWeather={realWeather}
-            manualWeatherPreview={manualWeatherPreview}
-            onChangePersimmon={(nextPersimmon) =>
-              updateSaveState((prev) => ({ ...prev, persimmon: nextPersimmon }))
-            }
-          />
-        )}
-
-        {zone.id === 'gate' && (
-          <GateDepartureAction
-            companion={saveState.companion}
-            destination="gyeongju"
-            initialTrip={saveState.trip}
-            onTripStarted={(trip) => {
-              updateSaveState((prev) => ({ ...prev, trip }));
-              setWhisper(HANOK_LEXICON.gateDepartedWhisper);
-            }}
-          />
-        )}
-
-        {zone.id === 'kitchen' && (
-          <HoneySirutteokAction onComplete={() => setWhisper(HANOK_LEXICON.kitchenSnackWhisper)} />
-        )}
-
-        {zone.id === 'sarang' && (
-          <View style={styles.zoneStack}>
-            {!showMixer && (
-              <SarangStudyDesk
-                trip={saveState.trip}
-                ambientStem={displayWeather}
-                onCompleteSession={handleCompleteFocus}
-              />
-            )}
-            <AudioMixerSheet entitlements={entitlements} initialWeatherStems={[displayWeather]} />
-          </View>
-        )}
-
-        {zone.id === 'jars' && (
-          <View testID="hanok-zone-jars-card" style={styles.defaultRoomCard}>
-            <Text style={styles.roomHint}>
-              {HANOK_LEXICON.jarsDefaultHint}
+          )}
+          <Pressable
+            testID="hanok-open-story-btn"
+            accessibilityRole="button"
+            accessibilityLabel={HANOK_LEXICON.storyAdvanceA11y}
+            hitSlop={4}
+            onPress={() => setActiveSheet('story')}
+            style={styles.actionChip}
+          >
+            <Text style={styles.actionChipText} maxFontSizeMultiplier={1.35}>
+              {HANOK_LEXICON.actionChipStory}
             </Text>
-          </View>
-        )}
-
-        {zone.id === 'pond' && (
-          <View testID="hanok-zone-pond-card" style={styles.defaultRoomCard}>
-            <Text style={styles.roomHint}>
-              {HANOK_LEXICON.pondDefaultHint}
-            </Text>
-          </View>
-        )}
-      </ScrollView>
-    );
-  };
+          </Pressable>
+        </View>
+      )}
+    </ScrollView>
+  );
 
   return (
     <SafeGestureDetector gesture={roomSwipeGesture}>
       <View testID="hanok-estate-screen" style={[styles.root, { backgroundColor: currentSpec.accentBg }]}>
-        {/* 3-Layer Hanok Sandwich for cutout zones (maru/kitchen/sarang/gate): L0 exterior -> SkiaWeatherLayer -> L1 opaque architecture cutout */}
+        {/* P2-10: Explicit dark-content status bar over light hanji header so icons stay crisp at 1.0x and 2.0x */}
+        <StatusBar barStyle="dark-content" />
+
+        {/* 3-Layer Hanok Sandwich for cutout zones (maru/kitchen/sarang/gate): L0 -> SkiaWeatherLayer -> L1 */}
         {currentLayers.hasCutout && currentLayers.l0 ? (
           <Image
             testID="hanok-layer-l0"
@@ -365,12 +452,94 @@ export function HanokEstateScreen({
           />
         ) : null}
 
-        <View style={styles.floorplanLayer}>
-          <MiniFloorplan
-            activeZone={activeZone}
-            entitlements={entitlements}
-            onSelectZone={navigateTo}
-          />
+        {/* P0-2 & P0-4: Slim 1-line compact header with right-hand 7-zone Mini Floorplan button (0px clipped tabs!) */}
+        <View
+          testID="hanok-compact-header"
+          style={[
+            styles.compactHeader,
+            {
+              paddingTop: Math.max(insets.top, 10) + 4,
+              paddingLeft: Math.max(insets.left, 12),
+              paddingRight: Math.max(insets.right, 12),
+            },
+          ]}
+        >
+          <View style={styles.headerRow}>
+            <View style={styles.headerLeft}>
+              {onBackToClassic ? (
+                <Pressable
+                  testID="hanok-back-to-classic"
+                  accessibilityRole="button"
+                  accessibilityLabel={HANOK_LEXICON.v5BackToClassicA11y}
+                  hitSlop={6}
+                  onPress={onBackToClassic}
+                  style={styles.backBtn}
+                >
+                  <Text style={styles.backBtnText} maxFontSizeMultiplier={1.3}>
+                    {HANOK_LEXICON.v5BackToClassicLabel}
+                  </Text>
+                </Pressable>
+              ) : null}
+              <View style={styles.titleBlock}>
+                <Text
+                  testID="hanok-active-zone-title"
+                  style={styles.zoneTitle}
+                  maxFontSizeMultiplier={1.35}
+                  textBreakStrategy="balanced"
+                  lineBreakStrategyIOS="hangul-word"
+                >
+                  {currentSpec.labelKo}
+                </Text>
+                <Text
+                  style={styles.zoneTheme}
+                  maxFontSizeMultiplier={1.3}
+                  textBreakStrategy="balanced"
+                  lineBreakStrategyIOS="hangul-word"
+                >
+                  {currentSpec.themeKo}
+                </Text>
+              </View>
+            </View>
+
+            <Pressable
+              testID="hanok-floorplan-open-btn"
+              accessibilityRole="button"
+              accessibilityLabel={HANOK_LEXICON.floorplanOpenA11y}
+              hitSlop={6}
+              onPress={() => setFloorplanOpen(true)}
+              style={styles.floorplanBtn}
+            >
+              <Text style={styles.floorplanBtnText} maxFontSizeMultiplier={1.35}>
+                {HANOK_LEXICON.floorplanOpenLabel}
+              </Text>
+            </Pressable>
+          </View>
+
+          {/* Compact top weather preview strip placed strictly ABOVE all room window cutouts */}
+          <View testID="hanok-weather-dial" style={styles.weatherDialRow}>
+            {WEATHER_DIAL_ITEMS.map((item) => {
+              const selected = displayWeather === item.id;
+              return (
+                <Pressable
+                  key={item.id}
+                  testID={`weather-dial-${item.id}`}
+                  accessibilityRole="button"
+                  accessibilityLabel={formatWeatherDialA11y(item.labelKo)}
+                  accessibilityState={{ selected }}
+                  hitSlop={4}
+                  onPress={() => setManualWeatherPreview(item.id)}
+                  style={[styles.weatherChip, selected && styles.weatherChipActive]}
+                >
+                  <Text
+                    style={[styles.weatherChipText, selected && styles.weatherChipTextActive]}
+                    maxFontSizeMultiplier={1.3}
+                  >
+                    {item.labelKo}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
         </View>
 
         {/* Strictly 1 mounted zone at a time */}
@@ -382,31 +551,10 @@ export function HanokEstateScreen({
             {
               paddingLeft: Math.max(insets.left, 12),
               paddingRight: Math.max(insets.right, 12),
-              paddingBottom: Math.max(insets.bottom, 16),
+              paddingBottom: Math.max(insets.bottom, 16) + 8,
             },
           ]}
         >
-          <View style={styles.zoneHeader}>
-            <View style={styles.headerTopRow}>
-              {onBackToClassic ? (
-                <Pressable
-                  testID="hanok-back-to-classic"
-                  accessibilityRole="button"
-                  accessibilityLabel={HANOK_LEXICON.v5BackToClassicA11y}
-                  hitSlop={6}
-                  onPress={onBackToClassic}
-                  style={styles.backBtn}
-                >
-                  <Text style={styles.backBtnText}>{HANOK_LEXICON.v5BackToClassicLabel}</Text>
-                </Pressable>
-              ) : null}
-              <Text testID="hanok-active-zone-title" style={styles.zoneTitle}>
-                {currentSpec.labelKo}
-              </Text>
-            </View>
-            <Text style={styles.zoneTheme}>{currentSpec.themeKo}</Text>
-          </View>
-
           <View style={styles.zoneBody}>
             {renderZoneContent ? renderZoneContent(currentSpec) : renderDefaultZone(currentSpec)}
           </View>
@@ -422,7 +570,12 @@ export function HanokEstateScreen({
               onPress={() => handleStep('west')}
               style={[styles.stepButton, isAtWestEdge && styles.stepButtonDisabled]}
             >
-              <Text style={styles.stepButtonText}>{HANOK_LEXICON.stepWestLabel}</Text>
+              <Text
+                style={[styles.stepButtonText, isAtWestEdge && styles.stepButtonTextDisabled]}
+                maxFontSizeMultiplier={1.35}
+              >
+                {HANOK_LEXICON.stepWestLabel}
+              </Text>
             </Pressable>
             <Pressable
               testID="hanok-step-east"
@@ -434,30 +587,176 @@ export function HanokEstateScreen({
               onPress={() => handleStep('east')}
               style={[styles.stepButton, isAtEastEdge && styles.stepButtonDisabled]}
             >
-              <Text style={styles.stepButtonText}>{HANOK_LEXICON.stepEastLabel}</Text>
+              <Text
+                style={[styles.stepButtonText, isAtEastEdge && styles.stepButtonTextDisabled]}
+                maxFontSizeMultiplier={1.35}
+              >
+                {HANOK_LEXICON.stepEastLabel}
+              </Text>
             </Pressable>
           </View>
         </View>
 
-        {lockedSpec && (
+        {/* P0-4 (v5-09): Fullscreen dimmed 7-Zone Mini Hanok Floorplan Modal + Integrated Hanok Key Preview */}
+        {floorplanOpen && (
+          <MiniFloorplanModal
+            activeZone={activeZone}
+            entitlements={entitlements}
+            previewLockedZone={previewLockedZone}
+            onSelectZone={navigateTo}
+            onDismissLockedPreview={() => {
+              setPreviewLockedZone(null);
+              setFloorplanOpen(false);
+            }}
+            onClose={() => {
+              setPreviewLockedZone(null);
+              setFloorplanOpen(false);
+            }}
+          />
+        )}
+
+        {/* P0-5 (v5-11): Dedicated 30-Day Personalized Memory-Tag Story Modal */}
+        {activeSheet === 'story' && activeStoryBeat && (
           <View
-            testID="hanok-key-preview-card"
-            style={[styles.previewCard, { bottom: Math.max(insets.bottom, 16) + 60 }]}
+            testID="hanok-story-modal"
+            style={[
+              styles.sheetBackdrop,
+              {
+                paddingTop: Math.max(insets.top, 16) + 12,
+                paddingBottom: Math.max(insets.bottom, 20) + 12,
+                paddingLeft: Math.max(insets.left, 16),
+                paddingRight: Math.max(insets.right, 16),
+              },
+            ]}
           >
-            <Text style={styles.previewTitle}>{HANOK_LEXICON.hanokKeyTitle}</Text>
-            <Text style={styles.previewDesc}>
-              {formatKeyPreviewDescription(lockedSpec.labelKo)}
-            </Text>
-            <Pressable
-              testID="hanok-key-preview-close"
-              accessibilityRole="button"
-              accessibilityLabel={HANOK_LEXICON.keyPreviewCloseA11y}
-              hitSlop={6}
-              onPress={() => setPreviewLockedZone(null)}
-              style={styles.previewClose}
-            >
-              <Text style={styles.previewCloseText}>{HANOK_LEXICON.keyPreviewCloseLabel}</Text>
-            </Pressable>
+            <View testID="hanok-story-card" style={styles.storyModalCard}>
+              <View style={styles.sheetHeaderRow}>
+                <Text style={styles.storyBadge}>{HANOK_LEXICON.storyModalBadge}</Text>
+                <Pressable
+                  testID="hanok-story-close-btn"
+                  accessibilityRole="button"
+                  accessibilityLabel={HANOK_LEXICON.sheetCloseA11y}
+                  hitSlop={6}
+                  onPress={() => setActiveSheet('none')}
+                  style={styles.sheetCloseBtn}
+                >
+                  <Text style={styles.sheetCloseText} maxFontSizeMultiplier={1.35}>
+                    {HANOK_LEXICON.sheetCloseLabel}
+                  </Text>
+                </Pressable>
+              </View>
+
+              <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.storyScroll}>
+                {/* Personalized Memory Tag Pills */}
+                <View testID="hanok-story-memory-tags" style={styles.memoryTagRow}>
+                  <View style={styles.memoryTagChip}>
+                    <Text style={styles.memoryTagText} maxFontSizeMultiplier={1.3}>
+                      {`${HANOK_LEXICON.storyMemoryFriendPrefix}${V5_COMPANION_NAMES_KO[saveState.storyTags.closestFriend]}`}
+                    </Text>
+                  </View>
+                  <View style={styles.memoryTagChip}>
+                    <Text style={styles.memoryTagText} maxFontSizeMultiplier={1.3}>
+                      {`${HANOK_LEXICON.storyMemorySnackPrefix}${V5_SNACK_NAMES_KO[saveState.storyTags.favoriteSnack]}`}
+                    </Text>
+                  </View>
+                  <View style={styles.memoryTagChip}>
+                    <Text style={styles.memoryTagText} maxFontSizeMultiplier={1.3}>
+                      {`${HANOK_LEXICON.storyMemoryWeatherPrefix}${V5_WEATHER_MOODS_KO[saveState.storyTags.favoriteWeather]}`}
+                    </Text>
+                  </View>
+                </View>
+
+                <Text
+                  style={styles.storyTitle}
+                  textBreakStrategy="balanced"
+                  lineBreakStrategyIOS="hangul-word"
+                >
+                  {formatStoryDayHeading(activeStoryBeat.day, activeStoryBeat.titleKo)}
+                </Text>
+                <Text
+                  style={styles.storyBody}
+                  textBreakStrategy="balanced"
+                  lineBreakStrategyIOS="hangul-word"
+                >
+                  {activeStoryBeat.bodyKo}
+                </Text>
+              </ScrollView>
+
+              <Pressable
+                testID="hanok-story-advance-btn"
+                accessibilityRole="button"
+                accessibilityLabel={HANOK_LEXICON.storyAdvanceA11y}
+                hitSlop={4}
+                onPress={handleAdvanceStory}
+                style={styles.storyAdvanceBtn}
+              >
+                <Text style={styles.storyAdvanceBtnText} maxFontSizeMultiplier={1.4}>
+                  {HANOK_LEXICON.storyNextLabel}
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        )}
+
+        {/* P0-2 & P1-7 (v5-07 / v5-08 / sirutteok): Dimmed Scrollable Bottom Sheet with 0px CTA clipping */}
+        {(activeSheet === 'mixer' || activeSheet === 'routine' || activeSheet === 'sirutteok') && (
+          <View
+            testID={`hanok-sheet-modal-${activeSheet}`}
+            style={[
+              styles.sheetBackdropBottom,
+              {
+                paddingTop: Math.max(insets.top, 20) + 12,
+                paddingBottom: Math.max(insets.bottom, 16) + 8,
+                paddingLeft: Math.max(insets.left, 12),
+                paddingRight: Math.max(insets.right, 12),
+              },
+            ]}
+          >
+            <View style={styles.sheetContainer}>
+              <View style={styles.sheetCloseBar}>
+                <Pressable
+                  testID="hanok-sheet-close-btn"
+                  accessibilityRole="button"
+                  accessibilityLabel={HANOK_LEXICON.sheetCloseA11y}
+                  hitSlop={6}
+                  onPress={() => setActiveSheet('none')}
+                  style={styles.sheetCloseBtn}
+                >
+                  <Text style={styles.sheetCloseText} maxFontSizeMultiplier={1.35}>
+                    {HANOK_LEXICON.sheetCloseLabel}
+                  </Text>
+                </Pressable>
+              </View>
+
+              <ScrollView
+                showsVerticalScrollIndicator={false}
+                contentContainerStyle={styles.sheetScrollContent}
+              >
+                {activeSheet === 'mixer' && (
+                  <AudioMixerSheet entitlements={entitlements} initialWeatherStems={[displayWeather]} />
+                )}
+                {activeSheet === 'routine' && (
+                  <RoutinePlaque
+                    routines={saveState.routines}
+                    onChangeRoutines={(nextRoutines) =>
+                      updateSaveState((prev) => ({ ...prev, routines: nextRoutines }))
+                    }
+                  />
+                )}
+                {activeSheet === 'sirutteok' && (
+                  <HoneySirutteokAction
+                    mode={activeZone === 'kitchen' ? 'kitchen_hearth' : 'maru_share'}
+                    onComplete={() =>
+                      setWhisper(
+                        activeZone === 'kitchen'
+                          ? HANOK_LEXICON.kitchenSnackWhisper
+                          : HANOK_LEXICON.sirutteokDoneWhisper,
+                      )
+                    }
+                  />
+                )}
+              </ScrollView>
+            </View>
           </View>
         )}
 
@@ -497,35 +796,34 @@ const styles = StyleSheet.create({
     height: '100%',
     zIndex: 3,
   },
-  floorplanLayer: {
-    zIndex: 12,
+  compactHeader: {
+    zIndex: 14,
+    paddingBottom: 8,
+    backgroundColor: 'rgba(248, 242, 232, 0.9)',
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(139, 104, 71, 0.2)',
+    gap: 6,
   },
-  stage: {
-    flex: 1,
-    justifyContent: 'space-between',
-    paddingTop: 10,
-    zIndex: 10,
-  },
-  zoneHeader: {
-    alignItems: 'center',
-    alignSelf: 'center',
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-    borderRadius: 14,
-    backgroundColor: 'rgba(251, 246, 236, 0.84)',
-    gap: 2,
-  },
-  headerTopRow: {
+  headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 10,
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    flex: 1,
+  },
+  titleBlock: {
+    flexShrink: 1,
   },
   backBtn: {
     minHeight: 44,
-    paddingHorizontal: 12,
+    paddingHorizontal: 10,
     borderRadius: 10,
-    backgroundColor: 'rgba(251, 246, 236, 0.9)',
+    backgroundColor: '#FBF6EC',
     borderWidth: 1,
     borderColor: 'rgba(139, 104, 71, 0.35)',
     justifyContent: 'center',
@@ -533,30 +831,29 @@ const styles = StyleSheet.create({
   backBtnText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#4A3623',
+    color: '#3B2B1B',
   },
   zoneTitle: {
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: '700',
     color: '#3B2B1B',
   },
   zoneTheme: {
-    fontSize: 12,
-    color: '#6E563E',
+    fontSize: 11,
+    color: '#5C4430',
   },
-  zoneBody: {
-    flex: 1,
+  floorplanBtn: {
+    minHeight: 44,
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    backgroundColor: '#5B4028',
     justifyContent: 'center',
-    paddingVertical: 8,
-  },
-  zoneScrollContent: {
     alignItems: 'center',
-    gap: 12,
-    paddingBottom: 12,
   },
-  zoneStack: {
-    width: '100%',
-    gap: 10,
+  floorplanBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#FBF6EC',
   },
   weatherDialRow: {
     flexDirection: 'row',
@@ -566,11 +863,11 @@ const styles = StyleSheet.create({
   },
   weatherChip: {
     minHeight: 44,
-    paddingHorizontal: 12,
-    borderRadius: 12,
+    paddingHorizontal: 11,
+    borderRadius: 10,
     borderWidth: 1,
     borderColor: 'rgba(139, 104, 71, 0.35)',
-    backgroundColor: 'rgba(251, 246, 236, 0.9)',
+    backgroundColor: 'rgba(251, 246, 236, 0.94)',
     justifyContent: 'center',
   },
   weatherChipActive: {
@@ -580,110 +877,224 @@ const styles = StyleSheet.create({
   weatherChipText: {
     fontSize: 12,
     fontWeight: '600',
-    color: '#4A3623',
+    color: '#3B2B1B',
   },
   weatherChipTextActive: {
     color: '#FBF6EC',
   },
-  storyCard: {
-    width: '100%',
-    padding: 12,
-    borderRadius: 14,
-    backgroundColor: 'rgba(251, 246, 236, 0.94)',
-    borderWidth: 1,
-    borderColor: 'rgba(139, 104, 71, 0.28)',
-    gap: 6,
+  stage: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    zIndex: 10,
   },
-  storyTitle: {
+  zoneBody: {
+    flex: 1,
+    justifyContent: 'flex-end',
+  },
+  zoneScrollContent: {
+    flexGrow: 1,
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+    gap: 8,
+    paddingBottom: 10,
+  },
+  characterGroundSlot: {
+    width: '100%',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+  },
+  whisperBar: {
+    maxWidth: '94%',
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 14,
+    backgroundColor: 'rgba(43, 33, 24, 0.82)',
+  },
+  whisperBarText: {
+    fontSize: 13,
+    lineHeight: 18,
+    color: '#FBF6EC',
+    textAlign: 'center',
+  },
+  bottomDock: {
+    width: '100%',
+    alignItems: 'center',
+  },
+  chipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  secondaryChipRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 8,
+  },
+  actionChipPrimary: {
+    minHeight: 44,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    backgroundColor: '#5B4028',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  actionChipPrimaryText: {
     fontSize: 13,
     fontWeight: '700',
-    color: '#3B2B1B',
+    color: '#FBF6EC',
   },
-  storyBody: {
-    fontSize: 12,
-    lineHeight: 18,
-    color: '#5C4430',
-  },
-  storyBtn: {
-    alignSelf: 'flex-end',
+  actionChip: {
     minHeight: 44,
-    paddingHorizontal: 12,
-    borderRadius: 10,
-    backgroundColor: '#EFE4D0',
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    backgroundColor: 'rgba(251, 246, 236, 0.94)',
+    borderWidth: 1,
+    borderColor: '#9A744F',
     justifyContent: 'center',
+    alignItems: 'center',
   },
-  storyBtnText: {
-    fontSize: 12,
+  actionChipText: {
+    fontSize: 13,
     fontWeight: '600',
     color: '#3B2B1B',
-  },
-  defaultRoomCard: {
-    alignSelf: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 14,
-    backgroundColor: 'rgba(251, 246, 236, 0.85)',
-  },
-  roomHint: {
-    fontSize: 13,
-    color: '#4A3623',
-    textAlign: 'center',
   },
   edgeNavRow: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     gap: 10,
+    paddingTop: 4,
   },
   stepButton: {
     minHeight: 44,
     paddingHorizontal: 16,
     borderRadius: 12,
-    backgroundColor: 'rgba(251, 246, 236, 0.9)',
+    backgroundColor: 'rgba(251, 246, 236, 0.94)',
     borderWidth: 1,
-    borderColor: 'rgba(139, 104, 71, 0.35)',
+    borderColor: '#8B6847',
     justifyContent: 'center',
   },
+  // P2-10: Solid high-contrast disabled styling (#584533 on #E6DDD0 = 6.3:1 WCAG AA/AAA, never low-contrast opacity)
   stepButtonDisabled: {
-    opacity: 0.4,
+    backgroundColor: '#E6DDD0',
+    borderColor: '#B6A48E',
   },
   stepButtonText: {
     fontSize: 13,
     fontWeight: '600',
-    color: '#4A3623',
-  },
-  previewCard: {
-    position: 'absolute',
-    left: 16,
-    right: 16,
-    maxHeight: '55%',
-    padding: 16,
-    borderRadius: 16,
-    backgroundColor: '#FBF6EC',
-    borderWidth: 1,
-    borderColor: '#8B6847',
-    gap: 8,
-    zIndex: 25,
-  },
-  previewTitle: {
-    fontSize: 15,
-    fontWeight: '700',
     color: '#3B2B1B',
   },
-  previewDesc: {
-    fontSize: 13,
-    color: '#5C4430',
+  stepButtonTextDisabled: {
+    color: '#584533',
   },
-  previewClose: {
-    alignSelf: 'flex-end',
+  sheetBackdrop: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: 'rgba(26, 20, 15, 0.56)',
+    justifyContent: 'center',
+    zIndex: 40,
+  },
+  sheetBackdropBottom: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: 'rgba(26, 20, 15, 0.54)',
+    justifyContent: 'flex-end',
+    zIndex: 40,
+  },
+  sheetContainer: {
+    maxHeight: '84%',
+    gap: 8,
+  },
+  sheetCloseBar: {
+    alignItems: 'flex-end',
+  },
+  sheetScrollContent: {
+    paddingBottom: 24,
+  },
+  sheetHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  sheetCloseBtn: {
     minHeight: 44,
     paddingHorizontal: 14,
     borderRadius: 10,
-    backgroundColor: '#EFE4D0',
+    backgroundColor: '#FBF6EC',
+    borderWidth: 1,
+    borderColor: '#9A744F',
     justifyContent: 'center',
   },
-  previewCloseText: {
+  sheetCloseText: {
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '700',
     color: '#3B2B1B',
+  },
+  storyModalCard: {
+    maxHeight: '78%',
+    padding: 18,
+    borderRadius: 20,
+    backgroundColor: '#FBF6EC',
+    borderWidth: 1,
+    borderColor: '#9A744F',
+    gap: 12,
+  },
+  storyBadge: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#7A3E1D',
+  },
+  storyScroll: {
+    gap: 10,
+    paddingBottom: 4,
+  },
+  memoryTagRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 6,
+  },
+  memoryTagChip: {
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 10,
+    backgroundColor: '#EFE4D0',
+    borderWidth: 1,
+    borderColor: '#C5B39B',
+  },
+  memoryTagText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: '#4A3623',
+  },
+  storyTitle: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: '#3B2B1B',
+  },
+  storyBody: {
+    fontSize: 14,
+    lineHeight: 22,
+    color: '#4A3623',
+  },
+  storyAdvanceBtn: {
+    minHeight: 44,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    backgroundColor: '#5B4028',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  storyAdvanceBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#FBF6EC',
   },
 });
