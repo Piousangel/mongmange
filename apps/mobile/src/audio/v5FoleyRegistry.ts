@@ -372,6 +372,8 @@ function clampUnit(v: number): number {
   return Math.max(0, Math.min(1, v));
 }
 
+let ambientZoneAttenuation = 1.0;
+
 function syncActivePlayerVolumes(): void {
   const sfxGain = mixerState.sfx.muted ? 0 : mixerState.sfx.volume;
   for (const entry of activeLoopPlayers.values()) {
@@ -381,7 +383,9 @@ function syncActivePlayerVolumes(): void {
       // ignore already-released player
     }
   }
-  const weatherGain = mixerState.weather.muted ? 0 : mixerState.weather.volume;
+  const weatherGain = mixerState.weather.muted
+    ? 0
+    : clampUnit(mixerState.weather.volume * ambientZoneAttenuation);
   for (const entry of activeAmbientPlayers.values()) {
     try {
       entry.handle.setVolume(clampUnit(entry.baseVolume * weatherGain));
@@ -390,6 +394,16 @@ function syncActivePlayerVolumes(): void {
     }
   }
   notifyMixerStateListeners();
+}
+
+export function setAmbientZoneAttenuation(multiplier: number): number {
+  ambientZoneAttenuation = clampUnit(multiplier);
+  syncActivePlayerVolumes();
+  return ambientZoneAttenuation;
+}
+
+export function getAmbientZoneAttenuation(): number {
+  return ambientZoneAttenuation;
 }
 
 export function getMixerState(): V5MixerState {
@@ -470,6 +484,7 @@ export function getActiveAmbientStems(): readonly V5AmbientStemId[] {
 export function resetMixerState(): void {
   stopAllFoley();
   stopAllAmbientStems();
+  ambientZoneAttenuation = 1.0;
   mixerState = {
     bgm: { ...DEFAULT_MIXER_STATE.bgm },
     weather: { ...DEFAULT_MIXER_STATE.weather },
@@ -717,7 +732,9 @@ export async function startAmbientStem(
 
   stopAmbientStem(stemId);
   const safeBase = clampUnit(baseVolume);
-  const effectiveVolume = mixerState.weather.muted ? 0 : clampUnit(safeBase * mixerState.weather.volume);
+  const effectiveVolume = mixerState.weather.muted
+    ? 0
+    : clampUnit(safeBase * mixerState.weather.volume * ambientZoneAttenuation);
   const handle = await createNativeManagedPlayer(asset, { volume: effectiveVolume, loop: true });
   if (!handle) return false;
   activeAmbientPlayers.set(stemId, { handle, baseVolume: safeBase });

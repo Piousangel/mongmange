@@ -22,12 +22,21 @@ import {
   stopBgmTrack,
   type V5BgmTrackId,
 } from '../audio/v5BgmRegistry';
-import { stopAllAmbientStems } from '../audio/v5FoleyRegistry';
+import {
+  setAmbientZoneAttenuation,
+  stopAllAmbientStems,
+} from '../audio/v5FoleyRegistry';
 import {
   V5_COMPANION_NAMES_KO,
   V5_SNACK_NAMES_KO,
   V5_WEATHER_MOODS_KO,
 } from '../i18n/v5Copy';
+import {
+  V5_ATTIC_SEAL_COPY,
+  V5_GATE_MAILBOX_COPY,
+  V5_ONBOARDING_COPY,
+  V5_SHARE_POSTCARD_COPY,
+} from '../i18n/v5Phase5Copy';
 import type { KeyValueStore } from '../raising';
 import { getEntitlementState, type EntitlementState } from './entitlements';
 import {
@@ -44,14 +53,38 @@ import {
   formatWeatherDialA11y,
 } from './lexicon';
 import {
-  getSituationalTikiTaka,
   resolveTimeOfDayFromHour,
-  selectSituationalTikiTaka,
+  type TikiTakaTimeOfDay,
   type V5TikiTakaFriendId,
 } from './dialogueTikiTaka';
+import { selectPodTikiTaka } from './dialogue-pod/tikiTaka240';
+import type {
+  HanokFriendId as PodHanokFriendId,
+  HanokTimeOfDay as PodHanokTimeOfDay,
+} from './story-pod/podBusTypes';
+import { triggerHanokHaptic } from './motion-pod/hapticEngine';
+import {
+  computeZoneWeatherAttenuation,
+  createHanokCrossfadeMixer,
+  normalizeHanokZoneId,
+  type HanokCrossfadeMixer,
+} from './audio-pod/hanokCrossfadeMixer';
+import { formatLocalDateKey } from './retention-pod/gentleLocalNotifications';
+import {
+  OfflineHanokJournalQueue,
+  createInitialCareRhythmState,
+  createMemoryStorageAdapter,
+  recordCareRhythmAction,
+  recordHanokVisit,
+  type CareRhythmKind,
+  type HanokCareRhythmState,
+  type KeyValueStorageAdapter,
+} from './retention-pod/hanokCareRhythm';
+import { TodayMongmangShareCard } from './share-pod/TodayMongmangShareCard';
+import type { TodayMongmangPostcardData } from './share-pod/sharePostcardBridge';
 import { loadOrMigrateV5State, saveV5State } from './migration';
 import { advanceStory } from './storyEngine';
-import type { HanokZoneId, StoryBeat, V5SaveState, WeatherKind } from './types';
+import type { HanokZoneId, StoryBeat, V5CharacterId, V5SaveState, WeatherKind } from './types';
 import {
   fetchRealWeather,
   getDisplayWeather,
@@ -90,10 +123,124 @@ import {
 import {
   getPhase2SealByDay,
   resolvePostcardVisualForDay,
+  V5_PHASE2_OUTING_POSTCARDS,
 } from './v5Phase2Assets';
 import type { V5QaFocusPanel } from './v5QaDeepLink';
+import {
+  FirstTouchOnboarding,
+  isFirstTouchCompletedSync,
+  loadCompanionNicknameSync,
+  type FirstTouchStep,
+} from './onboarding/FirstTouchOnboarding';
+import { SarangGramophonePlayer } from './zones/SarangGramophonePlayer';
+import { YardAtmosphereCard } from './zones/YardAtmosphereCard';
+import {
+  JangdokFermentationCard,
+  createInitialJangdokState,
+  type JangdokFermentationState,
+} from './zones/JangdokFermentationCard';
+import { AtticSealAlbumModal, recordStampedSealId } from './zones/AtticSealAlbumModal';
+import { GateMailboxModal } from './zones/GateMailboxModal';
+import { HanokPassPreviewSheet } from './monetization/HanokPassPreviewSheet';
 
-type ActiveModalSheet = 'none' | 'sirutteok' | 'routine' | 'mixer' | 'story';
+type ActiveModalSheet =
+  | 'none'
+  | 'sirutteok'
+  | 'routine'
+  | 'mixer'
+  | 'story'
+  | 'attic'
+  | 'mailbox'
+  | 'monetization'
+  | 'postcard_share';
+
+const JANGDOK_STORAGE_KEY = 'v5_jangdok_state_v1' as const;
+const CARE_RHYTHM_STORAGE_KEY = 'v5_care_rhythm_state_v1' as const;
+
+function mapToPodFriendId(id?: V5TikiTakaFriendId | V5CharacterId): PodHanokFriendId {
+  if (id === 'poksom' || id === 'jolgu' || id === 'ppogwin' || id === 'dotolryeong') {
+    return id;
+  }
+  return 'mongmangi';
+}
+
+function mapToPodTimeOfDay(tod: TikiTakaTimeOfDay): PodHanokTimeOfDay {
+  if (tod === 'day') return 'afternoon';
+  if (tod === 'sunset') return 'evening';
+  return tod;
+}
+
+function loadCareRhythmState(storage?: KeyValueStore): HanokCareRhythmState {
+  const todayKey = formatLocalDateKey(new Date());
+  let base = createInitialCareRhythmState();
+  if (storage) {
+    try {
+      const raw = storage.getString(CARE_RHYTHM_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<HanokCareRhythmState>;
+        if (parsed && typeof parsed.totalWarmth === 'number' && typeof parsed.totalVisitDays === 'number') {
+          base = {
+            ...base,
+            ...parsed,
+            activeDaysInCurrentWeek: Array.isArray(parsed.activeDaysInCurrentWeek)
+              ? parsed.activeDaysInCurrentWeek
+              : [],
+            todayCompletedKinds: Array.isArray(parsed.todayCompletedKinds)
+              ? parsed.todayCompletedKinds
+              : [],
+          };
+        }
+      }
+    } catch {
+      // fallback to clean guilt-free care rhythm state
+    }
+  }
+  return recordHanokVisit(base, todayKey);
+}
+
+function createOfflineQueueStorageAdapter(storage?: KeyValueStore): KeyValueStorageAdapter {
+  if (!storage) return createMemoryStorageAdapter();
+  return {
+    getItem: (key: string) => {
+      try {
+        return storage.getString(key) ?? null;
+      } catch {
+        return null;
+      }
+    },
+    setItem: (key: string, value: string) => {
+      try {
+        storage.set(key, value);
+      } catch {
+        // ignore storage write error
+      }
+    },
+    removeItem: (key: string) => {
+      try {
+        storage.remove?.(key);
+      } catch {
+        // ignore storage remove error
+      }
+    },
+  };
+}
+
+function loadJangdokState(storage?: KeyValueStore): JangdokFermentationState {
+  if (storage) {
+    try {
+      const raw = storage.getString(JANGDOK_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as JangdokFermentationState;
+        if (parsed && parsed.crocks && parsed.crocks.yuja_tea && parsed.crocks.plum_syrup && parsed.crocks.doenjang) {
+          return parsed;
+        }
+      }
+    } catch {
+      // fallback to clean initial state
+    }
+  }
+  return createInitialJangdokState();
+}
 
 const WEATHER_DIAL_ITEMS: ReadonlyArray<{ readonly id: WeatherKind; readonly labelKo: string }> = [
   { id: 'clear', labelKo: HANOK_LEXICON.weatherClear },
@@ -139,8 +286,12 @@ export interface HanokEstateScreenProps {
   readonly initialFloorplanOpen?: boolean;
   readonly initialPreviewLockedZone?: HanokZoneId | null;
   readonly initialWeather?: WeatherKind;
+  readonly initialTimeOfDay?: 'morning' | 'day' | 'sunset' | 'night';
   readonly initialState?: V5SaveState;
   readonly initialPanel?: V5QaFocusPanel;
+  readonly initialMonetizationPreviewOpen?: boolean;
+  readonly enableFirstTouchOnboarding?: boolean;
+  readonly initialOnboardingStep?: FirstTouchStep;
   readonly storage?: KeyValueStore;
   readonly weatherCoords?: WeatherCoords | null;
   readonly fetchWeatherImpl?: MinimalFetchImpl;
@@ -148,6 +299,7 @@ export interface HanokEstateScreenProps {
   readonly entitlements?: EntitlementState;
   readonly onZoneChange?: (zone: HanokZoneId) => void;
   readonly onBackToClassic?: () => void;
+  readonly onOpenMonetizationPreview?: () => void;
   readonly renderZoneContent?: (zone: HanokZoneSpec) => ReactNode;
 }
 
@@ -156,8 +308,12 @@ export function HanokEstateScreen({
   initialFloorplanOpen = false,
   initialPreviewLockedZone = null,
   initialWeather = 'clear',
+  initialTimeOfDay,
   initialState,
   initialPanel = 'default',
+  initialMonetizationPreviewOpen = false,
+  enableFirstTouchOnboarding = true,
+  initialOnboardingStep = 'door',
   storage,
   weatherCoords = null,
   fetchWeatherImpl,
@@ -165,6 +321,7 @@ export function HanokEstateScreen({
   entitlements = getEntitlementState(),
   onZoneChange,
   onBackToClassic,
+  onOpenMonetizationPreview,
   renderZoneContent,
 }: HanokEstateScreenProps) {
   const insets = useSafeInsetsSafe();
@@ -176,8 +333,12 @@ export function HanokEstateScreen({
   const [previewLockedZone, setPreviewLockedZone] = useState<HanokZoneId | null>(
     initialPreviewLockedZone,
   );
+  const [resolvedEntitlements, setResolvedEntitlements] = useState<EntitlementState>(entitlements);
+  useEffect(() => {
+    setResolvedEntitlements(entitlements);
+  }, [entitlements]);
   const [activeSheet, setActiveSheet] = useState<ActiveModalSheet>(() =>
-    resolveInitialSheet(initialPanel),
+    initialMonetizationPreviewOpen ? 'monetization' : resolveInitialSheet(initialPanel),
   );
   const [doorActive, setDoorActive] = useState(false);
   const [doorDirection, setDoorDirection] = useState<'west' | 'east'>('east');
@@ -185,6 +346,39 @@ export function HanokEstateScreen({
   const [pondRipples, setPondRipples] = useState<readonly PondRippleEvent[]>([]);
   const [eatTriggerSeq, setEatTriggerSeq] = useState(0);
   const [isCharacterEating, setIsCharacterEating] = useState(false);
+  const [windChimeTriggerSeq, setWindChimeTriggerSeq] = useState(0);
+  const [sarangFocusRunning, setSarangFocusRunning] = useState(false);
+  const [sarangFocusCompleted, setSarangFocusCompleted] = useState(false);
+  const [jangdokState, setJangdokState] = useState<JangdokFermentationState>(() =>
+    loadJangdokState(storage),
+  );
+  const [careRhythm, setCareRhythm] = useState<HanokCareRhythmState>(() =>
+    loadCareRhythmState(storage),
+  );
+  const offlineQueueRef = useRef<OfflineHanokJournalQueue | null>(null);
+  const getOfflineQueue = useCallback((): OfflineHanokJournalQueue => {
+    if (!offlineQueueRef.current) {
+      offlineQueueRef.current = new OfflineHanokJournalQueue(
+        createOfflineQueueStorageAdapter(storage),
+      );
+    }
+    return offlineQueueRef.current;
+  }, [storage]);
+  const crossfadeMixerRef = useRef<HanokCrossfadeMixer | null>(null);
+  const [companionNickname, setCompanionNickname] = useState<string>(() =>
+    loadCompanionNicknameSync(storage),
+  );
+  const [onboardingOpen, setOnboardingOpen] = useState<boolean>(() =>
+    Boolean(
+      enableFirstTouchOnboarding &&
+        initialZone === 'maru' &&
+        initialPanel === 'default' &&
+        !initialFloorplanOpen &&
+        !initialPreviewLockedZone &&
+        !initialMonetizationPreviewOpen &&
+        !isFirstTouchCompletedSync(storage),
+    ),
+  );
   const burstIdRef = useRef(0);
   const rippleIdRef = useRef(0);
   const brushSeqRef = useRef(0);
@@ -205,11 +399,15 @@ export function HanokEstateScreen({
       resolveInitialSheet(initialPanel) === 'story'
         ? syncVisibleStoryBeatSeal(seed, beat)
         : seed;
-    const initialTikiTaka = selectSituationalTikiTaka({
-      timeOfDay: resolveTimeOfDayFromHour(new Date().getHours()),
+    const initialZoneSpec = getHanokZone(initialZone);
+    const initialTod = initialTimeOfDay ?? resolveTimeOfDayFromHour(new Date().getHours());
+    const initialTikiTaka = selectPodTikiTaka({
+      friendId: mapToPodFriendId(initialZoneSpec.owner),
+      zoneId: normalizeHanokZoneId(initialZone),
       weather: initialWeather,
-      zoneId: initialZone,
-      memoryTags: syncedSeed.storyTags,
+      timeOfDay: mapToPodTimeOfDay(initialTod),
+      streakDays: careRhythm.totalVisitDays,
+      returningAfterDays: careRhythm.lastAwayDays,
       seed: 1,
     });
     return {
@@ -231,6 +429,26 @@ export function HanokEstateScreen({
   manualWeatherPreviewRef.current = manualWeatherPreview;
 
   const displayWeather = getDisplayWeather(realWeather, manualWeatherPreview);
+  const currentTimeOfDay = initialTimeOfDay ?? resolveTimeOfDayFromHour(new Date().getHours());
+
+  const recordCareAction = useCallback(
+    (kind: CareRhythmKind) => {
+      const todayKey = formatLocalDateKey(new Date());
+      setCareRhythm((prev) => {
+        const next = recordCareRhythmAction(prev, todayKey, kind);
+        if (next === prev) return prev;
+        if (storage) {
+          try {
+            storage.set(CARE_RHYTHM_STORAGE_KEY, JSON.stringify(next));
+          } catch {
+            // ignore storage write error
+          }
+        }
+        return next;
+      });
+    },
+    [storage],
+  );
 
   const pickNextTikiTakaWhisper = useCallback(
     (params: {
@@ -239,20 +457,33 @@ export function HanokEstateScreen({
       readonly friendId?: V5TikiTakaFriendId;
     }): string => {
       tikiTakaSeedRef.current += 1;
-      const result = getSituationalTikiTaka({
-        timeOfDay: resolveTimeOfDayFromHour(new Date().getHours()),
+      const zoneSpec = getHanokZone(params.zoneId);
+      const tod = initialTimeOfDay ?? resolveTimeOfDayFromHour(new Date().getHours());
+      const result = selectPodTikiTaka({
+        friendId: mapToPodFriendId(params.friendId ?? zoneSpec.owner),
+        zoneId: normalizeHanokZoneId(params.zoneId),
         weather: params.weather,
-        zoneId: params.zoneId,
-        friendId: params.friendId,
-        memoryTags: saveState.storyTags,
+        timeOfDay: mapToPodTimeOfDay(tod),
+        streakDays: careRhythm.totalVisitDays,
+        returningAfterDays: careRhythm.lastAwayDays,
         recentIds: recentTikiTakaIdsRef.current,
         seed: tikiTakaSeedRef.current,
       });
       recentTikiTakaIdsRef.current = [...recentTikiTakaIdsRef.current.slice(-7), result.id];
       return result.textKo;
     },
-    [saveState.storyTags],
+    [careRhythm.lastAwayDays, careRhythm.totalVisitDays, initialTimeOfDay],
   );
+
+  // Sync per-room acoustic weather attenuation (indoor 0.35x / outdoor 1.0x) via audio-pod crossfade mixer
+  useEffect(() => {
+    if (!crossfadeMixerRef.current) {
+      crossfadeMixerRef.current = createHanokCrossfadeMixer({ initialZone: activeZone });
+    } else {
+      crossfadeMixerRef.current.setZone(activeZone);
+    }
+    setAmbientZoneAttenuation(computeZoneWeatherAttenuation(activeZone));
+  }, [activeZone]);
 
   // M-1: Hoisted Hanok audio lifecycle — BGM & weather stems keep playing across sheet close & room walks,
   // and dispose cleanly ONLY when unmounting HanokEstateScreen (e.g. returning to Classic mode).
@@ -261,6 +492,9 @@ export function HanokEstateScreen({
     return () => {
       for (const id of timers) clearTimeout(id);
       timers.clear();
+      crossfadeMixerRef.current?.dispose();
+      crossfadeMixerRef.current = null;
+      setAmbientZoneAttenuation(1.0);
       disposeHanokEstateAudio();
     };
   }, []);
@@ -313,6 +547,8 @@ export function HanokEstateScreen({
   );
 
   const handleSirutteokBite = useCallback(() => {
+    void triggerHanokHaptic('warm_tap');
+    recordCareAction('sirutteok_share');
     setEatTriggerSeq((seq) => seq + 1);
     setIsCharacterEating(true);
     spawnTactileBurst(
@@ -325,12 +561,31 @@ export function HanokEstateScreen({
     scheduleTransientTimer(() => {
       setIsCharacterEating(false);
     }, 850);
-  }, [activeSheet, dims.height, dims.width, scheduleTransientTimer, spawnTactileBurst]);
+  }, [activeSheet, dims.height, dims.width, recordCareAction, scheduleTransientTimer, spawnTactileBurst]);
 
   const handleWindChimeRing = useCallback(() => {
+    void triggerHanokHaptic('chime_gentle');
+    recordCareAction('weather_listen');
+    setWindChimeTriggerSeq((seq) => seq + 1);
     spawnTactileBurst('chime', Math.max(24, dims.width - 44), Math.max(insets.top, 10) + 144, 1);
     setWhisper(LIVING_MOTION_COPY.windChimeWhisper);
-  }, [dims.width, insets.top, spawnTactileBurst]);
+  }, [dims.width, insets.top, recordCareAction, spawnTactileBurst]);
+
+  const handleChangeJangdok = useCallback(
+    (next: JangdokFermentationState) => {
+      void triggerHanokHaptic('soft_purr');
+      setJangdokState(next);
+      spawnTactileBurst('pat', Math.round(dims.width * 0.5), Math.round(dims.height * 0.56), 0.9);
+      if (storage) {
+        try {
+          storage.set(JANGDOK_STORAGE_KEY, JSON.stringify(next));
+        } catch {
+          // ignore storage write error
+        }
+      }
+    },
+    [dims.height, dims.width, spawnTactileBurst, storage],
+  );
 
   const handlePondSurfaceTap = useCallback(
     (x: number, y: number) => {
@@ -397,27 +652,71 @@ export function HanokEstateScreen({
         setSelectedBgmTrackId(null);
         return;
       }
-      if (!canPlayBgmTrack(trackId, entitlements)) return;
+      if (!canPlayBgmTrack(trackId, resolvedEntitlements)) return;
       setSelectedBgmTrackId(trackId);
-      void playBgmTrack(trackId, entitlements);
+      void playBgmTrack(trackId, resolvedEntitlements);
     },
-    [entitlements],
+    [resolvedEntitlements],
   );
 
+  const handleOpenMonetizationPreview = useCallback(() => {
+    setPreviewLockedZone(null);
+    setFloorplanOpen(false);
+    setActiveSheet('monetization');
+    onOpenMonetizationPreview?.();
+  }, [onOpenMonetizationPreview]);
+
   const handleOpenStory = useCallback(() => {
+    void triggerHanokHaptic('warm_tap');
     updateSaveState((prev) => syncVisibleStoryBeatSeal(prev, activeStoryBeat));
     setActiveSheet('story');
   }, [activeStoryBeat, updateSaveState]);
 
+  const handleOpenPostcardShare = useCallback(() => {
+    void triggerHanokHaptic('warm_tap');
+    setActiveSheet('postcard_share');
+  }, []);
+
+  const handleStampAtticSeal = useCallback(
+    (sealId: string) => {
+      void triggerHanokHaptic('wax_stamp');
+      recordCareAction('stamp_press');
+      getOfflineQueue().enqueueStamp({
+        dateKey: formatLocalDateKey(new Date()),
+        stampId: sealId,
+      });
+      updateSaveState((prev) => ({
+        ...prev,
+        stamps: recordStampedSealId(prev.stamps, sealId),
+      }));
+      setWhisper(V5_ATTIC_SEAL_COPY.stampedWhisper);
+    },
+    [getOfflineQueue, recordCareAction, updateSaveState],
+  );
+
+  const handleGateMailboxFarewell = useCallback(() => {
+    const trip = {
+      active: true,
+      destination: 'gyeongju',
+      companion: saveState.companion,
+      startedAtMs: Date.now(),
+    };
+    updateSaveState((prev) => ({ ...prev, trip }));
+    spawnTactileBurst('pat', Math.round(dims.width * 0.5), Math.round(dims.height * 0.52), 1.15);
+    setWhisper(V5_GATE_MAILBOX_COPY.farewellWhisper);
+    setActiveSheet('none');
+  }, [dims.height, dims.width, saveState.companion, spawnTactileBurst, updateSaveState]);
+
   const navigateTo = useCallback(
     (target: HanokZoneId) => {
-      const outcome = resolveZoneNavigation(activeZone, target, entitlements);
+      const outcome = resolveZoneNavigation(activeZone, target, resolvedEntitlements);
       setPreviewLockedZone(outcome.previewLockedZone);
       if (outcome.previewLockedZone) {
         setFloorplanOpen(true);
         return;
       }
       if (outcome.shouldSlideDoor) {
+        void triggerHanokHaptic('warm_tap');
         const curIdx = HANOK_ZONE_ORDER.indexOf(activeZone);
         const nextIdx = HANOK_ZONE_ORDER.indexOf(outcome.activeZone);
         setDoorDirection(nextIdx < curIdx ? 'west' : 'east');
@@ -438,7 +737,7 @@ export function HanokEstateScreen({
         setFloorplanOpen(false);
       }
     },
-    [activeZone, displayWeather, entitlements, onZoneChange, pickNextTikiTakaWhisper],
+    [activeZone, displayWeather, resolvedEntitlements, onZoneChange, pickNextTikiTakaWhisper],
   );
 
   const handleStep = useCallback(
@@ -470,16 +769,18 @@ export function HanokEstateScreen({
   const handleCompleteFocus = useCallback(
     (minutes: FocusPresetMinute) => {
       updateSaveState((prev) => completeFocusSession(prev, minutes, realWeather));
+      setSarangFocusCompleted(true);
       setWhisper(formatFocusCompletedWhisper(minutes));
     },
     [realWeather, updateSaveState],
   );
 
   const handleAdvanceStory = useCallback(() => {
-    const res = advanceStory(saveState, Date.now(), entitlements);
+    void triggerHanokHaptic('warm_tap');
+    const res = advanceStory(saveState, Date.now(), resolvedEntitlements);
     setActiveStoryBeat(res.beat);
     updateSaveState(() => res.nextState);
-  }, [entitlements, saveState, updateSaveState]);
+  }, [resolvedEntitlements, saveState, updateSaveState]);
 
   const currentSpec = getHanokZone(activeZone);
   const currentLayers = getZoneBackdropLayers(activeZone);
@@ -500,7 +801,8 @@ export function HanokEstateScreen({
     (activeZone === 'yard' ||
       activeZone === 'kitchen' ||
       activeZone === 'gate' ||
-      activeZone === 'sarang');
+      activeZone === 'sarang' ||
+      activeZone === 'jars');
 
   // Grounding:
   // - Minimal-chrome zones (maru/jars/pond): push character naturally onto 3D floor plane.
@@ -516,6 +818,26 @@ export function HanokEstateScreen({
         : Math.max(24, Math.round((groundAnchorY - stageTopAllowance) * 0.42));
 
   const zoneWhisper = whisper;
+  const todayPostcardData = useMemo<TodayMongmangPostcardData>(
+    () => ({
+      dateKey: formatLocalDateKey(new Date()),
+      weather: displayWeather,
+      memoryStampTitleKo: activeStorySeal?.titleKo ?? V5_SHARE_POSTCARD_COPY.defaultStampTitle,
+      memoryStampDay: activeStoryBeat?.day ?? saveState.dayCount,
+      mongmangQuoteKo: zoneWhisper,
+      zoneNameKo: currentSpec.labelKo,
+      companionId: mapToPodFriendId(currentSpec.owner),
+    }),
+    [
+      activeStoryBeat?.day,
+      activeStorySeal?.titleKo,
+      currentSpec.labelKo,
+      currentSpec.owner,
+      displayWeather,
+      saveState.dayCount,
+      zoneWhisper,
+    ],
+  );
 
   const renderZoneBottomAction = (zone: HanokZoneSpec): ReactNode => {
     // When a fullscreen dimmed modal is open, keep underlying interactive cards unmounted -> 0px CTA bleed-through!
@@ -523,14 +845,22 @@ export function HanokEstateScreen({
 
     if (zone.id === 'yard') {
       return (
-        <PersimmonRack
-          persimmon={saveState.persimmon}
-          realWeather={realWeather}
-          manualWeatherPreview={manualWeatherPreview}
-          onChangePersimmon={(nextPersimmon) =>
-            updateSaveState((prev) => ({ ...prev, persimmon: nextPersimmon }))
-          }
-        />
+        <View style={styles.zoneCardStack}>
+          <YardAtmosphereCard
+            displayWeather={displayWeather}
+            isManualPreview={manualWeatherPreview !== null}
+            timeOfDay={currentTimeOfDay}
+            onRingWindChime={handleWindChimeRing}
+          />
+          <PersimmonRack
+            persimmon={saveState.persimmon}
+            realWeather={realWeather}
+            manualWeatherPreview={manualWeatherPreview}
+            onChangePersimmon={(nextPersimmon) =>
+              updateSaveState((prev) => ({ ...prev, persimmon: nextPersimmon }))
+            }
+          />
+        </View>
       );
     }
 
@@ -539,6 +869,14 @@ export function HanokEstateScreen({
         <HoneySirutteokAction
           mode="kitchen_hearth"
           onBite={handleSirutteokBite}
+          onEmberBurst={(stage) => {
+            spawnTactileBurst(
+              'eat',
+              Math.round(dims.width * 0.5),
+              Math.round(dims.height * 0.5),
+              stage === 'bake' ? 1.25 : 1.05,
+            );
+          }}
           onComplete={() => setWhisper(HANOK_LEXICON.kitchenSnackWhisper)}
         />
       );
@@ -550,8 +888,16 @@ export function HanokEstateScreen({
           companion={saveState.companion}
           destination="gyeongju"
           initialTrip={saveState.trip}
+          arrivedPostcardCount={V5_PHASE2_OUTING_POSTCARDS.length}
+          onOpenMailbox={() => setActiveSheet('mailbox')}
           onTripStarted={(trip) => {
             updateSaveState((prev) => ({ ...prev, trip }));
+            spawnTactileBurst(
+              'pat',
+              Math.round(dims.width * 0.5),
+              Math.round(dims.height * 0.52),
+              1.1,
+            );
             setWhisper(HANOK_LEXICON.gateDepartedWhisper);
           }}
         />
@@ -560,15 +906,36 @@ export function HanokEstateScreen({
 
     if (zone.id === 'sarang') {
       return (
-        <SarangStudyDesk
-          trip={saveState.trip}
-          ambientStem={displayWeather}
-          onCompleteSession={handleCompleteFocus}
+        <View style={styles.zoneCardStack}>
+          <SarangStudyDesk
+            trip={saveState.trip}
+            ambientStem={displayWeather}
+            onRunningChange={setSarangFocusRunning}
+            onCompleteSession={handleCompleteFocus}
+          />
+          <SarangGramophonePlayer
+            entitlements={resolvedEntitlements}
+            activeTrackId={selectedBgmTrackId}
+            focusRunning={sarangFocusRunning}
+            focusCompleted={sarangFocusCompleted}
+            onSelectTrack={handleSelectBgmTrack}
+            onOpenMonetizationPreview={handleOpenMonetizationPreview}
+          />
+        </View>
+      );
+    }
+
+    if (zone.id === 'jars') {
+      return (
+        <JangdokFermentationCard
+          state={jangdokState}
+          onChangeState={handleChangeJangdok}
+          onPpogwinReact={setWhisper}
         />
       );
     }
 
-    // Minimal-chrome default maru / jars / pond: compact action chips only (>70% unobstructed 3D diorama!)
+    // Minimal-chrome default maru / pond: compact action chips only (>70% unobstructed 3D diorama!)
     return (
       <View testID="hanok-action-chips" style={styles.chipRow}>
         {zone.id === 'maru' && (
@@ -600,6 +967,18 @@ export function HanokEstateScreen({
           </>
         )}
         <Pressable
+          testID="hanok-open-attic-btn"
+          accessibilityRole="button"
+          accessibilityLabel={V5_ATTIC_SEAL_COPY.chipA11y}
+          hitSlop={4}
+          onPress={() => setActiveSheet('attic')}
+          style={styles.actionChip}
+        >
+          <Text style={styles.actionChipText} maxFontSizeMultiplier={1.4}>
+            {V5_ATTIC_SEAL_COPY.chipLabel}
+          </Text>
+        </Pressable>
+        <Pressable
           testID="hanok-open-story-btn"
           accessibilityRole="button"
           accessibilityLabel={HANOK_LEXICON.storyAdvanceA11y}
@@ -627,6 +1006,7 @@ export function HanokEstateScreen({
       <View style={[styles.characterGroundSlot, { paddingTop: characterTopSpacer }]}>
         <DioramaCharacter
           characterId={zone.owner}
+          displayNameOverride={zone.owner === 'mongmang' ? companionNickname : null}
           viewportWidth={dims.width}
           whisperText={zoneWhisper}
           hideWhisper
@@ -634,6 +1014,8 @@ export function HanokEstateScreen({
           isEating={isCharacterEating}
           eatTriggerSeq={eatTriggerSeq}
           onPet={() => {
+            void triggerHanokHaptic('soft_purr');
+            recordCareAction('friend_pat');
             const ownerFriend: V5TikiTakaFriendId =
               zone.owner === 'bobusang' ? 'mongmang' : zone.owner;
             setWhisper(
@@ -675,8 +1057,13 @@ export function HanokEstateScreen({
       {/* Zone interactive dock or minimal action chips */}
       <View style={styles.bottomDock}>{renderZoneBottomAction(zone)}</View>
 
-      {/* Secondary quick-open chips for sarang/yard/kitchen/gate so story & mixer remain 1 tap away */}
-      {!hasBlockingModal && (zone.id === 'sarang' || zone.id === 'yard' || zone.id === 'kitchen' || zone.id === 'gate') && (
+      {/* Secondary quick-open chips for sarang/yard/kitchen/gate/jars so story, mailbox & mixer remain 1 tap away */}
+      {!hasBlockingModal &&
+        (zone.id === 'sarang' ||
+          zone.id === 'yard' ||
+          zone.id === 'kitchen' ||
+          zone.id === 'gate' ||
+          zone.id === 'jars') && (
         <View style={styles.secondaryChipRow}>
           {zone.id === 'sarang' && (
             <Pressable
@@ -689,6 +1076,20 @@ export function HanokEstateScreen({
             >
               <Text style={styles.actionChipText} maxFontSizeMultiplier={1.35}>
                 {HANOK_LEXICON.actionChipMixer}
+              </Text>
+            </Pressable>
+          )}
+          {zone.id === 'gate' && (
+            <Pressable
+              testID="gate-open-mailbox-btn"
+              accessibilityRole="button"
+              accessibilityLabel={V5_GATE_MAILBOX_COPY.chipA11y}
+              hitSlop={4}
+              onPress={() => setActiveSheet('mailbox')}
+              style={styles.actionChip}
+            >
+              <Text style={styles.actionChipText} maxFontSizeMultiplier={1.35}>
+                {V5_GATE_MAILBOX_COPY.chipLabel}
               </Text>
             </Pressable>
           )}
@@ -735,6 +1136,7 @@ export function HanokEstateScreen({
         <SkiaWeatherLayer
           weather={displayWeather}
           isIndoor={currentSpec.isIndoor}
+          timeOfDay={currentTimeOfDay}
           lowTierGpu={lowTierGpu}
           viewportWidth={dims.width}
           viewportHeight={dims.height}
@@ -760,6 +1162,7 @@ export function HanokEstateScreen({
           interactiveEnabled={!hasBlockingModal}
           bursts={tactileBursts}
           pondRipples={pondRipples}
+          windChimeTriggerSeq={windChimeTriggerSeq}
           onWindChimeRing={handleWindChimeRing}
           onPondSurfaceTap={handlePondSurfaceTap}
         />
@@ -840,6 +1243,12 @@ export function HanokEstateScreen({
                   accessibilityState={{ selected }}
                   hitSlop={4}
                   onPress={() => {
+                    void triggerHanokHaptic('warm_tap');
+                    recordCareAction('weather_listen');
+                    getOfflineQueue().enqueueWeatherCache({
+                      dateKey: formatLocalDateKey(new Date()),
+                      weather: item.id,
+                    });
                     setManualWeatherPreview(item.id);
                     setWhisper(
                       pickNextTikiTakaWhisper({
@@ -924,7 +1333,7 @@ export function HanokEstateScreen({
         {floorplanOpen && (
           <MiniFloorplanModal
             activeZone={activeZone}
-            entitlements={entitlements}
+            entitlements={resolvedEntitlements}
             previewLockedZone={previewLockedZone}
             onSelectZone={navigateTo}
             onDismissLockedPreview={() => {
@@ -935,6 +1344,82 @@ export function HanokEstateScreen({
               setPreviewLockedZone(null);
               setFloorplanOpen(false);
             }}
+            onOpenMonetizationPreview={handleOpenMonetizationPreview}
+          />
+        )}
+
+        {/* Phase 5 S1+S2: Integrated Hanok Pass Preview Sheet (Restore, LegalInfoModal, Forever-Free) */}
+        {activeSheet === 'monetization' && (
+          <HanokPassPreviewSheet
+            visible
+            entitlements={resolvedEntitlements}
+            onClose={() => setActiveSheet('none')}
+            onEntitlementsUpdated={(next) => setResolvedEntitlements(next)}
+          />
+        )}
+
+        {/* Phase 5 Session 1: Attic 18-Seal Red Wax Stamp & Outing Postcard Modal */}
+        {activeSheet === 'attic' && (
+          <AtticSealAlbumModal
+            stampedSealIds={saveState.stamps}
+            onStampSeal={handleStampAtticSeal}
+            onOpenTodayPostcardShare={handleOpenPostcardShare}
+            onClose={() => setActiveSheet('none')}
+          />
+        )}
+
+        {/* M-S6 Share Pod: 1-Tap "오늘의 몽망이 엽서" Share Modal */}
+        {activeSheet === 'postcard_share' && (
+          <View
+            testID="hanok-postcard-share-modal"
+            style={[
+              styles.sheetBackdrop,
+              {
+                paddingTop: Math.max(insets.top, 12) + 8,
+                paddingBottom: Math.max(insets.bottom, 16) + 8,
+                paddingLeft: Math.max(insets.left, 14),
+                paddingRight: Math.max(insets.right, 14),
+              },
+            ]}
+          >
+            <View testID="hanok-postcard-share-card-shell" style={styles.storyModalCard}>
+              <View style={styles.sheetHeaderRow}>
+                <Text style={styles.storyBadge}>{V5_SHARE_POSTCARD_COPY.modalTitle}</Text>
+                <Pressable
+                  testID="hanok-postcard-share-close-btn"
+                  accessibilityRole="button"
+                  accessibilityLabel={HANOK_LEXICON.sheetCloseA11y}
+                  hitSlop={6}
+                  onPress={() => {
+                    void triggerHanokHaptic('warm_tap');
+                    setActiveSheet('none');
+                  }}
+                  style={styles.sheetCloseBtn}
+                >
+                  <Text style={styles.sheetCloseText} maxFontSizeMultiplier={1.35}>
+                    {HANOK_LEXICON.sheetCloseLabel}
+                  </Text>
+                </Pressable>
+              </View>
+              <ScrollView showsVerticalScrollIndicator={false}>
+                <TodayMongmangShareCard
+                  testID="hanok-today-postcard-card"
+                  data={todayPostcardData}
+                  onShareResult={() => {
+                    void triggerHanokHaptic('warm_tap');
+                  }}
+                />
+              </ScrollView>
+            </View>
+          </View>
+        )}
+
+        {/* Phase 5 Session 1: Gate Outing Mailbox Modal */}
+        {activeSheet === 'mailbox' && (
+          <GateMailboxModal
+            trip={saveState.trip}
+            onSendNewOuting={handleGateMailboxFarewell}
+            onClose={() => setActiveSheet('none')}
           />
         )}
 
@@ -1114,18 +1599,32 @@ export function HanokEstateScreen({
                 ) : null}
               </ScrollView>
 
-              <Pressable
-                testID="hanok-story-advance-btn"
-                accessibilityRole="button"
-                accessibilityLabel={HANOK_LEXICON.storyAdvanceA11y}
-                hitSlop={4}
-                onPress={handleAdvanceStory}
-                style={styles.storyAdvanceBtn}
-              >
-                <Text style={styles.storyAdvanceBtnText} maxFontSizeMultiplier={1.4}>
-                  {HANOK_LEXICON.storyNextLabel}
-                </Text>
-              </Pressable>
+              <View style={styles.storyFooterActions}>
+                <Pressable
+                  testID="hanok-story-share-postcard-btn"
+                  accessibilityRole="button"
+                  accessibilityLabel={V5_SHARE_POSTCARD_COPY.openShareA11y}
+                  hitSlop={4}
+                  onPress={handleOpenPostcardShare}
+                  style={styles.storyShareBtn}
+                >
+                  <Text style={styles.storyShareBtnText} maxFontSizeMultiplier={1.35}>
+                    {V5_SHARE_POSTCARD_COPY.openShareCta}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  testID="hanok-story-advance-btn"
+                  accessibilityRole="button"
+                  accessibilityLabel={HANOK_LEXICON.storyAdvanceA11y}
+                  hitSlop={4}
+                  onPress={handleAdvanceStory}
+                  style={styles.storyAdvanceBtn}
+                >
+                  <Text style={styles.storyAdvanceBtnText} maxFontSizeMultiplier={1.4}>
+                    {HANOK_LEXICON.storyNextLabel}
+                  </Text>
+                </Pressable>
+              </View>
             </View>
           </View>
         )}
@@ -1178,11 +1677,13 @@ export function HanokEstateScreen({
               >
                 {activeSheet === 'mixer' && (
                   <AudioMixerSheet
-                    entitlements={entitlements}
+                    entitlements={resolvedEntitlements}
+                    activeZone={activeZone}
                     selectedTrackId={selectedBgmTrackId}
                     onSelectTrack={handleSelectBgmTrack}
                     initialWeatherStems={activeWeatherStems}
                     onChangeWeatherStems={setActiveWeatherStems}
+                    onOpenMonetizationPreview={handleOpenMonetizationPreview}
                   />
                 )}
                 {activeSheet === 'routine' && (
@@ -1210,6 +1711,29 @@ export function HanokEstateScreen({
             </View>
           </View>
         )}
+
+        {/* Phase 5 Session 1: First 60s Zero-Explanation Translucent Hanji First-Touch Onboarding */}
+        {onboardingOpen && !hasBlockingModal && activeZone === 'maru' ? (
+          <FirstTouchOnboarding
+            storage={storage}
+            initialStep={initialOnboardingStep}
+            onPetBurst={(x, y) => {
+              void triggerHanokHaptic('soft_purr');
+              recordCareAction('friend_pat');
+              spawnTactileBurst('pat', x, y, 1.2);
+              setWhisper(V5_ONBOARDING_COPY.petCompleteWhisper);
+            }}
+            onComplete={({ nickname }) => {
+              void triggerHanokHaptic('warm_tap');
+              getOfflineQueue().enqueueNickname({
+                dateKey: formatLocalDateKey(new Date()),
+                nickname,
+              });
+              setCompanionNickname(nickname);
+              setOnboardingOpen(false);
+            }}
+          />
+        ) : null}
 
         <SlidingDoorTransition
           active={doorActive}
@@ -1374,6 +1898,10 @@ const styles = StyleSheet.create({
   bottomDock: {
     width: '100%',
     alignItems: 'center',
+  },
+  zoneCardStack: {
+    width: '100%',
+    gap: 6,
   },
   chipRow: {
     flexDirection: 'row',
@@ -1640,6 +2168,24 @@ const styles = StyleSheet.create({
   storyFallbackSeal: {
     width: 72,
     height: 72,
+  },
+  storyFooterActions: {
+    gap: 8,
+  },
+  storyShareBtn: {
+    minHeight: 44,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    backgroundColor: '#EFE4D0',
+    borderWidth: 1,
+    borderColor: '#9A744F',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  storyShareBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#3B2B1B',
   },
   storyAdvanceBtn: {
     minHeight: 44,

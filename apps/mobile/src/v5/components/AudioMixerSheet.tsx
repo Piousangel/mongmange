@@ -1,6 +1,6 @@
 // v5.0 Sarang Gramophone BGM & 5-Weather Individual ASMR Volume Mixer (H-02 · M-03 · Phase 1c P1-7)
 import React, { useCallback, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import {
   V5_BGM_CATALOG,
   canPlayBgmTrack,
@@ -20,14 +20,21 @@ import {
   type V5AudioChannel,
   type V5MixerState,
 } from '../../audio/v5FoleyRegistry';
+import { V5_AUDIO_ACOUSTIC_COPY } from '../../i18n/v5Phase5Copy';
 import type { EntitlementState } from '../entitlements';
+import {
+  INDOOR_WEATHER_ATTENUATION,
+  computeZoneWeatherAttenuation,
+  type AnyHanokZoneId,
+} from '../audio-pod/hanokCrossfadeMixer';
+import { triggerHanokHaptic } from '../motion-pod/hapticEngine';
 import {
   HANOK_LEXICON,
   formatChannelMuteA11y,
   formatStemA11yLabel,
 } from '../lexicon';
 import type { WeatherKind } from '../types';
-import { getPropSource } from '../v5HanokAssets';
+import { LpGramophoneBadge } from '../zones/SarangGramophonePlayer';
 import { useSafeInsetsSafe } from './safeAreaSafe';
 
 export interface V5BgmTrackSlot {
@@ -87,20 +94,26 @@ export function toggleWeatherAsmrStem(
 
 export interface AudioMixerSheetProps {
   readonly entitlements: EntitlementState;
+  readonly activeZone?: AnyHanokZoneId;
   readonly selectedTrackId?: V5BgmTrackId | null;
   readonly onSelectTrack?: (trackId: V5BgmTrackId | null) => void;
   readonly initialWeatherStems?: readonly WeatherKind[];
   readonly onChangeWeatherStems?: (stems: readonly WeatherKind[]) => void;
+  readonly onOpenMonetizationPreview?: () => void;
 }
 
 export function AudioMixerSheet({
   entitlements,
+  activeZone,
   selectedTrackId: controlledTrackId,
   onSelectTrack,
   initialWeatherStems = ['clear'],
   onChangeWeatherStems,
+  onOpenMonetizationPreview,
 }: AudioMixerSheetProps) {
   const insets = useSafeInsetsSafe();
+  const zoneAttenuation =
+    activeZone !== undefined ? computeZoneWeatherAttenuation(activeZone) : null;
   const [internalTrackId, setInternalTrackId] = useState<V5BgmTrackId | null>(() =>
     getActiveBgmTrackId(),
   );
@@ -129,7 +142,10 @@ export function AudioMixerSheet({
 
   const handleSelectTrack = useCallback(
     (track: V5BgmTrackSlot) => {
-      if (!canPlayBgmTrack(track.id, entitlements)) return;
+      if (!canPlayBgmTrack(track.id, entitlements)) {
+        onOpenMonetizationPreview?.();
+        return;
+      }
       void playFoley('wind_chime_brass', { loop: false });
       if (selectedTrackId === track.id) {
         if (onSelectTrack) {
@@ -147,11 +163,12 @@ export function AudioMixerSheet({
       setInternalTrackId(track.id);
       void playBgmTrack(track.id, entitlements);
     },
-    [entitlements, onSelectTrack, selectedTrackId],
+    [entitlements, onOpenMonetizationPreview, onSelectTrack, selectedTrackId],
   );
 
   const handleToggleStem = useCallback(
     (stemId: WeatherKind) => {
+      void triggerHanokHaptic('warm_tap');
       void playFoley('soft_wool_pat', { loop: false });
       const next = toggleWeatherAsmrStem(activeStems, stemId, entitlements.canUseMultiWeatherMixer);
       for (const prevId of activeStems) {
@@ -192,12 +209,7 @@ export function AudioMixerSheet({
       style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 14) }]}
     >
       <View style={styles.headerRow}>
-        <Image
-          testID="audio-mixer-prop-gramophone"
-          source={getPropSource('gramophone')}
-          resizeMode="contain"
-          style={styles.gramophoneImage}
-        />
+        <LpGramophoneBadge playing={selectedTrackId !== null} />
         <View style={styles.headerTextWrap}>
           <Text
             style={styles.title}
@@ -215,6 +227,19 @@ export function AudioMixerSheet({
               ? HANOK_LEXICON.mixerMultiHint
               : HANOK_LEXICON.mixerSingleHint}
           </Text>
+          {zoneAttenuation !== null ? (
+            <Text
+              testID="mixer-zone-attenuation-hint"
+              style={styles.subtitle}
+              maxFontSizeMultiplier={1.25}
+              textBreakStrategy="balanced"
+              lineBreakStrategyIOS="hangul-word"
+            >
+              {zoneAttenuation <= INDOOR_WEATHER_ATTENUATION
+                ? V5_AUDIO_ACOUSTIC_COPY.indoorHint
+                : V5_AUDIO_ACOUSTIC_COPY.outdoorHint}
+            </Text>
+          ) : null}
         </View>
       </View>
 
@@ -408,10 +433,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,
-  },
-  gramophoneImage: {
-    width: 36,
-    height: 36,
   },
   headerTextWrap: {
     flex: 1,

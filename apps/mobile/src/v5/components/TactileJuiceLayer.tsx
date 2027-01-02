@@ -351,6 +351,7 @@ export interface TactileJuiceLayerProps {
   readonly interactiveEnabled?: boolean;
   readonly bursts: readonly TactileBurstEvent[];
   readonly pondRipples: readonly PondRippleEvent[];
+  readonly windChimeTriggerSeq?: number;
   readonly onWindChimeRing?: () => void;
   readonly onPondSurfaceTap?: (x: number, y: number) => void;
 }
@@ -364,6 +365,7 @@ export function TactileJuiceLayer({
   interactiveEnabled = true,
   bursts,
   pondRipples,
+  windChimeTriggerSeq = 0,
   onWindChimeRing,
   onPondSurfaceTap,
 }: TactileJuiceLayerProps) {
@@ -419,9 +421,7 @@ export function TactileJuiceLayer({
     return () => clearInterval(interval);
   }, [hasLiveSkiaMotion, lowTierGpu, skia]);
 
-  const handleWindChimePress = useCallback(() => {
-    void playFoley('wind_chime_brass', { loop: false });
-    void triggerTactileHaptic('light');
+  const triggerWindChimePendulum = useCallback(() => {
     chimeAngleDeg.value = safeWithSequence(
       safeWithTimingEased(WIND_CHIME_PENDULUM_SEQUENCE_DEG[0]!, { duration: 180, easing: safeEasingOutCubic }),
       safeWithTimingEased(WIND_CHIME_PENDULUM_SEQUENCE_DEG[1]!, { duration: 240, easing: safeEasingInOutSine }),
@@ -430,8 +430,20 @@ export function TactileJuiceLayer({
       safeWithTimingEased(WIND_CHIME_PENDULUM_SEQUENCE_DEG[4]!, { duration: 190, easing: safeEasingInOutSine }),
       safeWithSpring(WIND_CHIME_PENDULUM_SEQUENCE_DEG[5]!, { damping: 14, stiffness: 150 }),
     );
+  }, [chimeAngleDeg]);
+
+  useEffect(() => {
+    if (zoneId === 'yard' && windChimeTriggerSeq > 0) {
+      triggerWindChimePendulum();
+    }
+  }, [triggerWindChimePendulum, windChimeTriggerSeq, zoneId]);
+
+  const handleWindChimePress = useCallback(() => {
+    void playFoley('wind_chime_brass', { loop: false });
+    void triggerTactileHaptic('light');
+    triggerWindChimePendulum();
     onWindChimeRing?.();
-  }, [chimeAngleDeg, onWindChimeRing]);
+  }, [onWindChimeRing, triggerWindChimePendulum]);
 
   const pondBandTop = Math.round(viewportHeight * 0.44);
   const pondBandHeight = Math.round(viewportHeight * 0.28);

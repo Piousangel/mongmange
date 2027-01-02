@@ -22,7 +22,8 @@ import { advancePersimmonDrying } from './PersimmonRack';
 import { useSafeInsetsSafe } from './safeAreaSafe';
 
 export const FOCUS_PRESET_MINUTES = [15, 25, 50] as const;
-export type FocusPresetMinute = (typeof FOCUS_PRESET_MINUTES)[number];
+export const SARANG_ALL_PRESET_MINUTES = [15, 25, 45, 50] as const;
+export type FocusPresetMinute = (typeof SARANG_ALL_PRESET_MINUTES)[number];
 
 export interface FocusCompanionInfo {
   readonly companionId: 'mongmang' | 'jolgu';
@@ -100,6 +101,7 @@ export interface SarangStudyDeskProps {
   readonly trip: V5TripState;
   readonly ambientStem?: V5AmbientStemId;
   readonly nowFn?: () => number;
+  readonly onRunningChange?: (running: boolean) => void;
   readonly onCompleteSession: (minutes: FocusPresetMinute) => void;
 }
 
@@ -107,6 +109,7 @@ export function SarangStudyDesk({
   trip,
   ambientStem = 'rain',
   nowFn = () => Date.now(),
+  onRunningChange,
   onCompleteSession,
 }: SarangStudyDeskProps) {
   const insets = useSafeInsetsSafe();
@@ -118,6 +121,10 @@ export function SarangStudyDesk({
   const running = startedAtMs !== null;
   const remainingMs = computeFocusRemainingMs(startedAtMs, nowMs, selectedMinutes);
   const readyToClaim = canClaimFocusReward(startedAtMs, nowMs, selectedMinutes);
+
+  useEffect(() => {
+    onRunningChange?.(running);
+  }, [onRunningChange, running]);
 
   // Monotonic countdown tick + auto-credit on completion + unmount cleanup
   useEffect(() => {
@@ -199,7 +206,7 @@ export function SarangStudyDesk({
       </Text>
 
       <View style={styles.presetRow}>
-        {FOCUS_PRESET_MINUTES.map((min) => {
+        {SARANG_ALL_PRESET_MINUTES.map((min) => {
           const active = min === selectedMinutes;
           return (
             <Pressable

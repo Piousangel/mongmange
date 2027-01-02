@@ -11,6 +11,7 @@ interface ReanimatedExtrasModuleLike {
   readonly withDelay?: <T>(delayMs: number, animation: T) => T;
   readonly withTiming?: <T>(toValue: T, config?: { readonly duration?: number; readonly easing?: unknown }) => T;
   readonly Easing?: {
+    readonly linear?: unknown;
     readonly inOut?: (fn: unknown) => unknown;
     readonly out?: (fn: unknown) => unknown;
     readonly in?: (fn: unknown) => unknown;
@@ -27,6 +28,8 @@ interface ExpoHapticsLike {
 }
 
 const rawReanimated = optionalModule<ReanimatedExtrasModuleLike>(() => require('react-native-reanimated'));
+
+export const safeEasingLinear: unknown = rawReanimated?.Easing?.linear;
 
 export const safeEasingInOutSine: unknown =
   rawReanimated?.Easing?.inOut && rawReanimated?.Easing?.sin

@@ -79,6 +79,7 @@ export interface MiniFloorplanModalProps {
   readonly onSelectZone: (zone: HanokZoneId) => void;
   readonly onDismissLockedPreview: () => void;
   readonly onClose: () => void;
+  readonly onOpenMonetizationPreview?: () => void;
 }
 
 /**
@@ -93,6 +94,7 @@ export function MiniFloorplanModal({
   onSelectZone,
   onDismissLockedPreview,
   onClose,
+  onOpenMonetizationPreview,
 }: MiniFloorplanModalProps) {
   const insets = useSafeInsetsSafe();
   const lockedSpec = previewLockedZone ? getHanokZone(previewLockedZone) : null;
@@ -202,18 +204,34 @@ export function MiniFloorplanModal({
               >
                 {formatKeyPreviewDescription(lockedSpec.labelKo)}
               </Text>
-              <Pressable
-                testID="hanok-key-preview-close"
-                accessibilityRole="button"
-                accessibilityLabel={HANOK_LEXICON.keyPreviewCloseA11y}
-                hitSlop={6}
-                onPress={onDismissLockedPreview}
-                style={styles.previewClose}
-              >
-                <Text style={styles.previewCloseText} maxFontSizeMultiplier={1.35}>
-                  {HANOK_LEXICON.keyPreviewCloseLabel}
-                </Text>
-              </Pressable>
+              <View style={styles.previewActionsRow}>
+                {onOpenMonetizationPreview ? (
+                  <Pressable
+                    testID="hanok-key-preview-open-monetization"
+                    accessibilityRole="button"
+                    accessibilityLabel={HANOK_LEXICON.hanokKeyTitle}
+                    hitSlop={6}
+                    onPress={onOpenMonetizationPreview}
+                    style={styles.previewUpgradeBtn}
+                  >
+                    <Text style={styles.previewCloseText} maxFontSizeMultiplier={1.35}>
+                      {HANOK_LEXICON.hanokKeyTitle}
+                    </Text>
+                  </Pressable>
+                ) : null}
+                <Pressable
+                  testID="hanok-key-preview-close"
+                  accessibilityRole="button"
+                  accessibilityLabel={HANOK_LEXICON.keyPreviewCloseA11y}
+                  hitSlop={6}
+                  onPress={onDismissLockedPreview}
+                  style={styles.previewClose}
+                >
+                  <Text style={styles.previewCloseText} maxFontSizeMultiplier={1.35}>
+                    {HANOK_LEXICON.keyPreviewCloseLabel}
+                  </Text>
+                </Pressable>
+              </View>
             </View>
           )}
         </ScrollView>
@@ -378,6 +396,19 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 20,
     color: '#4A3623',
+  },
+  previewActionsRow: {
+    flexDirection: 'row',
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+    gap: 8,
+  },
+  previewUpgradeBtn: {
+    minHeight: 44,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    backgroundColor: '#8B5A2B',
+    justifyContent: 'center',
   },
   previewClose: {
     alignSelf: 'flex-end',

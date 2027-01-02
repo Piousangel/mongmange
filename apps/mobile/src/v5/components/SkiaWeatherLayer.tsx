@@ -21,21 +21,26 @@ export interface WeatherParticleSpec {
   readonly color: string;
 }
 
+export type WeatherTimeOfDay = 'morning' | 'day' | 'sunset' | 'night';
+
 export interface SkiaWeatherRenderPlan {
   readonly weather: WeatherKind;
   readonly isIndoor: boolean;
+  readonly timeOfDay: WeatherTimeOfDay;
   readonly clipToWindowMask: boolean;
   readonly windowRect: WindowMaskRect | null;
   readonly indoorStraightRainStreakCount: number;
   readonly indoorStraightRainPx: number;
   readonly blurRadius: number;
   readonly renderAtmosphericMist: boolean;
+  readonly renderSunsetGlow: boolean;
   readonly particles: readonly WeatherParticleSpec[];
 }
 
 export interface SkiaWeatherPlanInput {
   readonly weather: WeatherKind;
   readonly isIndoor: boolean;
+  readonly timeOfDay?: WeatherTimeOfDay;
   readonly lowTierGpu?: boolean;
   readonly viewportWidth: number;
   readonly viewportHeight: number;
@@ -80,17 +85,20 @@ export function computeSkiaWeatherRenderPlan(input: SkiaWeatherPlanInput): SkiaW
   const w = Number.isFinite(input.viewportWidth) ? Math.max(0, input.viewportWidth) : 0;
   const h = Number.isFinite(input.viewportHeight) ? Math.max(0, input.viewportHeight) : 0;
   const lowTierGpu = Boolean(input.lowTierGpu);
+  const timeOfDay: WeatherTimeOfDay = input.timeOfDay ?? 'day';
 
   if (w <= 0 || h <= 0) {
     return {
       weather: input.weather,
       isIndoor: input.isIndoor,
+      timeOfDay,
       clipToWindowMask: input.isIndoor,
       windowRect: null,
       indoorStraightRainStreakCount: 0,
       indoorStraightRainPx: 0,
       blurRadius: 0,
       renderAtmosphericMist: false,
+      renderSunsetGlow: false,
       particles: [],
     };
   }
@@ -178,12 +186,14 @@ export function computeSkiaWeatherRenderPlan(input: SkiaWeatherPlanInput): SkiaW
   return {
     weather: input.weather,
     isIndoor: input.isIndoor,
+    timeOfDay,
     clipToWindowMask: input.isIndoor,
     windowRect,
     indoorStraightRainStreakCount: 0,
     indoorStraightRainPx: 0,
     blurRadius,
     renderAtmosphericMist: !lowTierGpu && (input.weather === 'fog' || input.weather === 'rain' || input.weather === 'clear'),
+    renderSunsetGlow: !lowTierGpu && timeOfDay === 'sunset',
     particles,
   };
 }
@@ -191,6 +201,7 @@ export function computeSkiaWeatherRenderPlan(input: SkiaWeatherPlanInput): SkiaW
 export interface SkiaWeatherLayerProps {
   readonly weather: WeatherKind;
   readonly isIndoor: boolean;
+  readonly timeOfDay?: WeatherTimeOfDay;
   readonly lowTierGpu?: boolean;
   readonly viewportWidth?: number;
   readonly viewportHeight?: number;
@@ -200,6 +211,7 @@ export interface SkiaWeatherLayerProps {
 export function SkiaWeatherLayer({
   weather,
   isIndoor,
+  timeOfDay = 'day',
   lowTierGpu = false,
   viewportWidth = 360,
   viewportHeight = 800,
@@ -232,6 +244,7 @@ export function SkiaWeatherLayer({
   const plan = computeSkiaWeatherRenderPlan({
     weather,
     isIndoor,
+    timeOfDay,
     lowTierGpu,
     viewportWidth: renderW,
     viewportHeight: renderH,
@@ -303,14 +316,30 @@ export function SkiaWeatherLayer({
       </skia.Rect>
     ) : null;
 
+    const sunsetOverlay = plan.renderSunsetGlow ? (
+      <skia.Rect x={0} y={0} width={canvasW} height={canvasH}>
+        <skia.LinearGradient
+          start={skia.vec(0, 0)}
+          end={skia.vec(0, canvasH)}
+          colors={[
+            'rgba(244, 154, 92, 0.24)',
+            'rgba(255, 196, 124, 0.12)',
+            'rgba(255, 220, 168, 0.0)',
+          ]}
+        />
+      </skia.Rect>
+    ) : null;
+
     const content =
       applyGroupClip && skia.Group && skia.rect ? (
         <skia.Group clip={skia.rect(0, 0, canvasW, canvasH)}>
+          {sunsetOverlay}
           {mistOverlay}
           {paths}
         </skia.Group>
       ) : (
         <>
+          {sunsetOverlay}
           {mistOverlay}
           {pondRipples}
           {paths}
