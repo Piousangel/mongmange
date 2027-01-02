@@ -1,4 +1,4 @@
-// v5.0 Top-Right / Top Bar Mini Hanok Floorplan (7 Zones West -> East, Dynamic Island SafeArea Aware)
+// v5.0 Top Bar Mini Hanok Floorplan (7 Zones West -> East, Dynamic Island SafeArea + >=44dp Touch Targets)
 import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { EntitlementState } from '../entitlements';
@@ -43,6 +43,7 @@ export function MiniFloorplan({ activeZone, entitlements, onSelectZone }: MiniFl
               accessibilityRole="button"
               accessibilityLabel={formatZoneFloorplanA11y(zone.labelKo, unlocked)}
               accessibilityState={{ selected: isActive }}
+              hitSlop={4}
               onPress={() => onSelectZone(zone.id)}
               style={[
                 styles.cell,
@@ -50,7 +51,10 @@ export function MiniFloorplan({ activeZone, entitlements, onSelectZone }: MiniFl
                 !unlocked && styles.cellLocked,
               ]}
             >
-              <Text style={[styles.cellText, isActive && styles.cellTextActive]} numberOfLines={1}>
+              <Text
+                style={[styles.cellText, isActive && styles.cellTextActive]}
+                maxFontSizeMultiplier={1.35}
+              >
                 {zone.shortLabelKo}
                 {unlocked ? '' : HANOK_LEXICON.keyBadgeSuffix}
               </Text>
@@ -77,9 +81,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: 2,
   },
   cell: {
-    minHeight: 36,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    minHeight: 44,
+    minWidth: 48,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: 'rgba(139, 104, 71, 0.35)',

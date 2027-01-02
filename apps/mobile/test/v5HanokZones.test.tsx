@@ -63,10 +63,11 @@ vi.mock('react-native', () => {
   return {
     View: mk('div'),
     Text: mk('span'),
+    TextInput: mk('input'),
     Pressable: mk('button'),
     ScrollView: mk('div'),
     StyleSheet: { create: <T,>(s: T) => s, absoluteFillObject: {} },
-    useWindowDimensions: () => ({ width: 390, height: 844, scale: 3, fontScale: 1 }),
+    useWindowDimensions: () => ({ width: 412, height: 915, scale: 3, fontScale: 1 }),
   };
 });
 
@@ -85,6 +86,7 @@ import {
   SLIDING_DOOR_MIN_MS,
   SlidingDoorTransition,
   clampDoorTransitionMs,
+  computeDoorHalfWidth,
 } from '../src/v5/components/SlidingDoorTransition';
 import { MiniFloorplan } from '../src/v5/components/MiniFloorplan';
 import { HanokEstateScreen } from '../src/v5/HanokEstateScreen';
@@ -184,10 +186,14 @@ describe('v5.0 Task 4 — 7-Zone Hanok Router, Mini-Floorplan & Sliding-Door Tra
       React.createElement(SlidingDoorTransition, {
         active: true,
         durationMs: 360,
+        viewportWidth: 412,
         zoneLabelKo: '사랑방',
       }),
     );
     expect(doorHtml).toContain('data-testid="sliding-door-transition"');
+    // M-04: Dynamic half-width offset >= 206px for 412dp viewport
+    expect(computeDoorHalfWidth(412)).toBe(206);
+    expect(computeDoorHalfWidth(360)).toBe(180);
 
     const fpHtml = renderToStaticMarkup(
       React.createElement(MiniFloorplan, {
@@ -199,5 +205,18 @@ describe('v5.0 Task 4 — 7-Zone Hanok Router, Mini-Floorplan & Sliding-Door Tra
     expect(fpHtml).toContain('data-testid="mini-floorplan"');
     // iOS Dynamic Island top safe-area inset (59px from mocked useSafeAreaInsets) is respected
     expect(fpHtml).toContain('padding-top:59px');
+    // H-06: Touch targets >= 44dp
+    expect(fpHtml).toContain('min-height:44px');
+  });
+
+  it('wires L-02 edge-zone disabled nav buttons, H-05 manual weather dial, and M-05 story card in HanokEstateScreen', () => {
+    const freeEnt = getEntitlementState({ hanokKey: false });
+    const gateHtml = renderToStaticMarkup(
+      React.createElement(HanokEstateScreen, { initialZone: 'gate', entitlements: freeEnt }),
+    );
+    expect(gateHtml).toContain('data-testid="hanok-weather-dial"');
+    expect(gateHtml).toContain('data-testid="hanok-story-card"');
+    expect(gateHtml).toContain('data-testid="hanok-step-west"');
+    expect(gateHtml).toContain('opacity:0.4');
   });
 });

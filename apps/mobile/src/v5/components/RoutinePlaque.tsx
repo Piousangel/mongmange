@@ -1,8 +1,9 @@
 // v5.0 Daecheongmaru Pillar Wooden Routine Plaque — '오늘의 온기'
-// - 4 fixed gentle daily habits + up to 3 user custom routines.
-// - 0% harsh streak reset or punishment on missed days (accumulated warmthPoints are always kept).
-import React, { useCallback } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+// - 4 fixed gentle daily habits + up to 3 user custom routines (with live add UI).
+// - M-02: rewardedTodayIds daily 1x guard prevents toggle-spam warmth farming.
+// - 0% harsh streak reset or punishment on missed days (warmthPoints are always preserved).
+import React, { useCallback, useState } from 'react';
+import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { V5_FIXED_ROUTINE_LABELS_KO } from '../../i18n/v5Copy';
 import { playFoley } from '../../audio/v5FoleyRegistry';
 import { HANOK_LEXICON } from '../lexicon';
@@ -24,17 +25,21 @@ export const FIXED_ROUTINE_ITEMS: readonly FixedRoutineItem[] = [
 ] as const;
 
 export function toggleFixedRoutine(state: V5RoutineState, id: string): V5RoutineState {
+  const rewarded = state.rewardedTodayIds ?? [];
   const already = state.fixedCompletedIds.includes(id);
   if (already) {
     return {
       ...state,
       fixedCompletedIds: state.fixedCompletedIds.filter((x) => x !== id),
+      rewardedTodayIds: rewarded,
     };
   }
+  const alreadyRewarded = rewarded.includes(id);
   return {
     ...state,
     fixedCompletedIds: [...state.fixedCompletedIds, id],
-    warmthPoints: state.warmthPoints + 1,
+    warmthPoints: alreadyRewarded ? state.warmthPoints : state.warmthPoints + 1,
+    rewardedTodayIds: alreadyRewarded ? rewarded : [...rewarded, id],
   };
 }
 
@@ -56,27 +61,33 @@ export function addCustomRoutine(state: V5RoutineState, rawLabel: string): V5Rou
 }
 
 export function toggleCustomRoutine(state: V5RoutineState, id: string): V5RoutineState {
-  let gained = 0;
+  const rewarded = state.rewardedTodayIds ?? [];
+  let newlyRewarded = false;
   const nextCustom = state.customRoutines.map((item) => {
     if (item.id !== id) return item;
-    if (!item.completedToday) gained = 1;
-    return { ...item, completedToday: !item.completedToday };
+    const willComplete = !item.completedToday;
+    if (willComplete && !rewarded.includes(id)) {
+      newlyRewarded = true;
+    }
+    return { ...item, completedToday: willComplete };
   });
   return {
     ...state,
     customRoutines: nextCustom,
-    warmthPoints: state.warmthPoints + gained,
+    warmthPoints: newlyRewarded ? state.warmthPoints + 1 : state.warmthPoints,
+    rewardedTodayIds: newlyRewarded ? [...rewarded, id] : rewarded,
   };
 }
 
 /**
- * Starts a fresh day gently: clears daily checkboxes while keeping accumulated warmthPoints intact (0% punishment).
+ * Starts a fresh day gently: clears daily checkboxes & rewardedTodayIds while keeping accumulated warmthPoints intact (0% punishment).
  */
 export function rolloverRoutineDay(state: V5RoutineState): V5RoutineState {
   return {
     fixedCompletedIds: [],
     customRoutines: state.customRoutines.map((item) => ({ ...item, completedToday: false })),
     warmthPoints: state.warmthPoints,
+    rewardedTodayIds: [],
   };
 }
 
@@ -87,10 +98,12 @@ export interface RoutinePlaqueProps {
 
 export function RoutinePlaque({ routines, onChangeRoutines }: RoutinePlaqueProps) {
   const insets = useSafeInsetsSafe();
+  const [draftLabel, setDraftLabel] = useState('');
+  const canAddMore = routines.customRoutines.length < MAX_CUSTOM_ROUTINES;
 
   const handleToggleFixed = useCallback(
     (id: string) => {
-      void playFoley('soft_wool_pat');
+      void playFoley('soft_wool_pat', { loop: false });
       onChangeRoutines(toggleFixedRoutine(routines, id));
     },
     [onChangeRoutines, routines],
@@ -98,11 +111,18 @@ export function RoutinePlaque({ routines, onChangeRoutines }: RoutinePlaqueProps
 
   const handleToggleCustom = useCallback(
     (id: string) => {
-      void playFoley('soft_wool_pat');
+      void playFoley('soft_wool_pat', { loop: false });
       onChangeRoutines(toggleCustomRoutine(routines, id));
     },
     [onChangeRoutines, routines],
   );
+
+  const handleAddCustom = useCallback(() => {
+    if (!canAddMore || !draftLabel.trim()) return;
+    void playFoley('soft_wool_pat', { loop: false });
+    onChangeRoutines(addCustomRoutine(routines, draftLabel));
+    setDraftLabel('');
+  }, [canAddMore, draftLabel, onChangeRoutines, routines]);
 
   return (
     <View
@@ -126,10 +146,11 @@ export function RoutinePlaque({ routines, onChangeRoutines }: RoutinePlaqueProps
               accessibilityRole="button"
               accessibilityLabel={item.labelKo}
               accessibilityState={{ selected: done }}
+              hitSlop={4}
               onPress={() => handleToggleFixed(item.id)}
               style={[styles.itemRow, done && styles.itemRowDone]}
             >
-              <Text style={[styles.itemText, done && styles.itemTextDone]} numberOfLines={1}>
+              <Text style={[styles.itemText, done && styles.itemTextDone]}>
                 {done ? '● ' : '○ '}
                 {item.labelKo}
               </Text>
@@ -144,16 +165,41 @@ export function RoutinePlaque({ routines, onChangeRoutines }: RoutinePlaqueProps
             accessibilityRole="button"
             accessibilityLabel={item.label}
             accessibilityState={{ selected: item.completedToday }}
+            hitSlop={4}
             onPress={() => handleToggleCustom(item.id)}
             style={[styles.itemRow, item.completedToday && styles.itemRowDone]}
           >
-            <Text style={[styles.itemText, item.completedToday && styles.itemTextDone]} numberOfLines={1}>
+            <Text style={[styles.itemText, item.completedToday && styles.itemTextDone]}>
               {item.completedToday ? '● ' : '○ '}
               {item.label}
             </Text>
           </Pressable>
         ))}
       </View>
+
+      {canAddMore && (
+        <View style={styles.addRow}>
+          <TextInput
+            testID="routine-custom-input"
+            value={draftLabel}
+            onChangeText={setDraftLabel}
+            placeholder={HANOK_LEXICON.routineCustomPlaceholder}
+            placeholderTextColor="#8B755E"
+            maxLength={24}
+            style={styles.input}
+          />
+          <Pressable
+            testID="routine-custom-add-btn"
+            accessibilityRole="button"
+            accessibilityLabel={HANOK_LEXICON.routineCustomAddA11y}
+            hitSlop={4}
+            onPress={handleAddCustom}
+            style={styles.addBtn}
+          >
+            <Text style={styles.addBtnText}>{HANOK_LEXICON.routineCustomAddLabel}</Text>
+          </Pressable>
+        </View>
+      )}
     </View>
   );
 }
@@ -184,11 +230,12 @@ const styles = StyleSheet.create({
     color: '#8C4A22',
   },
   list: {
-    gap: 5,
+    gap: 6,
   },
   itemRow: {
-    minHeight: 32,
-    paddingHorizontal: 10,
+    minHeight: 44,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
     borderRadius: 8,
     backgroundColor: '#FBF6EC',
     justifyContent: 'center',
@@ -197,11 +244,40 @@ const styles = StyleSheet.create({
     backgroundColor: '#E5D5BC',
   },
   itemText: {
-    fontSize: 12,
+    fontSize: 13,
     color: '#4A3623',
   },
   itemTextDone: {
     color: '#3B2B1B',
     fontWeight: '600',
+  },
+  addRow: {
+    flexDirection: 'row',
+    gap: 6,
+    alignItems: 'center',
+  },
+  input: {
+    flex: 1,
+    minHeight: 44,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(139, 104, 71, 0.35)',
+    backgroundColor: '#FBF6EC',
+    color: '#3B2B1B',
+    fontSize: 12,
+  },
+  addBtn: {
+    minHeight: 44,
+    paddingHorizontal: 14,
+    borderRadius: 8,
+    backgroundColor: '#5B4028',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addBtnText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#FBF6EC',
   },
 });

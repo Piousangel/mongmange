@@ -6,17 +6,16 @@ const { renderToStaticMarkup } = createRequire(import.meta.url)('react-dom/serve
   renderToStaticMarkup: (element: React.ReactElement) => string;
 };
 
-vi.mock('../src/audio/v5FoleyRegistry', () => ({
-  IOS_AUDIO_SESSION_POLICY: {
-    playsInSilentModeIOS: true,
-    interruptionMode: 'mixWithOthers',
-    shouldPlayInBackground: true,
-    allowsRecording: false,
-  },
-  V5_AUDIO_CODEC: 'aac-lc',
-  V5_AUDIO_EXT: '.m4a',
-  playFoley: vi.fn(async () => false),
-}));
+vi.mock('../src/audio/v5FoleyRegistry', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/audio/v5FoleyRegistry')>();
+  return {
+    ...actual,
+    playFoley: vi.fn(async () => false),
+    startAmbientStem: vi.fn(async () => true),
+    stopAmbientStem: vi.fn(() => true),
+    stopAllAmbientStems: vi.fn(() => 0),
+  };
+});
 
 vi.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 59, bottom: 34, left: 0, right: 0 }),
@@ -57,6 +56,7 @@ vi.mock('react-native', () => {
   return {
     View: mk('div'),
     Text: mk('span'),
+    TextInput: mk('input'),
     Pressable: mk('button'),
     ScrollView: mk('div'),
     StyleSheet: { create: <T,>(s: T) => s, absoluteFillObject: {} },
@@ -69,7 +69,10 @@ import { migrateV42ToV5 } from '../src/v5/migration';
 import {
   FOCUS_PRESET_MINUTES,
   SarangStudyDesk,
+  canClaimFocusReward,
   completeFocusSession,
+  computeFocusRemainingMs,
+  formatCountdownMmSs,
   resolveFocusCompanion,
 } from '../src/v5/components/SarangStudyDesk';
 import {
@@ -106,6 +109,14 @@ describe('v5.0 Task 7 — Sarang Study Desk, Audio Mixer Stub, Routine Plaque & 
     expect(completed.routines.warmthPoints).toBeGreaterThan(0);
     expect(completed.persimmon.dryingProgress).toBeGreaterThan(0);
 
+    // H-04: Real wall-clock countdown & anti-farming gate (0s elapsed cannot claim reward!)
+    const t0 = 1_700_000_000_000;
+    expect(canClaimFocusReward(null, t0, 15)).toBe(false);
+    expect(canClaimFocusReward(t0, t0 + 1_000, 15)).toBe(false);
+    expect(computeFocusRemainingMs(t0, t0 + 60_000, 15)).toBe(14 * 60_000);
+    expect(formatCountdownMmSs(14 * 60_000)).toBe('14:00');
+    expect(canClaimFocusReward(t0, t0 + 15 * 60_000, 15)).toBe(true);
+
     const html = renderToStaticMarkup(
       React.createElement(SarangStudyDesk, {
         trip: awayState.trip,
@@ -113,6 +124,7 @@ describe('v5.0 Task 7 — Sarang Study Desk, Audio Mixer Stub, Routine Plaque & 
       }),
     );
     expect(html).toContain('data-testid="sarang-study-desk"');
+    expect(html).toContain('data-testid="sarang-countdown-display"');
     expect(html).toContain('졸구');
     expect(html).toContain('15분');
     expect(html).toContain('25분');
@@ -145,10 +157,17 @@ describe('v5.0 Task 7 — Sarang Study Desk, Audio Mixer Stub, Routine Plaque & 
 
     const html = renderToStaticMarkup(
       React.createElement(AudioMixerSheet, {
-        entitlements: getEntitlementState({ seasonPassActive: false }),
+        entitlements: getEntitlementState({ seasonPassActive: true }),
       }),
     );
     expect(html).toContain('data-testid="audio-mixer-sheet"');
+    // M-03: All 6 BGM tracks rendered (no .slice(0,4) truncation) + 4-channel volume/mute UI wired
+    expect(html).toContain('data-testid="mixer-bgm-bamboo_mist_flute"');
+    expect(html).toContain('data-testid="mixer-bgm-moonlight_pond_echo"');
+    expect(html).toContain('data-testid="mixer-channel-bgm"');
+    expect(html).toContain('data-testid="mixer-channel-weather"');
+    expect(html).toContain('data-testid="mixer-channel-sfx"');
+    expect(html).toContain('data-testid="mixer-channel-haptics"');
     // iOS Home Indicator bottom safe-area inset respected
     expect(html).toContain('padding-bottom:34px');
   });
@@ -161,6 +180,11 @@ describe('v5.0 Task 7 — Sarang Study Desk, Audio Mixer Stub, Routine Plaque & 
     r = toggleFixedRoutine(r, FIXED_ROUTINE_ITEMS[0]!.id);
     expect(r.warmthPoints).toBe(1);
     expect(r.fixedCompletedIds).toContain(FIXED_ROUTINE_ITEMS[0]!.id);
+
+    // M-02: Toggle spam on same day grants ZERO extra warmth points
+    r = toggleFixedRoutine(r, FIXED_ROUTINE_ITEMS[0]!.id); // uncheck
+    r = toggleFixedRoutine(r, FIXED_ROUTINE_ITEMS[0]!.id); // re-check same day
+    expect(r.warmthPoints).toBe(1);
 
     r = addCustomRoutine(r, '스트레칭 5분');
     r = addCustomRoutine(r, '책 10쪽 읽기');
@@ -176,11 +200,13 @@ describe('v5.0 Task 7 — Sarang Study Desk, Audio Mixer Stub, Routine Plaque & 
 
     const html = renderToStaticMarkup(
       React.createElement(RoutinePlaque, {
-        routines: r,
+        routines: migrateV42ToV5(null).routines,
         onChangeRoutines: () => undefined,
       }),
     );
     expect(html).toContain('data-testid="routine-plaque"');
+    expect(html).toContain('data-testid="routine-custom-input"');
+    expect(html).toContain('data-testid="routine-custom-add-btn"');
     expect(html).toContain('오늘의 온기');
   });
 

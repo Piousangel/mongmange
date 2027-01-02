@@ -96,6 +96,25 @@ export const HANOK_LEXICON = {
   kitchenSnackWhisper: '따뜻한 아궁이 옆에서 간식을 나눴어요.',
   focusAwayCaption: `${M_KO}가 나들이 간 사이 졸구가 곁에서 책을 읽고 있어요`,
   focusHomeCaption: `${M_KO}와 졸구가 사랑방 책상 곁을 함께 지켜요`,
+  persimmonRescuedToday: '오늘 비 피해 곶감을 안전히 걷어 두었어요',
+  focusWaitHint: '집중 시간이 모두 채워지면 온기가 자동으로 쌓여요',
+  routineCustomPlaceholder: '나만의 온기 습관 (최대 3개)',
+  routineCustomAddLabel: '추가',
+  routineCustomAddA11y: '커스텀 습관 추가하기',
+  weatherDialLabel: '날씨 미리보기',
+  weatherDialAutoLabel: '실제 날씨',
+  storyAdvanceLabel: '오늘 이야기 보기',
+  storyAdvanceA11y: '오늘의 한옥 이야기 펼치기',
+  channelBgmLabel: '배경음악',
+  channelWeatherLabel: '날씨 소리',
+  channelSfxLabel: '효과음',
+  channelHapticsLabel: '진동',
+  channelMutedLabel: '꺼짐',
+  channelOnLabel: '켜짐',
+  v5HanokEntryLabel: '한옥 온채',
+  v5HanokEntryA11y: '7구역 한옥 온채로 들어가기',
+  v5BackToClassicLabel: '돌아가기',
+  v5BackToClassicA11y: '이전 화면으로 돌아가기',
 } as const;
 
 export const LEGACY_TERM_REPLACEMENTS: ReadonlyArray<readonly [RegExp, string]> = [
@@ -147,6 +166,18 @@ export function formatFocusPresetA11y(minutes: number): string {
 
 export function formatFocusToggleLabel(minutes: number, running: boolean): string {
   return running ? `${minutes}분 집중 중` : `${minutes}분 시작`;
+}
+
+export function formatChannelMuteA11y(channelLabelKo: string, muted: boolean): string {
+  return `${channelLabelKo} ${muted ? '켜기' : '끄기'}`;
+}
+
+export function formatWeatherDialA11y(weatherLabelKo: string): string {
+  return `${weatherLabelKo} 날씨 미리보기`;
+}
+
+export function formatStoryDayHeading(day: number, titleKo: string): string {
+  return `${day}일차 · ${titleKo}`;
 }
 
 export const V5_SKU_DISPLAY_NAMES_KO = {

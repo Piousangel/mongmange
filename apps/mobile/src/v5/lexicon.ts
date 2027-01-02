@@ -3,6 +3,7 @@ import {
   BANNED_OBSCURE_HANJA_TERMS,
   HANOK_LEXICON,
   LEGACY_TERM_REPLACEMENTS,
+  formatChannelMuteA11y,
   formatFocusCompletedWhisper,
   formatFocusPresetA11y,
   formatFocusToggleLabel,
@@ -10,6 +11,8 @@ import {
   formatMinuteLabel,
   formatPetA11yLabel,
   formatStemA11yLabel,
+  formatStoryDayHeading,
+  formatWeatherDialA11y,
   formatZoneDefaultWhisper,
   formatZoneFloorplanA11y,
 } from '../i18n/v5Copy';
@@ -17,6 +20,7 @@ import {
 export {
   BANNED_OBSCURE_HANJA_TERMS,
   HANOK_LEXICON,
+  formatChannelMuteA11y,
   formatFocusCompletedWhisper,
   formatFocusPresetA11y,
   formatFocusToggleLabel,
@@ -24,6 +28,8 @@ export {
   formatMinuteLabel,
   formatPetA11yLabel,
   formatStemA11yLabel,
+  formatStoryDayHeading,
+  formatWeatherDialA11y,
   formatZoneDefaultWhisper,
   formatZoneFloorplanA11y,
 };

@@ -122,6 +122,7 @@ describe('v5.0 Task 6 — 24–28% Diorama Scale & 5 Signature Interactive Anima
       }),
     );
     expect(html).toContain('data-testid="diorama-character-dotolryeong"');
+    expect(html).toContain('data-testid="diorama-character-nametag"');
     expect(html).toContain('data-testid="diorama-whisper-caption"');
     expect(html).toContain('data-number-of-lines="1"');
     expect(html).toContain('font-size:13px');
@@ -165,10 +166,15 @@ describe('v5.0 Task 6 — 24–28% Diorama Scale & 5 Signature Interactive Anima
     expect(st.trip.companion).toBe('poksom');
     expect(st.trip.destination).toBe('gyeongju');
 
-    const html = renderToStaticMarkup(
-      React.createElement(GateDepartureAction, { companion: 'poksom', destination: 'gyeongju' }),
+    // M-01: Re-mounting GateDepartureAction with active trip preserves departed state
+    const activeGateHtml = renderToStaticMarkup(
+      React.createElement(GateDepartureAction, {
+        companion: 'poksom',
+        destination: 'gyeongju',
+        initialTrip: st.trip,
+      }),
     );
-    expect(html).toContain('data-testid="gate-departure-action"');
+    expect(activeGateHtml).toContain('나들이 중이에요');
   });
 
   it('advances PersimmonRack stages 1->4 with clear 2x / wind 1.5x, pauses cleanly on missed rain (0 punishment), and rewards rain-rescue swipe', () => {
@@ -196,16 +202,24 @@ describe('v5.0 Task 6 — 24–28% Diorama Scale & 5 Signature Interactive Anima
     expect(paused.stage).toBe(mid.stage);
     expect(paused.dryingProgress).toBe(mid.dryingProgress);
 
-    // Rain-rescue swipe pulls persimmons in and grants bonus honey sirutteok ingredient
-    const rescued = rescuePersimmonsFromRain(paused, true);
+    // H-05: Rain-rescue swipe grants +1 bonus ingredient ONCE per day (spamming same day grants 0 extra!)
+    const rescued = rescuePersimmonsFromRain(paused, true, '2027-01-02');
     expect(rescued.pausedForRain).toBe(false);
     expect(rescued.bonusIngredients).toBe(1);
+    expect(rescued.lastRainRescueDayKey).toBe('2027-01-02');
+
+    const spammedSameDay = rescuePersimmonsFromRain(rescued, true, '2027-01-02');
+    expect(spammedSameDay.bonusIngredients).toBe(1);
+
+    const nextDayRescue = rescuePersimmonsFromRain(rescued, true, '2027-01-03');
+    expect(nextDayRescue.bonusIngredients).toBe(2);
 
     const html = renderToStaticMarkup(
       React.createElement(PersimmonRack, {
         persimmon: paused,
         realWeather: 'rain',
         manualWeatherPreview: null,
+        dayKey: '2027-01-02',
         onChangePersimmon: () => undefined,
       }),
     );

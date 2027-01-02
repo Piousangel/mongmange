@@ -1,7 +1,9 @@
-// v5.0 Miniature Diorama Character (24–28% Screen Width Scale, 1-Line <=14sp Whisper, 도톨령 Acorn Hat Canon)
-import React, { useCallback, useEffect, useState } from 'react';
+// v5.0 Miniature Diorama Character (24–28% Screen Width Scale, 1-Line <=14sp Whisper, 도톨령 Acorn Hat Canon, H-06/H-07)
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { playFoley } from '../../audio/v5FoleyRegistry';
+import { V5_CHARACTER_NAMES_KO } from '../../i18n/v5Copy';
+import { useLater } from '../../lib/useLater';
 import {
   ReanimatedView,
   safeWithSpring,
@@ -9,10 +11,9 @@ import {
   useSafeAnimatedStyle,
   useSafeSharedValue,
 } from '../../ui/motion/reanimatedSafe';
-import { V5_CHARACTER_NAMES_KO } from '../../i18n/v5Copy';
-import { useLater } from '../../lib/useLater';
 import { formatPetA11yLabel } from '../lexicon';
 import type { V5CharacterId } from '../types';
+import { SafeGestureDetector, createSafePanGesture } from './gestureSafe';
 
 export const DIORAMA_SCALE_MIN_RATIO = 0.24 as const;
 export const DIORAMA_SCALE_MAX_RATIO = 0.28 as const;
@@ -93,7 +94,7 @@ export function DioramaCharacter({
 
   const handlePetPress = useCallback(() => {
     squash.value = safeWithSpring(0.92, { damping: 14, stiffness: 260 });
-    void playFoley('soft_wool_pat');
+    void playFoley('soft_wool_pat', { loop: false });
     onPet?.();
     later(() => {
       squash.value = safeWithSpring(1, { damping: 12, stiffness: 220 });
@@ -102,12 +103,32 @@ export function DioramaCharacter({
 
   const handleBrushLongPress = useCallback(() => {
     squash.value = safeWithSpring(1.06, { damping: 14, stiffness: 220 });
-    void playFoley('wood_comb_brush');
+    void playFoley('wood_comb_brush', { loop: false });
     onBrush?.();
     later(() => {
       squash.value = safeWithSpring(1, { damping: 12, stiffness: 220 });
     }, 200);
   }, [later, onBrush, squash]);
+
+  // H-07: Continuous rub/pet & brush-drag gesture via react-native-gesture-handler
+  const rubAndBrushGesture = useMemo(
+    () =>
+      createSafePanGesture({
+        minDistance: 8,
+        onUpdate: (ev) => {
+          const mag = Math.min(0.1, Math.abs(ev.translationX) / 480);
+          squash.value = 1 - mag;
+        },
+        onEnd: (ev) => {
+          if (Math.abs(ev.translationX) >= 48) {
+            handleBrushLongPress();
+          } else {
+            handlePetPress();
+          }
+        },
+      }),
+    [handleBrushLongPress, handlePetPress, squash],
+  );
 
   const bodyAnimStyle = useSafeAnimatedStyle(() => ({
     transform: [{ scaleY: squash.value }, { scaleX: 2 - squash.value }],
@@ -119,55 +140,63 @@ export function DioramaCharacter({
 
   return (
     <View style={styles.wrap}>
-      <Pressable
-        testID={`diorama-character-${characterId}`}
-        accessibilityRole="button"
-        accessibilityLabel={formatPetA11yLabel(meta.labelKo)}
-        onPress={handlePetPress}
-        onLongPress={handleBrushLongPress}
-        style={[styles.touchBox, { width: charWidth, height: charHeight }]}
-      >
-        <ReanimatedView
-          style={[
-            styles.avatarFigure,
-            {
-              width: charWidth,
-              height: charHeight,
-              backgroundColor: meta.bodyHex,
-            },
-            bodyAnimStyle,
-          ]}
+      <SafeGestureDetector gesture={rubAndBrushGesture}>
+        <Pressable
+          testID={`diorama-character-${characterId}`}
+          accessibilityRole="button"
+          accessibilityLabel={formatPetA11yLabel(meta.labelKo)}
+          hitSlop={8}
+          onPress={handlePetPress}
+          onLongPress={handleBrushLongPress}
+          style={[styles.touchBox, { width: charWidth, height: charHeight }]}
         >
-          {characterId === 'dotolryeong' && (
-            <View
-              testID="dotolryeong-acorn-hat"
-              style={[
-                styles.acornHat,
-                {
-                  backgroundColor: DOTOLRYEONG_VISUAL_CANON.hatPrimaryHex,
-                  borderBottomColor: DOTOLRYEONG_VISUAL_CANON.hatRimHex,
-                },
-              ]}
-            >
+          <ReanimatedView
+            style={[
+              styles.avatarFigure,
+              {
+                width: charWidth,
+                height: charHeight,
+                backgroundColor: meta.bodyHex,
+              },
+              bodyAnimStyle,
+            ]}
+          >
+            {characterId === 'dotolryeong' && (
               <View
+                testID="dotolryeong-acorn-hat"
                 style={[
-                  styles.acornHatRim,
-                  { backgroundColor: DOTOLRYEONG_VISUAL_CANON.hatRimHex },
+                  styles.acornHat,
+                  {
+                    backgroundColor: DOTOLRYEONG_VISUAL_CANON.hatPrimaryHex,
+                    borderBottomColor: DOTOLRYEONG_VISUAL_CANON.hatRimHex,
+                  },
                 ]}
-              />
-            </View>
-          )}
-          <Text style={styles.nameTag} numberOfLines={1}>
-            {meta.labelKo}
-          </Text>
-        </ReanimatedView>
-      </Pressable>
+              >
+                <View
+                  style={[
+                    styles.acornHatRim,
+                    { backgroundColor: DOTOLRYEONG_VISUAL_CANON.hatRimHex },
+                  ]}
+                />
+              </View>
+            )}
+          </ReanimatedView>
+        </Pressable>
+      </SafeGestureDetector>
+
+      {/* H-06: Name tag placed OUTSIDE clipped figure box with maxFontSizeMultiplier so 360dp x 2.0x never clips */}
+      <View testID="diorama-character-nametag" style={styles.nameTagPill}>
+        <Text style={styles.nameTag} maxFontSizeMultiplier={1.25}>
+          {meta.labelKo}
+        </Text>
+      </View>
 
       {activeWhisper ? (
         <ReanimatedView style={[styles.whisperWrap, whisperAnimStyle]}>
           <Text
             testID="diorama-whisper-caption"
             numberOfLines={WHISPER_MAX_LINES}
+            maxFontSizeMultiplier={1.25}
             style={styles.whisperText}
           >
             {activeWhisper}
@@ -182,7 +211,7 @@ const styles = StyleSheet.create({
   wrap: {
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
+    gap: 6,
   },
   touchBox: {
     alignItems: 'center',
@@ -192,7 +221,6 @@ const styles = StyleSheet.create({
     borderRadius: 28,
     alignItems: 'center',
     justifyContent: 'flex-end',
-    paddingBottom: 10,
     borderWidth: 1,
     borderColor: 'rgba(74, 54, 35, 0.25)',
     overflow: 'hidden',
@@ -212,17 +240,19 @@ const styles = StyleSheet.create({
     width: '100%',
     height: 4,
   },
+  nameTagPill: {
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 10,
+    backgroundColor: 'rgba(43, 38, 35, 0.72)',
+  },
   nameTag: {
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: '600',
     color: '#FBF6EC',
-    backgroundColor: 'rgba(43, 38, 35, 0.56)',
-    paddingHorizontal: 6,
-    paddingVertical: 2,
-    borderRadius: 8,
   },
   whisperWrap: {
-    maxWidth: '88%',
+    maxWidth: '92%',
     paddingHorizontal: 12,
     paddingVertical: 4,
     borderRadius: 12,

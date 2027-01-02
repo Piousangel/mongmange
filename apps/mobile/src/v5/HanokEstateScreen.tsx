@@ -1,12 +1,16 @@
 // v5.0 7-Zone Living Hanok Estate Router Screen
 // - Strictly 1 mounted zone at a time (RAM/Skia budget + 0% indoor rain leak guarantee).
-// - West <-> East navigation + MiniFloorplan jump + 320–420ms SlidingDoorTransition.
-// - Full iOS Dynamic Island & Home Indicator SafeArea handling.
-// - Wires SkiaWeatherLayer (exterior-only masking), 26% DioramaCharacter, signature animations, Sarang desk/mixer, and RoutinePlaque.
-import React, { useCallback, useState, type ReactNode } from 'react';
+// - C-01: Live MMKV persistence via loadOrMigrateV5State / saveV5State.
+// - H-05: Live Open-Meteo fetchRealWeather + manual 5-weather preview dial (economy isolated via getEffectiveEconomyWeather).
+// - H-06: >=44dp touch targets, Dynamic Island & Home Indicator SafeArea, 360dp x 2.0x wrap-safe layout.
+// - H-07: Horizontal Gesture.Pan() swipe navigation + accessible edge buttons (L-02 disabled at gate/pond).
+// - M-01 / M-05: Preserves trip.active across remounts & wires 30-day advanceStory engine.
+import React, { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import type { KeyValueStore } from '../raising';
 import { getEntitlementState, type EntitlementState } from './entitlements';
 import {
+  HANOK_ZONE_ORDER,
   getAdjacentZone,
   getHanokZone,
   resolveZoneNavigation,
@@ -16,10 +20,19 @@ import {
   HANOK_LEXICON,
   formatFocusCompletedWhisper,
   formatKeyPreviewDescription,
+  formatStoryDayHeading,
+  formatWeatherDialA11y,
   formatZoneDefaultWhisper,
 } from './lexicon';
-import { migrateV42ToV5 } from './migration';
-import type { HanokZoneId, V5SaveState, WeatherKind } from './types';
+import { loadOrMigrateV5State, saveV5State } from './migration';
+import { advanceStory } from './storyEngine';
+import type { HanokZoneId, StoryBeat, V5SaveState, WeatherKind } from './types';
+import {
+  fetchRealWeather,
+  getDisplayWeather,
+  type MinimalFetchImpl,
+  type WeatherCoords,
+} from './weatherService';
 import { AudioMixerSheet } from './components/AudioMixerSheet';
 import { DioramaCharacter } from './components/DioramaCharacter';
 import { GateDepartureAction } from './components/GateDepartureAction';
@@ -30,8 +43,17 @@ import { RoutinePlaque } from './components/RoutinePlaque';
 import { SarangStudyDesk, completeFocusSession, type FocusPresetMinute } from './components/SarangStudyDesk';
 import { SkiaWeatherLayer } from './components/SkiaWeatherLayer';
 import { SlidingDoorTransition } from './components/SlidingDoorTransition';
+import { SafeGestureDetector, createSafePanGesture } from './components/gestureSafe';
 import { useSafeInsetsSafe } from './components/safeAreaSafe';
 import type { V5QaFocusPanel } from './v5QaDeepLink';
+
+const WEATHER_DIAL_ITEMS: ReadonlyArray<{ readonly id: WeatherKind; readonly labelKo: string }> = [
+  { id: 'clear', labelKo: HANOK_LEXICON.weatherClear },
+  { id: 'rain', labelKo: HANOK_LEXICON.weatherRain },
+  { id: 'snow', labelKo: HANOK_LEXICON.weatherSnow },
+  { id: 'fog', labelKo: HANOK_LEXICON.weatherFog },
+  { id: 'wind', labelKo: HANOK_LEXICON.weatherWind },
+];
 
 export interface HanokEstateScreenProps {
   readonly initialZone?: HanokZoneId;
@@ -39,9 +61,13 @@ export interface HanokEstateScreenProps {
   readonly initialWeather?: WeatherKind;
   readonly initialState?: V5SaveState;
   readonly initialPanel?: V5QaFocusPanel;
+  readonly storage?: KeyValueStore;
+  readonly weatherCoords?: WeatherCoords | null;
+  readonly fetchWeatherImpl?: MinimalFetchImpl;
   readonly lowTierGpu?: boolean;
   readonly entitlements?: EntitlementState;
   readonly onZoneChange?: (zone: HanokZoneId) => void;
+  readonly onBackToClassic?: () => void;
   readonly renderZoneContent?: (zone: HanokZoneSpec) => ReactNode;
 }
 
@@ -51,9 +77,13 @@ export function HanokEstateScreen({
   initialWeather = 'clear',
   initialState,
   initialPanel = 'default',
+  storage,
+  weatherCoords = null,
+  fetchWeatherImpl,
   lowTierGpu = false,
   entitlements = getEntitlementState(),
   onZoneChange,
+  onBackToClassic,
   renderZoneContent,
 }: HanokEstateScreenProps) {
   const insets = useSafeInsetsSafe();
@@ -63,8 +93,41 @@ export function HanokEstateScreen({
     initialPreviewLockedZone,
   );
   const [doorActive, setDoorActive] = useState(false);
-  const [saveState, setSaveState] = useState<V5SaveState>(() => initialState ?? migrateV42ToV5(null));
+  const [realWeather, setRealWeather] = useState<WeatherKind>(initialWeather);
+  const [manualWeatherPreview, setManualWeatherPreview] = useState<WeatherKind | null>(null);
+  const [saveState, setSaveState] = useState<V5SaveState>(
+    () => initialState ?? loadOrMigrateV5State(storage),
+  );
+  const [activeStoryBeat, setActiveStoryBeat] = useState<StoryBeat | null>(() => {
+    const initialSeed = initialState ?? loadOrMigrateV5State(storage);
+    return advanceStory(initialSeed, Date.now(), entitlements).beat;
+  });
   const [whisper, setWhisper] = useState<string | null>(null);
+
+  const displayWeather = getDisplayWeather(realWeather, manualWeatherPreview);
+
+  // H-05: Sync keyless Open-Meteo real weather when city coordinates are provided
+  useEffect(() => {
+    if (!weatherCoords) return;
+    let alive = true;
+    void fetchRealWeather(weatherCoords, fetchWeatherImpl, { cachedKind: realWeather }).then((res) => {
+      if (alive) setRealWeather(res.kind);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [fetchWeatherImpl, realWeather, weatherCoords]);
+
+  const updateSaveState = useCallback(
+    (updater: (prev: V5SaveState) => V5SaveState) => {
+      setSaveState((prev) => {
+        const next = updater(prev);
+        if (storage) saveV5State(storage, next);
+        return next;
+      });
+    },
+    [storage],
+  );
 
   const navigateTo = useCallback(
     (target: HanokZoneId) => {
@@ -88,16 +151,40 @@ export function HanokEstateScreen({
     [activeZone, navigateTo],
   );
 
+  // H-07: Horizontal swipe left/right between adjacent Hanok rooms
+  const roomSwipeGesture = useMemo(
+    () =>
+      createSafePanGesture({
+        minDistance: 24,
+        onEnd: (ev) => {
+          if (ev.translationX >= 48) {
+            handleStep('west');
+          } else if (ev.translationX <= -48) {
+            handleStep('east');
+          }
+        },
+      }),
+    [handleStep],
+  );
+
   const handleCompleteFocus = useCallback(
     (minutes: FocusPresetMinute) => {
-      setSaveState((prev) => completeFocusSession(prev, minutes, initialWeather));
+      updateSaveState((prev) => completeFocusSession(prev, minutes, realWeather));
       setWhisper(formatFocusCompletedWhisper(minutes));
     },
-    [initialWeather],
+    [realWeather, updateSaveState],
   );
+
+  const handleAdvanceStory = useCallback(() => {
+    const res = advanceStory(saveState, Date.now(), entitlements);
+    setActiveStoryBeat(res.beat);
+    updateSaveState(() => res.nextState);
+  }, [entitlements, saveState, updateSaveState]);
 
   const currentSpec = getHanokZone(activeZone);
   const lockedSpec = previewLockedZone ? getHanokZone(previewLockedZone) : null;
+  const isAtWestEdge = activeZone === HANOK_ZONE_ORDER[0];
+  const isAtEastEdge = activeZone === HANOK_ZONE_ORDER[HANOK_ZONE_ORDER.length - 1];
 
   const renderDefaultZone = (zone: HanokZoneSpec): ReactNode => {
     const showMixer = initialPanel === 'mixer';
@@ -117,6 +204,49 @@ export function HanokEstateScreen({
           onBrush={() => setWhisper(HANOK_LEXICON.brushWhisper)}
         />
 
+        {/* H-05: Compact manual weather preview dial (visual/ASMR only; economy obeys realWeather) */}
+        <View testID="hanok-weather-dial" style={styles.weatherDialRow}>
+          {WEATHER_DIAL_ITEMS.map((item) => {
+            const selected = displayWeather === item.id;
+            return (
+              <Pressable
+                key={item.id}
+                testID={`weather-dial-${item.id}`}
+                accessibilityRole="button"
+                accessibilityLabel={formatWeatherDialA11y(item.labelKo)}
+                accessibilityState={{ selected }}
+                hitSlop={4}
+                onPress={() => setManualWeatherPreview(item.id)}
+                style={[styles.weatherChip, selected && styles.weatherChipActive]}
+              >
+                <Text style={[styles.weatherChipText, selected && styles.weatherChipTextActive]}>
+                  {item.labelKo}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+
+        {/* M-05: 30-day memory-tag offline story card wired directly into HanokEstateScreen */}
+        {activeStoryBeat && (
+          <View testID="hanok-story-card" style={styles.storyCard}>
+            <Text style={styles.storyTitle}>
+              {formatStoryDayHeading(activeStoryBeat.day, activeStoryBeat.titleKo)}
+            </Text>
+            <Text style={styles.storyBody}>{activeStoryBeat.bodyKo}</Text>
+            <Pressable
+              testID="hanok-story-advance-btn"
+              accessibilityRole="button"
+              accessibilityLabel={HANOK_LEXICON.storyAdvanceA11y}
+              hitSlop={4}
+              onPress={handleAdvanceStory}
+              style={styles.storyBtn}
+            >
+              <Text style={styles.storyBtnText}>{HANOK_LEXICON.storyAdvanceLabel}</Text>
+            </Pressable>
+          </View>
+        )}
+
         {zone.id === 'maru' && (
           <View style={styles.zoneStack}>
             {(showSirutteok || !showRoutine) && (
@@ -125,7 +255,7 @@ export function HanokEstateScreen({
             <RoutinePlaque
               routines={saveState.routines}
               onChangeRoutines={(nextRoutines) =>
-                setSaveState((prev) => ({ ...prev, routines: nextRoutines }))
+                updateSaveState((prev) => ({ ...prev, routines: nextRoutines }))
               }
             />
           </View>
@@ -134,10 +264,10 @@ export function HanokEstateScreen({
         {zone.id === 'yard' && (
           <PersimmonRack
             persimmon={saveState.persimmon}
-            realWeather={initialWeather}
-            manualWeatherPreview={null}
+            realWeather={realWeather}
+            manualWeatherPreview={manualWeatherPreview}
             onChangePersimmon={(nextPersimmon) =>
-              setSaveState((prev) => ({ ...prev, persimmon: nextPersimmon }))
+              updateSaveState((prev) => ({ ...prev, persimmon: nextPersimmon }))
             }
           />
         )}
@@ -146,8 +276,9 @@ export function HanokEstateScreen({
           <GateDepartureAction
             companion={saveState.companion}
             destination="gyeongju"
+            initialTrip={saveState.trip}
             onTripStarted={(trip) => {
-              setSaveState((prev) => ({ ...prev, trip }));
+              updateSaveState((prev) => ({ ...prev, trip }));
               setWhisper(HANOK_LEXICON.gateDepartedWhisper);
             }}
           />
@@ -160,15 +291,19 @@ export function HanokEstateScreen({
         {zone.id === 'sarang' && (
           <View style={styles.zoneStack}>
             {!showMixer && (
-              <SarangStudyDesk trip={saveState.trip} onCompleteSession={handleCompleteFocus} />
+              <SarangStudyDesk
+                trip={saveState.trip}
+                ambientStem={displayWeather}
+                onCompleteSession={handleCompleteFocus}
+              />
             )}
-            <AudioMixerSheet entitlements={entitlements} initialWeatherStems={[initialWeather]} />
+            <AudioMixerSheet entitlements={entitlements} initialWeatherStems={[displayWeather]} />
           </View>
         )}
 
         {zone.id === 'jars' && (
           <View testID="hanok-zone-jars-card" style={styles.defaultRoomCard}>
-            <Text style={styles.roomHint} numberOfLines={1}>
+            <Text style={styles.roomHint}>
               {HANOK_LEXICON.jarsDefaultHint}
             </Text>
           </View>
@@ -176,7 +311,7 @@ export function HanokEstateScreen({
 
         {zone.id === 'pond' && (
           <View testID="hanok-zone-pond-card" style={styles.defaultRoomCard}>
-            <Text style={styles.roomHint} numberOfLines={1}>
+            <Text style={styles.roomHint}>
               {HANOK_LEXICON.pondDefaultHint}
             </Text>
           </View>
@@ -186,95 +321,119 @@ export function HanokEstateScreen({
   };
 
   return (
-    <View testID="hanok-estate-screen" style={[styles.root, { backgroundColor: currentSpec.accentBg }]}>
-      <SkiaWeatherLayer
-        weather={initialWeather}
-        isIndoor={currentSpec.isIndoor}
-        lowTierGpu={lowTierGpu}
-        viewportWidth={dims.width}
-        viewportHeight={dims.height}
-      />
+    <SafeGestureDetector gesture={roomSwipeGesture}>
+      <View testID="hanok-estate-screen" style={[styles.root, { backgroundColor: currentSpec.accentBg }]}>
+        <SkiaWeatherLayer
+          weather={displayWeather}
+          isIndoor={currentSpec.isIndoor}
+          lowTierGpu={lowTierGpu}
+          viewportWidth={dims.width}
+          viewportHeight={dims.height}
+        />
 
-      <MiniFloorplan
-        activeZone={activeZone}
-        entitlements={entitlements}
-        onSelectZone={navigateTo}
-      />
+        <MiniFloorplan
+          activeZone={activeZone}
+          entitlements={entitlements}
+          onSelectZone={navigateTo}
+        />
 
-      {/* Strictly 1 mounted zone at a time */}
-      <View
-        key={currentSpec.id}
-        testID={`hanok-zone-mounted-${currentSpec.id}`}
-        style={[
-          styles.stage,
-          {
-            paddingLeft: Math.max(insets.left, 12),
-            paddingRight: Math.max(insets.right, 12),
-            paddingBottom: Math.max(insets.bottom, 16),
-          },
-        ]}
-      >
-        <View style={styles.zoneHeader}>
-          <Text testID="hanok-active-zone-title" style={styles.zoneTitle}>
-            {currentSpec.labelKo}
-          </Text>
-          <Text style={styles.zoneTheme}>{currentSpec.themeKo}</Text>
-        </View>
-
-        <View style={styles.zoneBody}>
-          {renderZoneContent ? renderZoneContent(currentSpec) : renderDefaultZone(currentSpec)}
-        </View>
-
-        <View style={styles.edgeNavRow}>
-          <Pressable
-            testID="hanok-step-west"
-            accessibilityRole="button"
-            accessibilityLabel={HANOK_LEXICON.stepWestA11y}
-            onPress={() => handleStep('west')}
-            style={styles.stepButton}
-          >
-            <Text style={styles.stepButtonText}>{HANOK_LEXICON.stepWestLabel}</Text>
-          </Pressable>
-          <Pressable
-            testID="hanok-step-east"
-            accessibilityRole="button"
-            accessibilityLabel={HANOK_LEXICON.stepEastA11y}
-            onPress={() => handleStep('east')}
-            style={styles.stepButton}
-          >
-            <Text style={styles.stepButtonText}>{HANOK_LEXICON.stepEastLabel}</Text>
-          </Pressable>
-        </View>
-      </View>
-
-      {lockedSpec && (
+        {/* Strictly 1 mounted zone at a time */}
         <View
-          testID="hanok-key-preview-card"
-          style={[styles.previewCard, { bottom: Math.max(insets.bottom, 16) + 56 }]}
+          key={currentSpec.id}
+          testID={`hanok-zone-mounted-${currentSpec.id}`}
+          style={[
+            styles.stage,
+            {
+              paddingLeft: Math.max(insets.left, 12),
+              paddingRight: Math.max(insets.right, 12),
+              paddingBottom: Math.max(insets.bottom, 16),
+            },
+          ]}
         >
-          <Text style={styles.previewTitle}>{HANOK_LEXICON.hanokKeyTitle}</Text>
-          <Text style={styles.previewDesc} numberOfLines={2}>
-            {formatKeyPreviewDescription(lockedSpec.labelKo)}
-          </Text>
-          <Pressable
-            testID="hanok-key-preview-close"
-            accessibilityRole="button"
-            accessibilityLabel={HANOK_LEXICON.keyPreviewCloseA11y}
-            onPress={() => setPreviewLockedZone(null)}
-            style={styles.previewClose}
-          >
-            <Text style={styles.previewCloseText}>{HANOK_LEXICON.keyPreviewCloseLabel}</Text>
-          </Pressable>
-        </View>
-      )}
+          <View style={styles.zoneHeader}>
+            <View style={styles.headerTopRow}>
+              {onBackToClassic ? (
+                <Pressable
+                  testID="hanok-back-to-classic"
+                  accessibilityRole="button"
+                  accessibilityLabel={HANOK_LEXICON.v5BackToClassicA11y}
+                  hitSlop={6}
+                  onPress={onBackToClassic}
+                  style={styles.backBtn}
+                >
+                  <Text style={styles.backBtnText}>{HANOK_LEXICON.v5BackToClassicLabel}</Text>
+                </Pressable>
+              ) : null}
+              <Text testID="hanok-active-zone-title" style={styles.zoneTitle}>
+                {currentSpec.labelKo}
+              </Text>
+            </View>
+            <Text style={styles.zoneTheme}>{currentSpec.themeKo}</Text>
+          </View>
 
-      <SlidingDoorTransition
-        active={doorActive}
-        durationMs={currentSpec.doorTransitionMs}
-        zoneLabelKo={currentSpec.labelKo}
-        onTransitionComplete={() => setDoorActive(false)}
-      />
-    </View>
+          <View style={styles.zoneBody}>
+            {renderZoneContent ? renderZoneContent(currentSpec) : renderDefaultZone(currentSpec)}
+          </View>
+
+          <View style={styles.edgeNavRow}>
+            <Pressable
+              testID="hanok-step-west"
+              accessibilityRole="button"
+              accessibilityLabel={HANOK_LEXICON.stepWestA11y}
+              accessibilityState={{ disabled: isAtWestEdge }}
+              disabled={isAtWestEdge}
+              hitSlop={6}
+              onPress={() => handleStep('west')}
+              style={[styles.stepButton, isAtWestEdge && styles.stepButtonDisabled]}
+            >
+              <Text style={styles.stepButtonText}>{HANOK_LEXICON.stepWestLabel}</Text>
+            </Pressable>
+            <Pressable
+              testID="hanok-step-east"
+              accessibilityRole="button"
+              accessibilityLabel={HANOK_LEXICON.stepEastA11y}
+              accessibilityState={{ disabled: isAtEastEdge }}
+              disabled={isAtEastEdge}
+              hitSlop={6}
+              onPress={() => handleStep('east')}
+              style={[styles.stepButton, isAtEastEdge && styles.stepButtonDisabled]}
+            >
+              <Text style={styles.stepButtonText}>{HANOK_LEXICON.stepEastLabel}</Text>
+            </Pressable>
+          </View>
+        </View>
+
+        {lockedSpec && (
+          <View
+            testID="hanok-key-preview-card"
+            style={[styles.previewCard, { bottom: Math.max(insets.bottom, 16) + 60 }]}
+          >
+            <Text style={styles.previewTitle}>{HANOK_LEXICON.hanokKeyTitle}</Text>
+            <Text style={styles.previewDesc}>
+              {formatKeyPreviewDescription(lockedSpec.labelKo)}
+            </Text>
+            <Pressable
+              testID="hanok-key-preview-close"
+              accessibilityRole="button"
+              accessibilityLabel={HANOK_LEXICON.keyPreviewCloseA11y}
+              hitSlop={6}
+              onPress={() => setPreviewLockedZone(null)}
+              style={styles.previewClose}
+            >
+              <Text style={styles.previewCloseText}>{HANOK_LEXICON.keyPreviewCloseLabel}</Text>
+            </Pressable>
+          </View>
+        )}
+
+        <SlidingDoorTransition
+          active={doorActive}
+          durationMs={currentSpec.doorTransitionMs}
+          viewportWidth={dims.width}
+          zoneLabelKo={currentSpec.labelKo}
+          onTransitionComplete={() => setDoorActive(false)}
+        />
+      </View>
+    </SafeGestureDetector>
   );
 }
 
@@ -291,6 +450,26 @@ const styles = StyleSheet.create({
   zoneHeader: {
     alignItems: 'center',
     gap: 2,
+  },
+  headerTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+  },
+  backBtn: {
+    minHeight: 44,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    backgroundColor: 'rgba(251, 246, 236, 0.9)',
+    borderWidth: 1,
+    borderColor: 'rgba(139, 104, 71, 0.35)',
+    justifyContent: 'center',
+  },
+  backBtnText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#4A3623',
   },
   zoneTitle: {
     fontSize: 18,
@@ -309,11 +488,70 @@ const styles = StyleSheet.create({
   zoneScrollContent: {
     alignItems: 'center',
     gap: 12,
-    paddingBottom: 8,
+    paddingBottom: 12,
   },
   zoneStack: {
     width: '100%',
     gap: 10,
+  },
+  weatherDialRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  weatherChip: {
+    minHeight: 44,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(139, 104, 71, 0.35)',
+    backgroundColor: 'rgba(251, 246, 236, 0.9)',
+    justifyContent: 'center',
+  },
+  weatherChipActive: {
+    backgroundColor: '#5B4028',
+    borderColor: '#5B4028',
+  },
+  weatherChipText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#4A3623',
+  },
+  weatherChipTextActive: {
+    color: '#FBF6EC',
+  },
+  storyCard: {
+    width: '100%',
+    padding: 12,
+    borderRadius: 14,
+    backgroundColor: 'rgba(251, 246, 236, 0.94)',
+    borderWidth: 1,
+    borderColor: 'rgba(139, 104, 71, 0.28)',
+    gap: 6,
+  },
+  storyTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#3B2B1B',
+  },
+  storyBody: {
+    fontSize: 12,
+    lineHeight: 18,
+    color: '#5C4430',
+  },
+  storyBtn: {
+    alignSelf: 'flex-end',
+    minHeight: 44,
+    paddingHorizontal: 12,
+    borderRadius: 10,
+    backgroundColor: '#EFE4D0',
+    justifyContent: 'center',
+  },
+  storyBtnText: {
+    fontSize: 12,
+    fontWeight: '600',
+    color: '#3B2B1B',
   },
   defaultRoomCard: {
     alignSelf: 'center',
@@ -325,6 +563,7 @@ const styles = StyleSheet.create({
   roomHint: {
     fontSize: 13,
     color: '#4A3623',
+    textAlign: 'center',
   },
   edgeNavRow: {
     flexDirection: 'row',
@@ -332,13 +571,16 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   stepButton: {
-    minHeight: 40,
-    paddingHorizontal: 14,
+    minHeight: 44,
+    paddingHorizontal: 16,
     borderRadius: 12,
     backgroundColor: 'rgba(251, 246, 236, 0.9)',
     borderWidth: 1,
     borderColor: 'rgba(139, 104, 71, 0.35)',
     justifyContent: 'center',
+  },
+  stepButtonDisabled: {
+    opacity: 0.4,
   },
   stepButtonText: {
     fontSize: 13,
@@ -349,6 +591,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 16,
     right: 16,
+    maxHeight: '55%',
     padding: 16,
     borderRadius: 16,
     backgroundColor: '#FBF6EC',
@@ -368,10 +611,11 @@ const styles = StyleSheet.create({
   },
   previewClose: {
     alignSelf: 'flex-end',
-    paddingHorizontal: 12,
-    paddingVertical: 8,
+    minHeight: 44,
+    paddingHorizontal: 14,
     borderRadius: 10,
     backgroundColor: '#EFE4D0',
+    justifyContent: 'center',
   },
   previewCloseText: {
     fontSize: 12,

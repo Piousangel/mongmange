@@ -1,6 +1,6 @@
-// v5.0 Reanimated Shoji/Wooden Sliding-Door Transition (320–420ms + wood_door_slide foley)
+// v5.0 Reanimated Shoji/Wooden Sliding-Door Transition (M-04: 2-phase close->open 320–420ms + dynamic viewportWidth/2 offset)
 import React, { useEffect } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { playFoley } from '../../audio/v5FoleyRegistry';
 import {
   ReanimatedView,
@@ -18,9 +18,18 @@ export function clampDoorTransitionMs(ms: number | undefined): number {
   return Math.max(SLIDING_DOOR_MIN_MS, Math.min(SLIDING_DOOR_MAX_MS, Math.round(ms)));
 }
 
+export function computeDoorHalfWidth(viewportWidth: number | undefined): number {
+  const safe =
+    typeof viewportWidth === 'number' && Number.isFinite(viewportWidth) && viewportWidth > 0
+      ? viewportWidth
+      : 360;
+  return Math.ceil(safe / 2);
+}
+
 export interface SlidingDoorTransitionProps {
   readonly active: boolean;
   readonly durationMs?: number;
+  readonly viewportWidth?: number;
   readonly zoneLabelKo: string;
   readonly onTransitionComplete?: () => void;
 }
@@ -28,33 +37,46 @@ export interface SlidingDoorTransitionProps {
 export function SlidingDoorTransition({
   active,
   durationMs = SLIDING_DOOR_DEFAULT_MS,
+  viewportWidth,
   zoneLabelKo,
   onTransitionComplete,
 }: SlidingDoorTransitionProps) {
+  const dims = useWindowDimensions();
+  const halfWidth = computeDoorHalfWidth(viewportWidth ?? dims.width);
+
   const safeDuration = clampDoorTransitionMs(durationMs);
+  const halfDuration = Math.round(safeDuration / 2);
   const progress = useSafeSharedValue(active ? 1 : 0);
 
   useEffect(() => {
     if (!active) {
-      progress.value = safeWithTiming(0, { duration: safeDuration });
+      progress.value = safeWithTiming(0, { duration: halfDuration });
       return;
     }
-    void playFoley('wood_door_slide');
-    progress.value = safeWithTiming(1, { duration: safeDuration });
-    const timer = setTimeout(() => {
+    void playFoley('wood_door_slide', { loop: false });
+    // Phase 1: Close leaves toward center (0 -> 1)
+    progress.value = safeWithTiming(1, { duration: halfDuration });
+    // Phase 2: Slide leaves back open (1 -> 0) to reveal the destination room cleanly
+    const openTimer = setTimeout(() => {
+      progress.value = safeWithTiming(0, { duration: safeDuration - halfDuration });
+    }, halfDuration);
+    const doneTimer = setTimeout(() => {
       onTransitionComplete?.();
     }, safeDuration);
-    return () => clearTimeout(timer);
-  }, [active, safeDuration, onTransitionComplete, progress]);
+    return () => {
+      clearTimeout(openTimer);
+      clearTimeout(doneTimer);
+    };
+  }, [active, halfDuration, safeDuration, onTransitionComplete, progress]);
 
   const leftLeafStyle = useSafeAnimatedStyle(() => ({
     opacity: progress.value,
-    transform: [{ translateX: (1 - progress.value) * -140 }],
+    transform: [{ translateX: (1 - progress.value) * -halfWidth }],
   }));
 
   const rightLeafStyle = useSafeAnimatedStyle(() => ({
     opacity: progress.value,
-    transform: [{ translateX: (1 - progress.value) * 140 }],
+    transform: [{ translateX: (1 - progress.value) * halfWidth }],
   }));
 
   if (!active) return null;

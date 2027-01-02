@@ -1,6 +1,5 @@
-// v5.0 Wooden Double-Door Gate Departure Action (~3.4s total)
-// Beat 0: tie bojagi -> Beat 1: walk to gate -> Beat 2: double wooden doors creak open -> Beat 3: depart & set trip.active=true
-import React, { useCallback, useEffect, useState } from 'react';
+// v5.0 Wooden Double-Door Gate Departure Action (~3.4s total, M-01 clean side-effect & trip persistence)
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { V5_GATE_CAPTIONS_KO } from '../../i18n/v5Copy';
 import { playFoley } from '../../audio/v5FoleyRegistry';
@@ -37,7 +36,15 @@ export interface GateDepartureState {
 export function createInitialGateDepartureState(
   companion: V5CompanionId,
   destination: string,
+  initialTrip?: V5TripState,
 ): GateDepartureState {
+  if (initialTrip?.active) {
+    return {
+      beat: 3,
+      doubleDoorOpen: true,
+      trip: initialTrip,
+    };
+  }
   return {
     beat: 0,
     doubleDoorOpen: false,
@@ -77,34 +84,40 @@ const GATE_CAPTION_KO: Readonly<Record<GateDepartureBeat, string>> = V5_GATE_CAP
 export interface GateDepartureActionProps {
   readonly companion: V5CompanionId;
   readonly destination: string;
+  readonly initialTrip?: V5TripState;
   readonly onTripStarted?: (trip: V5TripState) => void;
 }
 
 export function GateDepartureAction({
   companion,
   destination,
+  initialTrip,
   onTripStarted,
 }: GateDepartureActionProps) {
   const [state, setState] = useState<GateDepartureState>(() =>
-    createInitialGateDepartureState(companion, destination),
+    createInitialGateDepartureState(companion, destination, initialTrip),
   );
   const doorOpen = useSafeSharedValue(state.doubleDoorOpen ? 1 : 0);
+  const notifiedTripRef = useRef<boolean>(Boolean(initialTrip?.active));
 
   useEffect(() => {
     doorOpen.value = safeWithTiming(state.doubleDoorOpen ? 1 : 0, { duration: 420 });
   }, [doorOpen, state.doubleDoorOpen]);
 
+  // M-01: Fire parent callback in useEffect instead of inside React setState updater
+  useEffect(() => {
+    if (state.trip.active && !notifiedTripRef.current) {
+      notifiedTripRef.current = true;
+      onTripStarted?.(state.trip);
+    }
+  }, [onTripStarted, state.trip]);
+
   const handleAdvance = useCallback(() => {
-    setState((prev) => {
-      const next = advanceGateDepartureBeat(prev, Date.now());
-      if (next.beat === 1) void playFoley('persimmon_cloth');
-      if (next.beat === 2) void playFoley('wood_door_slide');
-      if (next.beat === 3 && !prev.trip.active) {
-        onTripStarted?.(next.trip);
-      }
-      return next;
-    });
-  }, [onTripStarted]);
+    const next = advanceGateDepartureBeat(state, Date.now());
+    if (next.beat === 1) void playFoley('persimmon_cloth', { loop: false });
+    if (next.beat === 2) void playFoley('wood_door_slide', { loop: false });
+    setState(next);
+  }, [state]);
 
   const leftDoorStyle = useSafeAnimatedStyle(() => ({
     transform: [{ translateX: doorOpen.value * -28 }],
@@ -121,15 +134,18 @@ export function GateDepartureAction({
         <ReanimatedView testID="gate-door-left" style={[styles.doorLeaf, leftDoorStyle]} />
         <ReanimatedView testID="gate-door-right" style={[styles.doorLeaf, rightDoorStyle]} />
       </View>
-      <Text style={styles.caption} numberOfLines={1}>
+      <Text style={styles.caption}>
         {GATE_CAPTION_KO[state.beat]}
       </Text>
       <Pressable
         testID="gate-departure-btn"
         accessibilityRole="button"
         accessibilityLabel={HANOK_LEXICON.gateDepartureOpenA11y}
+        accessibilityState={{ disabled: state.trip.active }}
+        disabled={state.trip.active}
+        hitSlop={6}
         onPress={handleAdvance}
-        style={styles.button}
+        style={[styles.button, state.trip.active && styles.buttonDisabled]}
       >
         <Text style={styles.buttonText}>
           {state.trip.active ? HANOK_LEXICON.gateDepartureActiveLabel : HANOK_LEXICON.gateDepartureIdleLabel}
@@ -175,13 +191,17 @@ const styles = StyleSheet.create({
   caption: {
     fontSize: 13,
     color: '#5C4430',
+    textAlign: 'center',
   },
   button: {
-    minHeight: 36,
-    paddingHorizontal: 14,
+    minHeight: 44,
+    paddingHorizontal: 16,
     borderRadius: 10,
     backgroundColor: '#5B4028',
     justifyContent: 'center',
+  },
+  buttonDisabled: {
+    opacity: 0.6,
   },
   buttonText: {
     fontSize: 12,
