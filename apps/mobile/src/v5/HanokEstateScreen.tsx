@@ -42,8 +42,13 @@ import {
   formatFocusCompletedWhisper,
   formatStoryDayHeading,
   formatWeatherDialA11y,
-  formatZoneDefaultWhisper,
 } from './lexicon';
+import {
+  getSituationalTikiTaka,
+  resolveTimeOfDayFromHour,
+  selectSituationalTikiTaka,
+  type V5TikiTakaFriendId,
+} from './dialogueTikiTaka';
 import { loadOrMigrateV5State, saveV5State } from './migration';
 import { advanceStory } from './storyEngine';
 import type { HanokZoneId, StoryBeat, V5SaveState, WeatherKind } from './types';
@@ -182,8 +187,8 @@ export function HanokEstateScreen({
   const [isCharacterEating, setIsCharacterEating] = useState(false);
   const burstIdRef = useRef(0);
   const rippleIdRef = useRef(0);
-  const petSeqRef = useRef(0);
   const brushSeqRef = useRef(0);
+  const tikiTakaSeedRef = useRef(1);
   const transientTimersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
   const [realWeather, setRealWeather] = useState<WeatherKind>(initialWeather);
   const [manualWeatherPreview, setManualWeatherPreview] = useState<WeatherKind | null>(null);
@@ -200,15 +205,54 @@ export function HanokEstateScreen({
       resolveInitialSheet(initialPanel) === 'story'
         ? syncVisibleStoryBeatSeal(seed, beat)
         : seed;
-    return { seed: syncedSeed, beat, needsInitialStampPersist: syncedSeed !== seed };
+    const initialTikiTaka = selectSituationalTikiTaka({
+      timeOfDay: resolveTimeOfDayFromHour(new Date().getHours()),
+      weather: initialWeather,
+      zoneId: initialZone,
+      memoryTags: syncedSeed.storyTags,
+      seed: 1,
+    });
+    return {
+      seed: syncedSeed,
+      beat,
+      initialTikiTaka,
+      needsInitialStampPersist: syncedSeed !== seed,
+    };
   });
   const [saveState, setSaveState] = useState<V5SaveState>(initialStoryBootstrap.seed);
   const [activeStoryBeat, setActiveStoryBeat] = useState<StoryBeat | null>(
     initialStoryBootstrap.beat,
   );
-  const [whisper, setWhisper] = useState<string | null>(null);
+  const recentTikiTakaIdsRef = useRef<string[]>([initialStoryBootstrap.initialTikiTaka.id]);
+  const [whisper, setWhisper] = useState<string>(initialStoryBootstrap.initialTikiTaka.textKo);
+  const activeZoneRef = useRef<HanokZoneId>(activeZone);
+  const manualWeatherPreviewRef = useRef<WeatherKind | null>(manualWeatherPreview);
+  activeZoneRef.current = activeZone;
+  manualWeatherPreviewRef.current = manualWeatherPreview;
 
   const displayWeather = getDisplayWeather(realWeather, manualWeatherPreview);
+
+  const pickNextTikiTakaWhisper = useCallback(
+    (params: {
+      readonly zoneId: HanokZoneId;
+      readonly weather: WeatherKind;
+      readonly friendId?: V5TikiTakaFriendId;
+    }): string => {
+      tikiTakaSeedRef.current += 1;
+      const result = getSituationalTikiTaka({
+        timeOfDay: resolveTimeOfDayFromHour(new Date().getHours()),
+        weather: params.weather,
+        zoneId: params.zoneId,
+        friendId: params.friendId,
+        memoryTags: saveState.storyTags,
+        recentIds: recentTikiTakaIdsRef.current,
+        seed: tikiTakaSeedRef.current,
+      });
+      recentTikiTakaIdsRef.current = [...recentTikiTakaIdsRef.current.slice(-7), result.id];
+      return result.textKo;
+    },
+    [saveState.storyTags],
+  );
 
   // M-1: Hoisted Hanok audio lifecycle — BGM & weather stems keep playing across sheet close & room walks,
   // and dispose cleanly ONLY when unmounting HanokEstateScreen (e.g. returning to Classic mode).
@@ -318,12 +362,21 @@ export function HanokEstateScreen({
     if (!weatherCoords) return;
     let alive = true;
     void fetchRealWeather(weatherCoords, fetchWeatherImpl, { cachedKind: realWeather }).then((res) => {
-      if (alive) setRealWeather(res.kind);
+      if (!alive) return;
+      setRealWeather(res.kind);
+      if (manualWeatherPreviewRef.current === null && res.kind !== realWeather) {
+        setWhisper(
+          pickNextTikiTakaWhisper({
+            zoneId: activeZoneRef.current,
+            weather: res.kind,
+          }),
+        );
+      }
     });
     return () => {
       alive = false;
     };
-  }, [fetchWeatherImpl, realWeather, weatherCoords]);
+  }, [fetchWeatherImpl, pickNextTikiTakaWhisper, realWeather, weatherCoords]);
 
   const updateSaveState = useCallback(
     (updater: (prev: V5SaveState) => V5SaveState) => {
@@ -374,13 +427,18 @@ export function HanokEstateScreen({
         setActiveZone(outcome.activeZone);
         setTactileBursts([]);
         setPondRipples([]);
-        setWhisper(null);
+        setWhisper(
+          pickNextTikiTakaWhisper({
+            zoneId: outcome.activeZone,
+            weather: displayWeather,
+          }),
+        );
         onZoneChange?.(outcome.activeZone);
       } else {
         setFloorplanOpen(false);
       }
     },
-    [activeZone, entitlements, onZoneChange],
+    [activeZone, displayWeather, entitlements, onZoneChange, pickNextTikiTakaWhisper],
   );
 
   const handleStep = useCallback(
@@ -457,13 +515,7 @@ export function HanokEstateScreen({
         ? 10
         : Math.max(24, Math.round((groundAnchorY - stageTopAllowance) * 0.42));
 
-  const zoneWhisper =
-    whisper ??
-    (currentSpec.id === 'jars'
-      ? HANOK_LEXICON.jarsDefaultHint
-      : currentSpec.id === 'pond'
-        ? HANOK_LEXICON.pondDefaultHint
-        : formatZoneDefaultWhisper(currentSpec.labelKo));
+  const zoneWhisper = whisper;
 
   const renderZoneBottomAction = (zone: HanokZoneSpec): ReactNode => {
     // When a fullscreen dimmed modal is open, keep underlying interactive cards unmounted -> 0px CTA bleed-through!
@@ -582,11 +634,14 @@ export function HanokEstateScreen({
           isEating={isCharacterEating}
           eatTriggerSeq={eatTriggerSeq}
           onPet={() => {
-            petSeqRef.current += 1;
+            const ownerFriend: V5TikiTakaFriendId =
+              zone.owner === 'bobusang' ? 'mongmang' : zone.owner;
             setWhisper(
-              petSeqRef.current === 1
-                ? HANOK_LEXICON.petWhisper
-                : pickRotatingMotionWhisper(LIVING_MOTION_COPY.petWhispers, petSeqRef.current),
+              pickNextTikiTakaWhisper({
+                zoneId: zone.id,
+                weather: displayWeather,
+                friendId: ownerFriend,
+              }),
             );
           }}
           onBrush={() => {
@@ -784,7 +839,15 @@ export function HanokEstateScreen({
                   accessibilityLabel={formatWeatherDialA11y(item.labelKo)}
                   accessibilityState={{ selected }}
                   hitSlop={4}
-                  onPress={() => setManualWeatherPreview(item.id)}
+                  onPress={() => {
+                    setManualWeatherPreview(item.id);
+                    setWhisper(
+                      pickNextTikiTakaWhisper({
+                        zoneId: activeZone,
+                        weather: item.id,
+                      }),
+                    );
+                  }}
                   style={[styles.weatherChip, selected && styles.weatherChipActive]}
                 >
                   <Text
