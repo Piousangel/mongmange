@@ -8,6 +8,15 @@ const { renderToStaticMarkup } = createRequire(import.meta.url)('react-dom/serve
   renderToStaticMarkup: (element: React.ReactElement) => string;
 };
 
+vi.mock('../src/audio/v5BgmRegistry', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../src/audio/v5BgmRegistry')>();
+  return {
+    ...actual,
+    playBgmTrack: vi.fn(async () => true),
+    stopBgmTrack: vi.fn(() => true),
+  };
+});
+
 vi.mock('../src/audio/v5FoleyRegistry', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../src/audio/v5FoleyRegistry')>();
   return {
@@ -165,9 +174,9 @@ describe('v5.0 Task 7 — Sarang Study Desk, Audio Mixer Stub, Routine Plaque & 
       }),
     );
     expect(html).toContain('data-testid="audio-mixer-sheet"');
-    // M-03: All 6 BGM tracks rendered (no .slice(0,4) truncation) + 4-channel volume/mute UI wired
-    expect(html).toContain('data-testid="mixer-bgm-bamboo_mist_flute"');
-    expect(html).toContain('data-testid="mixer-bgm-moonlight_pond_echo"');
+    // M-03: All 6 canon BGM tracks rendered (no .slice(0,4) truncation) + 4-channel volume/mute UI wired
+    expect(html).toContain('data-testid="mixer-bgm-bgm_05_backyard_bamboo"');
+    expect(html).toContain('data-testid="mixer-bgm-bgm_06_moonlight_feast"');
     expect(html).toContain('data-testid="mixer-channel-bgm"');
     expect(html).toContain('data-testid="mixer-channel-weather"');
     expect(html).toContain('data-testid="mixer-channel-sfx"');

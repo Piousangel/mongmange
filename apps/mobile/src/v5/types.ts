@@ -91,4 +91,6 @@ export interface StoryBeat {
   readonly isSideLoop: boolean;
   readonly isFallbackRoute: boolean;
   readonly gatedAct?: 2 | 3 | 4;
+  readonly memorySealId?: string;
+  readonly outingPostcardId?: string;
 }

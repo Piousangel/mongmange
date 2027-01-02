@@ -1,7 +1,14 @@
 // v5.0 Sarang Gramophone BGM & 5-Weather Individual ASMR Volume Mixer (H-02 · M-03 · Phase 1c P1-7)
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
-import { V5_BGM_TITLES_KO } from '../../i18n/v5Copy';
+import {
+  V5_BGM_CATALOG,
+  canPlayBgmTrack,
+  getActiveBgmTrackId,
+  playBgmTrack,
+  stopBgmTrack,
+  type V5BgmTrackId,
+} from '../../audio/v5BgmRegistry';
 import {
   V5_AUDIO_CODEC,
   getMixerState,
@@ -9,7 +16,6 @@ import {
   setChannelMuted,
   setChannelVolume,
   startAmbientStem,
-  stopAllAmbientStems,
   stopAmbientStem,
   type V5AudioChannel,
   type V5MixerState,
@@ -25,11 +31,12 @@ import { getPropSource } from '../v5HanokAssets';
 import { useSafeInsetsSafe } from './safeAreaSafe';
 
 export interface V5BgmTrackSlot {
-  readonly id: string;
+  readonly id: V5BgmTrackId;
   readonly titleKo: string;
-  readonly fileName: `${string}.m4a`;
+  readonly fileName: `${V5BgmTrackId}.m4a`;
   readonly codec: typeof V5_AUDIO_CODEC;
   readonly tier: 'free' | 'season_pass';
+  readonly delivery: 'bundled' | 'cdn_on_demand';
 }
 
 export interface V5WeatherAsmrStemSlot {
@@ -39,14 +46,14 @@ export interface V5WeatherAsmrStemSlot {
   readonly codec: typeof V5_AUDIO_CODEC;
 }
 
-export const V5_BGM_TRACKS: readonly V5BgmTrackSlot[] = [
-  { id: 'hanok_morning_lofi', titleKo: V5_BGM_TITLES_KO.hanok_morning_lofi, fileName: 'hanok_morning_lofi.m4a', codec: V5_AUDIO_CODEC, tier: 'free' },
-  { id: 'eaves_sunlight_guitar', titleKo: V5_BGM_TITLES_KO.eaves_sunlight_guitar, fileName: 'eaves_sunlight_guitar.m4a', codec: V5_AUDIO_CODEC, tier: 'free' },
-  { id: 'sarang_lamp_piano', titleKo: V5_BGM_TITLES_KO.sarang_lamp_piano, fileName: 'sarang_lamp_piano.m4a', codec: V5_AUDIO_CODEC, tier: 'free' },
-  { id: 'winter_ondol_waltz', titleKo: V5_BGM_TITLES_KO.winter_ondol_waltz, fileName: 'winter_ondol_waltz.m4a', codec: V5_AUDIO_CODEC, tier: 'season_pass' },
-  { id: 'bamboo_mist_flute', titleKo: V5_BGM_TITLES_KO.bamboo_mist_flute, fileName: 'bamboo_mist_flute.m4a', codec: V5_AUDIO_CODEC, tier: 'season_pass' },
-  { id: 'moonlight_pond_echo', titleKo: V5_BGM_TITLES_KO.moonlight_pond_echo, fileName: 'moonlight_pond_echo.m4a', codec: V5_AUDIO_CODEC, tier: 'season_pass' },
-] as const;
+export const V5_BGM_TRACKS: readonly V5BgmTrackSlot[] = V5_BGM_CATALOG.map((track) => ({
+  id: track.id,
+  titleKo: track.titleKo,
+  fileName: track.fileName,
+  codec: track.codec,
+  tier: track.tier,
+  delivery: track.delivery,
+}));
 
 export const V5_WEATHER_ASMR_STEMS: readonly V5WeatherAsmrStemSlot[] = [
   { id: 'clear', labelKo: HANOK_LEXICON.weatherClear, fileName: 'asmr_clear_birds.m4a', codec: V5_AUDIO_CODEC },
@@ -80,17 +87,24 @@ export function toggleWeatherAsmrStem(
 
 export interface AudioMixerSheetProps {
   readonly entitlements: EntitlementState;
+  readonly selectedTrackId?: V5BgmTrackId | null;
+  readonly onSelectTrack?: (trackId: V5BgmTrackId | null) => void;
   readonly initialWeatherStems?: readonly WeatherKind[];
   readonly onChangeWeatherStems?: (stems: readonly WeatherKind[]) => void;
 }
 
 export function AudioMixerSheet({
   entitlements,
+  selectedTrackId: controlledTrackId,
+  onSelectTrack,
   initialWeatherStems = ['clear'],
   onChangeWeatherStems,
 }: AudioMixerSheetProps) {
   const insets = useSafeInsetsSafe();
-  const [selectedTrackId, setSelectedTrackId] = useState<string>(V5_BGM_TRACKS[0]!.id);
+  const [internalTrackId, setInternalTrackId] = useState<V5BgmTrackId | null>(() =>
+    getActiveBgmTrackId(),
+  );
+  const selectedTrackId = controlledTrackId !== undefined ? controlledTrackId : internalTrackId;
   const [activeStems, setActiveStems] = useState<readonly WeatherKind[]>(initialWeatherStems);
   const [stemVolumes, setStemVolumes] = useState<Record<WeatherKind, number>>({
     clear: 0.7,
@@ -101,20 +115,39 @@ export function AudioMixerSheet({
   });
   const [mixer, setMixer] = useState<V5MixerState>(() => getMixerState());
 
-  // Clean up all continuous ambient stems on unmount (H-02)
-  useEffect(() => {
-    return () => {
-      stopAllAmbientStems();
-    };
-  }, []);
+  // Persistent audio lifecycle (M-1): closing the sheet does NOT stop BGM or ambient stems.
+  // Automatic cleanup is hoisted to HanokEstateScreen unmount; users may stop explicitly below.
+  const handleStopTrack = useCallback(() => {
+    void playFoley('soft_wool_pat', { loop: false });
+    if (onSelectTrack) {
+      onSelectTrack(null);
+      return;
+    }
+    stopBgmTrack();
+    setInternalTrackId(null);
+  }, [onSelectTrack]);
 
   const handleSelectTrack = useCallback(
     (track: V5BgmTrackSlot) => {
-      if (track.tier === 'season_pass' && !entitlements.hasFullBgmCatalog) return;
+      if (!canPlayBgmTrack(track.id, entitlements)) return;
       void playFoley('wind_chime_brass', { loop: false });
-      setSelectedTrackId(track.id);
+      if (selectedTrackId === track.id) {
+        if (onSelectTrack) {
+          onSelectTrack(null);
+        } else {
+          stopBgmTrack();
+          setInternalTrackId(null);
+        }
+        return;
+      }
+      if (onSelectTrack) {
+        onSelectTrack(track.id);
+        return;
+      }
+      setInternalTrackId(track.id);
+      void playBgmTrack(track.id, entitlements);
     },
-    [entitlements.hasFullBgmCatalog],
+    [entitlements, onSelectTrack, selectedTrackId],
   );
 
   const handleToggleStem = useCallback(
@@ -151,10 +184,12 @@ export function AudioMixerSheet({
     setMixer(setChannelVolume(channel, Math.round((current.volume + delta) * 10) / 10));
   }, []);
 
+  const passBadgeLabel = HANOK_LEXICON.passBadgeSuffix.replace(/^[\s·]+/, '');
+
   return (
     <View
       testID="audio-mixer-sheet"
-      style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 16) }]}
+      style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, 14) }]}
     >
       <View style={styles.headerRow}>
         <Image
@@ -183,7 +218,31 @@ export function AudioMixerSheet({
         </View>
       </View>
 
-      {/* Compact 2-column grid displays all 6 BGM tracks with zero vertical truncation */}
+      {/* Compact 2-column grid displays all 6 BGM tracks with explicit stop control (M-1) */}
+      <View style={styles.bgmHeaderRow}>
+        <Text
+          style={styles.sectionHeading}
+          textBreakStrategy="balanced"
+          lineBreakStrategyIOS="hangul-word"
+        >
+          {HANOK_LEXICON.mixerBgmSectionTitle}
+        </Text>
+        {selectedTrackId !== null && (
+          <Pressable
+            testID="mixer-bgm-stop"
+            accessibilityRole="button"
+            accessibilityLabel={HANOK_LEXICON.mixerBgmStopA11y}
+            hitSlop={5}
+            onPress={handleStopTrack}
+            style={styles.bgmStopBtn}
+          >
+            <Text style={styles.bgmStopBtnText} maxFontSizeMultiplier={1.25}>
+              {HANOK_LEXICON.mixerBgmStopLabel}
+            </Text>
+          </Pressable>
+        )}
+      </View>
+
       <View style={styles.bgmGrid}>
         {V5_BGM_TRACKS.map((track) => {
           const locked = track.tier === 'season_pass' && !entitlements.hasFullBgmCatalog;
@@ -193,7 +252,9 @@ export function AudioMixerSheet({
               key={track.id}
               testID={`mixer-bgm-${track.id}`}
               accessibilityRole="button"
-              accessibilityLabel={track.titleKo}
+              accessibilityLabel={
+                locked ? `${track.titleKo}${HANOK_LEXICON.passBadgeSuffix}` : track.titleKo
+              }
               accessibilityState={{ selected: active, disabled: locked }}
               hitSlop={4}
               onPress={() => handleSelectTrack(track)}
@@ -201,13 +262,21 @@ export function AudioMixerSheet({
             >
               <Text
                 style={[styles.rowText, active && styles.rowTextActive, locked && styles.rowTextLocked]}
-                maxFontSizeMultiplier={1.3}
+                maxFontSizeMultiplier={1.25}
                 textBreakStrategy="balanced"
                 lineBreakStrategyIOS="hangul-word"
               >
                 {track.titleKo}
-                {locked ? HANOK_LEXICON.passBadgeSuffix : ''}
               </Text>
+              {locked ? (
+                <Text
+                  testID={`mixer-bgm-pass-badge-${track.id}`}
+                  style={styles.passBadgeText}
+                  maxFontSizeMultiplier={1.2}
+                >
+                  {passBadgeLabel}
+                </Text>
+              ) : null}
             </Pressable>
           );
         })}
@@ -327,57 +396,80 @@ export function AudioMixerSheet({
 const styles = StyleSheet.create({
   sheet: {
     width: '100%',
-    paddingTop: 12,
-    paddingHorizontal: 14,
+    paddingTop: 10,
+    paddingHorizontal: 12,
     borderRadius: 16,
     backgroundColor: '#FBF6EC',
     borderWidth: 1,
     borderColor: 'rgba(139, 104, 71, 0.3)',
-    gap: 10,
+    gap: 6,
   },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 10,
+    gap: 8,
   },
   gramophoneImage: {
-    width: 44,
-    height: 44,
+    width: 36,
+    height: 36,
   },
   headerTextWrap: {
     flex: 1,
-    gap: 2,
+    gap: 1,
   },
   title: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '700',
     color: '#3B2B1B',
   },
   subtitle: {
-    fontSize: 12,
-    lineHeight: 17,
+    fontSize: 11,
+    lineHeight: 15,
     color: '#5C4430',
   },
   sectionHeading: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '700',
     color: '#4A3623',
+  },
+  bgmHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  bgmStopBtn: {
+    minHeight: 34,
+    paddingHorizontal: 10,
+    borderRadius: 8,
+    backgroundColor: '#EFE4D0',
+    borderWidth: 1,
+    borderColor: '#9A744F',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  bgmStopBtnText: {
+    fontSize: 11.5,
+    fontWeight: '600',
+    color: '#3B2B1B',
   },
   bgmGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: 6,
+    justifyContent: 'space-between',
+    gap: 5,
   },
   bgmCell: {
-    width: '48%',
-    minHeight: 44,
-    paddingHorizontal: 10,
-    paddingVertical: 6,
+    width: '48.8%',
+    minHeight: 38,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
     borderRadius: 10,
     backgroundColor: '#F3EAD9',
     borderWidth: 1,
     borderColor: 'rgba(139, 104, 71, 0.25)',
     justifyContent: 'center',
+    gap: 1,
   },
   rowBtnActive: {
     backgroundColor: '#5B4028',
@@ -388,7 +480,8 @@ const styles = StyleSheet.create({
     borderColor: '#B6A48E',
   },
   rowText: {
-    fontSize: 12,
+    fontSize: 11.5,
+    lineHeight: 15,
     fontWeight: '600',
     color: '#3B2B1B',
   },
@@ -398,8 +491,14 @@ const styles = StyleSheet.create({
   rowTextLocked: {
     color: '#584533',
   },
+  passBadgeText: {
+    fontSize: 10,
+    lineHeight: 13,
+    fontWeight: '700',
+    color: '#6E553E',
+  },
   stemVolumeSection: {
-    gap: 6,
+    gap: 4,
     paddingTop: 4,
     borderTopWidth: 1,
     borderTopColor: 'rgba(139, 104, 71, 0.2)',
@@ -407,13 +506,13 @@ const styles = StyleSheet.create({
   stemVolRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
+    gap: 5,
   },
   stemToggleBtn: {
-    minWidth: 78,
-    minHeight: 44,
+    minWidth: 74,
+    minHeight: 36,
     paddingHorizontal: 8,
-    borderRadius: 10,
+    borderRadius: 9,
     borderWidth: 1,
     borderColor: 'rgba(139, 104, 71, 0.35)',
     backgroundColor: '#FBF6EC',
@@ -434,7 +533,7 @@ const styles = StyleSheet.create({
   },
   sliderTrack: {
     flex: 1,
-    height: 8,
+    height: 7,
     borderRadius: 4,
     backgroundColor: '#E4D8C5',
     overflow: 'hidden',
@@ -445,8 +544,8 @@ const styles = StyleSheet.create({
     backgroundColor: '#7A5638',
   },
   channelList: {
-    gap: 6,
-    paddingTop: 6,
+    gap: 4,
+    paddingTop: 4,
     borderTopWidth: 1,
     borderTopColor: 'rgba(139, 104, 71, 0.2)',
   },
@@ -454,10 +553,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 6,
+    gap: 5,
   },
   channelLabel: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '600',
     color: '#4A3623',
     flexShrink: 1,
@@ -465,11 +564,11 @@ const styles = StyleSheet.create({
   channelControls: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 4,
   },
   miniVolBtn: {
-    minWidth: 44,
-    minHeight: 44,
+    minWidth: 38,
+    minHeight: 36,
     borderRadius: 8,
     backgroundColor: '#EFE4D0',
     borderWidth: 1,
@@ -478,7 +577,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   volBtnText: {
-    fontSize: 15,
+    fontSize: 14,
     fontWeight: '700',
     color: '#3B2B1B',
   },
@@ -490,7 +589,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   muteBtn: {
-    minHeight: 44,
+    minHeight: 36,
     paddingHorizontal: 10,
     borderRadius: 8,
     backgroundColor: '#5B4028',
@@ -503,7 +602,7 @@ const styles = StyleSheet.create({
     borderColor: '#B6A48E',
   },
   muteBtnText: {
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: '600',
     color: '#FBF6EC',
   },

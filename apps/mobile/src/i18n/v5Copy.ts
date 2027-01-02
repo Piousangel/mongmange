@@ -72,6 +72,9 @@ export const HANOK_LEXICON = {
   passBadgeSuffix: ' · 패스',
   mixerMultiHint: '날씨 소리 여러 개를 함께 섞어 들을 수 있어요',
   mixerSingleHint: '기본 음악 3곡과 날씨 소리 1가지를 들을 수 있어요',
+  mixerBgmSectionTitle: '한옥 배경음악',
+  mixerBgmStopLabel: '음악 멈추기',
+  mixerBgmStopA11y: '배경음악 멈추기',
   mixerWeatherSectionTitle: '날씨 소리 개별 볼륨',
   mixerChannelSectionTitle: '채널 소리 조절',
   floorplanOpenLabel: '평면도',
@@ -142,6 +145,7 @@ export const HANOK_LEXICON = {
   v5HanokEntryA11y: '7구역 한옥 온채로 들어가기',
   v5BackToClassicLabel: '돌아가기',
   v5BackToClassicA11y: '이전 화면으로 돌아가기',
+  outingPostcardHeading: '대문 나들이 엽서',
 } as const;
 
 export const LEGACY_TERM_REPLACEMENTS: ReadonlyArray<readonly [RegExp, string]> = [
@@ -159,8 +163,24 @@ export const LEGACY_TERM_REPLACEMENTS: ReadonlyArray<readonly [RegExp, string]> 
   [/보자기\s*여정/g, HANOK_LEXICON.outingJourney],
 ];
 
+export function hasKoreanBatchim(word: string): boolean {
+  const trimmed = word.trim();
+  if (!trimmed) return false;
+  const code = trimmed.charCodeAt(trimmed.length - 1);
+  if (code < 0xac00 || code > 0xd7a3) return false;
+  return (code - 0xac00) % 28 !== 0;
+}
+
+export function withKoreanParticle(
+  word: string,
+  withBatchim: string,
+  withoutBatchim: string,
+): string {
+  return `${word}${hasKoreanBatchim(word) ? withBatchim : withoutBatchim}`;
+}
+
 export function formatKeyPreviewDescription(zoneLabelKo: string): string {
-  return `${zoneLabelKo}은 ₩4,900 한옥 온채 열쇠로 평생 열어 둘 수 있어요.`;
+  return `${withKoreanParticle(zoneLabelKo, '은', '는')} ₩4,900 한옥 온채 열쇠로 평생 열어 둘 수 있어요.`;
 }
 
 export function formatZoneFloorplanA11y(zoneLabelKo: string, unlocked: boolean): string {
@@ -289,12 +309,12 @@ export const V5_PERSIMMON_STAGE_LABELS_KO = {
 } as const;
 
 export const V5_BGM_TITLES_KO = {
-  hanok_morning_lofi: '아침 대청마루 로파이',
-  eaves_sunlight_guitar: '처마 끝 햇살 기타',
-  sarang_lamp_piano: '사랑방 등불 피아노',
-  winter_ondol_waltz: '겨울 아궁이 왈츠',
-  bamboo_mist_flute: '대숲 물안개 산책',
-  moonlight_pond_echo: '달빛 연못 잔향',
+  bgm_01_daecheong_morning: '대청마루 아침 햇살',
+  bgm_02_eaves_rain_tea: '처마 끝 빗소리와 유자차',
+  bgm_03_sarangbang_focus: '사랑방 등불 집중 시간',
+  bgm_04_agungi_winter_hearth: '겨울 아궁이 온돌 밤',
+  bgm_05_backyard_bamboo: '뒤뜰 대나무 바람과 연못',
+  bgm_06_moonlight_feast: '달빛 한옥의 밤',
 } as const;
 
 export const V5_FIXED_ROUTINE_LABELS_KO = {
@@ -302,6 +322,69 @@ export const V5_FIXED_ROUTINE_LABELS_KO = {
   open_window: '창문 열어 환기하기',
   short_walk: '잠깐 바깥 바람 쐬기',
   mind_line: '마음 한 줄 남기기',
+} as const;
+
+export const V5_PHASE2_SEALS_COPY_KO = {
+  seal_13_hotteok_steam: {
+    titleKo: '호떡 김',
+    motifKo: '김이 모락모락 오르는 따뜻한 호떡',
+    albumLineKo: `따끈한 호떡 김이 모락모락 오르자, 눈 내리는 마루 끝에서 ${M_KO}랑 도톨령이 나란히 고소한 향기를 나눠 맡았어.`,
+  },
+  seal_14_velvet_ribbon: {
+    titleKo: '매듭 리본',
+    motifKo: '왼쪽 귀가 접힌 토끼 실루엣과 리본 매듭',
+    albumLineKo: '달콤한 알맹이보다 포근히 감긴 폭솜이 더 좋았나 봐. 리본 매듭 풀릴 때까지 마루가 고소한 냄새로 가득했어.',
+  },
+  seal_15_chestnut_acorn: {
+    titleKo: '밤색 도토리',
+    motifKo: '벚꽃잎 두 장이 감싸고 있는 밤색 손뜨개 도토리 모자',
+    albumLineKo: '도톨령 모자에서 꽃잎이랑 쪽지가 우르르 쏟아졌는데도, 졸구는 눈도 안 뜨고 꽃잎 이불 덮고 그대로 잠들었어.',
+  },
+  seal_16_warm_teacup: {
+    titleKo: '따끈한 찻잔',
+    motifKo: '물결 김이 피어오르는 둥근 찻잔',
+    albumLineKo: '김 모락모락 나는 찻잔 옆 한 뼘 자리를 두고 슬쩍슬쩍 밀어내더니, 결국 볼을 맞대고 나란히 녹아 버렸네.',
+  },
+  seal_17_cozy_blanket_hill: {
+    titleKo: '포근한 이불산',
+    motifKo: '초승달 아래 둥근 이불 언덕 속 잠든 친구',
+    albumLineKo: '아침 종소리가 울려도 이불 언덕이 너무 무거웠나 봐. 깨우러 갔던 폭솜까지 쏙 들어가서 귀 끝만 빼꼼 나왔어.',
+  },
+  seal_18_five_star_tangerine: {
+    titleKo: '다섯 별 귤탑',
+    motifKo: '작은 별 아래 차곡차곡 쌓인 다섯 개의 귤탑',
+    albumLineKo: '작은 재채기 한 번에 다섯 친구가 떼구르르 굴렀는데, 맨 위 귤 하나만 도톨령 모자에 쏙 들어갔지 뭐야. 서른 날의 웃음이 한가득이야.',
+  },
+} as const;
+
+export const V5_PHASE2_POSTCARDS_COPY_KO = {
+  postcard_day10_ondol_hotteok: {
+    titleKo: '겨울 마루 호떡 나들이',
+    captionKo: `눈 내리는 겨울 대청마루 끝에서 따끈한 호떡을 사이에 둔 ${M_KO}와 도톨령`,
+  },
+  postcard_day14_velvet_ribbon_gate: {
+    titleKo: '벨벳 리본 달콤 나들이',
+    captionKo: `눈 쌓인 돌담길 대문 앞에서 리본 보자기를 멘 폭솜과 나란히 걷는 ${M_KO}`,
+  },
+  postcard_day18_spring_cherry_wall: {
+    titleKo: '봄 벚꽃 담장 나들이',
+    captionKo: '벚꽃잎이 흩날리는 한옥 흙담길에서 코끝에 꽃잎을 얹은 졸구와 도톨령',
+  },
+  postcard_day30_moonlight_banquet: {
+    titleKo: '서른 날 달빛 잔치',
+    captionKo: '보름달과 한지등 아래 다섯 친구가 귤 바구니를 둘러싸고 모인 서른 날의 잔치',
+  },
+} as const;
+
+export const V5_DEFERRED_POSTCARDS_COPY_KO = {
+  postcard_day21_yuja_tea_warmth: {
+    titleKo: '유자차 온기 나들이',
+    fallbackCaptionKo: '따끈한 찻잔 기억 도장이 먼저 도착했어요. 나들이 엽서는 다음 이야기에서 이어서 열려요.',
+  },
+  postcard_day25_mist_pond_morning: {
+    titleKo: '안개 아침 연못 나들이',
+    fallbackCaptionKo: '포근한 이불산 기억 도장이 먼저 도착했어요. 나들이 엽서는 다음 이야기에서 이어서 열려요.',
+  },
 } as const;
 
 export interface V5StoryBeatCopy {
@@ -338,7 +421,7 @@ export const V5_STORY_BEATS_COPY: readonly V5StoryBeatCopy[] = [
     speaker: V5_HERO_ID,
     titleKo: '일곱째 날의 작은 잔치',
     buildBodyKo: (tags) =>
-      `${V5_COMPANION_NAMES_KO[tags.closestFriend]}가 ${V5_SNACK_NAMES_KO[tags.favoriteSnack]}을 들고 대청마루에 둘러앉았어요. 첫 일주일의 온기가 한옥 가득 퍼져요.`,
+      `${withKoreanParticle(V5_COMPANION_NAMES_KO[tags.closestFriend], '이', '가')} ${withKoreanParticle(V5_SNACK_NAMES_KO[tags.favoriteSnack], '을', '를')} 들고 대청마루에 둘러앉았어요.\n첫 일주일의 온기가 한옥 가득 퍼져요.`,
   },
   staticStoryCopy(8, 2, 'sarang', 'jolgu', '먼지 털어낸 사랑방 축음기', '졸구가 사랑방 구석에서 낡은 축음기를 꺼내 바늘을 얹었어요. 잔잔한 음악과 함께 오래된 편지 한 귀퉁이가 떨어졌어요.'),
   staticStoryCopy(9, 2, 'sarang', 'jolgu', '첫 번째 편지 조각', '집중 책상 위 모래시계가 다 흐르자 첫 번째 편지 조각이 맞춰졌어요. 이 한옥이 예전엔 다섯 친구의 아지트였대요.'),
@@ -349,7 +432,7 @@ export const V5_STORY_BEATS_COPY: readonly V5StoryBeatCopy[] = [
     speaker: 'jolgu',
     titleKo: '두 번째 편지와 좋아하는 간식',
     buildBodyKo: (tags) =>
-      `${V5_COMPANION_NAMES_KO[tags.closestFriend]}가 챙겨 온 ${V5_SNACK_NAMES_KO[tags.favoriteSnack]} 향기 사이로 두 번째 편지가 열렸어요. ${V5_WEATHER_MOODS_KO[tags.favoriteWeather]}에 다시 모이자는 약속이 적혀 있어요.`,
+      `${withKoreanParticle(V5_COMPANION_NAMES_KO[tags.closestFriend], '이', '가')} 챙겨 온 ${V5_SNACK_NAMES_KO[tags.favoriteSnack]} 향기 사이로 두 번째 편지가 열렸어요.\n${V5_WEATHER_MOODS_KO[tags.favoriteWeather]}에 다시 모이자는 약속이 적혀 있어요.`,
   },
   staticStoryCopy(11, 2, 'kitchen', 'poksom', '아궁이 불꽃과 옛 주전자', '폭솜이 아궁이에 장작을 넣다 낡은 주전자 밑에서 작은 열쇠 무늬를 찾았어요. 따뜻한 차 한 잔과 함께 기억이 더 선명해져요.'),
   staticStoryCopy(12, 2, 'sarang', 'jolgu', '세 번째 편지 조각', '사랑방 이야기책 갈피에서 세 번째 편지 조각이 나왔어요. 다섯 친구가 함께 심은 유자나무 이야기가 담겨 있어요.'),
@@ -368,7 +451,7 @@ export const V5_STORY_BEATS_COPY: readonly V5StoryBeatCopy[] = [
     speaker: 'poksom',
     titleKo: '시그니처 간식 첫 시식',
     buildBodyKo: (tags) =>
-      `${V5_SNACK_NAMES_KO[tags.favoriteSnack]} 곁에 새 유자 곶감 간식상이 차려졌어요. ${V5_COMPANION_NAMES_KO[tags.closestFriend]}가 환하게 웃으며 엄지를 치켜세워요.`,
+      `${V5_SNACK_NAMES_KO[tags.favoriteSnack]} 곁에 새 유자 곶감 간식상이 차려졌어요.\n${withKoreanParticle(V5_COMPANION_NAMES_KO[tags.closestFriend], '이', '가')} 환하게 웃으며 엄지를 치켜세워요.`,
   },
   staticStoryCopy(22, 4, 'pond', V5_HERO_ID, '처음 열린 뒤뜰 연못길', '장독대 너머 쪽문이 열리며 대나무와 고요한 연못이 모습을 드러냈어요. 수면에 손끝을 대면 동그란 물결이 번져요.'),
   staticStoryCopy(23, 4, 'pond', 'dotolryeong', '물안개와 반딧불이의 저녁', '뒤뜰 연못 위로 옅은 물안개가 흐르며 작은 불빛이 하나둘 떠올랐어요. 안개 낀 저녁엔 먼 길손이 찾아온대요.'),
@@ -385,7 +468,7 @@ export const V5_STORY_BEATS_COPY: readonly V5StoryBeatCopy[] = [
     speaker: V5_HERO_ID,
     titleKo: '서른째 날의 달빛 잔치',
     buildBodyKo: (tags) =>
-      `${V5_WEATHER_MOODS_KO[tags.favoriteWeather]}의 기억을 안고 ${V5_COMPANION_NAMES_KO[tags.closestFriend]}와 ${V5_SNACK_NAMES_KO[tags.favoriteSnack]}을 나누며 달빛 잔치를 열었어요. 꺼져 있던 한옥이 이제 우리의 따뜻한 집이 되었어요.`,
+      `${V5_WEATHER_MOODS_KO[tags.favoriteWeather]}의 기억을 안고 ${withKoreanParticle(V5_COMPANION_NAMES_KO[tags.closestFriend], '과', '와')} ${withKoreanParticle(V5_SNACK_NAMES_KO[tags.favoriteSnack], '을', '를')} 나누며 달빛 잔치를 열었어요.\n꺼져 있던 한옥이 이제 우리의 따뜻한 집이 되었어요.`,
   },
 ];
 
@@ -407,7 +490,7 @@ export const V5_ACT1_SIDE_LOOPS_COPY: readonly V5StoryBeatCopy[] = [
     speaker: V5_HERO_ID,
     titleKo: '대청마루의 평온한 오후',
     buildBodyKo: (tags) =>
-      `${V5_COMPANION_NAMES_KO[tags.closestFriend]}가 ${V5_SNACK_NAMES_KO[tags.favoriteSnack]}을 나눠 먹자며 마루에 앉았어요. 오늘도 한옥은 서두르지 않고 따뜻하게 흘러가요.`,
+      `${withKoreanParticle(V5_COMPANION_NAMES_KO[tags.closestFriend], '이', '가')} ${withKoreanParticle(V5_SNACK_NAMES_KO[tags.favoriteSnack], '을', '를')} 나눠 먹자며 마루에 앉았어요.\n오늘도 한옥은 서두르지 않고 따뜻하게 흘러가요.`,
   },
   {
     day: 7,

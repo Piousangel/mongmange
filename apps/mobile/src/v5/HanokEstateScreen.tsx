@@ -16,6 +16,14 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import {
+  canPlayBgmTrack,
+  getActiveBgmTrackId,
+  playBgmTrack,
+  stopBgmTrack,
+  type V5BgmTrackId,
+} from '../audio/v5BgmRegistry';
+import { stopAllAmbientStems } from '../audio/v5FoleyRegistry';
+import {
   V5_COMPANION_NAMES_KO,
   V5_SNACK_NAMES_KO,
   V5_WEATHER_MOODS_KO,
@@ -62,6 +70,10 @@ import {
   getZoneGroundAnchorRatio,
   getZoneWeatherWindowRect,
 } from './v5HanokAssets';
+import {
+  getPhase2SealByDay,
+  resolvePostcardVisualForDay,
+} from './v5Phase2Assets';
 import type { V5QaFocusPanel } from './v5QaDeepLink';
 
 type ActiveModalSheet = 'none' | 'sirutteok' | 'routine' | 'mixer' | 'story';
@@ -79,6 +91,30 @@ function resolveInitialSheet(panel: V5QaFocusPanel): ActiveModalSheet {
     return panel;
   }
   return 'none';
+}
+
+/**
+ * Releases persistent Hanok BGM & ambient weather stems when leaving HanokEstateScreen (M-1).
+ */
+export function disposeHanokEstateAudio(): void {
+  stopBgmTrack();
+  stopAllAmbientStems();
+}
+
+/**
+ * Ensures any visible milestone story beat's memorySealId is consistently recorded in `state.stamps`
+ * as soon as the story modal opens, while ignoring Act I side-loops and avoiding redundant copies (L-2).
+ */
+export function syncVisibleStoryBeatSeal(
+  state: V5SaveState,
+  beat: StoryBeat | null,
+): V5SaveState {
+  if (!beat || beat.isSideLoop || !beat.memorySealId) return state;
+  if (state.stamps.includes(beat.memorySealId)) return state;
+  return {
+    ...state,
+    stamps: [...state.stamps, beat.memorySealId],
+  };
 }
 
 export interface HanokEstateScreenProps {
@@ -129,16 +165,43 @@ export function HanokEstateScreen({
   const [doorActive, setDoorActive] = useState(false);
   const [realWeather, setRealWeather] = useState<WeatherKind>(initialWeather);
   const [manualWeatherPreview, setManualWeatherPreview] = useState<WeatherKind | null>(null);
-  const [saveState, setSaveState] = useState<V5SaveState>(
-    () => initialState ?? loadOrMigrateV5State(storage),
+  const [selectedBgmTrackId, setSelectedBgmTrackId] = useState<V5BgmTrackId | null>(() =>
+    getActiveBgmTrackId(),
   );
-  const [activeStoryBeat, setActiveStoryBeat] = useState<StoryBeat | null>(() => {
-    const initialSeed = initialState ?? loadOrMigrateV5State(storage);
-    return advanceStory(initialSeed, Date.now(), entitlements).beat;
+  const [activeWeatherStems, setActiveWeatherStems] = useState<readonly WeatherKind[]>(() => [
+    initialWeather,
+  ]);
+  const [initialStoryBootstrap] = useState(() => {
+    const seed = initialState ?? loadOrMigrateV5State(storage);
+    const beat = advanceStory(seed, Date.now(), entitlements).beat;
+    const syncedSeed =
+      resolveInitialSheet(initialPanel) === 'story'
+        ? syncVisibleStoryBeatSeal(seed, beat)
+        : seed;
+    return { seed: syncedSeed, beat, needsInitialStampPersist: syncedSeed !== seed };
   });
+  const [saveState, setSaveState] = useState<V5SaveState>(initialStoryBootstrap.seed);
+  const [activeStoryBeat, setActiveStoryBeat] = useState<StoryBeat | null>(
+    initialStoryBootstrap.beat,
+  );
   const [whisper, setWhisper] = useState<string | null>(null);
 
   const displayWeather = getDisplayWeather(realWeather, manualWeatherPreview);
+
+  // M-1: Hoisted Hanok audio lifecycle — BGM & weather stems keep playing across sheet close & room walks,
+  // and dispose cleanly ONLY when unmounting HanokEstateScreen (e.g. returning to Classic mode).
+  useEffect(() => {
+    return () => {
+      disposeHanokEstateAudio();
+    };
+  }, []);
+
+  // L-2: Persist initial story-modal milestone seal sync when opened directly via initialPanel='story'
+  useEffect(() => {
+    if (initialStoryBootstrap.needsInitialStampPersist && storage) {
+      saveV5State(storage, initialStoryBootstrap.seed);
+    }
+  }, [initialStoryBootstrap, storage]);
 
   // H-05: Sync keyless Open-Meteo real weather when city coordinates are provided
   useEffect(() => {
@@ -156,12 +219,32 @@ export function HanokEstateScreen({
     (updater: (prev: V5SaveState) => V5SaveState) => {
       setSaveState((prev) => {
         const next = updater(prev);
+        if (next === prev) return prev;
         if (storage) saveV5State(storage, next);
         return next;
       });
     },
     [storage],
   );
+
+  const handleSelectBgmTrack = useCallback(
+    (trackId: V5BgmTrackId | null) => {
+      if (trackId === null) {
+        stopBgmTrack();
+        setSelectedBgmTrackId(null);
+        return;
+      }
+      if (!canPlayBgmTrack(trackId, entitlements)) return;
+      setSelectedBgmTrackId(trackId);
+      void playBgmTrack(trackId, entitlements);
+    },
+    [entitlements],
+  );
+
+  const handleOpenStory = useCallback(() => {
+    updateSaveState((prev) => syncVisibleStoryBeatSeal(prev, activeStoryBeat));
+    setActiveSheet('story');
+  }, [activeStoryBeat, updateSaveState]);
 
   const navigateTo = useCallback(
     (target: HanokZoneId) => {
@@ -228,6 +311,14 @@ export function HanokEstateScreen({
   const currentSpec = getHanokZone(activeZone);
   const currentLayers = getZoneBackdropLayers(activeZone);
   const zoneWindowRect = getZoneWeatherWindowRect(activeZone, dims.width, dims.height);
+  const activeStorySeal =
+    activeStoryBeat && !activeStoryBeat.isSideLoop
+      ? getPhase2SealByDay(activeStoryBeat.day)
+      : null;
+  const activeStoryPostcard =
+    activeStoryBeat && !activeStoryBeat.isSideLoop
+      ? resolvePostcardVisualForDay(activeStoryBeat.day)
+      : null;
   const isAtWestEdge = activeZone === HANOK_ZONE_ORDER[0];
   const isAtEastEdge = activeZone === HANOK_ZONE_ORDER[HANOK_ZONE_ORDER.length - 1];
   const hasBlockingModal = floorplanOpen || activeSheet !== 'none';
@@ -345,7 +436,7 @@ export function HanokEstateScreen({
           accessibilityRole="button"
           accessibilityLabel={HANOK_LEXICON.storyAdvanceA11y}
           hitSlop={4}
-          onPress={() => setActiveSheet('story')}
+          onPress={handleOpenStory}
           style={styles.actionChip}
         >
           <Text style={styles.actionChipText} maxFontSizeMultiplier={1.4}>
@@ -417,7 +508,7 @@ export function HanokEstateScreen({
             accessibilityRole="button"
             accessibilityLabel={HANOK_LEXICON.storyAdvanceA11y}
             hitSlop={4}
-            onPress={() => setActiveSheet('story')}
+            onPress={handleOpenStory}
             style={styles.actionChip}
           >
             <Text style={styles.actionChipText} maxFontSizeMultiplier={1.35}>
@@ -643,10 +734,10 @@ export function HanokEstateScreen({
             style={[
               styles.sheetBackdrop,
               {
-                paddingTop: Math.max(insets.top, 16) + 12,
-                paddingBottom: Math.max(insets.bottom, 20) + 12,
-                paddingLeft: Math.max(insets.left, 16),
-                paddingRight: Math.max(insets.right, 16),
+                paddingTop: Math.max(insets.top, 12) + 8,
+                paddingBottom: Math.max(insets.bottom, 16) + 8,
+                paddingLeft: Math.max(insets.left, 14),
+                paddingRight: Math.max(insets.right, 14),
               },
             ]}
           >
@@ -701,6 +792,115 @@ export function HanokEstateScreen({
                 >
                   {activeStoryBeat.bodyKo}
                 </Text>
+
+                {activeStorySeal ? (
+                  <View
+                    testID={`story-memory-seal-${activeStorySeal.id}`}
+                    style={styles.storySealRow}
+                  >
+                    <Image
+                      source={activeStorySeal.source}
+                      resizeMode="contain"
+                      style={styles.storySealImage}
+                    />
+                    <View style={styles.storySealMeta}>
+                      <Text style={styles.storySealBadge} maxFontSizeMultiplier={1.3}>
+                        {HANOK_LEXICON.memorySeal}
+                      </Text>
+                      <Text
+                        style={styles.storySealTitle}
+                        textBreakStrategy="balanced"
+                        lineBreakStrategyIOS="hangul-word"
+                      >
+                        {activeStorySeal.titleKo}
+                      </Text>
+                      <Text
+                        style={styles.storySealLine}
+                        textBreakStrategy="balanced"
+                        lineBreakStrategyIOS="hangul-word"
+                      >
+                        {activeStorySeal.albumLineKo}
+                      </Text>
+                    </View>
+                  </View>
+                ) : null}
+
+                {activeStoryPostcard?.kind === 'postcard' ? (
+                  <View
+                    testID={`story-outing-postcard-${activeStoryPostcard.id}`}
+                    style={styles.storyPostcardCard}
+                  >
+                    <View
+                      testID="story-outing-postcard-frame"
+                      style={styles.storyPostcardFrame}
+                    >
+                      <Image
+                        testID="story-outing-postcard-image"
+                        source={activeStoryPostcard.source}
+                        resizeMode="contain"
+                        style={styles.storyPostcardImage}
+                      />
+                    </View>
+                    <View style={styles.storyPostcardHeaderRow}>
+                      <Text style={styles.storySealBadge} maxFontSizeMultiplier={1.25}>
+                        {HANOK_LEXICON.outingPostcardHeading}
+                      </Text>
+                      <Text
+                        style={styles.storySealTitle}
+                        maxFontSizeMultiplier={1.25}
+                        textBreakStrategy="balanced"
+                        lineBreakStrategyIOS="hangul-word"
+                      >
+                        {activeStoryPostcard.titleKo}
+                      </Text>
+                    </View>
+                    <Text
+                      style={[styles.storySealLine, styles.storyPostcardCaption]}
+                      maxFontSizeMultiplier={1.25}
+                      textBreakStrategy="balanced"
+                      lineBreakStrategyIOS="hangul-word"
+                    >
+                      {activeStoryPostcard.captionKo}
+                    </Text>
+                  </View>
+                ) : null}
+
+                {activeStoryPostcard?.kind === 'seal_preview_fallback' ? (
+                  <View
+                    testID={`story-postcard-fallback-day${activeStoryPostcard.day}`}
+                    style={styles.storyPostcardCard}
+                  >
+                    <View style={styles.storyFallbackPreviewWrap}>
+                      <Image
+                        source={activeStoryPostcard.fallbackZoneBackdrop}
+                        resizeMode="cover"
+                        style={styles.storyFallbackBackdrop}
+                      />
+                      <Image
+                        source={activeStoryPostcard.sealSource}
+                        resizeMode="contain"
+                        style={styles.storyFallbackSeal}
+                      />
+                    </View>
+                    <Text style={styles.storySealBadge} maxFontSizeMultiplier={1.3}>
+                      {HANOK_LEXICON.outingPostcardHeading}
+                    </Text>
+                    <Text
+                      style={styles.storySealTitle}
+                      textBreakStrategy="balanced"
+                      lineBreakStrategyIOS="hangul-word"
+                    >
+                      {activeStoryPostcard.titleKo}
+                    </Text>
+                    <Text
+                      style={styles.storySealLine}
+                      textBreakStrategy="balanced"
+                      lineBreakStrategyIOS="hangul-word"
+                    >
+                      {activeStoryPostcard.fallbackCaptionKo}
+                    </Text>
+                  </View>
+                ) : null}
               </ScrollView>
 
               <Pressable
@@ -726,8 +926,14 @@ export function HanokEstateScreen({
             style={[
               styles.sheetBackdropBottom,
               {
-                paddingTop: Math.max(insets.top, 20) + 12,
-                paddingBottom: Math.max(insets.bottom, 24) + 12,
+                paddingTop:
+                  activeSheet === 'mixer'
+                    ? Math.max(insets.top, 12) + 6
+                    : Math.max(insets.top, 20) + 12,
+                paddingBottom:
+                  activeSheet === 'mixer'
+                    ? Math.max(insets.bottom, 20) + 8
+                    : Math.max(insets.bottom, 24) + 12,
                 paddingLeft: Math.max(insets.left, 12),
                 paddingRight: Math.max(insets.right, 12),
               },
@@ -736,6 +942,7 @@ export function HanokEstateScreen({
             <View
               style={[
                 styles.sheetContainer,
+                activeSheet === 'mixer' && styles.sheetContainerMixer,
                 activeSheet === 'sirutteok' && styles.sheetContainerCompact,
               ]}
             >
@@ -759,7 +966,13 @@ export function HanokEstateScreen({
                 contentContainerStyle={styles.sheetScrollContent}
               >
                 {activeSheet === 'mixer' && (
-                  <AudioMixerSheet entitlements={entitlements} initialWeatherStems={[displayWeather]} />
+                  <AudioMixerSheet
+                    entitlements={entitlements}
+                    selectedTrackId={selectedBgmTrackId}
+                    onSelectTrack={handleSelectBgmTrack}
+                    initialWeatherStems={activeWeatherStems}
+                    onChangeWeatherStems={setActiveWeatherStems}
+                  />
                 )}
                 {activeSheet === 'routine' && (
                   <RoutinePlaque
@@ -1039,7 +1252,10 @@ const styles = StyleSheet.create({
   },
   sheetContainer: {
     maxHeight: '84%',
-    gap: 8,
+    gap: 6,
+  },
+  sheetContainerMixer: {
+    maxHeight: '96%',
   },
   sheetContainerCompact: {
     maxHeight: '42%',
@@ -1048,7 +1264,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
   },
   sheetScrollContent: {
-    paddingBottom: 24,
+    paddingBottom: 6,
   },
   sheetHeaderRow: {
     flexDirection: 'row',
@@ -1071,13 +1287,14 @@ const styles = StyleSheet.create({
     color: '#3B2B1B',
   },
   storyModalCard: {
-    maxHeight: '78%',
-    padding: 18,
+    maxHeight: '94%',
+    paddingHorizontal: 14,
+    paddingVertical: 12,
     borderRadius: 20,
     backgroundColor: '#FBF6EC',
     borderWidth: 1,
     borderColor: '#9A744F',
-    gap: 12,
+    gap: 8,
   },
   storyBadge: {
     fontSize: 12,
@@ -1085,8 +1302,8 @@ const styles = StyleSheet.create({
     color: '#7A3E1D',
   },
   storyScroll: {
-    gap: 10,
-    paddingBottom: 4,
+    gap: 8,
+    paddingBottom: 2,
   },
   memoryTagRow: {
     flexDirection: 'row',
@@ -1094,8 +1311,8 @@ const styles = StyleSheet.create({
     gap: 6,
   },
   memoryTagChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
     borderRadius: 10,
     backgroundColor: '#EFE4D0',
     borderWidth: 1,
@@ -1107,14 +1324,109 @@ const styles = StyleSheet.create({
     color: '#4A3623',
   },
   storyTitle: {
-    fontSize: 16,
+    fontSize: 15,
     fontWeight: '700',
     color: '#3B2B1B',
   },
   storyBody: {
-    fontSize: 14,
-    lineHeight: 22,
+    fontSize: 13.5,
+    lineHeight: 20,
     color: '#4A3623',
+  },
+  storySealRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    padding: 8,
+    borderRadius: 14,
+    backgroundColor: '#F3EAD9',
+    borderWidth: 1,
+    borderColor: '#D4C2A8',
+  },
+  storySealImage: {
+    width: 52,
+    height: 52,
+  },
+  storySealMeta: {
+    flex: 1,
+    gap: 2,
+  },
+  storySealBadge: {
+    fontSize: 11,
+    fontWeight: '700',
+    color: '#7A3E1D',
+  },
+  storySealTitle: {
+    fontSize: 13.5,
+    fontWeight: '700',
+    color: '#3B2B1B',
+  },
+  storySealLine: {
+    fontSize: 11.5,
+    lineHeight: 16.5,
+    color: '#5C4430',
+  },
+  storyPostcardCard: {
+    gap: 4,
+    padding: 8,
+    borderRadius: 14,
+    backgroundColor: '#F3EAD9',
+    borderWidth: 1,
+    borderColor: '#D4C2A8',
+    alignItems: 'center',
+  },
+  storyPostcardFrame: {
+    width: 126,
+    height: 224,
+    aspectRatio: 9 / 16,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(139, 104, 71, 0.35)',
+    backgroundColor: '#EFE4D0',
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'center',
+  },
+  storyPostcardImage: {
+    width: 126,
+    height: 224,
+    aspectRatio: 9 / 16,
+    maxHeight: 224,
+    borderRadius: 12,
+    alignSelf: 'center',
+  },
+  storyPostcardHeaderRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+  },
+  storyPostcardCaption: {
+    textAlign: 'center',
+  },
+  storyFallbackPreviewWrap: {
+    width: '100%',
+    height: 120,
+    borderRadius: 10,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  storyFallbackBackdrop: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    width: '100%',
+    height: '100%',
+    opacity: 0.45,
+  },
+  storyFallbackSeal: {
+    width: 72,
+    height: 72,
   },
   storyAdvanceBtn: {
     minHeight: 44,
