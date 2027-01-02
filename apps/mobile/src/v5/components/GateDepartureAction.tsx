@@ -2,6 +2,7 @@
 // Beat 0: tie bojagi -> Beat 1: walk to gate -> Beat 2: double wooden doors creak open -> Beat 3: depart & set trip.active=true
 import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { V5_GATE_CAPTIONS_KO } from '../../i18n/v5Copy';
 import { playFoley } from '../../audio/v5FoleyRegistry';
 import {
   ReanimatedView,
@@ -71,12 +72,7 @@ export function advanceGateDepartureBeat(
   };
 }
 
-const GATE_CAPTION_KO: Readonly<Record<GateDepartureBeat, string>> = {
-  0: '나들이 보자기를 단단히 묶고 있어요',
-  1: '대문 앞으로 천천히 걸어가요',
-  2: '나무 대문 두 짝이 끼익 안쪽으로 열려요',
-  3: '손을 흔들고 길 위로 나들이를 떠났어요',
-};
+const GATE_CAPTION_KO: Readonly<Record<GateDepartureBeat, string>> = V5_GATE_CAPTIONS_KO;
 
 export interface GateDepartureActionProps {
   readonly companion: V5CompanionId;

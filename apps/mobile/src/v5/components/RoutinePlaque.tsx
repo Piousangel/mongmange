@@ -3,6 +3,7 @@
 // - 0% harsh streak reset or punishment on missed days (accumulated warmthPoints are always kept).
 import React, { useCallback } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { V5_FIXED_ROUTINE_LABELS_KO } from '../../i18n/v5Copy';
 import { playFoley } from '../../audio/v5FoleyRegistry';
 import { HANOK_LEXICON } from '../lexicon';
 import type { V5RoutineState } from '../types';
@@ -16,10 +17,10 @@ export interface FixedRoutineItem {
 }
 
 export const FIXED_ROUTINE_ITEMS: readonly FixedRoutineItem[] = [
-  { id: 'drink_water', labelKo: '물 한 잔 마시기' },
-  { id: 'open_window', labelKo: '창문 열어 환기하기' },
-  { id: 'short_walk', labelKo: '잠깐 바깥 바람 쐬기' },
-  { id: 'mind_line', labelKo: '마음 한 줄 남기기' },
+  { id: 'drink_water', labelKo: V5_FIXED_ROUTINE_LABELS_KO.drink_water },
+  { id: 'open_window', labelKo: V5_FIXED_ROUTINE_LABELS_KO.open_window },
+  { id: 'short_walk', labelKo: V5_FIXED_ROUTINE_LABELS_KO.short_walk },
+  { id: 'mind_line', labelKo: V5_FIXED_ROUTINE_LABELS_KO.mind_line },
 ] as const;
 
 export function toggleFixedRoutine(state: V5RoutineState, id: string): V5RoutineState {

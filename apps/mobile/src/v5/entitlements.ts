@@ -2,6 +2,8 @@
 // - Android (Google Play Billing) + iOS (Apple StoreKit 2) unified via RevenueCat abstraction.
 // - Cross-platform static CDN slots for on-demand BGM (.m4a) & seasonal packs (NO Android-only Play Asset Delivery).
 
+import { V5_SKU_DISPLAY_NAMES_KO } from '../i18n/v5Copy';
+
 export type FreeHanokZoneId = 'maru' | 'yard' | 'kitchen' | 'gate';
 export type KeyHanokZoneId = 'sarang' | 'jars' | 'pond';
 export type AnyHanokZoneId = FreeHanokZoneId | KeyHanokZoneId;
@@ -49,7 +51,7 @@ export const V5_PRODUCT_SKUS: Readonly<Record<string, V5ProductSku>> = {
     priceKrw: 4_900,
     playProductId: 'mongmange_v5_hanok_key_4900',
     appleStoreKit2ProductId: 'com.piousangel.mongmange.v5.hanok_key',
-    displayNameKo: '한옥 온채 열쇠',
+    displayNameKo: V5_SKU_DISPLAY_NAMES_KO.hanok_key_lifetime,
   },
   season_pass_monthly: {
     skuKey: 'season_pass_monthly',
@@ -57,7 +59,7 @@ export const V5_PRODUCT_SKUS: Readonly<Record<string, V5ProductSku>> = {
     priceKrw: 1_900,
     playProductId: 'mongmange_v5_season_pass_monthly',
     appleStoreKit2ProductId: 'com.piousangel.mongmange.v5.season_pass.monthly',
-    displayNameKo: '뭉실단 사계절 패스 (월)',
+    displayNameKo: V5_SKU_DISPLAY_NAMES_KO.season_pass_monthly,
   },
   season_pass_annual: {
     skuKey: 'season_pass_annual',
@@ -65,7 +67,7 @@ export const V5_PRODUCT_SKUS: Readonly<Record<string, V5ProductSku>> = {
     priceKrw: 15_900,
     playProductId: 'mongmange_v5_season_pass_annual',
     appleStoreKit2ProductId: 'com.piousangel.mongmange.v5.season_pass.annual',
-    displayNameKo: '뭉실단 사계절 패스 (연)',
+    displayNameKo: V5_SKU_DISPLAY_NAMES_KO.season_pass_annual,
   },
   cosmetic_micro_tier1: {
     skuKey: 'cosmetic_micro_tier1',
@@ -73,7 +75,7 @@ export const V5_PRODUCT_SKUS: Readonly<Record<string, V5ProductSku>> = {
     priceKrw: 1_100,
     playProductId: 'mongmange_v5_cosmetic_t1',
     appleStoreKit2ProductId: 'com.piousangel.mongmange.v5.cosmetic.t1',
-    displayNameKo: '계절 꾸미기 소품',
+    displayNameKo: V5_SKU_DISPLAY_NAMES_KO.cosmetic_micro_tier1,
   },
   special_ticket_consumable: {
     skuKey: 'special_ticket_consumable',
@@ -81,7 +83,7 @@ export const V5_PRODUCT_SKUS: Readonly<Record<string, V5ProductSku>> = {
     priceKrw: 2_200,
     playProductId: 'mongmange_v5_special_ticket',
     appleStoreKit2ProductId: 'com.piousangel.mongmange.v5.ticket.special',
-    displayNameKo: '특별 여행 기차표',
+    displayNameKo: V5_SKU_DISPLAY_NAMES_KO.special_ticket_consumable,
   },
 } as const;
 

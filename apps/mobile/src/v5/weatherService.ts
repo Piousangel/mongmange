@@ -64,11 +64,9 @@ export async function fetchRealWeather(
     return fallbackResult();
   }
 
+  const runtimeHttp = (globalThis as { fetch?: MinimalFetchImpl }).fetch;
   const doFetch: MinimalFetchImpl | null =
-    fetchImpl ??
-    (typeof globalThis.fetch === 'function'
-      ? (url: string) => globalThis.fetch(url) as unknown as Promise<MinimalFetchResponse>
-      : null);
+    fetchImpl ?? (typeof runtimeHttp === 'function' ? (url: string) => runtimeHttp(url) : null);
 
   if (!doFetch) {
     return fallbackResult();

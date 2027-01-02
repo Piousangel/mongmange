@@ -1,6 +1,7 @@
 // v5.0 4-Stage Persimmon Drying Rack & Rain-Rescue Swipe (Zero Punishment on Missed Rain)
 import React, { useCallback } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { V5_PERSIMMON_STAGE_LABELS_KO } from '../../i18n/v5Copy';
 import { playFoley } from '../../audio/v5FoleyRegistry';
 import { HANOK_LEXICON } from '../lexicon';
 import type { V5PersimmonState, WeatherKind } from '../types';
@@ -8,12 +9,8 @@ import { getPersimmonDryMultiplier } from '../weatherService';
 
 const BASE_PROGRESS_PER_HOUR = 1.25;
 
-export const PERSIMMON_STAGE_LABELS: Readonly<Record<1 | 2 | 3 | 4, string>> = {
-  1: '주황 생감',
-  2: '반건 곶감',
-  3: '쫀득 곶감',
-  4: '분 핀 완성 곶감',
-};
+export const PERSIMMON_STAGE_LABELS: Readonly<Record<1 | 2 | 3 | 4, string>> =
+  V5_PERSIMMON_STAGE_LABELS_KO;
 
 export function stageFromProgress(progress: number): 1 | 2 | 3 | 4 {
   if (progress >= 100) return 4;

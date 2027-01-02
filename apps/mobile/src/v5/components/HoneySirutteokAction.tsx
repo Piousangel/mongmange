@@ -2,6 +2,7 @@
 // Beat 0: plate lands (ceramic_clink) -> Beat 1: mongmang approaches -> Beat 2: bites shrink 1/3..empty (soft_nibble) -> Beat 3: satisfied pat & smile -> done
 import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { V5_SIRUTTEOK_CAPTIONS_KO } from '../../i18n/v5Copy';
 import { playFoley } from '../../audio/v5FoleyRegistry';
 import { HANOK_LEXICON } from '../lexicon';
 import {
@@ -33,13 +34,7 @@ export function advanceHoneySirutteokBeat(current: HoneySirutteokBeat): HoneySir
   return 'done';
 }
 
-const BEAT_CAPTION_KO: Readonly<Record<HoneySirutteokBeat, string>> = {
-  0: '놋접시에 따뜻한 꿀시루떡을 놓았어요',
-  1: '몽망이가 앞발을 들썩이며 다가와요',
-  2: '오물오물 꿀시루떡이 한입씩 줄어들어요',
-  3: '배를 톡톡 두드리며 포근히 웃어요',
-  done: '달콤한 간식을 맛있게 먹었어요',
-};
+const BEAT_CAPTION_KO: Readonly<Record<HoneySirutteokBeat, string>> = V5_SIRUTTEOK_CAPTIONS_KO;
 
 export interface HoneySirutteokActionProps {
   readonly initialBeat?: HoneySirutteokBeat;

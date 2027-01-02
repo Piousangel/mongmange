@@ -3,7 +3,7 @@ import React from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import type { EntitlementState } from '../entitlements';
 import { HANOK_ZONES, canEnterZone } from '../hanokZones';
-import { HANOK_LEXICON } from '../lexicon';
+import { HANOK_LEXICON, formatZoneFloorplanA11y } from '../lexicon';
 import type { HanokZoneId } from '../types';
 import { useSafeInsetsSafe } from './safeAreaSafe';
 
@@ -41,7 +41,7 @@ export function MiniFloorplan({ activeZone, entitlements, onSelectZone }: MiniFl
               key={zone.id}
               testID={`mini-floorplan-${zone.id}`}
               accessibilityRole="button"
-              accessibilityLabel={`${zone.labelKo}${unlocked ? '' : HANOK_LEXICON.keyBadgeSuffix}`}
+              accessibilityLabel={formatZoneFloorplanA11y(zone.labelKo, unlocked)}
               accessibilityState={{ selected: isActive }}
               onPress={() => onSelectZone(zone.id)}
               style={[

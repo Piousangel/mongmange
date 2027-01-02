@@ -12,7 +12,12 @@ import {
   resolveZoneNavigation,
   type HanokZoneSpec,
 } from './hanokZones';
-import { HANOK_LEXICON, formatKeyPreviewDescription } from './lexicon';
+import {
+  HANOK_LEXICON,
+  formatFocusCompletedWhisper,
+  formatKeyPreviewDescription,
+  formatZoneDefaultWhisper,
+} from './lexicon';
 import { migrateV42ToV5 } from './migration';
 import type { HanokZoneId, V5SaveState, WeatherKind } from './types';
 import { AudioMixerSheet } from './components/AudioMixerSheet';
@@ -86,7 +91,7 @@ export function HanokEstateScreen({
   const handleCompleteFocus = useCallback(
     (minutes: FocusPresetMinute) => {
       setSaveState((prev) => completeFocusSession(prev, minutes, initialWeather));
-      setWhisper(`${minutes}분 집중을 마쳐 한옥 온기가 쌓였어요.`);
+      setWhisper(formatFocusCompletedWhisper(minutes));
     },
     [initialWeather],
   );
@@ -107,15 +112,15 @@ export function HanokEstateScreen({
         <DioramaCharacter
           characterId={zone.owner}
           viewportWidth={dims.width}
-          whisperText={whisper ?? `${zone.labelKo}에 따뜻한 공기가 머물러요.`}
-          onPet={() => setWhisper('따뜻한 손길에 기분이 좋아졌어요.')}
-          onBrush={() => setWhisper('고운 털결을 천천히 빗어 주었어요.')}
+          whisperText={whisper ?? formatZoneDefaultWhisper(zone.labelKo)}
+          onPet={() => setWhisper(HANOK_LEXICON.petWhisper)}
+          onBrush={() => setWhisper(HANOK_LEXICON.brushWhisper)}
         />
 
         {zone.id === 'maru' && (
           <View style={styles.zoneStack}>
             {(showSirutteok || !showRoutine) && (
-              <HoneySirutteokAction onComplete={() => setWhisper('꿀시루떡을 맛있게 나눠 먹었어요.')} />
+              <HoneySirutteokAction onComplete={() => setWhisper(HANOK_LEXICON.sirutteokDoneWhisper)} />
             )}
             <RoutinePlaque
               routines={saveState.routines}
@@ -143,13 +148,13 @@ export function HanokEstateScreen({
             destination="gyeongju"
             onTripStarted={(trip) => {
               setSaveState((prev) => ({ ...prev, trip }));
-              setWhisper('나무 대문을 열고 즐거운 나들이를 떠났어요.');
+              setWhisper(HANOK_LEXICON.gateDepartedWhisper);
             }}
           />
         )}
 
         {zone.id === 'kitchen' && (
-          <HoneySirutteokAction onComplete={() => setWhisper('따뜻한 아궁이 옆에서 간식을 나눴어요.')} />
+          <HoneySirutteokAction onComplete={() => setWhisper(HANOK_LEXICON.kitchenSnackWhisper)} />
         )}
 
         {zone.id === 'sarang' && (

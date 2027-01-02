@@ -3,6 +3,7 @@
 // - Multi-weather simultaneous stem mixing gated cleanly by entitlements.canUseMultiWeatherMixer.
 import React, { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { V5_BGM_TITLES_KO } from '../../i18n/v5Copy';
 import { V5_AUDIO_CODEC, playFoley } from '../../audio/v5FoleyRegistry';
 import type { EntitlementState } from '../entitlements';
 import { HANOK_LEXICON, formatStemA11yLabel } from '../lexicon';
@@ -25,12 +26,12 @@ export interface V5WeatherAsmrStemSlot {
 }
 
 export const V5_BGM_TRACKS: readonly V5BgmTrackSlot[] = [
-  { id: 'hanok_morning_lofi', titleKo: '아침 대청마루 로파이', fileName: 'hanok_morning_lofi.m4a', codec: V5_AUDIO_CODEC, tier: 'free' },
-  { id: 'eaves_sunlight_guitar', titleKo: '처마 끝 햇살 기타', fileName: 'eaves_sunlight_guitar.m4a', codec: V5_AUDIO_CODEC, tier: 'free' },
-  { id: 'sarang_lamp_piano', titleKo: '사랑방 등불 피아노', fileName: 'sarang_lamp_piano.m4a', codec: V5_AUDIO_CODEC, tier: 'free' },
-  { id: 'winter_ondol_waltz', titleKo: '겨울 아궁이 왈츠', fileName: 'winter_ondol_waltz.m4a', codec: V5_AUDIO_CODEC, tier: 'season_pass' },
-  { id: 'bamboo_mist_flute', titleKo: '대숲 물안개 산책', fileName: 'bamboo_mist_flute.m4a', codec: V5_AUDIO_CODEC, tier: 'season_pass' },
-  { id: 'moonlight_pond_echo', titleKo: '달빛 연못 잔향', fileName: 'moonlight_pond_echo.m4a', codec: V5_AUDIO_CODEC, tier: 'season_pass' },
+  { id: 'hanok_morning_lofi', titleKo: V5_BGM_TITLES_KO.hanok_morning_lofi, fileName: 'hanok_morning_lofi.m4a', codec: V5_AUDIO_CODEC, tier: 'free' },
+  { id: 'eaves_sunlight_guitar', titleKo: V5_BGM_TITLES_KO.eaves_sunlight_guitar, fileName: 'eaves_sunlight_guitar.m4a', codec: V5_AUDIO_CODEC, tier: 'free' },
+  { id: 'sarang_lamp_piano', titleKo: V5_BGM_TITLES_KO.sarang_lamp_piano, fileName: 'sarang_lamp_piano.m4a', codec: V5_AUDIO_CODEC, tier: 'free' },
+  { id: 'winter_ondol_waltz', titleKo: V5_BGM_TITLES_KO.winter_ondol_waltz, fileName: 'winter_ondol_waltz.m4a', codec: V5_AUDIO_CODEC, tier: 'season_pass' },
+  { id: 'bamboo_mist_flute', titleKo: V5_BGM_TITLES_KO.bamboo_mist_flute, fileName: 'bamboo_mist_flute.m4a', codec: V5_AUDIO_CODEC, tier: 'season_pass' },
+  { id: 'moonlight_pond_echo', titleKo: V5_BGM_TITLES_KO.moonlight_pond_echo, fileName: 'moonlight_pond_echo.m4a', codec: V5_AUDIO_CODEC, tier: 'season_pass' },
 ] as const;
 
 export const V5_WEATHER_ASMR_STEMS: readonly V5WeatherAsmrStemSlot[] = [

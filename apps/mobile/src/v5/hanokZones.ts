@@ -1,4 +1,5 @@
 // v5.0 7-Zone Living Hanok Estate Metadata & Navigation Rules (West -> East)
+import { V5_ZONE_COPY_KO } from '../i18n/v5Copy';
 import type { EntitlementState } from './entitlements';
 import { HANOK_LEXICON } from './lexicon';
 import type { HanokZoneId, V5CharacterId } from './types';
@@ -31,8 +32,8 @@ export const HANOK_ZONES: readonly HanokZoneSpec[] = [
   {
     id: 'gate',
     labelKo: HANOK_LEXICON.zoneGate,
-    shortLabelKo: '대문',
-    themeKo: '설렘과 모험',
+    shortLabelKo: V5_ZONE_COPY_KO.gate.shortLabelKo,
+    themeKo: V5_ZONE_COPY_KO.gate.themeKo,
     owner: 'mongmang',
     isIndoor: false,
     accessTier: 'free',
@@ -42,8 +43,8 @@ export const HANOK_ZONES: readonly HanokZoneSpec[] = [
   {
     id: 'yard',
     labelKo: HANOK_LEXICON.zoneYard,
-    shortLabelKo: '마당',
-    themeKo: '계절과 기다림',
+    shortLabelKo: V5_ZONE_COPY_KO.yard.shortLabelKo,
+    themeKo: V5_ZONE_COPY_KO.yard.themeKo,
     owner: 'dotolryeong',
     isIndoor: false,
     accessTier: 'free',
@@ -53,8 +54,8 @@ export const HANOK_ZONES: readonly HanokZoneSpec[] = [
   {
     id: 'maru',
     labelKo: HANOK_LEXICON.zoneMaru,
-    shortLabelKo: '마루',
-    themeKo: '온기와 교감',
+    shortLabelKo: V5_ZONE_COPY_KO.maru.shortLabelKo,
+    themeKo: V5_ZONE_COPY_KO.maru.themeKo,
     owner: 'mongmang',
     isIndoor: true,
     accessTier: 'free',
@@ -64,8 +65,8 @@ export const HANOK_ZONES: readonly HanokZoneSpec[] = [
   {
     id: 'kitchen',
     labelKo: HANOK_LEXICON.zoneKitchen,
-    shortLabelKo: '부엌',
-    themeKo: '불꽃과 손맛 조리',
+    shortLabelKo: V5_ZONE_COPY_KO.kitchen.shortLabelKo,
+    themeKo: V5_ZONE_COPY_KO.kitchen.themeKo,
     owner: 'poksom',
     isIndoor: true,
     accessTier: 'free',
@@ -75,8 +76,8 @@ export const HANOK_ZONES: readonly HanokZoneSpec[] = [
   {
     id: 'sarang',
     labelKo: HANOK_LEXICON.zoneSarang,
-    shortLabelKo: '사랑방',
-    themeKo: '음악과 집중 기록',
+    shortLabelKo: V5_ZONE_COPY_KO.sarang.shortLabelKo,
+    themeKo: V5_ZONE_COPY_KO.sarang.themeKo,
     owner: 'jolgu',
     isIndoor: true,
     accessTier: 'sarang_core_free',
@@ -86,8 +87,8 @@ export const HANOK_ZONES: readonly HanokZoneSpec[] = [
   {
     id: 'jars',
     labelKo: HANOK_LEXICON.zoneJars,
-    shortLabelKo: '장독대',
-    themeKo: '시간과 숙성 수집',
+    shortLabelKo: V5_ZONE_COPY_KO.jars.shortLabelKo,
+    themeKo: V5_ZONE_COPY_KO.jars.themeKo,
     owner: 'ppogwin',
     isIndoor: false,
     accessTier: 'hanok_key',
@@ -97,8 +98,8 @@ export const HANOK_ZONES: readonly HanokZoneSpec[] = [
   {
     id: 'pond',
     labelKo: HANOK_LEXICON.zonePond,
-    shortLabelKo: '뒤뜰',
-    themeKo: '신비와 희귀 만남',
+    shortLabelKo: V5_ZONE_COPY_KO.pond.shortLabelKo,
+    themeKo: V5_ZONE_COPY_KO.pond.themeKo,
     owner: 'bobusang',
     isIndoor: false,
     accessTier: 'hanok_key',

@@ -26,12 +26,12 @@ export function resolveFocusCompanion(trip: V5TripState): FocusCompanionInfo {
   if (trip.active) {
     return {
       companionId: 'jolgu',
-      captionKo: '몽망이가 나들이 간 사이 졸구가 곁에서 책을 읽고 있어요',
+      captionKo: HANOK_LEXICON.focusAwayCaption,
     };
   }
   return {
     companionId: 'mongmang',
-    captionKo: '몽망이와 졸구가 사랑방 책상 곁을 함께 지켜요',
+    captionKo: HANOK_LEXICON.focusHomeCaption,
   };
 }
 

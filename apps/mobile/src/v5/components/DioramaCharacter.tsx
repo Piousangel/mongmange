@@ -9,6 +9,7 @@ import {
   useSafeAnimatedStyle,
   useSafeSharedValue,
 } from '../../ui/motion/reanimatedSafe';
+import { V5_CHARACTER_NAMES_KO } from '../../i18n/v5Copy';
 import { useLater } from '../../lib/useLater';
 import { formatPetA11yLabel } from '../lexicon';
 import type { V5CharacterId } from '../types';
@@ -44,12 +45,12 @@ export function computeDioramaCharacterWidth(
 }
 
 const CHARACTER_META: Readonly<Record<V5CharacterId, { labelKo: string; bodyHex: string }>> = {
-  mongmang: { labelKo: '몽망이', bodyHex: '#2B2623' },
-  poksom: { labelKo: '폭솜', bodyHex: '#F7F3EC' },
-  jolgu: { labelKo: '졸구', bodyHex: '#DFC7A7' },
-  ppogwin: { labelKo: '뽀귄', bodyHex: '#8B95A1' },
-  dotolryeong: { labelKo: '도톨령', bodyHex: '#EFECE6' },
-  bobusang: { labelKo: '계절 보부상', bodyHex: '#6F5846' },
+  mongmang: { labelKo: V5_CHARACTER_NAMES_KO.mongmang, bodyHex: '#2B2623' },
+  poksom: { labelKo: V5_CHARACTER_NAMES_KO.poksom, bodyHex: '#F7F3EC' },
+  jolgu: { labelKo: V5_CHARACTER_NAMES_KO.jolgu, bodyHex: '#DFC7A7' },
+  ppogwin: { labelKo: V5_CHARACTER_NAMES_KO.ppogwin, bodyHex: '#8B95A1' },
+  dotolryeong: { labelKo: V5_CHARACTER_NAMES_KO.dotolryeong, bodyHex: '#EFECE6' },
+  bobusang: { labelKo: V5_CHARACTER_NAMES_KO.bobusang, bodyHex: '#6F5846' },
 };
 
 export interface DioramaCharacterProps {
@@ -147,7 +148,14 @@ export function DioramaCharacter({
                   borderBottomColor: DOTOLRYEONG_VISUAL_CANON.hatRimHex,
                 },
               ]}
-            />
+            >
+              <View
+                style={[
+                  styles.acornHatRim,
+                  { backgroundColor: DOTOLRYEONG_VISUAL_CANON.hatRimHex },
+                ]}
+              />
+            </View>
           )}
           <Text style={styles.nameTag} numberOfLines={1}>
             {meta.labelKo}
@@ -197,7 +205,12 @@ const styles = StyleSheet.create({
     height: 26,
     borderTopLeftRadius: 20,
     borderTopRightRadius: 20,
-    borderBottomWidth: 5,
+    borderBottomWidth: 1,
+    justifyContent: 'flex-end',
+  },
+  acornHatRim: {
+    width: '100%',
+    height: 4,
   },
   nameTag: {
     fontSize: 11,
