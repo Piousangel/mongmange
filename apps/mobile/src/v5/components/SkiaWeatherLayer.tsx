@@ -66,6 +66,14 @@ const WEATHER_STROKE_WIDTH: Readonly<Record<WeatherKind, number>> = {
   wind: 2.2,
 };
 
+export function computeFogMistBand(canvasH: number): { readonly y: number; readonly height: number } {
+  const safeH = Number.isFinite(canvasH) && canvasH > 0 ? canvasH : 0;
+  return {
+    y: Math.round(safeH * 0.48),
+    height: Math.round(safeH * 0.44),
+  };
+}
+
 export function computeSkiaWeatherRenderPlan(input: SkiaWeatherPlanInput): SkiaWeatherRenderPlan {
   const w = Number.isFinite(input.viewportWidth) ? Math.max(0, input.viewportWidth) : 0;
   const h = Number.isFinite(input.viewportHeight) ? Math.max(0, input.viewportHeight) : 0;
@@ -234,19 +242,20 @@ export function SkiaWeatherLayer({
           ))
         : null;
 
+    // R2 P2-1 (M-R4-1): Skia LinearGradient uses canvas-space coordinates!
+    // Start at (0, mistY) with alpha=0.0 and end at (0, mistY + mistH) so zero horizontal seam appears at y=1121.
+    const fogBand = computeFogMistBand(canvasH);
+    const mistY = weather === 'fog' && !isIndoor ? fogBand.y : 0;
+    const mistH = weather === 'fog' && !isIndoor ? fogBand.height : canvasH;
+
     const mistOverlay = plan.renderAtmosphericMist ? (
-      <skia.Rect
-        x={0}
-        y={weather === 'fog' && !isIndoor ? Math.round(canvasH * 0.48) : 0}
-        width={canvasW}
-        height={weather === 'fog' && !isIndoor ? Math.round(canvasH * 0.42) : canvasH}
-      >
+      <skia.Rect x={0} y={mistY} width={canvasW} height={mistH}>
         <skia.LinearGradient
-          start={skia.vec(0, 0)}
-          end={skia.vec(0, weather === 'fog' && !isIndoor ? Math.round(canvasH * 0.42) : canvasH)}
+          start={skia.vec(0, mistY)}
+          end={skia.vec(0, mistY + mistH)}
           colors={
             weather === 'fog'
-              ? ['rgba(235, 242, 238, 0.0)', 'rgba(235, 242, 238, 0.28)']
+              ? ['rgba(235, 242, 238, 0.0)', 'rgba(235, 242, 238, 0.22)', 'rgba(235, 242, 238, 0.0)']
               : weather === 'rain'
                 ? ['rgba(165, 190, 212, 0.10)', 'rgba(165, 190, 212, 0.02)']
                 : ['rgba(255, 240, 198, 0.16)', 'rgba(255, 240, 198, 0.0)']

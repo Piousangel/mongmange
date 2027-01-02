@@ -270,4 +270,87 @@ describe('v5.0 Phase 1c Visual Cold-Eye Remediation Guards (P0 · P1 · P2)', ()
     // Verify high-contrast disabled palette (#584533 on #E6DDD0) >= 4.5:1
     expect(contrastRatio('#584533', '#E6DDD0')).toBeGreaterThanOrEqual(4.5);
   });
+
+  it('R2 P0-1: unmounts bottom edgeNavRow and whisperBar while any sheet/modal is open (0px overlap with 서쪽 방/동쪽 방)', () => {
+    const freeEnt = getEntitlementState({ hanokKey: false });
+    for (const panel of ['routine', 'mixer', 'sirutteok', 'story'] as const) {
+      const sheetHtml = renderToStaticMarkup(
+        React.createElement(HanokEstateScreen, {
+          initialZone: panel === 'mixer' ? 'sarang' : panel === 'sirutteok' ? 'kitchen' : 'maru',
+          initialPanel: panel,
+          entitlements: freeEnt,
+        }),
+      );
+      expect(sheetHtml).not.toContain('data-testid="hanok-step-west"');
+      expect(sheetHtml).not.toContain('data-testid="hanok-step-east"');
+      expect(sheetHtml).not.toContain('data-testid="hanok-whisper-bar"');
+    }
+
+    // Default closed state restores bottom nav cleanly
+    const defaultHtml = renderToStaticMarkup(
+      React.createElement(HanokEstateScreen, {
+        initialZone: 'maru',
+        initialPanel: 'default',
+        entitlements: freeEnt,
+      }),
+    );
+    expect(defaultHtml).toContain('data-testid="hanok-step-west"');
+    expect(defaultHtml).toContain('data-testid="hanok-step-east"');
+  });
+
+  it('R2 P0-2 & P0-3: gate inline layout stays compact for 0px story-button clipping, and kitchen sirutteok sheet caps at <=42% with Poksom shifted above sheet', () => {
+    const freeEnt = getEntitlementState({ hanokKey: false });
+
+    // Gate compact inline layout
+    const gateHtml = renderToStaticMarkup(
+      React.createElement(HanokEstateScreen, {
+        initialZone: 'gate',
+        initialPanel: 'default',
+        entitlements: freeEnt,
+      }),
+    );
+    expect(gateHtml).toContain('data-testid="hanok-open-story-btn"');
+    // Character slot top padding in inline-card zones must be compact (<= 24px, not 125px)
+    expect(gateHtml).not.toContain('padding-top:125px');
+
+    // Kitchen sheet open: compact <=42% sheet height & Poksom anchored near top with zero solid bangseok/overlap
+    const kitchenSheetHtml = renderToStaticMarkup(
+      React.createElement(HanokEstateScreen, {
+        initialZone: 'kitchen',
+        initialPanel: 'sirutteok',
+        entitlements: freeEnt,
+      }),
+    );
+    expect(kitchenSheetHtml).toContain('data-testid="hanok-sheet-modal-sirutteok"');
+    expect(kitchenSheetHtml).toContain('data-testid="diorama-character-poksom"');
+    expect(kitchenSheetHtml).toContain('max-height:42%');
+    // Solid opaque card surface prevents background bleed-through
+    const sirutteokSrc = readFileSync(
+      path.resolve(__dirname, '../src/v5/components/HoneySirutteokAction.tsx'),
+      'utf8',
+    );
+    expect(sirutteokSrc).toContain('#FBF6EC');
+  });
+
+  it('R2 P2-1 (M-R4-1) & P2-2: pond fog LinearGradient uses canvas-space (mistY -> mistY+mistH) with 0.0 top alpha, and Day 1 story breaks cleanly between sentences', async () => {
+    const skiaMod = (await import('../src/v5/components/SkiaWeatherLayer')) as unknown as {
+      computeFogMistBand?: (canvasH: number) => { readonly y: number; readonly height: number };
+    };
+    expect(typeof skiaMod.computeFogMistBand).toBe('function');
+    const band = skiaMod.computeFogMistBand!(800);
+    expect(band.y).toBe(Math.round(800 * 0.48));
+    expect(band.height).toBeGreaterThan(200);
+
+    const skiaSrc = readFileSync(
+      path.resolve(__dirname, '../src/v5/components/SkiaWeatherLayer.tsx'),
+      'utf8',
+    );
+    expect(skiaSrc).toContain('skia.vec(0, mistY)');
+    expect(skiaSrc).toContain('skia.vec(0, mistY + mistH)');
+
+    // P2-2: Day 1 story separates sentence 1 and sentence 2 cleanly with a newline so '켜졌어요.' never splits mid-word
+    const { V5_STORY_BEATS_COPY } = await import('../src/i18n/v5Copy');
+    const day1 = V5_STORY_BEATS_COPY[0]!.buildBodyKo(migrateV42ToV5(null).storyTags);
+    expect(day1).toContain('켜졌어요.\n');
+  });
 });

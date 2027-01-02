@@ -197,13 +197,15 @@ export function GateDepartureAction({
 
 const styles = StyleSheet.create({
   card: {
+    width: '100%',
     alignItems: 'center',
-    padding: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
     borderRadius: 16,
-    backgroundColor: 'rgba(251, 246, 236, 0.88)',
+    backgroundColor: '#FBF6EC',
     borderWidth: 1,
-    borderColor: 'rgba(139, 104, 71, 0.3)',
-    gap: 8,
+    borderColor: 'rgba(139, 104, 71, 0.35)',
+    gap: 6,
   },
   title: {
     fontSize: 14,
@@ -217,8 +219,8 @@ const styles = StyleSheet.create({
     gap: 10,
   },
   gateFrame: {
-    width: 136,
-    height: 82,
+    width: 124,
+    height: 66,
     flexDirection: 'row',
     justifyContent: 'center',
     alignItems: 'center',
@@ -226,16 +228,16 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   doorLeaf: {
-    width: 64,
-    height: 78,
+    width: 56,
+    height: 64,
   },
   doorImage: {
     width: '100%',
     height: '100%',
   },
   bojagiImage: {
-    width: 58,
-    height: 58,
+    width: 48,
+    height: 48,
   },
   caption: {
     fontSize: 13,

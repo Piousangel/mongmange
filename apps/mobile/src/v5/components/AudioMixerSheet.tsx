@@ -330,7 +330,7 @@ const styles = StyleSheet.create({
     paddingTop: 12,
     paddingHorizontal: 14,
     borderRadius: 16,
-    backgroundColor: 'rgba(251, 246, 236, 0.96)',
+    backgroundColor: '#FBF6EC',
     borderWidth: 1,
     borderColor: 'rgba(139, 104, 71, 0.3)',
     gap: 10,

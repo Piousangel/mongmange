@@ -176,13 +176,15 @@ export function HoneySirutteokAction({
 
 const styles = StyleSheet.create({
   card: {
+    width: '100%',
     alignItems: 'center',
-    padding: 14,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
     borderRadius: 16,
-    backgroundColor: 'rgba(251, 246, 236, 0.88)',
+    backgroundColor: '#FBF6EC',
     borderWidth: 1,
-    borderColor: 'rgba(139, 104, 71, 0.3)',
-    gap: 8,
+    borderColor: 'rgba(139, 104, 71, 0.35)',
+    gap: 6,
   },
   title: {
     fontSize: 14,
@@ -190,14 +192,14 @@ const styles = StyleSheet.create({
     color: '#3B2B1B',
   },
   plate: {
-    width: 108,
-    height: 92,
+    width: 88,
+    height: 72,
     alignItems: 'center',
     justifyContent: 'center',
   },
   tteokWrap: {
-    width: 96,
-    height: 88,
+    width: 78,
+    height: 68,
     alignItems: 'center',
     justifyContent: 'center',
   },

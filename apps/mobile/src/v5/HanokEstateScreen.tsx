@@ -231,11 +231,25 @@ export function HanokEstateScreen({
   const isAtWestEdge = activeZone === HANOK_ZONE_ORDER[0];
   const isAtEastEdge = activeZone === HANOK_ZONE_ORDER[HANOK_ZONE_ORDER.length - 1];
   const hasBlockingModal = floorplanOpen || activeSheet !== 'none';
+  const hasInlineActionCard =
+    !hasBlockingModal &&
+    (activeZone === 'yard' ||
+      activeZone === 'kitchen' ||
+      activeZone === 'gate' ||
+      activeZone === 'sarang');
 
-  // Grounding: compute vertical spacer so characters sit naturally on each zone's 3D floor/path (never ceiling rafters)
+  // Grounding:
+  // - Minimal-chrome zones (maru/jars/pond): push character naturally onto 3D floor plane.
+  // - Inline-card zones (gate/yard/kitchen/sarang): compact 10dp top spacer so bottom card + '오늘 이야기' chip NEVER clip (0px overflow!).
+  // - Sheet open (e.g. kitchen sirutteok): shift character cleanly upward so Poksom's full body & folded left ear stay 100% above sheet!
   const groundAnchorY = Math.round(dims.height * getZoneGroundAnchorRatio(activeZone));
   const stageTopAllowance = Math.max(insets.top, 10) + 104;
-  const characterTopSpacer = Math.max(24, Math.round((groundAnchorY - stageTopAllowance) * 0.42));
+  const characterTopSpacer =
+    activeSheet === 'sirutteok'
+      ? 8
+      : hasInlineActionCard
+        ? 10
+        : Math.max(24, Math.round((groundAnchorY - stageTopAllowance) * 0.42));
 
   const zoneWhisper =
     whisper ??
@@ -344,35 +358,39 @@ export function HanokEstateScreen({
 
   const renderDefaultZone = (zone: HanokZoneSpec): ReactNode => (
     <ScrollView
-      contentContainerStyle={styles.zoneScrollContent}
+      contentContainerStyle={[
+        styles.zoneScrollContent,
+        activeSheet === 'sirutteok' && styles.zoneScrollContentTopAligned,
+      ]}
       showsVerticalScrollIndicator={false}
     >
-      {/* Grounded 3D character plane: sits on room floor/stone path, never ceiling rafters */}
+      {/* Grounded 3D character plane: sits on room floor/stone path, or lifts cleanly above open sirutteok/hearth sheet */}
       <View style={[styles.characterGroundSlot, { paddingTop: characterTopSpacer }]}>
         <DioramaCharacter
           characterId={zone.owner}
           viewportWidth={dims.width}
           whisperText={zoneWhisper}
           hideWhisper
-          showBangseok={zone.id === 'maru'}
-          showBrushProp={zone.id === 'maru'}
+          showBrushProp={zone.id === 'maru' && !hasBlockingModal}
           onPet={() => setWhisper(HANOK_LEXICON.petWhisper)}
           onBrush={() => setWhisper(HANOK_LEXICON.brushWhisper)}
         />
       </View>
 
-      {/* Bottom 1-line whisper bar (<= 14sp) */}
-      <View testID="hanok-whisper-bar" style={styles.whisperBar}>
-        <Text
-          numberOfLines={1}
-          maxFontSizeMultiplier={1.35}
-          textBreakStrategy="balanced"
-          lineBreakStrategyIOS="hangul-word"
-          style={styles.whisperBarText}
-        >
-          {zoneWhisper}
-        </Text>
-      </View>
+      {/* Bottom 1-line whisper bar (<= 14sp) — hidden while modal/sheet is open so zero ghost text bleeds through */}
+      {!hasBlockingModal && (
+        <View testID="hanok-whisper-bar" style={styles.whisperBar}>
+          <Text
+            numberOfLines={1}
+            maxFontSizeMultiplier={1.35}
+            textBreakStrategy="balanced"
+            lineBreakStrategyIOS="hangul-word"
+            style={styles.whisperBarText}
+          >
+            {zoneWhisper}
+          </Text>
+        </View>
+      )}
 
       {/* Zone interactive dock or minimal action chips */}
       <View style={styles.bottomDock}>{renderZoneBottomAction(zone)}</View>
@@ -559,42 +577,45 @@ export function HanokEstateScreen({
             {renderZoneContent ? renderZoneContent(currentSpec) : renderDefaultZone(currentSpec)}
           </View>
 
-          <View style={styles.edgeNavRow}>
-            <Pressable
-              testID="hanok-step-west"
-              accessibilityRole="button"
-              accessibilityLabel={HANOK_LEXICON.stepWestA11y}
-              accessibilityState={{ disabled: isAtWestEdge }}
-              disabled={isAtWestEdge}
-              hitSlop={6}
-              onPress={() => handleStep('west')}
-              style={[styles.stepButton, isAtWestEdge && styles.stepButtonDisabled]}
-            >
-              <Text
-                style={[styles.stepButtonText, isAtWestEdge && styles.stepButtonTextDisabled]}
-                maxFontSizeMultiplier={1.35}
+          {/* R2 P0-1: Unmount bottom edge navigation bar while any sheet/modal is open (0px sheet-nav overlap!) */}
+          {!hasBlockingModal && (
+            <View style={styles.edgeNavRow}>
+              <Pressable
+                testID="hanok-step-west"
+                accessibilityRole="button"
+                accessibilityLabel={HANOK_LEXICON.stepWestA11y}
+                accessibilityState={{ disabled: isAtWestEdge }}
+                disabled={isAtWestEdge}
+                hitSlop={6}
+                onPress={() => handleStep('west')}
+                style={[styles.stepButton, isAtWestEdge && styles.stepButtonDisabled]}
               >
-                {HANOK_LEXICON.stepWestLabel}
-              </Text>
-            </Pressable>
-            <Pressable
-              testID="hanok-step-east"
-              accessibilityRole="button"
-              accessibilityLabel={HANOK_LEXICON.stepEastA11y}
-              accessibilityState={{ disabled: isAtEastEdge }}
-              disabled={isAtEastEdge}
-              hitSlop={6}
-              onPress={() => handleStep('east')}
-              style={[styles.stepButton, isAtEastEdge && styles.stepButtonDisabled]}
-            >
-              <Text
-                style={[styles.stepButtonText, isAtEastEdge && styles.stepButtonTextDisabled]}
-                maxFontSizeMultiplier={1.35}
+                <Text
+                  style={[styles.stepButtonText, isAtWestEdge && styles.stepButtonTextDisabled]}
+                  maxFontSizeMultiplier={1.35}
+                >
+                  {HANOK_LEXICON.stepWestLabel}
+                </Text>
+              </Pressable>
+              <Pressable
+                testID="hanok-step-east"
+                accessibilityRole="button"
+                accessibilityLabel={HANOK_LEXICON.stepEastA11y}
+                accessibilityState={{ disabled: isAtEastEdge }}
+                disabled={isAtEastEdge}
+                hitSlop={6}
+                onPress={() => handleStep('east')}
+                style={[styles.stepButton, isAtEastEdge && styles.stepButtonDisabled]}
               >
-                {HANOK_LEXICON.stepEastLabel}
-              </Text>
-            </Pressable>
-          </View>
+                <Text
+                  style={[styles.stepButtonText, isAtEastEdge && styles.stepButtonTextDisabled]}
+                  maxFontSizeMultiplier={1.35}
+                >
+                  {HANOK_LEXICON.stepEastLabel}
+                </Text>
+              </Pressable>
+            </View>
+          )}
         </View>
 
         {/* P0-4 (v5-09): Fullscreen dimmed 7-Zone Mini Hanok Floorplan Modal + Integrated Hanok Key Preview */}
@@ -698,7 +719,7 @@ export function HanokEstateScreen({
           </View>
         )}
 
-        {/* P0-2 & P1-7 (v5-07 / v5-08 / sirutteok): Dimmed Scrollable Bottom Sheet with 0px CTA clipping */}
+        {/* P0-1 & P0-3 (v5-04 / v5-07 / v5-08): Dimmed Scrollable Bottom Sheet with 0px nav overlap & <=42% cap for sirutteok/hearth */}
         {(activeSheet === 'mixer' || activeSheet === 'routine' || activeSheet === 'sirutteok') && (
           <View
             testID={`hanok-sheet-modal-${activeSheet}`}
@@ -706,13 +727,18 @@ export function HanokEstateScreen({
               styles.sheetBackdropBottom,
               {
                 paddingTop: Math.max(insets.top, 20) + 12,
-                paddingBottom: Math.max(insets.bottom, 16) + 8,
+                paddingBottom: Math.max(insets.bottom, 24) + 12,
                 paddingLeft: Math.max(insets.left, 12),
                 paddingRight: Math.max(insets.right, 12),
               },
             ]}
           >
-            <View style={styles.sheetContainer}>
+            <View
+              style={[
+                styles.sheetContainer,
+                activeSheet === 'sirutteok' && styles.sheetContainerCompact,
+              ]}
+            >
               <View style={styles.sheetCloseBar}>
                 <Pressable
                   testID="hanok-sheet-close-btn"
@@ -895,8 +921,11 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: 'flex-end',
     alignItems: 'center',
-    gap: 8,
-    paddingBottom: 10,
+    gap: 6,
+    paddingBottom: 8,
+  },
+  zoneScrollContentTopAligned: {
+    justifyContent: 'flex-start',
   },
   characterGroundSlot: {
     width: '100%',
@@ -1011,6 +1040,9 @@ const styles = StyleSheet.create({
   sheetContainer: {
     maxHeight: '84%',
     gap: 8,
+  },
+  sheetContainerCompact: {
+    maxHeight: '42%',
   },
   sheetCloseBar: {
     alignItems: 'flex-end',

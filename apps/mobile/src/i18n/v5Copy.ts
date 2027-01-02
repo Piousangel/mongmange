@@ -325,7 +325,7 @@ function staticStoryCopy(
 }
 
 export const V5_STORY_BEATS_COPY: readonly V5StoryBeatCopy[] = [
-  staticStoryCopy(1, 1, 'maru', V5_HERO_ID, '첫 등불이 켜진 마루', `오래 잠들어 있던 대청마루에 따뜻한 한지 등불이 켜졌어요. ${M_KO}가 천천히 기지개를 켜며 반가워해요.`),
+  staticStoryCopy(1, 1, 'maru', V5_HERO_ID, '첫 등불이 켜진 마루', `오래 잠들어 있던 대청마루에 따뜻한 한지 등불이 켜졌어요.\n${M_KO}가 천천히 기지개를 켜며 반가워해요.`),
   staticStoryCopy(2, 1, 'kitchen', 'poksom', '폭솜의 첫 꿀시루떡', '부엌 아궁이에서 달큰한 꿀시루떡 김이 모락모락 올라와요. 폭솜이 접시를 건네며 한입 맛보래요.'),
   staticStoryCopy(3, 1, 'yard', 'dotolryeong', '처마 아래 첫 곶감줄', '밤색 도토리 모자를 쓴 도톨령이 처마에 주황 감을 매달았어요. 햇살과 바람이 감을 천천히 익혀 줄 거예요.'),
   staticStoryCopy(4, 1, 'yard', 'dotolryeong', '비 오는 날의 작은 소동', '처마 끝에서 빗방울이 떨어지자 도톨령이 바구니를 들고 서둘렀어요. 곶감을 걷어 두면 달콤한 재료가 남아요.'),

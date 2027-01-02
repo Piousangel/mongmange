@@ -169,7 +169,7 @@ export function DioramaCharacter({
   return (
     <View style={styles.wrap}>
       <View style={[styles.centerAnchor, { width: spriteBoxSize, height: spriteBoxSize }]}>
-        {showBangseok && (
+        {showBangseok ? (
           <Image
             testID="diorama-prop-oatmeal-bangseok"
             source={getPropSource('oatmeal_bangseok')}
@@ -180,6 +180,17 @@ export function DioramaCharacter({
                 width: bangseokSize,
                 height: bangseokSize,
                 bottom: -Math.round(bangseokSize * 0.24),
+              },
+            ]}
+          />
+        ) : (
+          <View
+            pointerEvents="none"
+            style={[
+              styles.groundShadow,
+              {
+                width: Math.round(spriteBoxSize * 0.56),
+                height: Math.max(10, Math.round(spriteBoxSize * 0.09)),
               },
             ]}
           />
@@ -281,6 +292,13 @@ const styles = StyleSheet.create({
   bangseokImage: {
     position: 'absolute',
     alignSelf: 'center',
+  },
+  groundShadow: {
+    position: 'absolute',
+    bottom: 2,
+    alignSelf: 'center',
+    borderRadius: 999,
+    backgroundColor: 'rgba(43, 33, 24, 0.16)',
   },
   spriteFigure: {
     alignItems: 'center',
