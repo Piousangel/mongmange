@@ -3,8 +3,10 @@
 // 소리 원본: tools/sound/synth.mjs (자체 합성, 시드 고정). 목록·트리거 표·의도: docs/sound/sound-v0.md
 // 타이밍 상수(atMs·delayMs)는 아트 바이블 v1 8·11절 추정치다. 모션 구현이 상수를 갖게 되면 그 상수를 가져다 쓰게 바꾼다.
 
-/** 정적 에셋 참조(Metro가 require한 숫자 id). */
-export type SoundAsset = number;
+import { V5_FOLEY_SLOTS, type V5FoleyId } from './v5FoleyRegistry';
+
+/** 정적 에셋 참조(Metro가 require한 숫자 id, 또는 CC0 실사 .m4a 대기 중 null). */
+export type SoundAsset = number | null;
 
 export type SoundId =
   | 'paper_air_loop'
@@ -12,17 +14,12 @@ export type SoundId =
   | 'mong_hum_wait'
   | 'eye_open'
   | 'pet_hum'
-  | 'rub_loop'
   | 'ink_grind_loop'
   | 'brush_slow_loop'
   | 'brush_fast_loop'
-  | 'stroke_attach'
-  | 'sleep_drop'
   | 'night_ambience_loop'
-  | 'morning_lift'
-  | 'mong_joy'
   | 'mong_sleepy'
-  | 'seal_tak'
+  | V5FoleyId
   | NameMelodySound;
 
 /** 이름 가락 32(M2, sound-v0 8절): `name_melody_00`..`name_melody_31`, 번호 = core `nameMelodyOf().id` */
@@ -40,17 +37,23 @@ export const SOUND_FILES: Record<SoundId, SoundAsset> = {
   mong_hum_wait: require('../../assets/sounds/mong_hum_wait.wav'),
   eye_open: require('../../assets/sounds/eye_open.wav'),
   pet_hum: require('../../assets/sounds/pet_hum.wav'),
-  rub_loop: require('../../assets/sounds/rub_loop.wav'),
   ink_grind_loop: require('../../assets/sounds/ink_grind_loop.wav'),
   brush_slow_loop: require('../../assets/sounds/brush_slow_loop.wav'),
   brush_fast_loop: require('../../assets/sounds/brush_fast_loop.wav'),
-  stroke_attach: require('../../assets/sounds/stroke_attach.wav'),
-  sleep_drop: require('../../assets/sounds/sleep_drop.wav'),
   night_ambience_loop: require('../../assets/sounds/night_ambience_loop.wav'),
-  morning_lift: require('../../assets/sounds/morning_lift.wav'),
-  mong_joy: require('../../assets/sounds/mong_joy.wav'),
   mong_sleepy: require('../../assets/sounds/mong_sleepy.wav'),
-  seal_tak: require('../../assets/sounds/seal_tak.wav'),
+  soft_wool_pat: V5_FOLEY_SLOTS.soft_wool_pat.asset,
+  gentle_purr_loop: V5_FOLEY_SLOTS.gentle_purr_loop.asset,
+  wood_comb_brush: V5_FOLEY_SLOTS.wood_comb_brush.asset,
+  soft_nibble: V5_FOLEY_SLOTS.soft_nibble.asset,
+  ceramic_clink: V5_FOLEY_SLOTS.ceramic_clink.asset,
+  kettle_pour: V5_FOLEY_SLOTS.kettle_pour.asset,
+  wood_door_slide: V5_FOLEY_SLOTS.wood_door_slide.asset,
+  wind_chime_brass: V5_FOLEY_SLOTS.wind_chime_brass.asset,
+  firewood_crackle_loop: V5_FOLEY_SLOTS.firewood_crackle_loop.asset,
+  pond_ripple_plop: V5_FOLEY_SLOTS.pond_ripple_plop.asset,
+  jar_lid_pop: V5_FOLEY_SLOTS.jar_lid_pop.asset,
+  persimmon_cloth: V5_FOLEY_SLOTS.persimmon_cloth.asset,
   name_melody_00: require('../../assets/sounds/name_melody_00.wav'),
   name_melody_01: require('../../assets/sounds/name_melody_01.wav'),
   name_melody_02: require('../../assets/sounds/name_melody_02.wav'),
@@ -235,7 +238,7 @@ export const SOUND_MAP: Record<SoundEvent, SoundCue> = {
   // 몽망이 탭(쓰다듬기) = 동사 표 '짧은 허밍, light 1회'. 연타는 250ms에 한 번만 소리·햅틱.
   pet: { type: 'oneShot', bus: 'voice', layers: [{ sound: 'pet_hum', volume: 0.6 }], rateJitter: 0.06, throttleMs: 250, haptics: [impact('light')] },
   // 몽망이 길게 누르기(문지르기, 400ms 이상). 번짐 숨 주기 1.2초와 루프 주기가 같다. 벼루 소리와 다르다.
-  rub: { type: 'loop', bus: 'gesture', sound: 'rub_loop', volume: 0.45, fadeInMs: 300, fadeOutMs: 600, throttleMs: 0, haptics: [] },
+  rub: { type: 'loop', bus: 'gesture', sound: 'gentle_purr_loop', volume: 0.45, fadeInMs: 300, fadeOutMs: 600, throttleMs: 0, haptics: [] },
   // 벼루에서 먹 갈기(원 그리기 또는 길게 누르기 대체 입력). 손을 떼면 페이드아웃.
   inkGrind: { type: 'loop', bus: 'gesture', sound: 'ink_grind_loop', volume: 0.55, fadeInMs: 200, fadeOutMs: 500, throttleMs: 0, haptics: [], hapticLoop: { everyMs: GRIND_HAPTIC_EVERY_MS, haptic: { kind: 'selection' } } },
   // 붓 획 긋는 중. 획은 0ms 추종, 소리도 손가락을 대는 순간 시작.
@@ -254,12 +257,12 @@ export const SOUND_MAP: Record<SoundEvent, SoundCue> = {
     haptics: [],
   },
   // 손을 뗀 뒤 획이 몸에 붙음(D-12). 핵 표면에 닿는 180ms에 light 1회.
-  strokeAttach: { type: 'oneShot', bus: 'sfx', layers: [{ sound: 'stroke_attach', volume: 0.75 }], rateJitter: 0, throttleMs: 600, haptics: [impact('light', 180)] },
+  strokeAttach: { type: 'oneShot', bus: 'sfx', layers: [{ sound: 'soft_wool_pat', volume: 0.75 }], rateJitter: 0, throttleMs: 600, haptics: [impact('light', 180)] },
   // 재우기(연적 탭). 물 한 방울 + 조수 2400ms. 길고 약한 연속 3회.
   sleepDrop: {
     type: 'oneShot',
     bus: 'sfx',
-    layers: [{ sound: 'sleep_drop', volume: 0.8 }],
+    layers: [{ sound: 'pond_ripple_plop', volume: 0.8 }],
     rateJitter: 0,
     throttleMs: 3000,
     haptics: [impact('soft', 40), impact('soft', 900), impact('soft', 1800)],
@@ -267,13 +270,13 @@ export const SOUND_MAP: Record<SoundEvent, SoundCue> = {
   // 밤 화면 내내. 조수가 다 차오른 뒤(2400ms)부터 들어온다(ambience 버스에서 paperAir를 대체).
   nightAmbience: { type: 'loop', bus: 'ambience', sound: 'night_ambience_loop', volume: 0.3, fadeInMs: 2400, fadeOutMs: 1600, throttleMs: 0, haptics: [] },
   // 아침 현상(건져 올리기). 물 빠짐 1600ms 뒤 카드가 드러날 때 soft 1회. 대금 프레이즈는 녹음 전까지 없음.
-  morningLift: { type: 'oneShot', bus: 'sfx', layers: [{ sound: 'morning_lift', volume: 0.8 }], rateJitter: 0, throttleMs: 3000, haptics: [impact('soft', 1600)] },
+  morningLift: { type: 'oneShot', bus: 'sfx', layers: [{ sound: 'wind_chime_brass', volume: 0.8 }], rateJitter: 0, throttleMs: 3000, haptics: [impact('soft', 1600)] },
   // 기쁨: light 2회를 빗 두 번 튕김에 맞춤(눌림 120ms 뒤 튐, 빗은 +120ms 지연). 실제 모션과 맞춰 조정.
-  mongJoy: { type: 'oneShot', bus: 'voice', layers: [{ sound: 'mong_joy', volume: 0.7 }], rateJitter: 0.04, throttleMs: 1200, haptics: [impact('light', 120), impact('light', 360)] },
+  mongJoy: { type: 'oneShot', bus: 'voice', layers: [{ sound: 'soft_wool_pat', volume: 0.7 }], rateJitter: 0.04, throttleMs: 1200, haptics: [impact('light', 120), impact('light', 360)] },
   // 졸림(밤 무렵 하품). 햅틱 없음.
   mongSleepy: { type: 'oneShot', bus: 'voice', layers: [{ sound: 'mong_sleepy', volume: 0.6 }], rateJitter: 0, throttleMs: 8000, haptics: [] },
   // M2 인장 '탁': **이름 인장 순간 한 곳만**(이름을 처음 짓거나 바꾼 순간, sim 'named' 효과). 첫 30초 28.5초 낙관은 무음(아트 11절 v1.3).
-  sealTak: { type: 'oneShot', bus: 'sfx', layers: [{ sound: 'seal_tak', volume: 0.8 }], rateJitter: 0, throttleMs: 600, haptics: [impact('rigid')] },
+  sealTak: { type: 'oneShot', bus: 'sfx', layers: [{ sound: 'jar_lid_pop', volume: 0.8 }], rateJitter: 0, throttleMs: 600, haptics: [impact('rigid')] },
   // M2 이름 가락: 세로 이름을 불렀을 때 정 2부터의 대답. 파일은 가락 번호로 바꿔 끼우고(playMelody), 속도는 이름에서 정해진 값(무작위 흔들림 없음 — 같은 이름 = 같은 소리).
   // 기본 파일은 자리 표시(00). 햅틱은 빗 튕김(+120ms)에 light 1회 — 소리를 꺼도 대답이 손에 닿는다.
   nameMelody: { type: 'oneShot', bus: 'voice', layers: [{ sound: 'name_melody_00', volume: 0.7 }], rateJitter: 0, throttleMs: 900, haptics: [impact('light', 120)] },

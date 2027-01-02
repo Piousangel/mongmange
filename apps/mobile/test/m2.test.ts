@@ -126,7 +126,7 @@ describe('④ 가락·인장 소리', () => {
     const ids = Object.keys(SOUND_FILES).filter((k) => k.startsWith('name_melody_'));
     expect(ids.length).toBe(NAME_MELODY_COUNT);
     expect(NAME_MELODY_COUNT).toBe(sim.NAME_MELODY.count);
-    expect(SOUND_FILES.seal_tak).toBeTruthy();
+    expect('jar_lid_pop' in SOUND_FILES).toBe(true);
     for (let i = 0; i < 32; i++) expect(SOUND_FILES[nameMelodySound(i)]).toBeTruthy();
     expect(nameMelodySound(sim.nameMelodyOf('몽실', 0).id)).toBe(`name_melody_${String(sim.nameMelodyOf('몽실', 0).id).padStart(2, '0')}`);
   });

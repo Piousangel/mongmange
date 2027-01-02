@@ -27,9 +27,17 @@ export interface SkiaRuntimeLike {
   readonly Path: ComponentType<{
     readonly path: string;
     readonly color: string;
+    readonly style?: 'fill' | 'stroke';
+    readonly strokeWidth?: number;
+    readonly strokeCap?: 'butt' | 'round' | 'square';
     readonly transform?: readonly { readonly scale: number }[];
   }>;
+  readonly Group?: ComponentType<{
+    readonly clip?: unknown;
+    readonly children?: ReactNode;
+  }>;
   readonly vec: (x: number, y: number) => unknown;
+  readonly rect?: (x: number, y: number, width: number, height: number) => unknown;
 }
 
 const loadedSkia = optionalModule<SkiaRuntimeLike>(() => require('@shopify/react-native-skia'));

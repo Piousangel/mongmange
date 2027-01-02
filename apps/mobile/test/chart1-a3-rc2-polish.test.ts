@@ -420,7 +420,7 @@ describe('오가닉 사운드 엔진 품질 · 클릭리스 페이드 · 무음/
     h.advance(1500);
     expect(h.haptics.length).toBe(beforeHaptics);
     // sfx가 모두 비워졌으므로 ambience 덕킹도 1로 복원된다(ONE_SHOT_MAX_MS 8000ms 이전)
-    const liftVoice = h.created.find((c) => c.id === 'morning_lift');
+    const liftVoice = h.created.find((c) => c.id === 'wind_chime_brass');
     liftVoice?.end?.();
     h.advance(500);
     expect(h.eng.duckGain('ambience')).toBeCloseTo(1, 5);

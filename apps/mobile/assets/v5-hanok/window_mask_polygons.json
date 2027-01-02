@@ -1,0 +1,469 @@
+{
+  "schema_version": "5.0-window-mask-polygons",
+  "canvas_px": [
+    1080,
+    1920
+  ],
+  "rendering_order": [
+    "L0_bg_exterior.webp (back)",
+    "Skia Weather Layer (rain/snow clipped to exterior_weather_clip_polygons — strictly BEHIND L1 for indoor zones!)",
+    "L1_mid_hanok_architecture.webp (RGBA cutout — 0.00% indoor rain streaks)",
+    "L2_fg_interactive_props + 26%-scale neutral friend sprites"
+  ],
+  "zones": {
+    "gate": {
+      "zone_id": "gate",
+      "name_ko": "대문 & 여행길",
+      "indoor_rain_allowed": true,
+      "has_l0_l1_cutout": true,
+      "render_weather_behind_L1_only": false,
+      "cutout_polygons_px": [
+        [
+          [
+            270,
+            667
+          ],
+          [
+            807,
+            667
+          ],
+          [
+            728,
+            700
+          ],
+          [
+            728,
+            1226
+          ],
+          [
+            806,
+            1264
+          ],
+          [
+            271,
+            1264
+          ],
+          [
+            352,
+            1226
+          ],
+          [
+            352,
+            700
+          ]
+        ]
+      ],
+      "cutout_polygons_norm": [
+        [
+          [
+            0.25,
+            0.3474
+          ],
+          [
+            0.74722,
+            0.3474
+          ],
+          [
+            0.67407,
+            0.36458
+          ],
+          [
+            0.67407,
+            0.63854
+          ],
+          [
+            0.7463,
+            0.65833
+          ],
+          [
+            0.25093,
+            0.65833
+          ],
+          [
+            0.32593,
+            0.63854
+          ],
+          [
+            0.32593,
+            0.36458
+          ]
+        ]
+      ],
+      "cutout_bboxes_px": [
+        [
+          270,
+          667,
+          807,
+          1264
+        ]
+      ],
+      "overall_bbox_px": [
+        270,
+        667,
+        807,
+        1264
+      ],
+      "transparent_pixels": 230857,
+      "transparent_ratio": 0.11133,
+      "opaque_pixels": 1842740,
+      "indoor_leak_pixels": 0,
+      "notes": "Open Hanok main doorway between inward-swung wooden gate leaves; roof tiles, timber lintel, pillars, lantern, gate leaves & iron handles remain 100% opaque."
+    },
+    "yard": {
+      "zone_id": "yard",
+      "name_ko": "처마 & 앞마당",
+      "indoor_rain_allowed": true,
+      "has_l0_l1_cutout": false,
+      "render_weather_behind_L1_only": false,
+      "eaves_drip_line_y": 472,
+      "exterior_weather_clip_polygons": [
+        [
+          [
+            0,
+            472
+          ],
+          [
+            1080,
+            472
+          ],
+          [
+            1080,
+            1920
+          ],
+          [
+            0,
+            1920
+          ]
+        ]
+      ]
+    },
+    "maru": {
+      "zone_id": "maru",
+      "name_ko": "대청마루",
+      "indoor_rain_allowed": false,
+      "has_l0_l1_cutout": true,
+      "render_weather_behind_L1_only": true,
+      "cutout_polygons_px": [
+        [
+          [
+            227,
+            775
+          ],
+          [
+            303,
+            772
+          ],
+          [
+            303,
+            1085
+          ],
+          [
+            227,
+            1082
+          ]
+        ],
+        [
+          [
+            640,
+            760
+          ],
+          [
+            810,
+            755
+          ],
+          [
+            810,
+            1096
+          ],
+          [
+            640,
+            1092
+          ]
+        ]
+      ],
+      "cutout_polygons_norm": [
+        [
+          [
+            0.21019,
+            0.40365
+          ],
+          [
+            0.28056,
+            0.40208
+          ],
+          [
+            0.28056,
+            0.5651
+          ],
+          [
+            0.21019,
+            0.56354
+          ]
+        ],
+        [
+          [
+            0.59259,
+            0.39583
+          ],
+          [
+            0.75,
+            0.39323
+          ],
+          [
+            0.75,
+            0.57083
+          ],
+          [
+            0.59259,
+            0.56875
+          ]
+        ]
+      ],
+      "cutout_bboxes_px": [
+        [
+          227,
+          772,
+          303,
+          1085
+        ],
+        [
+          640,
+          755,
+          810,
+          1096
+        ]
+      ],
+      "overall_bbox_px": [
+        227,
+        755,
+        810,
+        1096
+      ],
+      "transparent_pixels": 81656,
+      "transparent_ratio": 0.03938,
+      "opaque_pixels": 1991944,
+      "indoor_leak_pixels": 0,
+      "notes": "Two open daecheongmaru courtyard windows; all wooden pillars, lattice doors, walls, floor & floor lantern remain 100% opaque."
+    },
+    "kitchen": {
+      "zone_id": "kitchen",
+      "name_ko": "부엌 & 아궁이",
+      "indoor_rain_allowed": false,
+      "has_l0_l1_cutout": true,
+      "render_weather_behind_L1_only": true,
+      "cutout_polygons_px": [
+        [
+          [
+            709,
+            349
+          ],
+          [
+            964,
+            349
+          ],
+          [
+            843,
+            370
+          ],
+          [
+            842,
+            652
+          ],
+          [
+            806,
+            652
+          ],
+          [
+            807,
+            370
+          ]
+        ]
+      ],
+      "cutout_polygons_norm": [
+        [
+          [
+            0.65648,
+            0.18177
+          ],
+          [
+            0.89259,
+            0.18177
+          ],
+          [
+            0.78056,
+            0.19271
+          ],
+          [
+            0.77963,
+            0.33958
+          ],
+          [
+            0.7463,
+            0.33958
+          ],
+          [
+            0.74722,
+            0.19271
+          ]
+        ]
+      ],
+      "cutout_bboxes_px": [
+        [
+          709,
+          349,
+          964,
+          652
+        ]
+      ],
+      "overall_bbox_px": [
+        709,
+        349,
+        964,
+        652
+      ],
+      "transparent_pixels": 13664,
+      "transparent_ratio": 0.00659,
+      "opaque_pixels": 2059935,
+      "indoor_leak_pixels": 0,
+      "notes": "Upper-right dusk sky aperture (center gap + top shutter wedges); both wooden lattice shutters, hanji panes & iron ring handles remain 100% opaque."
+    },
+    "sarang": {
+      "zone_id": "sarang",
+      "name_ko": "사랑방",
+      "indoor_rain_allowed": false,
+      "has_l0_l1_cutout": true,
+      "render_weather_behind_L1_only": true,
+      "cutout_polygons_px": [
+        [
+          [
+            53,
+            559
+          ],
+          [
+            116,
+            606
+          ],
+          [
+            117,
+            1061
+          ],
+          [
+            55,
+            1086
+          ]
+        ]
+      ],
+      "cutout_polygons_norm": [
+        [
+          [
+            0.04907,
+            0.29115
+          ],
+          [
+            0.10741,
+            0.31562
+          ],
+          [
+            0.10833,
+            0.5526
+          ],
+          [
+            0.05093,
+            0.56563
+          ]
+        ]
+      ],
+      "cutout_bboxes_px": [
+        [
+          53,
+          559,
+          117,
+          1086
+        ]
+      ],
+      "overall_bbox_px": [
+        53,
+        559,
+        117,
+        1086
+      ],
+      "transparent_pixels": 31226,
+      "transparent_ratio": 0.01506,
+      "opaque_pixels": 2042374,
+      "indoor_leak_pixels": 0,
+      "notes": "Single perspective-angled left bamboo garden window; all wooden lattice shutters, hanji walls, bookshelves & desk remain 100% opaque."
+    },
+    "jars": {
+      "zone_id": "jars",
+      "name_ko": "장독대 & 텃밭",
+      "indoor_rain_allowed": true,
+      "has_l0_l1_cutout": false,
+      "render_weather_behind_L1_only": false,
+      "exterior_weather_clip_polygons": [
+        [
+          [
+            0,
+            0
+          ],
+          [
+            1080,
+            0
+          ],
+          [
+            1080,
+            1920
+          ],
+          [
+            0,
+            1920
+          ]
+        ]
+      ]
+    },
+    "pond": {
+      "zone_id": "pond",
+      "name_ko": "뒤뜰 & 연못",
+      "indoor_rain_allowed": true,
+      "has_l0_l1_cutout": false,
+      "render_weather_behind_L1_only": false,
+      "pond_ripple_polygon": [
+        [
+          110,
+          1270
+        ],
+        [
+          970,
+          1270
+        ],
+        [
+          1020,
+          1610
+        ],
+        [
+          60,
+          1610
+        ]
+      ],
+      "exterior_weather_clip_polygons": [
+        [
+          [
+            0,
+            0
+          ],
+          [
+            1080,
+            0
+          ],
+          [
+            1080,
+            1920
+          ],
+          [
+            0,
+            1920
+          ]
+        ]
+      ]
+    }
+  }
+}

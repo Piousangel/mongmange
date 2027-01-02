@@ -21,8 +21,8 @@ let modeSet = false;
 function ensureMode() {
   if (modeSet || !Audio) return;
   modeSet = true;
-  // iOS 무음 스위치를 따르고(playsInSilentMode false = ambient) 다른 앱 음악과 섞인다. 백그라운드 재생 없음
-  Audio.setAudioModeAsync({ playsInSilentMode: false, interruptionMode: 'mixWithOthers', shouldPlayInBackground: false, allowsRecording: false }).catch(() => {
+  // iOS 무음 스위치에서도 집중 타이머/폴리 재생을 허용하고(playsInSilentMode true) 다른 앱 음악과 섞인다.
+  Audio.setAudioModeAsync({ playsInSilentMode: true, interruptionMode: 'mixWithOthers', shouldPlayInBackground: true, allowsRecording: false }).catch(() => {
     /* 실패해도 기본 세션으로 재생 */
   });
 }
@@ -30,9 +30,11 @@ function ensureMode() {
 export const backend: Backend = {
   create(id: SoundId, loop: boolean): Voice | null {
     if (!Audio) return null;
+    const source = SOUND_FILES[id];
+    if (source === null || source === undefined) return null;
     ensureMode();
     try {
-      const p = Audio.createAudioPlayer(SOUND_FILES[id]);
+      const p = Audio.createAudioPlayer(source);
       p.loop = loop;
       // 페이드인 시작 전 기본 1.0 버스트·클릭을 막기 위해 생성 직후 0으로 초기화한다
       p.volume = 0;

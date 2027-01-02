@@ -13,13 +13,16 @@ export default defineConfig({
       },
     },
     {
-      // soundMap.ts · dioramaR4Assets.ts의 Metro 에셋 require('...wav|webp')를 테스트에서는 안전한 객체/경로로 바꾼다
+      // soundMap.ts · v5FoleyRegistry.ts · dioramaR4Assets.ts의 Metro 에셋 require('...wav|m4a|webp')를 테스트에서는 안전한 객체/경로로 바꾼다
       name: 'metro-asset-require',
       transform(code, id) {
         if (id.endsWith('soundMap.ts')) {
           return code.replace(/require\((['"][^'"]+\.wav['"])\)/g, '$1');
         }
-        if (id.endsWith('dioramaR4Assets.ts')) {
+        if (id.endsWith('v5FoleyRegistry.ts')) {
+          return code.replace(/require\((['"][^'"]+\.m4a['"])\)/g, '$1');
+        }
+        if (id.endsWith('dioramaR4Assets.ts') || id.endsWith('v5HanokAssets.ts')) {
           return code.replace(/require\((['"][^'"]+\.(?:webp|png|jpg)['"])\)/g, '{ uri: $1 }');
         }
         return null;

@@ -17,6 +17,7 @@ import { MoodInkSheet } from '../screens/day/MoodInkSheet';
 import { WalkMungsilSheet } from '../screens/day/WalkMungsilSheet';
 import { StageAShell } from '../screens/stageA/StageAShell';
 import { Phase1RaisingShell, type Phase1ViewMode } from '../screens/phase1/Phase1RaisingShell';
+import { HANOK_LEXICON, HanokEstateScreen } from '../v5';
 import {
   ritualChoreographer,
   type ExportHanjiBackupResult,
@@ -249,6 +250,8 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
   const [inkChanging, setInkChanging] = useState(false);
   const inkChoiceOn = useFeature('inkChoice');
   const namingOn = useFeature('naming');
+  const v5HanokOn = useFeature('v5Hanok');
+  const [v5HanokOpen, setV5HanokOpen] = useState(false);
   // M2 이름 짓기 창. then = 닫힌 뒤 이어서 할 일(A 시점: 이름 → 인장 '탁' → 잠, D-20 개정 줄)
   const [nameSheet, setNameSheet] = useState<{ mode: NameSheetMode; then: 'sleep' | null } | null>(null);
   const { width, height } = useWindowDimensions();
@@ -1888,8 +1891,29 @@ export function GameApp({ onSpike, onStatusBarStyle }: { onSpike: (screen: strin
                 </KText>
               </Pressable>
             )}
+            {v5HanokOn && (
+              <Pressable
+                onPress={() => setV5HanokOpen(true)}
+                style={[styles.stageAEntryBtn, kind === 'night' && styles.stageAEntryBtnNight]}
+                accessibilityRole="button"
+                accessibilityLabel={HANOK_LEXICON.v5HanokEntryA11y}
+                testID="open-v5-hanok-btn"
+              >
+                <KText style={[styles.stageAEntryText, kind === 'night' && styles.stageAEntryTextNight]}>
+                  {HANOK_LEXICON.v5HanokEntryLabel}
+                </KText>
+              </Pressable>
+            )}
           </View>
         )}
+      {v5HanokOn && v5HanokOpen && !snap.futureSave && (
+        <View style={styles.stageAHost} testID="gameapp-v5-hanok-host">
+          <HanokEstateScreen
+            storage={kv}
+            onBackToClassic={() => setV5HanokOpen(false)}
+          />
+        </View>
+      )}
       {phase1Open && !snap.futureSave && (
         <View style={styles.stageAHost} testID="gameapp-phase1-host">
           <Phase1RaisingShell
