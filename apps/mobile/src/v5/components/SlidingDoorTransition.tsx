@@ -1,0 +1,112 @@
+// v5.0 Reanimated Shoji/Wooden Sliding-Door Transition (320–420ms + wood_door_slide foley)
+import React, { useEffect } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { playFoley } from '../../audio/v5FoleyRegistry';
+import {
+  ReanimatedView,
+  safeWithTiming,
+  useSafeAnimatedStyle,
+  useSafeSharedValue,
+} from '../../ui/motion/reanimatedSafe';
+
+export const SLIDING_DOOR_MIN_MS = 320 as const;
+export const SLIDING_DOOR_MAX_MS = 420 as const;
+export const SLIDING_DOOR_DEFAULT_MS = 360 as const;
+
+export function clampDoorTransitionMs(ms: number | undefined): number {
+  if (typeof ms !== 'number' || !Number.isFinite(ms)) return SLIDING_DOOR_DEFAULT_MS;
+  return Math.max(SLIDING_DOOR_MIN_MS, Math.min(SLIDING_DOOR_MAX_MS, Math.round(ms)));
+}
+
+export interface SlidingDoorTransitionProps {
+  readonly active: boolean;
+  readonly durationMs?: number;
+  readonly zoneLabelKo: string;
+  readonly onTransitionComplete?: () => void;
+}
+
+export function SlidingDoorTransition({
+  active,
+  durationMs = SLIDING_DOOR_DEFAULT_MS,
+  zoneLabelKo,
+  onTransitionComplete,
+}: SlidingDoorTransitionProps) {
+  const safeDuration = clampDoorTransitionMs(durationMs);
+  const progress = useSafeSharedValue(active ? 1 : 0);
+
+  useEffect(() => {
+    if (!active) {
+      progress.value = safeWithTiming(0, { duration: safeDuration });
+      return;
+    }
+    void playFoley('wood_door_slide');
+    progress.value = safeWithTiming(1, { duration: safeDuration });
+    const timer = setTimeout(() => {
+      onTransitionComplete?.();
+    }, safeDuration);
+    return () => clearTimeout(timer);
+  }, [active, safeDuration, onTransitionComplete, progress]);
+
+  const leftLeafStyle = useSafeAnimatedStyle(() => ({
+    opacity: progress.value,
+    transform: [{ translateX: (1 - progress.value) * -140 }],
+  }));
+
+  const rightLeafStyle = useSafeAnimatedStyle(() => ({
+    opacity: progress.value,
+    transform: [{ translateX: (1 - progress.value) * 140 }],
+  }));
+
+  if (!active) return null;
+
+  return (
+    <View
+      testID="sliding-door-transition"
+      pointerEvents="none"
+      style={styles.overlay}
+      accessibilityElementsHidden
+    >
+      <ReanimatedView style={[styles.leaf, styles.leftLeaf, leftLeafStyle]} />
+      <ReanimatedView style={[styles.leaf, styles.rightLeaf, rightLeafStyle]} />
+      <View style={styles.labelPill}>
+        <Text style={styles.labelText}>{zoneLabelKo}</Text>
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  overlay: {
+    ...StyleSheet.absoluteFillObject,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 30,
+  },
+  leaf: {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    width: '50%',
+    backgroundColor: '#EFE4D0',
+    borderColor: '#8B6847',
+    borderWidth: 2,
+  },
+  leftLeaf: {
+    left: 0,
+  },
+  rightLeaf: {
+    right: 0,
+  },
+  labelPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 16,
+    backgroundColor: 'rgba(54, 41, 29, 0.82)',
+  },
+  labelText: {
+    color: '#FBF6EC',
+    fontSize: 13,
+    fontWeight: '600',
+  },
+});
