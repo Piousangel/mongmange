@@ -4,7 +4,7 @@
 // - Minimal-chrome default view (>70% unobstructed 3D Hanok diorama), grounded 24-28% visible-pixel character, zero solid placeholders.
 // - Scrollable dimmed-backdrop modals/sheets for 7-zone Mini Floorplan, 30-day Memory-Tag Story, Audio Mixer, Routine Plaque, and Sirutteok.
 // - WCAG >= 3.5:1 disabled contrast, Korean word-break strategy, dark-content StatusBar, and 0px clipping at 1.0x & 2.0x font_scale.
-import React, { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Image,
   Pressable,
@@ -54,7 +54,10 @@ import {
   type WeatherCoords,
 } from './weatherService';
 import { AudioMixerSheet } from './components/AudioMixerSheet';
-import { DioramaCharacter } from './components/DioramaCharacter';
+import {
+  DioramaCharacter,
+  type DioramaTactileBurstPayload,
+} from './components/DioramaCharacter';
 import { GateDepartureAction } from './components/GateDepartureAction';
 import { HoneySirutteokAction } from './components/HoneySirutteokAction';
 import { MiniFloorplanModal } from './components/MiniFloorplan';
@@ -63,8 +66,17 @@ import { RoutinePlaque } from './components/RoutinePlaque';
 import { SarangStudyDesk, completeFocusSession, type FocusPresetMinute } from './components/SarangStudyDesk';
 import { SkiaWeatherLayer } from './components/SkiaWeatherLayer';
 import { SlidingDoorTransition } from './components/SlidingDoorTransition';
+import {
+  POND_RIPPLE_LIFETIME_MS,
+  TACTILE_BURST_LIFETIME_MS,
+  TactileJuiceLayer,
+  type PondRippleEvent,
+  type TactileBurstEvent,
+  type TactileBurstKind,
+} from './components/TactileJuiceLayer';
 import { SafeGestureDetector, createSafePanGesture } from './components/gestureSafe';
 import { useSafeInsetsSafe } from './components/safeAreaSafe';
+import { LIVING_MOTION_COPY, pickRotatingMotionWhisper } from './motion/motionCopy';
 import {
   getZoneBackdropLayers,
   getZoneGroundAnchorRatio,
@@ -163,6 +175,16 @@ export function HanokEstateScreen({
     resolveInitialSheet(initialPanel),
   );
   const [doorActive, setDoorActive] = useState(false);
+  const [doorDirection, setDoorDirection] = useState<'west' | 'east'>('east');
+  const [tactileBursts, setTactileBursts] = useState<readonly TactileBurstEvent[]>([]);
+  const [pondRipples, setPondRipples] = useState<readonly PondRippleEvent[]>([]);
+  const [eatTriggerSeq, setEatTriggerSeq] = useState(0);
+  const [isCharacterEating, setIsCharacterEating] = useState(false);
+  const burstIdRef = useRef(0);
+  const rippleIdRef = useRef(0);
+  const petSeqRef = useRef(0);
+  const brushSeqRef = useRef(0);
+  const transientTimersRef = useRef<Set<ReturnType<typeof setTimeout>>>(new Set());
   const [realWeather, setRealWeather] = useState<WeatherKind>(initialWeather);
   const [manualWeatherPreview, setManualWeatherPreview] = useState<WeatherKind | null>(null);
   const [selectedBgmTrackId, setSelectedBgmTrackId] = useState<V5BgmTrackId | null>(() =>
@@ -191,9 +213,97 @@ export function HanokEstateScreen({
   // M-1: Hoisted Hanok audio lifecycle — BGM & weather stems keep playing across sheet close & room walks,
   // and dispose cleanly ONLY when unmounting HanokEstateScreen (e.g. returning to Classic mode).
   useEffect(() => {
+    const timers = transientTimersRef.current;
     return () => {
+      for (const id of timers) clearTimeout(id);
+      timers.clear();
       disposeHanokEstateAudio();
     };
+  }, []);
+
+  const scheduleTransientTimer = useCallback((fn: () => void, ms: number) => {
+    const id = setTimeout(() => {
+      transientTimersRef.current.delete(id);
+      fn();
+    }, ms);
+    transientTimersRef.current.add(id);
+  }, []);
+
+  const spawnTactileBurst = useCallback(
+    (kind: TactileBurstKind, x: number, y: number, intensity = 1) => {
+      burstIdRef.current += 1;
+      const id = burstIdRef.current;
+      const createdAtMs = Date.now();
+      setTactileBursts((prev) => [...prev.slice(-11), { id, kind, x, y, createdAtMs, intensity }]);
+      scheduleTransientTimer(() => {
+        setTactileBursts((prev) => prev.filter((item) => item.id !== id));
+      }, TACTILE_BURST_LIFETIME_MS + 80);
+    },
+    [scheduleTransientTimer],
+  );
+
+  const handleCharacterTactileBurst = useCallback(
+    (payload: DioramaTactileBurstPayload) => {
+      const charCenterX = Math.round(dims.width * 0.5);
+      const charCenterY =
+        activeSheet === 'sirutteok'
+          ? Math.round(dims.height * 0.28)
+          : Math.round(dims.height * getZoneGroundAnchorRatio(activeZone) - payload.spriteBoxSize * 0.35);
+
+      const x =
+        typeof payload.absoluteX === 'number' && Number.isFinite(payload.absoluteX)
+          ? payload.absoluteX
+          : typeof payload.localX === 'number' && Number.isFinite(payload.localX)
+            ? charCenterX + (payload.localX - payload.spriteBoxSize / 2)
+            : charCenterX;
+      const y =
+        typeof payload.absoluteY === 'number' && Number.isFinite(payload.absoluteY)
+          ? payload.absoluteY
+          : typeof payload.localY === 'number' && Number.isFinite(payload.localY)
+            ? charCenterY + (payload.localY - payload.spriteBoxSize / 2)
+            : charCenterY;
+
+      spawnTactileBurst(payload.kind, x, y, payload.intensity ?? 1);
+    },
+    [activeSheet, activeZone, dims.height, dims.width, spawnTactileBurst],
+  );
+
+  const handleSirutteokBite = useCallback(() => {
+    setEatTriggerSeq((seq) => seq + 1);
+    setIsCharacterEating(true);
+    spawnTactileBurst(
+      'eat',
+      Math.round(dims.width * 0.5),
+      Math.round(dims.height * (activeSheet === 'sirutteok' ? 0.32 : 0.48)),
+      1.05,
+    );
+    setWhisper(LIVING_MOTION_COPY.kitchenMunchWhisper);
+    scheduleTransientTimer(() => {
+      setIsCharacterEating(false);
+    }, 850);
+  }, [activeSheet, dims.height, dims.width, scheduleTransientTimer, spawnTactileBurst]);
+
+  const handleWindChimeRing = useCallback(() => {
+    spawnTactileBurst('chime', Math.max(24, dims.width - 44), Math.max(insets.top, 10) + 144, 1);
+    setWhisper(LIVING_MOTION_COPY.windChimeWhisper);
+  }, [dims.width, insets.top, spawnTactileBurst]);
+
+  const handlePondSurfaceTap = useCallback(
+    (x: number, y: number) => {
+      rippleIdRef.current += 1;
+      const id = rippleIdRef.current;
+      const createdAtMs = Date.now();
+      setPondRipples((prev) => [...prev.slice(-5), { id, x, y, createdAtMs }]);
+      setWhisper(LIVING_MOTION_COPY.pondRippleWhisper);
+      scheduleTransientTimer(() => {
+        setPondRipples((prev) => prev.filter((item) => item.id !== id));
+      }, POND_RIPPLE_LIFETIME_MS + 80);
+    },
+    [scheduleTransientTimer],
+  );
+
+  const handleNapStateChange = useCallback((isNapping: boolean) => {
+    setWhisper(isNapping ? LIVING_MOTION_COPY.napWhisper : LIVING_MOTION_COPY.wakeWhisper);
   }, []);
 
   // L-2: Persist initial story-modal milestone seal sync when opened directly via initialPanel='story'
@@ -255,10 +365,15 @@ export function HanokEstateScreen({
         return;
       }
       if (outcome.shouldSlideDoor) {
+        const curIdx = HANOK_ZONE_ORDER.indexOf(activeZone);
+        const nextIdx = HANOK_ZONE_ORDER.indexOf(outcome.activeZone);
+        setDoorDirection(nextIdx < curIdx ? 'west' : 'east');
         setFloorplanOpen(false);
         setActiveSheet('none');
         setDoorActive(true);
         setActiveZone(outcome.activeZone);
+        setTactileBursts([]);
+        setPondRipples([]);
         setWhisper(null);
         onZoneChange?.(outcome.activeZone);
       } else {
@@ -371,6 +486,7 @@ export function HanokEstateScreen({
       return (
         <HoneySirutteokAction
           mode="kitchen_hearth"
+          onBite={handleSirutteokBite}
           onComplete={() => setWhisper(HANOK_LEXICON.kitchenSnackWhisper)}
         />
       );
@@ -463,8 +579,26 @@ export function HanokEstateScreen({
           whisperText={zoneWhisper}
           hideWhisper
           showBrushProp={zone.id === 'maru' && !hasBlockingModal}
-          onPet={() => setWhisper(HANOK_LEXICON.petWhisper)}
-          onBrush={() => setWhisper(HANOK_LEXICON.brushWhisper)}
+          isEating={isCharacterEating}
+          eatTriggerSeq={eatTriggerSeq}
+          onPet={() => {
+            petSeqRef.current += 1;
+            setWhisper(
+              petSeqRef.current === 1
+                ? HANOK_LEXICON.petWhisper
+                : pickRotatingMotionWhisper(LIVING_MOTION_COPY.petWhispers, petSeqRef.current),
+            );
+          }}
+          onBrush={() => {
+            brushSeqRef.current += 1;
+            setWhisper(
+              brushSeqRef.current === 1
+                ? HANOK_LEXICON.brushWhisper
+                : pickRotatingMotionWhisper(LIVING_MOTION_COPY.brushWhispers, brushSeqRef.current),
+            );
+          }}
+          onTactileBurst={handleCharacterTactileBurst}
+          onNapStateChange={handleNapStateChange}
         />
       </View>
 
@@ -560,6 +694,20 @@ export function HanokEstateScreen({
             style={styles.backdropLayerL1}
           />
         ) : null}
+
+        {/* Deepcraft Axis 1: Tactile Skia particle bursts, kitchen embers/steam, indoor lantern glow, yard chime, pond ripples */}
+        <TactileJuiceLayer
+          zoneId={activeZone}
+          viewportWidth={dims.width}
+          viewportHeight={dims.height}
+          topInset={insets.top}
+          lowTierGpu={lowTierGpu}
+          interactiveEnabled={!hasBlockingModal}
+          bursts={tactileBursts}
+          pondRipples={pondRipples}
+          onWindChimeRing={handleWindChimeRing}
+          onPondSurfaceTap={handlePondSurfaceTap}
+        />
 
         {/* P0-2 & P0-4: Slim 1-line compact header with right-hand 7-zone Mini Floorplan button (0px clipped tabs!) */}
         <View
@@ -985,6 +1133,7 @@ export function HanokEstateScreen({
                 {activeSheet === 'sirutteok' && (
                   <HoneySirutteokAction
                     mode={activeZone === 'kitchen' ? 'kitchen_hearth' : 'maru_share'}
+                    onBite={handleSirutteokBite}
                     onComplete={() =>
                       setWhisper(
                         activeZone === 'kitchen'
@@ -1003,6 +1152,7 @@ export function HanokEstateScreen({
           active={doorActive}
           durationMs={currentSpec.doorTransitionMs}
           viewportWidth={dims.width}
+          direction={doorDirection}
           zoneLabelKo={currentSpec.labelKo}
           onTransitionComplete={() => setDoorActive(false)}
         />

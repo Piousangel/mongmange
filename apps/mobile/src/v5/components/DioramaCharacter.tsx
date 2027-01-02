@@ -1,17 +1,19 @@
-// v5.0 Miniature Diorama Character (24–28% Actual Visible Pixel Scale, Grounded, Zero Placeholders, C1 Worklets)
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+// v5.0 Miniature Diorama Character (24–28% Actual Visible Pixel Scale, Grounded, Living 60fps Motion, Multi-Pose Slot Ready)
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Image, Pressable, StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
 import { playFoley } from '../../audio/v5FoleyRegistry';
 import { V5_CHARACTER_NAMES_KO } from '../../i18n/v5Copy';
-import { useLater } from '../../lib/useLater';
 import {
   ReanimatedView,
-  safeWithSpring,
   safeWithTiming,
   useSafeAnimatedStyle,
   useSafeSharedValue,
 } from '../../ui/motion/reanimatedSafe';
 import { formatPetA11yLabel } from '../lexicon';
+import { resolveCharacterPoseSlot } from '../motion/characterPoseSlots';
+import { LIVING_MOTION_COPY } from '../motion/motionCopy';
+import { triggerTactileHaptic } from '../motion/reanimatedExtras';
+import { useLivingCharacterMotion } from '../motion/useLivingCharacterMotion';
 import type { V5CharacterId } from '../types';
 import {
   computeCalibratedSpriteSize,
@@ -59,6 +61,16 @@ const CHARACTER_META: Readonly<Record<V5CharacterId, { labelKo: string }>> = {
   bobusang: { labelKo: V5_CHARACTER_NAMES_KO.bobusang },
 };
 
+export interface DioramaTactileBurstPayload {
+  readonly kind: 'pat' | 'brush' | 'eat' | 'wake';
+  readonly localX?: number;
+  readonly localY?: number;
+  readonly absoluteX?: number;
+  readonly absoluteY?: number;
+  readonly spriteBoxSize: number;
+  readonly intensity?: number;
+}
+
 export interface DioramaCharacterProps {
   readonly characterId: V5CharacterId;
   readonly viewportWidth?: number;
@@ -67,8 +79,12 @@ export interface DioramaCharacterProps {
   readonly showBangseok?: boolean;
   readonly showBrushProp?: boolean;
   readonly hideWhisper?: boolean;
+  readonly isEating?: boolean;
+  readonly eatTriggerSeq?: number;
   readonly onPet?: () => void;
   readonly onBrush?: () => void;
+  readonly onTactileBurst?: (payload: DioramaTactileBurstPayload) => void;
+  readonly onNapStateChange?: (isNapping: boolean) => void;
 }
 
 export function DioramaCharacter({
@@ -79,15 +95,33 @@ export function DioramaCharacter({
   showBangseok = false,
   showBrushProp = false,
   hideWhisper = false,
+  isEating = false,
+  eatTriggerSeq = 0,
   onPet,
   onBrush,
+  onTactileBurst,
+  onNapStateChange,
 }: DioramaCharacterProps) {
   const spriteSpec = getFriendSpriteSpec(characterId);
   const meta = CHARACTER_META[characterId];
-  const squash = useSafeSharedValue(1);
+  const spriteBoxSize = spriteSpec
+    ? computeCalibratedSpriteSize(viewportWidth, spriteSpec.id, scaleRatio)
+    : 120;
+
   const whisperOpacity = useSafeSharedValue(whisperText ? 1 : 0);
   const [activeWhisper, setActiveWhisper] = useState<string | null>(whisperText);
-  const later = useLater();
+  const tapStreakRef = useRef(0);
+  const lastTapMsRef = useRef(0);
+  const lastBrushFoleyMsRef = useRef(0);
+  const lastBrushTrailMsRef = useRef(0);
+
+  const motion = useLivingCharacterMotion({
+    spriteHeight: spriteBoxSize,
+    isEating,
+    eatTriggerSeq,
+    disabledAutonomous: !spriteSpec,
+    onNapStateChange,
+  });
 
   useEffect(() => {
     setActiveWhisper(whisperText);
@@ -102,54 +136,101 @@ export function DioramaCharacter({
     return () => clearTimeout(timer);
   }, [whisperText, whisperOpacity]);
 
-  const handlePetPress = useCallback(() => {
-    squash.value = safeWithSpring(0.92, { damping: 14, stiffness: 260 });
-    void playFoley('soft_wool_pat', { loop: false });
-    onPet?.();
-    later(() => {
-      squash.value = safeWithSpring(1, { damping: 12, stiffness: 220 });
-    }, 140);
-  }, [later, onPet, squash]);
+  const handlePetPress = useCallback(
+    (ev?: GestureResponderEvent) => {
+      const localX = ev?.nativeEvent?.locationX;
+      const localY = ev?.nativeEvent?.locationY;
+      const { wokeFromNap } = motion.triggerTapSquish(localX, spriteBoxSize);
+
+      const now = Date.now();
+      if (now - lastTapMsRef.current < 4000) {
+        tapStreakRef.current += 1;
+      } else {
+        tapStreakRef.current = 1;
+      }
+      lastTapMsRef.current = now;
+
+      void triggerTactileHaptic('light');
+      void playFoley('soft_wool_pat', { loop: false });
+      if (tapStreakRef.current % 3 === 0) {
+        // Finite oneshot warm purr on cozy repeated taps (never leaks a loop player)
+        void playFoley('gentle_purr_loop', { loop: false });
+      }
+      onTactileBurst?.({
+        kind: wokeFromNap ? 'wake' : 'pat',
+        localX,
+        localY,
+        spriteBoxSize,
+        intensity: wokeFromNap ? 1.2 : 1,
+      });
+      onPet?.();
+    },
+    [motion, onPet, onTactileBurst, spriteBoxSize],
+  );
 
   const handleBrushLongPress = useCallback(() => {
-    squash.value = safeWithSpring(1.06, { damping: 14, stiffness: 220 });
+    motion.triggerTapSquish(spriteBoxSize * 0.5, spriteBoxSize);
+    void triggerTactileHaptic('soft');
     void playFoley('wood_comb_brush', { loop: false });
+    onTactileBurst?.({
+      kind: 'brush',
+      localX: spriteBoxSize * 0.5,
+      localY: spriteBoxSize * 0.42,
+      spriteBoxSize,
+      intensity: 1.15,
+    });
     onBrush?.();
-    later(() => {
-      squash.value = safeWithSpring(1, { damping: 12, stiffness: 220 });
-    }, 200);
-  }, [later, onBrush, squash]);
+  }, [motion, onBrush, onTactileBurst, spriteBoxSize]);
 
-  // H-07 + C2: Continuous rub/pet & brush-drag gesture via react-native-gesture-handler (.runOnJS(true))
+  // H-07 + C2 + Velocity-coupled brush drag via react-native-gesture-handler (.runOnJS(true))
   const rubAndBrushGesture = useMemo(
     () =>
       createSafePanGesture({
         minDistance: 8,
         onUpdate: (ev) => {
-          const mag = Math.min(0.1, Math.abs(ev.translationX) / 480);
-          squash.value = 1 - mag;
+          const rhythm = motion.updateBrushDrag(
+            ev.translationX,
+            ev.translationY,
+            ev.velocityX,
+            ev.velocityY,
+          );
+          const now = Date.now();
+          if (now - lastBrushFoleyMsRef.current >= rhythm.foleyIntervalMs) {
+            lastBrushFoleyMsRef.current = now;
+            void triggerTactileHaptic('selection');
+            if (rhythm.intensity >= 0.65) {
+              void playFoley('wood_comb_brush', { loop: false });
+            } else {
+              void playFoley('gentle_purr_loop', { loop: false });
+            }
+          }
+          if (now - lastBrushTrailMsRef.current >= 115) {
+            lastBrushTrailMsRef.current = now;
+            onTactileBurst?.({
+              kind: 'brush',
+              localX: ev.x,
+              localY: ev.y,
+              absoluteX: ev.absoluteX,
+              absoluteY: ev.absoluteY,
+              spriteBoxSize,
+              intensity: 0.7 + rhythm.intensity * 0.55,
+            });
+          }
         },
         onEnd: (ev) => {
-          if (Math.abs(ev.translationX) >= 48) {
+          const wasLongBrush = Math.abs(ev.translationX) >= 48;
+          motion.endBrushDrag(wasLongBrush);
+          if (wasLongBrush) {
             handleBrushLongPress();
           } else {
             handlePetPress();
           }
         },
       }),
-    [handleBrushLongPress, handlePetPress, squash],
+    [handleBrushLongPress, handlePetPress, motion, onTactileBurst, spriteBoxSize],
   );
 
   // C1: Explicit 'worklet'; directive required for Reanimated 4.7.1 + Worklets 0.13.0 on Bridgeless RN
-  // Art Lock: scaleX is strictly positive (never flipped horizontally, preserving Poksom's viewer-left folded ear)
-  const bodyAnimStyle = useSafeAnimatedStyle(() => {
-    'worklet';
-    const positiveScaleX = 2 - squash.value > 0.85 ? 2 - squash.value : 0.85;
-    return {
-      transform: [{ scaleY: squash.value }, { scaleX: positiveScaleX }],
-    };
-  });
-
   const whisperAnimStyle = useSafeAnimatedStyle(() => {
     'worklet';
     return {
@@ -162,8 +243,8 @@ export function DioramaCharacter({
     return null;
   }
 
-  // P1-6: Calibrate square container size so actual opaque visible width hits 24-28% of viewportWidth
-  const spriteBoxSize = computeCalibratedSpriteSize(viewportWidth, spriteSpec.id, scaleRatio);
+  // Multi-pose sprite slot resolution (1-line drop-in ready for 뭉실단-리드 pose packs; zero horizontal flip!)
+  const resolvedPose = resolveCharacterPoseSlot(spriteSpec.id, motion.pose);
   const bangseokSize = Math.round(spriteBoxSize * 0.78);
 
   return (
@@ -184,7 +265,8 @@ export function DioramaCharacter({
             ]}
           />
         ) : (
-          <View
+          <ReanimatedView
+            testID="diorama-ground-shadow"
             pointerEvents="none"
             style={[
               styles.groundShadow,
@@ -192,6 +274,7 @@ export function DioramaCharacter({
                 width: Math.round(spriteBoxSize * 0.56),
                 height: Math.max(10, Math.round(spriteBoxSize * 0.09)),
               },
+              motion.shadowAnimStyle,
             ]}
           />
         )}
@@ -210,18 +293,45 @@ export function DioramaCharacter({
               style={[
                 styles.spriteFigure,
                 { width: spriteBoxSize, height: spriteBoxSize },
-                bodyAnimStyle,
+                motion.bodyAnimStyle,
               ]}
             >
               <Image
                 testID={`diorama-sprite-${characterId}`}
-                source={spriteSpec.source}
+                source={resolvedPose.source}
                 resizeMode="contain"
                 style={styles.spriteImage}
+              />
+              {/* Soft warm cheek/wink highlight on blink & happy poses */}
+              <ReanimatedView
+                testID="diorama-wink-highlight"
+                pointerEvents="none"
+                style={[
+                  styles.winkHighlight,
+                  {
+                    width: Math.round(spriteBoxSize * 0.34),
+                    height: Math.round(spriteBoxSize * 0.14),
+                    top: Math.round(spriteBoxSize * 0.42),
+                  },
+                  motion.winkHighlightStyle,
+                ]}
               />
             </ReanimatedView>
           </Pressable>
         </SafeGestureDetector>
+
+        {/* Gentle floating hanji sleep-breath droplet when napping after 18s idle */}
+        {motion.isNapping ? (
+          <ReanimatedView
+            testID="diorama-nap-breath"
+            pointerEvents="none"
+            style={[styles.napBreathBadge, motion.napBubbleStyle]}
+          >
+            <Text style={styles.napBreathText} maxFontSizeMultiplier={1.2}>
+              {LIVING_MOTION_COPY.napBreathMark}
+            </Text>
+          </ReanimatedView>
+        ) : null}
 
         {/* P1-6: Floating brush button positioned independently to the right so character stays dead-center (0px offset) */}
         {showBrushProp && (
@@ -298,7 +408,7 @@ const styles = StyleSheet.create({
     bottom: 2,
     alignSelf: 'center',
     borderRadius: 999,
-    backgroundColor: 'rgba(43, 33, 24, 0.16)',
+    backgroundColor: 'rgba(43, 33, 24, 0.22)',
   },
   spriteFigure: {
     alignItems: 'center',
@@ -308,6 +418,30 @@ const styles = StyleSheet.create({
   spriteImage: {
     width: '100%',
     height: '100%',
+  },
+  winkHighlight: {
+    position: 'absolute',
+    alignSelf: 'center',
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 224, 176, 0.34)',
+  },
+  napBreathBadge: {
+    position: 'absolute',
+    top: 8,
+    right: 12,
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: 'rgba(251, 246, 236, 0.86)',
+    borderWidth: 1,
+    borderColor: 'rgba(139, 104, 71, 0.28)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  napBreathText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#7A5E42',
   },
   brushBadge: {
     position: 'absolute',

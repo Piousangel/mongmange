@@ -12,6 +12,12 @@ import {
   useSafeAnimatedStyle,
   useSafeSharedValue,
 } from '../../ui/motion/reanimatedSafe';
+import {
+  safeEasingOutQuad,
+  safeWithSequence,
+  safeWithTimingEased,
+  triggerTactileHaptic,
+} from '../motion/reanimatedExtras';
 
 export type HoneySirutteokBeat = 0 | 1 | 2 | 3 | 'done';
 
@@ -44,6 +50,7 @@ export interface HoneySirutteokActionProps {
   readonly initialBeat?: HoneySirutteokBeat;
   readonly autoPlay?: boolean;
   readonly mode?: HoneySirutteokMode;
+  readonly onBite?: (beat: HoneySirutteokBeat) => void;
   readonly onComplete?: () => void;
 }
 
@@ -51,6 +58,7 @@ export function HoneySirutteokAction({
   initialBeat = 0,
   autoPlay = false,
   mode = 'maru_share',
+  onBite,
   onComplete,
 }: HoneySirutteokActionProps) {
   const [beat, setBeat] = useState<HoneySirutteokBeat>(initialBeat);
@@ -85,7 +93,10 @@ export function HoneySirutteokAction({
 
   useEffect(() => {
     const targetScale = beat === 0 ? 1 : beat === 1 ? 0.98 : beat === 2 ? 0.96 : beat === 3 ? 0.94 : 0.92;
-    cakeScale.value = safeWithSpring(targetScale, { damping: 14, stiffness: 200 });
+    cakeScale.value = safeWithSequence(
+      safeWithTimingEased(targetScale * 0.9, { duration: 90, easing: safeEasingOutQuad }),
+      safeWithSpring(targetScale, { damping: 12, stiffness: 220 }),
+    );
     if (beat === 'done') {
       onComplete?.();
       return;
@@ -95,22 +106,26 @@ export function HoneySirutteokAction({
     const timer = setTimeout(() => {
       const next = advanceHoneySirutteokBeat(beat);
       triggerBeatFoley(next);
+      onBite?.(next);
       setBeat(next);
     }, ms);
     return () => clearTimeout(timer);
-  }, [autoPlay, beat, cakeScale, onComplete, triggerBeatFoley]);
+  }, [autoPlay, beat, cakeScale, onBite, onComplete, triggerBeatFoley]);
 
   const handleStep = useCallback(() => {
+    void triggerTactileHaptic('soft');
     if (beat === 'done') {
       // L-01: Clean restart on done rather than redundant no-op
       setBeat(0);
       triggerBeatFoley(0);
+      onBite?.(0);
       return;
     }
     const next = advanceHoneySirutteokBeat(beat);
     triggerBeatFoley(next);
+    onBite?.(next);
     setBeat(next);
-  }, [beat, triggerBeatFoley]);
+  }, [beat, onBite, triggerBeatFoley]);
 
   const cakeAnimStyle = useSafeAnimatedStyle(() => {
     'worklet';

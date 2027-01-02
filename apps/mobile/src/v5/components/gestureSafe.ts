@@ -9,6 +9,10 @@ export interface PanUpdateEventLike {
   readonly translationY: number;
   readonly velocityX?: number;
   readonly velocityY?: number;
+  readonly x?: number;
+  readonly y?: number;
+  readonly absoluteX?: number;
+  readonly absoluteY?: number;
 }
 
 export interface SafePanGestureBuilder {
