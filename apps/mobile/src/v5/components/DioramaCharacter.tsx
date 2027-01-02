@@ -9,6 +9,8 @@ import {
   useSafeAnimatedStyle,
   useSafeSharedValue,
 } from '../../ui/motion/reanimatedSafe';
+import { useLater } from '../../lib/useLater';
+import { formatPetA11yLabel } from '../lexicon';
 import type { V5CharacterId } from '../types';
 
 export const DIORAMA_SCALE_MIN_RATIO = 0.24 as const;
@@ -31,7 +33,7 @@ export const DOTOLRYEONG_VISUAL_CANON = {
 
 export function computeDioramaCharacterWidth(
   viewportWidth: number,
-  ratio = DIORAMA_SCALE_DEFAULT_RATIO,
+  ratio: number = DIORAMA_SCALE_DEFAULT_RATIO,
 ): number {
   const safeViewport = Number.isFinite(viewportWidth) && viewportWidth > 0 ? viewportWidth : 360;
   const clampedRatio = Math.max(
@@ -73,6 +75,7 @@ export function DioramaCharacter({
   const squash = useSafeSharedValue(1);
   const whisperOpacity = useSafeSharedValue(whisperText ? 1 : 0);
   const [activeWhisper, setActiveWhisper] = useState<string | null>(whisperText);
+  const later = useLater();
 
   useEffect(() => {
     setActiveWhisper(whisperText);
@@ -91,19 +94,19 @@ export function DioramaCharacter({
     squash.value = safeWithSpring(0.92, { damping: 14, stiffness: 260 });
     void playFoley('soft_wool_pat');
     onPet?.();
-    setTimeout(() => {
+    later(() => {
       squash.value = safeWithSpring(1, { damping: 12, stiffness: 220 });
     }, 140);
-  }, [onPet, squash]);
+  }, [later, onPet, squash]);
 
   const handleBrushLongPress = useCallback(() => {
     squash.value = safeWithSpring(1.06, { damping: 14, stiffness: 220 });
     void playFoley('wood_comb_brush');
     onBrush?.();
-    setTimeout(() => {
+    later(() => {
       squash.value = safeWithSpring(1, { damping: 12, stiffness: 220 });
     }, 200);
-  }, [onBrush, squash]);
+  }, [later, onBrush, squash]);
 
   const bodyAnimStyle = useSafeAnimatedStyle(() => ({
     transform: [{ scaleY: squash.value }, { scaleX: 2 - squash.value }],
@@ -118,7 +121,7 @@ export function DioramaCharacter({
       <Pressable
         testID={`diorama-character-${characterId}`}
         accessibilityRole="button"
-        accessibilityLabel={`${meta.labelKo} 쓰다듬기`}
+        accessibilityLabel={formatPetA11yLabel(meta.labelKo)}
         onPress={handlePetPress}
         onLongPress={handleBrushLongPress}
         style={[styles.touchBox, { width: charWidth, height: charHeight }]}

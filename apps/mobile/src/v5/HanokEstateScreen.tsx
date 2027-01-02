@@ -12,7 +12,7 @@ import {
   resolveZoneNavigation,
   type HanokZoneSpec,
 } from './hanokZones';
-import { HANOK_LEXICON } from './lexicon';
+import { HANOK_LEXICON, formatKeyPreviewDescription } from './lexicon';
 import { migrateV42ToV5 } from './migration';
 import type { HanokZoneId, V5SaveState, WeatherKind } from './types';
 import { AudioMixerSheet } from './components/AudioMixerSheet';
@@ -164,7 +164,7 @@ export function HanokEstateScreen({
         {zone.id === 'jars' && (
           <View testID="hanok-zone-jars-card" style={styles.defaultRoomCard}>
             <Text style={styles.roomHint} numberOfLines={1}>
-              옹기 뚜껑 아래 유자청이 천천히 익어 가고 있어요
+              {HANOK_LEXICON.jarsDefaultHint}
             </Text>
           </View>
         )}
@@ -172,7 +172,7 @@ export function HanokEstateScreen({
         {zone.id === 'pond' && (
           <View testID="hanok-zone-pond-card" style={styles.defaultRoomCard}>
             <Text style={styles.roomHint} numberOfLines={1}>
-              고요한 연못 수면 위로 대나무 그림자가 흔들려요
+              {HANOK_LEXICON.pondDefaultHint}
             </Text>
           </View>
         )}
@@ -224,20 +224,20 @@ export function HanokEstateScreen({
           <Pressable
             testID="hanok-step-west"
             accessibilityRole="button"
-            accessibilityLabel="서쪽 방으로 이동"
+            accessibilityLabel={HANOK_LEXICON.stepWestA11y}
             onPress={() => handleStep('west')}
             style={styles.stepButton}
           >
-            <Text style={styles.stepButtonText}>서쪽 방</Text>
+            <Text style={styles.stepButtonText}>{HANOK_LEXICON.stepWestLabel}</Text>
           </Pressable>
           <Pressable
             testID="hanok-step-east"
             accessibilityRole="button"
-            accessibilityLabel="동쪽 방으로 이동"
+            accessibilityLabel={HANOK_LEXICON.stepEastA11y}
             onPress={() => handleStep('east')}
             style={styles.stepButton}
           >
-            <Text style={styles.stepButtonText}>동쪽 방</Text>
+            <Text style={styles.stepButtonText}>{HANOK_LEXICON.stepEastLabel}</Text>
           </Pressable>
         </View>
       </View>
@@ -249,16 +249,16 @@ export function HanokEstateScreen({
         >
           <Text style={styles.previewTitle}>{HANOK_LEXICON.hanokKeyTitle}</Text>
           <Text style={styles.previewDesc} numberOfLines={2}>
-            {lockedSpec.labelKo}은 ₩4,900 한옥 온채 열쇠로 평생 열어 둘 수 있어요.
+            {formatKeyPreviewDescription(lockedSpec.labelKo)}
           </Text>
           <Pressable
             testID="hanok-key-preview-close"
             accessibilityRole="button"
-            accessibilityLabel="미리보기 닫기"
+            accessibilityLabel={HANOK_LEXICON.keyPreviewCloseA11y}
             onPress={() => setPreviewLockedZone(null)}
             style={styles.previewClose}
           >
-            <Text style={styles.previewCloseText}>다음에 볼게요</Text>
+            <Text style={styles.previewCloseText}>{HANOK_LEXICON.keyPreviewCloseLabel}</Text>
           </Pressable>
         </View>
       )}

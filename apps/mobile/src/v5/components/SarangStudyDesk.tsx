@@ -4,7 +4,12 @@
 import React, { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { playFoley } from '../../audio/v5FoleyRegistry';
-import { HANOK_LEXICON } from '../lexicon';
+import {
+  HANOK_LEXICON,
+  formatFocusPresetA11y,
+  formatFocusToggleLabel,
+  formatMinuteLabel,
+} from '../lexicon';
 import type { V5SaveState, V5TripState, WeatherKind } from '../types';
 import { advancePersimmonDrying } from './PersimmonRack';
 import { useSafeInsetsSafe } from './safeAreaSafe';
@@ -92,12 +97,14 @@ export function SarangStudyDesk({ trip, onCompleteSession }: SarangStudyDeskProp
               key={min}
               testID={`sarang-preset-${min}`}
               accessibilityRole="button"
-              accessibilityLabel={`${min}분 집중`}
+              accessibilityLabel={formatFocusPresetA11y(min)}
               accessibilityState={{ selected: active }}
               onPress={() => setSelectedMinutes(min)}
               style={[styles.presetBtn, active && styles.presetBtnActive]}
             >
-              <Text style={[styles.presetText, active && styles.presetTextActive]}>{min}분</Text>
+              <Text style={[styles.presetText, active && styles.presetTextActive]}>
+                {formatMinuteLabel(min)}
+              </Text>
             </Pressable>
           );
         })}
@@ -107,22 +114,22 @@ export function SarangStudyDesk({ trip, onCompleteSession }: SarangStudyDeskProp
         <Pressable
           testID="sarang-timer-toggle"
           accessibilityRole="button"
-          accessibilityLabel={running ? '집중 잠시 멈추기' : '집중 시작하기'}
+          accessibilityLabel={running ? HANOK_LEXICON.focusPauseA11y : HANOK_LEXICON.focusStartA11y}
           onPress={handleToggleStart}
           style={styles.primaryBtn}
         >
           <Text style={styles.primaryText}>
-            {running ? `${selectedMinutes}분 집중 중` : `${selectedMinutes}분 시작`}
+            {formatFocusToggleLabel(selectedMinutes, running)}
           </Text>
         </Pressable>
         <Pressable
           testID="sarang-timer-complete"
           accessibilityRole="button"
-          accessibilityLabel="집중 마치기"
+          accessibilityLabel={HANOK_LEXICON.focusFinishA11y}
           onPress={handleFinishNow}
           style={styles.secondaryBtn}
         >
-          <Text style={styles.secondaryText}>온기 적립</Text>
+          <Text style={styles.secondaryText}>{HANOK_LEXICON.focusCreditLabel}</Text>
         </Pressable>
       </View>
     </View>

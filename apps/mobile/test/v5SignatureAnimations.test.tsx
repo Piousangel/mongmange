@@ -172,7 +172,7 @@ describe('v5.0 Task 6 — 24–28% Diorama Scale & 5 Signature Interactive Anima
   });
 
   it('advances PersimmonRack stages 1->4 with clear 2x / wind 1.5x, pauses cleanly on missed rain (0 punishment), and rewards rain-rescue swipe', () => {
-    let rack = { stage: 1 as const, dryingProgress: 0, pausedForRain: false, bonusIngredients: 0 };
+    const rack = { stage: 1 as const, dryingProgress: 0, pausedForRain: false, bonusIngredients: 0 };
 
     // Clear 2x advances faster than fog 1x
     const afterClear = advancePersimmonDrying(rack, 10, 'clear', null);

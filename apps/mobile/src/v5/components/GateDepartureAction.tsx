@@ -9,6 +9,7 @@ import {
   useSafeAnimatedStyle,
   useSafeSharedValue,
 } from '../../ui/motion/reanimatedSafe';
+import { HANOK_LEXICON } from '../lexicon';
 import type { V5CompanionId, V5TripState } from '../types';
 
 export type GateDepartureBeat = 0 | 1 | 2 | 3;
@@ -119,7 +120,7 @@ export function GateDepartureAction({
 
   return (
     <View testID="gate-departure-action" style={styles.card}>
-      <Text style={styles.title}>대문 열고 나들이 출발</Text>
+      <Text style={styles.title}>{HANOK_LEXICON.gateDepartureTitle}</Text>
       <View style={styles.gateFrame}>
         <ReanimatedView testID="gate-door-left" style={[styles.doorLeaf, leftDoorStyle]} />
         <ReanimatedView testID="gate-door-right" style={[styles.doorLeaf, rightDoorStyle]} />
@@ -130,12 +131,12 @@ export function GateDepartureAction({
       <Pressable
         testID="gate-departure-btn"
         accessibilityRole="button"
-        accessibilityLabel="대문 열기"
+        accessibilityLabel={HANOK_LEXICON.gateDepartureOpenA11y}
         onPress={handleAdvance}
         style={styles.button}
       >
         <Text style={styles.buttonText}>
-          {state.trip.active ? '나들이 중이에요' : '대문 살짝 열기'}
+          {state.trip.active ? HANOK_LEXICON.gateDepartureActiveLabel : HANOK_LEXICON.gateDepartureIdleLabel}
         </Text>
       </Pressable>
     </View>

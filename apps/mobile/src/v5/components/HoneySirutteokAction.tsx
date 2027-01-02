@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { playFoley } from '../../audio/v5FoleyRegistry';
+import { HANOK_LEXICON } from '../lexicon';
 import {
   ReanimatedView,
   safeWithSpring,
@@ -90,7 +91,7 @@ export function HoneySirutteokAction({
 
   return (
     <View testID="honey-sirutteok-action" style={styles.card}>
-      <Text style={styles.title}>꿀시루떡 나눠 먹기</Text>
+      <Text style={styles.title}>{HANOK_LEXICON.sirutteokTitle}</Text>
       <View style={styles.plate}>
         <ReanimatedView testID="honey-sirutteok-portion" style={[styles.riceCake, cakeAnimStyle]} />
       </View>
@@ -100,11 +101,13 @@ export function HoneySirutteokAction({
       <Pressable
         testID="honey-sirutteok-step-btn"
         accessibilityRole="button"
-        accessibilityLabel="꿀시루떡 한입 주기"
+        accessibilityLabel={HANOK_LEXICON.sirutteokStepA11y}
         onPress={handleStep}
         style={styles.button}
       >
-        <Text style={styles.buttonText}>{beat === 'done' ? '다 먹었어요' : '한입 더 건네기'}</Text>
+        <Text style={styles.buttonText}>
+          {beat === 'done' ? HANOK_LEXICON.sirutteokDoneLabel : HANOK_LEXICON.sirutteokMoreLabel}
+        </Text>
       </Pressable>
     </View>
   );

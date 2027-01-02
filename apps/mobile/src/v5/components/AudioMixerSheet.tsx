@@ -5,7 +5,7 @@ import React, { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { V5_AUDIO_CODEC, playFoley } from '../../audio/v5FoleyRegistry';
 import type { EntitlementState } from '../entitlements';
-import { HANOK_LEXICON } from '../lexicon';
+import { HANOK_LEXICON, formatStemA11yLabel } from '../lexicon';
 import type { WeatherKind } from '../types';
 import { useSafeInsetsSafe } from './safeAreaSafe';
 
@@ -101,8 +101,8 @@ export function AudioMixerSheet({
       <Text style={styles.title}>{HANOK_LEXICON.audioMixerTitle}</Text>
       <Text style={styles.subtitle} numberOfLines={1}>
         {entitlements.canUseMultiWeatherMixer
-          ? '날씨 소리 여러 개를 함께 섞어 들을 수 있어요'
-          : '기본 배경음악 3곡과 날씨 소리 1가지를 자유롭게 들을 수 있어요'}
+          ? HANOK_LEXICON.mixerMultiHint
+          : HANOK_LEXICON.mixerSingleHint}
       </Text>
 
       <View style={styles.section}>
@@ -120,7 +120,7 @@ export function AudioMixerSheet({
             >
               <Text style={[styles.rowText, active && styles.rowTextActive]} numberOfLines={1}>
                 {track.titleKo}
-                {locked ? ' · 패스' : ''}
+                {locked ? HANOK_LEXICON.passBadgeSuffix : ''}
               </Text>
             </Pressable>
           );
@@ -135,7 +135,7 @@ export function AudioMixerSheet({
               key={stem.id}
               testID={`mixer-stem-${stem.id}`}
               accessibilityRole="button"
-              accessibilityLabel={`${stem.labelKo} 소리`}
+              accessibilityLabel={formatStemA11yLabel(stem.labelKo)}
               accessibilityState={{ selected: on }}
               onPress={() => handleToggleStem(stem.id)}
               style={[styles.stemChip, on && styles.stemChipActive]}

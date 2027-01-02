@@ -2,6 +2,7 @@
 import React, { useCallback } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { playFoley } from '../../audio/v5FoleyRegistry';
+import { HANOK_LEXICON } from '../lexicon';
 import type { V5PersimmonState, WeatherKind } from '../types';
 import { getPersimmonDryMultiplier } from '../weatherService';
 
@@ -76,7 +77,7 @@ export interface PersimmonRackProps {
 export function PersimmonRack({
   persimmon,
   realWeather,
-  manualWeatherPreview,
+  manualWeatherPreview: _manualWeatherPreview,
   onChangePersimmon,
 }: PersimmonRackProps) {
   const isRaining = realWeather === 'rain' || persimmon.pausedForRain;
@@ -88,7 +89,7 @@ export function PersimmonRack({
 
   return (
     <View testID="persimmon-rack" style={styles.card}>
-      <Text style={styles.title}>처마 곶감 건조대</Text>
+      <Text style={styles.title}>{HANOK_LEXICON.persimmonTitle}</Text>
       <Text style={styles.stageText} numberOfLines={1}>
         {PERSIMMON_STAGE_LABELS[persimmon.stage]} ({Math.round(persimmon.dryingProgress)}%)
       </Text>
@@ -96,15 +97,15 @@ export function PersimmonRack({
         <Pressable
           testID="persimmon-rain-rescue-btn"
           accessibilityRole="button"
-          accessibilityLabel="비 오는 날 곶감 걷어 들이기"
+          accessibilityLabel={HANOK_LEXICON.persimmonRescueA11y}
           onPress={handleRainRescue}
           style={styles.rescueBtn}
         >
-          <Text style={styles.rescueText}>비 피해 곶감 걷기 (+간식 재료)</Text>
+          <Text style={styles.rescueText}>{HANOK_LEXICON.persimmonRescueLabel}</Text>
         </Pressable>
       ) : (
         <Text style={styles.hint} numberOfLines={1}>
-          맑은 날 2배, 바람 부는 날 1.5배로 천천히 익어요
+          {HANOK_LEXICON.persimmonDryHint}
         </Text>
       )}
     </View>

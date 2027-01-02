@@ -111,7 +111,7 @@ export function RoutinePlaque({ routines, onChangeRoutines }: RoutinePlaqueProps
       <View style={styles.headerRow}>
         <Text style={styles.title}>{HANOK_LEXICON.routinePlaqueTitle}</Text>
         <Text testID="routine-warmth-points" style={styles.warmthText}>
-          온기 {routines.warmthPoints}
+          {`${HANOK_LEXICON.warmthUnitPrefix}${routines.warmthPoints}`}
         </Text>
       </View>
 
