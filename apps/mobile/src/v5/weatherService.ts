@@ -1,4 +1,4 @@
-// v5.0 Keyless Open-Meteo Real Weather Sync & Anti-Cheese Economy Guard
+// v5.0 Keyless Open-Meteo Real Weather Sync (AbortController timeout) & Anti-Cheese Economy Guard
 import type { WeatherKind } from './types';
 
 export type { WeatherKind };
@@ -20,7 +20,11 @@ export interface MinimalFetchResponse {
   readonly json: () => Promise<unknown>;
 }
 
-export type MinimalFetchImpl = (url: string) => Promise<MinimalFetchResponse>;
+export interface MinimalFetchInit {
+  readonly signal?: AbortSignal;
+}
+
+export type MinimalFetchImpl = (url: string, init?: MinimalFetchInit) => Promise<MinimalFetchResponse>;
 
 export interface FetchRealWeatherOptions {
   readonly timeoutMs?: number;
@@ -66,7 +70,8 @@ export async function fetchRealWeather(
 
   const runtimeHttp = (globalThis as { fetch?: MinimalFetchImpl }).fetch;
   const doFetch: MinimalFetchImpl | null =
-    fetchImpl ?? (typeof runtimeHttp === 'function' ? (url: string) => runtimeHttp(url) : null);
+    fetchImpl ??
+    (typeof runtimeHttp === 'function' ? (url: string, init?: MinimalFetchInit) => runtimeHttp(url, init) : null);
 
   if (!doFetch) {
     return fallbackResult();
@@ -77,12 +82,16 @@ export async function fetchRealWeather(
       ? opts.timeoutMs
       : 4_000;
 
+  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   try {
     const response = await Promise.race<MinimalFetchResponse | null>([
-      doFetch(buildOpenMeteoUrl(coords)),
+      doFetch(buildOpenMeteoUrl(coords), controller ? { signal: controller.signal } : undefined),
       new Promise<null>((resolve) => {
-        timer = setTimeout(() => resolve(null), timeoutMs);
+        timer = setTimeout(() => {
+          controller?.abort();
+          resolve(null);
+        }, timeoutMs);
       }),
     ]);
 

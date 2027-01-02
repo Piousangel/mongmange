@@ -1,6 +1,6 @@
-// v5.0 Exterior-Only Skia Weather Layer (5 Weather Kinds, Strict Indoor Masking, Low-RAM GPU Downgrade)
-import React from 'react';
-import { StyleSheet, View } from 'react-native';
+// v5.0 Exterior-Only Skia Weather Layer (C-02: 0x0 Canvas Guard, Physical Window Clipping, Stroked Paths, Low-RAM Mist Downgrade)
+import React, { useCallback, useState } from 'react';
+import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { getSkiaRuntime } from '../../ui/v4/skiaRuntimeSafe';
 import type { WeatherKind } from '../types';
 
@@ -17,6 +17,7 @@ export interface WeatherParticleSpec {
   readonly y: number;
   readonly length: number;
   readonly slantX: number;
+  readonly strokeWidth: number;
   readonly color: string;
 }
 
@@ -28,6 +29,7 @@ export interface SkiaWeatherRenderPlan {
   readonly indoorStraightRainStreakCount: number;
   readonly indoorStraightRainPx: number;
   readonly blurRadius: number;
+  readonly renderAtmosphericMist: boolean;
   readonly particles: readonly WeatherParticleSpec[];
 }
 
@@ -52,14 +54,36 @@ const WEATHER_COLOR: Readonly<Record<WeatherKind, string>> = {
   clear: 'rgba(255, 241, 200, 0.45)',
   rain: 'rgba(182, 208, 226, 0.72)',
   snow: 'rgba(255, 255, 255, 0.85)',
-  fog: 'rgba(235, 238, 232, 0.34)',
+  fog: 'rgba(235, 238, 232, 0.42)',
   wind: 'rgba(209, 149, 86, 0.62)',
 };
 
+const WEATHER_STROKE_WIDTH: Readonly<Record<WeatherKind, number>> = {
+  clear: 2.0,
+  rain: 1.8,
+  snow: 3.0,
+  fog: 4.0,
+  wind: 2.2,
+};
+
 export function computeSkiaWeatherRenderPlan(input: SkiaWeatherPlanInput): SkiaWeatherRenderPlan {
-  const w = Math.max(1, Number.isFinite(input.viewportWidth) ? input.viewportWidth : 360);
-  const h = Math.max(1, Number.isFinite(input.viewportHeight) ? input.viewportHeight : 800);
+  const w = Number.isFinite(input.viewportWidth) ? Math.max(0, input.viewportWidth) : 0;
+  const h = Number.isFinite(input.viewportHeight) ? Math.max(0, input.viewportHeight) : 0;
   const lowTierGpu = Boolean(input.lowTierGpu);
+
+  if (w <= 0 || h <= 0) {
+    return {
+      weather: input.weather,
+      isIndoor: input.isIndoor,
+      clipToWindowMask: input.isIndoor,
+      windowRect: null,
+      indoorStraightRainStreakCount: 0,
+      indoorStraightRainPx: 0,
+      blurRadius: 0,
+      renderAtmosphericMist: false,
+      particles: [],
+    };
+  }
 
   const windowRect: WindowMaskRect | null = input.isIndoor
     ? (input.windowRect ?? {
@@ -78,34 +102,44 @@ export function computeSkiaWeatherRenderPlan(input: SkiaWeatherPlanInput): SkiaW
   const spanW = windowRect ? windowRect.width : w;
   const spanH = windowRect ? windowRect.height : h;
 
+  const length = input.weather === 'rain' ? 16 : input.weather === 'wind' ? 14 : 6;
+  const slantX = input.weather === 'rain' ? -4 : input.weather === 'wind' ? 12 : 0;
+  const strokeWidth = WEATHER_STROKE_WIDTH[input.weather];
+
+  // Safe inner bounds so BOTH start (x,y) AND end (x+slantX, y+length) stay strictly inside windowRect (0px leak!)
+  const minX = originX + Math.max(0, -slantX) + 1;
+  const maxX = Math.max(minX, originX + spanW - Math.max(0, slantX) - 1);
+  const minY = originY + 1;
+  const maxY = Math.max(minY, originY + spanH - length - 1);
+
   const particles: WeatherParticleSpec[] = [];
   for (let i = 0; i < count; i++) {
-    // Deterministic Halton-like spread inside bounds
-    const u = ((i * 37 + 13) % 97) / 97;
-    const v = ((i * 53 + 29) % 89) / 89;
-    const x = originX + u * spanW;
-    const y = originY + v * spanH;
-    const length = input.weather === 'rain' ? 16 : input.weather === 'wind' ? 14 : 6;
-    const slantX = input.weather === 'rain' ? -4 : input.weather === 'wind' ? 12 : 0;
+    const u = ((i * 37 + 13) % 97) / 96;
+    const v = ((i * 53 + 29) % 89) / 88;
+    const x = Math.round((minX + u * (maxX - minX)) * 100) / 100;
+    const y = Math.round((minY + v * (maxY - minY)) * 100) / 100;
     particles.push({
       id: i,
       x,
       y,
       length,
       slantX,
+      strokeWidth,
       color: WEATHER_COLOR[input.weather],
     });
   }
+
+  const blurRadius = lowTierGpu ? 0 : input.weather === 'fog' ? 12 : 4;
 
   return {
     weather: input.weather,
     isIndoor: input.isIndoor,
     clipToWindowMask: input.isIndoor,
     windowRect,
-    // Strictly 0px straight rain streaks inside indoor zones
     indoorStraightRainStreakCount: 0,
     indoorStraightRainPx: 0,
-    blurRadius: lowTierGpu ? 0 : input.weather === 'fog' ? 12 : 4,
+    blurRadius,
+    renderAtmosphericMist: !lowTierGpu && (input.weather === 'fog' || input.weather === 'rain' || input.weather === 'clear'),
     particles,
   };
 }
@@ -127,30 +161,122 @@ export function SkiaWeatherLayer({
   viewportHeight = 800,
   windowRect,
 }: SkiaWeatherLayerProps) {
+  const [measured, setMeasured] = useState<{ width: number; height: number } | null>(null);
+
+  const handleLayout = useCallback((ev: LayoutChangeEvent) => {
+    const { width, height } = ev.nativeEvent.layout;
+    if (Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0) {
+      setMeasured({ width, height });
+    }
+  }, []);
+
+  const renderW = measured ? measured.width : viewportWidth;
+  const renderH = measured ? measured.height : viewportHeight;
+  const canRenderCanvas = Number.isFinite(renderW) && Number.isFinite(renderH) && renderW > 0 && renderH > 0;
+
   const plan = computeSkiaWeatherRenderPlan({
     weather,
     isIndoor,
     lowTierGpu,
-    viewportWidth,
-    viewportHeight,
+    viewportWidth: renderW,
+    viewportHeight: renderH,
     windowRect,
   });
 
   const skia = getSkiaRuntime();
 
+  const renderSkiaScene = (
+    canvasW: number,
+    canvasH: number,
+    offsetX: number,
+    offsetY: number,
+    applyGroupClip: boolean,
+  ) => {
+    if (!skia || !canRenderCanvas || canvasW <= 0 || canvasH <= 0) return null;
+
+    const paths = plan.particles.map((p) => {
+      const lx = p.x - offsetX;
+      const ly = p.y - offsetY;
+      return (
+        <skia.Path
+          key={p.id}
+          path={`M ${lx.toFixed(1)} ${ly.toFixed(1)} L ${(lx + p.slantX).toFixed(1)} ${(ly + p.length).toFixed(1)}`}
+          color={p.color}
+          style="stroke"
+          strokeWidth={p.strokeWidth}
+          strokeCap="round"
+        />
+      );
+    });
+
+    const mistOverlay = plan.renderAtmosphericMist ? (
+      <skia.Rect x={0} y={0} width={canvasW} height={canvasH}>
+        <skia.LinearGradient
+          start={skia.vec(0, 0)}
+          end={skia.vec(0, canvasH)}
+          colors={
+            weather === 'fog'
+              ? ['rgba(235, 238, 232, 0.36)', 'rgba(235, 238, 232, 0.08)']
+              : weather === 'rain'
+                ? ['rgba(140, 165, 185, 0.16)', 'rgba(140, 165, 185, 0.02)']
+                : ['rgba(255, 240, 198, 0.18)', 'rgba(255, 240, 198, 0.0)']
+          }
+        />
+      </skia.Rect>
+    ) : null;
+
+    const content =
+      applyGroupClip && skia.Group && skia.rect ? (
+        <skia.Group clip={skia.rect(0, 0, canvasW, canvasH)}>
+          {mistOverlay}
+          {paths}
+        </skia.Group>
+      ) : (
+        <>
+          {mistOverlay}
+          {paths}
+        </>
+      );
+
+    return (
+      <skia.Canvas style={styles.canvas} pointerEvents="none">
+        {content}
+      </skia.Canvas>
+    );
+  };
+
   return (
-    <View testID="skia-weather-layer" pointerEvents="none" style={styles.layer}>
-      {skia ? (
-        <skia.Canvas style={styles.canvas} pointerEvents="none">
-          {plan.particles.map((p) => (
-            <skia.Path
-              key={p.id}
-              path={`M ${p.x.toFixed(1)} ${p.y.toFixed(1)} L ${(p.x + p.slantX).toFixed(1)} ${(p.y + p.length).toFixed(1)}`}
-              color={p.color}
-            />
-          ))}
-        </skia.Canvas>
-      ) : null}
+    <View
+      testID="skia-weather-layer"
+      pointerEvents="none"
+      onLayout={handleLayout}
+      style={styles.layer}
+    >
+      {canRenderCanvas && plan.clipToWindowMask && plan.windowRect ? (
+        <View
+          testID="skia-weather-window-clip"
+          pointerEvents="none"
+          style={[
+            styles.windowClip,
+            {
+              left: plan.windowRect.x,
+              top: plan.windowRect.y,
+              width: plan.windowRect.width,
+              height: plan.windowRect.height,
+            },
+          ]}
+        >
+          {renderSkiaScene(
+            plan.windowRect.width,
+            plan.windowRect.height,
+            plan.windowRect.x,
+            plan.windowRect.y,
+            true,
+          )}
+        </View>
+      ) : (
+        renderSkiaScene(renderW, renderH, 0, 0, false)
+      )}
     </View>
   );
 }
@@ -163,6 +289,10 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     zIndex: 5,
+  },
+  windowClip: {
+    position: 'absolute',
+    overflow: 'hidden',
   },
   canvas: {
     flex: 1,

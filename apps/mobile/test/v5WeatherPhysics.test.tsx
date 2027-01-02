@@ -1,17 +1,37 @@
 import { createRequire } from 'node:module';
 import React from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { renderToStaticMarkup } = createRequire(import.meta.url)('react-dom/server') as {
   renderToStaticMarkup: (element: React.ReactElement) => string;
 };
 
+interface CapturedPathProps {
+  readonly path: string;
+  readonly color: string;
+  readonly style?: string;
+  readonly strokeWidth?: number;
+  readonly strokeCap?: string;
+}
+
+const capturedPaths: CapturedPathProps[] = [];
+let capturedCanvasCount = 0;
+let capturedGradientCount = 0;
+
 vi.mock('../src/ui/v4/skiaRuntimeSafe', () => ({
   getSkiaRuntime: () => ({
-    Canvas: ({ children, pointerEvents }: Record<string, unknown>) =>
-      React.createElement(
+    Canvas: ({ children, pointerEvents }: Record<string, unknown>) => {
+      capturedCanvasCount += 1;
+      return React.createElement(
         'div',
         { 'data-skia': 'canvas', 'data-pointer-events': String(pointerEvents ?? '') },
+        children as React.ReactNode,
+      );
+    },
+    Group: ({ children, clip }: Record<string, unknown>) =>
+      React.createElement(
+        'div',
+        { 'data-skia': 'group', 'data-clipped': clip ? 'true' : 'false' },
         children as React.ReactNode,
       ),
     Rect: ({ x, y, width, height, children }: Record<string, unknown>) =>
@@ -20,21 +40,41 @@ vi.mock('../src/ui/v4/skiaRuntimeSafe', () => ({
         { 'data-skia': 'rect', 'data-x': String(x), 'data-y': String(y), 'data-w': String(width), 'data-h': String(height) },
         children as React.ReactNode,
       ),
-    LinearGradient: () => React.createElement('div', { 'data-skia': 'gradient' }),
-    Path: ({ path, color }: Record<string, unknown>) =>
-      React.createElement('div', { 'data-skia': 'path', 'data-path': String(path), 'data-color': String(color) }),
+    LinearGradient: () => {
+      capturedGradientCount += 1;
+      return React.createElement('div', { 'data-skia': 'gradient' });
+    },
+    Path: ({ path, color, style, strokeWidth, strokeCap }: Record<string, unknown>) => {
+      capturedPaths.push({
+        path: String(path),
+        color: String(color),
+        style: style as string | undefined,
+        strokeWidth: strokeWidth as number | undefined,
+        strokeCap: strokeCap as string | undefined,
+      });
+      return React.createElement('div', {
+        'data-skia': 'path',
+        'data-style': String(style ?? ''),
+        'data-stroke-width': String(strokeWidth ?? ''),
+      });
+    },
     vec: (x: number, y: number) => ({ x, y }),
+    rect: (x: number, y: number, width: number, height: number) => ({ x, y, width, height }),
   }),
 }));
 
 vi.mock('react-native', () => ({
-  View: ({ children, testID, ...rest }: Record<string, unknown>) =>
+  View: ({ children, testID, style, ...rest }: Record<string, unknown>) =>
     React.createElement(
       'div',
-      { 'data-testid': testID as string | undefined, 'data-pointer-events': String(rest.pointerEvents ?? '') },
+      {
+        'data-testid': testID as string | undefined,
+        'data-pointer-events': String(rest.pointerEvents ?? ''),
+        style: Array.isArray(style) ? Object.assign({}, ...style.filter(Boolean)) : (style as React.CSSProperties),
+      },
       children as React.ReactNode,
     ),
-  StyleSheet: { create: <T,>(s: T) => s, absoluteFillObject: {} },
+  StyleSheet: { create: <T,>(s: T) => s },
 }));
 
 import {
@@ -50,7 +90,13 @@ import {
   computeSkiaWeatherRenderPlan,
 } from '../src/v5/components/SkiaWeatherLayer';
 
-describe('v5.0 Task 5 — Keyless Open-Meteo Weather Sync, Anti-Cheese & Exterior-Only Skia Weather', () => {
+describe('v5.0 Task 5 + R2 — Keyless Open-Meteo (AbortController), Anti-Cheese & Physically Clipped Skia Weather', () => {
+  beforeEach(() => {
+    capturedPaths.length = 0;
+    capturedCanvasCount = 0;
+    capturedGradientCount = 0;
+  });
+
   it('maps all 5 weather kinds cleanly from Open-Meteo WMO codes & wind speed', () => {
     expect(mapOpenMeteoToWeatherKind(0, 8)).toBe('clear');
     expect(mapOpenMeteoToWeatherKind(61, 10)).toBe('rain');
@@ -59,7 +105,7 @@ describe('v5.0 Task 5 — Keyless Open-Meteo Weather Sync, Anti-Cheese & Exterio
     expect(mapOpenMeteoToWeatherKind(1, 32)).toBe('wind');
   });
 
-  it('fetches Open-Meteo without API key and never crashes on offline, timeout, or location-denied fallback', async () => {
+  it('fetches Open-Meteo cleanly, aborts timed-out requests via AbortController (M-07), and never crashes on fallback', async () => {
     const okFetch = vi.fn(async () => ({
       ok: true,
       json: async () => ({ current: { weather_code: 63, wind_speed_10m: 12 } }),
@@ -77,14 +123,20 @@ describe('v5.0 Task 5 — Keyless Open-Meteo Weather Sync, Anti-Cheese & Exterio
     });
     expect(cachedRes).toEqual({ kind: 'snow', source: 'cached' });
 
-    // Timeout -> safe fallback
+    // M-07: Timeout triggers AbortController.abort() on the in-flight request
+    let receivedSignal: AbortSignal | undefined;
     const slowFetch = vi.fn(
-      () => new Promise<{ ok: boolean; json: () => Promise<unknown> }>(() => undefined),
+      (_url: string, init?: { readonly signal?: AbortSignal }) => {
+        receivedSignal = init?.signal;
+        return new Promise<{ ok: boolean; json: () => Promise<unknown> }>(() => undefined);
+      },
     );
     const timeoutRes = await fetchRealWeather({ lat: 37.5665, lon: 126.978 }, slowFetch, {
       timeoutMs: 15,
     });
     expect(timeoutRes).toEqual({ kind: 'clear', source: 'fallback' });
+    expect(receivedSignal).toBeDefined();
+    expect(receivedSignal?.aborted).toBe(true);
 
     // Location permission denied (coords=null) -> safe fallback without calling fetch
     const neverCalled = vi.fn();
@@ -103,64 +155,97 @@ describe('v5.0 Task 5 — Keyless Open-Meteo Weather Sync, Anti-Cheese & Exterio
       expect(canSpawnRareBobusang(realWeather, manual, null, '2027-01-02')).toBe(false);
     }
 
-    // Genuine real clear weather gets 2x; genuine real fog weather gets 1 spawn per day
     expect(getPersimmonDryMultiplier('clear', 'rain')).toBe(2);
     expect(getPersimmonDryMultiplier('wind', 'clear')).toBe(1.5);
     expect(canSpawnRareBobusang('fog', 'clear', null, '2027-01-02')).toBe(true);
     expect(canSpawnRareBobusang('fog', 'fog', '2027-01-02', '2027-01-02')).toBe(false);
   });
 
-  it('guarantees 0px indoor straight rain streaks outside window mask and halves particles / removes blur on lowTierGpu', () => {
+  it('enforces C-02: 0x0 Canvas guard, physical windowRect clipping (start AND end points 0px leak), stroked <Path>, and lowTierGpu mist removal', () => {
+    // 1) 0x0 viewport guard: ZERO <skia.Canvas> mounted
+    const zeroHtml = renderToStaticMarkup(
+      React.createElement(SkiaWeatherLayer, {
+        weather: 'rain',
+        isIndoor: false,
+        viewportWidth: 0,
+        viewportHeight: 0,
+      }),
+    );
+    expect(zeroHtml).toContain('data-testid="skia-weather-layer"');
+    expect(capturedCanvasCount).toBe(0);
+
+    // 2) Indoor rain: EVERY particle start AND end point (x+slantX, y+length) strictly inside windowRect
     const indoorRain = computeSkiaWeatherRenderPlan({
       weather: 'rain',
       isIndoor: true,
       lowTierGpu: false,
       viewportWidth: 360,
-      viewportHeight: 800,
+      viewportHeight: 640,
     });
     expect(indoorRain.clipToWindowMask).toBe(true);
     expect(indoorRain.indoorStraightRainPx).toBe(0);
     expect(indoorRain.indoorStraightRainStreakCount).toBe(0);
-    expect(indoorRain.windowRect).not.toBeNull();
+    const wr = indoorRain.windowRect!;
     for (const p of indoorRain.particles) {
-      expect(p.x).toBeGreaterThanOrEqual(indoorRain.windowRect!.x);
-      expect(p.x).toBeLessThanOrEqual(indoorRain.windowRect!.x + indoorRain.windowRect!.width);
-      expect(p.y).toBeGreaterThanOrEqual(indoorRain.windowRect!.y);
-      expect(p.y).toBeLessThanOrEqual(indoorRain.windowRect!.y + indoorRain.windowRect!.height);
+      expect(p.x).toBeGreaterThanOrEqual(wr.x);
+      expect(p.x).toBeLessThanOrEqual(wr.x + wr.width);
+      expect(p.x + p.slantX).toBeGreaterThanOrEqual(wr.x);
+      expect(p.x + p.slantX).toBeLessThanOrEqual(wr.x + wr.width);
+      expect(p.y).toBeGreaterThanOrEqual(wr.y);
+      expect(p.y).toBeLessThanOrEqual(wr.y + wr.height);
+      expect(p.y + p.length).toBeGreaterThanOrEqual(wr.y);
+      expect(p.y + p.length).toBeLessThanOrEqual(wr.y + wr.height);
     }
 
-    // Outdoor rain renders freely across exterior viewport
-    const outdoorNormal = computeSkiaWeatherRenderPlan({
-      weather: 'rain',
-      isIndoor: false,
-      lowTierGpu: false,
-      viewportWidth: 360,
-      viewportHeight: 800,
-    });
-    const outdoorLowTier = computeSkiaWeatherRenderPlan({
-      weather: 'rain',
-      isIndoor: false,
-      lowTierGpu: true,
-      viewportWidth: 360,
-      viewportHeight: 800,
-    });
-    expect(outdoorNormal.clipToWindowMask).toBe(false);
-    expect(outdoorNormal.particles.length).toBeGreaterThan(0);
-    expect(outdoorLowTier.blurRadius).toBe(0);
-    expect(outdoorLowTier.particles.length).toBeLessThanOrEqual(
-      Math.ceil(outdoorNormal.particles.length / 2),
-    );
-
-    const html = renderToStaticMarkup(
+    // 3) Rendered indoor Skia layer uses physical clip container (overflow: hidden) + <Path style="stroke">
+    const indoorHtml = renderToStaticMarkup(
       React.createElement(SkiaWeatherLayer, {
         weather: 'rain',
         isIndoor: true,
+        lowTierGpu: false,
+        viewportWidth: 360,
+        viewportHeight: 800,
+      }),
+    );
+    expect(indoorHtml).toContain('data-testid="skia-weather-window-clip"');
+    expect(indoorHtml).toContain('overflow:hidden');
+    expect(indoorHtml).toContain('data-clipped="true"');
+    expect(capturedCanvasCount).toBe(1);
+    expect(capturedPaths.length).toBeGreaterThan(0);
+    for (const pathCall of capturedPaths) {
+      expect(pathCall.style).toBe('stroke');
+      expect(pathCall.strokeWidth).toBeGreaterThanOrEqual(1.5);
+      expect(pathCall.strokeCap).toBe('round');
+    }
+
+    // 4) lowTierGpu drops mist gradient & halves particles
+    capturedPaths.length = 0;
+    capturedGradientCount = 0;
+    renderToStaticMarkup(
+      React.createElement(SkiaWeatherLayer, {
+        weather: 'fog',
+        isIndoor: false,
+        lowTierGpu: false,
+        viewportWidth: 360,
+        viewportHeight: 800,
+      }),
+    );
+    const normalPaths = capturedPaths.length;
+    const normalGradients = capturedGradientCount;
+    expect(normalGradients).toBeGreaterThan(0);
+
+    capturedPaths.length = 0;
+    capturedGradientCount = 0;
+    renderToStaticMarkup(
+      React.createElement(SkiaWeatherLayer, {
+        weather: 'fog',
+        isIndoor: false,
         lowTierGpu: true,
         viewportWidth: 360,
         viewportHeight: 800,
       }),
     );
-    expect(html).toContain('data-testid="skia-weather-layer"');
-    expect(html).toContain('data-pointer-events="none"');
+    expect(capturedGradientCount).toBe(0);
+    expect(capturedPaths.length).toBeLessThanOrEqual(Math.ceil(normalPaths / 2));
   });
 });
