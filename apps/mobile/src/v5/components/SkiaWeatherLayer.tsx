@@ -1,5 +1,5 @@
 // v5.0 Exterior-Only Skia Weather Layer (C-02 + Phase 1c P2: 0px Indoor Leak, Vivid Window Rain, Zero Vertical Fog Capsules + Pond Ripples)
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 import { getSkiaRuntime } from '../../ui/v4/skiaRuntimeSafe';
 import type { WeatherKind } from '../types';
@@ -40,6 +40,8 @@ export interface SkiaWeatherPlanInput {
   readonly viewportWidth: number;
   readonly viewportHeight: number;
   readonly windowRect?: WindowMaskRect;
+  /** Optional animation phase in seconds for gentle continuous particle drift (0 = static deterministic seed) */
+  readonly driftPhaseSec?: number;
 }
 
 const BASE_PARTICLE_COUNT: Readonly<Record<WeatherKind, number>> = {
@@ -127,12 +129,39 @@ export function computeSkiaWeatherRenderPlan(input: SkiaWeatherPlanInput): SkiaW
       ? Math.max(minY, Math.round(h * 0.82))
       : Math.max(minY, originY + spanH - length - 1);
 
+  const driftSec =
+    typeof input.driftPhaseSec === 'number' && Number.isFinite(input.driftPhaseSec)
+      ? input.driftPhaseSec
+      : 0;
+  const xSpan = Math.max(0, maxX - minX);
+  const ySpan = Math.max(0, maxY - minY);
+
   const particles: WeatherParticleSpec[] = [];
   for (let i = 0; i < count; i++) {
-    const u = ((i * 37 + 13) % 97) / 96;
-    const v = ((i * 53 + 29) % 89) / 88;
-    const x = Math.round((minX + u * (maxX - minX)) * 100) / 100;
-    const y = Math.round((minY + v * (maxY - minY)) * 100) / 100;
+    const baseU = ((i * 37 + 13) % 97) / 96;
+    const baseV = ((i * 53 + 29) % 89) / 88;
+    const speedFactor = 0.85 + (i % 4) * 0.12;
+    let u = baseU;
+    let v = baseV;
+    if (driftSec > 0) {
+      if (input.weather === 'rain') {
+        u = ((baseU - driftSec * 0.22 * speedFactor) % 1 + 1) % 1;
+        v = (baseV + driftSec * 0.85 * speedFactor) % 1;
+      } else if (input.weather === 'snow') {
+        u = Math.max(0, Math.min(1, baseU + Math.sin(driftSec * 1.4 + i) * 0.04));
+        v = (baseV + driftSec * 0.18 * speedFactor) % 1;
+      } else if (input.weather === 'wind') {
+        u = (baseU + driftSec * 0.42 * speedFactor) % 1;
+        v = (baseV + driftSec * 0.14 * speedFactor) % 1;
+      } else if (input.weather === 'fog') {
+        u = (baseU + driftSec * 0.05 * speedFactor) % 1;
+      } else {
+        u = Math.max(0, Math.min(1, baseU + Math.sin(driftSec * 0.7 + i) * 0.025));
+        v = ((baseV - driftSec * 0.04 * speedFactor) % 1 + 1) % 1;
+      }
+    }
+    const x = Math.round((minX + u * xSpan) * 100) / 100;
+    const y = Math.round((minY + v * ySpan) * 100) / 100;
     particles.push({
       id: i,
       x,
@@ -177,6 +206,7 @@ export function SkiaWeatherLayer({
   windowRect,
 }: SkiaWeatherLayerProps) {
   const [measured, setMeasured] = useState<{ width: number; height: number } | null>(null);
+  const [driftPhaseSec, setDriftPhaseSec] = useState(0);
 
   const handleLayout = useCallback((ev: LayoutChangeEvent) => {
     const { width, height } = ev.nativeEvent.layout;
@@ -188,6 +218,16 @@ export function SkiaWeatherLayer({
   const renderW = measured ? measured.width : viewportWidth;
   const renderH = measured ? measured.height : viewportHeight;
   const canRenderCanvas = Number.isFinite(renderW) && Number.isFinite(renderH) && renderW > 0 && renderH > 0;
+  const skia = getSkiaRuntime();
+
+  useEffect(() => {
+    if (!skia || !canRenderCanvas) return;
+    const stepMs = lowTierGpu ? 64 : 40;
+    const timer = setInterval(() => {
+      setDriftPhaseSec((prev) => (prev + stepMs / 1000) % 600);
+    }, stepMs);
+    return () => clearInterval(timer);
+  }, [canRenderCanvas, lowTierGpu, skia]);
 
   const plan = computeSkiaWeatherRenderPlan({
     weather,
@@ -196,9 +236,8 @@ export function SkiaWeatherLayer({
     viewportWidth: renderW,
     viewportHeight: renderH,
     windowRect,
+    driftPhaseSec,
   });
-
-  const skia = getSkiaRuntime();
 
   const renderSkiaScene = (
     canvasW: number,

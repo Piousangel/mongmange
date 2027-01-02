@@ -1,0 +1,896 @@
+{
+  "pack_id": "V5-5FRIENDS-MULTIPOSE-SPRITES-PACK",
+  "item_ref": "Item 897 Wave A",
+  "version": "5.0.0",
+  "staging_status": "LOCAL_STAGING_ONLY",
+  "title_ko": "몽망이 v5.0 5친구 살아있는 멀티포즈 투명 스프라이트 18종 팩",
+  "runtime_spec": {
+    "canvas_px": [
+      512,
+      512
+    ],
+    "anchor": {
+      "x": 0.5,
+      "y": 0.90625
+    },
+    "baseline_y_px": 464,
+    "foot_center_x_px": 256.0,
+    "allowHorizontalFlip": false,
+    "sprite_count": 18,
+    "total_webp_bytes": 426842,
+    "total_webp_kb": 416.84,
+    "max_webp_budget_kb": 900,
+    "max_single_webp_kb": 55
+  },
+  "characters": {
+    "mongmangi": {
+      "name_ko": "몽망이",
+      "resident_zone": "maru",
+      "canon_lock_ko": "곱슬 검은 털 고양이, 흰 동그란 눈, 분홍 볼터치, 입꼬리 W 표정"
+    },
+    "poksom": {
+      "name_ko": "폭솜",
+      "resident_zone": "kitchen",
+      "canon_lock_ko": "크림색 복슬 토끼, 보는 쪽 왼쪽 귀 접힘 고정, 오른쪽 귀 쫑긋, 좌우 반전 금지"
+    },
+    "dotolryeong": {
+      "name_ko": "도톨령",
+      "resident_zone": "sarang",
+      "canon_lock_ko": "밤색 손뜨개 도토리 모자, 새싹 없음, 팔 없음, 볼터치 없음, 입 없음"
+    },
+    "jolgu": {
+      "name_ko": "졸구",
+      "resident_zone": "yard",
+      "canon_lock_ko": "카라멜색 처진 귀, 항상 감은 곡선 자수 눈, 낮고 둥근 엎드림 실루엣"
+    },
+    "ppogwin": {
+      "name_ko": "뽀귄",
+      "resident_zone": "jars",
+      "canon_lock_ko": "차콜색 등과 날개, 회갈색 배, 순수 크림색 얼굴(볼터치 0 고정)"
+    }
+  },
+  "qa_sheets": {
+    "multipose_qa_sheet": {
+      "path": "WAVE-A-MULTIPOSE-QA-SHEET.png",
+      "size_px": [
+        3200,
+        2800
+      ],
+      "bytes": 2034892,
+      "sha256": "4bde80fd8f745e6b0ca4805522e1234ffba99eeae39f5889317c19cfee7b693a"
+    },
+    "baseline_stability_sheet": {
+      "path": "WAVE-A-BASELINE-STABILITY-SHEET.png",
+      "size_px": [
+        2800,
+        1600
+      ],
+      "bytes": 2219417,
+      "sha256": "f103488f97d877f605f8483992dd378f55af4feeeaf6791af5910295a608d608"
+    }
+  },
+  "sprites": [
+    {
+      "char_id": "mongmangi",
+      "char_ko": "몽망이",
+      "pose_id": "mongmangi_idle_calm",
+      "pose_ko": "기본 앉기",
+      "description_ko": "조용히 앉아 눈을 반짝이며 바라보는 기본 모습",
+      "source_sheet": "mongmangi_idle_spritesheet_v2_1798887336234.jpg",
+      "unified_scale": 0.89311,
+      "canvas_px": [
+        512,
+        512
+      ],
+      "anchor": {
+        "x": 0.5,
+        "y": 0.90625
+      },
+      "baseline_y_px": 464,
+      "allowHorizontalFlip": false,
+      "png_path": "png_512/mongmangi/mongmangi_idle_calm.png",
+      "png_bytes": 180094,
+      "png_sha256": "5c616560904971c1ae45e1821a25256d7dda6a875d60c2856f7e999261ee6eba",
+      "webp_path": "mobile_webp/mongmangi/mongmangi_idle_calm.webp",
+      "webp_bytes": 25128,
+      "webp_quality": 90,
+      "webp_sha256": "d556b457b8fb4fe3635c168ffa8f23b1955374bfc24efc57c20ff607e388926b",
+      "width": 275,
+      "height": 376,
+      "y_top": 89,
+      "y_bottom": 464,
+      "webp_y_bottom": 464,
+      "foot_cx": 256.0,
+      "webp_foot_cx": 256.0,
+      "margins_px": {
+        "left": 118,
+        "right": 117,
+        "top": 88,
+        "bottom": 46
+      },
+      "halo_light": 0.0,
+      "halo_dark": 0.0,
+      "halo_magenta": 0.0,
+      "halo_max": 0.0
+    },
+    {
+      "char_id": "mongmangi",
+      "char_ko": "몽망이",
+      "pose_id": "mongmangi_idle_blink",
+      "pose_ko": "눈 깜빡임",
+      "description_ko": "포근하게 눈을 감고 깜빡이는 순간",
+      "source_sheet": "mongmangi_idle_spritesheet_v2_1798887336234.jpg",
+      "unified_scale": 0.89311,
+      "canvas_px": [
+        512,
+        512
+      ],
+      "anchor": {
+        "x": 0.5,
+        "y": 0.90625
+      },
+      "baseline_y_px": 464,
+      "allowHorizontalFlip": false,
+      "png_path": "png_512/mongmangi/mongmangi_idle_blink.png",
+      "png_bytes": 181577,
+      "png_sha256": "b7470af800fbc86196caec599638c65a49f3db82d04a77bb58a083965c62b309",
+      "webp_path": "mobile_webp/mongmangi/mongmangi_idle_blink.webp",
+      "webp_bytes": 25540,
+      "webp_quality": 90,
+      "webp_sha256": "106924e8776458bba8567ad8eed135634eb82d68c365a7e30921255fcd9f9cc1",
+      "width": 273,
+      "height": 376,
+      "y_top": 89,
+      "y_bottom": 464,
+      "webp_y_bottom": 464,
+      "foot_cx": 256.0,
+      "webp_foot_cx": 256.0,
+      "margins_px": {
+        "left": 120,
+        "right": 117,
+        "top": 88,
+        "bottom": 46
+      },
+      "halo_light": 0.0,
+      "halo_dark": 0.0,
+      "halo_magenta": 0.0,
+      "halo_max": 0.0
+    },
+    {
+      "char_id": "mongmangi",
+      "char_ko": "몽망이",
+      "pose_id": "mongmangi_happy_squint",
+      "pose_ko": "반달 웃음",
+      "description_ko": "두 앞발을 모으고 눈웃음을 짓는 기쁜 반응",
+      "source_sheet": "mongmangi_idle_spritesheet_v2_1798887336234.jpg",
+      "unified_scale": 0.89311,
+      "canvas_px": [
+        512,
+        512
+      ],
+      "anchor": {
+        "x": 0.5,
+        "y": 0.90625
+      },
+      "baseline_y_px": 464,
+      "allowHorizontalFlip": false,
+      "png_path": "png_512/mongmangi/mongmangi_happy_squint.png",
+      "png_bytes": 182470,
+      "png_sha256": "83384613e7356049439d70517329930a4afc3f8692e5d7400d9f43014e08ebf5",
+      "webp_path": "mobile_webp/mongmangi/mongmangi_happy_squint.webp",
+      "webp_bytes": 25206,
+      "webp_quality": 90,
+      "webp_sha256": "809a164d60e3c937b1130b483a2db6608b351dfb168e9383d4ab98ef76b97ce8",
+      "width": 273,
+      "height": 375,
+      "y_top": 90,
+      "y_bottom": 464,
+      "webp_y_bottom": 464,
+      "foot_cx": 256.0,
+      "webp_foot_cx": 256.0,
+      "margins_px": {
+        "left": 119,
+        "right": 118,
+        "top": 89,
+        "bottom": 46
+      },
+      "halo_light": 0.0,
+      "halo_dark": 0.0,
+      "halo_magenta": 0.0,
+      "halo_max": 0.0
+    },
+    {
+      "char_id": "mongmangi",
+      "char_ko": "몽망이",
+      "pose_id": "mongmangi_munch_eat",
+      "pose_ko": "간식 냠냠",
+      "description_ko": "따끈한 호떡을 두 발로 꼭 쥐고 맛있게 먹는 모습",
+      "source_sheet": "mongmangi_sprites_2_flatbg_1798887327110.jpg",
+      "unified_scale": 0.90602,
+      "canvas_px": [
+        512,
+        512
+      ],
+      "anchor": {
+        "x": 0.5,
+        "y": 0.90625
+      },
+      "baseline_y_px": 464,
+      "allowHorizontalFlip": false,
+      "png_path": "png_512/mongmangi/mongmangi_munch_eat.png",
+      "png_bytes": 175595,
+      "png_sha256": "1ad19562b3022ee45cb7f58ba92c5ff82a24ec053267146d24066c3eb171f48a",
+      "webp_path": "mobile_webp/mongmangi/mongmangi_munch_eat.webp",
+      "webp_bytes": 25632,
+      "webp_quality": 90,
+      "webp_sha256": "a6fde358be39c0cebb74d2284f2ed1e2b255d20383b66106489be52d16bfaa8b",
+      "width": 296,
+      "height": 376,
+      "y_top": 89,
+      "y_bottom": 464,
+      "webp_y_bottom": 464,
+      "foot_cx": 256.0,
+      "webp_foot_cx": 256.0,
+      "margins_px": {
+        "left": 86,
+        "right": 128,
+        "top": 88,
+        "bottom": 46
+      },
+      "halo_light": 0.0,
+      "halo_dark": 0.0,
+      "halo_magenta": 0.0,
+      "halo_max": 0.0
+    },
+    {
+      "char_id": "mongmangi",
+      "char_ko": "몽망이",
+      "pose_id": "mongmangi_sleepy_curled",
+      "pose_ko": "동그란 낮잠",
+      "description_ko": "꼬리를 감고 동그랗게 말려 포근히 자는 모습",
+      "source_sheet": "mongmangi_sprites_2_flatbg_1798887327110.jpg",
+      "unified_scale": 0.90602,
+      "canvas_px": [
+        512,
+        512
+      ],
+      "anchor": {
+        "x": 0.5,
+        "y": 0.90625
+      },
+      "baseline_y_px": 464,
+      "allowHorizontalFlip": false,
+      "png_path": "png_512/mongmangi/mongmangi_sleepy_curled.png",
+      "png_bytes": 145460,
+      "png_sha256": "344130d7bece9a9c61c8bad0fc8ef82977fc00db74e5fcc7cabe406a8605acef",
+      "webp_path": "mobile_webp/mongmangi/mongmangi_sleepy_curled.webp",
+      "webp_bytes": 20720,
+      "webp_quality": 90,
+      "webp_sha256": "04a7a4ff51443f14dadd72f8afcf3dc3503d19bc9e570b1a9921d2953616bca3",
+      "width": 404,
+      "height": 260,
+      "y_top": 205,
+      "y_bottom": 464,
+      "webp_y_bottom": 464,
+      "foot_cx": 256.0,
+      "webp_foot_cx": 256.0,
+      "margins_px": {
+        "left": 33,
+        "right": 73,
+        "top": 204,
+        "bottom": 46
+      },
+      "halo_light": 0.0,
+      "halo_dark": 0.0,
+      "halo_magenta": 0.0,
+      "halo_max": 0.0
+    },
+    {
+      "char_id": "mongmangi",
+      "char_ko": "몽망이",
+      "pose_id": "mongmangi_curious_tilt",
+      "pose_ko": "고개 갸웃",
+      "description_ko": "앞발을 들고 고개를 살짝 기울여 호기심을 보이는 모습",
+      "source_sheet": "mongmangi_sprites_2_flatbg_1798887327110.jpg",
+      "unified_scale": 0.90602,
+      "canvas_px": [
+        512,
+        512
+      ],
+      "anchor": {
+        "x": 0.5,
+        "y": 0.90625
+      },
+      "baseline_y_px": 464,
+      "allowHorizontalFlip": false,
+      "png_path": "png_512/mongmangi/mongmangi_curious_tilt.png",
+      "png_bytes": 183624,
+      "png_sha256": "a2bd6be2dd5cd63d08bdcb59f49d12a7270f1ee9db62b40c223e1c5822067752",
+      "webp_path": "mobile_webp/mongmangi/mongmangi_curious_tilt.webp",
+      "webp_bytes": 27196,
+      "webp_quality": 90,
+      "webp_sha256": "4b1f967920614e2a57970d265b7f0ce97967463fbbc29e1435ce4ce3cef42437",
+      "width": 335,
+      "height": 408,
+      "y_top": 57,
+      "y_bottom": 464,
+      "webp_y_bottom": 464,
+      "foot_cx": 256.0,
+      "webp_foot_cx": 256.0,
+      "margins_px": {
+        "left": 89,
+        "right": 87,
+        "top": 56,
+        "bottom": 46
+      },
+      "halo_light": 0.0,
+      "halo_dark": 0.0,
+      "halo_magenta": 0.0,
+      "halo_max": 0.0
+    },
+    {
+      "char_id": "poksom",
+      "char_ko": "폭솜",
+      "pose_id": "poksom_idle",
+      "pose_ko": "기본 서기",
+      "description_ko": "보는 쪽 왼쪽 귀가 접힌 폭솜의 기본 모습",
+      "source_sheet": "poksom_sprite_sheet_shadowless_1798887343849.jpg",
+      "unified_scale": 0.7155,
+      "canvas_px": [
+        512,
+        512
+      ],
+      "anchor": {
+        "x": 0.5,
+        "y": 0.90625
+      },
+      "baseline_y_px": 464,
+      "allowHorizontalFlip": false,
+      "png_path": "png_512/poksom/poksom_idle.png",
+      "png_bytes": 133960,
+      "png_sha256": "50881d5bee8dca3ac1489dfa1dc6a9b18a57671c113c134d3f90aa798c0ce5a7",
+      "webp_path": "mobile_webp/poksom/poksom_idle.webp",
+      "webp_bytes": 18440,
+      "webp_quality": 90,
+      "webp_sha256": "83a4b834874eefeac8c87814801981771ee68f8b45362181e195e6256cac3d93",
+      "width": 239,
+      "height": 421,
+      "y_top": 44,
+      "y_bottom": 464,
+      "webp_y_bottom": 464,
+      "foot_cx": 256.0,
+      "webp_foot_cx": 256.0,
+      "margins_px": {
+        "left": 128,
+        "right": 143,
+        "top": 44,
+        "bottom": 47
+      },
+      "halo_light": 0.0,
+      "halo_dark": 0.00062,
+      "halo_magenta": 0.0,
+      "halo_max": 0.00062
+    },
+    {
+      "char_id": "poksom",
+      "char_ko": "폭솜",
+      "pose_id": "poksom_happy_react",
+      "pose_ko": "만세 반김",
+      "description_ko": "두 팔을 활짝 들어 반갑게 웃는 반응",
+      "source_sheet": "poksom_sprite_sheet_shadowless_1798887343849.jpg",
+      "unified_scale": 0.7155,
+      "canvas_px": [
+        512,
+        512
+      ],
+      "anchor": {
+        "x": 0.5,
+        "y": 0.90625
+      },
+      "baseline_y_px": 464,
+      "allowHorizontalFlip": false,
+      "png_path": "png_512/poksom/poksom_happy_react.png",
+      "png_bytes": 140256,
+      "png_sha256": "f3525344d27d3f5688b7fbccd8ef97c6b8a6aaacfbd38026cec122b377aca9e7",
+      "webp_path": "mobile_webp/poksom/poksom_happy_react.webp",
+      "webp_bytes": 19740,
+      "webp_quality": 90,
+      "webp_sha256": "41cb7abc435bf859ecb4f5954c6650dbc892f27224a0d6dcbaf447fcf4a1fa76",
+      "width": 269,
+      "height": 421,
+      "y_top": 44,
+      "y_bottom": 464,
+      "webp_y_bottom": 464,
+      "foot_cx": 255.5,
+      "webp_foot_cx": 255.5,
+      "margins_px": {
+        "left": 120,
+        "right": 121,
+        "top": 44,
+        "bottom": 46
+      },
+      "halo_light": 0.0,
+      "halo_dark": 0.0,
+      "halo_magenta": 0.0,
+      "halo_max": 0.0
+    },
+    {
+      "char_id": "poksom",
+      "char_ko": "폭솜",
+      "pose_id": "poksom_cozy_blink",
+      "pose_ko": "포근 눈감기",
+      "description_ko": "두 손을 모으고 조용히 눈을 감은 휴식 모습",
+      "source_sheet": "poksom_sprite_sheet_shadowless_1798887343849.jpg",
+      "unified_scale": 0.7155,
+      "canvas_px": [
+        512,
+        512
+      ],
+      "anchor": {
+        "x": 0.5,
+        "y": 0.90625
+      },
+      "baseline_y_px": 464,
+      "allowHorizontalFlip": false,
+      "png_path": "png_512/poksom/poksom_cozy_blink.png",
+      "png_bytes": 125080,
+      "png_sha256": "ff47118755046dc46900a19f8378a490646e6c0f8f25fc16499babc0e4001cb8",
+      "webp_path": "mobile_webp/poksom/poksom_cozy_blink.webp",
+      "webp_bytes": 16918,
+      "webp_quality": 90,
+      "webp_sha256": "ae7572edd60f7a70840629f80870b6c15f0627db22f20d6e6a2a8d097fe00ffa",
+      "width": 231,
+      "height": 418,
+      "y_top": 47,
+      "y_bottom": 464,
+      "webp_y_bottom": 464,
+      "foot_cx": 256.0,
+      "webp_foot_cx": 256.0,
+      "margins_px": {
+        "left": 129,
+        "right": 152,
+        "top": 46,
+        "bottom": 47
+      },
+      "halo_light": 0.0,
+      "halo_dark": 0.0,
+      "halo_magenta": 0.0,
+      "halo_max": 0.0
+    },
+    {
+      "char_id": "dotolryeong",
+      "char_ko": "도톨령",
+      "pose_id": "dotolryeong_idle",
+      "pose_ko": "기본 둥둥",
+      "description_ko": "밤색 손뜨개 도토리 모자를 쓴 기본 모습",
+      "source_sheet": "dotolryeong_sprite_sheet_v3_1798887457595.jpg",
+      "unified_scale": 0.7943,
+      "canvas_px": [
+        512,
+        512
+      ],
+      "anchor": {
+        "x": 0.5,
+        "y": 0.90625
+      },
+      "baseline_y_px": 464,
+      "allowHorizontalFlip": false,
+      "png_path": "png_512/dotolryeong/dotolryeong_idle.png",
+      "png_bytes": 162610,
+      "png_sha256": "dec6eadaef85f719abada74a9b8f014d4cf49636c720cbb944e8d8e960d99e77",
+      "webp_path": "mobile_webp/dotolryeong/dotolryeong_idle.webp",
+      "webp_bytes": 24494,
+      "webp_quality": 90,
+      "webp_sha256": "a6c2bdf232ca317bcac102c935c25fdc62e58695e21c69a3d630b20fe7a1cdec",
+      "width": 273,
+      "height": 390,
+      "y_top": 75,
+      "y_bottom": 464,
+      "webp_y_bottom": 464,
+      "foot_cx": 256.0,
+      "webp_foot_cx": 256.0,
+      "margins_px": {
+        "left": 119,
+        "right": 119,
+        "top": 74,
+        "bottom": 47
+      },
+      "halo_light": 0.0,
+      "halo_dark": 0.0,
+      "halo_magenta": 0.0,
+      "halo_max": 0.0
+    },
+    {
+      "char_id": "dotolryeong",
+      "char_ko": "도톨령",
+      "pose_id": "dotolryeong_happy_react",
+      "pose_ko": "반달 웃음",
+      "description_ko": "모자를 살짝 기울이며 반달 눈으로 웃는 반응",
+      "source_sheet": "dotolryeong_sprite_sheet_v3_1798887457595.jpg",
+      "unified_scale": 0.7943,
+      "canvas_px": [
+        512,
+        512
+      ],
+      "anchor": {
+        "x": 0.5,
+        "y": 0.90625
+      },
+      "baseline_y_px": 464,
+      "allowHorizontalFlip": false,
+      "png_path": "png_512/dotolryeong/dotolryeong_happy_react.png",
+      "png_bytes": 150188,
+      "png_sha256": "2e09a581f057ca60fa58ea6bd29546956913ed6216791d16a1a6f7c67d585e01",
+      "webp_path": "mobile_webp/dotolryeong/dotolryeong_happy_react.webp",
+      "webp_bytes": 22498,
+      "webp_quality": 90,
+      "webp_sha256": "6029688ba60d2d94fb790e98673e736db2a2f864c9d8c079ed546e59839feedb",
+      "width": 283,
+      "height": 366,
+      "y_top": 99,
+      "y_bottom": 464,
+      "webp_y_bottom": 464,
+      "foot_cx": 256.0,
+      "webp_foot_cx": 256.0,
+      "margins_px": {
+        "left": 113,
+        "right": 114,
+        "top": 99,
+        "bottom": 46
+      },
+      "halo_light": 0.0,
+      "halo_dark": 0.0,
+      "halo_magenta": 0.0,
+      "halo_max": 0.0
+    },
+    {
+      "char_id": "dotolryeong",
+      "char_ko": "도톨령",
+      "pose_id": "dotolryeong_cozy_blink",
+      "pose_ko": "포근 눈감기",
+      "description_ko": "차분하게 눈을 감고 쉬는 모습",
+      "source_sheet": "dotolryeong_sprite_sheet_v3_1798887457595.jpg",
+      "unified_scale": 0.7943,
+      "canvas_px": [
+        512,
+        512
+      ],
+      "anchor": {
+        "x": 0.5,
+        "y": 0.90625
+      },
+      "baseline_y_px": 464,
+      "allowHorizontalFlip": false,
+      "png_path": "png_512/dotolryeong/dotolryeong_cozy_blink.png",
+      "png_bytes": 162133,
+      "png_sha256": "c0f84d39f0c45d00df36f30778b632a20efd3b9b8c89078f186abcb9671e7a75",
+      "webp_path": "mobile_webp/dotolryeong/dotolryeong_cozy_blink.webp",
+      "webp_bytes": 24672,
+      "webp_quality": 90,
+      "webp_sha256": "9deeff4a23b13718b6f0f8a491f139834d844ef7af6acde48bb6ddbe2784f649",
+      "width": 272,
+      "height": 390,
+      "y_top": 75,
+      "y_bottom": 464,
+      "webp_y_bottom": 464,
+      "foot_cx": 256.0,
+      "webp_foot_cx": 256.0,
+      "margins_px": {
+        "left": 119,
+        "right": 119,
+        "top": 75,
+        "bottom": 47
+      },
+      "halo_light": 0.0,
+      "halo_dark": 0.0,
+      "halo_magenta": 0.0,
+      "halo_max": 0.0
+    },
+    {
+      "char_id": "jolgu",
+      "char_ko": "졸구",
+      "pose_id": "jolgu_idle",
+      "pose_ko": "기본 엎드림",
+      "description_ko": "눈을 감고 포근히 엎드려 있는 기본 모습",
+      "source_sheet": "jolgu_sprite_sheet_shadowless_1798887355840.jpg",
+      "unified_scale": 1.10787,
+      "canvas_px": [
+        512,
+        512
+      ],
+      "anchor": {
+        "x": 0.5,
+        "y": 0.90625
+      },
+      "baseline_y_px": 464,
+      "allowHorizontalFlip": false,
+      "png_path": "png_512/jolgu/jolgu_idle.png",
+      "png_bytes": 155660,
+      "png_sha256": "eb5cff9e4eb5928a927c91bffebdc741bc0d2fba4b7048289d92921cc85f7729",
+      "webp_path": "mobile_webp/jolgu/jolgu_idle.webp",
+      "webp_bytes": 21802,
+      "webp_quality": 90,
+      "webp_sha256": "8910f148696144aac09411b758b4eea92c1210612086aa32d006523806840154",
+      "width": 380,
+      "height": 264,
+      "y_top": 201,
+      "y_bottom": 464,
+      "webp_y_bottom": 464,
+      "foot_cx": 256.0,
+      "webp_foot_cx": 256.0,
+      "margins_px": {
+        "left": 63,
+        "right": 67,
+        "top": 200,
+        "bottom": 46
+      },
+      "halo_light": 0.0,
+      "halo_dark": 0.0,
+      "halo_magenta": 0.0,
+      "halo_max": 0.0
+    },
+    {
+      "char_id": "jolgu",
+      "char_ko": "졸구",
+      "pose_id": "jolgu_happy_react",
+      "pose_ko": "꼬리 살랑",
+      "description_ko": "꼬리를 세우고 기분 좋게 웃는 반응",
+      "source_sheet": "jolgu_sprite_sheet_shadowless_1798887355840.jpg",
+      "unified_scale": 1.10787,
+      "canvas_px": [
+        512,
+        512
+      ],
+      "anchor": {
+        "x": 0.5,
+        "y": 0.90625
+      },
+      "baseline_y_px": 464,
+      "allowHorizontalFlip": false,
+      "png_path": "png_512/jolgu/jolgu_happy_react.png",
+      "png_bytes": 159248,
+      "png_sha256": "df113536b66aa3b5e7efa243bb548e065d0542e567c85ce1ff4d043f6b4921db",
+      "webp_path": "mobile_webp/jolgu/jolgu_happy_react.webp",
+      "webp_bytes": 22990,
+      "webp_quality": 90,
+      "webp_sha256": "32dbcdeed04d9667b45e0e989a913f439c1bd4b8e8e79ef8b832a7cc2871f274",
+      "width": 398,
+      "height": 278,
+      "y_top": 187,
+      "y_bottom": 464,
+      "webp_y_bottom": 464,
+      "foot_cx": 256.0,
+      "webp_foot_cx": 256.0,
+      "margins_px": {
+        "left": 41,
+        "right": 71,
+        "top": 186,
+        "bottom": 46
+      },
+      "halo_light": 0.0,
+      "halo_dark": 0.0,
+      "halo_magenta": 0.0,
+      "halo_max": 0.0
+    },
+    {
+      "char_id": "jolgu",
+      "char_ko": "졸구",
+      "pose_id": "jolgu_cozy_sleep",
+      "pose_ko": "납작 낮잠",
+      "description_ko": "귀를 펼치고 바닥에 납작 엎드려 깊게 자는 모습",
+      "source_sheet": "jolgu_sprite_sheet_shadowless_1798887355840.jpg",
+      "unified_scale": 1.10787,
+      "canvas_px": [
+        512,
+        512
+      ],
+      "anchor": {
+        "x": 0.5,
+        "y": 0.90625
+      },
+      "baseline_y_px": 464,
+      "allowHorizontalFlip": false,
+      "png_path": "png_512/jolgu/jolgu_cozy_sleep.png",
+      "png_bytes": 144839,
+      "png_sha256": "de4e926e79b4718b53e0194047ea5bdae9fb752e4589169e5edc8a5cd614a0c8",
+      "webp_path": "mobile_webp/jolgu/jolgu_cozy_sleep.webp",
+      "webp_bytes": 20444,
+      "webp_quality": 90,
+      "webp_sha256": "b8b96b2b7f670554666e59aecf0b9529eb9c4f10fb7de774512c1b66536a50ad",
+      "width": 430,
+      "height": 228,
+      "y_top": 237,
+      "y_bottom": 464,
+      "webp_y_bottom": 464,
+      "foot_cx": 256.0,
+      "webp_foot_cx": 256.0,
+      "margins_px": {
+        "left": 48,
+        "right": 32,
+        "top": 236,
+        "bottom": 46
+      },
+      "halo_light": 0.0,
+      "halo_dark": 0.0,
+      "halo_magenta": 0.0,
+      "halo_max": 0.0
+    },
+    {
+      "char_id": "ppogwin",
+      "char_ko": "뽀귄",
+      "pose_id": "ppogwin_idle",
+      "pose_ko": "기본 서기",
+      "description_ko": "볼터치 없는 맑은 크림 얼굴로 단정히 선 기본 모습",
+      "source_sheet": "ppogwin_sprite_sheet_v3_1798887435343.jpg",
+      "unified_scale": 0.90069,
+      "canvas_px": [
+        512,
+        512
+      ],
+      "anchor": {
+        "x": 0.5,
+        "y": 0.90625
+      },
+      "baseline_y_px": 464,
+      "allowHorizontalFlip": false,
+      "png_path": "png_512/ppogwin/ppogwin_idle.png",
+      "png_bytes": 185988,
+      "png_sha256": "09cf768513ef796a5290521f0bb5bb4b7f0fc26ca91ec3e1b1bb66c247451cc4",
+      "webp_path": "mobile_webp/ppogwin/ppogwin_idle.webp",
+      "webp_bytes": 28648,
+      "webp_quality": 90,
+      "webp_sha256": "6c96f50f5a166a688ee14da995be175ab9b1d5f63b6fe3bc11383dd634d6ce46",
+      "width": 307,
+      "height": 390,
+      "y_top": 75,
+      "y_bottom": 464,
+      "webp_y_bottom": 464,
+      "foot_cx": 256.0,
+      "webp_foot_cx": 256.0,
+      "margins_px": {
+        "left": 103,
+        "right": 101,
+        "top": 74,
+        "bottom": 47
+      },
+      "halo_light": 0.0,
+      "halo_dark": 0.0,
+      "halo_magenta": 0.0,
+      "halo_max": 0.0,
+      "blush_metrics": {
+        "forehead_rg": 5.946,
+        "left_cheek_rg": 5.521,
+        "right_cheek_rg": 5.113,
+        "delta_rg_left": -0.425,
+        "delta_rg_right": -0.833,
+        "max_abs_delta_rg": 0.833
+      },
+      "webp_blush_metrics": {
+        "forehead_rg": 5.636,
+        "left_cheek_rg": 5.152,
+        "right_cheek_rg": 5.058,
+        "delta_rg_left": -0.483,
+        "delta_rg_right": -0.578,
+        "max_abs_delta_rg": 0.578
+      }
+    },
+    {
+      "char_id": "ppogwin",
+      "char_ko": "뽀귄",
+      "pose_id": "ppogwin_happy_react",
+      "pose_ko": "날개 만세",
+      "description_ko": "양 날개를 들어 반갑게 인사하는 반응",
+      "source_sheet": "ppogwin_sprite_sheet_v3_1798887435343.jpg",
+      "unified_scale": 0.90069,
+      "canvas_px": [
+        512,
+        512
+      ],
+      "anchor": {
+        "x": 0.5,
+        "y": 0.90625
+      },
+      "baseline_y_px": 464,
+      "allowHorizontalFlip": false,
+      "png_path": "png_512/ppogwin/ppogwin_happy_react.png",
+      "png_bytes": 194831,
+      "png_sha256": "27dd36ae69b4c1023bec407a270d68433b6c4a94069b72ff2974cbf9c3217868",
+      "webp_path": "mobile_webp/ppogwin/ppogwin_happy_react.webp",
+      "webp_bytes": 30454,
+      "webp_quality": 90,
+      "webp_sha256": "59528bcabb8cd561600accf3482b22e63d37a660ff01936e8ca3639b386301fb",
+      "width": 351,
+      "height": 391,
+      "y_top": 74,
+      "y_bottom": 464,
+      "webp_y_bottom": 464,
+      "foot_cx": 256.0,
+      "webp_foot_cx": 256.0,
+      "margins_px": {
+        "left": 80,
+        "right": 79,
+        "top": 74,
+        "bottom": 46
+      },
+      "halo_light": 0.0,
+      "halo_dark": 0.0,
+      "halo_magenta": 0.0,
+      "halo_max": 0.0,
+      "blush_metrics": {
+        "forehead_rg": 6.629,
+        "left_cheek_rg": 5.906,
+        "right_cheek_rg": 5.411,
+        "delta_rg_left": -0.722,
+        "delta_rg_right": -1.218,
+        "max_abs_delta_rg": 1.218
+      },
+      "webp_blush_metrics": {
+        "forehead_rg": 5.982,
+        "left_cheek_rg": 5.862,
+        "right_cheek_rg": 4.942,
+        "delta_rg_left": -0.119,
+        "delta_rg_right": -1.04,
+        "max_abs_delta_rg": 1.04
+      }
+    },
+    {
+      "char_id": "ppogwin",
+      "char_ko": "뽀귄",
+      "pose_id": "ppogwin_cozy_blink",
+      "pose_ko": "포근 눈감기",
+      "description_ko": "양 날개를 배 위에 모으고 조용히 눈 감은 모습",
+      "source_sheet": "ppogwin_sprite_sheet_v3_1798887435343.jpg",
+      "unified_scale": 0.90069,
+      "canvas_px": [
+        512,
+        512
+      ],
+      "anchor": {
+        "x": 0.5,
+        "y": 0.90625
+      },
+      "baseline_y_px": 464,
+      "allowHorizontalFlip": false,
+      "png_path": "png_512/ppogwin/ppogwin_cozy_blink.png",
+      "png_bytes": 173154,
+      "png_sha256": "8734a6b2e12417f00590ec70c37e046688fc700d5083a63ba32081db0b6c6cfb",
+      "webp_path": "mobile_webp/ppogwin/ppogwin_cozy_blink.webp",
+      "webp_bytes": 26320,
+      "webp_quality": 90,
+      "webp_sha256": "70f0ce67a662cc3eec8d1bc2d2976cd687af1a1757be7cbf224511ec22fdb7ad",
+      "width": 236,
+      "height": 387,
+      "y_top": 78,
+      "y_bottom": 464,
+      "webp_y_bottom": 464,
+      "foot_cx": 256.0,
+      "webp_foot_cx": 256.0,
+      "margins_px": {
+        "left": 137,
+        "right": 137,
+        "top": 77,
+        "bottom": 46
+      },
+      "halo_light": 0.0,
+      "halo_dark": 0.0,
+      "halo_magenta": 0.0,
+      "halo_max": 0.0,
+      "blush_metrics": {
+        "forehead_rg": 6.715,
+        "left_cheek_rg": 6.331,
+        "right_cheek_rg": 6.074,
+        "delta_rg_left": -0.383,
+        "delta_rg_right": -0.64,
+        "max_abs_delta_rg": 0.64
+      },
+      "webp_blush_metrics": {
+        "forehead_rg": 6.243,
+        "left_cheek_rg": 5.71,
+        "right_cheek_rg": 6.069,
+        "delta_rg_left": -0.533,
+        "delta_rg_right": -0.174,
+        "max_abs_delta_rg": 0.533
+      }
+    }
+  ]
+}

@@ -241,6 +241,12 @@ export function getFriendSpriteSource(characterId: V5CharacterId): ImageSourcePr
 }
 
 /**
+ * Multi-pose sprite slot type re-export hook for upcoming 뭉실단-리드 pose packs.
+ * See `src/v5/motion/characterPoseSlots.ts` for 1-line drop-in pose registration (`idle | blink | happy | eat | nap | walk`).
+ */
+export type V5FriendPoseSlotId = 'idle' | 'blink' | 'happy' | 'eat' | 'nap' | 'walk';
+
+/**
  * Projects a 1080x1920 source pixel bbox [x1, y1, x2, y2] onto a screen viewport rendered with resizeMode="cover".
  * Clamps cleanly inside [0..viewportWidth] x [0..viewportHeight] so Skia clip rects never overflow the screen.
  */
