@@ -48,6 +48,8 @@ export interface V5PersimmonState {
   readonly dryingProgress: number;
   readonly pausedForRain: boolean;
   readonly bonusIngredients: number;
+  /** Daily 1x rain-rescue guard (H-05) */
+  readonly lastRainRescueDayKey?: string | null;
 }
 
 export interface V5CustomRoutine {
@@ -60,6 +62,8 @@ export interface V5RoutineState {
   readonly fixedCompletedIds: readonly string[];
   readonly customRoutines: readonly V5CustomRoutine[];
   readonly warmthPoints: number;
+  /** Daily 1x reward guard preventing toggle-spam farming (M-02) */
+  readonly rewardedTodayIds?: readonly string[];
 }
 
 export interface V5SaveState {

@@ -36,13 +36,14 @@ export function advanceStory(
 
   const targetDay = clampDay(state.storyProgress.currentDay);
 
-  // Act II–IV entitlement check: keep free players in warm Act I side loops (never hard-lock)
+  // Act II–IV entitlement check: keep free players in warm rotating Act I side loops (never hard-lock, M-05)
   if (targetDay >= 8 && !entitlements.canPlayAllActs) {
-    const loopIdx = (targetDay + state.storyProgress.completedBeatIds.length) % ACT1_WARM_SIDE_LOOPS.length;
+    const stepCount = state.storyProgress.completedBeatIds.length;
+    const loopIdx = stepCount % ACT1_WARM_SIDE_LOOPS.length;
     const loopTemplate = ACT1_WARM_SIDE_LOOPS[loopIdx] ?? ACT1_WARM_SIDE_LOOPS[0]!;
     const gatedAct: 2 | 3 | 4 = targetDay <= 14 ? 2 : targetDay <= 21 ? 3 : 4;
     const beat: StoryBeat = {
-      id: `${loopTemplate.id}_d${targetDay}`,
+      id: `${loopTemplate.id}_d${targetDay}_n${stepCount}`,
       day: targetDay,
       act: 1,
       zone: loopTemplate.zone,
@@ -53,12 +54,16 @@ export function advanceStory(
       isFallbackRoute: false,
       gatedAct,
     };
+    const nextCompleted = state.storyProgress.completedBeatIds.includes(beat.id)
+      ? state.storyProgress.completedBeatIds
+      : [...state.storyProgress.completedBeatIds, beat.id];
     return {
       beat,
       nextState: {
         ...state,
         storyProgress: {
           ...state.storyProgress,
+          completedBeatIds: nextCompleted,
           lastAdvanceMs: safeNowMs,
         },
       },

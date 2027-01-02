@@ -2,10 +2,20 @@ import { describe, expect, it } from 'vitest';
 import { getEntitlementState } from '../src/v5/entitlements';
 import { containsObscureHanja } from '../src/v5/lexicon';
 import {
+  createInitialV42JourneyState,
+  createPhase1RaisingStore,
+  saveNightRitualEntrySync,
+  saveV42JourneyStateSync,
+  type KeyValueStore,
+} from '../src/raising';
+import {
   OS_BACKUP_PROVIDERS,
   V5_PACKAGE_BUDGET_META,
+  V5_STATE_STORAGE_KEY,
   createOsBackupAdapter,
+  loadOrMigrateV5State,
   migrateV42ToV5,
+  saveV5State,
 } from '../src/v5/migration';
 import { advanceStory } from '../src/v5/storyEngine';
 import { STORY_BEATS_30D } from '../src/v5/storyContent30d';
@@ -106,13 +116,94 @@ describe('v5.0 Task 3 — Lossless v4.2c Migration & 30-Day Memory-Tag Story Eng
       state = res.nextState;
     }
 
-    // Day 8 without key -> gentle Act I side loop, never crashes or hard-locks
-    const day8Free = advanceStory(state, baseMs + 8 * 86_400_000, freeEnt);
-    expect(day8Free.beat).not.toBeNull();
-    expect(day8Free.beat?.act).toBe(1);
-    expect(day8Free.beat?.isSideLoop).toBe(true);
-    expect(day8Free.beat?.gatedAct).toBe(2);
-    expect(containsObscureHanja(day8Free.beat?.bodyKo ?? '')).toBe(false);
+    // Day 8 without key -> gentle Act I side loop rotates across loops (M-05), never hard-locks
+    const day8Free1 = advanceStory(state, baseMs + 8 * 86_400_000, freeEnt);
+    expect(day8Free1.beat).not.toBeNull();
+    expect(day8Free1.beat?.act).toBe(1);
+    expect(day8Free1.beat?.isSideLoop).toBe(true);
+    expect(day8Free1.beat?.gatedAct).toBe(2);
+    expect(containsObscureHanja(day8Free1.beat?.bodyKo ?? '')).toBe(false);
+
+    const day8Free2 = advanceStory(day8Free1.nextState, baseMs + 9 * 86_400_000, freeEnt);
+    expect(day8Free2.beat?.isSideLoop).toBe(true);
+    expect(day8Free2.beat?.titleKo).not.toBe(day8Free1.beat?.titleKo);
+  });
+
+  it('losslessly migrates real v4.2c 3-key MMKV stores (raising + nightRitual + v42Journey) and persists v5 state (C-01)', () => {
+    const map = new Map<string, string>();
+    const kv: KeyValueStore = {
+      getString: (k) => map.get(k),
+      set: (k, v) => {
+        map.set(k, v);
+      },
+      remove: (k) => {
+        map.delete(k);
+      },
+    };
+
+    const dayMs = 86_400_000;
+    const t0 = Date.UTC(2027, 0, 1, 2, 0, 0);
+    const store = createPhase1RaisingStore({ storage: kv, now: () => t0 });
+    for (let d = 0; d < 4; d += 1) {
+      store.dispatch({ type: 'serveRefreshment', refreshmentId: 'yuja_tea', nowMs: t0 + d * dayMs });
+      store.dispatch({ type: 'gentleCare', careId: 'pat_head', nowMs: t0 + d * dayMs + 60_000 });
+    }
+    store.dispatch({ type: 'greetVisitor', friendId: 'jolgu', nowMs: t0 });
+    store.dispatch({ type: 'greetVisitor', friendId: 'jolgu', nowMs: t0 + dayMs });
+    store.dispatch({ type: 'greetVisitor', friendId: 'poksom', nowMs: t0 + 2 * dayMs });
+    store.dispatch({
+      type: 'departOuting',
+      snackId: 'gotgam',
+      propId: 'hanji_lantern',
+      destinationOverride: 'gyeongju',
+      nowMs: t0 + 3 * dayMs,
+    });
+
+    saveNightRitualEntrySync(kv, {
+      dateKey: '2027-01-01',
+      stoneId: 'celadon',
+      grindStrokes: 2,
+      whisperText: '오늘 밤 처마 끝 빗소리가 잔잔했어요.',
+      ambientId: 'eaves_rain',
+      linkedFriendId: 'jolgu',
+      linkedDestinationId: 'gyeongju',
+      createdAtMs: t0 + 12 * 3_600_000,
+    });
+
+    saveV42JourneyStateSync(kv, {
+      ...createInitialV42JourneyState('ko'),
+      selectedCompanion: 'jolgu',
+      collectedV42Destinations: ['gyeongju', 'jeonju'],
+    });
+
+    // Direct Phase1RaisingState migration preserves seals, days, intimacy, active outing
+    const directMigrated = migrateV42ToV5(store.getState());
+    expect(directMigrated.dayCount).toBe(4);
+    expect(directMigrated.stamps.length).toBeGreaterThan(0);
+    expect(directMigrated.affinity.jolgu).toBeGreaterThan(0);
+    expect(directMigrated.trip.active).toBe(true);
+    expect(directMigrated.trip.destination).toBe('gyeongju');
+
+    // Full 3-key MMKV migration via loadOrMigrateV5State preserves ALL 3 stores
+    const migrated = loadOrMigrateV5State(kv);
+    expect(migrated.schemaVersion).toBe(5);
+    expect(migrated.dayCount).toBe(4);
+    expect(migrated.stamps.length).toBeGreaterThan(0);
+    expect(migrated.diaryNotes).toHaveLength(1);
+    expect(migrated.diaryNotes[0]?.text).toBe('오늘 밤 처마 끝 빗소리가 잔잔했어요.');
+    expect(migrated.affinity.jolgu).toBeGreaterThan(0);
+    expect(migrated.affinity.poksom).toBeGreaterThan(0);
+    expect(migrated.companion).toBe('jolgu');
+    expect(migrated.storyTags.completedTrips).toEqual(expect.arrayContaining(['gyeongju', 'jeonju']));
+    expect(migrated.trip.active).toBe(true);
+    expect(map.has(V5_STATE_STORAGE_KEY)).toBe(true);
+
+    // Subsequent saveV5State + loadOrMigrateV5State reads persisted v5 state without reverting
+    const updated = { ...migrated, dayCount: 9, stamps: [...migrated.stamps, 'v5_lantern_lit'] };
+    saveV5State(kv, updated);
+    const reloaded = loadOrMigrateV5State(kv);
+    expect(reloaded.dayCount).toBe(9);
+    expect(reloaded.stamps).toContain('v5_lantern_lit');
   });
 
   it('triggers Day 26 도톨령 letter fallback when 보부상 fog visit has not occurred', () => {

@@ -1,4 +1,10 @@
-// v5.0 Lossless v4.2c -> v5.0 MMKV Save Migration, OS Backup Abstraction (Android + iOS) & Size Budget Metadata
+// v5.0 Lossless v4.2c (3-key MMKV + flat fixture) -> v5.0 Migration, Persistence, OS Backup Abstraction & Size Budget Metadata
+import {
+  NIGHT_RITUAL_STORAGE_KEY,
+  PHASE1_RAISING_STORAGE_KEY,
+  V42_JOURNEY_STORAGE_KEY,
+  type KeyValueStore,
+} from '../raising';
 import type {
   StoryTags,
   V5AffinityMap,
@@ -6,8 +12,11 @@ import type {
   V5DiaryNote,
   V5SaveState,
   V5SnackId,
+  V5TripState,
   WeatherKind,
 } from './types';
+
+export const V5_STATE_STORAGE_KEY = 'mongmang.v5.hanok.v1' as const;
 
 export type OsBackupPlatform = 'android' | 'ios';
 export type OsBackupProviderId = 'android_auto_backup' | 'ios_icloud';
@@ -106,6 +115,17 @@ function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
+function tryParseJson(raw: unknown): unknown {
+  if (typeof raw !== 'string') return raw;
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    return null;
+  }
+}
+
 function asCompanion(v: unknown, fallback: V5CompanionId = 'poksom'): V5CompanionId {
   return typeof v === 'string' && (VALID_COMPANIONS as readonly string[]).includes(v)
     ? (v as V5CompanionId)
@@ -134,7 +154,7 @@ function asSafePositiveDay(v: unknown, fallback = 1): number {
   return Math.min(3650, Math.floor(v));
 }
 
-function normalizeStamps(raw: unknown): readonly string[] {
+function normalizeStringList(raw: unknown): readonly string[] {
   if (!Array.isArray(raw)) return [];
   const seen = new Set<string>();
   const out: string[] = [];
@@ -144,6 +164,19 @@ function normalizeStamps(raw: unknown): readonly string[] {
     if (!t || seen.has(t)) continue;
     seen.add(t);
     out.push(t);
+  }
+  return out;
+}
+
+function mergeUniqueStrings(...lists: ReadonlyArray<readonly string[]>): readonly string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const list of lists) {
+    for (const item of list) {
+      if (!item || seen.has(item)) continue;
+      seen.add(item);
+      out.push(item);
+    }
   }
   return out;
 }
@@ -224,37 +257,164 @@ function createCleanDay1State(): V5SaveState {
       dryingProgress: 0,
       pausedForRain: false,
       bonusIngredients: 0,
+      lastRainRescueDayKey: null,
     },
     routines: {
       fixedCompletedIds: [],
       customRoutines: [],
       warmthPoints: 0,
+      rewardedTodayIds: [],
     },
   };
 }
 
-/**
- * Losslessly and idempotently migrates v4.2c (or already-v5) persisted MMKV data into V5SaveState.
- * Corrupt, null, or malformed inputs safely initialize a clean Day 1 state without throwing.
- */
-export function migrateV42ToV5(raw: unknown): V5SaveState {
-  let parsed: unknown = raw;
-  if (typeof raw === 'string') {
-    const trimmed = raw.trim();
-    if (!trimmed) return createCleanDay1State();
-    try {
-      parsed = JSON.parse(trimmed);
-    } catch {
-      return createCleanDay1State();
+function isPhase1RaisingShape(obj: Record<string, unknown>): boolean {
+  return isRecord(obj.care) || isRecord(obj.inkSeals) || isRecord(obj.friendVisits) || isRecord(obj.outingArchive);
+}
+
+function extractPhase1RaisingFields(raising: Record<string, unknown>): {
+  readonly stamps: readonly string[];
+  readonly affinity: V5AffinityMap;
+  readonly dayCount: number;
+  readonly completedTrips: readonly string[];
+  readonly trip: V5TripState | null;
+  readonly preferredCompanion: V5CompanionId | null;
+} {
+  // inkSeals.unlockedAtById -> stamp IDs
+  const inkSeals = isRecord(raising.inkSeals) ? raising.inkSeals : null;
+  const unlockedMap = inkSeals && isRecord(inkSeals.unlockedAtById) ? inkSeals.unlockedAtById : null;
+  const sealIds = unlockedMap
+    ? Object.entries(unlockedMap)
+        .filter(([k, v]) => k !== '__proto__' && k !== 'constructor' && k !== 'prototype' && typeof v === 'number' && Number.isFinite(v))
+        .map(([k]) => k)
+    : [];
+
+  // care.activeDayKeys.length -> dayCount
+  const care = isRecord(raising.care) ? raising.care : null;
+  const activeDayCount = care && Array.isArray(care.activeDayKeys) ? care.activeDayKeys.length : 0;
+  const dayCount = Math.max(1, activeDayCount);
+
+  // friendVisits.intimacyByFriend + outingArchive.companionMeetCounts -> affinity
+  const friendVisits = isRecord(raising.friendVisits) ? raising.friendVisits : null;
+  const intimacy = friendVisits && isRecord(friendVisits.intimacyByFriend) ? friendVisits.intimacyByFriend : null;
+  const outingArchive = isRecord(raising.outingArchive) ? raising.outingArchive : null;
+  const meetCounts = outingArchive && isRecord(outingArchive.companionMeetCounts) ? outingArchive.companionMeetCounts : null;
+
+  const affinity: V5AffinityMap = {
+    poksom: asSafeNonNegInt(intimacy?.poksom, 0) + asSafeNonNegInt(meetCounts?.poksom, 0),
+    jolgu: asSafeNonNegInt(intimacy?.jolgu, 0) + asSafeNonNegInt(meetCounts?.jolgu, 0),
+    ppogwin: asSafeNonNegInt(intimacy?.ppogwin, 0) + asSafeNonNegInt(meetCounts?.ppogwin, 0),
+    dotolryeong: asSafeNonNegInt(intimacy?.dotolryeong, 0) + asSafeNonNegInt(meetCounts?.dotolryeong, 0),
+  };
+
+  const visitedDestinations = outingArchive ? normalizeStringList(outingArchive.visitedDestinations) : [];
+
+  let trip: V5TripState | null = null;
+  let preferredCompanion: V5CompanionId | null = null;
+  const activeOuting = isRecord(raising.activeOuting) ? raising.activeOuting : null;
+  if (activeOuting) {
+    const outComp = asCompanion(activeOuting.companionId, 'poksom');
+    preferredCompanion = outComp;
+    const isClaimed = Boolean(activeOuting.claimed);
+    if (!isClaimed) {
+      trip = {
+        active: true,
+        destination: typeof activeOuting.destinationId === 'string' ? activeOuting.destinationId : null,
+        companion: outComp,
+        startedAtMs:
+          typeof activeOuting.departedAtMs === 'number' && Number.isFinite(activeOuting.departedAtMs)
+            ? activeOuting.departedAtMs
+            : null,
+      };
     }
   }
 
+  return {
+    stamps: normalizeStringList(sealIds),
+    affinity,
+    dayCount,
+    completedTrips: visitedDestinations,
+    trip,
+    preferredCompanion,
+  };
+}
+
+/**
+ * Losslessly and idempotently migrates v4.2c persisted MMKV data into V5SaveState.
+ * Supports:
+ * 1) Real v4.2c 3-key bundle `{ raising, nightEntries, journey }` (from `loadOrMigrateV5State`)
+ * 2) Direct `Phase1RaisingState` object (`mongmang.phase1.raising.v1`)
+ * 3) Flat v4.2 fixture (`{ stamps, diaryNotes, affinity, dayCount, companion }`)
+ * 4) Existing v5 state (`schemaVersion: 5`) — strictly idempotent
+ * 5) Null / corrupt / malformed inputs — initializes clean Day 1 state without throwing.
+ */
+export function migrateV42ToV5(raw: unknown): V5SaveState {
+  const parsed = tryParseJson(raw);
   if (!isRecord(parsed)) {
     return createCleanDay1State();
   }
 
   const base = createCleanDay1State();
-  const stamps = normalizeStamps(parsed.stamps ?? parsed.collectedSeals);
+
+  // Case A: Real v4.2c multi-key bundle `{ raising, nightEntries, journey }` or direct Phase1RaisingState
+  const isMultiBundle = 'raising' in parsed || 'nightEntries' in parsed || 'journey' in parsed;
+  const raisingObj = isMultiBundle
+    ? (isRecord(tryParseJson(parsed.raising)) ? (tryParseJson(parsed.raising) as Record<string, unknown>) : null)
+    : isPhase1RaisingShape(parsed)
+      ? parsed
+      : null;
+  const journeyObj = isMultiBundle
+    ? (isRecord(tryParseJson(parsed.journey)) ? (tryParseJson(parsed.journey) as Record<string, unknown>) : null)
+    : null;
+  const nightRaw = isMultiBundle ? tryParseJson(parsed.nightEntries) : null;
+
+  if (raisingObj || journeyObj || Array.isArray(nightRaw)) {
+    const rFields = raisingObj
+      ? extractPhase1RaisingFields(raisingObj)
+      : {
+          stamps: [],
+          affinity: { poksom: 0, jolgu: 0, ppogwin: 0, dotolryeong: 0 },
+          dayCount: 1,
+          completedTrips: [],
+          trip: null,
+          preferredCompanion: null,
+        };
+
+    const diaryNotes = normalizeDiaryNotes(nightRaw);
+    const journeyDestinations = journeyObj ? normalizeStringList(journeyObj.collectedV42Destinations) : [];
+    const completedTrips = mergeUniqueStrings(rFields.completedTrips, journeyDestinations);
+
+    const journeyCompanionRaw = journeyObj?.selectedCompanion;
+    const companion: V5CompanionId =
+      typeof journeyCompanionRaw === 'string' &&
+      (VALID_COMPANIONS as readonly string[]).includes(journeyCompanionRaw)
+        ? (journeyCompanionRaw as V5CompanionId)
+        : (rFields.preferredCompanion ?? deriveClosestFriend(rFields.affinity, 'poksom'));
+
+    const closestFriend = deriveClosestFriend(rFields.affinity, companion);
+
+    return {
+      ...base,
+      stamps: rFields.stamps,
+      diaryNotes,
+      affinity: rFields.affinity,
+      dayCount: rFields.dayCount,
+      companion,
+      storyTags: {
+        ...base.storyTags,
+        closestFriend,
+        completedTrips,
+      },
+      storyProgress: {
+        ...base.storyProgress,
+        currentDay: rFields.dayCount,
+      },
+      trip: rFields.trip ?? { ...base.trip, companion },
+    };
+  }
+
+  // Case B: Existing v5 state or flat v4.2 fixture
+  const stamps = normalizeStringList(parsed.stamps ?? parsed.collectedSeals);
   const diaryNotes = normalizeDiaryNotes(parsed.diaryNotes ?? parsed.entries);
   const affinity = normalizeAffinity(parsed.affinity);
   const dayCount = asSafePositiveDay(parsed.dayCount, 1);
@@ -273,9 +433,10 @@ export function migrateV42ToV5(raw: unknown): V5SaveState {
     closestFriend: rawTags ? asCompanion(rawTags.closestFriend, closestDerived) : closestDerived,
     favoriteSnack: rawTags ? asSnack(rawTags.favoriteSnack, 'honey_sirutteok') : 'honey_sirutteok',
     favoriteWeather: rawTags ? asWeather(rawTags.favoriteWeather, 'clear') : 'clear',
-    focusHours: rawTags && typeof rawTags.focusHours === 'number' && Number.isFinite(rawTags.focusHours)
-      ? Math.max(0, rawTags.focusHours)
-      : 0,
+    focusHours:
+      rawTags && typeof rawTags.focusHours === 'number' && Number.isFinite(rawTags.focusHours)
+        ? Math.max(0, rawTags.focusHours)
+        : 0,
     recentMood:
       rawTags &&
       (rawTags.recentMood === 'calm' ||
@@ -285,19 +446,19 @@ export function migrateV42ToV5(raw: unknown): V5SaveState {
         ? rawTags.recentMood
         : 'calm',
     storyChoices,
-    completedTrips: rawTags ? normalizeStamps(rawTags.completedTrips) : [],
+    completedTrips: rawTags ? normalizeStringList(rawTags.completedTrips) : [],
   };
 
   const rawProg = isRecord(parsed.storyProgress) ? parsed.storyProgress : null;
   const storyProgress = {
     currentDay: rawProg ? asSafePositiveDay(rawProg.currentDay, dayCount) : dayCount,
-    completedBeatIds: rawProg ? normalizeStamps(rawProg.completedBeatIds) : [],
+    completedBeatIds: rawProg ? normalizeStringList(rawProg.completedBeatIds) : [],
     seenBobusangVisit: rawProg ? Boolean(rawProg.seenBobusangVisit) : false,
     lastAdvanceMs: rawProg ? asSafeNonNegInt(rawProg.lastAdvanceMs, 0) : 0,
   };
 
   const rawTrip = isRecord(parsed.trip) ? parsed.trip : null;
-  const trip = rawTrip
+  const trip: V5TripState = rawTrip
     ? {
         active: Boolean(rawTrip.active),
         destination: typeof rawTrip.destination === 'string' ? rawTrip.destination : null,
@@ -322,6 +483,10 @@ export function migrateV42ToV5(raw: unknown): V5SaveState {
             : 0,
         pausedForRain: Boolean(rawPersimmon.pausedForRain),
         bonusIngredients: asSafeNonNegInt(rawPersimmon.bonusIngredients, 0),
+        lastRainRescueDayKey:
+          typeof rawPersimmon.lastRainRescueDayKey === 'string' && rawPersimmon.lastRainRescueDayKey.trim()
+            ? rawPersimmon.lastRainRescueDayKey.trim()
+            : null,
       }
     : base.persimmon;
 
@@ -341,9 +506,10 @@ export function migrateV42ToV5(raw: unknown): V5SaveState {
 
   const routines = rawRoutines
     ? {
-        fixedCompletedIds: normalizeStamps(rawRoutines.fixedCompletedIds),
+        fixedCompletedIds: normalizeStringList(rawRoutines.fixedCompletedIds),
         customRoutines,
         warmthPoints: asSafeNonNegInt(rawRoutines.warmthPoints, 0),
+        rewardedTodayIds: normalizeStringList(rawRoutines.rewardedTodayIds),
       }
     : base.routines;
 
@@ -360,4 +526,52 @@ export function migrateV42ToV5(raw: unknown): V5SaveState {
     persimmon,
     routines,
   };
+}
+
+/**
+ * Persists V5SaveState safely to MMKV/KeyValueStore under `V5_STATE_STORAGE_KEY`.
+ */
+export function saveV5State(storage: KeyValueStore | null | undefined, state: V5SaveState): boolean {
+  if (!storage) return false;
+  try {
+    storage.set(V5_STATE_STORAGE_KEY, JSON.stringify(state));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Loads existing V5SaveState from MMKV, or losslessly migrates the 3 real v4.2c keys
+ * (`mongmang.phase1.raising.v1`, `mongmang.phase2.nightRitual.v1`, `mongmang.v42.journey.v1`)
+ * and persists the migrated state cleanly while leaving original v4.2c keys untouched.
+ */
+export function loadOrMigrateV5State(storage: KeyValueStore | null | undefined): V5SaveState {
+  if (!storage) return createCleanDay1State();
+  try {
+    const existingV5Raw = storage.getString(V5_STATE_STORAGE_KEY);
+    if (existingV5Raw) {
+      const parsedV5 = tryParseJson(existingV5Raw);
+      if (isRecord(parsedV5) && parsedV5.schemaVersion === 5) {
+        return migrateV42ToV5(parsedV5);
+      }
+    }
+
+    const raisingRaw = storage.getString(PHASE1_RAISING_STORAGE_KEY);
+    const nightRaw = storage.getString(NIGHT_RITUAL_STORAGE_KEY);
+    const journeyRaw = storage.getString(V42_JOURNEY_STORAGE_KEY);
+
+    if (raisingRaw || nightRaw || journeyRaw) {
+      const migrated = migrateV42ToV5({
+        raising: raisingRaw ?? null,
+        nightEntries: nightRaw ?? null,
+        journey: journeyRaw ?? null,
+      });
+      saveV5State(storage, migrated);
+      return migrated;
+    }
+  } catch {
+    return createCleanDay1State();
+  }
+  return createCleanDay1State();
 }
