@@ -17,6 +17,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from 'react-native';
+import { V5_SHEET_CHROME_COPY } from '../../i18n/v5Phase5Copy';
 import {
   ReanimatedView,
   safeCancelAnimation,
@@ -119,8 +120,8 @@ function useSafeReduceMotion(override?: boolean): boolean {
     if (override !== undefined) return;
     let active = true;
     try {
-      const check = AccessibilityInfo?.isReduceMotionEnabled?.();
-      if (check && typeof check.then === 'function') {
+      const check: Promise<boolean> | undefined = AccessibilityInfo?.isReduceMotionEnabled?.();
+      if (typeof check?.then === 'function') {
         void check.then((enabled: boolean) => {
           if (active) setOsReduceMotion(Boolean(enabled));
         });
@@ -249,20 +250,26 @@ export function HanokSheetChrome({
     };
   }, [visible, motionPlan, progress]);
 
-  const backdropAnimatedStyle = useSafeAnimatedStyle(() => ({
-    opacity: progress.value,
-  }));
+  const backdropAnimatedStyle = useSafeAnimatedStyle(() => {
+    'worklet';
+    return {
+      opacity: progress.value,
+    };
+  });
 
-  const sheetAnimatedStyle = useSafeAnimatedStyle(() => ({
-    opacity: progress.value,
-    transform: [
-      {
-        translateY: motionPlan.useSlideTransition
-          ? (1 - progress.value) * motionPlan.translateHiddenY
-          : 0,
-      },
-    ],
-  }));
+  const sheetAnimatedStyle = useSafeAnimatedStyle(() => {
+    'worklet';
+    return {
+      opacity: progress.value,
+      transform: [
+        {
+          translateY: motionPlan.useSlideTransition
+            ? (1 - progress.value) * motionPlan.translateHiddenY
+            : 0,
+        },
+      ],
+    };
+  });
 
   if (!visible) {
     return null;
@@ -411,7 +418,7 @@ export function HanokSheetChrome({
         <Pressable
           testID={`${testID}-backdrop-press`}
           accessibilityRole="button"
-          accessibilityLabel="바깥 영역을 눌러 닫기"
+          accessibilityLabel={V5_SHEET_CHROME_COPY.backdropCloseA11y}
           disabled={!backdropClosable || !onClose}
           onPress={backdropClosable ? onClose : undefined}
           style={styles.backdropPressFill}
@@ -433,12 +440,20 @@ export function HanokSheetChrome({
 
 const styles = StyleSheet.create({
   modalHost: {
-    ...StyleSheet.absoluteFillObject,
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
     justifyContent: 'flex-end',
     zIndex: 50,
   },
   backdropLayer: {
-    ...StyleSheet.absoluteFillObject,
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
   },
   backdropPressFill: {
     flex: 1,

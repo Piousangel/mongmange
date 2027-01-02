@@ -8,7 +8,7 @@ import React, { useCallback, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View, type ImageSourcePropType } from 'react-native';
 import { playFoley } from '../../audio/v5FoleyRegistry';
 import { V5_PHASE1_SEALS_COPY_KO } from '../../i18n/v5Copy';
-import { V5_ATTIC_SEAL_COPY, formatAtticProgressLabel } from '../../i18n/v5Phase5Copy';
+import { V5_ATTIC_SEAL_COPY, V5_SHARE_POSTCARD_COPY, formatAtticProgressLabel } from '../../i18n/v5Phase5Copy';
 import {
   ReanimatedView,
   safeWithSpring,
@@ -24,6 +24,7 @@ import {
   safeWithTimingEased,
   triggerTactileHaptic,
 } from '../motion/reanimatedExtras';
+import { triggerHanokHaptic } from '../motion-pod/hapticEngine';
 import { V5_ZONE_BACKDROPS } from '../v5HanokAssets';
 import {
   V5_OUTING_POSTCARD_SLOTS,
@@ -80,6 +81,7 @@ export interface AtticSealAlbumModalProps {
   readonly initialTab?: AtticModalTab;
   readonly initialSelectedSealId?: string;
   readonly onStampSeal: (sealId: string) => void;
+  readonly onOpenTodayPostcardShare?: () => void;
   readonly onClose: () => void;
 }
 
@@ -88,6 +90,7 @@ export function AtticSealAlbumModal({
   initialTab = 'seals',
   initialSelectedSealId,
   onStampSeal,
+  onOpenTodayPostcardShare,
   onClose,
 }: AtticSealAlbumModalProps) {
   const insets = useSafeInsetsSafe();
@@ -108,6 +111,7 @@ export function AtticSealAlbumModal({
 
   const handlePressInStamp = useCallback(() => {
     void triggerTactileHaptic('selection');
+    void triggerHanokHaptic('warm_tap');
     stampScale.value = safeWithTimingEased(0.84, { duration: 110, easing: safeEasingOutCubic });
   }, [stampScale]);
 
@@ -117,6 +121,7 @@ export function AtticSealAlbumModal({
 
   const handleStampSeal = useCallback(() => {
     void triggerTactileHaptic('medium');
+    void triggerHanokHaptic('wax_stamp');
     void playFoley('ceramic_clink', { loop: false });
 
     stampScale.value = safeWithSequence(
@@ -301,6 +306,7 @@ export function AtticSealAlbumModal({
                       hitSlop={3}
                       onPress={() => {
                         void triggerTactileHaptic('selection');
+                        void triggerHanokHaptic('warm_tap');
                         setSelectedSealId(seal.id);
                       }}
                       style={[
@@ -385,6 +391,24 @@ export function AtticSealAlbumModal({
             </View>
           )}
         </ScrollView>
+
+        {onOpenTodayPostcardShare ? (
+          <Pressable
+            testID="attic-share-today-postcard-btn"
+            accessibilityRole="button"
+            accessibilityLabel={V5_SHARE_POSTCARD_COPY.openShareA11y}
+            hitSlop={4}
+            onPress={() => {
+              void triggerHanokHaptic('warm_tap');
+              onOpenTodayPostcardShare();
+            }}
+            style={styles.shareTodayBtn}
+          >
+            <Text style={styles.shareTodayBtnText} maxFontSizeMultiplier={1.3}>
+              {V5_SHARE_POSTCARD_COPY.openShareCta}
+            </Text>
+          </Pressable>
+        ) : null}
       </View>
     </View>
   );
@@ -646,5 +670,18 @@ const styles = StyleSheet.create({
     fontSize: 11.5,
     lineHeight: 16,
     color: '#5C4430',
+  },
+  shareTodayBtn: {
+    minHeight: 44,
+    borderRadius: 12,
+    backgroundColor: '#5B4028',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+  },
+  shareTodayBtnText: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#FBF6EC',
   },
 });

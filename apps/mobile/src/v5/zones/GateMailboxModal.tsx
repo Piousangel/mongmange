@@ -8,6 +8,7 @@ import { V5_GATE_MAILBOX_COPY, formatGateMailboxBadge } from '../../i18n/v5Phase
 import { useSafeInsetsSafe } from '../components/safeAreaSafe';
 import { HANOK_LEXICON } from '../lexicon';
 import { triggerTactileHaptic } from '../motion/reanimatedExtras';
+import { triggerHanokHaptic } from '../motion-pod/hapticEngine';
 import type { V5TripState } from '../types';
 import { V5_PHASE2_OUTING_POSTCARDS } from '../v5Phase2Assets';
 
@@ -30,6 +31,7 @@ export function GateMailboxModal({
   const handleFarewell = useCallback(() => {
     if (trip.active) return;
     void triggerTactileHaptic('medium');
+    void triggerHanokHaptic('warm_tap');
     void playFoley('persimmon_cloth', { loop: false });
     void playFoley('wood_door_slide', { loop: false });
     onSendNewOuting();
@@ -87,6 +89,7 @@ export function GateMailboxModal({
                   hitSlop={4}
                   onPress={() => {
                     void triggerTactileHaptic('selection');
+                    void triggerHanokHaptic('warm_tap');
                     setSelectedIndex(idx);
                   }}
                   style={[styles.pillBtn, selected && styles.pillBtnActive]}

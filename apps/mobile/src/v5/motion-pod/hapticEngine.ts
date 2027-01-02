@@ -180,6 +180,7 @@ function detectPlatformOsSafe(): 'ios' | 'android' | 'web' | 'unknown' {
 function defaultDelay(ms: number): Promise<void> {
   if (ms <= 0) return Promise.resolve();
   return new Promise((resolve) => {
+    // eslint-disable-next-line mong/no-floating-timer -- module-level haptic pulse delay outside React component state
     setTimeout(resolve, ms);
   });
 }

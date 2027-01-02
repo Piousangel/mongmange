@@ -6,6 +6,13 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import {
+  V5_SHARE_POSTCARD_COPY,
+  formatPostcardRatioA11y,
+  formatPostcardSpeakerLabel,
+  formatPostcardStampDay,
+  formatPostcardWeatherPill,
+} from '../../i18n/v5Phase5Copy';
+import {
   HANOK_POSTCARD_TOKENS,
   POSTCARD_ASPECT_SPECS,
   POSTCARD_FRIEND_LABELS_KO,
@@ -96,7 +103,7 @@ export function TodayMongmangShareCard({
               testID={`${testID}-ratio-${ratioId}`}
               accessibilityRole="button"
               accessibilityState={{ selected }}
-              accessibilityLabel={`엽서 비율 ${spec.labelKo}`}
+              accessibilityLabel={formatPostcardRatioA11y(spec.labelKo)}
               onPress={() => handleSelectAspect(ratioId)}
               style={[styles.ratioChip, selected && styles.ratioChipActive]}
             >
@@ -123,24 +130,30 @@ export function TodayMongmangShareCard({
         <View style={styles.innerBorder}>
           {/* Header: title & today's Hanok weather */}
           <View style={styles.topMetaRow}>
-            <Text style={styles.cardBrandTitle}>오늘의 몽망이 엽서</Text>
+            <Text style={styles.cardBrandTitle}>{V5_SHARE_POSTCARD_COPY.cardBrandTitle}</Text>
             <View style={styles.weatherPill} testID={`${testID}-weather-pill`}>
-              <Text style={styles.weatherPillText}>{`한옥 날씨 · ${payload.weatherLabelKo}`}</Text>
+              <Text style={styles.weatherPillText}>
+                {formatPostcardWeatherPill(payload.weatherLabelKo)}
+              </Text>
             </View>
           </View>
 
           {/* Memory Stamp Plaque */}
           <View style={styles.stampBanner} testID={`${testID}-memory-stamp`}>
-            <Text style={styles.stampLabel}>기억 도장</Text>
+            <Text style={styles.stampLabel}>{V5_SHARE_POSTCARD_COPY.stampLabel}</Text>
             <Text style={styles.stampTitle}>{payload.memoryStampTitleKo}</Text>
             {typeof data.memoryStampDay === 'number' && data.memoryStampDay > 0 ? (
-              <Text style={styles.stampDay}>{`${data.memoryStampDay}일째 머문 기록`}</Text>
+              <Text style={styles.stampDay}>
+                {formatPostcardStampDay(data.memoryStampDay)}
+              </Text>
             ) : null}
           </View>
 
           {/* Mongmang's Daily Quote */}
           <View style={styles.quoteBlock} testID={`${testID}-quote`}>
-            <Text style={styles.speakerLabel}>{`${friendLabelKo} 한마디`}</Text>
+            <Text style={styles.speakerLabel}>
+              {formatPostcardSpeakerLabel(friendLabelKo)}
+            </Text>
             <Text style={styles.quoteText}>{`"${payload.sanitizedQuoteKo}"`}</Text>
           </View>
 
@@ -151,7 +164,7 @@ export function TodayMongmangShareCard({
               <Text style={styles.dateReadableText}>{payload.dateReadableKo}</Text>
             </View>
             <View style={styles.dateSealBox} testID={`${testID}-date-seal`}>
-              <Text style={styles.dateSealLabel}>날짜 도장</Text>
+              <Text style={styles.dateSealLabel}>{V5_SHARE_POSTCARD_COPY.dateSealLabel}</Text>
               <Text style={styles.dateSealValue}>{payload.dateSealText}</Text>
             </View>
           </View>
@@ -162,13 +175,15 @@ export function TodayMongmangShareCard({
       <Pressable
         testID={`${testID}-share-button`}
         accessibilityRole="button"
-        accessibilityLabel="오늘의 몽망이 엽서 한 번 눌러 나누기"
+        accessibilityLabel={V5_SHARE_POSTCARD_COPY.shareButtonA11y}
         onPress={handleOneTapShare}
         disabled={sharing}
         style={[styles.shareButton, sharing && styles.shareButtonDisabled]}
       >
         <Text style={styles.shareButtonText}>
-          {sharing ? '엽서를 준비하고 있어요' : '한 번 눌러 엽서 나누기'}
+          {sharing
+            ? V5_SHARE_POSTCARD_COPY.shareButtonBusy
+            : V5_SHARE_POSTCARD_COPY.shareButtonIdle}
         </Text>
       </Pressable>
 

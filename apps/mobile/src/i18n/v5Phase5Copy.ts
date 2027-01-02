@@ -181,3 +181,45 @@ export function formatAtticProgressLabel(stampedCount: number, totalCount: numbe
 export function formatGateMailboxBadge(count: number): string {
   return `${V5_GATE_MAILBOX_COPY.badgePrefix}${count}${V5_GATE_MAILBOX_COPY.badgeSuffix}`;
 }
+
+export const V5_SHARE_POSTCARD_COPY = {
+  cardBrandTitle: '오늘의 몽망이 엽서',
+  weatherPrefix: '한옥 날씨 · ',
+  stampLabel: '기억 도장',
+  stampDaySuffix: '일째 머문 기록',
+  speakerSuffix: ' 한마디',
+  dateSealLabel: '날짜 도장',
+  shareButtonIdle: '한 번 눌러 엽서 나누기',
+  shareButtonBusy: '엽서를 준비하고 있어요',
+  shareButtonA11y: '오늘의 몽망이 엽서 한 번 눌러 나누기',
+  ratioA11yPrefix: '엽서 비율 ',
+  openShareCta: '오늘의 몽망이 엽서 나누기',
+  openShareA11y: '오늘의 몽망이 엽서 공유 카드 열기',
+  modalTitle: '오늘의 몽망이 엽서',
+  defaultStampTitle: '오늘의 한옥 온기 도장',
+} as const;
+
+export function formatPostcardRatioA11y(labelKo: string): string {
+  return `${V5_SHARE_POSTCARD_COPY.ratioA11yPrefix}${labelKo}`;
+}
+
+export function formatPostcardWeatherPill(weatherLabelKo: string): string {
+  return `${V5_SHARE_POSTCARD_COPY.weatherPrefix}${weatherLabelKo}`;
+}
+
+export function formatPostcardStampDay(day: number): string {
+  return `${day}${V5_SHARE_POSTCARD_COPY.stampDaySuffix}`;
+}
+
+export function formatPostcardSpeakerLabel(friendLabelKo: string): string {
+  return `${friendLabelKo}${V5_SHARE_POSTCARD_COPY.speakerSuffix}`;
+}
+
+export const V5_SHEET_CHROME_COPY = {
+  backdropCloseA11y: '바깥 영역을 눌러 닫기',
+} as const;
+
+export const V5_AUDIO_ACOUSTIC_COPY = {
+  indoorHint: '실내 방에서는 바깥 날씨 소리가 잔잔하게 줄어들어요',
+  outdoorHint: '바깥 마당에서는 처마 바람과 날씨 소리가 생생하게 들려요',
+} as const;

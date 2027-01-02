@@ -226,7 +226,6 @@ export function buildTodayPostcardSharePayload(
 function resolveDefaultReactNativeShare(): NativeShareFn | null {
   try {
     // Lazy require avoids crashing headless Node environments where react-native is absent
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
     const rn = require('react-native') as {
       Share?: {
         share?: (content: NativeShareContent) => Promise<NativeShareActionResult>;
